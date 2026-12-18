@@ -1,0 +1,294 @@
+"""EventStore: append-only event log with branches (docs/plan.md, section 8).
+
+Visibility: `main` sees its own events; `ep-<n>` sees the events of `main` up to its
+`base_seq`, plus its own. Every append locks the branch row (`SELECT … FOR UPDATE`) so
+that writes to one branch are serialised and `seq` grows in commit order on that branch.
+
+Only `ChangeSetService.apply()` and the publication merge call `append()`: nothing else
+writes canon.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from datetime import UTC, datetime
+from typing import Any, Literal
+from uuid import UUID
+
+from sqlalchemy import ColumnElement, and_, func, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from studio_core.db import models
+from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound
+from studio_core.ids import uuid7
+from studio_core.ledger.events import (
+    EntityCreated,
+    EventOp,
+    Retcon,
+    StoredEvent,
+    parse_event,
+    payload_json,
+)
+
+MAIN = "main"
+
+
+def episode_branch(number: int) -> str:
+    return f"ep-{number}"
+
+
+def to_stored(row: models.Event) -> StoredEvent:
+    return StoredEvent(
+        id=row.id,
+        seq=row.seq,
+        universe_id=row.universe_id,
+        branch=row.branch,
+        type=row.type,
+        subject_id=row.subject_id,
+        story_pos=row.story_pos,
+        event=parse_event(row.type, row.payload),
+        source=row.source,
+        change_set_id=row.change_set_id,
+        decided_at=row.decided_at,
+        superseded_by=row.superseded_by,
+    )
+
+
+class EventStore:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    # ------------------------------------------------------------ branches
+    async def get_branch(self, universe_id: UUID, name: str) -> models.Branch:
+        branch = await self.session.get(models.Branch, (universe_id, name))
+        if branch is None:
+            raise NotFound(f"branch '{name}' does not exist", universe_id=str(universe_id))
+        return branch
+
+    async def lock_branch(self, universe_id: UUID, name: str) -> models.Branch:
+        stmt = (
+            select(models.Branch)
+            .where(models.Branch.universe_id == universe_id, models.Branch.name == name)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        branch = (await self.session.execute(stmt)).scalar_one_or_none()
+        if branch is None:
+            raise NotFound(f"branch '{name}' does not exist", universe_id=str(universe_id))
+        return branch
+
+    async def create_main(self, universe_id: UUID) -> models.Branch:
+        branch = models.Branch(universe_id=universe_id, name=MAIN, base_seq=0, status="open")
+        self.session.add(branch)
+        await self.session.flush()
+        return branch
+
+    async def create_branch(self, universe_id: UUID, name: str) -> models.Branch:
+        """Fork `name` from the current head of `main` (base_seq = last seq of main)."""
+        if name == MAIN:
+            raise InvalidInput("main is created with the universe")
+        existing = await self.session.get(models.Branch, (universe_id, name))
+        if existing is not None:
+            raise InvalidInput(f"branch '{name}' already exists")
+        # Lock main so that no write to main is in flight while we read its head.
+        await self.lock_branch(universe_id, MAIN)
+        base = await self.head_seq(universe_id, MAIN)
+        branch = models.Branch(universe_id=universe_id, name=name, base_seq=base, status="open")
+        self.session.add(branch)
+        await self.session.flush()
+        return branch
+
+    async def set_branch_status(
+        self, universe_id: UUID, name: str, status: Literal["open", "merged", "abandoned"]
+    ) -> None:
+        branch = await self.lock_branch(universe_id, name)
+        branch.status = status
+        await self.session.flush()
+
+    def _visible(self, universe_id: UUID, branch: models.Branch) -> ColumnElement[bool]:
+        own = and_(models.Event.universe_id == universe_id, models.Event.branch == branch.name)
+        if branch.name == MAIN:
+            return own
+        inherited = and_(
+            models.Event.universe_id == universe_id,
+            models.Event.branch == MAIN,
+            models.Event.seq <= branch.base_seq,
+        )
+        return or_(own, inherited)
+
+    async def head_seq(self, universe_id: UUID, branch_name: str) -> int:
+        """Highest seq visible on the branch (its base_seq when it has no events yet)."""
+        branch = await self.get_branch(universe_id, branch_name)
+        stmt = select(func.max(models.Event.seq)).where(self._visible(universe_id, branch))
+        head = (await self.session.execute(stmt)).scalar_one_or_none()
+        return max(int(head or 0), branch.base_seq)
+
+    # ------------------------------------------------------------ reads
+    async def read(
+        self,
+        universe_id: UUID,
+        branch_name: str = MAIN,
+        *,
+        subject_id: UUID | None = None,
+        subject_ids: Iterable[UUID] | None = None,
+        types: Iterable[str] | None = None,
+        from_pos: int | None = None,
+        to_pos: int | None = None,
+        after_seq: int | None = None,
+        max_seq: int | None = None,
+        own_only: bool = False,
+        order: Literal["story", "seq", "seq_desc"] = "story",
+        limit: int | None = None,
+    ) -> list[StoredEvent]:
+        """Visible events, in story order (story_pos, then seq) unless asked otherwise."""
+        branch = await self.get_branch(universe_id, branch_name)
+        conds: list[ColumnElement[bool]] = [
+            and_(models.Event.universe_id == universe_id, models.Event.branch == branch.name)
+            if own_only
+            else self._visible(universe_id, branch)
+        ]
+        if subject_id is not None:
+            conds.append(models.Event.subject_id == subject_id)
+        if subject_ids is not None:
+            conds.append(models.Event.subject_id.in_(list(subject_ids)))
+        if types is not None:
+            conds.append(models.Event.type.in_(list(types)))
+        if from_pos is not None:
+            conds.append(models.Event.story_pos >= from_pos)
+        if to_pos is not None:
+            conds.append(models.Event.story_pos <= to_pos)
+        if after_seq is not None:
+            conds.append(models.Event.seq > after_seq)
+        if max_seq is not None:
+            conds.append(models.Event.seq <= max_seq)
+        stmt = select(models.Event).where(*conds)
+        if order == "story":
+            stmt = stmt.order_by(models.Event.story_pos, models.Event.seq)
+        elif order == "seq":
+            stmt = stmt.order_by(models.Event.seq)
+        else:
+            stmt = stmt.order_by(models.Event.seq.desc())
+        if limit is not None:
+            stmt = stmt.limit(limit)
+        rows = (await self.session.execute(stmt)).scalars().all()
+        return [to_stored(r) for r in rows]
+
+    async def get_event(self, event_id: UUID) -> StoredEvent:
+        row = await self.session.get(models.Event, event_id)
+        if row is None:
+            raise NotFound(f"event {event_id} does not exist")
+        return to_stored(row)
+
+    async def entity_visible(self, universe_id: UUID, branch_name: str, entity_id: UUID) -> bool:
+        events = await self.read(
+            universe_id, branch_name, subject_id=entity_id, types=["EntityCreated"], limit=1
+        )
+        return bool(events)
+
+    # ------------------------------------------------------------ writes
+    async def append(
+        self,
+        universe_id: UUID,
+        branch_name: str,
+        ops: Sequence[EventOp],
+        *,
+        source: dict[str, Any],
+        change_set_id: UUID | None = None,
+        decided_at: datetime | None = None,
+    ) -> list[StoredEvent]:
+        """Insert events in the caller's transaction. The branch row stays locked until commit.
+
+        `EntityCreated` also registers the entity in `entities` (its id is the op's subject).
+        A `Retcon` on `main` marks the superseded event (`superseded_by`); on other branches
+        projections apply it dynamically until the branch is merged.
+        """
+        branch = await self.lock_branch(universe_id, branch_name)
+        if branch.status != "open":
+            raise InvalidStateTransition(f"branch '{branch_name}' is {branch.status}")
+        when = decided_at or datetime.now(UTC)
+        rows: list[models.Event] = []
+        for op in ops:
+            event = op.event
+            if isinstance(event, EntityCreated):
+                assert op.subject_id is not None
+                await self._register_entity(universe_id, op.subject_id, event)
+            op_source = dict(source)
+            if op.source_ref:
+                op_source["op_ref"] = op.source_ref
+            row = models.Event(
+                id=uuid7(),
+                universe_id=universe_id,
+                branch=branch_name,
+                type=event.type,
+                subject_id=op.subject_id,
+                story_pos=op.pos,
+                payload=payload_json(event),
+                source=op_source,
+                change_set_id=change_set_id,
+                decided_at=when,
+            )
+            self.session.add(row)
+            rows.append(row)
+            await self.session.flush()  # assigns seq in order
+            if isinstance(event, Retcon) and branch_name == MAIN:
+                await self.session.execute(
+                    update(models.Event)
+                    .where(
+                        models.Event.id == event.supersedes,
+                        models.Event.universe_id == universe_id,
+                        models.Event.branch == MAIN,
+                    )
+                    .values(superseded_by=row.id)
+                )
+        for row in rows:
+            await self.session.refresh(row)
+        return [to_stored(r) for r in rows]
+
+    async def _register_entity(self, universe_id: UUID, entity_id: UUID, ev: EntityCreated) -> None:
+        existing = await self.session.get(models.Entity, entity_id)
+        if existing is not None:
+            raise InvalidInput(f"entity {entity_id} already exists")
+        clash = (
+            await self.session.execute(
+                select(models.Entity.id).where(
+                    models.Entity.universe_id == universe_id, models.Entity.slug == ev.slug
+                )
+            )
+        ).first()
+        if clash is not None:
+            raise InvalidInput(f"an entity with slug '{ev.slug}' already exists")
+        self.session.add(
+            models.Entity(
+                id=entity_id,
+                universe_id=universe_id,
+                kind=ev.kind,
+                slug=ev.slug,
+                name=ev.name,
+                description_short=ev.description_short,
+            )
+        )
+        await self.session.flush()
+
+
+async def create_universe(
+    session: AsyncSession,
+    *,
+    slug: str,
+    name: str,
+    bible_md: str = "",
+    style: dict[str, Any] | None = None,
+    config: dict[str, Any] | None = None,
+) -> models.Universe:
+    """A universe always comes with its `main` branch."""
+    clash = (
+        await session.execute(select(models.Universe.id).where(models.Universe.slug == slug))
+    ).first()
+    if clash is not None:
+        raise InvalidInput(f"a universe with slug '{slug}' already exists")
+    universe = models.Universe(
+        slug=slug, name=name, bible_md=bible_md, style=style or {}, config=config or {}
+    )
+    session.add(universe)
+    await session.flush()
+    await EventStore(session).create_main(universe.id)
+    return universe
