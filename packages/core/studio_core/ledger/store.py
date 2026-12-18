@@ -180,10 +180,32 @@ class EventStore:
         return to_stored(row)
 
     async def entity_visible(self, universe_id: UUID, branch_name: str, entity_id: UUID) -> bool:
-        events = await self.read(
-            universe_id, branch_name, subject_id=entity_id, types=["EntityCreated"], limit=1
+        return entity_id in await self.visible_entity_ids(universe_id, branch_name, [entity_id])
+
+    async def visible_entity_ids(
+        self, universe_id: UUID, branch_name: str, entity_ids: Iterable[UUID]
+    ) -> set[UUID]:
+        """The subset of `entity_ids` created by an event visible on the branch."""
+        wanted = list(set(entity_ids))
+        if not wanted:
+            return set()
+        branch = await self.get_branch(universe_id, branch_name)
+        stmt = select(models.Event.subject_id).where(
+            self._visible(universe_id, branch),
+            models.Event.type == "EntityCreated",
+            models.Event.subject_id.in_(wanted),
         )
-        return bool(events)
+        return {r for r in (await self.session.execute(stmt)).scalars() if r is not None}
+
+    async def visible_event(
+        self, universe_id: UUID, branch_name: str, event_id: UUID
+    ) -> StoredEvent | None:
+        branch = await self.get_branch(universe_id, branch_name)
+        stmt = select(models.Event).where(
+            self._visible(universe_id, branch), models.Event.id == event_id
+        )
+        row = (await self.session.execute(stmt)).scalar_one_or_none()
+        return to_stored(row) if row is not None else None
 
     # ------------------------------------------------------------ writes
     async def append(
