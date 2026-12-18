@@ -29,6 +29,14 @@ class AgentModels(BaseModel):
     lint: str = "claude-sonnet-5-5"
 
 
+class DatabaseSettings(BaseSettings):
+    """Only DATABASE_URL: for tools that must not need S3 or Temporal (migrations, seeds)."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
+
+    database_url: str
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",

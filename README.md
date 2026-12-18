@@ -22,6 +22,7 @@ cp .env.example .env
 docker compose -f infra/docker-compose.yml up -d
 uv run python scripts/check_env.py
 uv run alembic upgrade head
+uv run python scripts/seed_demo_universe.py   # univers de démo « Moon Laundromat »
 ```
 
 Puis, dans trois terminaux :

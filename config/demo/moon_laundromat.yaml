@@ -56,3 +56,40 @@ rules:
     subject: character:mira
     condition: bandage
     severity: high
+
+# Canon history before episode 14. `subject` and entity fields (prop_id, from_ref, to_ref,
+# location_id, character_id, a, b) take refs such as character:mira.
+events:
+  - at: { episode: 0 }
+    event:
+      {
+        type: FactDeclared,
+        fact_id: gus-wheels,
+        statement: "Gus moves on three wheels and cannot climb.",
+      }
+  - at: { episode: 1, scene: 1 }
+    subject: character:mira
+    event: { type: OutfitChanged, outfit_slug: yellow-raincoat }
+  - at: { episode: 1, scene: 1 }
+    subject: character:mira
+    event: { type: Moved, location_id: location:laundromat, mark: door }
+  - at: { episode: 1, scene: 2 }
+    event:
+      { type: RelationshipChanged, a: character:mira, b: character:gus, kind: trust, value: 0.4 }
+  - at: { episode: 3, scene: 1 }
+    event: { type: PropTransferred, prop_id: prop:red-sock, from_ref: null, to_ref: character:mira }
+  - at: { episode: 3, scene: 4 }
+    event: { type: PropTransferred, prop_id: prop:red-sock, from_ref: character:mira, to_ref: null }
+  - at: { episode: 3, scene: 4 }
+    event:
+      {
+        type: ThreadOpened,
+        thread_id: lost-red-sock,
+        setup: "Mira's red sock vanishes from dryer 2.",
+      }
+  - at: { episode: 9, scene: 2 }
+    event:
+      { type: RelationshipChanged, a: character:mira, b: character:gus, kind: trust, value: 0.8 }
+  - at: { episode: 12, scene: 3 }
+    subject: character:mira
+    event: { type: ConditionChanged, condition: bandage, body_part: hand, side: left }

@@ -5,10 +5,10 @@ from __future__ import annotations
 from logging.config import fileConfig
 
 from alembic import context
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import create_engine, pool
 
 from studio_core.db.models import Base
+from studio_core.settings import DatabaseSettings
 
 config = context.config
 if config.config_file_name is not None and config.attributes.get("configure_logger", True):
@@ -17,15 +17,8 @@ if config.config_file_name is not None and config.attributes.get("configure_logg
 target_metadata = Base.metadata
 
 
-class _DatabaseSettings(BaseSettings):
-    """Only DATABASE_URL: migrations must not require S3 or Temporal settings."""
-
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-    database_url: str
-
-
 def database_url() -> str:
-    return config.get_main_option("sqlalchemy.url") or _DatabaseSettings().database_url  # type: ignore[call-arg]
+    return config.get_main_option("sqlalchemy.url") or DatabaseSettings().database_url  # type: ignore[call-arg]
 
 
 def run_migrations_offline() -> None:
