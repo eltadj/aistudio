@@ -15,3 +15,5 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-18 · M0-06 · Auth.js v5 (bêta, seule version compatible Next 16) : Google en production ; `AUTH_DEV_LOGIN=true` ajoute une connexion par e-mail seul pour le développement et Playwright, refusée si `STUDIO_ENV=prod`. La liste blanche est vérifiée au `signIn` et à chaque rendu du layout de la console (pas de `proxy.ts`).
 - 2026-12-18 · M0-06 · `@playwright/test` figé en 1.63.0, la version des navigateurs préinstallés dans le conteneur de développement ; la CI installe le Chromium correspondant.
 - 2026-12-18 · M0-06 · shadcn/ui sera ajouté avec les premiers composants riches (M2-05) ; le squelette n'utilise que Tailwind.
+- 2026-12-18 · M1-01 · `StoryTime` borne ses champs (épisode 0–32 767, autres niveaux 0–65 535) pour que `story_pos` ne déborde jamais ; `story_pos()`, `split_story_pos()` et `end_of_episode()` vivent dans `studio_core.ir.base` (module sans dépendance) et sont réutilisés par le ledger.
+- 2026-12-18 · M1-01 · Les champs `dict` sans paramètres du plan sont typés `dict[str, Any]` (mypy strict) ; le JSON Schema est inchangé.

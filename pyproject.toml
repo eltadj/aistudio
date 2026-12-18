@@ -63,6 +63,7 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "ASYNC", "N"]
 ignore = [
     "RUF001", "RUF002", "RUF003",  # French prose in comments and docstrings uses typographic characters
     "N818",  # exception names come from the plan (BudgetExceeded, InvalidIR…) and are a contract
+    "RUF012",  # pydantic copies mutable defaults; ruff cannot see through IRModel subclasses
 ]
 
 [tool.ruff.lint.per-file-ignores]

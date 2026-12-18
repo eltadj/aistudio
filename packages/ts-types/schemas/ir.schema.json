@@ -1,0 +1,882 @@
+{
+  "$defs": {
+    "BeatIR": {
+      "additionalProperties": false,
+      "properties": {
+        "beat_id": {
+          "type": "string"
+        },
+        "cast": {
+          "items": {
+            "$ref": "#/$defs/EntityRef"
+          },
+          "type": "array"
+        },
+        "dialogue": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/DialogueLine"
+          },
+          "type": "array"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "location": {
+          "$ref": "#/$defs/EntityRef"
+        },
+        "proposed_events": {
+          "default": [],
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "purpose": {
+          "enum": [
+            "hook",
+            "setup",
+            "turn",
+            "payoff",
+            "cliffhanger",
+            "other"
+          ],
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "beat_id",
+        "purpose",
+        "summary",
+        "location",
+        "cast"
+      ],
+      "title": "BeatIR",
+      "type": "object"
+    },
+    "CameraSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "framing": {
+          "$ref": "#/$defs/Framing"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "lens_mm": {
+          "default": 35,
+          "type": "number"
+        },
+        "move": {
+          "default": "static",
+          "enum": [
+            "static",
+            "push_in",
+            "pull_out",
+            "pan_left",
+            "pan_right",
+            "tilt_up",
+            "tilt_down",
+            "handheld",
+            "orbit"
+          ],
+          "type": "string"
+        },
+        "pitch_deg": {
+          "default": 0,
+          "type": "number"
+        },
+        "stage_camera_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "yaw_deg": {
+          "default": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "framing"
+      ],
+      "title": "CameraSpec",
+      "type": "object"
+    },
+    "Defect": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/DefectCode"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "description": {
+          "type": "string"
+        },
+        "entity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EntityRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evidence": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "predicate_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "severity": {
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "blocker"
+          ],
+          "type": "string"
+        },
+        "shot_id": {
+          "type": "string"
+        },
+        "t_end_ms": {
+          "type": "integer"
+        },
+        "t_start_ms": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "code",
+        "shot_id",
+        "t_start_ms",
+        "t_end_ms",
+        "severity",
+        "confidence",
+        "evidence",
+        "description"
+      ],
+      "title": "Defect",
+      "type": "object"
+    },
+    "DefectCode": {
+      "enum": [
+        "ID_DRIFT",
+        "ID_SWAP",
+        "MISSING_ENTITY",
+        "EXTRA_ENTITY",
+        "OUTFIT_MISMATCH",
+        "CONTRACT_VIOLATION",
+        "PROP_WRONG",
+        "SPATIAL_MISMATCH",
+        "DIALOGUE_MISMATCH",
+        "WRONG_SPEAKER",
+        "LIPSYNC_OFFSET",
+        "STYLE_DRIFT",
+        "INTENT_MISMATCH",
+        "ARTIFACT",
+        "DURATION_MISMATCH"
+      ],
+      "title": "DefectCode",
+      "type": "string"
+    },
+    "DialogueLine": {
+      "additionalProperties": false,
+      "properties": {
+        "delivery": {
+          "default": "",
+          "type": "string"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "line_id": {
+          "type": "string"
+        },
+        "speaker": {
+          "$ref": "#/$defs/EntityRef"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "line_id",
+        "speaker",
+        "text"
+      ],
+      "title": "DialogueLine",
+      "type": "object"
+    },
+    "EntityRef": {
+      "additionalProperties": false,
+      "properties": {
+        "entity_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity_id",
+        "slug"
+      ],
+      "title": "EntityRef",
+      "type": "object"
+    },
+    "Framing": {
+      "enum": [
+        "extreme_close_up",
+        "close_up",
+        "medium_close_up",
+        "medium",
+        "medium_wide",
+        "wide",
+        "insert"
+      ],
+      "title": "Framing",
+      "type": "string"
+    },
+    "GenerationUnitIR": {
+      "additionalProperties": false,
+      "properties": {
+        "aspect": {
+          "enum": [
+            "9:16",
+            "16:9",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "type": "string"
+        },
+        "duration_s": {
+          "maximum": 30,
+          "minimum": 4,
+          "type": "integer"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "previous_unit_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "shot_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "shots": {
+          "items": {
+            "$ref": "#/$defs/ShotIR"
+          },
+          "type": "array"
+        },
+        "unit_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit_id",
+        "shot_ids",
+        "duration_s",
+        "aspect",
+        "shots"
+      ],
+      "title": "GenerationUnitIR",
+      "type": "object"
+    },
+    "Placement": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "default": "",
+          "type": "string"
+        },
+        "entity": {
+          "$ref": "#/$defs/EntityRef"
+        },
+        "facing": {
+          "default": "camera",
+          "enum": [
+            "camera",
+            "left",
+            "right",
+            "away",
+            "other"
+          ],
+          "type": "string"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "mark": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "title": "Placement",
+      "type": "object"
+    },
+    "Predicate": {
+      "additionalProperties": false,
+      "description": "Checkable assertion on the picture or the sound.",
+      "properties": {
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "present",
+            "absent",
+            "wears",
+            "holds",
+            "condition",
+            "at_mark",
+            "left_of",
+            "says",
+            "expression"
+          ],
+          "type": "string"
+        },
+        "predicate_id": {
+          "type": "string"
+        },
+        "severity": {
+          "default": "high",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "blocker"
+          ],
+          "type": "string"
+        },
+        "subject": {
+          "$ref": "#/$defs/EntityRef"
+        },
+        "value": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "predicate_id",
+        "subject",
+        "kind"
+      ],
+      "title": "Predicate",
+      "type": "object"
+    },
+    "RefRole": {
+      "enum": [
+        "identity",
+        "outfit",
+        "detail",
+        "prop",
+        "location_plate",
+        "keyframe",
+        "style",
+        "continuity",
+        "voice",
+        "motion"
+      ],
+      "title": "RefRole",
+      "type": "string"
+    },
+    "ReferenceItem": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "entity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EntityRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "media": {
+          "enum": [
+            "image",
+            "video",
+            "audio"
+          ],
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/RefRole"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "asset_id",
+        "sha256",
+        "media",
+        "role",
+        "label",
+        "reason"
+      ],
+      "title": "ReferenceItem",
+      "type": "object"
+    },
+    "ReferencePackage": {
+      "additionalProperties": false,
+      "properties": {
+        "dropped": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ReferenceItem"
+          },
+          "type": "array"
+        },
+        "planner_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "items",
+        "planner_version"
+      ],
+      "title": "ReferencePackage",
+      "type": "object"
+    },
+    "RepairPlan": {
+      "additionalProperties": false,
+      "properties": {
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/RepairStep"
+          },
+          "type": "array"
+        },
+        "take_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "take_id",
+        "steps"
+      ],
+      "title": "RepairPlan",
+      "type": "object"
+    },
+    "RepairStep": {
+      "additionalProperties": false,
+      "properties": {
+        "defect_codes": {
+          "items": {
+            "$ref": "#/$defs/DefectCode"
+          },
+          "type": "array"
+        },
+        "expected_cost_usd": {
+          "type": "number"
+        },
+        "instruction": {
+          "type": "string"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "operator": {
+          "enum": [
+            "edit",
+            "trim_continue",
+            "redub",
+            "regenerate_shot",
+            "regenerate_unit",
+            "accept"
+          ],
+          "type": "string"
+        },
+        "predicted_success": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "operator",
+        "defect_codes",
+        "instruction",
+        "expected_cost_usd",
+        "predicted_success"
+      ],
+      "title": "RepairStep",
+      "type": "object"
+    },
+    "SceneIR": {
+      "additionalProperties": false,
+      "properties": {
+        "beats": {
+          "items": {
+            "$ref": "#/$defs/BeatIR"
+          },
+          "type": "array"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "location": {
+          "$ref": "#/$defs/EntityRef"
+        },
+        "scene_id": {
+          "type": "string"
+        },
+        "time_of_day": {
+          "enum": [
+            "dawn",
+            "day",
+            "dusk",
+            "night"
+          ],
+          "type": "string"
+        },
+        "weather": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scene_id",
+        "location",
+        "time_of_day",
+        "beats"
+      ],
+      "title": "SceneIR",
+      "type": "object"
+    },
+    "ShotContract": {
+      "additionalProperties": false,
+      "properties": {
+        "invariants": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Predicate"
+          },
+          "type": "array"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "post": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Predicate"
+          },
+          "type": "array"
+        },
+        "pre": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Predicate"
+          },
+          "type": "array"
+        }
+      },
+      "title": "ShotContract",
+      "type": "object"
+    },
+    "ShotIR": {
+      "additionalProperties": false,
+      "properties": {
+        "camera": {
+          "$ref": "#/$defs/CameraSpec"
+        },
+        "continuous_with_previous": {
+          "default": false,
+          "type": "boolean"
+        },
+        "contract": {
+          "$ref": "#/$defs/ShotContract"
+        },
+        "description": {
+          "type": "string"
+        },
+        "dialogue": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/DialogueLine"
+          },
+          "type": "array"
+        },
+        "duration_s": {
+          "exclusiveMinimum": 0.5,
+          "maximum": 30,
+          "type": "number"
+        },
+        "intent": {
+          "default": "",
+          "type": "string"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "location": {
+          "$ref": "#/$defs/EntityRef"
+        },
+        "placements": {
+          "items": {
+            "$ref": "#/$defs/Placement"
+          },
+          "type": "array"
+        },
+        "shot_id": {
+          "type": "string"
+        },
+        "time": {
+          "$ref": "#/$defs/StoryTime"
+        }
+      },
+      "required": [
+        "shot_id",
+        "time",
+        "duration_s",
+        "camera",
+        "location",
+        "placements",
+        "description"
+      ],
+      "title": "ShotIR",
+      "type": "object"
+    },
+    "StoryIR": {
+      "additionalProperties": false,
+      "properties": {
+        "aspect": {
+          "default": "9:16",
+          "enum": [
+            "9:16",
+            "16:9",
+            "1:1"
+          ],
+          "type": "string"
+        },
+        "episode_number": {
+          "type": "integer"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "logline": {
+          "type": "string"
+        },
+        "scenes": {
+          "items": {
+            "$ref": "#/$defs/SceneIR"
+          },
+          "type": "array"
+        },
+        "target_seconds": {
+          "maximum": 90,
+          "minimum": 15,
+          "type": "integer"
+        },
+        "threads_opened": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "threads_paid_off": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "episode_number",
+        "title",
+        "logline",
+        "target_seconds",
+        "scenes"
+      ],
+      "title": "StoryIR",
+      "type": "object"
+    },
+    "StoryTime": {
+      "additionalProperties": false,
+      "properties": {
+        "beat": {
+          "default": 0,
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "episode": {
+          "maximum": 32767,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "scene": {
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "shot": {
+          "default": 0,
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "episode",
+        "scene"
+      ],
+      "title": "StoryTime",
+      "type": "object"
+    }
+  },
+  "$id": "https://aistudio.local/schemas/ir-v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "AI Animation Studio intermediate representation, ir_version 1",
+  "properties": {
+    "Defect": {
+      "$ref": "#/$defs/Defect"
+    },
+    "GenerationUnitIR": {
+      "$ref": "#/$defs/GenerationUnitIR"
+    },
+    "ReferencePackage": {
+      "$ref": "#/$defs/ReferencePackage"
+    },
+    "RepairPlan": {
+      "$ref": "#/$defs/RepairPlan"
+    },
+    "ShotIR": {
+      "$ref": "#/$defs/ShotIR"
+    },
+    "StoryIR": {
+      "$ref": "#/$defs/StoryIR"
+    }
+  },
+  "title": "StudioIR",
+  "type": "object"
+}

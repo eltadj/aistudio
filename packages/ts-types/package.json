@@ -10,7 +10,8 @@
   },
   "scripts": {
     "gen:ir": "node scripts/gen-ir.mjs",
-    "gen:api": "openapi-typescript openapi.json -o src/api.ts"
+    "gen:api": "openapi-typescript openapi.json -o src/api.ts",
+    "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {
     "json-schema-to-typescript": "16.0.0",

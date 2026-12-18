@@ -1,0 +1,300 @@
+/* eslint-disable */
+/**
+ * Generated from packages/ts-types/schemas/ir.schema.json by scripts/export_schemas.py.
+ * Do not edit by hand: change studio_core/ir and regenerate.
+ */
+
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "DefectCode".
+ */
+export type DefectCode =
+  | "ID_DRIFT"
+  | "ID_SWAP"
+  | "MISSING_ENTITY"
+  | "EXTRA_ENTITY"
+  | "OUTFIT_MISMATCH"
+  | "CONTRACT_VIOLATION"
+  | "PROP_WRONG"
+  | "SPATIAL_MISMATCH"
+  | "DIALOGUE_MISMATCH"
+  | "WRONG_SPEAKER"
+  | "LIPSYNC_OFFSET"
+  | "STYLE_DRIFT"
+  | "INTENT_MISMATCH"
+  | "ARTIFACT"
+  | "DURATION_MISMATCH";
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "Framing".
+ */
+export type Framing =
+  | "extreme_close_up"
+  | "close_up"
+  | "medium_close_up"
+  | "medium"
+  | "medium_wide"
+  | "wide"
+  | "insert";
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "RefRole".
+ */
+export type RefRole =
+  | "identity"
+  | "outfit"
+  | "detail"
+  | "prop"
+  | "location_plate"
+  | "keyframe"
+  | "style"
+  | "continuity"
+  | "voice"
+  | "motion";
+
+/**
+ * AI Animation Studio intermediate representation, ir_version 1
+ */
+export interface StudioIR {
+  Defect?: Defect;
+  GenerationUnitIR?: GenerationUnitIR;
+  ReferencePackage?: ReferencePackage;
+  RepairPlan?: RepairPlan;
+  ShotIR?: ShotIR;
+  StoryIR?: StoryIR;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "Defect".
+ */
+export interface Defect {
+  code: DefectCode;
+  confidence: number;
+  description: string;
+  entity?: EntityRef | null;
+  evidence: {
+    [k: string]: unknown | undefined;
+  };
+  ir_version?: "1";
+  predicate_id?: string | null;
+  severity: "low" | "medium" | "high" | "blocker";
+  shot_id: string;
+  t_end_ms: number;
+  t_start_ms: number;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "EntityRef".
+ */
+export interface EntityRef {
+  entity_id: string;
+  ir_version?: "1";
+  slug: string;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "GenerationUnitIR".
+ */
+export interface GenerationUnitIR {
+  aspect: "9:16" | "16:9" | "1:1" | "4:3" | "3:4" | "21:9";
+  duration_s: number;
+  ir_version?: "1";
+  previous_unit_id?: string | null;
+  shot_ids: string[];
+  shots: ShotIR[];
+  unit_id: string;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "ShotIR".
+ */
+export interface ShotIR {
+  camera: CameraSpec;
+  continuous_with_previous?: boolean;
+  contract?: ShotContract;
+  description: string;
+  dialogue?: DialogueLine[];
+  duration_s: number;
+  intent?: string;
+  ir_version?: "1";
+  location: EntityRef;
+  placements: Placement[];
+  shot_id: string;
+  time: StoryTime;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "CameraSpec".
+ */
+export interface CameraSpec {
+  framing: Framing;
+  ir_version?: "1";
+  lens_mm?: number;
+  move?:
+    | "static"
+    | "push_in"
+    | "pull_out"
+    | "pan_left"
+    | "pan_right"
+    | "tilt_up"
+    | "tilt_down"
+    | "handheld"
+    | "orbit";
+  pitch_deg?: number;
+  stage_camera_id?: string | null;
+  yaw_deg?: number;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "ShotContract".
+ */
+export interface ShotContract {
+  invariants?: Predicate[];
+  ir_version?: "1";
+  post?: Predicate[];
+  pre?: Predicate[];
+}
+/**
+ * Checkable assertion on the picture or the sound.
+ *
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "Predicate".
+ */
+export interface Predicate {
+  ir_version?: "1";
+  kind:
+    | "present"
+    | "absent"
+    | "wears"
+    | "holds"
+    | "condition"
+    | "at_mark"
+    | "left_of"
+    | "says"
+    | "expression";
+  predicate_id: string;
+  severity?: "low" | "medium" | "high" | "blocker";
+  subject: EntityRef;
+  value?: string;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "DialogueLine".
+ */
+export interface DialogueLine {
+  delivery?: string;
+  ir_version?: "1";
+  line_id: string;
+  speaker: EntityRef;
+  text: string;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "Placement".
+ */
+export interface Placement {
+  action?: string;
+  entity: EntityRef;
+  facing?: "camera" | "left" | "right" | "away" | "other";
+  ir_version?: "1";
+  mark?: string | null;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "StoryTime".
+ */
+export interface StoryTime {
+  beat?: number;
+  episode: number;
+  ir_version?: "1";
+  scene: number;
+  shot?: number;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "ReferencePackage".
+ */
+export interface ReferencePackage {
+  dropped?: string[];
+  ir_version?: "1";
+  items: ReferenceItem[];
+  planner_version: string;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "ReferenceItem".
+ */
+export interface ReferenceItem {
+  asset_id: string;
+  entity?: EntityRef | null;
+  ir_version?: "1";
+  label: string;
+  media: "image" | "video" | "audio";
+  reason: string;
+  role: RefRole;
+  sha256: string;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "RepairPlan".
+ */
+export interface RepairPlan {
+  ir_version?: "1";
+  steps: RepairStep[];
+  take_id: string;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "RepairStep".
+ */
+export interface RepairStep {
+  defect_codes: DefectCode[];
+  expected_cost_usd: number;
+  instruction: string;
+  ir_version?: "1";
+  operator: "edit" | "trim_continue" | "redub" | "regenerate_shot" | "regenerate_unit" | "accept";
+  predicted_success: number;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "StoryIR".
+ */
+export interface StoryIR {
+  aspect?: "9:16" | "16:9" | "1:1";
+  episode_number: number;
+  ir_version?: "1";
+  logline: string;
+  scenes: SceneIR[];
+  target_seconds: number;
+  threads_opened?: string[];
+  threads_paid_off?: string[];
+  title: string;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "SceneIR".
+ */
+export interface SceneIR {
+  beats: BeatIR[];
+  ir_version?: "1";
+  location: EntityRef;
+  scene_id: string;
+  time_of_day: "dawn" | "day" | "dusk" | "night";
+  weather?: string;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "BeatIR".
+ */
+export interface BeatIR {
+  beat_id: string;
+  cast: EntityRef[];
+  dialogue?: DialogueLine[];
+  ir_version?: "1";
+  location: EntityRef;
+  proposed_events?: {
+    [k: string]: unknown | undefined;
+  }[];
+  purpose: "hook" | "setup" | "turn" | "payoff" | "cliffhanger" | "other";
+  summary: string;
+}
