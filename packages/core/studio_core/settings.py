@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     api_jwt_audience: str = "studio-api"
     allowed_emails: Annotated[list[str], NoDecode] = Field(default_factory=list)
     auth_disabled: bool = False  # tests and local experiments only; refused in prod
+    cors_origins: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["http://localhost:3000"]
+    )
 
     # ---- providers (optional: only the component that uses one needs its key)
     anthropic_api_key: SecretStr | None = None
@@ -89,6 +92,13 @@ class Settings(BaseSettings):
     def _split_emails(cls, value: object) -> object:
         if isinstance(value, str):
             return [e.strip().lower() for e in value.split(",") if e.strip()]
+        return value
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [o.strip() for o in value.split(",") if o.strip()]
         return value
 
     @field_validator(

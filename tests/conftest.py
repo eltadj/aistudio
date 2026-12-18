@@ -80,3 +80,40 @@ async def db(database: object) -> AsyncIterator[object]:
     assert isinstance(database, Database)
     yield database
     await database.truncate_all()
+
+
+# ---------------------------------------------------------------- API helpers
+TEST_JWT_SECRET = "test-secret-" + "x" * 40
+TEST_USER = "creator@example.com"
+
+
+def make_settings(database_url: str = "postgresql+psycopg://u:p@127.0.0.1:1/db", **overrides):  # type: ignore[no-untyped-def]
+    from studio_core.settings import Settings
+
+    values: dict[str, object] = {
+        "_env_file": None,
+        "studio_env": "test",
+        "database_url": database_url,
+        "s3_endpoint_url": "http://127.0.0.1:1",
+        "s3_access_key_id": "test",
+        "s3_secret_access_key": "test-secret",
+        "s3_bucket": "studio-test",
+        "temporal_address": "127.0.0.1:1",
+        "api_jwt_secret": TEST_JWT_SECRET,
+        "allowed_emails": [TEST_USER],
+    }
+    values.update(overrides)
+    return Settings(**values)  # type: ignore[arg-type]
+
+
+def make_token(email: str = TEST_USER, *, ttl_s: int = 300, audience: str = "studio-api") -> str:
+    import time
+
+    import jwt
+
+    now = int(time.time())
+    return jwt.encode(
+        {"sub": email, "email": email, "aud": audience, "iat": now, "exp": now + ttl_s},
+        TEST_JWT_SECRET,
+        algorithm="HS256",
+    )

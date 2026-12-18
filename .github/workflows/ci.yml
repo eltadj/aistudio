@@ -23,7 +23,7 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run mypy packages/core
+      - run: uv run mypy packages/core services
       # Integration tests start Postgres+pgvector through testcontainers (Docker is available on the runner).
       - run: uv run pytest -q
 
@@ -38,6 +38,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Generated API types are up to date
+        run: pnpm --filter @studio/ts-types gen:api && git diff --exit-code packages/ts-types/src
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

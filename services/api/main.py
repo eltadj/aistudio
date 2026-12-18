@@ -1,0 +1,75 @@
+"""FastAPI application (docs/plan.md, section 16).
+
+    uv run uvicorn services.api.main:app --reload
+
+Settings are loaded at start-up: a missing variable stops the process with an explicit
+ConfigError. Every route lives under /api/v1 and errors are RFC 9457 problem details.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from services.api.problems import PROBLEM_RESPONSES, install_problem_handlers
+from services.api.routers import health
+from studio_core import __version__
+from studio_core.db.session import Database
+from studio_core.logging import configure_logging, get_logger
+from studio_core.settings import Settings, load_settings
+
+API_PREFIX = "/api/v1"
+
+
+def create_app(settings: Settings | None = None, db: Database | None = None) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        s = settings or load_settings()
+        configure_logging(s.log_level, json=s.log_json, secrets=s.secret_values())
+        app.state.settings = s
+        app.state.db = db or Database(s.database_url, pool_size=s.database_pool_size)
+        get_logger("api").info("api.started", env=s.studio_env, version=__version__)
+        try:
+            yield
+        finally:
+            if db is None:
+                await app.state.db.dispose()
+
+    app = FastAPI(
+        title="AI Animation Studio API",
+        version=__version__,
+        lifespan=lifespan,
+        responses=PROBLEM_RESPONSES,
+        openapi_url=f"{API_PREFIX}/openapi.json",
+        docs_url=f"{API_PREFIX}/docs",
+        redoc_url=None,
+    )
+    if settings is not None:
+        app.state.settings = settings
+    cors_origins = (
+        settings.cors_origins
+        if settings is not None
+        else [o for o in os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(",") if o]
+    )
+    if db is not None:
+        app.state.db = db
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        allow_credentials=False,
+    )
+    install_problem_handlers(app)
+
+    api = APIRouter(prefix=API_PREFIX)
+    api.include_router(health.router)
+    app.include_router(api)
+    return app
+
+
+app = create_app()

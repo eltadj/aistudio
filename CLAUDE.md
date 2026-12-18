@@ -15,7 +15,7 @@ Full spec: docs/plan.md. Read sections 2, 3, 9 before changing domain code.
 - Tests: `uv run pytest -q` ; `pnpm --filter web test` ; `pnpm --filter web e2e` ; `uv run python scripts/run_golden_episode.py`
 - Types: `uv run python scripts/export_schemas.py` after any change in studio_core/ir
 - API client: `pnpm gen:api` after any change in an API route or DTO
-- Lint: `uv run ruff check . && uv run ruff format --check . && uv run mypy packages/core` ; `pnpm lint`
+- Lint: `uv run ruff check . && uv run ruff format --check . && uv run mypy packages/core services` ; `pnpm lint`
 
 Integration tests (`tests/integration`) start Postgres+pgvector with testcontainers; set
 `TEST_DATABASE_URL` to reuse an existing database instead (it is wiped by the tests).
