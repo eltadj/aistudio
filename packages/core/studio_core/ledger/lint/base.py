@@ -29,13 +29,19 @@ class LintFinding(BaseModel):
 
 @dataclass(frozen=True)
 class LintSubject:
-    """What is linted: a change set's ops, plus any free text (summary, script excerpt)."""
+    """What is linted: a change set's ops and/or free text (summary, script).
+
+    `entity_ids` are the entities known to be in scope (cast, location, op subjects);
+    entities named in the text are added by the linter. `at` is the story time the text
+    happens at (derived rules read the canon there); None means the branch head.
+    """
 
     universe_id: UUID
     branch: str
     ops: Sequence[EventOp] = ()
     text: str = ""
     entity_ids: frozenset[UUID] = field(default_factory=frozenset)
+    at: int | None = None
 
 
 class CanonLinter(Protocol):
@@ -43,7 +49,7 @@ class CanonLinter(Protocol):
 
 
 class NoLint:
-    """Linter used when a universe has no rules (and in tests that do not exercise lint)."""
+    """Linter used when lint is off (and in tests that do not exercise it)."""
 
     async def lint(self, subject: LintSubject) -> list[LintFinding]:
         return []

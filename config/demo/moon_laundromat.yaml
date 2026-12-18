@@ -1,0 +1,58 @@
+# Demo universe "Moon Laundromat" (docs/plan.md). Entity ids are fixed so that seeding is
+# idempotent and tests can refer to them (tests/factories.py uses the same ids).
+universe:
+  slug: moon-laundromat
+  name: Moon Laundromat
+  bible_md: |
+    A 24-hour laundromat on the edge of a lunar colony. Mira, twelve, does the family
+    washing every night and solves small mysteries with Gus, the laundromat's old
+    cleaning robot. Gus rolls; he cannot climb. Six dryers line the back wall.
+  style:
+    palette: ["#1d2433", "#f2c14e", "#e4572e", "#a9d6e5"]
+    look: "flat 2D, soft grain, warm night light"
+
+entities:
+  - id: 00000000-0000-4000-8000-000000000001
+    ref: character:mira
+    name: Mira
+    description_short: "girl, 12, curly black hair, yellow raincoat"
+    core: { eyes: brown, hair: "curly black", height_cm: 145 }
+  - id: 00000000-0000-4000-8000-000000000002
+    ref: character:gus
+    name: Gus
+    description_short: "small round cleaning robot, dented orange shell, one antenna"
+    core: { shell: "dented orange", locomotion: wheels, height_cm: 87 }
+  - id: 00000000-0000-4000-8000-000000000003
+    ref: location:laundromat
+    name: Moon Laundromat
+    description_short: "narrow laundromat, six dryers on the back wall, crater view window"
+  - id: 00000000-0000-4000-8000-000000000004
+    ref: prop:red-sock
+    name: red sock
+    description_short: "single red wool sock"
+
+rules:
+  - id: gus-cannot-climb
+    kind: forbidden_action
+    subject: character:gus
+    actions: [climb, jump onto shelf]
+    severity: blocker
+    description: "Gus rolls on wheels: he never climbs or jumps onto furniture."
+  - id: laundromat-six-dryers
+    kind: stage_invariant
+    location: location:laundromat
+    statement: "There are exactly six dryers."
+    aliases: [sécheuse]
+    severity: high
+  - id: gus-height-ratio
+    kind: proportion
+    a: character:gus
+    b: character:mira
+    ratio: 0.6
+    tolerance: 0.08
+    severity: medium
+  - id: mira-left-hand-bandage
+    kind: derived
+    subject: character:mira
+    condition: bandage
+    severity: high

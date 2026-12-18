@@ -1,0 +1,9 @@
+# Canon lint (docs/plan.md, section 8). A universe can override these keys in
+# universes.config["lint"].
+
+# A finding from the llm executor is kept only at or above this confidence.  # à calibrer
+llm_min_confidence: 0.6
+# Output cap of one llm judgment ({violated, evidence, confidence}).
+llm_max_tokens: 1024
+# Longest excerpt sent to the llm executor, in characters; longer text is split.
+max_excerpt_chars: 12000

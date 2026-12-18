@@ -41,8 +41,8 @@ from studio_core.ledger.events import (
     referenced_entities,
     touches_core,
 )
+from studio_core.ledger.lint.base import CanonLinter, LintFinding, LintSubject, NoLint
 from studio_core.ledger.store import MAIN, EventStore
-from studio_core.lint.base import CanonLinter, LintFinding, LintSubject, NoLint
 from studio_core.logging import get_logger
 
 log = get_logger(__name__)
@@ -473,8 +473,7 @@ class ChangeSetService:
         if not already:
             retcons = await self.store.read(cs.universe_id, cs.branch, types=["Retcon"])
             already = any(
-                isinstance(r.event, Retcon) and r.event.supersedes == ev.supersedes
-                for r in retcons
+                isinstance(r.event, Retcon) and r.event.supersedes == ev.supersedes for r in retcons
             )
         if already:
             report.errors.append(
@@ -496,6 +495,7 @@ class ChangeSetService:
             ops=tuple(ops),
             text=cs.summary,
             entity_ids=entity_ids,
+            at=min(op.pos for op in ops),
         )
         findings = await self.linter.lint(subject)
         report.lint = list(findings)

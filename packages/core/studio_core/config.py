@@ -1,0 +1,45 @@
+"""YAML configuration files under CONFIG_DIR (thresholds, budgets, capabilities)."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from studio_core.errors import ConfigError
+
+
+def load_yaml(name: str, config_dir: Path) -> dict[str, Any]:
+    path = config_dir / name
+    if not path.is_file():
+        raise ConfigError(f"configuration file {path} is missing", path=str(path))
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    if not isinstance(data, dict):
+        raise ConfigError(f"{path} must hold a mapping", path=str(path))
+    return data
+
+
+class LintConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    llm_min_confidence: float = Field(ge=0, le=1)
+    llm_max_tokens: int = Field(gt=0)
+    max_excerpt_chars: int = Field(gt=200)
+
+    def with_overrides(self, overrides: Mapping[str, Any] | None) -> LintConfig:
+        if not overrides:
+            return self
+        try:
+            return LintConfig.model_validate({**self.model_dump(), **overrides})
+        except ValidationError as exc:
+            raise ConfigError(f"invalid lint overrides: {exc}") from exc
+
+
+def load_lint_config(config_dir: Path) -> LintConfig:
+    try:
+        return LintConfig.model_validate(load_yaml("lint.yaml", config_dir))
+    except ValidationError as exc:
+        raise ConfigError(f"invalid {config_dir / 'lint.yaml'}: {exc}") from exc

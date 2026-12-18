@@ -25,8 +25,8 @@ from studio_core.ledger.events import (
     Retcon,
     SurfaceAttributeSet,
 )
+from studio_core.ledger.lint import LintFinding, LintSubject
 from studio_core.ledger.store import MAIN, EventStore, create_universe
-from studio_core.lint import LintFinding, LintSubject
 
 pytestmark = pytest.mark.integration
 EP14 = "ep-14"
