@@ -4,6 +4,135 @@
  */
 
 export interface paths {
+    "/api/v1/change-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Change Sets
+         * @description Most recent first.
+         */
+        get: operations["list_change_sets_api_v1_change_sets_get"];
+        put?: never;
+        /** Propose */
+        post: operations["propose_api_v1_change_sets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/change-sets/{change_set_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_api_v1_change_sets__change_set_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/change-sets/{change_set_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve
+         * @description Human approval; the change set is applied at once (or becomes `conflicted`).
+         */
+        post: operations["approve_api_v1_change_sets__change_set_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/change-sets/{change_set_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject */
+        post: operations["reject_api_v1_change_sets__change_set_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/entities/{entity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Golden Record */
+        get: operations["golden_record_api_v1_entities__entity_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/entities/{entity_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * History
+         * @description Events of the entity, most recent decision first.
+         */
+        get: operations["history_api_v1_entities__entity_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/entities/{entity_id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State At */
+        get: operations["state_at_api_v1_entities__entity_id__state_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -21,10 +150,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/universes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Universes */
+        get: operations["list_universes_api_v1_universes_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_api_v1_universes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/universes/{universe_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_api_v1_universes__universe_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update */
+        patch: operations["update_api_v1_universes__universe_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/universes/{universe_id}/entities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Entities */
+        get: operations["list_entities_api_v1_universes__universe_id__entities_get"];
+        put?: never;
+        /**
+         * Create Entity
+         * @description Create an entity through a change set authored by the caller.
+         */
+        post: operations["create_entity_api_v1_universes__universe_id__entities_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/universes/{universe_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Events
+         * @description Ledger query, in `seq` order (the order decisions were recorded).
+         */
+        get: operations["list_events_api_v1_universes__universe_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/universes/{universe_id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Rules */
+        get: operations["read_rules_api_v1_universes__universe_id__rules_get"];
+        /**
+         * Write Rules
+         * @description Replace the lint rules. Every entity a rule names must exist in the universe.
+         */
+        put: operations["write_rules_api_v1_universes__universe_id__rules_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActiveCondition */
+        ActiveCondition: {
+            /**
+             * Body Part
+             * @default
+             */
+            body_part: string;
+            /** Condition */
+            condition: string;
+            /**
+             * Side
+             * @default none
+             */
+            side: string;
+            /** Since Pos */
+            since_pos: number;
+            /**
+             * Visible
+             * @default true
+             */
+            visible: boolean;
+        };
+        /**
+         * AnomalyRecorded
+         * @description Assumed exception to a lint rule (e.g. "dryer 7").
+         */
+        AnomalyRecorded: {
+            /** Description */
+            description: string;
+            /** Rule Id */
+            rule_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "AnomalyRecorded";
+        };
+        /** ApproveIn */
+        ApproveIn: {
+            /** Note */
+            note?: string | null;
+        };
+        /** ChangeSetIn */
+        ChangeSetIn: {
+            /** Base Seq */
+            base_seq?: number | null;
+            /**
+             * Branch
+             * @default main
+             */
+            branch: string;
+            /**
+             * Ops
+             * @description Events as {subject_id?, story_pos | at, event: {type, …}, source_ref?}; malformed ops are reported in validation.errors
+             */
+            ops: {
+                [key: string]: unknown;
+            }[];
+            /** Summary */
+            summary: string;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
+        /** ChangeSetOut */
+        ChangeSetOut: {
+            /** Author */
+            author: string;
+            /** Author Kind */
+            author_kind: string;
+            /** Base Seq */
+            base_seq: number;
+            /** Branch */
+            branch: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ops */
+            ops: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "proposed" | "invalid" | "awaiting_approval" | "approved" | "applied" | "rejected" | "conflicted";
+            /** Summary */
+            summary: string;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+            validation: components["schemas"]["ValidationReport"];
+        };
         /** CheckResult */
         CheckResult: {
             /** Detail */
@@ -33,6 +366,404 @@ export interface components {
             latency_ms: number;
             /** Ok */
             ok: boolean;
+        };
+        /**
+         * ConditionChanged
+         * @description Injury, bandage, carried object… `active=False` ends the condition.
+         */
+        ConditionChanged: {
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
+            /**
+             * Body Part
+             * @default
+             */
+            body_part: string;
+            /** Condition */
+            condition: string;
+            /**
+             * Side
+             * @default none
+             * @enum {string}
+             */
+            side: "left" | "right" | "both" | "none";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ConditionChanged";
+            /**
+             * Visible
+             * @default true
+             */
+            visible: boolean;
+        };
+        /**
+         * Conflict
+         * @description An op of the change set and a later event on the branch share a subject.
+         */
+        Conflict: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Op Index */
+            op_index: number;
+            /** Seq */
+            seq: number;
+            /** Subject */
+            subject: string;
+            /** Type */
+            type: string;
+        };
+        /**
+         * CoreAttributeSet
+         * @description Changes the identity core. Always needs human approval.
+         */
+        CoreAttributeSet: {
+            /** Attr */
+            attr: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "CoreAttributeSet";
+            /** Value */
+            value: unknown;
+        };
+        /** DerivedRule */
+        DerivedRule: {
+            /** Condition */
+            condition?: string | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "derived";
+            /**
+             * Severity
+             * @default high
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high" | "blocker";
+            /** Subject */
+            subject?: string | null;
+        };
+        /** Emotion */
+        Emotion: {
+            /** Arousal */
+            arousal: number;
+            /** Label */
+            label: string;
+            /** Valence */
+            valence: number;
+        };
+        /** EmotionSet */
+        EmotionSet: {
+            /** Arousal */
+            arousal: number;
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Label */
+            label: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "EmotionSet";
+            /** Valence */
+            valence: number;
+        };
+        /** EntityCreated */
+        EntityCreated: {
+            /**
+             * Core
+             * @default {}
+             */
+            core: {
+                [key: string]: unknown;
+            };
+            /**
+             * Description Short
+             * @default
+             */
+            description_short: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "character" | "location" | "prop" | "outfit" | "voice" | "creature" | "faction";
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "EntityCreated";
+        };
+        /** EntityCreatedOut */
+        EntityCreatedOut: {
+            change_set: components["schemas"]["ChangeSetOut"];
+            entity: components["schemas"]["EntityOut"];
+        };
+        /** EntityIn */
+        EntityIn: {
+            /** @description Story time of the creation (default: before episode 1) */
+            at?: components["schemas"]["StoryTime"];
+            /**
+             * Branch
+             * @default main
+             */
+            branch: string;
+            /**
+             * Core
+             * @default {}
+             */
+            core: {
+                [key: string]: unknown;
+            };
+            /**
+             * Description Short
+             * @default
+             */
+            description_short: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "character" | "location" | "prop" | "outfit" | "voice" | "creature" | "faction";
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
+        /** EntityOut */
+        EntityOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description Short */
+            description_short: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
+        /** EntityState */
+        EntityState: {
+            /**
+             * Conditions
+             * @default []
+             */
+            conditions: components["schemas"]["ActiveCondition"][];
+            /**
+             * Core
+             * @default {}
+             */
+            core: {
+                [key: string]: unknown;
+            };
+            /**
+             * Description Short
+             * @default
+             */
+            description_short: string;
+            emotion?: components["schemas"]["Emotion"] | null;
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /**
+             * Exists
+             * @default false
+             */
+            exists: boolean;
+            form?: components["schemas"]["PropForm"] | null;
+            /** Holder Id */
+            holder_id?: string | null;
+            /** Kind */
+            kind?: string | null;
+            /**
+             * Last Seq
+             * @default 0
+             */
+            last_seq: number;
+            /** Location Id */
+            location_id?: string | null;
+            /** Mark */
+            mark?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Outfit */
+            outfit?: string | null;
+            /**
+             * Provenance
+             * @default {}
+             */
+            provenance: {
+                [key: string]: components["schemas"]["Provenance"];
+            };
+            /** Slug */
+            slug?: string | null;
+            /**
+             * Story Pos
+             * @default 0
+             */
+            story_pos: number;
+            /**
+             * Surface
+             * @default {}
+             */
+            surface: {
+                [key: string]: unknown;
+            };
+        };
+        /** EpisodePublished */
+        EpisodePublished: {
+            /**
+             * Branch
+             * @default
+             */
+            branch: string;
+            /** Episode Id */
+            episode_id?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "EpisodePublished";
+        };
+        /** EventOut */
+        EventOut: {
+            at: components["schemas"]["StoryTime"];
+            /** Branch */
+            branch: string;
+            /** Change Set Id */
+            change_set_id: string | null;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            /** Event */
+            event: components["schemas"]["EntityCreated"] | components["schemas"]["CoreAttributeSet"] | components["schemas"]["SurfaceAttributeSet"] | components["schemas"]["OutfitChanged"] | components["schemas"]["ConditionChanged"] | components["schemas"]["Moved"] | components["schemas"]["PropTransferred"] | components["schemas"]["PropTransformed"] | components["schemas"]["FactDeclared"] | components["schemas"]["KnowledgeGained"] | components["schemas"]["RelationshipChanged"] | components["schemas"]["EmotionSet"] | components["schemas"]["ThreadOpened"] | components["schemas"]["ThreadPaidOff"] | components["schemas"]["AnomalyRecorded"] | components["schemas"]["EpisodePublished"] | components["schemas"]["Retcon"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Seq */
+            seq: number;
+            /** Source */
+            source: {
+                [key: string]: unknown;
+            };
+            /** Story Pos */
+            story_pos: number;
+            /** Subject Id */
+            subject_id: string | null;
+            /** Superseded By */
+            superseded_by: string | null;
+            /** Type */
+            type: string;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
+        /** FactDeclared */
+        FactDeclared: {
+            /** Fact Id */
+            fact_id: string;
+            /** Statement */
+            statement: string;
+            /**
+             * Truth
+             * @default true
+             */
+            truth: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "FactDeclared";
+        };
+        /** ForbiddenActionRule */
+        ForbiddenActionRule: {
+            /** Actions */
+            actions: string[];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "forbidden_action";
+            /**
+             * Severity
+             * @default high
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high" | "blocker";
+            /** Subject */
+            subject: string;
+        };
+        /**
+         * GoldenRecordOut
+         * @description The entity with its projected state; `state.provenance` says which event set what.
+         */
+        GoldenRecordOut: {
+            /** Branch */
+            branch: string;
+            entity: components["schemas"]["EntityOut"];
+            state: components["schemas"]["EntityState"];
         };
         /** HealthReport */
         HealthReport: {
@@ -49,6 +780,121 @@ export interface components {
             status: "ok" | "degraded";
             /** Version */
             version: string;
+        };
+        /** Issue */
+        Issue: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Op Index */
+            op_index?: number | null;
+        };
+        /** KnowledgeGained */
+        KnowledgeGained: {
+            /**
+             * Belief
+             * @default true
+             */
+            belief: boolean;
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Fact Id */
+            fact_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "KnowledgeGained";
+        };
+        /**
+         * LintFinding
+         * @description One rule found violated. `op_index` points into the change set's ops, when known.
+         */
+        LintFinding: {
+            /**
+             * Confidence
+             * @default 1
+             */
+            confidence: number;
+            /**
+             * Evidence
+             * @default
+             */
+            evidence: string;
+            /**
+             * Executor
+             * @default structured
+             * @enum {string}
+             */
+            executor: "structured" | "llm" | "perception";
+            /** Message */
+            message: string;
+            /** Op Index */
+            op_index?: number | null;
+            /** Rule Id */
+            rule_id: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high" | "blocker";
+        };
+        /** Moved */
+        Moved: {
+            /**
+             * Location Id
+             * Format: uuid
+             */
+            location_id: string;
+            /** Mark */
+            mark?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "Moved";
+        };
+        /** OutfitChanged */
+        OutfitChanged: {
+            /** Outfit Slug */
+            outfit_slug: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "OutfitChanged";
+        };
+        /** Page[ChangeSetOut] */
+        Page_ChangeSetOut_: {
+            /** Items */
+            items: components["schemas"]["ChangeSetOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[EntityOut] */
+        Page_EntityOut_: {
+            /** Items */
+            items: components["schemas"]["EntityOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[EventOut] */
+        Page_EventOut_: {
+            /** Items */
+            items: components["schemas"]["EventOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[UniverseOut] */
+        Page_UniverseOut_: {
+            /** Items */
+            items: components["schemas"]["UniverseOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * Problem
@@ -70,6 +916,335 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** PropForm */
+        PropForm: {
+            /** Description */
+            description: string;
+            /** Slug */
+            slug: string;
+        };
+        /**
+         * PropTransferred
+         * @description Holder (character) or place (location) of a prop. None = nowhere / unknown.
+         */
+        PropTransferred: {
+            /** From Ref */
+            from_ref?: string | null;
+            /**
+             * Prop Id
+             * Format: uuid
+             */
+            prop_id: string;
+            /** To Ref */
+            to_ref?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "PropTransferred";
+        };
+        /** PropTransformed */
+        PropTransformed: {
+            /** Description */
+            description: string;
+            /** Into Slug */
+            into_slug: string;
+            /**
+             * Prop Id
+             * Format: uuid
+             */
+            prop_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "PropTransformed";
+        };
+        /** ProportionRule */
+        ProportionRule: {
+            /** A */
+            a: string;
+            /** B */
+            b: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "proportion";
+            /** Ratio */
+            ratio: number;
+            /**
+             * Severity
+             * @default high
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high" | "blocker";
+            /** Tolerance */
+            tolerance: number;
+        };
+        /**
+         * Provenance
+         * @description Where an attribute's current value comes from (golden record).
+         */
+        Provenance: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Seq */
+            seq: number;
+            /**
+             * Source
+             * @default {}
+             */
+            source: {
+                [key: string]: unknown;
+            };
+            /** Story Pos */
+            story_pos: number;
+        };
+        /** RejectIn */
+        RejectIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** RelationshipChanged */
+        RelationshipChanged: {
+            /**
+             * A
+             * Format: uuid
+             */
+            a: string;
+            /**
+             * B
+             * Format: uuid
+             */
+            b: string;
+            /** Kind */
+            kind: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "RelationshipChanged";
+            /** Value */
+            value: number;
+        };
+        /**
+         * Retcon
+         * @description Explicitly replaces an earlier event; replacement facts follow as new events.
+         */
+        Retcon: {
+            /** Reason */
+            reason: string;
+            /**
+             * Supersedes
+             * Format: uuid
+             */
+            supersedes: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "Retcon";
+        };
+        /** RulesIn */
+        RulesIn: {
+            /**
+             * Yaml
+             * @description rules: [...] as YAML (docs/plan.md, section 8)
+             */
+            yaml: string;
+        };
+        /** RulesOut */
+        RulesOut: {
+            /** Rules */
+            rules: (components["schemas"]["ForbiddenActionRule"] | components["schemas"]["StageInvariantRule"] | components["schemas"]["ProportionRule"] | components["schemas"]["DerivedRule"])[];
+            /** Yaml */
+            yaml: string;
+        };
+        /** StageInvariantRule */
+        StageInvariantRule: {
+            /**
+             * Aliases
+             * @default []
+             */
+            aliases: string[];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "stage_invariant";
+            /** Location */
+            location: string;
+            /**
+             * Severity
+             * @default high
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high" | "blocker";
+            /** Statement */
+            statement: string;
+        };
+        /** StoryTime */
+        StoryTime: {
+            /**
+             * Beat
+             * @default 0
+             */
+            beat: number;
+            /** Episode */
+            episode: number;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /** Scene */
+            scene: number;
+            /**
+             * Shot
+             * @default 0
+             */
+            shot: number;
+        };
+        /** SurfaceAttributeSet */
+        SurfaceAttributeSet: {
+            /** Attr */
+            attr: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "SurfaceAttributeSet";
+            /** Value */
+            value: unknown;
+        };
+        /** ThreadOpened */
+        ThreadOpened: {
+            /** Setup */
+            setup: string;
+            /** Thread Id */
+            thread_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ThreadOpened";
+        };
+        /** ThreadPaidOff */
+        ThreadPaidOff: {
+            /** Payoff */
+            payoff: string;
+            /** Thread Id */
+            thread_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ThreadPaidOff";
+        };
+        /** UniverseIn */
+        UniverseIn: {
+            /**
+             * Bible Md
+             * @default
+             */
+            bible_md: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /**
+             * Style
+             * @default {}
+             */
+            style: {
+                [key: string]: unknown;
+            };
+        };
+        /** UniverseOut */
+        UniverseOut: {
+            /** Bible Md */
+            bible_md: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Style */
+            style: {
+                [key: string]: unknown;
+            };
+        };
+        /** UniversePatch */
+        UniversePatch: {
+            /** Bible Md */
+            bible_md?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Style */
+            style?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * ValidationReport
+         * @description Stored in `change_sets.validation`; readable by agents (`to_text`) and the console.
+         */
+        ValidationReport: {
+            /** Approval Reasons */
+            approval_reasons?: string[];
+            /** Assumed Rules */
+            assumed_rules?: string[];
+            /** Auto Approved By */
+            auto_approved_by?: string | null;
+            /** Checked At */
+            checked_at?: string | null;
+            /** Conflicts */
+            conflicts?: components["schemas"]["Conflict"][];
+            /** Errors */
+            errors?: components["schemas"]["Issue"][];
+            /** Head Seq */
+            head_seq?: number | null;
+            /** Lint */
+            lint?: components["schemas"]["LintFinding"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -79,6 +1254,381 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_change_sets_api_v1_change_sets_get: {
+        parameters: {
+            query: {
+                universe_id: string;
+                status?: ("proposed" | "invalid" | "awaiting_approval" | "approved" | "applied" | "rejected" | "conflicted")[] | null;
+                branch?: string | null;
+                /** @description Opaque cursor from the previous page's next_cursor */
+                cursor?: string | null;
+                /** @description Page size (≤ 200) */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ChangeSetOut_"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    propose_api_v1_change_sets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeSetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeSetOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_api_v1_change_sets__change_set_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                change_set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeSetOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    approve_api_v1_change_sets__change_set_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                change_set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeSetOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    reject_api_v1_change_sets__change_set_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                change_set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeSetOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    golden_record_api_v1_entities__entity_id__get: {
+        parameters: {
+            query?: {
+                branch?: string;
+            };
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoldenRecordOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    history_api_v1_entities__entity_id__history_get: {
+        parameters: {
+            query?: {
+                branch?: string;
+                /** @description Opaque cursor from the previous page's next_cursor */
+                cursor?: string | null;
+                /** @description Page size (≤ 200) */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_EventOut_"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    state_at_api_v1_entities__entity_id__state_get: {
+        parameters: {
+            query?: {
+                episode?: number | null;
+                scene?: number | null;
+                beat?: number | null;
+                shot?: number | null;
+                branch?: string;
+            };
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityState"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     get_health_api_v1_health_get: {
         parameters: {
             query?: never;
@@ -95,6 +1645,431 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthReport"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_universes_api_v1_universes_get: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the previous page's next_cursor */
+                cursor?: string | null;
+                /** @description Page size (≤ 200) */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_UniverseOut_"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    create_api_v1_universes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UniverseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UniverseOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_api_v1_universes__universe_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UniverseOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    update_api_v1_universes__universe_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UniversePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UniverseOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_entities_api_v1_universes__universe_id__entities_get: {
+        parameters: {
+            query?: {
+                kind?: string | null;
+                branch?: string;
+                /** @description Opaque cursor from the previous page's next_cursor */
+                cursor?: string | null;
+                /** @description Page size (≤ 200) */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_EntityOut_"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    create_entity_api_v1_universes__universe_id__entities_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntityIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityCreatedOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_events_api_v1_universes__universe_id__events_get: {
+        parameters: {
+            query?: {
+                branch?: string;
+                subject?: string | null;
+                /** @description Event types to keep */
+                type?: string[] | null;
+                from_pos?: number | null;
+                to_pos?: number | null;
+                /** @description Opaque cursor from the previous page's next_cursor */
+                cursor?: string | null;
+                /** @description Page size (≤ 200) */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_EventOut_"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_rules_api_v1_universes__universe_id__rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    write_rules_api_v1_universes__universe_id__rules_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RulesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesOut"];
                 };
             };
             /** @description Client error */

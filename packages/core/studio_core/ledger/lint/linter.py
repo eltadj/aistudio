@@ -88,8 +88,9 @@ Segments = Sequence[tuple[int | None, str]]
 
 class UniverseLinter:
     def __init__(
-        self, session: AsyncSession, llm: LLMClient, *, model: str, config: LintConfig
+        self, session: AsyncSession, llm: LLMClient | None, *, model: str, config: LintConfig
     ) -> None:
+        """`llm=None` runs the structured executor only (llm rules are skipped and logged)."""
         self.session = session
         self.llm = llm
         self.model = model
@@ -256,6 +257,10 @@ class _Run:
         return await self.judge(rule, question)
 
     async def judge(self, rule: AnyRule, question: str) -> list[LintFinding]:
+        llm = self.linter.llm
+        if llm is None:
+            log.warning("lint.llm_unavailable", rule_id=rule.id)
+            return []
         for chunk in self.chunks():
             call = LLMCall(
                 purpose=f"lint.{rule.kind}",
@@ -265,7 +270,7 @@ class _Run:
                 max_tokens=self.config.llm_max_tokens,
                 metadata={"rule_id": rule.id, "universe_id": str(self.subject.universe_id)},
             )
-            verdict = (await self.linter.llm.structured(call, LintVerdict)).output
+            verdict = (await llm.structured(call, LintVerdict)).output
             if verdict.violated and verdict.confidence >= self.config.llm_min_confidence:
                 return [
                     LintFinding(

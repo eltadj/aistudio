@@ -1,6 +1,225 @@
 {
   "components": {
     "schemas": {
+      "ActiveCondition": {
+        "additionalProperties": false,
+        "properties": {
+          "body_part": {
+            "default": "",
+            "title": "Body Part",
+            "type": "string"
+          },
+          "condition": {
+            "title": "Condition",
+            "type": "string"
+          },
+          "side": {
+            "default": "none",
+            "title": "Side",
+            "type": "string"
+          },
+          "since_pos": {
+            "title": "Since Pos",
+            "type": "integer"
+          },
+          "visible": {
+            "default": true,
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "condition",
+          "since_pos"
+        ],
+        "title": "ActiveCondition",
+        "type": "object"
+      },
+      "AnomalyRecorded": {
+        "additionalProperties": false,
+        "description": "Assumed exception to a lint rule (e.g. \"dryer 7\").",
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "rule_id": {
+            "minLength": 1,
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "AnomalyRecorded",
+            "default": "AnomalyRecorded",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "description"
+        ],
+        "title": "AnomalyRecorded",
+        "type": "object"
+      },
+      "ApproveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "ApproveIn",
+        "type": "object"
+      },
+      "ChangeSetIn": {
+        "additionalProperties": false,
+        "properties": {
+          "base_seq": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Seq"
+          },
+          "branch": {
+            "default": "main",
+            "title": "Branch",
+            "type": "string"
+          },
+          "ops": {
+            "description": "Events as {subject_id?, story_pos | at, event: {type, …}, source_ref?}; malformed ops are reported in validation.errors",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "minItems": 1,
+            "title": "Ops",
+            "type": "array"
+          },
+          "summary": {
+            "minLength": 1,
+            "title": "Summary",
+            "type": "string"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "universe_id",
+          "summary",
+          "ops"
+        ],
+        "title": "ChangeSetIn",
+        "type": "object"
+      },
+      "ChangeSetOut": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "author_kind": {
+            "title": "Author Kind",
+            "type": "string"
+          },
+          "base_seq": {
+            "title": "Base Seq",
+            "type": "integer"
+          },
+          "branch": {
+            "title": "Branch",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ops": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Ops",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "invalid",
+              "awaiting_approval",
+              "approved",
+              "applied",
+              "rejected",
+              "conflicted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ValidationReport"
+          }
+        },
+        "required": [
+          "id",
+          "universe_id",
+          "branch",
+          "base_seq",
+          "author_kind",
+          "author",
+          "summary",
+          "ops",
+          "status",
+          "validation",
+          "created_at",
+          "decided_at"
+        ],
+        "title": "ChangeSetOut",
+        "type": "object"
+      },
       "CheckResult": {
         "properties": {
           "detail": {
@@ -22,6 +241,892 @@
           "latency_ms"
         ],
         "title": "CheckResult",
+        "type": "object"
+      },
+      "ConditionChanged": {
+        "additionalProperties": false,
+        "description": "Injury, bandage, carried object… `active=False` ends the condition.",
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "body_part": {
+            "default": "",
+            "title": "Body Part",
+            "type": "string"
+          },
+          "condition": {
+            "minLength": 1,
+            "title": "Condition",
+            "type": "string"
+          },
+          "side": {
+            "default": "none",
+            "enum": [
+              "left",
+              "right",
+              "both",
+              "none"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "type": {
+            "const": "ConditionChanged",
+            "default": "ConditionChanged",
+            "title": "Type",
+            "type": "string"
+          },
+          "visible": {
+            "default": true,
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "condition"
+        ],
+        "title": "ConditionChanged",
+        "type": "object"
+      },
+      "Conflict": {
+        "description": "An op of the change set and a later event on the branch share a subject.",
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "op_index": {
+            "title": "Op Index",
+            "type": "integer"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op_index",
+          "subject",
+          "event_id",
+          "seq",
+          "type"
+        ],
+        "title": "Conflict",
+        "type": "object"
+      },
+      "CoreAttributeSet": {
+        "additionalProperties": false,
+        "description": "Changes the identity core. Always needs human approval.",
+        "properties": {
+          "attr": {
+            "minLength": 1,
+            "title": "Attr",
+            "type": "string"
+          },
+          "type": {
+            "const": "CoreAttributeSet",
+            "default": "CoreAttributeSet",
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "attr",
+          "value"
+        ],
+        "title": "CoreAttributeSet",
+        "type": "object"
+      },
+      "DerivedRule": {
+        "additionalProperties": false,
+        "properties": {
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "derived",
+            "default": "derived",
+            "title": "Kind",
+            "type": "string"
+          },
+          "severity": {
+            "default": "high",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "blocker"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "pattern": "^(character|location|prop|outfit|voice|creature|faction):[a-z0-9][a-z0-9-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "DerivedRule",
+        "type": "object"
+      },
+      "Emotion": {
+        "additionalProperties": false,
+        "properties": {
+          "arousal": {
+            "title": "Arousal",
+            "type": "number"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "valence": {
+            "title": "Valence",
+            "type": "number"
+          }
+        },
+        "required": [
+          "label",
+          "valence",
+          "arousal"
+        ],
+        "title": "Emotion",
+        "type": "object"
+      },
+      "EmotionSet": {
+        "additionalProperties": false,
+        "properties": {
+          "arousal": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Arousal",
+            "type": "number"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "type": {
+            "const": "EmotionSet",
+            "default": "EmotionSet",
+            "title": "Type",
+            "type": "string"
+          },
+          "valence": {
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Valence",
+            "type": "number"
+          }
+        },
+        "required": [
+          "character_id",
+          "label",
+          "valence",
+          "arousal"
+        ],
+        "title": "EmotionSet",
+        "type": "object"
+      },
+      "EntityCreated": {
+        "additionalProperties": false,
+        "properties": {
+          "core": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Core",
+            "type": "object"
+          },
+          "description_short": {
+            "default": "",
+            "title": "Description Short",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "character",
+              "location",
+              "prop",
+              "outfit",
+              "voice",
+              "creature",
+              "faction"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 80,
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Slug",
+            "type": "string"
+          },
+          "type": {
+            "const": "EntityCreated",
+            "default": "EntityCreated",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "slug",
+          "name"
+        ],
+        "title": "EntityCreated",
+        "type": "object"
+      },
+      "EntityCreatedOut": {
+        "properties": {
+          "change_set": {
+            "$ref": "#/components/schemas/ChangeSetOut"
+          },
+          "entity": {
+            "$ref": "#/components/schemas/EntityOut"
+          }
+        },
+        "required": [
+          "entity",
+          "change_set"
+        ],
+        "title": "EntityCreatedOut",
+        "type": "object"
+      },
+      "EntityIn": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/StoryTime",
+            "description": "Story time of the creation (default: before episode 1)"
+          },
+          "branch": {
+            "default": "main",
+            "title": "Branch",
+            "type": "string"
+          },
+          "core": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Core",
+            "type": "object"
+          },
+          "description_short": {
+            "default": "",
+            "title": "Description Short",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "character",
+              "location",
+              "prop",
+              "outfit",
+              "voice",
+              "creature",
+              "faction"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 80,
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "slug",
+          "name"
+        ],
+        "title": "EntityIn",
+        "type": "object"
+      },
+      "EntityOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description_short": {
+            "title": "Description Short",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "universe_id",
+          "kind",
+          "slug",
+          "name",
+          "description_short",
+          "created_at"
+        ],
+        "title": "EntityOut",
+        "type": "object"
+      },
+      "EntityState": {
+        "additionalProperties": false,
+        "properties": {
+          "conditions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ActiveCondition"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "core": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Core",
+            "type": "object"
+          },
+          "description_short": {
+            "default": "",
+            "title": "Description Short",
+            "type": "string"
+          },
+          "emotion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Emotion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "exists": {
+            "default": false,
+            "title": "Exists",
+            "type": "boolean"
+          },
+          "form": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropForm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holder_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Id"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "last_seq": {
+            "default": 0,
+            "title": "Last Seq",
+            "type": "integer"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mark"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "outfit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outfit"
+          },
+          "provenance": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Provenance"
+            },
+            "default": {},
+            "title": "Provenance",
+            "type": "object"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "story_pos": {
+            "default": 0,
+            "title": "Story Pos",
+            "type": "integer"
+          },
+          "surface": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Surface",
+            "type": "object"
+          }
+        },
+        "required": [
+          "entity_id"
+        ],
+        "title": "EntityState",
+        "type": "object"
+      },
+      "EpisodePublished": {
+        "additionalProperties": false,
+        "properties": {
+          "branch": {
+            "default": "",
+            "title": "Branch",
+            "type": "string"
+          },
+          "episode_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Id"
+          },
+          "type": {
+            "const": "EpisodePublished",
+            "default": "EpisodePublished",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "EpisodePublished",
+        "type": "object"
+      },
+      "EventOut": {
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/StoryTime"
+          },
+          "branch": {
+            "title": "Branch",
+            "type": "string"
+          },
+          "change_set_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Set Id"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "event": {
+            "discriminator": {
+              "mapping": {
+                "AnomalyRecorded": "#/components/schemas/AnomalyRecorded",
+                "ConditionChanged": "#/components/schemas/ConditionChanged",
+                "CoreAttributeSet": "#/components/schemas/CoreAttributeSet",
+                "EmotionSet": "#/components/schemas/EmotionSet",
+                "EntityCreated": "#/components/schemas/EntityCreated",
+                "EpisodePublished": "#/components/schemas/EpisodePublished",
+                "FactDeclared": "#/components/schemas/FactDeclared",
+                "KnowledgeGained": "#/components/schemas/KnowledgeGained",
+                "Moved": "#/components/schemas/Moved",
+                "OutfitChanged": "#/components/schemas/OutfitChanged",
+                "PropTransferred": "#/components/schemas/PropTransferred",
+                "PropTransformed": "#/components/schemas/PropTransformed",
+                "RelationshipChanged": "#/components/schemas/RelationshipChanged",
+                "Retcon": "#/components/schemas/Retcon",
+                "SurfaceAttributeSet": "#/components/schemas/SurfaceAttributeSet",
+                "ThreadOpened": "#/components/schemas/ThreadOpened",
+                "ThreadPaidOff": "#/components/schemas/ThreadPaidOff"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EntityCreated"
+              },
+              {
+                "$ref": "#/components/schemas/CoreAttributeSet"
+              },
+              {
+                "$ref": "#/components/schemas/SurfaceAttributeSet"
+              },
+              {
+                "$ref": "#/components/schemas/OutfitChanged"
+              },
+              {
+                "$ref": "#/components/schemas/ConditionChanged"
+              },
+              {
+                "$ref": "#/components/schemas/Moved"
+              },
+              {
+                "$ref": "#/components/schemas/PropTransferred"
+              },
+              {
+                "$ref": "#/components/schemas/PropTransformed"
+              },
+              {
+                "$ref": "#/components/schemas/FactDeclared"
+              },
+              {
+                "$ref": "#/components/schemas/KnowledgeGained"
+              },
+              {
+                "$ref": "#/components/schemas/RelationshipChanged"
+              },
+              {
+                "$ref": "#/components/schemas/EmotionSet"
+              },
+              {
+                "$ref": "#/components/schemas/ThreadOpened"
+              },
+              {
+                "$ref": "#/components/schemas/ThreadPaidOff"
+              },
+              {
+                "$ref": "#/components/schemas/AnomalyRecorded"
+              },
+              {
+                "$ref": "#/components/schemas/EpisodePublished"
+              },
+              {
+                "$ref": "#/components/schemas/Retcon"
+              }
+            ],
+            "title": "Event"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "source": {
+            "additionalProperties": true,
+            "title": "Source",
+            "type": "object"
+          },
+          "story_pos": {
+            "title": "Story Pos",
+            "type": "integer"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Id"
+          },
+          "superseded_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded By"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "universe_id",
+          "branch",
+          "type",
+          "subject_id",
+          "story_pos",
+          "at",
+          "event",
+          "source",
+          "change_set_id",
+          "decided_at",
+          "superseded_by"
+        ],
+        "title": "EventOut",
+        "type": "object"
+      },
+      "FactDeclared": {
+        "additionalProperties": false,
+        "properties": {
+          "fact_id": {
+            "maxLength": 80,
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Fact Id",
+            "type": "string"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          },
+          "truth": {
+            "default": true,
+            "title": "Truth",
+            "type": "boolean"
+          },
+          "type": {
+            "const": "FactDeclared",
+            "default": "FactDeclared",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fact_id",
+          "statement"
+        ],
+        "title": "FactDeclared",
+        "type": "object"
+      },
+      "ForbiddenActionRule": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Actions",
+            "type": "array"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "forbidden_action",
+            "default": "forbidden_action",
+            "title": "Kind",
+            "type": "string"
+          },
+          "severity": {
+            "default": "high",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "blocker"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "subject": {
+            "pattern": "^(character|location|prop|outfit|voice|creature|faction):[a-z0-9][a-z0-9-]*$",
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "actions"
+        ],
+        "title": "ForbiddenActionRule",
+        "type": "object"
+      },
+      "GoldenRecordOut": {
+        "description": "The entity with its projected state; `state.provenance` says which event set what.",
+        "properties": {
+          "branch": {
+            "title": "Branch",
+            "type": "string"
+          },
+          "entity": {
+            "$ref": "#/components/schemas/EntityOut"
+          },
+          "state": {
+            "$ref": "#/components/schemas/EntityState"
+          }
+        },
+        "required": [
+          "entity",
+          "branch",
+          "state"
+        ],
+        "title": "GoldenRecordOut",
         "type": "object"
       },
       "HealthReport": {
@@ -60,6 +1165,294 @@
           "providers"
         ],
         "title": "HealthReport",
+        "type": "object"
+      },
+      "Issue": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "op_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Op Index"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "Issue",
+        "type": "object"
+      },
+      "KnowledgeGained": {
+        "additionalProperties": false,
+        "properties": {
+          "belief": {
+            "default": true,
+            "title": "Belief",
+            "type": "boolean"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "fact_id": {
+            "maxLength": 80,
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Fact Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "KnowledgeGained",
+            "default": "KnowledgeGained",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "fact_id"
+        ],
+        "title": "KnowledgeGained",
+        "type": "object"
+      },
+      "LintFinding": {
+        "additionalProperties": false,
+        "description": "One rule found violated. `op_index` points into the change set's ops, when known.",
+        "properties": {
+          "confidence": {
+            "default": 1.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "evidence": {
+            "default": "",
+            "title": "Evidence",
+            "type": "string"
+          },
+          "executor": {
+            "default": "structured",
+            "enum": [
+              "structured",
+              "llm",
+              "perception"
+            ],
+            "title": "Executor",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "op_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Op Index"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "blocker"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "severity",
+          "message"
+        ],
+        "title": "LintFinding",
+        "type": "object"
+      },
+      "Moved": {
+        "additionalProperties": false,
+        "properties": {
+          "location_id": {
+            "format": "uuid",
+            "title": "Location Id",
+            "type": "string"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mark"
+          },
+          "type": {
+            "const": "Moved",
+            "default": "Moved",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "location_id"
+        ],
+        "title": "Moved",
+        "type": "object"
+      },
+      "OutfitChanged": {
+        "additionalProperties": false,
+        "properties": {
+          "outfit_slug": {
+            "maxLength": 80,
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Outfit Slug",
+            "type": "string"
+          },
+          "type": {
+            "const": "OutfitChanged",
+            "default": "OutfitChanged",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outfit_slug"
+        ],
+        "title": "OutfitChanged",
+        "type": "object"
+      },
+      "Page_ChangeSetOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeSetOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[ChangeSetOut]",
+        "type": "object"
+      },
+      "Page_EntityOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EntityOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[EntityOut]",
+        "type": "object"
+      },
+      "Page_EventOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EventOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[EventOut]",
+        "type": "object"
+      },
+      "Page_UniverseOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UniverseOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[UniverseOut]",
         "type": "object"
       },
       "Problem": {
@@ -107,6 +1500,725 @@
         ],
         "title": "Problem",
         "type": "object"
+      },
+      "PropForm": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "description"
+        ],
+        "title": "PropForm",
+        "type": "object"
+      },
+      "PropTransferred": {
+        "additionalProperties": false,
+        "description": "Holder (character) or place (location) of a prop. None = nowhere / unknown.",
+        "properties": {
+          "from_ref": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Ref"
+          },
+          "prop_id": {
+            "format": "uuid",
+            "title": "Prop Id",
+            "type": "string"
+          },
+          "to_ref": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Ref"
+          },
+          "type": {
+            "const": "PropTransferred",
+            "default": "PropTransferred",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prop_id"
+        ],
+        "title": "PropTransferred",
+        "type": "object"
+      },
+      "PropTransformed": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "into_slug": {
+            "maxLength": 80,
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Into Slug",
+            "type": "string"
+          },
+          "prop_id": {
+            "format": "uuid",
+            "title": "Prop Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "PropTransformed",
+            "default": "PropTransformed",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prop_id",
+          "into_slug",
+          "description"
+        ],
+        "title": "PropTransformed",
+        "type": "object"
+      },
+      "ProportionRule": {
+        "additionalProperties": false,
+        "properties": {
+          "a": {
+            "pattern": "^(character|location|prop|outfit|voice|creature|faction):[a-z0-9][a-z0-9-]*$",
+            "title": "A",
+            "type": "string"
+          },
+          "b": {
+            "pattern": "^(character|location|prop|outfit|voice|creature|faction):[a-z0-9][a-z0-9-]*$",
+            "title": "B",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "proportion",
+            "default": "proportion",
+            "title": "Kind",
+            "type": "string"
+          },
+          "ratio": {
+            "exclusiveMinimum": 0.0,
+            "title": "Ratio",
+            "type": "number"
+          },
+          "severity": {
+            "default": "high",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "blocker"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "tolerance": {
+            "minimum": 0.0,
+            "title": "Tolerance",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "a",
+          "b",
+          "ratio",
+          "tolerance"
+        ],
+        "title": "ProportionRule",
+        "type": "object"
+      },
+      "Provenance": {
+        "additionalProperties": false,
+        "description": "Where an attribute's current value comes from (golden record).",
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "source": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Source",
+            "type": "object"
+          },
+          "story_pos": {
+            "title": "Story Pos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_id",
+          "seq",
+          "story_pos"
+        ],
+        "title": "Provenance",
+        "type": "object"
+      },
+      "RejectIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RejectIn",
+        "type": "object"
+      },
+      "RelationshipChanged": {
+        "additionalProperties": false,
+        "properties": {
+          "a": {
+            "format": "uuid",
+            "title": "A",
+            "type": "string"
+          },
+          "b": {
+            "format": "uuid",
+            "title": "B",
+            "type": "string"
+          },
+          "kind": {
+            "minLength": 1,
+            "title": "Kind",
+            "type": "string"
+          },
+          "type": {
+            "const": "RelationshipChanged",
+            "default": "RelationshipChanged",
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "kind",
+          "value"
+        ],
+        "title": "RelationshipChanged",
+        "type": "object"
+      },
+      "Retcon": {
+        "additionalProperties": false,
+        "description": "Explicitly replaces an earlier event; replacement facts follow as new events.",
+        "properties": {
+          "reason": {
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "supersedes": {
+            "format": "uuid",
+            "title": "Supersedes",
+            "type": "string"
+          },
+          "type": {
+            "const": "Retcon",
+            "default": "Retcon",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "supersedes",
+          "reason"
+        ],
+        "title": "Retcon",
+        "type": "object"
+      },
+      "RulesIn": {
+        "additionalProperties": false,
+        "properties": {
+          "yaml": {
+            "description": "rules: [...] as YAML (docs/plan.md, section 8)",
+            "title": "Yaml",
+            "type": "string"
+          }
+        },
+        "required": [
+          "yaml"
+        ],
+        "title": "RulesIn",
+        "type": "object"
+      },
+      "RulesOut": {
+        "properties": {
+          "rules": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "derived": "#/components/schemas/DerivedRule",
+                  "forbidden_action": "#/components/schemas/ForbiddenActionRule",
+                  "proportion": "#/components/schemas/ProportionRule",
+                  "stage_invariant": "#/components/schemas/StageInvariantRule"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ForbiddenActionRule"
+                },
+                {
+                  "$ref": "#/components/schemas/StageInvariantRule"
+                },
+                {
+                  "$ref": "#/components/schemas/ProportionRule"
+                },
+                {
+                  "$ref": "#/components/schemas/DerivedRule"
+                }
+              ]
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "yaml": {
+            "title": "Yaml",
+            "type": "string"
+          }
+        },
+        "required": [
+          "yaml",
+          "rules"
+        ],
+        "title": "RulesOut",
+        "type": "object"
+      },
+      "StageInvariantRule": {
+        "additionalProperties": false,
+        "properties": {
+          "aliases": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "stage_invariant",
+            "default": "stage_invariant",
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "pattern": "^(character|location|prop|outfit|voice|creature|faction):[a-z0-9][a-z0-9-]*$",
+            "title": "Location",
+            "type": "string"
+          },
+          "severity": {
+            "default": "high",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "blocker"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "statement": {
+            "minLength": 1,
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "location",
+          "statement"
+        ],
+        "title": "StageInvariantRule",
+        "type": "object"
+      },
+      "StoryTime": {
+        "additionalProperties": false,
+        "properties": {
+          "beat": {
+            "default": 0,
+            "maximum": 65535.0,
+            "minimum": 0.0,
+            "title": "Beat",
+            "type": "integer"
+          },
+          "episode": {
+            "maximum": 32767.0,
+            "minimum": 0.0,
+            "title": "Episode",
+            "type": "integer"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "scene": {
+            "maximum": 65535.0,
+            "minimum": 0.0,
+            "title": "Scene",
+            "type": "integer"
+          },
+          "shot": {
+            "default": 0,
+            "maximum": 65535.0,
+            "minimum": 0.0,
+            "title": "Shot",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "episode",
+          "scene"
+        ],
+        "title": "StoryTime",
+        "type": "object"
+      },
+      "SurfaceAttributeSet": {
+        "additionalProperties": false,
+        "properties": {
+          "attr": {
+            "minLength": 1,
+            "title": "Attr",
+            "type": "string"
+          },
+          "type": {
+            "const": "SurfaceAttributeSet",
+            "default": "SurfaceAttributeSet",
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "attr",
+          "value"
+        ],
+        "title": "SurfaceAttributeSet",
+        "type": "object"
+      },
+      "ThreadOpened": {
+        "additionalProperties": false,
+        "properties": {
+          "setup": {
+            "title": "Setup",
+            "type": "string"
+          },
+          "thread_id": {
+            "maxLength": 80,
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Thread Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "ThreadOpened",
+            "default": "ThreadOpened",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "thread_id",
+          "setup"
+        ],
+        "title": "ThreadOpened",
+        "type": "object"
+      },
+      "ThreadPaidOff": {
+        "additionalProperties": false,
+        "properties": {
+          "payoff": {
+            "title": "Payoff",
+            "type": "string"
+          },
+          "thread_id": {
+            "maxLength": 80,
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Thread Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "ThreadPaidOff",
+            "default": "ThreadPaidOff",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "thread_id",
+          "payoff"
+        ],
+        "title": "ThreadPaidOff",
+        "type": "object"
+      },
+      "UniverseIn": {
+        "additionalProperties": false,
+        "properties": {
+          "bible_md": {
+            "default": "",
+            "title": "Bible Md",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 80,
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Slug",
+            "type": "string"
+          },
+          "style": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Style",
+            "type": "object"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "UniverseIn",
+        "type": "object"
+      },
+      "UniverseOut": {
+        "properties": {
+          "bible_md": {
+            "title": "Bible Md",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "style": {
+            "additionalProperties": true,
+            "title": "Style",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "bible_md",
+          "style",
+          "created_at"
+        ],
+        "title": "UniverseOut",
+        "type": "object"
+      },
+      "UniversePatch": {
+        "additionalProperties": false,
+        "properties": {
+          "bible_md": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bible Md"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          }
+        },
+        "title": "UniversePatch",
+        "type": "object"
+      },
+      "ValidationReport": {
+        "description": "Stored in `change_sets.validation`; readable by agents (`to_text`) and the console.",
+        "properties": {
+          "approval_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Approval Reasons",
+            "type": "array"
+          },
+          "assumed_rules": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumed Rules",
+            "type": "array"
+          },
+          "auto_approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Approved By"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/Conflict"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "head_seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Seq"
+          },
+          "lint": {
+            "items": {
+              "$ref": "#/components/schemas/LintFinding"
+            },
+            "title": "Lint",
+            "type": "array"
+          }
+        },
+        "title": "ValidationReport",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
       }
     }
   },
@@ -116,6 +2228,784 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/change-sets": {
+      "get": {
+        "description": "Most recent first.",
+        "operationId": "list_change_sets_api_v1_change_sets_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "proposed",
+                      "invalid",
+                      "awaiting_approval",
+                      "approved",
+                      "applied",
+                      "rejected",
+                      "conflicted"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Branch"
+            }
+          },
+          {
+            "description": "Opaque cursor from the previous page's next_cursor",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous page's next_cursor",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Page size (≤ 200)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size (≤ 200)",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ChangeSetOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Change Sets",
+        "tags": [
+          "change-sets"
+        ]
+      },
+      "post": {
+        "operationId": "propose_api_v1_change_sets_post",
+        "parameters": [
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeSetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Propose",
+        "tags": [
+          "change-sets"
+        ]
+      }
+    },
+    "/api/v1/change-sets/{change_set_id}": {
+      "get": {
+        "operationId": "read_api_v1_change_sets__change_set_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_set_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Set Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read",
+        "tags": [
+          "change-sets"
+        ]
+      }
+    },
+    "/api/v1/change-sets/{change_set_id}/approve": {
+      "post": {
+        "description": "Human approval; the change set is applied at once (or becomes `conflicted`).",
+        "operationId": "approve_api_v1_change_sets__change_set_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_set_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Set Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApproveIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Approve",
+        "tags": [
+          "change-sets"
+        ]
+      }
+    },
+    "/api/v1/change-sets/{change_set_id}/reject": {
+      "post": {
+        "operationId": "reject_api_v1_change_sets__change_set_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_set_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Set Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reject",
+        "tags": [
+          "change-sets"
+        ]
+      }
+    },
+    "/api/v1/entities/{entity_id}": {
+      "get": {
+        "operationId": "golden_record_api_v1_entities__entity_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "required": false,
+            "schema": {
+              "default": "main",
+              "title": "Branch",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoldenRecordOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Golden Record",
+        "tags": [
+          "entities"
+        ]
+      }
+    },
+    "/api/v1/entities/{entity_id}/history": {
+      "get": {
+        "description": "Events of the entity, most recent decision first.",
+        "operationId": "history_api_v1_entities__entity_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "required": false,
+            "schema": {
+              "default": "main",
+              "title": "Branch",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Opaque cursor from the previous page's next_cursor",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous page's next_cursor",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Page size (≤ 200)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size (≤ 200)",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_EventOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "History",
+        "tags": [
+          "entities"
+        ]
+      }
+    },
+    "/api/v1/entities/{entity_id}/state": {
+      "get": {
+        "operationId": "state_at_api_v1_entities__entity_id__state_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "episode",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 32767,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Episode"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scene",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 65535,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scene"
+            }
+          },
+          {
+            "in": "query",
+            "name": "beat",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 65535,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Beat"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shot",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 65535,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Shot"
+            }
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "required": false,
+            "schema": {
+              "default": "main",
+              "title": "Branch",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "State At",
+        "tags": [
+          "entities"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "get_health_api_v1_health_get",
@@ -156,6 +3046,845 @@
         "summary": "Service health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/universes": {
+      "get": {
+        "operationId": "list_universes_api_v1_universes_get",
+        "parameters": [
+          {
+            "description": "Opaque cursor from the previous page's next_cursor",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous page's next_cursor",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Page size (≤ 200)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size (≤ 200)",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_UniverseOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Universes",
+        "tags": [
+          "universes"
+        ]
+      },
+      "post": {
+        "operationId": "create_api_v1_universes_post",
+        "parameters": [
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UniverseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UniverseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create",
+        "tags": [
+          "universes"
+        ]
+      }
+    },
+    "/api/v1/universes/{universe_id}": {
+      "get": {
+        "operationId": "read_api_v1_universes__universe_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UniverseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read",
+        "tags": [
+          "universes"
+        ]
+      },
+      "patch": {
+        "operationId": "update_api_v1_universes__universe_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UniversePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UniverseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update",
+        "tags": [
+          "universes"
+        ]
+      }
+    },
+    "/api/v1/universes/{universe_id}/entities": {
+      "get": {
+        "operationId": "list_entities_api_v1_universes__universe_id__entities_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "required": false,
+            "schema": {
+              "default": "main",
+              "title": "Branch",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Opaque cursor from the previous page's next_cursor",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous page's next_cursor",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Page size (≤ 200)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size (≤ 200)",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_EntityOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Entities",
+        "tags": [
+          "universes"
+        ]
+      },
+      "post": {
+        "description": "Create an entity through a change set authored by the caller.",
+        "operationId": "create_entity_api_v1_universes__universe_id__entities_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntityIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityCreatedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Entity",
+        "tags": [
+          "universes"
+        ]
+      }
+    },
+    "/api/v1/universes/{universe_id}/events": {
+      "get": {
+        "description": "Ledger query, in `seq` order (the order decisions were recorded).",
+        "operationId": "list_events_api_v1_universes__universe_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "required": false,
+            "schema": {
+              "default": "main",
+              "title": "Branch",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject"
+            }
+          },
+          {
+            "description": "Event types to keep",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Event types to keep",
+              "title": "Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_pos",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Pos"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_pos",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Pos"
+            }
+          },
+          {
+            "description": "Opaque cursor from the previous page's next_cursor",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous page's next_cursor",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Page size (≤ 200)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size (≤ 200)",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_EventOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Events",
+        "tags": [
+          "universes"
+        ]
+      }
+    },
+    "/api/v1/universes/{universe_id}/rules": {
+      "get": {
+        "operationId": "read_rules_api_v1_universes__universe_id__rules_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Rules",
+        "tags": [
+          "universes"
+        ]
+      },
+      "put": {
+        "description": "Replace the lint rules. Every entity a rule names must exist in the universe.",
+        "operationId": "write_rules_api_v1_universes__universe_id__rules_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Write Rules",
+        "tags": [
+          "universes"
         ]
       }
     }

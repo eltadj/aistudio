@@ -10,8 +10,12 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from studio_core.config import LintConfig
 from studio_core.db.session import Database
 from studio_core.errors import Unauthorized
+from studio_core.ledger.lint import CanonLinter
+from studio_core.ledger.lint.linter import UniverseLinter
+from studio_core.providers.llm import LLMClient
 from studio_core.settings import Settings
 
 _bearer = HTTPBearer(auto_error=False)
@@ -64,5 +68,18 @@ def require_user(
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 DatabaseDep = Annotated[Database, Depends(get_database)]
-SessionDep = Annotated[AsyncSession, Depends(get_session)]
+# scope="function": the unit of work commits before the response is sent, so a failed
+# commit becomes an error response instead of a 2xx for a rolled-back write.
+SessionDep = Annotated[AsyncSession, Depends(get_session, scope="function")]
 UserDep = Annotated[str, Depends(require_user)]
+
+
+def get_linter(request: Request, session: SessionDep, settings: SettingsDep) -> CanonLinter:
+    """Canon linter for change set validation. Without an LLM client (until BudgetGuard is
+    wired, M3) only the structured executor runs."""
+    llm: LLMClient | None = getattr(request.app.state, "llm", None)
+    config: LintConfig = request.app.state.lint_config
+    return UniverseLinter(session, llm, model=settings.agent_models.lint, config=config)
+
+
+LinterDep = Annotated[CanonLinter, Depends(get_linter)]

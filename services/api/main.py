@@ -16,21 +16,29 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from services.api.problems import PROBLEM_RESPONSES, install_problem_handlers
-from services.api.routers import health
+from services.api.routers import change_sets, entities, health, universes
 from studio_core import __version__
+from studio_core.config import load_lint_config
 from studio_core.db.session import Database
 from studio_core.logging import configure_logging, get_logger
+from studio_core.providers.llm import LLMClient
 from studio_core.settings import Settings, load_settings
 
 API_PREFIX = "/api/v1"
 
 
-def create_app(settings: Settings | None = None, db: Database | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    db: Database | None = None,
+    llm: LLMClient | None = None,
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         s = settings or load_settings()
         configure_logging(s.log_level, json=s.log_json, secrets=s.secret_values())
         app.state.settings = s
+        app.state.lint_config = load_lint_config(s.config_dir)
+        app.state.llm = llm
         app.state.db = db or Database(s.database_url, pool_size=s.database_pool_size)
         get_logger("api").info("api.started", env=s.studio_env, version=__version__)
         try:
@@ -50,6 +58,8 @@ def create_app(settings: Settings | None = None, db: Database | None = None) -> 
     )
     if settings is not None:
         app.state.settings = settings
+        app.state.lint_config = load_lint_config(settings.config_dir)
+    app.state.llm = llm
     cors_origins = (
         settings.cors_origins
         if settings is not None
@@ -68,6 +78,9 @@ def create_app(settings: Settings | None = None, db: Database | None = None) -> 
 
     api = APIRouter(prefix=API_PREFIX)
     api.include_router(health.router)
+    api.include_router(universes.router)
+    api.include_router(entities.router)
+    api.include_router(change_sets.router)
     app.include_router(api)
     return app
 

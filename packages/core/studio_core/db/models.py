@@ -540,4 +540,24 @@ class ChatMessage(Base):
     created_at: Mapped[datetime] = _created_at()
 
 
+# ===== API (ADR 0001) =====
+class IdempotencyKey(Base):
+    __tablename__ = "idempotency_keys"
+    __table_args__ = (
+        CheckConstraint(
+            "length(key) >= 1 and length(key) <= 255", name="idempotency_keys_key_check"
+        ),
+        Index("idempotency_keys_created_idx", "created_at"),
+    )
+
+    principal: Mapped[str] = mapped_column(Text, primary_key=True)
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    method: Mapped[str] = mapped_column(Text, nullable=False)
+    path: Mapped[str] = mapped_column(Text, nullable=False)
+    request_sha256: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    status_code: Mapped[int] = mapped_column(Integer, nullable=False)
+    response: Mapped[Any] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+
+
 ALL_TABLES: tuple[str, ...] = tuple(Base.metadata.tables)

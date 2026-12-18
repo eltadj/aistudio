@@ -1,7 +1,7 @@
 """EventStore: append-only event log with branches (docs/plan.md, section 8).
 
 Visibility: `main` sees its own events; `ep-<n>` sees the events of `main` up to its
-`base_seq`, plus its own. Every append locks the branch row (`SELECT … FOR UPDATE`) so
+`base_seq`, plus its own. Every append locks the branch row (`SELECT … FOR NO KEY UPDATE`) so
 that writes to one branch are serialised and `seq` grows in commit order on that branch.
 
 Only `ChangeSetService.apply()` and the publication merge call `append()`: nothing else
@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, func, or_, select, update
+from sqlalchemy import ColumnElement, Select, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.db import models
@@ -69,7 +69,10 @@ class EventStore:
         stmt = (
             select(models.Branch)
             .where(models.Branch.universe_id == universe_id, models.Branch.name == name)
-            .with_for_update()
+            # FOR NO KEY UPDATE: writers to a branch queue up, but inserts that reference the
+            # branch (change_sets, events: FOR KEY SHARE through their foreign key) do not
+            # conflict with it. FOR UPDATE would deadlock two concurrent proposals.
+            .with_for_update(key_share=True)
             .execution_options(populate_existing=True)
         )
         branch = (await self.session.execute(stmt)).scalar_one_or_none()
@@ -115,6 +118,15 @@ class EventStore:
             models.Event.seq <= branch.base_seq,
         )
         return or_(own, inherited)
+
+    async def visible_entities_subquery(
+        self, universe_id: UUID, branch_name: str
+    ) -> Select[UUID | None]:
+        """Ids of the entities whose creation is visible on the branch (for IN clauses)."""
+        branch = await self.get_branch(universe_id, branch_name)
+        return select(models.Event.subject_id).where(
+            self._visible(universe_id, branch), models.Event.type == "EntityCreated"
+        )
 
     async def head_seq(self, universe_id: UUID, branch_name: str) -> int:
         """Highest seq visible on the branch (its base_seq when it has no events yet)."""

@@ -1,0 +1,206 @@
+"""Request and response bodies of the canon routes (exported to the TypeScript client)."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from studio_core.db import models
+from studio_core.ir.base import StoryTime
+from studio_core.ledger.changesets import ChangeSetService, ValidationReport
+from studio_core.ledger.events import AnyEvent, EntityKind, Slug, StoredEvent
+from studio_core.ledger.lint.rules import AnyRule
+from studio_core.ledger.projections import EntityState
+
+
+class _In(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+# ------------------------------------------------------------------ universes
+class UniverseIn(_In):
+    slug: Slug
+    name: str = Field(min_length=1)
+    bible_md: str = ""
+    style: dict[str, Any] = {}
+
+
+class UniversePatch(_In):
+    name: str | None = Field(default=None, min_length=1)
+    bible_md: str | None = None
+    style: dict[str, Any] | None = None
+
+
+class UniverseOut(BaseModel):
+    id: UUID
+    slug: str
+    name: str
+    bible_md: str
+    style: dict[str, Any]
+    created_at: datetime
+
+    @classmethod
+    def of(cls, u: models.Universe) -> UniverseOut:
+        return cls(
+            id=u.id,
+            slug=u.slug,
+            name=u.name,
+            bible_md=u.bible_md,
+            style=u.style,
+            created_at=u.created_at,
+        )
+
+
+# ------------------------------------------------------------------ entities
+class EntityIn(_In):
+    kind: EntityKind
+    slug: Slug
+    name: str = Field(min_length=1)
+    description_short: str = ""
+    core: dict[str, Any] = {}
+    branch: str = "main"
+    at: StoryTime = Field(
+        default_factory=lambda: StoryTime.from_pos(0),
+        description="Story time of the creation (default: before episode 1)",
+    )
+
+
+class EntityOut(BaseModel):
+    id: UUID
+    universe_id: UUID
+    kind: str
+    slug: str
+    name: str
+    description_short: str
+    created_at: datetime
+
+    @classmethod
+    def of(cls, e: models.Entity) -> EntityOut:
+        return cls(
+            id=e.id,
+            universe_id=e.universe_id,
+            kind=e.kind,
+            slug=e.slug,
+            name=e.name,
+            description_short=e.description_short,
+            created_at=e.created_at,
+        )
+
+
+class GoldenRecordOut(BaseModel):
+    """The entity with its projected state; `state.provenance` says which event set what."""
+
+    entity: EntityOut
+    branch: str
+    state: EntityState
+
+
+# ------------------------------------------------------------------ events
+class EventOut(BaseModel):
+    id: UUID
+    seq: int
+    universe_id: UUID
+    branch: str
+    type: str
+    subject_id: UUID | None
+    story_pos: int
+    at: StoryTime
+    event: AnyEvent
+    source: dict[str, Any]
+    change_set_id: UUID | None
+    decided_at: datetime
+    superseded_by: UUID | None
+
+    @classmethod
+    def of(cls, e: StoredEvent) -> EventOut:
+        return cls(
+            id=e.id,
+            seq=e.seq,
+            universe_id=e.universe_id,
+            branch=e.branch,
+            type=e.type,
+            subject_id=e.subject_id,
+            story_pos=e.story_pos,
+            at=StoryTime.from_pos(e.story_pos),
+            event=e.event,
+            source=e.source,
+            change_set_id=e.change_set_id,
+            decided_at=e.decided_at,
+            superseded_by=e.superseded_by,
+        )
+
+
+# ------------------------------------------------------------------ rules
+class RulesIn(_In):
+    yaml: str = Field(description="rules: [...] as YAML (docs/plan.md, section 8)")
+
+
+class RulesOut(BaseModel):
+    yaml: str
+    rules: list[AnyRule]
+
+
+# ------------------------------------------------------------------ change sets
+ChangeSetStatus = Literal[
+    "proposed", "invalid", "awaiting_approval", "approved", "applied", "rejected", "conflicted"
+]
+
+
+class ChangeSetIn(_In):
+    universe_id: UUID
+    branch: str = "main"
+    base_seq: int | None = Field(default=None, ge=0)
+    summary: str = Field(min_length=1)
+    ops: list[dict[str, Any]] = Field(
+        min_length=1,
+        description="Events as {subject_id?, story_pos | at, event: {type, …}, source_ref?}; "
+        "malformed ops are reported in validation.errors",
+    )
+
+
+class ApproveIn(_In):
+    note: str | None = None
+
+
+class RejectIn(_In):
+    reason: str = Field(min_length=1)
+
+
+class ChangeSetOut(BaseModel):
+    id: UUID
+    universe_id: UUID
+    branch: str
+    base_seq: int
+    author_kind: str
+    author: str
+    summary: str
+    ops: list[dict[str, Any]]
+    status: ChangeSetStatus
+    validation: ValidationReport
+    created_at: datetime
+    decided_at: datetime | None
+
+    @classmethod
+    def of(cls, cs: models.ChangeSet) -> ChangeSetOut:
+        return cls(
+            id=cs.id,
+            universe_id=cs.universe_id,
+            branch=cs.branch,
+            base_seq=cs.base_seq,
+            author_kind=cs.author_kind,
+            author=cs.author,
+            summary=cs.summary,
+            ops=cs.ops,
+            status=cs.status,
+            validation=ChangeSetService.report_of(cs),
+            created_at=cs.created_at,
+            decided_at=cs.decided_at,
+        )
+
+
+class EntityCreatedOut(BaseModel):
+    entity: EntityOut
+    change_set: ChangeSetOut

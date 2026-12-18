@@ -452,3 +452,23 @@ async def test_lint_blocker_is_invalid_unless_assumed(db: Database, world: World
         )
         assert warned.status == "applied"
         assert ChangeSetService.report_of(warned).lint[0].severity == "medium"
+
+
+async def test_concurrent_proposals_on_one_branch_do_not_deadlock(
+    db: Database, world: World
+) -> None:
+    async def propose(slug: str) -> str:
+        async with db.session() as s:
+            cs = await ChangeSetService(s).propose(
+                world.universe_id,
+                EP14,
+                [outfit(world.mira, slug)],
+                author_kind="agent",
+                author=slug,
+                summary=slug,
+            )
+            return cs.status
+
+    for _ in range(3):
+        statuses = await asyncio.gather(*(propose(f"outfit-{i}") for i in range(4)))
+        assert "applied" in statuses and set(statuses) <= {"applied", "conflicted"}
