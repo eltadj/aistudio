@@ -10,7 +10,8 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from studio_core.config import LintConfig
+from studio_core.assets import AssetService, ObjectStore
+from studio_core.config import AssetsConfig, LintConfig
 from studio_core.db.session import Database
 from studio_core.errors import Unauthorized
 from studio_core.ledger.lint import CanonLinter
@@ -83,3 +84,21 @@ def get_linter(request: Request, session: SessionDep, settings: SettingsDep) -> 
 
 
 LinterDep = Annotated[CanonLinter, Depends(get_linter)]
+
+
+def get_object_store(request: Request) -> ObjectStore:
+    store: ObjectStore = request.app.state.store
+    return store
+
+
+def get_asset_service(
+    request: Request,
+    session: SessionDep,
+    settings: SettingsDep,
+    store: Annotated[ObjectStore, Depends(get_object_store)],
+) -> AssetService:
+    config: AssetsConfig = request.app.state.assets_config
+    return AssetService(session, store, config, presign_ttl_s=settings.s3_presign_ttl_s)
+
+
+AssetServiceDep = Annotated[AssetService, Depends(get_asset_service)]

@@ -4,6 +4,77 @@
  */
 
 export interface paths {
+    "/api/v1/assets/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Begin Upload */
+        post: operations["begin_upload_api_v1_assets_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/uploads/{upload_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete Upload */
+        post: operations["complete_upload_api_v1_assets_uploads__upload_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Asset */
+        get: operations["read_asset_api_v1_assets__asset_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{asset_id}/url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Url
+         * @description Presigned GET, valid S3_PRESIGN_TTL_S seconds unless `ttl_s` is given.
+         */
+        get: operations["read_url_api_v1_assets__asset_id__url_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/change-sets": {
         parameters: {
             query?: never;
@@ -293,6 +364,52 @@ export interface components {
         ApproveIn: {
             /** Note */
             note?: string | null;
+        };
+        /** AssetOut */
+        AssetOut: {
+            /** Bytes */
+            bytes: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Fps */
+            fps: number | null;
+            /** Height */
+            height: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "image" | "video" | "audio" | "mesh" | "splat" | "text" | "json" | "timeline";
+            /** Meta */
+            meta: {
+                [key: string]: unknown;
+            };
+            /** Mime */
+            mime: string;
+            /** Sha256 */
+            sha256: string;
+            /** Width */
+            width: number | null;
+        };
+        /** AssetUrlOut */
+        AssetUrlOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Url */
+            url: string;
         };
         /** ChangeSetIn */
         ChangeSetIn: {
@@ -896,6 +1013,28 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** PresignedUploadOut */
+        PresignedUploadOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Headers
+             * @description Send every one of them: they are signed
+             */
+            headers: {
+                [key: string]: string;
+            };
+            /**
+             * Method
+             * @constant
+             */
+            method: "PUT";
+            /** Url */
+            url: string;
+        };
         /**
          * Problem
          * @description Error body. `code` is stable and machine-readable (e.g. `budget_exceeded`).
@@ -1224,6 +1363,45 @@ export interface components {
             } | null;
         };
         /**
+         * UploadCompletedOut
+         * @description `deduplicated`: the same bytes were already stored and that asset is returned.
+         */
+        UploadCompletedOut: {
+            asset: components["schemas"]["AssetOut"];
+            /** Deduplicated */
+            deduplicated: boolean;
+        };
+        /** UploadIn */
+        UploadIn: {
+            /** Bytes */
+            bytes: number;
+            /**
+             * Kind
+             * @description Derived from mime when omitted
+             */
+            kind?: ("image" | "video" | "audio" | "mesh" | "splat" | "text" | "json" | "timeline") | null;
+            /** Mime */
+            mime: string;
+            /**
+             * Sha256
+             * @description SHA-256 of the file, lowercase hex
+             */
+            sha256: string;
+        };
+        /**
+         * UploadOut
+         * @description `deduplicated`: the file is already stored, `asset` is set and nothing is to be sent.
+         *     Otherwise PUT the bytes with `upload`, then POST `/assets/uploads/{upload_id}/complete`.
+         */
+        UploadOut: {
+            asset: components["schemas"]["AssetOut"] | null;
+            /** Deduplicated */
+            deduplicated: boolean;
+            upload: components["schemas"]["PresignedUploadOut"] | null;
+            /** Upload Id */
+            upload_id: string | null;
+        };
+        /**
          * ValidationReport
          * @description Stored in `change_sets.validation`; readable by agents (`to_text`) and the console.
          */
@@ -1254,6 +1432,184 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    begin_upload_api_v1_assets_uploads_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    complete_upload_api_v1_assets_uploads__upload_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadCompletedOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_asset_api_v1_assets__asset_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_url_api_v1_assets__asset_id__url_get: {
+        parameters: {
+            query?: {
+                ttl_s?: number | null;
+            };
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetUrlOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     list_change_sets_api_v1_change_sets_get: {
         parameters: {
             query: {

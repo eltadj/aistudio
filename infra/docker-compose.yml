@@ -52,7 +52,9 @@ services:
         mc alias set local http://minio:9000 studio studio-secret &&
         mc mb --ignore-existing local/studio &&
         mc mb --ignore-existing local/langfuse &&
-        mc anonymous set none local/studio
+        mc anonymous set none local/studio &&
+        echo '{"Rules":[{"ID":"expire-staging-uploads","Status":"Enabled","Filter":{"Prefix":"uploads/"},"Expiration":{"Days":1}}]}' |
+        mc ilm import local/studio
     restart: "no"
 
   temporal:

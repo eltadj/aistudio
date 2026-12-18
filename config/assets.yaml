@@ -1,0 +1,5 @@
+# Content-addressed asset storage (docs/plan.md, sections 7 and 16). Values to calibrate.
+
+# Largest file accepted by POST /assets/uploads. A server-side copy of up to 5 GB is a
+# single S3 CopyObject call, so stay below that.
+max_upload_bytes: 2147483648 # 2 GiB

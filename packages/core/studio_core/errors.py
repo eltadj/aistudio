@@ -120,6 +120,15 @@ class ContentPolicyViolation(StudioError):
     title = "Provider refused the content"
 
 
+class StorageError(StudioError):
+    """The object store (R2, MinIO) failed or is unreachable."""
+
+    code = "storage_error"
+    status = 503
+    title = "Object storage unavailable"
+    retryable = True
+
+
 class ProviderError(StudioError):
     code = "provider_error"
     status = 502

@@ -16,9 +16,10 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from services.api.problems import PROBLEM_RESPONSES, install_problem_handlers
-from services.api.routers import change_sets, entities, health, universes
+from services.api.routers import assets, change_sets, entities, health, universes
 from studio_core import __version__
-from studio_core.config import load_lint_config
+from studio_core.assets import ObjectStore, S3ObjectStore
+from studio_core.config import load_assets_config, load_lint_config
 from studio_core.db.session import Database
 from studio_core.logging import configure_logging, get_logger
 from studio_core.providers.llm import LLMClient
@@ -31,6 +32,7 @@ def create_app(
     settings: Settings | None = None,
     db: Database | None = None,
     llm: LLMClient | None = None,
+    store: ObjectStore | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -38,7 +40,9 @@ def create_app(
         configure_logging(s.log_level, json=s.log_json, secrets=s.secret_values())
         app.state.settings = s
         app.state.lint_config = load_lint_config(s.config_dir)
+        app.state.assets_config = load_assets_config(s.config_dir)
         app.state.llm = llm
+        app.state.store = store or S3ObjectStore.from_settings(s)
         app.state.db = db or Database(s.database_url, pool_size=s.database_pool_size)
         get_logger("api").info("api.started", env=s.studio_env, version=__version__)
         try:
@@ -59,6 +63,10 @@ def create_app(
     if settings is not None:
         app.state.settings = settings
         app.state.lint_config = load_lint_config(settings.config_dir)
+        app.state.assets_config = load_assets_config(settings.config_dir)
+        app.state.store = store or S3ObjectStore.from_settings(settings)
+    elif store is not None:
+        app.state.store = store
     app.state.llm = llm
     cors_origins = (
         settings.cors_origins
@@ -81,6 +89,7 @@ def create_app(
     api.include_router(universes.router)
     api.include_router(entities.router)
     api.include_router(change_sets.router)
+    api.include_router(assets.router)
     app.include_router(api)
     return app
 

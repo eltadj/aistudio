@@ -20,6 +20,8 @@ Full spec: docs/plan.md. Read sections 2, 3, 9 before changing domain code.
 
 Integration tests (`tests/integration`) start Postgres+pgvector with testcontainers; set
 `TEST_DATABASE_URL` to reuse an existing database instead (it is wiped by the tests).
+Storage tests start MinIO the same way; set `TEST_S3_ENDPOINT_URL` (and `TEST_S3_ACCESS_KEY_ID`,
+`TEST_S3_SECRET_ACCESS_KEY`) to use a running server instead (each session uses its own bucket).
 
 ## Hard rules
 1. Never call a paid provider in tests. Use Fake* backends, FakeLLM and cassettes.

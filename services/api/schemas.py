@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from studio_core.assets import AssetKind, PresignedUpload, UploadTicket
 from studio_core.db import models
 from studio_core.ir.base import StoryTime
 from studio_core.ledger.changesets import ChangeSetService, ValidationReport
@@ -204,3 +205,83 @@ class ChangeSetOut(BaseModel):
 class EntityCreatedOut(BaseModel):
     entity: EntityOut
     change_set: ChangeSetOut
+
+
+# ------------------------------------------------------------------ assets
+class UploadIn(_In):
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$", description="SHA-256 of the file, lowercase hex")
+    mime: str = Field(min_length=3, max_length=255)
+    bytes: int = Field(gt=0)
+    kind: AssetKind | None = Field(default=None, description="Derived from mime when omitted")
+
+
+class AssetOut(BaseModel):
+    id: UUID
+    sha256: str
+    kind: AssetKind
+    mime: str
+    bytes: int
+    width: int | None
+    height: int | None
+    duration_ms: int | None
+    fps: float | None
+    meta: dict[str, Any]
+    created_at: datetime
+
+    @classmethod
+    def of(cls, a: models.Asset) -> AssetOut:
+        return cls(
+            id=a.id,
+            sha256=a.sha256,
+            kind=a.kind,
+            mime=a.mime,
+            bytes=a.bytes,
+            width=a.width,
+            height=a.height,
+            duration_ms=a.duration_ms,
+            fps=float(a.fps) if a.fps is not None else None,
+            meta=a.meta,
+            created_at=a.created_at,
+        )
+
+
+class PresignedUploadOut(BaseModel):
+    url: str
+    method: Literal["PUT"]
+    headers: dict[str, str] = Field(description="Send every one of them: they are signed")
+    expires_at: datetime
+
+    @classmethod
+    def of(cls, p: PresignedUpload) -> PresignedUploadOut:
+        return cls(url=p.url, method="PUT", headers=p.headers, expires_at=p.expires_at)
+
+
+class UploadOut(BaseModel):
+    """`deduplicated`: the file is already stored, `asset` is set and nothing is to be sent.
+    Otherwise PUT the bytes with `upload`, then POST `/assets/uploads/{upload_id}/complete`."""
+
+    deduplicated: bool
+    asset: AssetOut | None
+    upload_id: UUID | None
+    upload: PresignedUploadOut | None
+
+    @classmethod
+    def of(cls, t: UploadTicket) -> UploadOut:
+        return cls(
+            deduplicated=t.deduplicated,
+            asset=AssetOut.of(t.asset) if t.asset is not None else None,
+            upload_id=t.upload_id,
+            upload=PresignedUploadOut.of(t.upload) if t.upload is not None else None,
+        )
+
+
+class UploadCompletedOut(BaseModel):
+    """`deduplicated`: the same bytes were already stored and that asset is returned."""
+
+    deduplicated: bool
+    asset: AssetOut
+
+
+class AssetUrlOut(BaseModel):
+    url: str
+    expires_at: datetime

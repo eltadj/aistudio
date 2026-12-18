@@ -43,3 +43,16 @@ def load_lint_config(config_dir: Path) -> LintConfig:
         return LintConfig.model_validate(load_yaml("lint.yaml", config_dir))
     except ValidationError as exc:
         raise ConfigError(f"invalid {config_dir / 'lint.yaml'}: {exc}") from exc
+
+
+class AssetsConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    max_upload_bytes: int = Field(gt=0, le=5 * 1024**3)
+
+
+def load_assets_config(config_dir: Path) -> AssetsConfig:
+    try:
+        return AssetsConfig.model_validate(load_yaml("assets.yaml", config_dir))
+    except ValidationError as exc:
+        raise ConfigError(f"invalid {config_dir / 'assets.yaml'}: {exc}") from exc

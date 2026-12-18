@@ -3,6 +3,10 @@
 Integration tests need PostgreSQL 16 + pgvector. By default a container is started with
 testcontainers (Docker required); set TEST_DATABASE_URL to use an existing database instead
 (it is wiped). Without either, integration tests are skipped with an explicit reason.
+
+Storage tests need an S3-compatible server: a MinIO container, or the one at
+TEST_S3_ENDPOINT_URL (TEST_S3_ACCESS_KEY_ID / TEST_S3_SECRET_ACCESS_KEY, default to the
+docker-compose credentials). Each session works in a bucket of its own, removed at the end.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 PG_IMAGE = "pgvector/pgvector:pg16"
+MINIO_IMAGE = "pgsty/minio:latest"
 
 
 def _docker_available() -> bool:
@@ -42,6 +47,69 @@ def pg_url() -> Iterator[str]:
 
     with PostgresContainer(PG_IMAGE, driver="psycopg") as container:
         yield container.get_connection_url()
+
+
+@pytest.fixture(scope="session")
+def s3_server() -> Iterator[dict[str, str]]:
+    """endpoint_url, access_key_id and secret_access_key of an S3-compatible server."""
+    if url := os.environ.get("TEST_S3_ENDPOINT_URL"):
+        yield {
+            "endpoint_url": url,
+            "access_key_id": os.environ.get("TEST_S3_ACCESS_KEY_ID", "studio"),
+            "secret_access_key": os.environ.get("TEST_S3_SECRET_ACCESS_KEY", "studio-secret"),
+        }
+        return
+    if not _docker_available():
+        pytest.skip("storage tests need Docker (testcontainers) or TEST_S3_ENDPOINT_URL")
+    from testcontainers.core.container import DockerContainer
+    from testcontainers.core.wait_strategies import HttpWaitStrategy
+
+    user, password = "minio-test", "minio-test-secret"
+    container = (
+        DockerContainer(MINIO_IMAGE)
+        .with_command("server /data")
+        .with_env("MINIO_ROOT_USER", user)
+        .with_env("MINIO_ROOT_PASSWORD", password)
+        .with_exposed_ports(9000)
+        .waiting_for(HttpWaitStrategy(9000, "/minio/health/live").with_startup_timeout(60))
+    )
+    with container:
+        host, port = container.get_container_host_ip(), container.get_exposed_port(9000)
+        yield {
+            "endpoint_url": f"http://{host}:{port}",
+            "access_key_id": user,
+            "secret_access_key": password,
+        }
+
+
+@pytest.fixture(scope="session")
+def s3_bucket(s3_server: dict[str, str]) -> Iterator[str]:
+    """A fresh bucket for this test session, emptied and removed afterwards."""
+    import uuid
+
+    import boto3
+
+    client = boto3.client(
+        "s3",
+        endpoint_url=s3_server["endpoint_url"],
+        aws_access_key_id=s3_server["access_key_id"],
+        aws_secret_access_key=s3_server["secret_access_key"],
+        region_name="auto",
+    )
+    name = f"test-{uuid.uuid4().hex[:12]}"
+    client.create_bucket(Bucket=name)
+    yield name
+    for page in client.get_paginator("list_objects_v2").paginate(Bucket=name):
+        for obj in page.get("Contents", []):
+            client.delete_object(Bucket=name, Key=obj["Key"])
+    client.delete_bucket(Bucket=name)
+
+
+@pytest.fixture
+def object_store(s3_server: dict[str, str], s3_bucket: str):  # type: ignore[no-untyped-def]
+    from studio_core.assets import S3ObjectStore
+
+    return S3ObjectStore(bucket=s3_bucket, region="auto", **s3_server)
 
 
 def alembic_config(url: str):  # type: ignore[no-untyped-def]
