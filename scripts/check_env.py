@@ -1,5 +1,6 @@
 """Check that every local service the studio needs is reachable (ticket M0-02).
 
+    cp .env.example .env    # once
     uv run python scripts/check_env.py
 
 Prints one line per service and exits with status 1 if any required check fails.
@@ -9,58 +10,37 @@ Langfuse is checked only when LANGFUSE_HOST is set (optional "observability" pro
 from __future__ import annotations
 
 import asyncio
-import os
 import sys
-from pathlib import Path
 
 from studio_core import health
-
-DEFAULTS = {
-    "DATABASE_URL": "postgresql+psycopg://studio:studio@localhost:5432/studio",
-    "S3_ENDPOINT_URL": "http://localhost:9000",
-    "S3_ACCESS_KEY_ID": "studio",
-    "S3_SECRET_ACCESS_KEY": "studio-secret",
-    "S3_BUCKET": "studio",
-    "S3_REGION": "auto",
-    "TEMPORAL_ADDRESS": "localhost:7233",
-    "TEMPORAL_NAMESPACE": "default",
-}
-
-
-def load_dotenv(path: Path) -> None:
-    """Minimal .env reader: KEY=VALUE lines, existing environment wins."""
-    if not path.exists():
-        return
-    for raw in path.read_text().splitlines():
-        line = raw.split(" #", 1)[0].strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip())
-
-
-def env(key: str) -> str:
-    return os.environ.get(key) or DEFAULTS.get(key, "")
+from studio_core.errors import ConfigError
+from studio_core.settings import load_settings
 
 
 async def main() -> int:
-    load_dotenv(Path(".env"))
+    try:
+        s = load_settings()
+    except ConfigError as exc:
+        print(f"FAIL settings  {exc}")
+        return 1
     checks = [
-        health.check_database(env("DATABASE_URL")),
+        health.check_database(s.database_url),
         health.check_storage(
-            env("S3_ENDPOINT_URL"),
-            env("S3_ACCESS_KEY_ID"),
-            env("S3_SECRET_ACCESS_KEY"),
-            env("S3_BUCKET"),
-            env("S3_REGION"),
+            s.s3_endpoint_url,
+            s.s3_access_key_id,
+            s.s3_secret_access_key.get_secret_value(),
+            s.s3_bucket,
+            s.s3_region,
         ),
         health.check_temporal(
-            env("TEMPORAL_ADDRESS"), env("TEMPORAL_NAMESPACE"), env("TEMPORAL_API_KEY")
+            s.temporal_address,
+            s.temporal_namespace,
+            s.temporal_api_key.get_secret_value() if s.temporal_api_key else None,
         ),
         health.check_ffmpeg(),
     ]
-    if env("LANGFUSE_HOST"):
-        checks.append(health.check_langfuse(env("LANGFUSE_HOST")))
+    if s.langfuse_host:
+        checks.append(health.check_langfuse(s.langfuse_host))
     results = await asyncio.gather(*checks)
     width = max(len(r.name) for r in results)
     for r in results:

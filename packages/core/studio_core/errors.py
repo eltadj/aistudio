@@ -1,0 +1,144 @@
+"""Domain exceptions.
+
+Every error raised by studio_core derives from `StudioError` and carries a stable `code`.
+The API maps them to RFC 9457 problem details (`application/problem+json`); Temporal uses
+the class names of the non-retryable ones (`BudgetExceeded`, `ContentPolicyViolation`,
+`InvalidIR`) in its retry policies, so never rename those classes.
+"""
+
+from __future__ import annotations
+
+from typing import Any, ClassVar
+
+
+class StudioError(Exception):
+    """Base class. Subclasses set `code`, `status`, `title` and `retryable`."""
+
+    code: ClassVar[str] = "internal_error"
+    status: ClassVar[int] = 500
+    title: ClassVar[str] = "Internal error"
+    retryable: ClassVar[bool] = False
+
+    def __init__(self, detail: str = "", **extra: Any) -> None:
+        super().__init__(detail or self.title)
+        self.detail = detail or self.title
+        self.extra = extra
+
+    def to_problem(self, instance: str | None = None) -> dict[str, Any]:
+        problem: dict[str, Any] = {
+            "type": f"/problems/{self.code}",
+            "title": self.title,
+            "status": self.status,
+            "detail": self.detail,
+            "code": self.code,
+        }
+        if instance:
+            problem["instance"] = instance
+        for key, value in self.extra.items():
+            problem.setdefault(key, value)
+        return problem
+
+
+# ---------------------------------------------------------------- configuration
+class ConfigError(StudioError):
+    code = "config_error"
+    title = "Invalid configuration"
+
+
+# ---------------------------------------------------------------- requests and lookups
+class NotFound(StudioError):
+    code = "not_found"
+    status = 404
+    title = "Resource not found"
+
+
+class InvalidInput(StudioError):
+    code = "invalid_input"
+    status = 422
+    title = "Invalid input"
+
+
+class InvalidIR(StudioError):
+    code = "invalid_ir"
+    status = 422
+    title = "Invalid intermediate representation"
+
+
+class Unauthorized(StudioError):
+    code = "unauthorized"
+    status = 401
+    title = "Authentication required"
+
+
+class Forbidden(StudioError):
+    code = "forbidden"
+    status = 403
+    title = "Not allowed"
+
+
+class IdempotencyConflict(StudioError):
+    code = "idempotency_conflict"
+    status = 409
+    title = "Idempotency key reused with a different request"
+
+
+class InvalidStateTransition(StudioError):
+    code = "invalid_state_transition"
+    status = 409
+    title = "Invalid state transition"
+
+
+# ---------------------------------------------------------------- canon
+class ChangeSetInvalid(StudioError):
+    code = "change_set_invalid"
+    status = 422
+    title = "Change set failed validation"
+
+
+class ChangeSetConflict(StudioError):
+    code = "change_set_conflict"
+    status = 409
+    title = "Change set conflicts with newer canon"
+
+
+class BranchConflict(StudioError):
+    code = "branch_conflict"
+    status = 409
+    title = "Branch cannot be merged without resolution"
+
+
+# ---------------------------------------------------------------- generation and budget
+class BudgetExceeded(StudioError):
+    code = "budget_exceeded"
+    status = 409
+    title = "Budget exceeded"
+
+
+class ContentPolicyViolation(StudioError):
+    code = "content_policy_violation"
+    status = 422
+    title = "Provider refused the content"
+
+
+class ProviderError(StudioError):
+    code = "provider_error"
+    status = 502
+    title = "Provider error"
+
+    def __init__(self, detail: str = "", *, retryable: bool = False, **extra: Any) -> None:
+        super().__init__(detail, **extra)
+        self.is_retryable = retryable
+
+
+class RateLimited(ProviderError):
+    code = "rate_limited"
+    status = 429
+    title = "Provider rate limit"
+    retryable = True
+
+
+class ProviderUnavailable(ProviderError):
+    code = "provider_unavailable"
+    status = 503
+    title = "Provider unavailable"
+    retryable = True
