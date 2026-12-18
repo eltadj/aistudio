@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+*.egg-info/
+dist/
+build/
+
+# Node
+node_modules/
+.next/
+out/
+.turbo/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+apps/web/test-results/
+apps/web/playwright-report/
+
+# Env and local data
+.env
+.env.*
+!.env.example
+.data/
+*.log
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

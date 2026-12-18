@@ -1,0 +1,26 @@
+[project]
+name = "studio-core"
+version = "0.1.0"
+description = "Domain library of the AI Animation Studio: IR, ledger, assets, compiler, providers"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.14",
+    "pgvector>=0.3",
+    "structlog>=24.4",
+    "pyyaml>=6.0",
+    "jinja2>=3.1",
+    "httpx>=0.27",
+    "tenacity>=9.0",
+    "boto3>=1.35",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["studio_core"]

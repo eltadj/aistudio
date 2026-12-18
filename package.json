@@ -1,0 +1,19 @@
+{
+  "name": "aistudio",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "prettier --check . && pnpm -r --if-present lint",
+    "format": "prettier --write .",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "gen:api": "uv run python scripts/export_openapi.py && pnpm --filter @studio/ts-types gen:api",
+    "gen:types": "uv run python scripts/export_schemas.py"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
+  }
+}

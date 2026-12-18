@@ -1,0 +1,18 @@
+# Generated or vendored
+pnpm-lock.yaml
+uv.lock
+packages/ts-types/src/
+packages/ts-types/schemas/
+packages/ts-types/openapi.json
+.next/
+node_modules/
+.venv/
+apps/web/test-results/
+apps/web/playwright-report/
+
+# Python and docs are formatted by ruff / by hand
+*.py
+*.md
+*.sql
+migrations/
+tests/

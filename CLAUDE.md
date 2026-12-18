@@ -1,0 +1,51 @@
+# AI Animation Studio — instructions for coding agents
+
+## What this is
+An AI-native animation studio. Canon is an event-sourced ledger; episodes are compiled
+from canon into generation requests; generators are swappable back ends; QC checks every take.
+Full spec: docs/plan.md. Read sections 2, 3, 9 before changing domain code.
+
+## Commands
+- Setup: `uv sync && pnpm install && docker compose -f infra/docker-compose.yml up -d`
+- Check local services: `uv run python scripts/check_env.py`
+- Migrate: `uv run alembic upgrade head`
+- API: `uv run uvicorn services.api.main:app --reload`
+- Worker: `uv run python -m services.worker.main`
+- Web: `pnpm --filter web dev`
+- Tests: `uv run pytest -q` ; `pnpm --filter web test` ; `pnpm --filter web e2e` ; `uv run python scripts/run_golden_episode.py`
+- Types: `uv run python scripts/export_schemas.py` after any change in studio_core/ir
+- API client: `pnpm gen:api` after any change in an API route or DTO
+- Lint: `uv run ruff check . && uv run ruff format --check . && uv run mypy packages/core` ; `pnpm lint`
+
+Integration tests (`tests/integration`) start Postgres+pgvector with testcontainers; set
+`TEST_DATABASE_URL` to reuse an existing database instead (it is wiped by the tests).
+
+## Hard rules
+1. Never call a paid provider in tests. Use Fake* backends, FakeLLM and cassettes.
+2. Every paid call goes through BudgetGuard. No direct adapter calls from workflows.
+3. Nothing writes canon except ChangeSet.apply(). Agents only propose.
+4. IR models are frozen, extra="forbid". Schema change = ADR + migration + regenerated TS types, same PR.
+5. Temporal workflow code is deterministic: no I/O, no datetime.now(), no random, no LLM calls.
+   All of that lives in activities.
+6. Copy every provider output to our object store immediately (Meta deletes after 30 days).
+7. Store the exact provider request (takes.request) and its sha256 before submitting.
+8. Thresholds, budgets, model names: config files or settings, never literals in code.
+9. One ticket per commit (see docs/decisions.md for the branch policy); commit messages start with the ticket ID.
+10. If something is ambiguous, pick the simplest option consistent with docs/plan.md,
+    write one line in docs/decisions.md, continue.
+
+## Conventions
+- Python 3.12, async everywhere in I/O code, type hints required, ruff + mypy strict in core.
+- Identifiers in English. Human-readable IDs like ep14.sh04 alongside UUIDs.
+- SQL via SQLAlchemy 2 typed models; no raw SQL outside ledger/projections.py and migrations.
+- Errors: raise domain exceptions from studio_core/errors.py; API maps them to RFC 9457.
+- Logs: structlog with episode_id/unit_id/take_id bound when known.
+- Frontend: server data via TanStack Query + generated client; no fetch() in components.
+- Repository layout: `packages/core/studio_core` (all domain logic), `services/api`, `services/worker`,
+  `apps/web`, `packages/ts-types` (generated, never edit), `migrations` (Alembic), `config` (YAML).
+  `services/*` and `apps/web` depend on `packages/*`, never the reverse.
+
+## Definition of done
+- Acceptance criteria of the ticket covered by tests that pass in CI.
+- Golden episode still passes.
+- Docs updated if behaviour or contracts changed.
