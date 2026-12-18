@@ -266,6 +266,51 @@ class EventStore:
             await self.session.refresh(row)
         return [to_stored(r) for r in rows]
 
+    async def copy_to_main(
+        self, universe_id: UUID, events: Sequence[StoredEvent], *, merged_from: str
+    ) -> list[StoredEvent]:
+        """Copy branch events onto `main` in order (publication merge; main must be locked).
+
+        Copies get new ids and seqs; decision time, source and change set are kept, and the
+        source records the branch and the original id. A retcon whose target is copied in the
+        same merge is pointed at the copy.
+        """
+        copies: dict[UUID, UUID] = {}
+        rows: list[models.Event] = []
+        for ev in events:
+            payload = payload_json(ev.event)
+            if isinstance(ev.event, Retcon) and ev.event.supersedes in copies:
+                payload["supersedes"] = str(copies[ev.event.supersedes])
+            row = models.Event(
+                id=uuid7(),
+                universe_id=universe_id,
+                branch=MAIN,
+                type=ev.type,
+                subject_id=ev.subject_id,
+                story_pos=ev.story_pos,
+                payload=payload,
+                source={**ev.source, "merged_from": merged_from, "branch_event_id": str(ev.id)},
+                change_set_id=ev.change_set_id,
+                decided_at=ev.decided_at,
+            )
+            self.session.add(row)
+            rows.append(row)
+            await self.session.flush()
+            copies[ev.id] = row.id
+            if isinstance(ev.event, Retcon):
+                await self.session.execute(
+                    update(models.Event)
+                    .where(
+                        models.Event.id == UUID(payload["supersedes"]),
+                        models.Event.universe_id == universe_id,
+                        models.Event.branch == MAIN,
+                    )
+                    .values(superseded_by=row.id)
+                )
+        for row in rows:
+            await self.session.refresh(row)
+        return [to_stored(r) for r in rows]
+
     async def _register_entity(self, universe_id: UUID, entity_id: UUID, ev: EntityCreated) -> None:
         existing = await self.session.get(models.Entity, entity_id)
         if existing is not None:

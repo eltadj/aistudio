@@ -23,7 +23,8 @@ Integration tests (`tests/integration`) start Postgres+pgvector with testcontain
 ## Hard rules
 1. Never call a paid provider in tests. Use Fake* backends, FakeLLM and cassettes.
 2. Every paid call goes through BudgetGuard. No direct adapter calls from workflows.
-3. Nothing writes canon except ChangeSet.apply(). Agents only propose.
+3. Nothing writes canon except ChangeSetService.apply() and the publication merge
+   (BranchService.publish()). Agents only propose.
 4. IR models are frozen, extra="forbid". Schema change = ADR + migration + regenerated TS types, same PR.
 5. Temporal workflow code is deterministic: no I/O, no datetime.now(), no random, no LLM calls.
    All of that lives in activities.
