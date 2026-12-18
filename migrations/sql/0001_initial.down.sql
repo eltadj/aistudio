@@ -1,0 +1,25 @@
+-- Reverse of 0001_initial.up.sql. Extensions are kept: they may predate the studio schema.
+alter table if exists shots drop constraint if exists shots_approved_take_id_fkey;
+drop table if exists chat_messages;
+drop table if exists model_evals;
+drop table if exists cost_ledger;
+drop table if exists artifact_edges;
+drop table if exists artifacts;
+drop table if exists reviews;
+drop table if exists repairs;
+drop table if exists defects;
+drop table if exists qc_checks;
+drop table if exists takes;
+drop table if exists generation_units;
+drop table if exists shots;
+drop table if exists episodes;
+drop table if exists series;
+drop table if exists stages;
+drop table if exists capsule_items;
+drop table if exists assets;
+drop table if exists entity_state_snapshots;
+drop table if exists events;
+drop table if exists change_sets;
+drop table if exists branches;
+drop table if exists entities;
+drop table if exists universes;
