@@ -67,7 +67,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["N802", "B011"]
+"tests/**" = ["N802", "B011", "RUF005"]
 "migrations/**" = ["E501"]
 
 [tool.ruff.lint.isort]
