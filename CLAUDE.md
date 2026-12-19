@@ -19,7 +19,7 @@ before any UI work. Milestone order: docs/plan.md section 20 (revision 2, ADR 00
 - Worker: `uv run python -m services.worker.main`
 - Web: `pnpm --filter web dev`
 - Tests: `uv run pytest -q` ; `pnpm --filter web test` ; `pnpm --filter web e2e` ; `uv run python scripts/run_golden_episode.py`
-- Visual references: `pnpm --filter web e2e:update-screenshots` after a deliberate UI change (component gallery at `/dev/ui`, 404 when `STUDIO_ENV=prod`)
+- Visual regression: `pnpm --filter web e2e:visual:docker` ; after a deliberate UI change, `pnpm --filter web e2e:update-screenshots`. Both run in the Playwright Docker image, as CI does (text renders differently on each machine). Component gallery at `/dev/ui`, 404 when `STUDIO_ENV=prod`
 - Types: `uv run python scripts/export_schemas.py` after any change in studio_core/ir
 - API client: `pnpm gen:api` after any change in an API route or DTO
 - Lint: `uv run ruff check . && uv run ruff format --check . && uv run mypy packages/core services` ; `pnpm lint`

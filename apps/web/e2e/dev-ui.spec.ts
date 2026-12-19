@@ -3,17 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 // S21 (docs/plan.md 17.5): /dev/ui shows every component in every state. It needs no login:
 // it holds frozen data only, and answers 404 when STUDIO_ENV=prod (app/dev/layout.test.ts).
-
-const SECTIONS = [
-  "tokens",
-  "lifecycle-badge",
-  "cost-chip",
-  "tag-chip",
-  "mention-pill",
-  "meta-row",
-  "ref-chip",
-  "job-progress",
-] as const;
+// Its captures are compared in e2e/visual, inside the Playwright Docker image.
 
 async function openGallery(page: Page) {
   const response = await page.goto("/dev/ui");
@@ -33,14 +23,6 @@ async function seriousViolations(page: Page) {
 test.describe("component gallery", () => {
   test.beforeEach(async ({ page }) => {
     await openGallery(page);
-  });
-
-  test("captures of every section are stable", async ({ page }) => {
-    // toHaveScreenshot waits for two identical consecutive captures, then compares them
-    // with the versioned reference.
-    for (const id of SECTIONS) {
-      await expect(page.getByTestId(`section-${id}`)).toHaveScreenshot(`${id}.png`);
-    }
   });
 
   test("has no serious accessibility violation", async ({ page }) => {
@@ -125,7 +107,6 @@ test.describe("component gallery", () => {
     await expect(card).toHaveAttribute("data-entity-id", "0b6f3c1e-1d2a-4c55-9a39-5f1d2a6b7c01");
     await expect(card).toContainText("Personnage");
     await expect(card).toContainText("Gérante de la laverie");
-    await expect(card).toHaveScreenshot("mention-card.png");
   });
 
   test("the angle compass turns with the arrow keys", async ({ page }) => {

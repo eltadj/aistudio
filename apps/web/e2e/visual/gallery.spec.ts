@@ -1,0 +1,32 @@
+import { expect, test } from "@playwright/test";
+
+// Captures of the component gallery (docs/plan.md 19). toHaveScreenshot waits for two
+// identical consecutive captures, then compares them with the versioned reference.
+
+const SECTIONS = [
+  "tokens",
+  "lifecycle-badge",
+  "cost-chip",
+  "tag-chip",
+  "mention-pill",
+  "meta-row",
+  "ref-chip",
+  "job-progress",
+] as const;
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/dev/ui");
+  await expect(page.getByRole("heading", { name: "Galerie de composants" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+});
+
+for (const id of SECTIONS) {
+  test(`section ${id}`, async ({ page }) => {
+    await expect(page.getByTestId(`section-${id}`)).toHaveScreenshot(`${id}.png`);
+  });
+}
+
+test("mention identity card", async ({ page }) => {
+  await page.getByTestId("section-mention-pill").locator('[data-slot="mention-pill"]').first().focus();
+  await expect(page.locator('[data-slot="mention-card"]')).toHaveScreenshot("mention-card.png");
+});

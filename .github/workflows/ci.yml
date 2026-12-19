@@ -78,10 +78,31 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter web exec playwright install --with-deps chromium
       - run: pnpm --filter web e2e
-      # Screenshot diffs (expected, actual, diff) and failure captures, to read a failed run.
+      # Failure captures, to read a failed run.
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-results
+          path: apps/web/test-results/
+          retention-days: 7
+
+  visual:
+    name: Web visual regression (Playwright image)
+    runs-on: ubuntu-latest
+    # The image scripts/visual.sh runs locally: text renders the same here and on a laptop.
+    # Its tag follows @playwright/test (checked by apps/web/lib/playwright-image.test.ts).
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web e2e:visual
+      # Expected, actual and diff images of every failed capture.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: visual-results
           path: apps/web/test-results/
           retention-days: 7

@@ -5,6 +5,7 @@ packages/ts-types/src/
 packages/ts-types/schemas/
 packages/ts-types/openapi.json
 .next/
+.next-visual/
 node_modules/
 .venv/
 apps/web/test-results/
