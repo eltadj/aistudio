@@ -36,6 +36,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, time
 from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
 from typing import Any, Literal
 
 from sqlalchemy import Select, and_, exists, func, select
@@ -53,7 +54,13 @@ from studio_core.errors import (
     NotFound,
 )
 from studio_core.logging import get_logger
-from studio_core.providers.base import JobHandle, ProviderRequest, VideoBackend
+from studio_core.providers.base import (
+    AudioBackend,
+    ImageBackend,
+    JobHandle,
+    ProviderRequest,
+    VideoBackend,
+)
 
 log = get_logger("budget")
 
@@ -530,6 +537,64 @@ class BudgetGuard:
     async def release(self, reservation_id: uuid.UUID) -> models.CostLedgerEntry:
         """Give back a reservation whose call never ran (or was refused before any charge)."""
         return await self._close(reservation_id, "release", None, None)
+
+    async def outstanding(self, *, generation_id: uuid.UUID) -> Reservation | None:
+        """The reservation of a generation that is neither settled nor released yet."""
+        async with self.db.session() as s:
+            row = await s.scalar(
+                _outstanding()
+                .where(models.CostLedgerEntry.generation_id == generation_id)
+                .order_by(models.CostLedgerEntry.created_at.desc())
+                .limit(1)
+            )
+            return None if row is None else Reservation.of(row)
+
+    async def _check_reserved(self, reservation: Reservation, request: ProviderRequest) -> None:
+        """A call made on an earlier reservation (LabGenerationWorkflow reserves, then calls in
+        another step): it must still be open, for this provider, and cover the request."""
+        async with self.db.session() as s:
+            still_open = await s.scalar(
+                _outstanding().where(models.CostLedgerEntry.id == reservation.id)
+            )
+        if still_open is None:
+            raise InvalidStateTransition(
+                f"reservation {reservation.id} is already settled or released"
+            )
+        if request.backend_id != reservation.provider:
+            raise InvalidInput(
+                f"request built for {request.backend_id}, reserved for {reservation.provider}"
+            )
+        if _dec(request.estimated_cost_usd) > reservation.usd:
+            raise InvalidInput(
+                f"request estimated at {request.estimated_cost_usd} $, {reservation.usd} $ reserved"
+            )
+
+    async def submit_reserved(
+        self, reservation: Reservation, backend: VideoBackend, request: ProviderRequest
+    ) -> JobHandle:
+        """Submit on an open reservation. A failure keeps it: the caller retries, or closes it
+        when it gives up (release, or settle what the provider billed)."""
+        if request.backend_id != backend.backend_id:
+            raise InvalidInput(
+                f"request built for {request.backend_id}, submitted to {backend.backend_id}"
+            )
+        await self._check_reserved(reservation, request)
+        return await backend.submit(request)
+
+    async def run_reserved(
+        self,
+        reservation: Reservation,
+        backend: ImageBackend | AudioBackend,
+        request: ProviderRequest,
+        dest_dir: Path,
+    ) -> list[Path]:
+        """A synchronous call (image, audio) on an open reservation; the caller settles."""
+        if request.backend_id != backend.backend_id:
+            raise InvalidInput(
+                f"request built for {request.backend_id}, sent to {backend.backend_id}"
+            )
+        await self._check_reserved(reservation, request)
+        return await backend.run(request, dest_dir)
 
     # ------------------------------------------------------------ guarded calls
     async def submit(

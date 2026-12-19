@@ -109,9 +109,13 @@ export function invalidations(type: StreamEventType, message: StreamMessage): Qu
           ]
         : [["generations"]];
     case "generation.updated": {
-      // Spending changes when a job settles or stops.
+      // The gallery card follows every status. Spending changes when a launch reserves
+      // (queued) and when a job settles or stops, which also moves the exploration's count,
+      // cost and cover.
       const status = message.data.status as JobStatus | undefined;
-      return status && TERMINAL.has(status) ? [["budget"], ["generations"]] : [];
+      if (!status) return [];
+      if (TERMINAL.has(status)) return [["budget"], ["generations"], ["explorations"]];
+      return status === "queued" ? [["budget"], ["generations"]] : [["generations"]];
     }
     case "autopilot.stopped":
       return [["explorations"], ["budget"]];

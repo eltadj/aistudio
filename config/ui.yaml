@@ -16,3 +16,11 @@ drafts: # POST /universes/{id}/drafts without a name
     voice: Nouvelle voix
     creature: Nouvelle créature
     faction: Nouvelle faction
+explorations: # POST /universes/{id}/explorations without a title
+  # An exploration of a new character, location, prop or outfit takes its draft's name.
+  fallback_title: Exploration
+  default_titles:
+    voice: Nouvelle voix
+    scene: Nouvelle scène
+    style: Nouvelle direction artistique
+    free: Exploration libre

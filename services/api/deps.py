@@ -14,6 +14,10 @@ from studio_core.assets import AssetService, ObjectStore
 from studio_core.config import AssetsConfig, LintConfig, UiConfig
 from studio_core.db.session import Database
 from studio_core.errors import Unauthorized
+from studio_core.lab.backends import BackendPool
+from studio_core.lab.generations import GenerationService
+from studio_core.lab.launcher import GenerationLauncher
+from studio_core.lab.runner import GenerationRunner, LabDeps
 from studio_core.ledger.lint import CanonLinter
 from studio_core.ledger.lint.linter import UniverseLinter
 from studio_core.media import MediaTools
@@ -136,3 +140,54 @@ def get_realtime(request: Request, db: Annotated[Database, Depends(get_database)
 
 
 RealtimeDep = Annotated[RealtimeHub, Depends(get_realtime)]
+
+
+# ------------------------------------------------------------------ Creative Lab
+def get_backends(request: Request) -> BackendPool:
+    """Back ends built once for the process: the API only calls `build` (pure) on them."""
+    backends: BackendPool = request.app.state.backends
+    return backends
+
+
+def get_launcher(request: Request) -> GenerationLauncher:
+    launcher: GenerationLauncher = request.app.state.launcher
+    return launcher
+
+
+BackendsDep = Annotated[BackendPool, Depends(get_backends)]
+LauncherDep = Annotated[GenerationLauncher, Depends(get_launcher)]
+
+
+def get_generation_service(
+    session: SessionDep,
+    settings: SettingsDep,
+    store: Annotated[ObjectStore, Depends(get_object_store)],
+    backends: BackendsDep,
+) -> GenerationService:
+    return GenerationService(session, store, backends, presign_ttl_s=settings.s3_presign_ttl_s)
+
+
+def get_generation_runner(
+    request: Request,
+    db: DatabaseDep,
+    settings: SettingsDep,
+    store: Annotated[ObjectStore, Depends(get_object_store)],
+    backends: BackendsDep,
+    guard: BudgetGuardDep,
+) -> GenerationRunner:
+    """To end a generation whose workflow never started (or is gone), as the worker would."""
+    config: AssetsConfig = request.app.state.assets_config
+    return GenerationRunner(
+        LabDeps(
+            db=db,
+            store=store,
+            assets_config=config,
+            guard=guard,
+            backends=backends,
+            presign_ttl_s=settings.s3_presign_ttl_s,
+        )
+    )
+
+
+GenerationServiceDep = Annotated[GenerationService, Depends(get_generation_service)]
+GenerationRunnerDep = Annotated[GenerationRunner, Depends(get_generation_runner)]

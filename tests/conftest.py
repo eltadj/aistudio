@@ -7,6 +7,10 @@ testcontainers (Docker required); set TEST_DATABASE_URL to use an existing datab
 Storage tests need an S3-compatible server: a MinIO container, or the one at
 TEST_S3_ENDPOINT_URL (TEST_S3_ACCESS_KEY_ID / TEST_S3_SECRET_ACCESS_KEY, default to the
 docker-compose credentials). Each session works in a bucket of its own, removed at the end.
+
+Workflow tests (tests/workflows) need Temporal: the dev server at TEST_TEMPORAL_ADDRESS (the
+docker-compose one is localhost:7233), else one started by the Temporal test environment
+(downloaded on first use). Each test runs its own worker on a task queue of its own.
 """
 
 from __future__ import annotations
@@ -185,3 +189,19 @@ def make_token(email: str = TEST_USER, *, ttl_s: int = 300, audience: str = "stu
         TEST_JWT_SECRET,
         algorithm="HS256",
     )
+
+
+# ---------------------------------------------------------------- Temporal
+@pytest.fixture(scope="session")
+async def temporal_client() -> AsyncIterator[object]:
+    from temporalio.client import Client
+    from temporalio.testing import WorkflowEnvironment
+
+    if address := os.environ.get("TEST_TEMPORAL_ADDRESS"):
+        yield await Client.connect(address)
+        return
+    env = await WorkflowEnvironment.start_local()
+    try:
+        yield env.client
+    finally:
+        await env.shutdown()

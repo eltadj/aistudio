@@ -1,4 +1,4 @@
-"""Request and response bodies of the canon routes (exported to the TypeScript client)."""
+"""Request and response bodies of the API routes (exported to the TypeScript client)."""
 
 from __future__ import annotations
 
@@ -19,13 +19,18 @@ from studio_core.assets import (
 from studio_core.db import models
 from studio_core.ir import EntityProfile
 from studio_core.ir.base import StoryTime
+from studio_core.ir.generation import ReferenceItem
+from studio_core.ir.lab import GenerationSpec
+from studio_core.ir.prompt import PromptDoc
+from studio_core.lab.explorations import Brief, Envelope, ExplorationSummary, Mode
+from studio_core.lab.generations import Priced
 from studio_core.ledger.changesets import ChangeSetService, ValidationReport
 from studio_core.ledger.events import AnyEvent, EntityKind, Slug, StoredEvent
 from studio_core.ledger.lint.rules import AnyRule
 from studio_core.ledger.projections import EntityState
 from studio_core.library import Facets, LibraryEntity
 from studio_core.providers.base import ModelCapabilities
-from studio_core.providers.budget import BudgetView, CapUsage
+from studio_core.providers.budget import BudgetView, CapUsage, Estimate
 from studio_core.providers.params import ParamSpec
 
 
@@ -584,3 +589,269 @@ class ModelOut(BaseModel):
             cost=CostFormulaOut(**caps.cost.model_dump()),
             output_retention_days=caps.output_retention_days,
         )
+
+
+# ------------------------------------------------------------------ Creative Lab (L1-03)
+ExplorationKind = Literal[
+    "character", "location", "prop", "outfit", "voice", "scene", "style", "free"
+]
+ExplorationStatus = Literal["active", "archived"]
+GenerationStatus = Literal[
+    "queued", "submitted", "running", "completed", "failed", "cancelled", "budget_blocked"
+]
+OutputState = Literal["new", "kept", "rejected"]
+
+
+class ExplorationIn(_In):
+    kind: ExplorationKind
+    title: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=200,
+        description="Default: the entity's name, else a title by kind (ui.yaml)",
+    )
+    entity_id: UUID | None = Field(
+        default=None,
+        description="An existing entity to work on. Without it, a character, location, prop "
+        "or outfit exploration creates its draft entity",
+    )
+    mode: Mode | None = Field(default=None, description="Default: copilot")
+    brief: Brief | None = None
+
+
+class ExplorationPatch(_In):
+    """Omitted fields are kept; `envelope: null` removes the Autopilot limits."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    mode: Mode | None = None
+    brief: Brief | None = None
+    envelope: Envelope | None = None
+    pinned_refs: list[ReferenceItem] | None = Field(default=None, max_length=20)
+    status: ExplorationStatus | None = Field(
+        default=None, description="archived hides it; active brings it back"
+    )
+
+
+class ExplorationOut(BaseModel):
+    id: UUID
+    universe_id: UUID
+    kind: ExplorationKind
+    title: str
+    entity_id: UUID | None = Field(description="The entity worked on (draft or canonical)")
+    brief: Brief
+    pinned_refs: list[ReferenceItem]
+    mode: Mode
+    envelope: Envelope | None
+    status: ExplorationStatus
+    generations: int = Field(description="Generations launched from it")
+    cost_usd: float = Field(description="What they cost, settled")
+    cover_asset_id: UUID | None = Field(
+        description="Latest kept output, else the latest output not rejected"
+    )
+    created_at: datetime
+    updated_at: datetime
+
+    @classmethod
+    def of(cls, summary: ExplorationSummary) -> ExplorationOut:
+        e = summary.exploration
+        return cls(
+            id=e.id,
+            universe_id=e.universe_id,
+            kind=cast(ExplorationKind, e.kind),
+            title=e.title,
+            entity_id=e.entity_id,
+            brief=Brief.model_validate(e.brief),
+            pinned_refs=[ReferenceItem.model_validate(r) for r in e.pinned_refs],
+            mode=cast(Mode, e.mode),
+            envelope=Envelope.model_validate(e.envelope) if e.envelope else None,
+            status=cast(ExplorationStatus, e.status),
+            generations=summary.generations,
+            cost_usd=float(summary.cost_usd),
+            cover_asset_id=summary.cover_asset_id,
+            created_at=e.created_at,
+            updated_at=e.updated_at,
+        )
+
+
+class EstimateIn(_In):
+    spec_draft: GenerationSpec
+
+
+class EstimateOut(BaseModel):
+    backend_id: str
+    estimated_usd: float = Field(description="The amount a launch would reserve")
+    units: float = Field(description="What the call is billed on")
+    unit: str = Field(description="seconds, images or characters")
+    usd_per_unit: float = Field(description="Price per second, image or 1,000 characters")
+    caps: list[CapUsageOut] = Field(description="The caps the launch draws on, as they are now")
+    blocking: Literal["episode", "lab", "daily"] | None = Field(
+        description="The first cap this cost would overshoot: a launch would be blocked"
+    )
+    requires_confirmation: bool = Field(
+        description="A launch must send confirm_usd ≥ estimated_usd"
+    )
+    confirm_above_usd: float
+
+    @classmethod
+    def of(cls, priced: Priced, estimate: Estimate) -> EstimateOut:
+        blocking = estimate.blocking
+        return cls(
+            backend_id=priced.spec.backend_id,
+            estimated_usd=float(estimate.usd),
+            units=float(priced.units),
+            unit=priced.unit,
+            usd_per_unit=priced.caps.cost.usd_per_unit,
+            caps=[CapUsageOut.of(c) for c in estimate.caps],
+            blocking=None if blocking is None else blocking.scope,
+            requires_confirmation=estimate.requires_confirmation,
+            confirm_above_usd=float(estimate.confirm_above_usd),
+        )
+
+
+class GenerationIn(_In):
+    exploration_id: UUID = Field(description="The exploration it belongs to")
+    spec_draft: GenerationSpec
+    prompt_doc: PromptDoc | None = Field(
+        default=None, description="The prompt as written, mentions bound to entities"
+    )
+    confirm_usd: float | None = Field(
+        default=None, ge=0, description="Required, ≥ the estimate, above confirm_above_usd"
+    )
+    parent_generation_id: UUID | None = Field(
+        default=None, description="Variation, edit or continuation of this generation"
+    )
+    source_output_id: UUID | None = Field(
+        default=None, description="The output edited or continued (spec_draft.source_asset_id)"
+    )
+
+
+class GenerationErrorOut(BaseModel):
+    code: str = Field(description="content_policy, timeout, budget_exceeded, invalid…")
+    message: str
+    retryable: bool
+
+
+class GenerationOutputOut(BaseModel):
+    id: UUID
+    generation_id: UUID
+    index: int
+    asset: AssetOut
+    state: OutputState
+    rating: int | None
+    tags: list[str]
+    suggested_tags: list[str]
+    note: str | None
+    created_at: datetime
+
+    @classmethod
+    def of(cls, o: models.GenerationOutput, asset: models.Asset) -> GenerationOutputOut:
+        return cls(
+            id=o.id,
+            generation_id=o.generation_id,
+            index=o.index,
+            asset=AssetOut.of(asset),
+            state=cast(OutputState, o.state),
+            rating=o.rating,
+            tags=list(o.tags),
+            suggested_tags=list(o.suggested_tags),
+            note=o.note,
+            created_at=o.created_at,
+        )
+
+
+class GenerationOut(BaseModel):
+    id: UUID
+    universe_id: UUID
+    exploration_id: UUID | None
+    media: Literal["image", "video", "audio"]
+    operator: str
+    backend_id: str
+    model: str
+    status: GenerationStatus
+    attempts: int
+    prompt: str = Field(description="Final prompt sent, @ImageN tags placed")
+    prompt_doc: PromptDoc | None
+    n_outputs: int = Field(description="Outputs asked for")
+    estimated_usd: float
+    cost_usd: float = Field(description="Settled; 0 until completed")
+    error: GenerationErrorOut | None
+    parent_generation_id: UUID | None
+    source_output_id: UUID | None
+    mode: Mode
+    created_by: str
+    created_at: datetime
+    submitted_at: datetime | None
+    finished_at: datetime | None
+    outputs: list[GenerationOutputOut] = Field(
+        description="Outputs copied to our store, by index (rejected ones hidden by default)"
+    )
+
+    @classmethod
+    def fields_of(cls, g: models.Generation, outputs: list[GenerationOutputOut]) -> dict[str, Any]:
+        spec = GenerationSpec.model_validate(g.spec)
+        return {
+            "id": g.id,
+            "universe_id": g.universe_id,
+            "exploration_id": g.exploration_id,
+            "media": spec.media,
+            "operator": g.operator,
+            "backend_id": g.backend_id,
+            "model": g.model,
+            "status": g.status,
+            "attempts": g.attempts,
+            "prompt": spec.prompt,
+            "prompt_doc": PromptDoc.model_validate(g.prompt_doc) if g.prompt_doc else None,
+            "n_outputs": spec.n_outputs,
+            "estimated_usd": float(g.estimated_usd),
+            "cost_usd": float(g.cost_usd),
+            "error": GenerationErrorOut.model_validate(g.error) if g.error else None,
+            "parent_generation_id": g.parent_generation_id,
+            "source_output_id": g.source_output_id,
+            "mode": g.mode,
+            "created_by": g.created_by,
+            "created_at": g.created_at,
+            "submitted_at": g.submitted_at,
+            "finished_at": g.finished_at,
+            "outputs": outputs,
+        }
+
+    @classmethod
+    def of(cls, g: models.Generation, outputs: list[GenerationOutputOut]) -> GenerationOut:
+        return cls(**cls.fields_of(g, outputs))
+
+
+class GenerationDetailOut(GenerationOut):
+    spec: GenerationSpec = Field(description="The spec as launched (no URL)")
+    request: dict[str, Any] | None = Field(
+        description="The exact provider request, written before submission"
+    )
+    request_hash: str | None = Field(description="sha256 of the canonical request")
+    provider_job_id: str | None
+    children: list[UUID] = Field(description="Generations made from this one")
+
+    @classmethod
+    def detail(
+        cls,
+        g: models.Generation,
+        outputs: list[GenerationOutputOut],
+        children: list[UUID],
+    ) -> GenerationDetailOut:
+        return cls(
+            **cls.fields_of(g, outputs),
+            spec=GenerationSpec.model_validate(g.spec),
+            request=g.request,
+            request_hash=g.request_hash,
+            provider_job_id=g.provider_job_id,
+            children=children,
+        )
+
+
+class OutputPatch(_In):
+    """Omitted fields are kept; `rating: null` or `note: null` clears them."""
+
+    state: OutputState | None = Field(
+        default=None, description="kept, or rejected (hidden, never deleted)"
+    )
+    rating: int | None = Field(default=None, ge=1, le=5)
+    tags: list[str] | None = Field(default=None, max_length=50)
+    note: str | None = Field(default=None, max_length=2000)

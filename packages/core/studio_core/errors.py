@@ -160,6 +160,15 @@ class StorageError(StudioError):
     retryable = True
 
 
+class OrchestratorUnavailable(StudioError):
+    """Temporal is unreachable: a workflow could not be started or signalled."""
+
+    code = "orchestrator_unavailable"
+    status = 503
+    title = "Orchestrator unavailable"
+    retryable = True
+
+
 class ProviderError(StudioError):
     code = "provider_error"
     status = 502

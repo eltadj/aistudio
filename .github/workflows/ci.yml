@@ -24,8 +24,13 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy packages/core services
+      # Workflow tests (tests/workflows) run on the Temporal dev server of the compose file.
+      - name: Start Temporal
+        run: docker compose -f infra/docker-compose.yml up -d --wait temporal
       # Integration tests start Postgres+pgvector through testcontainers (Docker is available on the runner).
       - run: uv run pytest -q
+        env:
+          TEST_TEMPORAL_ADDRESS: localhost:7233
 
   web:
     name: Web (lint, types, unit tests)

@@ -25,6 +25,8 @@ from services.api.routers import (
     dev,
     drafts,
     entities,
+    explorations,
+    generations,
     health,
     mentions,
     stream,
@@ -37,9 +39,13 @@ from studio_core.config import (
     load_budget_config,
     load_lint_config,
     load_ui_config,
+    load_workflows_config,
 )
 from studio_core.db.session import Database
+from studio_core.lab.backends import BackendPool
+from studio_core.lab.launcher import GenerationLauncher, TemporalLauncher, connect_temporal
 from studio_core.logging import configure_logging, get_logger
+from studio_core.media import MediaTools
 from studio_core.providers.llm import LLMClient
 from studio_core.providers.registry import load_capabilities
 from studio_core.settings import Settings, load_settings
@@ -52,11 +58,12 @@ def create_app(
     db: Database | None = None,
     llm: LLMClient | None = None,
     store: ObjectStore | None = None,
+    launcher: GenerationLauncher | None = None,
 ) -> FastAPI:
-    @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        s = settings or load_settings()
-        configure_logging(s.log_level, json=s.log_json, secrets=s.secret_values())
+    """`launcher` replaces the Temporal launcher (tests record the launches or point at a
+    test server)."""
+
+    def configure(app: FastAPI, s: Settings) -> None:
         app.state.settings = s
         app.state.lint_config = load_lint_config(s.config_dir)
         app.state.assets_config = load_assets_config(s.config_dir)
@@ -64,8 +71,27 @@ def create_app(
         app.state.capabilities.check_secrets(Settings.secret_names())
         app.state.budget_config = load_budget_config(s.config_dir)
         app.state.ui_config = load_ui_config(s.config_dir)
-        app.state.llm = llm
+        app.state.workflows_config = load_workflows_config(s.config_dir)
+        app.state.backends = BackendPool(
+            app.state.capabilities,
+            include_fakes=s.studio_env != "prod",
+            secret=lambda name: getattr(s, name.lower(), None),
+            media=MediaTools(app.state.assets_config.media),
+        )
+        app.state.launcher = launcher or TemporalLauncher(
+            lambda: connect_temporal(s),
+            task_queue=s.temporal_task_queue,
+            config=app.state.workflows_config,
+        )
         app.state.store = store or S3ObjectStore.from_settings(s)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        s = settings or load_settings()
+        configure_logging(s.log_level, json=s.log_json, secrets=s.secret_values())
+        if settings is None:
+            configure(app, s)
+        app.state.llm = llm
         app.state.db = db or Database(s.database_url, pool_size=s.database_pool_size)
         get_logger("api").info("api.started", env=s.studio_env, version=__version__)
         try:
@@ -89,14 +115,7 @@ def create_app(
         redoc_url=None,
     )
     if settings is not None:
-        app.state.settings = settings
-        app.state.lint_config = load_lint_config(settings.config_dir)
-        app.state.assets_config = load_assets_config(settings.config_dir)
-        app.state.capabilities = load_capabilities(settings.config_dir)
-        app.state.capabilities.check_secrets(Settings.secret_names())
-        app.state.budget_config = load_budget_config(settings.config_dir)
-        app.state.ui_config = load_ui_config(settings.config_dir)
-        app.state.store = store or S3ObjectStore.from_settings(settings)
+        configure(app, settings)
     elif store is not None:
         app.state.store = store
     app.state.llm = llm
@@ -123,6 +142,8 @@ def create_app(
     api.include_router(universes.router)
     api.include_router(entities.router)
     api.include_router(drafts.router)
+    api.include_router(explorations.router)
+    api.include_router(generations.router)
     api.include_router(change_sets.router)
     api.include_router(assets.router)
     api.include_router(capsules.router)

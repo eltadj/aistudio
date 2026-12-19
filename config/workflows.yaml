@@ -1,0 +1,14 @@
+# Temporal workflows (docs/plan.md, section 12). Starting values "à calibrer".
+# A workflow reads these when it starts (they travel in its input), so a change applies to
+# the next runs, never to a run already going.
+retry: # activities that fail transiently (provider overloaded, database restarting)
+  initial_interval_s: 2
+  backoff: 2.0
+  max_interval_s: 60
+  max_attempts: 5
+lab_generation: # LabGenerationWorkflow
+  step_timeout_s: 60 # database steps: prepare (with the reservation), settle, finish
+  submit_timeout_s: 120 # submitting a video job
+  collect_timeout_s: 900 # downloading a video, storing, probing and thumbnailing it
+  # A synchronous call (image, audio) and the whole wait for a video job take the model's
+  # timeout_s (capabilities.yaml), and the polling its poll_interval_s.

@@ -144,6 +144,17 @@ class DraftsConfig(BaseModel):
         return self.default_names.get(kind) or self.fallback_name
 
 
+class ExplorationsConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    # Title of an exploration created without one, by kind (ui.yaml).
+    default_titles: dict[str, str] = {}
+    fallback_title: str = Field(default="Exploration", min_length=1)
+
+    def default_title(self, kind: str) -> str:
+        return self.default_titles.get(kind) or self.fallback_title
+
+
 class UiConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -151,6 +162,7 @@ class UiConfig(BaseModel):
     mentions: MentionsConfig = Field(default_factory=MentionsConfig)
     library: LibraryConfig = Field(default_factory=LibraryConfig)
     drafts: DraftsConfig = Field(default_factory=DraftsConfig)
+    explorations: ExplorationsConfig = Field(default_factory=ExplorationsConfig)
 
 
 def load_ui_config(config_dir: Path) -> UiConfig:
@@ -158,3 +170,36 @@ def load_ui_config(config_dir: Path) -> UiConfig:
         return UiConfig.model_validate(load_yaml("ui.yaml", config_dir))
     except ValidationError as exc:
         raise ConfigError(f"invalid {config_dir / 'ui.yaml'}: {exc}") from exc
+
+
+class RetryConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    initial_interval_s: float = Field(gt=0)
+    backoff: float = Field(ge=1)
+    max_interval_s: float = Field(gt=0)
+    max_attempts: int = Field(ge=1)
+
+
+class LabGenerationConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    step_timeout_s: float = Field(gt=0)
+    submit_timeout_s: float = Field(gt=0)
+    collect_timeout_s: float = Field(gt=0)
+
+
+class WorkflowsConfig(BaseModel):
+    """Retry policy and activity timeouts of the Temporal workflows (workflows.yaml)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    retry: RetryConfig
+    lab_generation: LabGenerationConfig
+
+
+def load_workflows_config(config_dir: Path) -> WorkflowsConfig:
+    try:
+        return WorkflowsConfig.model_validate(load_yaml("workflows.yaml", config_dir))
+    except ValidationError as exc:
+        raise ConfigError(f"invalid {config_dir / 'workflows.yaml'}: {exc}") from exc

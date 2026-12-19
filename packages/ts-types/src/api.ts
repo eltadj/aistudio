@@ -432,6 +432,139 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/explorations/{exploration_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Exploration */
+        get: operations["get_exploration_api_v1_explorations__exploration_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Exploration
+         * @description Title, mode, brief, Autopilot envelope, pinned references, archiving. An archived
+         *     exploration only accepts `status: active`.
+         */
+        patch: operations["update_exploration_api_v1_explorations__exploration_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/generation-outputs/{output_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Output
+         * @description Keep or reject (hidden, never deleted) an output; rate, tag or annotate it.
+         */
+        patch: operations["update_output_api_v1_generation_outputs__output_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/generations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Generations
+         * @description The gallery feed: generations, most recent first, each with its outputs. Give
+         *     `universe_id` or `exploration_id`.
+         */
+        get: operations["list_generations_api_v1_generations_get"];
+        put?: never;
+        /**
+         * Launch Generation
+         * @description Launch a Lab generation (Idempotency-Key required). Above `confirm_above_usd`, the
+         *     body must confirm at least the estimate (409 `confirmation_required`); a cap the cost
+         *     would overshoot refuses it at once (409 `budget_exceeded`).
+         */
+        post: operations["launch_generation_api_v1_generations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generations/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Generation
+         * @description What launching `spec_draft` would cost and reserve, the caps it draws on and whether
+         *     it needs a confirmation. Nothing is written; called (debounced) by every paid button.
+         */
+        post: operations["estimate_generation_api_v1_generations_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generations/{generation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Generation
+         * @description The inspector: spec, exact request and its hash, cost, error, every output (rejected
+         *     included), lineage.
+         */
+        get: operations["get_generation_api_v1_generations__generation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generations/{generation_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Generation
+         * @description Cancel before submission: the reservation is released and nothing is billed. Once
+         *     submitted the job is paid for and runs to its end (409). The final state arrives on the
+         *     stream; a generation already cancelled is returned as is.
+         */
+        post: operations["cancel_generation_api_v1_generations__generation_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -620,6 +753,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/universes/{universe_id}/explorations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Explorations
+         * @description The explorations grid (S3): most recently worked on first, with their number of
+         *     generations, cost and cover.
+         */
+        get: operations["list_explorations_api_v1_universes__universe_id__explorations_get"];
+        put?: never;
+        /**
+         * Create Exploration
+         * @description A new exploration. For a new character, location, prop or outfit (no `entity_id`),
+         *     its draft entity is created with it (`entity_id` of the response).
+         */
+        post: operations["create_exploration_api_v1_universes__universe_id__explorations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/universes/{universe_id}/rules": {
         parameters: {
             query?: never;
@@ -737,6 +896,15 @@ export interface components {
             expires_at: string;
             /** Url */
             url: string;
+        };
+        /**
+         * Brief
+         * @description `explorations.brief`: what the person wrote (mentions included) and imported.
+         */
+        Brief: {
+            /** Asset Ids */
+            asset_ids?: string[];
+            prompt?: components["schemas"]["PromptDoc"];
         };
         /** BudgetOut */
         BudgetOut: {
@@ -1403,6 +1571,36 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * Envelope
+         * @description Limits of an Autopilot run (plan, section 17.6): budget, steps, stop conditions.
+         */
+        "Envelope-Input": {
+            /** Budget Usd */
+            budget_usd: number | string;
+            /**
+             * Max Steps
+             * @default 20
+             */
+            max_steps: number;
+            /** Stop On */
+            stop_on?: string[];
+        };
+        /**
+         * Envelope
+         * @description Limits of an Autopilot run (plan, section 17.6): budget, steps, stop conditions.
+         */
+        "Envelope-Output": {
+            /** Budget Usd */
+            budget_usd: string;
+            /**
+             * Max Steps
+             * @default 20
+             */
+            max_steps: number;
+            /** Stop On */
+            stop_on?: string[];
+        };
         /** EpisodePublished */
         EpisodePublished: {
             /**
@@ -1417,6 +1615,52 @@ export interface components {
              * @enum {string}
              */
             type: "EpisodePublished";
+        };
+        /** EstimateIn */
+        EstimateIn: {
+            spec_draft: components["schemas"]["GenerationSpec"];
+        };
+        /** EstimateOut */
+        EstimateOut: {
+            /** Backend Id */
+            backend_id: string;
+            /**
+             * Blocking
+             * @description The first cap this cost would overshoot: a launch would be blocked
+             */
+            blocking: ("episode" | "lab" | "daily") | null;
+            /**
+             * Caps
+             * @description The caps the launch draws on, as they are now
+             */
+            caps: components["schemas"]["CapUsageOut"][];
+            /** Confirm Above Usd */
+            confirm_above_usd: number;
+            /**
+             * Estimated Usd
+             * @description The amount a launch would reserve
+             */
+            estimated_usd: number;
+            /**
+             * Requires Confirmation
+             * @description A launch must send confirm_usd ≥ estimated_usd
+             */
+            requires_confirmation: boolean;
+            /**
+             * Unit
+             * @description seconds, images or characters
+             */
+            unit: string;
+            /**
+             * Units
+             * @description What the call is billed on
+             */
+            units: number;
+            /**
+             * Usd Per Unit
+             * @description Price per second, image or 1,000 characters
+             */
+            usd_per_unit: number;
         };
         /** EventOut */
         EventOut: {
@@ -1456,6 +1700,113 @@ export interface components {
              * Format: uuid
              */
             universe_id: string;
+        };
+        /** ExplorationIn */
+        ExplorationIn: {
+            brief?: components["schemas"]["Brief"] | null;
+            /**
+             * Entity Id
+             * @description An existing entity to work on. Without it, a character, location, prop or outfit exploration creates its draft entity
+             */
+            entity_id?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "character" | "location" | "prop" | "outfit" | "voice" | "scene" | "style" | "free";
+            /**
+             * Mode
+             * @description Default: copilot
+             */
+            mode?: ("director" | "copilot" | "autopilot") | null;
+            /**
+             * Title
+             * @description Default: the entity's name, else a title by kind (ui.yaml)
+             */
+            title?: string | null;
+        };
+        /** ExplorationOut */
+        ExplorationOut: {
+            brief: components["schemas"]["Brief"];
+            /**
+             * Cost Usd
+             * @description What they cost, settled
+             */
+            cost_usd: number;
+            /**
+             * Cover Asset Id
+             * @description Latest kept output, else the latest output not rejected
+             */
+            cover_asset_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Entity Id
+             * @description The entity worked on (draft or canonical)
+             */
+            entity_id: string | null;
+            envelope: components["schemas"]["Envelope-Output"] | null;
+            /**
+             * Generations
+             * @description Generations launched from it
+             */
+            generations: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "character" | "location" | "prop" | "outfit" | "voice" | "scene" | "style" | "free";
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "director" | "copilot" | "autopilot";
+            /** Pinned Refs */
+            pinned_refs: components["schemas"]["ReferenceItem"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "archived";
+            /** Title */
+            title: string;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * ExplorationPatch
+         * @description Omitted fields are kept; `envelope: null` removes the Autopilot limits.
+         */
+        ExplorationPatch: {
+            brief?: components["schemas"]["Brief"] | null;
+            envelope?: components["schemas"]["Envelope-Input"] | null;
+            /** Mode */
+            mode?: ("director" | "copilot" | "autopilot") | null;
+            /** Pinned Refs */
+            pinned_refs?: components["schemas"]["ReferenceItem"][] | null;
+            /**
+             * Status
+             * @description archived hides it; active brings it back
+             */
+            status?: ("active" | "archived") | null;
+            /** Title */
+            title?: string | null;
         };
         /** FactDeclared */
         FactDeclared: {
@@ -1539,6 +1890,312 @@ export interface components {
             severity: "low" | "medium" | "high" | "blocker";
             /** Subject */
             subject: string;
+        };
+        /** GenerationDetailOut */
+        GenerationDetailOut: {
+            /** Attempts */
+            attempts: number;
+            /** Backend Id */
+            backend_id: string;
+            /**
+             * Children
+             * @description Generations made from this one
+             */
+            children: string[];
+            /**
+             * Cost Usd
+             * @description Settled; 0 until completed
+             */
+            cost_usd: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string;
+            error: components["schemas"]["GenerationErrorOut"] | null;
+            /** Estimated Usd */
+            estimated_usd: number;
+            /** Exploration Id */
+            exploration_id: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Media
+             * @enum {string}
+             */
+            media: "image" | "video" | "audio";
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "director" | "copilot" | "autopilot";
+            /** Model */
+            model: string;
+            /**
+             * N Outputs
+             * @description Outputs asked for
+             */
+            n_outputs: number;
+            /** Operator */
+            operator: string;
+            /**
+             * Outputs
+             * @description Outputs copied to our store, by index (rejected ones hidden by default)
+             */
+            outputs: components["schemas"]["GenerationOutputOut"][];
+            /** Parent Generation Id */
+            parent_generation_id: string | null;
+            /**
+             * Prompt
+             * @description Final prompt sent, @ImageN tags placed
+             */
+            prompt: string;
+            prompt_doc: components["schemas"]["PromptDoc"] | null;
+            /** Provider Job Id */
+            provider_job_id: string | null;
+            /**
+             * Request
+             * @description The exact provider request, written before submission
+             */
+            request: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Request Hash
+             * @description sha256 of the canonical request
+             */
+            request_hash: string | null;
+            /** Source Output Id */
+            source_output_id: string | null;
+            /** @description The spec as launched (no URL) */
+            spec: components["schemas"]["GenerationSpec"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "submitted" | "running" | "completed" | "failed" | "cancelled" | "budget_blocked";
+            /** Submitted At */
+            submitted_at: string | null;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
+        /** GenerationErrorOut */
+        GenerationErrorOut: {
+            /**
+             * Code
+             * @description content_policy, timeout, budget_exceeded, invalid…
+             */
+            code: string;
+            /** Message */
+            message: string;
+            /** Retryable */
+            retryable: boolean;
+        };
+        /** GenerationIn */
+        GenerationIn: {
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /**
+             * Exploration Id
+             * Format: uuid
+             * @description The exploration it belongs to
+             */
+            exploration_id: string;
+            /**
+             * Parent Generation Id
+             * @description Variation, edit or continuation of this generation
+             */
+            parent_generation_id?: string | null;
+            /** @description The prompt as written, mentions bound to entities */
+            prompt_doc?: components["schemas"]["PromptDoc"] | null;
+            /**
+             * Source Output Id
+             * @description The output edited or continued (spec_draft.source_asset_id)
+             */
+            source_output_id?: string | null;
+            spec_draft: components["schemas"]["GenerationSpec"];
+        };
+        /** GenerationOut */
+        GenerationOut: {
+            /** Attempts */
+            attempts: number;
+            /** Backend Id */
+            backend_id: string;
+            /**
+             * Cost Usd
+             * @description Settled; 0 until completed
+             */
+            cost_usd: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string;
+            error: components["schemas"]["GenerationErrorOut"] | null;
+            /** Estimated Usd */
+            estimated_usd: number;
+            /** Exploration Id */
+            exploration_id: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Media
+             * @enum {string}
+             */
+            media: "image" | "video" | "audio";
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "director" | "copilot" | "autopilot";
+            /** Model */
+            model: string;
+            /**
+             * N Outputs
+             * @description Outputs asked for
+             */
+            n_outputs: number;
+            /** Operator */
+            operator: string;
+            /**
+             * Outputs
+             * @description Outputs copied to our store, by index (rejected ones hidden by default)
+             */
+            outputs: components["schemas"]["GenerationOutputOut"][];
+            /** Parent Generation Id */
+            parent_generation_id: string | null;
+            /**
+             * Prompt
+             * @description Final prompt sent, @ImageN tags placed
+             */
+            prompt: string;
+            prompt_doc: components["schemas"]["PromptDoc"] | null;
+            /** Source Output Id */
+            source_output_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "submitted" | "running" | "completed" | "failed" | "cancelled" | "budget_blocked";
+            /** Submitted At */
+            submitted_at: string | null;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
+        /** GenerationOutputOut */
+        GenerationOutputOut: {
+            asset: components["schemas"]["AssetOut"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Generation Id
+             * Format: uuid
+             */
+            generation_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Index */
+            index: number;
+            /** Note */
+            note: string | null;
+            /** Rating */
+            rating: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "new" | "kept" | "rejected";
+            /** Suggested Tags */
+            suggested_tags: string[];
+            /** Tags */
+            tags: string[];
+        };
+        /**
+         * GenerationSpec
+         * @description Single adapter input. No URL: they are resolved just before build().
+         */
+        GenerationSpec: {
+            /** Backend Id */
+            backend_id: string;
+            /** Dialect */
+            dialect?: string | null;
+            /**
+             * Instruction
+             * @default
+             */
+            instruction: string;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * Media
+             * @enum {string}
+             */
+            media: "image" | "video" | "audio";
+            /**
+             * N Outputs
+             * @default 1
+             */
+            n_outputs: number;
+            /**
+             * Operator
+             * @enum {string}
+             */
+            operator: "generate" | "edit" | "continue" | "variation" | "tts" | "voice_design" | "upscale";
+            /**
+             * Params
+             * @default {}
+             */
+            params: {
+                [key: string]: unknown;
+            };
+            /** Planner Version */
+            planner_version?: string | null;
+            /**
+             * Prompt
+             * @default
+             */
+            prompt: string;
+            /**
+             * References
+             * @default []
+             */
+            references: components["schemas"]["SpecReference"][];
+            region?: components["schemas"]["Region"] | null;
+            /** Source Asset Id */
+            source_asset_id?: string | null;
         };
         /**
          * GoldenRecordOut
@@ -1857,6 +2514,23 @@ export interface components {
              */
             type: "OutfitChanged";
         };
+        /**
+         * OutputPatch
+         * @description Omitted fields are kept; `rating: null` or `note: null` clears them.
+         */
+        OutputPatch: {
+            /** Note */
+            note?: string | null;
+            /** Rating */
+            rating?: number | null;
+            /**
+             * State
+             * @description kept, or rejected (hidden, never deleted)
+             */
+            state?: ("new" | "kept" | "rejected") | null;
+            /** Tags */
+            tags?: string[] | null;
+        };
         /** Page[CapsuleItemOut] */
         Page_CapsuleItemOut_: {
             /** Items */
@@ -1875,6 +2549,20 @@ export interface components {
         Page_EventOut_: {
             /** Items */
             items: components["schemas"]["EventOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[ExplorationOut] */
+        Page_ExplorationOut_: {
+            /** Items */
+            items: components["schemas"]["ExplorationOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[GenerationOut] */
+        Page_GenerationOut_: {
+            /** Items */
+            items: components["schemas"]["GenerationOut"][];
             /** Next Cursor */
             next_cursor?: string | null;
         };
@@ -2136,6 +2824,11 @@ export interface components {
             /** Story Pos */
             story_pos: number;
         };
+        /**
+         * RefRole
+         * @enum {string}
+         */
+        RefRole: "identity" | "outfit" | "detail" | "prop" | "location_plate" | "keyframe" | "style" | "continuity" | "voice" | "motion";
         /** RefSegment */
         RefSegment: {
             /**
@@ -2154,6 +2847,58 @@ export interface components {
              * @enum {string}
              */
             kind: "ref";
+        };
+        /** ReferenceItem */
+        ReferenceItem: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            entity?: components["schemas"]["EntityRef"] | null;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /** Label */
+            label: string;
+            /**
+             * Media
+             * @enum {string}
+             */
+            media: "image" | "video" | "audio";
+            /** Reason */
+            reason: string;
+            role: components["schemas"]["RefRole"];
+            /** Sha256 */
+            sha256: string;
+        };
+        /**
+         * Region
+         * @description Area targeted by an edit: a normalised box or a mask, and a time range for a video.
+         */
+        Region: {
+            /** Box */
+            box?: [
+                number,
+                number,
+                number,
+                number
+            ] | null;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /** Mask Asset Id */
+            mask_asset_id?: string | null;
+            /** T End Ms */
+            t_end_ms?: number | null;
+            /** T Start Ms */
+            t_start_ms?: number | null;
         };
         /** RejectIn */
         RejectIn: {
@@ -2214,6 +2959,26 @@ export interface components {
             rules: (components["schemas"]["ForbiddenActionRule"] | components["schemas"]["StageInvariantRule"] | components["schemas"]["ProportionRule"] | components["schemas"]["DerivedRule"])[];
             /** Yaml */
             yaml: string;
+        };
+        /** SpecReference */
+        SpecReference: {
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            item: components["schemas"]["ReferenceItem"];
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "canonical" | "approved" | "candidate" | "temporary";
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "auto" | "manual" | "pinned";
         };
         /** StageInvariantRule */
         StageInvariantRule: {
@@ -3668,6 +4433,384 @@ export interface operations {
             };
         };
     };
+    get_exploration_api_v1_explorations__exploration_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exploration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplorationOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    update_exploration_api_v1_explorations__exploration_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                exploration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExplorationPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplorationOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    update_output_api_v1_generation_outputs__output_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                output_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutputPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationOutputOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_generations_api_v1_generations_get: {
+        parameters: {
+            query?: {
+                universe_id?: string | null;
+                exploration_id?: string | null;
+                entity_id?: string | null;
+                media?: ("image" | "video" | "audio")[] | null;
+                /** @description Outputs to show (default new and kept); others are left out */
+                state?: ("new" | "kept" | "rejected")[] | null;
+                status?: ("queued" | "submitted" | "running" | "completed" | "failed" | "cancelled" | "budget_blocked")[] | null;
+                backend_id?: string[] | null;
+                /** @description Opaque cursor from the previous page's next_cursor */
+                cursor?: string | null;
+                /** @description Page size (≤ 200) */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_GenerationOut_"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    launch_generation_api_v1_generations_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationOut"];
+                };
+            };
+            /** @description confirmation_required or budget_exceeded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    estimate_generation_api_v1_generations_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstimateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstimateOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_generation_api_v1_generations__generation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                generation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationDetailOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    cancel_generation_api_v1_generations__generation_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                generation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     get_health_api_v1_health_get: {
         parameters: {
             query?: never;
@@ -4205,6 +5348,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_EventOut_"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_explorations_api_v1_universes__universe_id__explorations_get: {
+        parameters: {
+            query?: {
+                kind?: ("character" | "location" | "prop" | "outfit" | "voice" | "scene" | "style" | "free")[] | null;
+                status?: "active" | "archived";
+                entity_id?: string | null;
+                /** @description Opaque cursor from the previous page's next_cursor */
+                cursor?: string | null;
+                /** @description Page size (≤ 200) */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ExplorationOut_"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    create_exploration_api_v1_universes__universe_id__explorations_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExplorationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplorationOut"];
                 };
             };
             /** @description Client error */

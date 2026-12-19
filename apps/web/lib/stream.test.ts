@@ -83,11 +83,18 @@ describe("live updates", () => {
       ["universes", U, "entities"],
     ]);
     expect(
+      invalidations("output.added", { universe_id: U, data: { generation_id: "g1" } }),
+    ).toEqual([["generations"]]);
+    expect(
+      invalidations("generation.updated", { universe_id: U, data: { status: "queued" } }),
+    ).toEqual([["budget"], ["generations"]]);
+    expect(
       invalidations("generation.updated", { universe_id: U, data: { status: "running" } }),
-    ).toEqual([]);
+    ).toEqual([["generations"]]);
     expect(
       invalidations("generation.updated", { universe_id: U, data: { status: "completed" } }),
-    ).toEqual([["budget"], ["generations"]]);
+    ).toEqual([["budget"], ["generations"], ["explorations"]]);
+    expect(invalidations("generation.updated", { universe_id: U, data: {} })).toEqual([]);
     expect(invalidations("job.progress", { universe_id: U, data: {} })).toEqual([]);
   });
 });

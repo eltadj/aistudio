@@ -1,0 +1,404 @@
+"""The steps of a Lab generation, each one an activity of LabGenerationWorkflow
+(docs/plan.md, section 12; hard rules 2, 6 and 7).
+
+    prepare  resolve the references, build, write request + request_hash, reserve (lab)
+    submit   video: submit on the reservation, record provider_job_id
+    poll     video: one status read
+    collect  video: download, store as an asset (probe, thumbnail)
+    run      image, audio: the synchronous call on the reservation, outputs stored
+    settle   actual cost settled, status completed
+    finish   failed, cancelled or budget_blocked: the reservation released (or settled
+             at what the provider billed), the reason written
+
+Every step can run again after a crash: it reads what is already written (a request, a job
+id, outputs, a closed reservation) before acting. Paid calls go through BudgetGuard; every
+output is copied to the object store as soon as the provider hands it over. Each change of
+state is published on the stream (`generation.updated`, `output.added`).
+"""
+
+from __future__ import annotations
+
+import tempfile
+from collections.abc import Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from pathlib import Path
+from typing import Literal
+from uuid import UUID
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from studio_core.assets import AssetService, ObjectStore, store_outputs
+from studio_core.config import AssetsConfig
+from studio_core.db import models
+from studio_core.db.session import Database
+from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound
+from studio_core.ir.lab import GenerationSpec
+from studio_core.lab.backends import Backend, BackendPool
+from studio_core.lab.generations import billing_units, build_request, stored_request
+from studio_core.lab.orchestration import GenerationFailure, PreparedGeneration
+from studio_core.lab.resolve import resolve_references
+from studio_core.logging import get_logger
+from studio_core.media import MediaTools
+from studio_core.providers.base import (
+    JobHandle,
+    JobState,
+    ProviderRequest,
+    VideoBackend,
+)
+from studio_core.providers.budget import BudgetGuard, Reservation
+from studio_core.realtime import JobStatus, JobUpdate, StreamEvent, job_event, publish
+
+log = get_logger("lab.runner")
+
+MEDIA_LABELS = {"image": "Image", "video": "Vidéo", "audio": "Audio"}
+FINISHED = ("completed", "failed", "cancelled", "budget_blocked")
+Ending = Literal["failed", "cancelled", "budget_blocked"]
+
+
+@dataclass
+class LabDeps:
+    db: Database
+    store: ObjectStore
+    assets_config: AssetsConfig
+    guard: BudgetGuard
+    backends: BackendPool
+    presign_ttl_s: int
+    media: MediaTools | None = None  # probes outputs and makes their thumbnails
+
+
+class GenerationRunner:
+    def __init__(self, deps: LabDeps) -> None:
+        self.deps = deps
+
+    # ------------------------------------------------------------------ helpers
+    async def _load(
+        self, s: AsyncSession, generation_id: UUID, *, lock: bool = False
+    ) -> models.Generation:
+        stmt = select(models.Generation).where(models.Generation.id == generation_id)
+        found = await s.scalar(stmt.with_for_update() if lock else stmt)
+        if found is None:
+            raise NotFound(f"generation {generation_id} not found")
+        return found
+
+    async def _output_count(self, s: AsyncSession, generation_id: UUID) -> int:
+        o = models.GenerationOutput
+        return int(
+            await s.scalar(select(func.count()).where(o.generation_id == generation_id)) or 0
+        )
+
+    async def _publish(
+        self,
+        s: AsyncSession,
+        gen: models.Generation,
+        status: JobStatus,
+        *,
+        reason: str | None = None,
+        done: int | None = None,
+        thumbnail_asset_id: UUID | None = None,
+    ) -> None:
+        title = None
+        if gen.exploration_id is not None:
+            title = await s.scalar(
+                select(models.Exploration.title).where(models.Exploration.id == gen.exploration_id)
+            )
+        n = GenerationSpec.model_validate(gen.spec).n_outputs
+        label = MEDIA_LABELS.get(gen.media, gen.media) + (f" ×{n}" if n > 1 else "")
+        update = JobUpdate(
+            id=gen.id,
+            label=f"{label} · {title}" if title else label,
+            status=status,
+            done=done,
+            total=n,
+            estimate_usd=gen.estimated_usd,
+            settled_usd=gen.cost_usd if status == "completed" else None,
+            reason=reason,
+            thumbnail_asset_id=thumbnail_asset_id,
+        )
+        await publish(s, job_event(gen.universe_id, update))
+
+    def _handle(self, gen: models.Generation) -> JobHandle:
+        if gen.provider_job_id is None or gen.submitted_at is None:
+            raise InvalidStateTransition(f"generation {gen.id} was never submitted")
+        return JobHandle(
+            backend_id=gen.backend_id,
+            provider_job_id=gen.provider_job_id,
+            submitted_at=gen.submitted_at,
+        )
+
+    async def _reservation(self, generation_id: UUID) -> Reservation:
+        reservation = await self.deps.guard.outstanding(generation_id=generation_id)
+        if reservation is None:
+            raise InvalidStateTransition(f"generation {generation_id} has no open reservation")
+        return reservation
+
+    def _billed(
+        self, gen: models.Generation, backend: Backend, reservation: Reservation
+    ) -> Decimal:
+        """What the provider bills for a finished call: the fake's own count when it keeps
+        one, else the estimate that was reserved."""
+        cost_of = getattr(backend, "cost_of", None)
+        if cost_of is None:
+            return reservation.usd
+        if isinstance(backend, VideoBackend):
+            return Decimal(str(cost_of(self._handle(gen))))
+        return Decimal(str(cost_of(stored_request(gen, reservation.usd))))
+
+    async def _store(
+        self, generation_id: UUID, request: ProviderRequest, paths: Sequence[Path]
+    ) -> int:
+        """Copy the provider's files into the object store (hard rule 6), one output each."""
+        async with self.deps.db.session() as s:
+            assets = AssetService(
+                s,
+                self.deps.store,
+                self.deps.assets_config,
+                presign_ttl_s=self.deps.presign_ttl_s,
+                media=self.deps.media,
+            )
+            stored = await store_outputs(assets, request, paths)
+            gen = await self._load(s, generation_id, lock=True)
+            if existing := await self._output_count(s, generation_id):
+                return existing  # an earlier attempt stored them
+            rows = [
+                models.GenerationOutput(generation_id=gen.id, index=i, asset_id=item.asset.id)
+                for i, item in enumerate(stored)
+            ]
+            s.add_all(rows)
+            await s.flush()
+            for row, item in zip(rows, stored, strict=True):
+                await publish(
+                    s,
+                    StreamEvent(
+                        type="output.added",
+                        universe_id=gen.universe_id,
+                        data={
+                            "generation_id": str(gen.id),
+                            "exploration_id": str(gen.exploration_id)
+                            if gen.exploration_id
+                            else None,
+                            "output_id": str(row.id),
+                            "asset_id": str(item.asset.id),
+                            "index": row.index,
+                            "media": gen.media,
+                        },
+                    ),
+                )
+            await self._publish(s, gen, "running", done=len(rows))
+        log.info("lab.outputs_stored", generation_id=str(generation_id), outputs=len(rows))
+        return len(rows)
+
+    # ------------------------------------------------------------------ steps
+    async def prepare(self, generation_id: UUID) -> PreparedGeneration:
+        """Write the exact request and its hash, then reserve its cost (scope lab)."""
+        async with self.deps.db.session() as s:
+            gen = await self._load(s, generation_id, lock=True)
+            caps = self.deps.backends.capabilities(gen.backend_id)
+            plan = PreparedGeneration(
+                asynchronous=caps.kind == "video",
+                poll_interval_s=caps.poll_interval_s,
+                timeout_s=caps.timeout_s,
+            )
+            if gen.status in ("submitted", "running"):
+                return plan  # an earlier attempt went further
+            if gen.status != "queued":
+                raise InvalidStateTransition(f"generation {generation_id} is {gen.status}")
+            spec = GenerationSpec.model_validate(gen.spec)
+            backend = self.deps.backends.get(gen.backend_id)
+            refs = await resolve_references(s, self.deps.store, spec, ttl_s=self.deps.presign_ttl_s)
+            request = build_request(backend, spec, refs)
+            if Decimal(str(request.estimated_cost_usd)) > gen.estimated_usd:
+                raise InvalidInput(
+                    f"the estimate rose from {gen.estimated_usd} $ to "
+                    f"{request.estimated_cost_usd} $ since the launch: launch it again"
+                )
+            units, unit = billing_units(caps, spec, refs)
+            # Committed before the reservation: a refused one leaves the request written.
+            gen.request, gen.request_hash = request.body, request.request_hash
+        if await self.deps.guard.outstanding(generation_id=generation_id) is None:
+            await self.deps.guard.reserve(
+                provider=request.backend_id,
+                usd=request.estimated_cost_usd,
+                units=units,
+                unit=unit,
+                generation_id=generation_id,
+                scope="lab",
+            )
+        async with self.deps.db.session() as s:
+            await self._publish(s, await self._load(s, generation_id), "queued")
+        log.info(
+            "lab.prepared",
+            generation_id=str(generation_id),
+            backend_id=request.backend_id,
+            request_hash=request.request_hash,
+            usd=str(request.estimated_cost_usd),
+        )
+        return plan
+
+    async def submit(self, generation_id: UUID) -> None:
+        """Video: submit the written request on its reservation; record the job id."""
+        async with self.deps.db.session() as s:
+            gen = await self._load(s, generation_id, lock=True)
+            if gen.provider_job_id is not None:
+                return  # submitted by an earlier attempt
+            if gen.status != "queued":
+                raise InvalidStateTransition(f"generation {generation_id} is {gen.status}")
+            gen.attempts += 1
+        reservation = await self._reservation(generation_id)
+        backend = self.deps.backends.get(gen.backend_id)
+        if not isinstance(backend, VideoBackend):
+            raise InvalidStateTransition(f"{gen.backend_id} runs synchronously")
+        request = stored_request(gen, reservation.usd)
+        handle = await self.deps.guard.submit_reserved(reservation, backend, request)
+        async with self.deps.db.session() as s:
+            gen = await self._load(s, generation_id, lock=True)
+            gen.provider_job_id = handle.provider_job_id
+            gen.submitted_at = handle.submitted_at
+            gen.status = "submitted"
+            await self._publish(s, gen, "submitted")
+        log.info("lab.submitted", generation_id=str(generation_id), job=handle.provider_job_id)
+
+    async def poll(self, generation_id: UUID) -> bool:
+        """Video: read the job's status once; True when it is done (a failure raises)."""
+        async with self.deps.db.session() as s:
+            gen = await self._load(s, generation_id)
+        backend = self.deps.backends.get(gen.backend_id)
+        if not isinstance(backend, VideoBackend):
+            raise InvalidStateTransition(f"{gen.backend_id} runs synchronously")
+        status = await backend.poll(self._handle(gen))
+        status.raise_for_failure()
+        if status.state is JobState.RUNNING and gen.status == "submitted":
+            async with self.deps.db.session() as s:
+                gen = await self._load(s, generation_id, lock=True)
+                gen.status = "running"
+                await self._publish(s, gen, "running")
+        return status.state is JobState.COMPLETED
+
+    async def collect(self, generation_id: UUID) -> int:
+        """Video: download the finished clip and store it; the number of outputs."""
+        async with self.deps.db.session() as s:
+            gen = await self._load(s, generation_id)
+            if existing := await self._output_count(s, generation_id):
+                return existing
+        backend = self.deps.backends.get(gen.backend_id)
+        if not isinstance(backend, VideoBackend):
+            raise InvalidStateTransition(f"{gen.backend_id} runs synchronously")
+        request = stored_request(gen, gen.estimated_usd)
+        with tempfile.TemporaryDirectory(prefix="lab-") as tmp:
+            path = await backend.download(self._handle(gen), Path(tmp) / "output.mp4")
+            return await self._store(generation_id, request, [path])
+
+    async def run(self, generation_id: UUID) -> int:
+        """Image, audio: the synchronous call on the reservation, outputs stored at once."""
+        async with self.deps.db.session() as s:
+            gen = await self._load(s, generation_id, lock=True)
+            if existing := await self._output_count(s, generation_id):
+                return existing
+            if gen.status not in ("queued", "running"):
+                raise InvalidStateTransition(f"generation {generation_id} is {gen.status}")
+            gen.status = "running"
+            gen.attempts += 1
+            gen.submitted_at = gen.submitted_at or func.now()
+            await self._publish(s, gen, "running")
+        reservation = await self._reservation(generation_id)
+        backend = self.deps.backends.get(gen.backend_id)
+        if isinstance(backend, VideoBackend):
+            raise InvalidStateTransition(f"{gen.backend_id} runs as a job")
+        request = stored_request(gen, reservation.usd)
+        with tempfile.TemporaryDirectory(prefix="lab-") as tmp:
+            paths = await self.deps.guard.run_reserved(reservation, backend, request, Path(tmp))
+            return await self._store(generation_id, request, paths)
+
+    async def settle(self, generation_id: UUID) -> None:
+        """Settle what the call cost and mark the generation completed."""
+        async with self.deps.db.session() as s:
+            gen = await self._load(s, generation_id)
+        backend = self.deps.backends.get(gen.backend_id)
+        reservation = await self.deps.guard.outstanding(generation_id=generation_id)
+        if reservation is not None:
+            entry = await self.deps.guard.settle(
+                reservation.id, self._billed(gen, backend, reservation)
+            )
+            cost = entry.usd
+        else:  # settled by an earlier attempt
+            async with self.deps.db.session() as s:
+                e = models.CostLedgerEntry
+                cost = Decimal(
+                    await s.scalar(
+                        select(func.coalesce(func.sum(e.usd), 0)).where(
+                            e.generation_id == generation_id, e.kind == "settlement"
+                        )
+                    )
+                    or 0
+                )
+        async with self.deps.db.session() as s:
+            gen = await self._load(s, generation_id, lock=True)
+            if gen.status == "completed":
+                return
+            gen.cost_usd = cost
+            gen.status = "completed"
+            gen.finished_at = func.now()
+            first = await s.scalar(
+                select(models.GenerationOutput)
+                .where(models.GenerationOutput.generation_id == generation_id)
+                .order_by(models.GenerationOutput.index)
+                .limit(1)
+            )
+            thumb = None
+            if first is not None:
+                asset = await s.get(models.Asset, first.asset_id)
+                raw = (asset.meta or {}).get("thumbnail_asset_id") if asset else None
+                thumb = UUID(raw) if raw else first.asset_id
+            await s.flush()
+            await s.refresh(gen)
+            await self._publish(
+                s,
+                gen,
+                "completed",
+                done=await self._output_count(s, generation_id),
+                thumbnail_asset_id=thumb,
+            )
+        log.info("lab.completed", generation_id=str(generation_id), cost_usd=str(cost))
+
+    async def finish(
+        self,
+        generation_id: UUID,
+        status: Ending,
+        failure: GenerationFailure | None = None,
+    ) -> None:
+        """End a generation that will not complete: failed, cancelled or budget_blocked.
+
+        Its reservation is released, unless a submitted job was billed (the fake says so;
+        a real provider bills nothing for a failed job)."""
+        if status not in ("failed", "cancelled", "budget_blocked"):
+            raise InvalidInput(f"a generation cannot finish as {status}")
+        async with self.deps.db.session() as s:
+            gen = await self._load(s, generation_id)
+        billed = Decimal(0)
+        reservation = await self.deps.guard.outstanding(generation_id=generation_id)
+        if reservation is not None:
+            backend = self.deps.backends.get(gen.backend_id)
+            if gen.provider_job_id is not None and getattr(backend, "cost_of", None):
+                billed = self._billed(gen, backend, reservation)
+            if billed > 0:
+                await self.deps.guard.settle(reservation.id, billed)
+            else:
+                await self.deps.guard.release(reservation.id)
+        async with self.deps.db.session() as s:
+            gen = await self._load(s, generation_id, lock=True)
+            if gen.status in FINISHED:
+                return
+            gen.status = status
+            gen.error = None if failure is None else failure.to_json()
+            gen.cost_usd = billed
+            gen.finished_at = func.now()
+            await s.flush()
+            await s.refresh(gen)
+            await self._publish(s, gen, status, reason=None if failure is None else failure.message)
+        log.info(
+            "lab.finished",
+            generation_id=str(generation_id),
+            status=status,
+            code=None if failure is None else failure.code,
+        )

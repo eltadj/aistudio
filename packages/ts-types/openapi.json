@@ -217,6 +217,26 @@
         "title": "AssetUrlOut",
         "type": "object"
       },
+      "Brief": {
+        "additionalProperties": false,
+        "description": "`explorations.brief`: what the person wrote (mentions included) and imported.",
+        "properties": {
+          "asset_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Asset Ids",
+            "type": "array"
+          },
+          "prompt": {
+            "$ref": "#/components/schemas/PromptDoc"
+          }
+        },
+        "title": "Brief",
+        "type": "object"
+      },
       "BudgetOut": {
         "properties": {
           "confirm_above_usd": {
@@ -1672,6 +1692,72 @@
         "title": "EntityState",
         "type": "object"
       },
+      "Envelope-Input": {
+        "additionalProperties": false,
+        "description": "Limits of an Autopilot run (plan, section 17.6): budget, steps, stop conditions.",
+        "properties": {
+          "budget_usd": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Budget Usd"
+          },
+          "max_steps": {
+            "default": 20,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Max Steps",
+            "type": "integer"
+          },
+          "stop_on": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stop On",
+            "type": "array"
+          }
+        },
+        "required": [
+          "budget_usd"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "Envelope-Output": {
+        "additionalProperties": false,
+        "description": "Limits of an Autopilot run (plan, section 17.6): budget, steps, stop conditions.",
+        "properties": {
+          "budget_usd": {
+            "title": "Budget Usd",
+            "type": "string"
+          },
+          "max_steps": {
+            "default": 20,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Max Steps",
+            "type": "integer"
+          },
+          "stop_on": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stop On",
+            "type": "array"
+          }
+        },
+        "required": [
+          "budget_usd"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
       "EpisodePublished": {
         "additionalProperties": false,
         "properties": {
@@ -1700,6 +1786,94 @@
           }
         },
         "title": "EpisodePublished",
+        "type": "object"
+      },
+      "EstimateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "spec_draft": {
+            "$ref": "#/components/schemas/GenerationSpec"
+          }
+        },
+        "required": [
+          "spec_draft"
+        ],
+        "title": "EstimateIn",
+        "type": "object"
+      },
+      "EstimateOut": {
+        "properties": {
+          "backend_id": {
+            "title": "Backend Id",
+            "type": "string"
+          },
+          "blocking": {
+            "anyOf": [
+              {
+                "enum": [
+                  "episode",
+                  "lab",
+                  "daily"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first cap this cost would overshoot: a launch would be blocked",
+            "title": "Blocking"
+          },
+          "caps": {
+            "description": "The caps the launch draws on, as they are now",
+            "items": {
+              "$ref": "#/components/schemas/CapUsageOut"
+            },
+            "title": "Caps",
+            "type": "array"
+          },
+          "confirm_above_usd": {
+            "title": "Confirm Above Usd",
+            "type": "number"
+          },
+          "estimated_usd": {
+            "description": "The amount a launch would reserve",
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "requires_confirmation": {
+            "description": "A launch must send confirm_usd ≥ estimated_usd",
+            "title": "Requires Confirmation",
+            "type": "boolean"
+          },
+          "unit": {
+            "description": "seconds, images or characters",
+            "title": "Unit",
+            "type": "string"
+          },
+          "units": {
+            "description": "What the call is billed on",
+            "title": "Units",
+            "type": "number"
+          },
+          "usd_per_unit": {
+            "description": "Price per second, image or 1,000 characters",
+            "title": "Usd Per Unit",
+            "type": "number"
+          }
+        },
+        "required": [
+          "backend_id",
+          "estimated_usd",
+          "units",
+          "unit",
+          "usd_per_unit",
+          "caps",
+          "blocking",
+          "requires_confirmation",
+          "confirm_above_usd"
+        ],
+        "title": "EstimateOut",
         "type": "object"
       },
       "EventOut": {
@@ -1880,6 +2054,306 @@
         "title": "EventOut",
         "type": "object"
       },
+      "ExplorationIn": {
+        "additionalProperties": false,
+        "properties": {
+          "brief": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Brief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An existing entity to work on. Without it, a character, location, prop or outfit exploration creates its draft entity",
+            "title": "Entity Id"
+          },
+          "kind": {
+            "enum": [
+              "character",
+              "location",
+              "prop",
+              "outfit",
+              "voice",
+              "scene",
+              "style",
+              "free"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "director",
+                  "copilot",
+                  "autopilot"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Default: copilot",
+            "title": "Mode"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Default: the entity's name, else a title by kind (ui.yaml)",
+            "title": "Title"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "ExplorationIn",
+        "type": "object"
+      },
+      "ExplorationOut": {
+        "properties": {
+          "brief": {
+            "$ref": "#/components/schemas/Brief"
+          },
+          "cost_usd": {
+            "description": "What they cost, settled",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "cover_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Latest kept output, else the latest output not rejected",
+            "title": "Cover Asset Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The entity worked on (draft or canonical)",
+            "title": "Entity Id"
+          },
+          "envelope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Envelope-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generations": {
+            "description": "Generations launched from it",
+            "title": "Generations",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "character",
+              "location",
+              "prop",
+              "outfit",
+              "voice",
+              "scene",
+              "style",
+              "free"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "director",
+              "copilot",
+              "autopilot"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "pinned_refs": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceItem"
+            },
+            "title": "Pinned Refs",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "archived"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "universe_id",
+          "kind",
+          "title",
+          "entity_id",
+          "brief",
+          "pinned_refs",
+          "mode",
+          "envelope",
+          "status",
+          "generations",
+          "cost_usd",
+          "cover_asset_id",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ExplorationOut",
+        "type": "object"
+      },
+      "ExplorationPatch": {
+        "additionalProperties": false,
+        "description": "Omitted fields are kept; `envelope: null` removes the Autopilot limits.",
+        "properties": {
+          "brief": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Brief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "envelope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Envelope-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "director",
+                  "copilot",
+                  "autopilot"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "pinned_refs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReferenceItem"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned Refs"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "active",
+                  "archived"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "archived hides it; active brings it back",
+            "title": "Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "ExplorationPatch",
+        "type": "object"
+      },
       "FactDeclared": {
         "additionalProperties": false,
         "properties": {
@@ -2027,6 +2501,768 @@
           "actions"
         ],
         "title": "ForbiddenActionRule",
+        "type": "object"
+      },
+      "GenerationDetailOut": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "backend_id": {
+            "title": "Backend Id",
+            "type": "string"
+          },
+          "children": {
+            "description": "Generations made from this one",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Children",
+            "type": "array"
+          },
+          "cost_usd": {
+            "description": "Settled; 0 until completed",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationErrorOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "estimated_usd": {
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "exploration_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exploration Id"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "media": {
+            "enum": [
+              "image",
+              "video",
+              "audio"
+            ],
+            "title": "Media",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "director",
+              "copilot",
+              "autopilot"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "n_outputs": {
+            "description": "Outputs asked for",
+            "title": "N Outputs",
+            "type": "integer"
+          },
+          "operator": {
+            "title": "Operator",
+            "type": "string"
+          },
+          "outputs": {
+            "description": "Outputs copied to our store, by index (rejected ones hidden by default)",
+            "items": {
+              "$ref": "#/components/schemas/GenerationOutputOut"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
+          "parent_generation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Generation Id"
+          },
+          "prompt": {
+            "description": "Final prompt sent, @ImageN tags placed",
+            "title": "Prompt",
+            "type": "string"
+          },
+          "prompt_doc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PromptDoc"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provider_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Job Id"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The exact provider request, written before submission",
+            "title": "Request"
+          },
+          "request_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "sha256 of the canonical request",
+            "title": "Request Hash"
+          },
+          "source_output_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Output Id"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/GenerationSpec",
+            "description": "The spec as launched (no URL)"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "submitted",
+              "running",
+              "completed",
+              "failed",
+              "cancelled",
+              "budget_blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "universe_id",
+          "exploration_id",
+          "media",
+          "operator",
+          "backend_id",
+          "model",
+          "status",
+          "attempts",
+          "prompt",
+          "prompt_doc",
+          "n_outputs",
+          "estimated_usd",
+          "cost_usd",
+          "error",
+          "parent_generation_id",
+          "source_output_id",
+          "mode",
+          "created_by",
+          "created_at",
+          "submitted_at",
+          "finished_at",
+          "outputs",
+          "spec",
+          "request",
+          "request_hash",
+          "provider_job_id",
+          "children"
+        ],
+        "title": "GenerationDetailOut",
+        "type": "object"
+      },
+      "GenerationErrorOut": {
+        "properties": {
+          "code": {
+            "description": "content_policy, timeout, budget_exceeded, invalid…",
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "retryable": {
+            "title": "Retryable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "retryable"
+        ],
+        "title": "GenerationErrorOut",
+        "type": "object"
+      },
+      "GenerationIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "exploration_id": {
+            "description": "The exploration it belongs to",
+            "format": "uuid",
+            "title": "Exploration Id",
+            "type": "string"
+          },
+          "parent_generation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Variation, edit or continuation of this generation",
+            "title": "Parent Generation Id"
+          },
+          "prompt_doc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PromptDoc"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The prompt as written, mentions bound to entities"
+          },
+          "source_output_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The output edited or continued (spec_draft.source_asset_id)",
+            "title": "Source Output Id"
+          },
+          "spec_draft": {
+            "$ref": "#/components/schemas/GenerationSpec"
+          }
+        },
+        "required": [
+          "exploration_id",
+          "spec_draft"
+        ],
+        "title": "GenerationIn",
+        "type": "object"
+      },
+      "GenerationOut": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "backend_id": {
+            "title": "Backend Id",
+            "type": "string"
+          },
+          "cost_usd": {
+            "description": "Settled; 0 until completed",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationErrorOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "estimated_usd": {
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "exploration_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exploration Id"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "media": {
+            "enum": [
+              "image",
+              "video",
+              "audio"
+            ],
+            "title": "Media",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "director",
+              "copilot",
+              "autopilot"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "n_outputs": {
+            "description": "Outputs asked for",
+            "title": "N Outputs",
+            "type": "integer"
+          },
+          "operator": {
+            "title": "Operator",
+            "type": "string"
+          },
+          "outputs": {
+            "description": "Outputs copied to our store, by index (rejected ones hidden by default)",
+            "items": {
+              "$ref": "#/components/schemas/GenerationOutputOut"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
+          "parent_generation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Generation Id"
+          },
+          "prompt": {
+            "description": "Final prompt sent, @ImageN tags placed",
+            "title": "Prompt",
+            "type": "string"
+          },
+          "prompt_doc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PromptDoc"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_output_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Output Id"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "submitted",
+              "running",
+              "completed",
+              "failed",
+              "cancelled",
+              "budget_blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "universe_id",
+          "exploration_id",
+          "media",
+          "operator",
+          "backend_id",
+          "model",
+          "status",
+          "attempts",
+          "prompt",
+          "prompt_doc",
+          "n_outputs",
+          "estimated_usd",
+          "cost_usd",
+          "error",
+          "parent_generation_id",
+          "source_output_id",
+          "mode",
+          "created_by",
+          "created_at",
+          "submitted_at",
+          "finished_at",
+          "outputs"
+        ],
+        "title": "GenerationOut",
+        "type": "object"
+      },
+      "GenerationOutputOut": {
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/AssetOut"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "generation_id": {
+            "format": "uuid",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "state": {
+            "enum": [
+              "new",
+              "kept",
+              "rejected"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "suggested_tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested Tags",
+            "type": "array"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "generation_id",
+          "index",
+          "asset",
+          "state",
+          "rating",
+          "tags",
+          "suggested_tags",
+          "note",
+          "created_at"
+        ],
+        "title": "GenerationOutputOut",
+        "type": "object"
+      },
+      "GenerationSpec": {
+        "additionalProperties": false,
+        "description": "Single adapter input. No URL: they are resolved just before build().",
+        "properties": {
+          "backend_id": {
+            "minLength": 1,
+            "title": "Backend Id",
+            "type": "string"
+          },
+          "dialect": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dialect"
+          },
+          "instruction": {
+            "default": "",
+            "title": "Instruction",
+            "type": "string"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "media": {
+            "enum": [
+              "image",
+              "video",
+              "audio"
+            ],
+            "title": "Media",
+            "type": "string"
+          },
+          "n_outputs": {
+            "default": 1,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "N Outputs",
+            "type": "integer"
+          },
+          "operator": {
+            "enum": [
+              "generate",
+              "edit",
+              "continue",
+              "variation",
+              "tts",
+              "voice_design",
+              "upscale"
+            ],
+            "title": "Operator",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Params",
+            "type": "object"
+          },
+          "planner_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planner Version"
+          },
+          "prompt": {
+            "default": "",
+            "title": "Prompt",
+            "type": "string"
+          },
+          "references": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SpecReference"
+            },
+            "title": "References",
+            "type": "array"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Region"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Asset Id"
+          }
+        },
+        "required": [
+          "media",
+          "operator",
+          "backend_id"
+        ],
+        "title": "GenerationSpec",
         "type": "object"
       },
       "GoldenRecordOut": {
@@ -2718,6 +3954,71 @@
         "title": "OutfitChanged",
         "type": "object"
       },
+      "OutputPatch": {
+        "additionalProperties": false,
+        "description": "Omitted fields are kept; `rating: null` or `note: null` clears them.",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "kept",
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "kept, or rejected (hidden, never deleted)",
+            "title": "State"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          }
+        },
+        "title": "OutputPatch",
+        "type": "object"
+      },
       "Page_CapsuleItemOut_": {
         "properties": {
           "items": {
@@ -2797,6 +4098,60 @@
           "items"
         ],
         "title": "Page[EventOut]",
+        "type": "object"
+      },
+      "Page_ExplorationOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExplorationOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[ExplorationOut]",
+        "type": "object"
+      },
+      "Page_GenerationOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GenerationOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[GenerationOut]",
         "type": "object"
       },
       "Page_ProfileRevisionOut_": {
@@ -3405,6 +4760,22 @@
         "title": "Provenance",
         "type": "object"
       },
+      "RefRole": {
+        "enum": [
+          "identity",
+          "outfit",
+          "detail",
+          "prop",
+          "location_plate",
+          "keyframe",
+          "style",
+          "continuity",
+          "voice",
+          "motion"
+        ],
+        "title": "RefRole",
+        "type": "string"
+      },
       "RefSegment": {
         "additionalProperties": false,
         "properties": {
@@ -3430,6 +4801,143 @@
           "asset_id"
         ],
         "title": "RefSegment",
+        "type": "object"
+      },
+      "ReferenceItem": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "entity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "media": {
+            "enum": [
+              "image",
+              "video",
+              "audio"
+            ],
+            "title": "Media",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RefRole"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "sha256",
+          "media",
+          "role",
+          "label",
+          "reason"
+        ],
+        "title": "ReferenceItem",
+        "type": "object"
+      },
+      "Region": {
+        "additionalProperties": false,
+        "description": "Area targeted by an edit: a normalised box or a mask, and a time range for a video.",
+        "properties": {
+          "box": {
+            "anyOf": [
+              {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Box"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "mask_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mask Asset Id"
+          },
+          "t_end_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T End Ms"
+          },
+          "t_start_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T Start Ms"
+          }
+        },
+        "title": "Region",
         "type": "object"
       },
       "RejectIn": {
@@ -3571,6 +5079,46 @@
           "rules"
         ],
         "title": "RulesOut",
+        "type": "object"
+      },
+      "SpecReference": {
+        "additionalProperties": false,
+        "properties": {
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "item": {
+            "$ref": "#/components/schemas/ReferenceItem"
+          },
+          "scope": {
+            "enum": [
+              "canonical",
+              "approved",
+              "candidate",
+              "temporary"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "auto",
+              "manual",
+              "pinned"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "source",
+          "scope"
+        ],
+        "title": "SpecReference",
         "type": "object"
       },
       "StageInvariantRule": {
@@ -6405,6 +7953,760 @@
         ]
       }
     },
+    "/api/v1/explorations/{exploration_id}": {
+      "get": {
+        "operationId": "get_exploration_api_v1_explorations__exploration_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exploration_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exploration Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplorationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Exploration",
+        "tags": [
+          "explorations"
+        ]
+      },
+      "patch": {
+        "description": "Title, mode, brief, Autopilot envelope, pinned references, archiving. An archived\nexploration only accepts `status: active`.",
+        "operationId": "update_exploration_api_v1_explorations__exploration_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exploration_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exploration Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExplorationPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplorationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Exploration",
+        "tags": [
+          "explorations"
+        ]
+      }
+    },
+    "/api/v1/generation-outputs/{output_id}": {
+      "patch": {
+        "description": "Keep or reject (hidden, never deleted) an output; rate, tag or annotate it.",
+        "operationId": "update_output_api_v1_generation_outputs__output_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "output_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Output Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutputPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerationOutputOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Output",
+        "tags": [
+          "generations"
+        ]
+      }
+    },
+    "/api/v1/generations": {
+      "get": {
+        "description": "The gallery feed: generations, most recent first, each with its outputs. Give\n`universe_id` or `exploration_id`.",
+        "operationId": "list_generations_api_v1_generations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "universe_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Universe Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exploration_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exploration Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entity_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "media",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "image",
+                      "video",
+                      "audio"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Media"
+            }
+          },
+          {
+            "description": "Outputs to show (default new and kept); others are left out",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "new",
+                      "kept",
+                      "rejected"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Outputs to show (default new and kept); others are left out",
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "queued",
+                      "submitted",
+                      "running",
+                      "completed",
+                      "failed",
+                      "cancelled",
+                      "budget_blocked"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "backend_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Backend Id"
+            }
+          },
+          {
+            "description": "Opaque cursor from the previous page's next_cursor",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous page's next_cursor",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Page size (≤ 200)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size (≤ 200)",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_GenerationOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Generations",
+        "tags": [
+          "generations"
+        ]
+      },
+      "post": {
+        "description": "Launch a Lab generation (Idempotency-Key required). Above `confirm_above_usd`, the\nbody must confirm at least the estimate (409 `confirmation_required`); a cap the cost\nwould overshoot refuses it at once (409 `budget_exceeded`).",
+        "operationId": "launch_generation_api_v1_generations_post",
+        "parameters": [
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "confirmation_required or budget_exceeded"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Launch Generation",
+        "tags": [
+          "generations"
+        ]
+      }
+    },
+    "/api/v1/generations/estimate": {
+      "post": {
+        "description": "What launching `spec_draft` would cost and reserve, the caps it draws on and whether\nit needs a confirmation. Nothing is written; called (debounced) by every paid button.",
+        "operationId": "estimate_generation_api_v1_generations_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstimateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstimateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Estimate Generation",
+        "tags": [
+          "generations"
+        ]
+      }
+    },
+    "/api/v1/generations/{generation_id}": {
+      "get": {
+        "description": "The inspector: spec, exact request and its hash, cost, error, every output (rejected\nincluded), lineage.",
+        "operationId": "get_generation_api_v1_generations__generation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "generation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Generation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerationDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Generation",
+        "tags": [
+          "generations"
+        ]
+      }
+    },
+    "/api/v1/generations/{generation_id}/cancel": {
+      "post": {
+        "description": "Cancel before submission: the reservation is released and nothing is billed. Once\nsubmitted the job is paid for and runs to its end (409). The final state arrives on the\nstream; a generation already cancelled is returned as is.",
+        "operationId": "cancel_generation_api_v1_generations__generation_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "generation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Generation Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Generation",
+        "tags": [
+          "generations"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "get_health_api_v1_health_get",
@@ -7570,6 +9872,248 @@
         "summary": "List Events",
         "tags": [
           "universes"
+        ]
+      }
+    },
+    "/api/v1/universes/{universe_id}/explorations": {
+      "get": {
+        "description": "The explorations grid (S3): most recently worked on first, with their number of\ngenerations, cost and cover.",
+        "operationId": "list_explorations_api_v1_universes__universe_id__explorations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "character",
+                      "location",
+                      "prop",
+                      "outfit",
+                      "voice",
+                      "scene",
+                      "style",
+                      "free"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "active",
+              "enum": [
+                "active",
+                "archived"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entity_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Id"
+            }
+          },
+          {
+            "description": "Opaque cursor from the previous page's next_cursor",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous page's next_cursor",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Page size (≤ 200)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size (≤ 200)",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ExplorationOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Explorations",
+        "tags": [
+          "explorations"
+        ]
+      },
+      "post": {
+        "description": "A new exploration. For a new character, location, prop or outfit (no `entity_id`),\nits draft entity is created with it (`entity_id` of the response).",
+        "operationId": "create_exploration_api_v1_universes__universe_id__explorations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExplorationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplorationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Exploration",
+        "tags": [
+          "explorations"
         ]
       }
     },

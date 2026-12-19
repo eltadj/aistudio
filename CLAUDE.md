@@ -16,7 +16,7 @@ before any UI work. Milestone order: docs/plan.md section 20 (revision 2, ADR 00
 - GPU embeddings: `modal deploy infra/modal/embed.py`, then `uv run python scripts/smoke_embed.py a.png b.png` (paid; never in tests)
 - Provider smoke: `uv run python scripts/smoke_muse_video.py` (also `smoke_muse_image.py`, `smoke_voice.py`); paid, by hand, through BudgetGuard; `--dry-run` shows the exact request and estimate without sending
 - API: `uv run uvicorn services.api.main:app --reload`
-- Worker: `uv run python -m services.worker.main`
+- Worker: `uv run python -m services.worker.main` (LabGenerationWorkflow on `TEMPORAL_TASK_QUEUE`; the API only starts workflows by name)
 - Web: `pnpm --filter web dev`
 - Tests: `uv run pytest -q` ; `pnpm --filter web test` ; `pnpm --filter web e2e` ; `uv run python scripts/run_golden_episode.py`
 - Visual regression: `pnpm --filter web e2e:visual:docker` ; after a deliberate UI change, `pnpm --filter web e2e:update-screenshots`. Both run in the Playwright Docker image, as CI does (text renders differently on each machine). Component gallery at `/dev/ui`, 404 when `STUDIO_ENV=prod`
@@ -32,6 +32,9 @@ Integration tests (`tests/integration`) start Postgres+pgvector with testcontain
 `TEST_DATABASE_URL` to reuse an existing database instead (it is wiped by the tests).
 Storage tests start MinIO the same way; set `TEST_S3_ENDPOINT_URL` (and `TEST_S3_ACCESS_KEY_ID`,
 `TEST_S3_SECRET_ACCESS_KEY`) to use a running server instead (each session uses its own bucket).
+Workflow tests (`tests/workflows`) run Temporal workflows with fake back ends; set
+`TEST_TEMPORAL_ADDRESS=localhost:7233` to use the compose dev server (CI does), else a local
+test server is downloaded. Workflow and activity timeouts and retries: `config/workflows.yaml`.
 
 ## Hard rules
 1. Never call a paid provider in tests. Use Fake* backends, FakeLLM and cassettes.
