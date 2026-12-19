@@ -16,6 +16,7 @@ from studio_core.db.session import Database
 from studio_core.errors import Unauthorized
 from studio_core.ledger.lint import CanonLinter
 from studio_core.ledger.lint.linter import UniverseLinter
+from studio_core.media import MediaTools
 from studio_core.providers.llm import LLMClient
 from studio_core.settings import Settings
 
@@ -98,7 +99,13 @@ def get_asset_service(
     store: Annotated[ObjectStore, Depends(get_object_store)],
 ) -> AssetService:
     config: AssetsConfig = request.app.state.assets_config
-    return AssetService(session, store, config, presign_ttl_s=settings.s3_presign_ttl_s)
+    return AssetService(
+        session,
+        store,
+        config,
+        presign_ttl_s=settings.s3_presign_ttl_s,
+        media=MediaTools(config.media),
+    )
 
 
 AssetServiceDep = Annotated[AssetService, Depends(get_asset_service)]

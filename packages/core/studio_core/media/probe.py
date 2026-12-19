@@ -1,0 +1,228 @@
+"""Media probe (ffprobe) and thumbnails (ffmpeg), run as subprocesses (docs/plan.md, §4).
+
+`parse_probe` is pure and unit-tested on ffprobe JSON; `MediaTools` runs the binaries with
+the timeouts of `config/assets.yaml`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from pathlib import Path
+from typing import Any
+
+from studio_core.config import MediaConfig
+from studio_core.errors import MediaError
+
+_FPS_QUANTUM = Decimal("0.001")
+_MAX_FPS = Decimal("999.999")  # numeric(6,3)
+
+
+@dataclass(frozen=True, slots=True)
+class MediaInfo:
+    """What the `assets` row records. Dimensions are as displayed (rotation applied)."""
+
+    format_name: str
+    width: int | None = None
+    height: int | None = None
+    duration_ms: int | None = None
+    fps: Decimal | None = None
+    video_codec: str | None = None
+    audio_codec: str | None = None
+    audio_sample_rate: int | None = None
+    audio_channels: int | None = None
+    rotation: int = 0
+
+    @property
+    def has_video(self) -> bool:
+        return self.video_codec is not None
+
+    @property
+    def has_audio(self) -> bool:
+        return self.audio_codec is not None
+
+    @property
+    def is_still(self) -> bool:
+        """A single picture: a video stream and no duration."""
+        return self.has_video and self.duration_ms is None
+
+    def to_meta(self) -> dict[str, Any]:
+        meta: dict[str, Any] = {"format": self.format_name}
+        if self.video_codec:
+            meta["video_codec"] = self.video_codec
+        if self.rotation:
+            meta["rotation"] = self.rotation
+        if self.audio_codec:
+            meta["audio"] = {
+                "codec": self.audio_codec,
+                "sample_rate": self.audio_sample_rate,
+                "channels": self.audio_channels,
+            }
+        return meta
+
+
+def _float(value: object) -> float | None:
+    try:
+        number = float(str(value))
+    except (TypeError, ValueError):
+        return None
+    return number if number >= 0 else None
+
+
+def _rate(value: object) -> Decimal | None:
+    """`24000/1001` → 23.976; `0/0`, missing or absurd → None."""
+    if not isinstance(value, str) or "/" not in value:
+        return None
+    num, _, den = value.partition("/")
+    try:
+        rate = Decimal(num) / Decimal(den)
+    except (InvalidOperation, ZeroDivisionError):
+        return None
+    if rate <= 0 or rate > _MAX_FPS:
+        return None
+    return rate.quantize(_FPS_QUANTUM, rounding=ROUND_HALF_UP)
+
+
+def _rotation(stream: dict[str, Any]) -> int:
+    for side in stream.get("side_data_list") or []:
+        if "rotation" in side:
+            return int(float(side["rotation"])) % 360
+    rotate = (stream.get("tags") or {}).get("rotate")
+    return int(float(rotate)) % 360 if rotate is not None else 0
+
+
+def parse_probe(data: dict[str, Any]) -> MediaInfo:
+    """`ffprobe -print_format json -show_format -show_streams` output → `MediaInfo`."""
+    streams: list[dict[str, Any]] = data.get("streams") or []
+    fmt: dict[str, Any] = data.get("format") or {}
+    video = next(
+        (
+            s
+            for s in streams
+            if s.get("codec_type") == "video"
+            and not (s.get("disposition") or {}).get("attached_pic")
+        ),
+        None,
+    )
+    audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    if video is None and audio is None:
+        raise MediaError("no audio or video stream")
+
+    seconds = _float(fmt.get("duration"))
+    if seconds is None:
+        durations = [d for s in streams if (d := _float(s.get("duration"))) is not None]
+        seconds = max(durations) if durations else None
+    duration_ms = round(seconds * 1000) if seconds is not None else None
+
+    width = height = None
+    fps = None
+    rotation = 0
+    if video is not None:
+        width, height = video.get("width"), video.get("height")
+        rotation = _rotation(video)
+        if rotation in (90, 270) and width and height:
+            width, height = height, width
+        if duration_ms is not None:  # still pictures report a meaningless 25/1
+            fps = _rate(video.get("avg_frame_rate")) or _rate(video.get("r_frame_rate"))
+
+    sample_rate = audio.get("sample_rate") if audio else None
+    return MediaInfo(
+        format_name=str(fmt.get("format_name") or "unknown"),
+        width=int(width) if width else None,
+        height=int(height) if height else None,
+        duration_ms=duration_ms,
+        fps=fps,
+        video_codec=video.get("codec_name") if video else None,
+        audio_codec=audio.get("codec_name") if audio else None,
+        audio_sample_rate=int(sample_rate) if sample_rate else None,
+        audio_channels=audio.get("channels") if audio else None,
+        rotation=rotation,
+    )
+
+
+def _nonempty_file(path: Path) -> bool:
+    return path.is_file() and path.stat().st_size > 0
+
+
+async def _run(argv: list[str], timeout_s: float) -> bytes:
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *argv, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+        )
+    except FileNotFoundError as exc:
+        raise MediaError(f"{argv[0]} is not installed", binary=argv[0]) from exc
+    try:
+        out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout_s)
+    except TimeoutError:
+        proc.kill()
+        await proc.wait()
+        raise MediaError(f"{Path(argv[0]).name} timed out after {timeout_s:.0f}s") from None
+    if proc.returncode != 0:
+        message = err.decode("utf-8", "replace").strip().splitlines()
+        raise MediaError(
+            f"{Path(argv[0]).name} failed: {message[-1] if message else proc.returncode}"
+        )
+    return out
+
+
+class MediaTools:
+    def __init__(self, config: MediaConfig) -> None:
+        self.config = config
+
+    async def probe(self, path: Path) -> MediaInfo:
+        out = await _run(
+            [
+                self.config.ffprobe,
+                "-v",
+                "error",
+                "-print_format",
+                "json",
+                "-show_format",
+                "-show_streams",
+                str(path),
+            ],
+            self.config.probe_timeout_s,
+        )
+        try:
+            data = json.loads(out)
+        except json.JSONDecodeError as exc:
+            raise MediaError("ffprobe returned invalid JSON") from exc
+        return parse_probe(data)
+
+    async def thumbnail(self, src: Path, dst: Path, info: MediaInfo) -> None:
+        """JPEG of the middle frame (the picture itself for a still), fitted in a square of
+        `thumbnail_max_px` without enlarging."""
+        if not info.has_video:
+            raise MediaError("no picture to make a thumbnail from")
+        side = self.config.thumbnail_max_px
+        seek = []
+        if info.duration_ms:
+            seek = ["-ss", f"{info.duration_ms / 2000:.3f}"]
+        await _run(
+            [
+                self.config.ffmpeg,
+                "-v",
+                "error",
+                "-nostdin",
+                "-y",
+                *seek,
+                "-i",
+                str(src),
+                "-frames:v",
+                "1",
+                "-vf",
+                f"scale='min(iw,{side})':'min(ih,{side})':force_original_aspect_ratio=decrease",
+                "-q:v",
+                str(self.config.thumbnail_jpeg_q),
+                "-f",
+                "image2",
+                "-c:v",
+                "mjpeg",
+                str(dst),
+            ],
+            self.config.thumbnail_timeout_s,
+        )
+        if not await asyncio.to_thread(_nonempty_file, dst):
+            raise MediaError("ffmpeg produced no thumbnail")

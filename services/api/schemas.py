@@ -225,11 +225,15 @@ class AssetOut(BaseModel):
     height: int | None
     duration_ms: int | None
     fps: float | None
+    thumbnail_asset_id: UUID | None = Field(
+        description="JPEG thumbnail of an image or video (an asset itself)"
+    )
     meta: dict[str, Any]
     created_at: datetime
 
     @classmethod
     def of(cls, a: models.Asset) -> AssetOut:
+        thumbnail = a.meta.get("thumbnail_asset_id")
         return cls(
             id=a.id,
             sha256=a.sha256,
@@ -240,6 +244,7 @@ class AssetOut(BaseModel):
             height=a.height,
             duration_ms=a.duration_ms,
             fps=float(a.fps) if a.fps is not None else None,
+            thumbnail_asset_id=UUID(thumbnail) if thumbnail else None,
             meta=a.meta,
             created_at=a.created_at,
         )

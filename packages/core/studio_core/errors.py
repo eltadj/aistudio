@@ -120,6 +120,14 @@ class ContentPolicyViolation(StudioError):
     title = "Provider refused the content"
 
 
+class MediaError(StudioError):
+    """ffprobe or ffmpeg could not read or convert a file."""
+
+    code = "media_error"
+    status = 422
+    title = "Unreadable media"
+
+
 class StorageError(StudioError):
     """The object store (R2, MinIO) failed or is unreachable."""
 

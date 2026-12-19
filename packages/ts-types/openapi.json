@@ -156,6 +156,19 @@
             "title": "Sha256",
             "type": "string"
           },
+          "thumbnail_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "JPEG thumbnail of an image or video (an asset itself)",
+            "title": "Thumbnail Asset Id"
+          },
           "width": {
             "anyOf": [
               {
@@ -178,6 +191,7 @@
           "height",
           "duration_ms",
           "fps",
+          "thumbnail_asset_id",
           "meta",
           "created_at"
         ],

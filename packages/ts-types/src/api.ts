@@ -398,6 +398,11 @@ export interface components {
             mime: string;
             /** Sha256 */
             sha256: string;
+            /**
+             * Thumbnail Asset Id
+             * @description JPEG thumbnail of an image or video (an asset itself)
+             */
+            thumbnail_asset_id: string | null;
             /** Width */
             width: number | null;
         };

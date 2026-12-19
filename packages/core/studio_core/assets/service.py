@@ -9,17 +9,22 @@ An asset is identified by the SHA-256 of its bytes and stored once, under
 - `put`: server-side ingestion (provider outputs, hard rule 6).
 
 Either way the same bytes give the same asset: `assets.sha256` is unique and the insert
-is `ON CONFLICT DO NOTHING`.
+is `ON CONFLICT DO NOTHING`. A new image, video or audio asset is then probed (width,
+height, duration, fps) and pictures get a JPEG thumbnail, itself an asset, referenced by
+`meta.thumbnail_asset_id`. A file FFmpeg cannot read is kept, with `meta.media_error`.
 """
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import mimetypes
 import re
+import tempfile
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, Literal, cast, get_args
 
 from sqlalchemy import select
@@ -29,12 +34,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from studio_core.assets.storage import ObjectStore, PresignedUpload
 from studio_core.config import AssetsConfig
 from studio_core.db import models
-from studio_core.errors import InvalidInput, NotFound
+from studio_core.errors import InvalidInput, MediaError, NotFound
 from studio_core.logging import get_logger
+from studio_core.media import MediaTools
 
 AssetKind = Literal["image", "video", "audio", "mesh", "splat", "text", "json", "timeline"]
 ASSET_KINDS: tuple[str, ...] = get_args(AssetKind)  # same order as models.ASSET_KINDS
 
+MEDIA_KINDS = frozenset({"image", "video", "audio"})
 STAGING_PREFIX = "uploads/"
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 MIME_RE = re.compile(r"^[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*$")
@@ -111,6 +118,15 @@ def staging_key(upload_id: uuid.UUID) -> str:
     return f"{STAGING_PREFIX}{upload_id}"
 
 
+def _sha256_file(path: Path) -> tuple[str, int]:
+    digest, size = hashlib.sha256(), 0
+    with path.open("rb") as f:
+        while chunk := f.read(1024 * 1024):
+            digest.update(chunk)
+            size += len(chunk)
+    return digest.hexdigest(), size
+
+
 def check_sha256(value: str) -> str:
     value = value.strip().lower()
     if not SHA256_RE.match(value):
@@ -145,11 +161,14 @@ class AssetService:
         config: AssetsConfig,
         *,
         presign_ttl_s: int,
+        media: MediaTools | None = None,
     ) -> None:
+        """`media=None` stores files without probing them (no FFmpeg needed)."""
         self.session = session
         self.store = store
         self.config = config
         self.presign_ttl_s = presign_ttl_s
+        self.media = media
 
     # ------------------------------------------------------------------ lookups
     async def get(self, asset_id: uuid.UUID) -> models.Asset:
@@ -226,25 +245,33 @@ class AssetService:
                 declared_bytes=declared,
                 actual_bytes=info.size,
             )
-        actual, size = await self.store.sha256(key)
-        if actual != expected:
+        with tempfile.TemporaryDirectory(prefix="asset-") as tmp:
+            # One read of the bytes serves both the hash check and the media probe.
+            local = Path(tmp) / f"upload.{extension(mime)}"
+            await self.store.download(key, local)
+            actual, size = await asyncio.to_thread(_sha256_file, local)
+            if actual != expected:
+                await self.store.delete(key)
+                log.warning(
+                    "asset.upload_hash_mismatch", upload_id=str(upload_id), expected=expected
+                )
+                raise InvalidInput(
+                    "uploaded bytes do not match the declared sha256",
+                    upload_id=str(upload_id),
+                    expected_sha256=expected,
+                    actual_sha256=actual,
+                )
+            if (existing := await self.by_sha256(actual)) is not None:
+                await self.store.delete(key)
+                log.info("asset.upload_deduplicated", asset_id=str(existing.id), sha256=actual)
+                return StoredAsset(existing, created=False)
+            final = storage_key(actual, mime)
+            await self.store.copy(key, final, content_type=mime, metadata={"sha256": actual})
+            stored = await self._insert(sha256=actual, kind=kind, mime=mime, size=size, key=final)
             await self.store.delete(key)
-            log.warning("asset.upload_hash_mismatch", upload_id=str(upload_id), expected=expected)
-            raise InvalidInput(
-                "uploaded bytes do not match the declared sha256",
-                upload_id=str(upload_id),
-                expected_sha256=expected,
-                actual_sha256=actual,
-            )
-        if (existing := await self.by_sha256(actual)) is not None:
-            await self.store.delete(key)
-            log.info("asset.upload_deduplicated", asset_id=str(existing.id), sha256=actual)
-            return StoredAsset(existing, created=False)
-        final = storage_key(actual, mime)
-        await self.store.copy(key, final, content_type=mime, metadata={"sha256": actual})
-        stored = await self._insert(sha256=actual, kind=kind, mime=mime, size=size, key=final)
-        await self.store.delete(key)
-        return stored
+            if stored.created:
+                await self._analyze(stored.asset, local)
+            return stored
 
     # ------------------------------------------------------------------ server-side ingestion
     async def put(
@@ -254,6 +281,7 @@ class AssetService:
         mime: str,
         kind: str | None = None,
         meta: dict[str, Any] | None = None,
+        analyze: bool = True,
     ) -> StoredAsset:
         mime = normalize_mime(mime)
         asset_kind = infer_kind(mime, kind)
@@ -265,9 +293,67 @@ class AssetService:
         key = storage_key(sha256, mime)
         # Object first, row second: a row never points at a missing object.
         await self.store.put_bytes(key, data, content_type=mime, metadata={"sha256": sha256})
-        return await self._insert(
+        stored = await self._insert(
             sha256=sha256, kind=asset_kind, mime=mime, size=len(data), key=key, meta=meta
         )
+        if analyze and stored.created and self._analyzable(stored.asset):
+            with tempfile.TemporaryDirectory(prefix="asset-") as tmp:
+                local = Path(tmp) / f"asset.{extension(mime)}"
+                await asyncio.to_thread(local.write_bytes, data)
+                await self._analyze(stored.asset, local)
+        return stored
+
+    # ------------------------------------------------------------------ media analysis
+    def _analyzable(self, asset: models.Asset) -> bool:
+        return self.media is not None and asset.kind in MEDIA_KINDS
+
+    async def analyze(self, asset_id: uuid.UUID) -> models.Asset:
+        """Probe a stored asset again (backfill, or after a failed analysis)."""
+        asset = await self.get(asset_id)
+        if self._analyzable(asset):
+            with tempfile.TemporaryDirectory(prefix="asset-") as tmp:
+                local = Path(tmp) / f"asset.{extension(asset.mime)}"
+                await self.store.download(asset.storage_key, local)
+                await self._analyze(asset, local)
+        return asset
+
+    async def _analyze(self, asset: models.Asset, local: Path) -> None:
+        """Record dimensions, duration and fps; make the thumbnail of a picture."""
+        if self.media is None or not self._analyzable(asset):
+            return
+        meta = {k: v for k, v in asset.meta.items() if k not in ("media", "media_error")}
+        try:
+            info = await self.media.probe(local)
+            asset.width, asset.height = info.width, info.height
+            asset.duration_ms, asset.fps = info.duration_ms, info.fps
+            meta["media"] = info.to_meta()
+            if asset.kind in ("image", "video") and info.has_video:
+                thumb = local.with_name("thumbnail.jpg")
+                await self.media.thumbnail(local, thumb, info)
+                thumb_info = await self.media.probe(thumb)
+                derived = await self.put(
+                    await asyncio.to_thread(thumb.read_bytes),
+                    mime="image/jpeg",
+                    meta={"derived": "thumbnail"},
+                    analyze=False,
+                )
+                if derived.created:
+                    derived.asset.width, derived.asset.height = thumb_info.width, thumb_info.height
+                meta["thumbnail_asset_id"] = str(derived.asset.id)
+        except MediaError as exc:
+            meta["media_error"] = exc.detail
+            log.warning("asset.media_unreadable", asset_id=str(asset.id), error=exc.detail)
+        else:
+            log.info(
+                "asset.probed",
+                asset_id=str(asset.id),
+                width=asset.width,
+                height=asset.height,
+                duration_ms=asset.duration_ms,
+                fps=str(asset.fps) if asset.fps is not None else None,
+            )
+        asset.meta = meta
+        await self.session.flush()
 
     async def _insert(
         self,

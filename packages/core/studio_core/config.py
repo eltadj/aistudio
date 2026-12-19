@@ -45,10 +45,22 @@ def load_lint_config(config_dir: Path) -> LintConfig:
         raise ConfigError(f"invalid {config_dir / 'lint.yaml'}: {exc}") from exc
 
 
+class MediaConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    ffprobe: str = "ffprobe"
+    ffmpeg: str = "ffmpeg"
+    probe_timeout_s: float = Field(default=30, gt=0)
+    thumbnail_timeout_s: float = Field(default=60, gt=0)
+    thumbnail_max_px: int = Field(default=480, ge=16, le=4096)
+    thumbnail_jpeg_q: int = Field(default=4, ge=2, le=31)
+
+
 class AssetsConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     max_upload_bytes: int = Field(gt=0, le=5 * 1024**3)
+    media: MediaConfig = Field(default_factory=MediaConfig)
 
 
 def load_assets_config(config_dir: Path) -> AssetsConfig:

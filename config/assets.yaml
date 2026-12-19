@@ -3,3 +3,14 @@
 # Largest file accepted by POST /assets/uploads. A server-side copy of up to 5 GB is a
 # single S3 CopyObject call, so stay below that.
 max_upload_bytes: 2147483648 # 2 GiB
+
+# Media analysis of every new image, video and audio asset (ticket M2-02).
+media:
+  ffprobe: ffprobe
+  ffmpeg: ffmpeg
+  probe_timeout_s: 30
+  thumbnail_timeout_s: 60
+  # Thumbnails fit in a square of this many pixels; smaller images are not enlarged.
+  thumbnail_max_px: 480
+  # JPEG quality as ffmpeg -q:v: 2 (best) to 31 (worst).
+  thumbnail_jpeg_q: 4

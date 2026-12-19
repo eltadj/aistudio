@@ -11,6 +11,7 @@ import asyncio
 import hashlib
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
 import boto3
@@ -66,6 +67,10 @@ class ObjectStore(Protocol):
     ) -> None: ...
 
     async def get_bytes(self, key: str) -> bytes: ...
+
+    async def download(self, key: str, path: Path) -> None:
+        """Write the object to a local file (multipart for large objects)."""
+        ...
 
     async def copy(
         self, src: str, dst: str, *, content_type: str, metadata: dict[str, str] | None = None
@@ -208,6 +213,9 @@ class S3ObjectStore:
 
         result: bytes = await self._run("get", key, run)
         return result
+
+    async def download(self, key: str, path: Path) -> None:
+        await self._run("download", key, self._client.download_file, self.bucket, key, str(path))
 
     async def copy(
         self, src: str, dst: str, *, content_type: str, metadata: dict[str, str] | None = None
