@@ -148,9 +148,10 @@ class ProviderError(StudioError):
     status = 502
     title = "Provider error"
 
-    def __init__(self, detail: str = "", *, retryable: bool = False, **extra: Any) -> None:
+    def __init__(self, detail: str = "", *, retryable: bool | None = None, **extra: Any) -> None:
         super().__init__(detail, **extra)
-        self.is_retryable = retryable
+        # Defaults to the class: RateLimited and ProviderUnavailable are retryable.
+        self.is_retryable = type(self).retryable if retryable is None else retryable
 
 
 class RateLimited(ProviderError):

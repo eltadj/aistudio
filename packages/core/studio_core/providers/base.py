@@ -1,0 +1,373 @@
+"""Provider contract (docs/plan.md, section 10).
+
+Every generator is an adapter behind the same interface: the rest of the code never sees a
+URL, a request format or a provider field name. `build_*` methods are pure (snapshot-tested);
+only `submit`, `poll` and `download` touch the network, and only BudgetGuard calls `submit`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Mapping
+from datetime import datetime
+from enum import StrEnum
+from pathlib import Path
+from typing import Any, Literal, Protocol, runtime_checkable
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from studio_core.errors import (
+    ContentPolicyViolation,
+    ProviderError,
+    ProviderUnavailable,
+    RateLimited,
+    StudioError,
+)
+from studio_core.ir.base import EntityRef
+from studio_core.ir.generation import Aspect, GenerationUnitIR, ReferenceItem, RefRole
+
+
+class _Frozen(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+# ---------------------------------------------------------------- jobs
+class JobState(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+class ErrorCode(StrEnum):
+    """Normalised provider error codes, whatever the provider calls them."""
+
+    CONTENT_POLICY = "content_policy"
+    OVERLOADED = "overloaded"
+    INVALID = "invalid"
+    RATE_LIMITED = "rate_limited"
+    UNKNOWN = "unknown"
+
+
+class JobHandle(_Frozen):
+    backend_id: str
+    provider_job_id: str
+    submitted_at: datetime
+
+
+class JobStatus(_Frozen):
+    state: JobState
+    error_code: ErrorCode | None = None
+    error_message: str | None = None
+    retryable: bool = False
+    raw: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _failure_has_code(self) -> JobStatus:
+        if self.state is JobState.FAILED and self.error_code is None:
+            raise ValueError("a failed job needs an error_code")
+        if self.state is not JobState.FAILED and self.error_code is not None:
+            raise ValueError("only a failed job carries an error_code")
+        return self
+
+    @property
+    def done(self) -> bool:
+        return self.state in (JobState.COMPLETED, JobState.FAILED)
+
+    def raise_for_failure(self) -> None:
+        """Raise the domain exception matching a failed job; no-op otherwise."""
+        if self.state is JobState.FAILED:
+            assert self.error_code is not None
+            raise provider_exception(
+                self.error_code,
+                self.error_message or f"provider job failed ({self.error_code})",
+                retryable=self.retryable,
+            )
+
+
+# ---------------------------------------------------------------- requests
+def canonical_json(body: Mapping[str, Any]) -> str:
+    """JSON with sorted keys and no whitespace: the input of `request_hash`."""
+    return json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def request_hash(body: Mapping[str, Any]) -> str:
+    return hashlib.sha256(canonical_json(body).encode("utf-8")).hexdigest()
+
+
+class ProviderRequest(_Frozen):
+    """The exact request sent to a provider; stored in `takes.request` before submission."""
+
+    backend_id: str
+    body: dict[str, Any]
+    estimated_cost_usd: float = Field(ge=0)
+    request_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @classmethod
+    def of(
+        cls, backend_id: str, body: dict[str, Any], estimated_cost_usd: float
+    ) -> ProviderRequest:
+        return cls(
+            backend_id=backend_id,
+            body=body,
+            estimated_cost_usd=estimated_cost_usd,
+            request_hash=request_hash(body),
+        )
+
+    @model_validator(mode="after")
+    def _hash_matches(self) -> ProviderRequest:
+        if self.request_hash != request_hash(self.body):
+            raise ValueError("request_hash is not the sha256 of the canonical body")
+        return self
+
+
+# ---------------------------------------------------------------- capabilities
+class DurationRange(_Frozen):
+    min: int = Field(ge=1)
+    max: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> DurationRange:
+        if self.min > self.max:
+            raise ValueError("duration_s.min is greater than duration_s.max")
+        return self
+
+    def __contains__(self, seconds: object) -> bool:
+        return isinstance(seconds, int | float) and self.min <= seconds <= self.max
+
+
+class Supports(_Frozen):
+    model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
+
+    edit: bool = False
+    continue_: bool = Field(default=False, alias="continue")
+    first_frame_param: bool = False
+    last_frame: bool = False
+    seed: bool = False
+    audio_out: bool = False
+
+
+class ImageSizeRules(_Frozen):
+    """Output size constraints of an image model (sides multiple of `multiple`)."""
+
+    multiple: int = Field(default=1, ge=1)
+    min_pixels: int = Field(default=1, ge=1)
+    max_pixels: int = Field(ge=1)
+
+    def check(self, width: int, height: int) -> str | None:
+        """Why `width`x`height` is refused, or None when it is allowed."""
+        if width % self.multiple or height % self.multiple:
+            return f"{width}x{height}: sides must be multiples of {self.multiple}"
+        if not self.min_pixels <= width * height <= self.max_pixels:
+            return (
+                f"{width}x{height}: {width * height} pixels, "
+                f"allowed {self.min_pixels}-{self.max_pixels}"
+            )
+        return None
+
+
+BackendKind = Literal["video", "image", "voice"]
+
+
+class ModelCapabilities(_Frozen):
+    """One entry of config/capabilities.yaml, `extends` already resolved."""
+
+    backend_id: str
+    kind: BackendKind
+    adapter: str = Field(pattern=r"^[A-Za-z_][\w.]*:[A-Za-z_]\w*$")  # "package.module:Class"
+    model: str | None = None
+    max_ref_images: int = Field(default=0, ge=0)
+    max_ref_videos: int = Field(default=0, ge=0)
+    max_ref_audios: int = Field(default=0, ge=0)
+    max_ref_audio_bytes: int | None = Field(default=None, gt=0)
+    duration_s: DurationRange | None = None
+    ratios: list[Aspect] = Field(default_factory=list)
+    resolution: str | None = None
+    fps: int | None = Field(default=None, gt=0)
+    supports: Supports = Supports()
+    image_sizes: ImageSizeRules | None = None
+    max_outputs: int = Field(default=1, ge=1)
+    cost_usd_per_s: float | None = Field(default=None, ge=0)
+    cost_usd_per_image: float | None = Field(default=None, ge=0)
+    cost_usd_per_1k_chars: float | None = Field(default=None, ge=0)
+    output_retention_days: int | None = Field(default=None, gt=0)
+    concurrency: int = Field(default=1, ge=1)
+    prompt_dialect: str | None = None
+    poll_interval_s: float = Field(default=15, gt=0)
+    timeout_s: float = Field(default=600, gt=0)
+
+    @model_validator(mode="after")
+    def _complete_for_kind(self) -> ModelCapabilities:
+        missing: list[str] = []
+        if self.kind == "video":
+            missing += [f for f in ("duration_s", "cost_usd_per_s") if getattr(self, f) is None]
+        elif self.kind == "image":
+            missing += [
+                f for f in ("image_sizes", "cost_usd_per_image") if getattr(self, f) is None
+            ]
+        elif self.cost_usd_per_1k_chars is None:
+            missing.append("cost_usd_per_1k_chars")
+        if missing:
+            raise ValueError(f"a {self.kind} model needs {', '.join(missing)}")
+        return self
+
+    def video_cost(self, duration_s: float) -> float:
+        if self.cost_usd_per_s is None:
+            raise ProviderError(f"{self.backend_id} has no per-second price")
+        return round(self.cost_usd_per_s * duration_s, 4)
+
+    def image_cost(self, n: int) -> float:
+        if self.cost_usd_per_image is None:
+            raise ProviderError(f"{self.backend_id} has no per-image price")
+        return round(self.cost_usd_per_image * n, 4)
+
+    def voice_cost(self, chars: int) -> float:
+        if self.cost_usd_per_1k_chars is None:
+            raise ProviderError(f"{self.backend_id} has no per-character price")
+        return round(self.cost_usd_per_1k_chars * chars / 1000, 4)
+
+
+# ---------------------------------------------------------------- resolved references
+_TAG_PREFIX = {"image": "Image", "video": "Video", "audio": "Audio"}
+
+
+class ResolvedReference(_Frozen):
+    """A ReferenceItem plus where the provider can fetch it (presigned or data URL)."""
+
+    item: ReferenceItem
+    url: str = Field(min_length=1)
+
+
+class ResolvedReferences(_Frozen):
+    """References in prompt order. Tags are numbered per media, in array order:
+    the first image is @Image1, the first video @Video1, the first audio @Audio1."""
+
+    items: list[ResolvedReference] = Field(default_factory=list)
+
+    def of_media(self, media: Literal["image", "video", "audio"]) -> list[ResolvedReference]:
+        return [r for r in self.items if r.item.media == media]
+
+    def tag(self, ref: ResolvedReference) -> str:
+        same = self.of_media(ref.item.media)
+        return f"@{_TAG_PREFIX[ref.item.media]}{same.index(ref) + 1}"
+
+    def tags(self) -> list[str]:
+        return [self.tag(r) for r in self.items]
+
+    def _where(self, *, entity: EntityRef | None = None, role: RefRole | None = None) -> str:
+        found = [
+            self.tag(r)
+            for r in self.items
+            if r.item.media != "audio"
+            and (entity is None or r.item.entity == entity)
+            and (role is None or r.item.role == role)
+        ]
+        return " ".join(found)
+
+    def tags_for(self, entity: EntityRef) -> str:
+        """Image and video tags showing `entity` ("@Image1 @Image3"), empty if none."""
+        return self._where(entity=entity)
+
+    def tags_for_role(self, role: RefRole | str) -> str:
+        return self._where(role=RefRole(role))
+
+    def voice_tag(self, entity: EntityRef) -> str:
+        for r in self.of_media("audio"):
+            if r.item.role is RefRole.VOICE and r.item.entity == entity:
+                return self.tag(r)
+        return ""
+
+
+class ResolvedVideo(_Frozen):
+    """A video passed to a provider: the source of an edit or the clip to continue."""
+
+    asset_id: UUID
+    sha256: str
+    url: str = Field(min_length=1)
+    duration_s: float = Field(gt=0)
+    width: int = Field(gt=0)
+    height: int = Field(gt=0)
+    fps: float = Field(gt=0)
+
+
+# ---------------------------------------------------------------- back ends
+@runtime_checkable
+class VideoBackend(Protocol):
+    backend_id: str
+
+    def capabilities(self) -> ModelCapabilities: ...
+
+    def build_generate(
+        self, unit: GenerationUnitIR, refs: ResolvedReferences
+    ) -> ProviderRequest: ...
+
+    def build_edit(
+        self, source: ResolvedVideo, instruction: str, refs: ResolvedReferences
+    ) -> ProviderRequest: ...
+
+    def build_continue(
+        self, previous: ResolvedVideo, unit: GenerationUnitIR, refs: ResolvedReferences
+    ) -> ProviderRequest: ...
+
+    async def submit(self, req: ProviderRequest) -> JobHandle: ...
+
+    async def poll(self, handle: JobHandle) -> JobStatus: ...
+
+    async def download(self, handle: JobHandle, dest: Path) -> Path: ...
+
+
+@runtime_checkable
+class ImageBackend(Protocol):
+    backend_id: str
+
+    def capabilities(self) -> ModelCapabilities: ...
+
+    async def generate(
+        self, prompt: str, refs: ResolvedReferences, n: int, size: str
+    ) -> list[Path]: ...
+
+    async def edit(self, image: Path, instruction: str, refs: ResolvedReferences) -> list[Path]: ...
+
+
+# ---------------------------------------------------------------- error normalisation
+def provider_exception(
+    code: ErrorCode, detail: str, *, retryable: bool | None = None, **extra: Any
+) -> StudioError:
+    """The domain exception for a normalised error code.
+
+    A content-policy refusal is never retried as is (it becomes a visible defect); an
+    invalid request is the caller's bug. `retryable` only matters for `unknown`."""
+    extra = {"provider_code": str(code), **extra}
+    match code:
+        case ErrorCode.CONTENT_POLICY:
+            return ContentPolicyViolation(detail, **extra)
+        case ErrorCode.RATE_LIMITED:
+            return RateLimited(detail, retryable=True, **extra)
+        case ErrorCode.OVERLOADED:
+            return ProviderUnavailable(detail, retryable=True, **extra)
+        case ErrorCode.INVALID:
+            return ProviderError(detail, retryable=False, **extra)
+        case _:
+            return ProviderError(detail, retryable=bool(retryable), **extra)
+
+
+def code_from_http(status: int) -> ErrorCode:
+    """Fallback mapping when a provider error body names nothing we recognise."""
+    if status == 429:
+        return ErrorCode.RATE_LIMITED
+    if status in (502, 503, 504, 529):
+        return ErrorCode.OVERLOADED
+    if 400 <= status < 500:
+        return ErrorCode.INVALID
+    return ErrorCode.UNKNOWN
+
+
+def is_retryable(exc: BaseException) -> bool:
+    """Whether a provider call that raised `exc` may be tried again unchanged."""
+    if isinstance(exc, ProviderError):
+        return exc.is_retryable
+    if isinstance(exc, StudioError):
+        return exc.retryable
+    return False

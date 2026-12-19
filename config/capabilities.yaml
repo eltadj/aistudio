@@ -1,0 +1,81 @@
+# Model registry (docs/plan.md, section 10). Loaded and validated at start-up: an unknown key
+# stops the process. `extends` deep-merges the parent entry. Prices and concurrency are
+# starting points "à calibrer"; per-shot-class evaluation scores live in the model_evals table.
+models:
+  meta.muse-video-2:
+    kind: video
+    adapter: studio_core.providers.meta_muse_video:MetaMuseVideoBackend
+    model: muse-video-2.0
+    max_ref_images: 20
+    max_ref_videos: 5
+    max_ref_audios: 5
+    max_ref_audio_bytes: 134217728 # 128 MiB in total
+    duration_s: { min: 4, max: 30 }
+    ratios: ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"]
+    resolution: 720p
+    fps: 24
+    supports:
+      edit: true
+      continue: true
+      first_frame_param: false
+      last_frame: false
+      seed: false
+      audio_out: true
+    cost_usd_per_s: 0.16 # to confirm; fal shows 0.08 during the launch discount
+    output_retention_days: 30
+    concurrency: 4 # à calibrer against the quotas
+    prompt_dialect: muse_video
+    poll_interval_s: 15 # 10-20 s advised; typical render 1-4 min
+    timeout_s: 900
+
+  fal.muse-video-2:
+    extends: meta.muse-video-2
+    adapter: studio_core.providers.fal_muse:FalMuseVideoBackend
+    model: meta/muse-video-2
+
+  meta.muse-image-2:
+    kind: image
+    adapter: studio_core.providers.meta_muse_image:MetaMuseImageBackend
+    model: muse-image-2.0 # name assumed by analogy with muse-video-2.0; checked by the smoke script
+    max_ref_images: 10
+    max_outputs: 10
+    image_sizes: { multiple: 16, min_pixels: 262144, max_pixels: 4608000 }
+    cost_usd_per_image: 0.04 # à calibrer: no official price yet
+    concurrency: 4
+    timeout_s: 300
+
+  fal.muse-image-2:
+    extends: meta.muse-image-2
+    adapter: studio_core.providers.fal_muse:FalMuseImageBackend
+    model: meta/muse-image-2
+
+  elevenlabs.tts:
+    kind: voice
+    adapter: studio_core.providers.elevenlabs:ElevenLabsVoiceBackend
+    model: eleven_multilingual_v2
+    cost_usd_per_1k_chars: 0.30 # à calibrer against the subscription tier
+    concurrency: 2
+    timeout_s: 120
+
+  fake.video:
+    kind: video
+    adapter: studio_core.providers.fake:FakeVideoBackend
+    max_ref_images: 20
+    max_ref_videos: 5
+    max_ref_audios: 5
+    duration_s: { min: 4, max: 30 }
+    ratios: ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"]
+    fps: 24
+    supports: { edit: true, continue: true, seed: true, audio_out: true }
+    cost_usd_per_s: 0.0
+    concurrency: 8
+    poll_interval_s: 0.01
+
+  fake.image:
+    kind: image
+    adapter: studio_core.providers.fake:FakeImageBackend
+    max_ref_images: 10
+    max_outputs: 10
+    image_sizes: { multiple: 16, min_pixels: 262144, max_pixels: 4608000 }
+    cost_usd_per_image: 0.0
+    concurrency: 8
