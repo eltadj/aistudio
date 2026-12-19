@@ -14,6 +14,7 @@ const SECTIONS = [
   "selection",
   "media",
   "job-progress",
+  "stream-status",
 ] as const;
 
 test.beforeEach(async ({ page }) => {

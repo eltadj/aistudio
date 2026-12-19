@@ -2,15 +2,16 @@
 
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { JobProgress } from "@/components/studio/job-progress";
+import { StreamStatus } from "@/components/studio/stream-status";
 import { jobIsActive } from "@/lib/jobs";
 import { useFrame } from "./frame-provider";
 
 /**
  * Jobs drawer (docs/plan.md 17.3): live progress, estimated then settled cost, pause and
- * cancel, link to the result. Fed by the event stream (U1-05).
+ * cancel, link to the result. Fed by the event stream (`LiveUpdates`).
  */
 export function JobsDrawer() {
-  const { frame, toggleDrawer, jobs } = useFrame();
+  const { frame, toggleDrawer, jobs, stream } = useFrame();
   const active = jobs.filter((j) => jobIsActive(j.status)).length;
   const summary =
     jobs.length === 0
@@ -21,6 +22,7 @@ export function JobsDrawer() {
       id="jobs-drawer"
       aria-label="Jobs"
       data-open={frame.drawerOpen}
+      data-stream={stream}
       className="col-span-3 border-t border-line bg-panel"
     >
       <div className="flex h-9 items-center gap-3 px-3 text-xs">
@@ -28,6 +30,7 @@ export function JobsDrawer() {
         <p className="flex-1 truncate text-ink-muted" data-testid="jobs-summary">
           {summary}
         </p>
+        <StreamStatus state={stream} />
         <button
           type="button"
           onClick={toggleDrawer}

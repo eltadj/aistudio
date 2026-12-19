@@ -272,6 +272,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dev/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish Event */
+        post: operations["publish_event_api_v1_dev_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dev/fake-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fake Job */
+        post: operations["fake_job_api_v1_dev_fake_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entities/{entity_id}": {
         parameters: {
             query?: never;
@@ -359,6 +393,27 @@ export interface paths {
         };
         /** Service health */
         get: operations["get_health_api_v1_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream
+         * @description `generation.updated`, `output.added`, `entity.updated`, `job.progress` and
+         *     `autopilot.stopped` notices of a universe (and global ones), as they are committed.
+         */
+        get: operations["stream_api_v1_stream_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1137,6 +1192,42 @@ export interface components {
              */
             type: "FactDeclared";
         };
+        /** FakeJobIn */
+        FakeJobIn: {
+            /**
+             * Estimate Usd
+             * @default 0.04
+             */
+            estimate_usd: number | string;
+            /**
+             * Interval Ms
+             * @default 400
+             */
+            interval_ms: number;
+            /**
+             * Label
+             * @default Génération factice
+             */
+            label: string;
+            /**
+             * Steps
+             * @default 3
+             */
+            steps: number;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
+        /** FakeJobOut */
+        FakeJobOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** ForbiddenActionRule */
         ForbiddenActionRule: {
             /** Actions */
@@ -1666,6 +1757,23 @@ export interface components {
              * @default 0
              */
             shot: number;
+        };
+        /**
+         * StreamEvent
+         * @description A notice for the console. `universe_id` None reaches every subscriber.
+         */
+        StreamEvent: {
+            /** Data */
+            data?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "generation.updated" | "output.added" | "entity.updated" | "job.progress" | "autopilot.stopped";
+            /** Universe Id */
+            universe_id: string | null;
         };
         /** SurfaceAttributeSet */
         SurfaceAttributeSet: {
@@ -2504,6 +2612,96 @@ export interface operations {
             };
         };
     };
+    publish_event_api_v1_dev_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StreamEvent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    fake_job_api_v1_dev_fake_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FakeJobIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FakeJobOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     golden_record_api_v1_entities__entity_id__get: {
         parameters: {
             query?: {
@@ -2758,6 +2956,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthReport"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    stream_api_v1_stream_get: {
+        parameters: {
+            query?: {
+                universe_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Event stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Client error */

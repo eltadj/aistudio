@@ -1,0 +1,87 @@
+"""Development helpers, absent in production (404 when STUDIO_ENV=prod).
+
+`POST /dev/fake-jobs` plays the notices of a fake generation (queued, running, completed)
+so the console's live updates can be exercised before the Creative Lab writes real
+`generations` rows (L1-01). `POST /dev/events` publishes one notice as given.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from decimal import Decimal
+from typing import Annotated
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel, ConfigDict, Field
+
+from services.api.deps import get_database, get_settings, require_user
+from studio_core.db.session import Database
+from studio_core.errors import NotFound
+from studio_core.realtime import JobUpdate, StreamEvent, job_event, publish
+from studio_core.settings import Settings
+
+
+def not_in_production(settings: Annotated[Settings, Depends(get_settings)]) -> None:
+    if settings.studio_env == "prod":
+        raise NotFound("not found")
+
+
+router = APIRouter(
+    prefix="/dev",
+    tags=["dev"],
+    dependencies=[Depends(not_in_production), Depends(require_user)],
+)
+
+
+class FakeJobIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    universe_id: UUID
+    label: str = "Génération factice"
+    steps: int = Field(default=3, ge=1, le=20)
+    interval_ms: int = Field(default=400, ge=10, le=5000)
+    estimate_usd: Decimal = Decimal("0.04")
+
+
+class FakeJobOut(BaseModel):
+    id: UUID
+
+
+async def play_fake_job(db: Database, body: FakeJobIn, job_id: UUID) -> None:
+    """Queued, then `steps` progress notices, then completed (no provider, no cost)."""
+    pause = body.interval_ms / 1000
+
+    async def send(**fields: object) -> None:
+        update = JobUpdate(id=job_id, label=body.label, estimate_usd=body.estimate_usd, **fields)
+        async with db.session() as session:
+            await publish(session, job_event(body.universe_id, update))
+
+    await send(status="queued")
+    for step in range(body.steps):
+        await asyncio.sleep(pause)
+        await send(status="running", progress=round(step / body.steps, 3))
+    await asyncio.sleep(pause)
+    await send(status="completed", progress=1.0, settled_usd=Decimal("0"))
+
+
+@router.post("/fake-jobs", status_code=202, response_model=FakeJobOut)
+async def fake_job(
+    body: FakeJobIn, request: Request, db: Annotated[Database, Depends(get_database)]
+) -> FakeJobOut:
+    job_id = uuid4()
+    task = asyncio.create_task(play_fake_job(db, body, job_id))
+    # Keep a reference until it ends: the event loop holds tasks only weakly.
+    tasks: set[asyncio.Task[None]] = request.app.state.background_tasks
+    tasks.add(task)
+    task.add_done_callback(tasks.discard)
+    return FakeJobOut(id=job_id)
+
+
+@router.post("/events", status_code=202)
+async def publish_event(
+    event: StreamEvent, db: Annotated[Database, Depends(get_database)]
+) -> dict[str, str]:
+    async with db.session() as session:
+        await publish(session, event)
+    return {"status": "published"}

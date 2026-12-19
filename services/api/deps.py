@@ -19,6 +19,7 @@ from studio_core.ledger.lint.linter import UniverseLinter
 from studio_core.media import MediaTools
 from studio_core.providers.budget import BudgetGuard
 from studio_core.providers.llm import LLMClient
+from studio_core.realtime import RealtimeHub
 from studio_core.settings import Settings
 
 _bearer = HTTPBearer(auto_error=False)
@@ -123,3 +124,15 @@ def get_ui_config(request: Request) -> UiConfig:
 
 BudgetGuardDep = Annotated[BudgetGuard, Depends(get_budget_guard)]
 UiConfigDep = Annotated[UiConfig, Depends(get_ui_config)]
+
+
+def get_realtime(request: Request, db: Annotated[Database, Depends(get_database)]) -> RealtimeHub:
+    """The process's LISTEN hub, created with the first stream."""
+    hub: RealtimeHub | None = getattr(request.app.state, "realtime", None)
+    if hub is None:
+        hub = RealtimeHub(db.engine.url.render_as_string(hide_password=False))
+        request.app.state.realtime = hub
+    return hub
+
+
+RealtimeDep = Annotated[RealtimeHub, Depends(get_realtime)]

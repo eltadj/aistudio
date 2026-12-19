@@ -56,6 +56,7 @@ export function JobProgress({
     <article
       aria-label={`${job.label} : ${JOB_STATUS_LABELS[job.status]}`}
       data-slot="job-progress"
+      data-job-id={job.id}
       data-status={job.status}
       className={cn(
         "w-80 rounded-card border bg-panel p-2.5 text-sm",

@@ -48,6 +48,8 @@ async function proxy(
       body: hasBody ? await request.arrayBuffer() : undefined,
       redirect: "manual",
       cache: "no-store",
+      // A closed EventSource (or a cancelled request) closes the upstream request too.
+      signal: request.signal,
     });
   } catch {
     return problem(502, "API unreachable", `the studio API at ${base} did not answer`);

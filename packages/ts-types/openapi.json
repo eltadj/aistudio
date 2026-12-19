@@ -1544,6 +1544,66 @@
         "title": "FactDeclared",
         "type": "object"
       },
+      "FakeJobIn": {
+        "additionalProperties": false,
+        "properties": {
+          "estimate_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0.04",
+            "title": "Estimate Usd"
+          },
+          "interval_ms": {
+            "default": 400,
+            "maximum": 5000.0,
+            "minimum": 10.0,
+            "title": "Interval Ms",
+            "type": "integer"
+          },
+          "label": {
+            "default": "Génération factice",
+            "title": "Label",
+            "type": "string"
+          },
+          "steps": {
+            "default": 3,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Steps",
+            "type": "integer"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "universe_id"
+        ],
+        "title": "FakeJobIn",
+        "type": "object"
+      },
+      "FakeJobOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "FakeJobOut",
+        "type": "object"
+      },
       "ForbiddenActionRule": {
         "additionalProperties": false,
         "properties": {
@@ -2804,6 +2864,46 @@
           "scene"
         ],
         "title": "StoryTime",
+        "type": "object"
+      },
+      "StreamEvent": {
+        "additionalProperties": false,
+        "description": "A notice for the console. `universe_id` None reaches every subscriber.",
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "type": {
+            "enum": [
+              "generation.updated",
+              "output.added",
+              "entity.updated",
+              "job.progress",
+              "autopilot.stopped"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "universe_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Universe Id"
+          }
+        },
+        "required": [
+          "type",
+          "universe_id"
+        ],
+        "title": "StreamEvent",
         "type": "object"
       },
       "SurfaceAttributeSet": {
@@ -4428,6 +4528,126 @@
         ]
       }
     },
+    "/api/v1/dev/events": {
+      "post": {
+        "operationId": "publish_event_api_v1_dev_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StreamEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Publish Event Api V1 Dev Events Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Publish Event",
+        "tags": [
+          "dev"
+        ]
+      }
+    },
+    "/api/v1/dev/fake-jobs": {
+      "post": {
+        "operationId": "fake_job_api_v1_dev_fake_jobs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FakeJobIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FakeJobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Fake Job",
+        "tags": [
+          "dev"
+        ]
+      }
+    },
     "/api/v1/entities/{entity_id}": {
       "get": {
         "operationId": "golden_record_api_v1_entities__entity_id__get",
@@ -5017,6 +5237,70 @@
         "summary": "Service health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/stream": {
+      "get": {
+        "description": "`generation.updated`, `output.added`, `entity.updated`, `job.progress` and\n`autopilot.stopped` notices of a universe (and global ones), as they are committed.",
+        "operationId": "stream_api_v1_stream_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "universe_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Universe Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Event stream"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stream",
+        "tags": [
+          "stream"
         ]
       }
     },

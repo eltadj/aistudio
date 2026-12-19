@@ -216,4 +216,14 @@ test.describe("component gallery", () => {
       ).toHaveCount(0);
     }
   });
+
+  test("stream status: connecting, live, cut", async ({ page }) => {
+    const states = page.getByTestId("section-stream-status").getByTestId("stream-status");
+    await expect(states).toHaveText(["Connexion…", "En direct", "Hors ligne"]);
+    expect(await states.evaluateAll((els) => els.map((el) => el.dataset.state))).toEqual([
+      "connecting",
+      "open",
+      "closed",
+    ]);
+  });
 });

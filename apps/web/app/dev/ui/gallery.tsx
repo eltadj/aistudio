@@ -12,6 +12,7 @@ import {
 import { ContextChip } from "@/components/studio/context-chip";
 import { CostChip } from "@/components/studio/cost-chip";
 import { JobProgress, type JobView } from "@/components/studio/job-progress";
+import { StreamStatus } from "@/components/studio/stream-status";
 import { LifecycleBadge } from "@/components/studio/lifecycle-badge";
 import { MentionPill, type MentionEntity } from "@/components/studio/mention-pill";
 import { AngleControl, ChoiceControl, MetaList, MetaRow } from "@/components/studio/meta-row";
@@ -441,6 +442,18 @@ export function Gallery() {
               }
             />
           ))}
+        </div>
+      </Section>
+
+      <Section
+        id="stream-status"
+        title="StreamStatus"
+        note="Flux des mises à jour du tiroir de jobs : connexion, en direct, coupé."
+      >
+        <div className="flex flex-wrap gap-6">
+          <StreamStatus state="connecting" />
+          <StreamStatus state="open" />
+          <StreamStatus state="closed" />
         </div>
       </Section>
     </main>

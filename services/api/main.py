@@ -22,8 +22,10 @@ from services.api.routers import (
     capabilities,
     capsules,
     change_sets,
+    dev,
     entities,
     health,
+    stream,
     universes,
 )
 from studio_core import __version__
@@ -67,6 +69,11 @@ def create_app(
         try:
             yield
         finally:
+            for task in list(app.state.background_tasks):
+                task.cancel()
+            hub = getattr(app.state, "realtime", None)
+            if hub is not None:
+                await hub.stop()
             if db is None:
                 await app.state.db.dispose()
 
@@ -91,6 +98,8 @@ def create_app(
     elif store is not None:
         app.state.store = store
     app.state.llm = llm
+    app.state.background_tasks = set()
+    app.state.realtime = None
     cors_origins = (
         settings.cors_origins
         if settings is not None
@@ -116,6 +125,8 @@ def create_app(
     api.include_router(capsules.router)
     api.include_router(budget.router)
     api.include_router(capabilities.router)
+    api.include_router(stream.router)
+    api.include_router(dev.router)
     app.include_router(api)
     return app
 

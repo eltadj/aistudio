@@ -22,6 +22,8 @@ before any UI work. Milestone order: docs/plan.md section 20 (revision 2, ADR 00
 - Visual regression: `pnpm --filter web e2e:visual:docker` ; after a deliberate UI change, `pnpm --filter web e2e:update-screenshots`. Both run in the Playwright Docker image, as CI does (text renders differently on each machine). Component gallery at `/dev/ui`, 404 when `STUDIO_ENV=prod`
 - Types: `uv run python scripts/export_schemas.py` after any change in studio_core/ir
 - API client: `pnpm gen:api` after any change in an API route or DTO
+- Live updates without a provider: `POST /api/v1/dev/fake-jobs` plays a fake generation on the SSE stream
+  (`/dev/*` routes are 404 when `STUDIO_ENV=prod`)
 - Lint: `uv run ruff check . && uv run ruff format --check . && uv run mypy packages/core services` ; `pnpm lint`
 
 `pnpm --filter web e2e` starts the API itself (`scripts/e2e_api.py`) on a seeded `studio_e2e` database
@@ -55,7 +57,7 @@ Storage tests start MinIO the same way; set `TEST_S3_ENDPOINT_URL` (and `TEST_S3
 ## Conventions
 - Python 3.12, async everywhere in I/O code, type hints required, ruff + mypy strict in core.
 - Identifiers in English. Human-readable IDs like ep14.sh04 alongside UUIDs.
-- SQL via SQLAlchemy 2 typed models; no raw SQL outside ledger/projections.py and migrations.
+- SQL via SQLAlchemy 2 typed models; no raw SQL outside ledger/projections.py, realtime.py (`LISTEN`) and migrations.
 - Errors: raise domain exceptions from studio_core/errors.py; API maps them to RFC 9457.
 - Logs: structlog with episode_id/unit_id/take_id bound when known.
 - Frontend: server data via TanStack Query + generated client; no fetch() in components.

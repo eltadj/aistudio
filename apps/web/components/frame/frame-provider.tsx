@@ -11,7 +11,9 @@ import {
   useState,
 } from "react";
 import type { JobView } from "@/components/studio/job-progress";
+import type { StreamState } from "@/components/studio/stream-status";
 import { useUniverses } from "@/lib/queries";
+import { upsertJob } from "@/lib/stream";
 import {
   FRAME_COOKIE,
   type FrameState,
@@ -40,8 +42,12 @@ interface FrameContextValue {
   paletteOpen: boolean;
   setPaletteOpen: (open: boolean | ((open: boolean) => boolean)) => void;
   modeContext: ModeContext | null;
-  /** Jobs of the drawer; fed by the event stream (U1-05). */
+  /** Jobs of the drawer, newest first; fed by the event stream. */
   jobs: JobView[];
+  applyJob: (job: JobView) => void;
+  /** State of the event stream: the drawer says when updates are live. */
+  stream: StreamState;
+  setStream: (state: StreamState) => void;
 }
 
 const FrameContext = createContext<FrameContextValue | null>(null);
@@ -68,6 +74,9 @@ export function FrameProvider({
   const [frame, setFrame] = useState(initialFrame);
   const [lastUniverse, setLastUniverse] = useState(initialUniverse);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [jobs, setJobs] = useState<JobView[]>([]);
+  const [stream, setStream] = useState<StreamState>("connecting");
+  const applyJob = useCallback((job: JobView) => setJobs((all) => upsertJob(all, job)), []);
   const params = useParams<{ universe?: string }>();
   const fromUrl = typeof params.universe === "string" ? decodeURIComponent(params.universe) : null;
   // Before any visit, the rail leads to the first universe.
@@ -104,9 +113,12 @@ export function FrameProvider({
       paletteOpen,
       setPaletteOpen,
       modeContext: null,
-      jobs: [],
+      jobs,
+      applyJob,
+      stream,
+      setStream,
     }),
-    [frame, update, universe, chooseUniverse, paletteOpen],
+    [frame, update, universe, chooseUniverse, paletteOpen, jobs, applyJob, stream],
   );
   return <FrameContext.Provider value={value}>{children}</FrameContext.Provider>;
 }

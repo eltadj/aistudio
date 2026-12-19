@@ -7,6 +7,7 @@ import { ClaudePanel } from "./claude-panel";
 import { CommandPalette } from "./command-palette";
 import { FrameProvider, useFrame } from "./frame-provider";
 import { JobsDrawer } from "./jobs-drawer";
+import { LiveUpdates } from "./live-updates";
 import { Rail } from "./rail";
 import { SelectionScope } from "./selection-scope";
 import { Shortcuts } from "./shortcuts";
@@ -35,6 +36,7 @@ export function Shell({
         <CommandPalette />
         <Shortcuts />
         <SelectionScope />
+        <LiveUpdates />
       </SelectionProvider>
     </FrameProvider>
   );
