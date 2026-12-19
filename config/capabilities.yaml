@@ -54,9 +54,17 @@ models:
     kind: voice
     adapter: studio_core.providers.elevenlabs:ElevenLabsVoiceBackend
     model: eleven_multilingual_v2
+    supports: { seed: true }
     cost_usd_per_1k_chars: 0.30 # à calibrer against the subscription tier
     concurrency: 2
     timeout_s: 120
+
+  elevenlabs.voice-design:
+    extends: elevenlabs.tts
+    model: eleven_multilingual_ttv_v2
+    supports: { voice_design: true } # this entry designs voices, it does not speak
+    max_outputs: 3 # previews per design call
+    cost_usd_per_1k_chars: 0.30 # à calibrer: billed on the preview line
 
   fake.video:
     kind: video
@@ -80,4 +88,12 @@ models:
     image_sizes: { multiple: 16, min_pixels: 262144, max_pixels: 4608000 }
     supports: { edit: true, mask_edit: true, variations: true, seed: true }
     cost_usd_per_image: 0.0
+    concurrency: 8
+
+  fake.audio:
+    kind: voice
+    adapter: studio_core.providers.fake:FakeAudioBackend
+    supports: { voice_design: true, seed: true } # tts and voice design
+    max_outputs: 3
+    cost_usd_per_1k_chars: 0.0
     concurrency: 8

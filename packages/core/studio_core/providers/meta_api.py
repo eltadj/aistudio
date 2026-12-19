@@ -12,7 +12,7 @@ from pydantic import SecretStr
 
 from studio_core.errors import ConfigError
 from studio_core.providers.base import ErrorCode, ModelCapabilities
-from studio_core.providers.muse_common import ErrorInfo, HttpBackend
+from studio_core.providers.http import ErrorInfo, HttpBackend
 
 DEFAULT_BASE_URL = "https://api.meta.ai/v1"
 

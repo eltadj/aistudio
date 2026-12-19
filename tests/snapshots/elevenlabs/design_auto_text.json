@@ -1,0 +1,17 @@
+{
+  "backend_id": "elevenlabs.voice-design",
+  "body": {
+    "endpoint": "/text-to-voice/design",
+    "input": {
+      "auto_generate_text": true,
+      "model_id": "eleven_multilingual_ttv_v2",
+      "voice_description": "A small, raspy sock-puppet voice, nervous and fast, with a soft lisp."
+    },
+    "outputs": 3,
+    "query": {
+      "output_format": "pcm_24000"
+    }
+  },
+  "estimated_cost_usd": 0.03,
+  "request_hash": "2d25451b57e789b6cee1424a29f39819ccd8741e740df44b4fc8addf55301e60"
+}

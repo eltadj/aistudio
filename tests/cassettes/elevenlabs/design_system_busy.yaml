@@ -1,0 +1,20 @@
+# Hand-written from the ElevenLabs API (text-to-speech, text-to-voice/design); never
+# recorded against the paid API. Replayed by vcrpy with record_mode=none: an unexpected
+# request fails. Audio is 0.1 s of raw 16-bit PCM at 24 kHz (output_format=pcm_24000).
+interactions:
+- request:
+    method: POST
+    uri: https://api.elevenlabs.io/v1/text-to-voice/design?output_format=pcm_24000
+    body: null
+    headers: {}
+  response:
+    status:
+      code: 429
+      message: Too Many Requests
+    headers:
+      content-type:
+      - application/json
+    body:
+      string: '{"detail": {"status": "system_busy", "message": "The system is experiencing heavy traffic,
+        please try again later."}}'
+version: 1

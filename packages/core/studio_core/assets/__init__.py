@@ -14,6 +14,7 @@ from studio_core.assets.embeddings import (
     ModalEmbedder,
 )
 from studio_core.assets.index import Match, ReferenceIndex, yaw_distance
+from studio_core.assets.outputs import store_outputs
 from studio_core.assets.service import (
     ASSET_KINDS,
     AssetKind,
@@ -50,5 +51,6 @@ __all__ = [
     "infer_kind",
     "normalize_mime",
     "storage_key",
+    "store_outputs",
     "yaw_distance",
 ]

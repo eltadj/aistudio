@@ -9,7 +9,9 @@ the right picture reached the right place, with the right references, without pa
 - a band of 8 grey cells along the bottom: output index, the first 4 hex characters of the
   spec hash, a parity cell (XOR of the five) and two calibration cells (0 and 15);
 - PNG outputs also carry a `studio:fake` text chunk with the spec hash, the index and the
-  sha256 of every reference the fake received.
+  sha256 of every reference the fake received;
+- audio outputs are sine tones whose frequency derives from the same text and the index
+  (300 to 2100 Hz), with the same JSON in the WAV comment.
 
 Everything here is pure and mirrored by the browser helpers (`e2e/media.ts`, ticket L1-13).
 """
@@ -17,9 +19,12 @@ Everything here is pure and mirrored by the browser helpers (`e2e/media.ts`, tic
 from __future__ import annotations
 
 import hashlib
+import io
+import itertools
 import json
 import re
 import struct
+import wave
 import zlib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -53,6 +58,23 @@ def fingerprint_colour(text: str, first_ref_sha256: str | None, index: int) -> R
         )
     )
     return color_from(hashlib.sha256(mixed + index.to_bytes(4, "big")).hexdigest())
+
+
+def fingerprint_frequency(text: str, index: int) -> int:
+    """Dominant frequency (Hz) of fake audio output `index`: 300 to 2100 Hz, 50 Hz steps."""
+    digest = hashlib.sha256(text.encode("utf-8") + index.to_bytes(4, "big")).digest()
+    return 300 + int.from_bytes(digest[:4], "big") % 37 * 50
+
+
+def tone_frequency(wav: bytes) -> float:
+    """Frequency of a mono 16-bit sine WAV, from its zero crossings (fake audio check)."""
+    with wave.open(io.BytesIO(wav), "rb") as file:
+        if file.getnchannels() != 1 or file.getsampwidth() != 2:
+            raise ValueError("expected a mono 16-bit WAV")
+        rate, frames = file.getframerate(), file.readframes(file.getnframes())
+    samples = struct.unpack(f"<{len(frames) // 2}h", frames)
+    crossings = sum(1 for a, b in itertools.pairwise(samples) if (a < 0) != (b < 0))
+    return crossings * rate / (2 * len(samples)) if samples else 0.0
 
 
 def band_values(index: int, spec_hash: str) -> list[int]:

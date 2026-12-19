@@ -1,0 +1,19 @@
+{
+  "backend_id": "elevenlabs.voice-design",
+  "body": {
+    "endpoint": "/text-to-voice/design",
+    "input": {
+      "guidance_scale": 5,
+      "loudness": 0.5,
+      "model_id": "eleven_multilingual_ttv_v2",
+      "text": "Psst! Over here. No, lower. I said lower! You are standing on my tail, you know. Again. Every single morning, Gus.",
+      "voice_description": "A small, raspy sock-puppet voice, nervous and fast, with a soft lisp."
+    },
+    "outputs": 3,
+    "query": {
+      "output_format": "pcm_24000"
+    }
+  },
+  "estimated_cost_usd": 0.0342,
+  "request_hash": "4d0e4edf6156e0180e516b26c93b19fe7dd25381498962f637b704230e3b3c44"
+}

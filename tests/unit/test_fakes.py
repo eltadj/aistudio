@@ -1,5 +1,5 @@
-"""M3-03 and M3-09: fake video, image and LLM back ends (failures, latency, cost) and the
-visual fingerprint of their outputs (docs/plan.md, section 19)."""
+"""M3-03, M3-07 and M3-09: fake video, image, audio and LLM back ends (failures, latency,
+cost) and the fingerprint of their outputs (docs/plan.md, section 19)."""
 
 from __future__ import annotations
 
@@ -24,12 +24,15 @@ from studio_core.media.fingerprint import (
     colour_close,
     decode_png,
     fingerprint_colour,
+    fingerprint_frequency,
     png_text,
     read_fingerprint,
+    tone_frequency,
 )
 from studio_core.media.probe import MediaTools
-from studio_core.media.synth import png_size, solid_png, tone_wav
+from studio_core.media.synth import png_size, solid_png, tone_wav, voice_of
 from studio_core.providers.base import (
+    AudioBackend,
     DurationRange,
     ErrorCode,
     ImageBackend,
@@ -40,6 +43,7 @@ from studio_core.providers.base import (
     spec_hash,
 )
 from studio_core.providers.fake import (
+    FakeAudioBackend,
     FakeFailures,
     FakeImageBackend,
     FakeLLM,
@@ -366,6 +370,92 @@ async def test_image_failures(tmp_path: Path) -> None:
         await backend.run(request, tmp_path)
     assert len(await backend.run(request, tmp_path)) == 1
     assert backend.spent_usd == 0.0
+
+
+# ---------------------------------------------------------------- audio
+LINE = "That's the sock! I told you it was the sock, Gus."
+
+
+def audio(**kwargs: object) -> FakeAudioBackend:
+    return CAPS.build("fake.audio", **kwargs)  # type: ignore[no-any-return]
+
+
+def audio_spec(operator: str = "tts", **kwargs: object):  # type: ignore[no-untyped-def]
+    kwargs.setdefault("images", 0)
+    kwargs.setdefault("prompt", LINE)
+    kwargs.setdefault("params", {"voice_id": "fakevoice01"} if operator == "tts" else {})
+    return spec(media="audio", operator=operator, backend_id="fake.audio", **kwargs)  # type: ignore[arg-type]
+
+
+def wav_seconds(data: bytes) -> float:
+    with wave.open(BytesIO(data), "rb") as w:
+        assert w.getframerate() == 24000
+        return w.getnframes() / w.getframerate()
+
+
+async def test_audio_tts_makes_one_fingerprinted_wav(tmp_path: Path) -> None:
+    backend = audio()
+    assert isinstance(backend, AudioBackend)
+    s = audio_spec(prompt=LINE)
+    request = backend.build(s, resolve(s))
+    (path,) = await backend.run(request, tmp_path)
+    data = path.read_bytes()
+    assert path.suffix == ".wav" and path.name.startswith(request.request_hash[:16])
+    assert wav_seconds(data) == pytest.approx(len(LINE) / 15, abs=0.01)
+    assert tone_frequency(data) == pytest.approx(fingerprint_frequency(LINE, 0), abs=2)
+    voice = voice_of(data)
+    assert voice is not None
+    assert voice["provider"] == "fake" and voice["voice_id"] == "fakevoice01"
+    assert voice[TEXT_KEY] == {"spec_hash": spec_hash(s), "index": 0, "references": []}
+    # Same request, same bytes.
+    assert (await backend.run(request, tmp_path / "again"))[0].read_bytes() == data
+
+
+async def test_audio_voice_design_returns_n_distinct_previews(tmp_path: Path) -> None:
+    backend = audio()
+    s = audio_spec(
+        "voice_design",
+        prompt="A small, raspy sock-puppet voice, nervous and fast.",
+        params={"text": LINE * 2},
+        n_outputs=3,
+    )
+    request = backend.build(s, resolve(s))
+    paths = await backend.run(request, tmp_path)
+    assert len(paths) == 3
+    voices = [voice_of(p.read_bytes()) for p in paths]
+    ids = [v["generated_voice_id"] for v in voices if v is not None]
+    assert len(set(ids)) == 3 and all(i.startswith("fake") for i in ids)
+    frequencies = [tone_frequency(p.read_bytes()) for p in paths]
+    for index, frequency in enumerate(frequencies):
+        assert frequency == pytest.approx(fingerprint_frequency(s.prompt, index), abs=2)
+    assert all(wav_seconds(p.read_bytes()) == pytest.approx(len(LINE) * 2 / 15, abs=0.01)
+               for p in paths)  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("operator", "kwargs", "message"),
+    [
+        ("tts", {"params": {}}, "params.voice_id"),
+        ("tts", {"n_outputs": 2}, "one output per request"),
+        ("voice_design", {"n_outputs": 4}, "4 outputs, allowed 1-3"),
+    ],
+)
+def test_audio_specs_are_checked(operator: str, kwargs: dict[str, object], message: str) -> None:
+    backend = audio()
+    with pytest.raises((ProviderError, ValueError), match=message):
+        s = audio_spec(operator, **kwargs)
+        backend.build(s, resolve(s))
+    assert backend.calls == []
+
+
+async def test_audio_failures(tmp_path: Path) -> None:
+    backend = audio(failures=FakeFailures(script=[ErrorCode.OVERLOADED]))
+    s = audio_spec()
+    request = backend.build(s, resolve(s))
+    with pytest.raises(ProviderUnavailable):
+        await backend.run(request, tmp_path)
+    assert len(await backend.run(request, tmp_path)) == 1
+    assert len(backend.calls) == 2
 
 
 # ---------------------------------------------------------------- LLM

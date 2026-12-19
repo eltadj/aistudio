@@ -8,8 +8,8 @@ Every fake takes the same knobs (docs/plan.md, section 10):
 - a simulated cost: the capability price (or an override) times `cost_factor`.
 
 Back ends build from a `GenerationSpec` (ADR 0004). Media is synthesised to match the spec
-(duration and frame for video, size and count for images), so probes, QC samplers and
-assembly can run on the outputs, and it carries the visual fingerprint of section 19
+(duration and frame for video, size and count for images, tones for voices), so probes, QC
+samplers and assembly can run on the outputs, and it carries the fingerprint of section 19
 (`studio_core.media.fingerprint`): background colour from the prompt, the first reference and
 the output index; a band with the index and the spec hash; the received references.
 """
@@ -40,12 +40,13 @@ from studio_core.media.fingerprint import (
     band_values,
     fake_metadata,
     fingerprint_colour,
+    fingerprint_frequency,
     fingerprint_png,
     fingerprint_text,
     grey,
 )
 from studio_core.media.probe import MediaTools
-from studio_core.media.synth import tone_wav
+from studio_core.media.synth import tone_wav, voice_comment
 from studio_core.providers.base import (
     ErrorCode,
     JobHandle,
@@ -353,9 +354,95 @@ class FakeImageBackend:
         return round(req.estimated_cost_usd * self.cost_factor, 4)
 
 
-# ---------------------------------------------------------------- audio helper
+# ---------------------------------------------------------------- audio
+FAKE_SAMPLE_RATE = 24000  # as the PCM asked from ElevenLabs
+
+
+class FakeAudioBackend:
+    """Implements AudioBackend: tts (one WAV) and voice_design (N previews).
+
+    Outputs are sine tones: frequency from the spec text and the output index
+    (`fingerprint_frequency`), duration from the spoken text (`chars_per_s`). The WAV comment
+    names the voice, as the ElevenLabs adapter does (`voice_id` for speech, a
+    `generated_voice_id` per preview), and echoes the spec hash, index and references."""
+
+    def __init__(
+        self,
+        caps: ModelCapabilities,
+        *,
+        latency_s: float = 0.0,
+        failures: FakeFailures | None = None,
+        cost_factor: float = 1.0,
+        chars_per_s: float = 15.0,
+    ) -> None:
+        self.caps = caps
+        self.backend_id = caps.backend_id
+        self.latency_s = latency_s
+        self.failures = failures or _no_failures()
+        self.cost_factor = cost_factor
+        self.chars_per_s = chars_per_s
+        self.calls: list[ProviderRequest] = []
+        self.spent_usd = 0.0
+
+    def capabilities(self) -> ModelCapabilities:
+        return self.caps
+
+    def build(self, spec: GenerationSpec, refs: ResolvedReferences) -> ProviderRequest:
+        """tts (needs `params.voice_id`) or voice_design (`params.text`, the preview line)."""
+        check_spec(self.caps, spec, refs)
+        body = _body(spec, refs, self.caps.model or self.backend_id)
+        if spec.operator == "tts":
+            voice_id = spec.params.get("voice_id")
+            if not isinstance(voice_id, str) or not voice_id:
+                raise provider_exception(ErrorCode.INVALID, "params.voice_id is required")
+            if spec.n_outputs != 1:
+                raise provider_exception(ErrorCode.INVALID, "tts makes one output per request")
+            body.update(voice_id=voice_id, spoken=spec.prompt, n=1)
+        else:
+            line = spec.params.get("text")
+            body.update(spoken=line if isinstance(line, str) else spec.prompt, n=spec.n_outputs)
+        cost = self.caps.voice_cost(len(body["spoken"]))
+        return ProviderRequest.of(self.backend_id, body, cost)
+
+    async def run(self, req: ProviderRequest, dest_dir: Path) -> list[Path]:
+        await _latency(self.latency_s)
+        if req.backend_id != self.backend_id:
+            raise provider_exception(ErrorCode.INVALID, f"request built for {req.backend_id}")
+        self.calls.append(req)
+        error = self.failures.draw()
+        if error is not None:
+            raise self.failures.exception(error, str(req.body["operation"]))
+        body = req.body
+        text = fingerprint_text(body["prompt"], body.get("instruction", ""))
+        references = [r["sha256"] for r in body["references"]]
+        duration = max(0.5, len(body["spoken"]) / self.chars_per_s)
+        await asyncio.to_thread(dest_dir.mkdir, parents=True, exist_ok=True)
+        paths = []
+        for index in range(body["n"]):
+            echo = json.loads(fake_metadata(body["spec_hash"], index, references)[TEXT_KEY])
+            voice = (
+                {"voice_id": body["voice_id"]}
+                if body["operation"] == "tts"
+                else {"generated_voice_id": f"fake{body['spec_hash'][:12]}{index + 1:02d}"}
+            )
+            data = tone_wav(
+                duration,
+                frequency=fingerprint_frequency(text, index),
+                sample_rate=FAKE_SAMPLE_RATE,
+                comment=voice_comment("fake", **voice, **{TEXT_KEY: echo}),
+            )
+            path = dest_dir / f"{req.request_hash[:16]}-{index + 1:02d}.wav"
+            await asyncio.to_thread(path.write_bytes, data)
+            paths.append(path)
+        self.spent_usd = round(self.spent_usd + self.cost_of(req), 4)
+        return paths
+
+    def cost_of(self, req: ProviderRequest) -> float:
+        return round(req.estimated_cost_usd * self.cost_factor, 4)
+
+
 def fake_voice_wav(text: str, *, chars_per_s: float = 15.0) -> bytes:
-    """A tone whose length follows the text, for fake voices (M3-07)."""
+    """A tone whose length follows the text (kept for callers outside a spec)."""
     return tone_wav(max(0.5, len(text) / chars_per_s), frequency=220 + (len(text) % 9) * 40)
 
 

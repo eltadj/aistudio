@@ -1,0 +1,22 @@
+{
+  "backend_id": "elevenlabs.tts",
+  "body": {
+    "endpoint": "/text-to-speech/mira0voice0tmp01",
+    "input": {
+      "language_code": "en",
+      "model_id": "eleven_multilingual_v2",
+      "seed": 7,
+      "text": "That's the sock! I told you it was the sock, Gus. Nobody listens to the sock.",
+      "voice_settings": {
+        "similarity_boost": 0.8,
+        "stability": 0.4
+      }
+    },
+    "outputs": 1,
+    "query": {
+      "output_format": "pcm_24000"
+    }
+  },
+  "estimated_cost_usd": 0.0231,
+  "request_hash": "3938627bb9ac12ca16d9e4736f9cac81448077576ee854ebf249654dfc893881"
+}
