@@ -3,7 +3,9 @@
  * deployment-specific binding; the manual API_URL and localhost are for
  * non-Vercel development/hosting. Never expose the binding to the browser.
  */
-export function studioApiBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
+export function studioApiBaseUrl(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string {
   const configured =
     env.STUDIO_API_INTERNAL_URL?.trim() || env.API_URL?.trim() || env.NEXT_PUBLIC_API_URL?.trim();
   if (configured) return configured;
