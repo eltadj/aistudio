@@ -18,6 +18,7 @@ dependencies = [
     "boto3>=1.35",
     "temporalio>=1.8",
     "modal>=1.7",
+    "anthropic>=1.0",
 ]
 
 [build-system]

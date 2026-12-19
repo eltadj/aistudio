@@ -18,6 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from services.api.problems import PROBLEM_RESPONSES, install_problem_handlers
 from services.api.routers import (
     assets,
+    assist,
     budget,
     capabilities,
     capsules,
@@ -34,12 +35,15 @@ from services.api.routers import (
     universes,
 )
 from studio_core import __version__
+from studio_core.agents.prompts import PromptLibrary
 from studio_core.assets import ObjectStore, S3ObjectStore
 from studio_core.config import (
+    LLMConfig,
     load_assets_config,
     load_budget_config,
     load_lab_presets,
     load_lint_config,
+    load_llm_config,
     load_ui_config,
     load_workflows_config,
 )
@@ -48,11 +52,27 @@ from studio_core.lab.backends import BackendPool
 from studio_core.lab.launcher import GenerationLauncher, TemporalLauncher, connect_temporal
 from studio_core.logging import configure_logging, get_logger
 from studio_core.media import MediaTools
+from studio_core.providers.anthropic_llm import AnthropicLLM
 from studio_core.providers.llm import LLMClient
 from studio_core.providers.registry import load_capabilities
+from studio_core.providers.tracing import LangfuseTracer, LLMTracer, NullTracer, TracedLLM
 from studio_core.settings import Settings, load_settings
 
 API_PREFIX = "/api/v1"
+
+
+def claude_client(s: Settings, config: LLMConfig) -> LLMClient | None:
+    """Claude behind its traces, when a key is set. Never in tests (rule 1): there, an
+    assist action without an injected client answers 503."""
+    key = s.anthropic_api_key
+    if key is None or s.studio_env == "test":
+        return None
+    tracer: LLMTracer = NullTracer()
+    if s.langfuse_host and s.langfuse_public_key and s.langfuse_secret_key:
+        tracer = LangfuseTracer(
+            s.langfuse_host, s.langfuse_public_key, s.langfuse_secret_key.get_secret_value()
+        )
+    return TracedLLM(AnthropicLLM.from_api_key(key.get_secret_value(), config), tracer)
 
 
 def create_app(
@@ -61,9 +81,10 @@ def create_app(
     llm: LLMClient | None = None,
     store: ObjectStore | None = None,
     launcher: GenerationLauncher | None = None,
+    assist_llm: LLMClient | None = None,
 ) -> FastAPI:
     """`launcher` replaces the Temporal launcher (tests record the launches or point at a
-    test server)."""
+    test server); `assist_llm` the Claude client of the assist actions (FakeLLM in tests)."""
 
     def configure(app: FastAPI, s: Settings) -> None:
         app.state.settings = s
@@ -75,6 +96,11 @@ def create_app(
         app.state.ui_config = load_ui_config(s.config_dir)
         app.state.workflows_config = load_workflows_config(s.config_dir)
         app.state.lab_presets = load_lab_presets(s.config_dir)
+        app.state.llm_config = load_llm_config(s.config_dir)
+        app.state.prompts = PromptLibrary(s.prompts_dir)
+        app.state.assist_llm = (
+            assist_llm if assist_llm is not None else claude_client(s, app.state.llm_config)
+        )
         app.state.backends = BackendPool(
             app.state.capabilities,
             include_fakes=s.studio_env != "prod",
@@ -154,6 +180,7 @@ def create_app(
     api.include_router(capabilities.router)
     api.include_router(mentions.router)
     api.include_router(references.router)
+    api.include_router(assist.router)
     api.include_router(stream.router)
     api.include_router(dev.router)
     app.include_router(api)

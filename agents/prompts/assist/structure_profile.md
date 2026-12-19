@@ -1,0 +1,25 @@
+Structure this {{ kind_label }} into a profile.
+
+{% if current %}
+Current profile (revision {{ current.revision }}):
+{{ current.json }}
+
+{% endif %}
+Description by the creator:
+{{ description or "(none: work from the images)" }}
+{% if images %}
+
+{{ images }} image(s) imported by the creator come first in this message: use them for shapes, colours and details.
+{% endif %}
+
+Fill:
+- name: the best name; names: up to 3 other possible names.
+- logline: one sentence on who or what it is.
+- core: the identity core that must never drift, as key/value pairs (silhouette, face, proportions, signature details).
+- surface: what may change between scenes (default outfit, hair, accessories).
+- palette: 3 to 6 colours as #RRGGBB.
+- personality: a few words (empty for an object or place).
+- voice_brief: how it sounds, if it speaks (else empty).
+- donts: visual prohibitions that keep it on model ("never glasses").
+- tags: up to 8 short tags.
+- generation_prompt: a base image prompt in English that draws it on a neutral background.

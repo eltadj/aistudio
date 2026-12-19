@@ -192,3 +192,12 @@ class ProviderUnavailable(ProviderError):
     status = 503
     title = "Provider unavailable"
     retryable = True
+
+
+class AgentOutputInvalid(StudioError):
+    """An agent's answer still failed validation after its last attempt (each attempt is
+    sent back the errors of the previous one). `errors` lists what was wrong."""
+
+    code = "agent_output_invalid"
+    status = 502
+    title = "Claude's answer could not be used"

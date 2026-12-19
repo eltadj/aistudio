@@ -27,6 +27,14 @@ class AgentModels(BaseModel):
     qc_judge: str = "claude-haiku-5-5"
     edit_writer: str = "claude-sonnet-5-5"
     lint: str = "claude-sonnet-5-5"
+    art_director: str = "claude-opus-5-5"  # Lab (revision 2)
+    archivist: str = "claude-haiku-5-5"  # Lab, vision: tags and detected metadata
+
+    def for_agent(self, agent: str) -> str:
+        model = getattr(self, agent, None)
+        if not isinstance(model, str):
+            raise ConfigError(f"no model for agent {agent!r} in AGENT_MODELS", agent=agent)
+        return model
 
 
 class DatabaseSettings(BaseSettings):
@@ -51,6 +59,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_json: bool = True
     config_dir: Path = Path("config")
+    prompts_dir: Path = Path("agents/prompts")  # agents' Jinja2 prompts
 
     # ---- database
     database_url: str

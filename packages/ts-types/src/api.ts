@@ -95,6 +95,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assist/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Assist
+         * @description What an action would reserve, the caps it draws on and whether it needs a
+         *     confirmation. Claude is not called; nothing is written.
+         */
+        post: operations["estimate_assist_api_v1_assist_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assist/improve-prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Improve Prompt
+         * @description A prompt reworded toward `goal`, mentions still bound to their entities, each change
+         *     explained.
+         */
+        post: operations["improve_prompt_api_v1_assist_improve_prompt_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assist/structure-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Structure Profile
+         * @description A draft's description and imported images structured into an EntityProfile by the
+         *     art director. A proposal: applying it is `POST /entities/{id}/profile`.
+         */
+        post: operations["structure_profile_api_v1_assist_structure_profile_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assist/suggest-tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Tags
+         * @description Tags and visible metadata of outputs, by the archivist (vision). Stored as
+         *     suggestions (`suggested_tags`, `attrs.detected`) for the person to accept or refuse.
+         */
+        post: operations["suggest_tags_api_v1_assist_suggest_tags_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assist/voice-brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Voice Brief
+         * @description A voice design brief (English description, sample line) from an entity's profile,
+         *     within the voice design model's limits.
+         */
+        post: operations["voice_brief_api_v1_assist_voice_brief_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/budget": {
         parameters: {
             query?: never;
@@ -939,6 +1044,31 @@ export interface components {
             expires_at: string;
             /** Url */
             url: string;
+        };
+        /** AssistEstimateOut */
+        AssistEstimateOut: {
+            /** Action */
+            action: string;
+            /** Blocking */
+            blocking: ("episode" | "lab" | "daily") | null;
+            /** Caps */
+            caps: components["schemas"]["CapUsageOut"][];
+            /** Confirm Above Usd */
+            confirm_above_usd: number;
+            /**
+             * Estimated Usd
+             * @description What one attempt reserves (its most expensive case)
+             */
+            estimated_usd: number;
+            /**
+             * Max Usd
+             * @description If every attempt were needed
+             */
+            max_usd: number;
+            /** Model */
+            model: string;
+            /** Requires Confirmation */
+            requires_confirmation: boolean;
         };
         /**
          * Brief
@@ -1946,6 +2076,11 @@ export interface components {
             /** Subject */
             subject: string;
         };
+        /**
+         * Framing
+         * @enum {string}
+         */
+        Framing: "extreme_close_up" | "close_up" | "medium_close_up" | "medium" | "medium_wide" | "wide" | "insert";
         /** GenerationDetailOut */
         GenerationDetailOut: {
             /** Attempts */
@@ -2277,6 +2412,69 @@ export interface components {
             status: "ok" | "degraded";
             /** Version */
             version: string;
+        };
+        /** ImprovePromptIn */
+        ImprovePromptIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "improve_prompt";
+            /**
+             * Backend Id
+             * @description The model the prompt is for (its media and name)
+             */
+            backend_id?: string | null;
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /**
+             * Goal
+             * @description What the change should achieve
+             * @default
+             */
+            goal: string;
+            /**
+             * Mode
+             * @default copilot
+             * @enum {string}
+             */
+            mode: "director" | "copilot" | "autopilot";
+            prompt_doc: components["schemas"]["PromptDoc"];
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
+        /** ImprovePromptOut */
+        ImprovePromptOut: {
+            /**
+             * Attempts
+             * @description Calls made: an invalid answer is sent back to be fixed
+             */
+            attempts: number;
+            /**
+             * Changes
+             * @description One line per change, explained
+             */
+            changes: string[];
+            /**
+             * Cost Usd
+             * @description Every attempt, as settled in cost_ledger (scope lab)
+             */
+            cost_usd: number;
+            /** Model */
+            model: string;
+            /** @description Mentions still bound to their entities */
+            prompt_doc: components["schemas"]["PromptDoc"];
+            /**
+             * Trace Id
+             * @description Langfuse trace of the calls
+             */
+            trace_id: string;
         };
         /** Issue */
         Issue: {
@@ -2919,6 +3117,30 @@ export interface components {
              */
             kind: "ref";
         };
+        /**
+         * ReferenceAttrs
+         * @description Structured metadata of a reference, used by the planner. Known by construction (the
+         *     preset that produced it) or detected (archivist), then validated by a person.
+         */
+        ReferenceAttrs: {
+            /** Expression */
+            expression?: string | null;
+            framing?: components["schemas"]["Framing"] | null;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /** Lighting */
+            lighting?: ("day" | "night" | "dusk" | "interior" | "neutral") | null;
+            /** Pose */
+            pose?: string | null;
+            /** Preset */
+            preset?: string | null;
+            /** View Yaw */
+            view_yaw?: number | null;
+        };
         /** ReferenceItem */
         ReferenceItem: {
             /**
@@ -3242,6 +3464,123 @@ export interface components {
             /** Universe Id */
             universe_id: string | null;
         };
+        /** StructureProfileIn */
+        StructureProfileIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "structure_profile";
+            /**
+             * Asset Ids
+             * @description Imported images
+             * @default []
+             */
+            asset_ids: string[];
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /** @description What the creator wrote, mentions included */
+            description?: components["schemas"]["PromptDoc"];
+            /**
+             * Entity Id
+             * Format: uuid
+             * @description A draft
+             */
+            entity_id: string;
+            /**
+             * Mode
+             * @default copilot
+             * @enum {string}
+             */
+            mode: "director" | "copilot" | "autopilot";
+        };
+        /** StructureProfileOut */
+        StructureProfileOut: {
+            /**
+             * Attempts
+             * @description Calls made: an invalid answer is sent back to be fixed
+             */
+            attempts: number;
+            /**
+             * Base Revision
+             * @description The profile revision it was made from
+             */
+            base_revision: number | null;
+            /**
+             * Cost Usd
+             * @description Every attempt, as settled in cost_ledger (scope lab)
+             */
+            cost_usd: number;
+            /** Model */
+            model: string;
+            /**
+             * Names
+             * @description Other possible names
+             */
+            names: string[];
+            /** @description Proposed: nothing is saved until applied */
+            profile: components["schemas"]["EntityProfile"];
+            /**
+             * Trace Id
+             * @description Langfuse trace of the calls
+             */
+            trace_id: string;
+        };
+        /** SuggestTagsIn */
+        SuggestTagsIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "suggest_tags";
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /** Output Ids */
+            output_ids: string[];
+        };
+        /** SuggestTagsOut */
+        SuggestTagsOut: {
+            /**
+             * Attempts
+             * @description Calls made: an invalid answer is sent back to be fixed
+             */
+            attempts: number;
+            /**
+             * Cost Usd
+             * @description Every attempt, as settled in cost_ledger (scope lab)
+             */
+            cost_usd: number;
+            /** Items */
+            items: components["schemas"]["SuggestedTagsOut"][];
+            /** Model */
+            model: string;
+            /**
+             * Trace Id
+             * @description Langfuse trace of the calls
+             */
+            trace_id: string;
+        };
+        /** SuggestedTagsOut */
+        SuggestedTagsOut: {
+            /** @description Detected; stored in attrs.detected */
+            attrs: components["schemas"]["ReferenceAttrs"];
+            /**
+             * Output Id
+             * Format: uuid
+             */
+            output_id: string;
+            /**
+             * Tags
+             * @description Stored in suggested_tags, to accept or refuse
+             */
+            tags: string[];
+        };
         /** SurfaceAttributeSet */
         SurfaceAttributeSet: {
             /** Attr */
@@ -3414,6 +3753,66 @@ export interface components {
             head_seq?: number | null;
             /** Lint */
             lint?: components["schemas"]["LintFinding"][];
+        };
+        /** VoiceBriefIn */
+        VoiceBriefIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "voice_brief";
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /**
+             * Mode
+             * @default copilot
+             * @enum {string}
+             */
+            mode: "director" | "copilot" | "autopilot";
+            /**
+             * Notes
+             * @description What the creator hears
+             * @default
+             */
+            notes: string;
+        };
+        /** VoiceBriefOut */
+        VoiceBriefOut: {
+            /**
+             * Attempts
+             * @description Calls made: an invalid answer is sent back to be fixed
+             */
+            attempts: number;
+            /**
+             * Cost Usd
+             * @description Every attempt, as settled in cost_ledger (scope lab)
+             */
+            cost_usd: number;
+            /**
+             * Description
+             * @description English voice description for voice design
+             */
+            description: string;
+            /** Model */
+            model: string;
+            /**
+             * Sample Text
+             * @description A line the previews speak
+             */
+            sample_text: string;
+            /**
+             * Trace Id
+             * @description Langfuse trace of the calls
+             */
+            trace_id: string;
         };
     };
     responses: never;
@@ -3619,6 +4018,322 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AssetUrlOut"];
                 };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    estimate_assist_api_v1_assist_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StructureProfileIn"] | components["schemas"]["ImprovePromptIn"] | components["schemas"]["SuggestTagsIn"] | components["schemas"]["VoiceBriefIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistEstimateOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    improve_prompt_api_v1_assist_improve_prompt_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImprovePromptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImprovePromptOut"];
+                };
+            };
+            /** @description confirmation_required or budget_exceeded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description agent_output_invalid: still invalid after the last attempt */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Claude is not configured or unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    structure_profile_api_v1_assist_structure_profile_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StructureProfileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructureProfileOut"];
+                };
+            };
+            /** @description confirmation_required or budget_exceeded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description agent_output_invalid: still invalid after the last attempt */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Claude is not configured or unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    suggest_tags_api_v1_assist_suggest_tags_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestTagsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestTagsOut"];
+                };
+            };
+            /** @description confirmation_required or budget_exceeded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description agent_output_invalid: still invalid after the last attempt */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Claude is not configured or unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    voice_brief_api_v1_assist_voice_brief_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceBriefIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceBriefOut"];
+                };
+            };
+            /** @description confirmation_required or budget_exceeded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description agent_output_invalid: still invalid after the last attempt */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Claude is not configured or unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Client error */
             "4XX": {

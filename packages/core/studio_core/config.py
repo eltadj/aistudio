@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, get_args
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
@@ -250,3 +250,77 @@ def load_workflows_config(config_dir: Path) -> WorkflowsConfig:
         return WorkflowsConfig.model_validate(load_yaml("workflows.yaml", config_dir))
     except ValidationError as exc:
         raise ConfigError(f"invalid {config_dir / 'workflows.yaml'}: {exc}") from exc
+
+
+class LLMPrice(BaseModel):
+    """USD per million tokens of one model."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    input: Decimal = Field(ge=0)
+    output: Decimal = Field(ge=0)
+    cache_read: Decimal = Field(ge=0)
+    cache_write: Decimal = Field(ge=0)
+
+
+class LLMEstimateConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    chars_per_token: float = Field(gt=0)
+    tokens_per_image: int = Field(ge=0)
+
+
+AssistAction = Literal["structure_profile", "improve_prompt", "suggest_tags", "voice_brief"]
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
+
+
+class AssistActionConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    agent: str = Field(min_length=1, description="Field of AgentModels naming the model")
+    max_tokens: int = Field(gt=0)
+    effort: Effort | None = None
+
+
+class AssistConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    max_attempts: int = Field(ge=1, le=10)
+    max_images: int = Field(ge=0, le=20)
+    max_tags: int = Field(ge=1, le=50)
+    creator_language: str = Field(min_length=2)
+    bible_chars: int = Field(ge=0)
+    actions: dict[AssistAction, AssistActionConfig]
+
+    @model_validator(mode="after")
+    def _every_action(self) -> AssistConfig:
+        missing = set(get_args(AssistAction)) - set(self.actions)
+        if missing:
+            raise ValueError(f"assist.actions lacks {sorted(missing)}")
+        return self
+
+
+class LLMConfig(BaseModel):
+    """Prices and call limits of the studio's LLM calls (llm.yaml)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    pricing: dict[str, LLMPrice]
+    estimate: LLMEstimateConfig
+    assist: AssistConfig
+
+    def price(self, model: str) -> LLMPrice:
+        try:
+            return self.pricing[model]
+        except KeyError:
+            raise ConfigError(
+                f"no price for model {model!r} in llm.yaml: its calls cannot be reserved",
+                model=model,
+            ) from None
+
+
+def load_llm_config(config_dir: Path) -> LLMConfig:
+    try:
+        return LLMConfig.model_validate(load_yaml("llm.yaml", config_dir))
+    except ValidationError as exc:
+        raise ConfigError(f"invalid {config_dir / 'llm.yaml'}: {exc}") from exc

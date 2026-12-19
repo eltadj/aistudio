@@ -1,0 +1,30 @@
+# LLM calls of the studio (docs/plan.md, sections 14 and 19). Model names per agent are
+# settings (AGENT_MODELS); prices and call limits live here.
+
+# USD per million tokens, from the provider's price list (2026-11). A model missing here
+# cannot be called: its cost could not be reserved.
+pricing:
+  claude-opus-5-5: { input: 4.0, output: 20.0, cache_read: 0.2, cache_write: 5.0 }
+  claude-sonnet-5-5: { input: 2.0, output: 10.0, cache_read: 0.1, cache_write: 2.5 }
+  claude-haiku-5-5: { input: 0.1, output: 0.5, cache_read: 0.01, cache_write: 0.125 }
+
+# What a call reserves before it is sent: its input guessed from the text and images,
+# and its whole output budget (max_tokens) at the output price.
+estimate:
+  chars_per_token: 3.5 # à calibrer
+  tokens_per_image: 1600 # one image at the size sent (thumbnail), à calibrer
+
+# One-shot Claude actions of the Lab (POST /assist/*, ticket L1-05).
+assist:
+  max_attempts: 3 # an invalid answer is sent back with its errors, then a visible failure
+  max_images: 8 # images sent with one call (imported images, outputs to tag)
+  max_tags: 8 # suggested tags per output
+  creator_language: French # language of the text written for the creator (tags, changes)
+  bible_chars: 4000 # longest excerpt of the universe bible in the art director's prompt
+  actions:
+    # agent: the entry of AGENT_MODELS; effort: low, medium, high, xhigh or max.
+    # max_tokens covers the model's thinking and its answer.
+    structure_profile: { agent: art_director, max_tokens: 8000, effort: medium }
+    improve_prompt: { agent: art_director, max_tokens: 4000, effort: low }
+    suggest_tags: { agent: archivist, max_tokens: 4000, effort: low }
+    voice_brief: { agent: art_director, max_tokens: 4000, effort: low }

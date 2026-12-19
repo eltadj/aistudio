@@ -362,11 +362,27 @@ class BudgetGuard:
         `submit` and `spend` reserve, so an estimate and its reservation always agree.
 
         `request` comes from `backend.build(spec, refs)`, which is pure (no network)."""
+        return await self.estimate_usd(
+            request.estimated_cost_usd,
+            confirm_above_usd=confirm_above_usd,
+            episode_id=episode_id,
+            scope=scope,
+        )
+
+    async def estimate_usd(
+        self,
+        usd: Number,
+        *,
+        confirm_above_usd: Number,
+        episode_id: uuid.UUID | None = None,
+        scope: LedgerScope | None = None,
+    ) -> Estimate:
+        """The same for an amount computed elsewhere (an LLM call's most expensive case)."""
         ledger_scope = _ledger_scope(scope, episode_id)
         async with self.db.session() as s:
             caps = await self._caps(s, ledger_scope, episode_id)
         return Estimate(
-            usd=_dec(request.estimated_cost_usd),
+            usd=_dec(usd),
             scope=ledger_scope,
             caps=caps,
             confirm_above_usd=_dec(confirm_above_usd),

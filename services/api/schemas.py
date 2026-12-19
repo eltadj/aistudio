@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Literal, cast
+from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -20,7 +20,13 @@ from studio_core.db import models
 from studio_core.ir import EntityProfile
 from studio_core.ir.base import StoryTime
 from studio_core.ir.generation import ReferenceItem
-from studio_core.ir.lab import GenerationSpec, Operator, ReferenceOverride, SpecReference
+from studio_core.ir.lab import (
+    GenerationSpec,
+    Operator,
+    ReferenceAttrs,
+    ReferenceOverride,
+    SpecReference,
+)
 from studio_core.ir.prompt import PromptDoc
 from studio_core.lab.explorations import Brief, Envelope, ExplorationSummary, Mode
 from studio_core.lab.generations import Priced
@@ -915,3 +921,93 @@ class CameraPresetOut(BaseModel):
     id: str
     label: str
     yaw: int = Field(description="Same sense as capsule items: 0 = facing the camera")
+
+
+# ------------------------------------------------------------------ assist (L1-05)
+class _AssistIn(_In):
+    confirm_usd: float | None = Field(
+        default=None, ge=0, description="Required, ≥ the estimate, above confirm_above_usd"
+    )
+
+
+class StructureProfileIn(_AssistIn):
+    action: Literal["structure_profile"] = "structure_profile"
+    entity_id: UUID = Field(description="A draft")
+    description: PromptDoc = Field(
+        default_factory=PromptDoc, description="What the creator wrote, mentions included"
+    )
+    asset_ids: list[UUID] = Field(default=[], max_length=20, description="Imported images")
+    mode: Mode = "copilot"
+
+
+class ImprovePromptIn(_AssistIn):
+    action: Literal["improve_prompt"] = "improve_prompt"
+    universe_id: UUID
+    prompt_doc: PromptDoc
+    goal: str = Field(default="", max_length=500, description="What the change should achieve")
+    backend_id: str | None = Field(
+        default=None, description="The model the prompt is for (its media and name)"
+    )
+    mode: Mode = "copilot"
+
+
+class SuggestTagsIn(_AssistIn):
+    action: Literal["suggest_tags"] = "suggest_tags"
+    output_ids: list[UUID] = Field(min_length=1, max_length=20)
+
+
+class VoiceBriefIn(_AssistIn):
+    action: Literal["voice_brief"] = "voice_brief"
+    entity_id: UUID
+    notes: str = Field(default="", max_length=2000, description="What the creator hears")
+    mode: Mode = "copilot"
+
+
+AssistIn = Annotated[
+    StructureProfileIn | ImprovePromptIn | SuggestTagsIn | VoiceBriefIn,
+    Field(discriminator="action"),
+]
+
+
+class AssistRunOut(BaseModel):
+    model: str
+    attempts: int = Field(description="Calls made: an invalid answer is sent back to be fixed")
+    cost_usd: float = Field(description="Every attempt, as settled in cost_ledger (scope lab)")
+    trace_id: str = Field(description="Langfuse trace of the calls")
+
+
+class StructureProfileOut(AssistRunOut):
+    profile: EntityProfile = Field(description="Proposed: nothing is saved until applied")
+    names: list[str] = Field(description="Other possible names")
+    base_revision: int | None = Field(description="The profile revision it was made from")
+
+
+class ImprovePromptOut(AssistRunOut):
+    prompt_doc: PromptDoc = Field(description="Mentions still bound to their entities")
+    changes: list[str] = Field(description="One line per change, explained")
+
+
+class SuggestedTagsOut(BaseModel):
+    output_id: UUID
+    tags: list[str] = Field(description="Stored in suggested_tags, to accept or refuse")
+    attrs: ReferenceAttrs = Field(description="Detected; stored in attrs.detected")
+
+
+class SuggestTagsOut(AssistRunOut):
+    items: list[SuggestedTagsOut]
+
+
+class VoiceBriefOut(AssistRunOut):
+    description: str = Field(description="English voice description for voice design")
+    sample_text: str = Field(description="A line the previews speak")
+
+
+class AssistEstimateOut(BaseModel):
+    action: str
+    model: str
+    estimated_usd: float = Field(description="What one attempt reserves (its most expensive case)")
+    max_usd: float = Field(description="If every attempt were needed")
+    caps: list[CapUsageOut]
+    blocking: Literal["episode", "lab", "daily"] | None
+    requires_confirmation: bool
+    confirm_above_usd: float

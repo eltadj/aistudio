@@ -217,6 +217,71 @@
         "title": "AssetUrlOut",
         "type": "object"
       },
+      "AssistEstimateOut": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "blocking": {
+            "anyOf": [
+              {
+                "enum": [
+                  "episode",
+                  "lab",
+                  "daily"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocking"
+          },
+          "caps": {
+            "items": {
+              "$ref": "#/components/schemas/CapUsageOut"
+            },
+            "title": "Caps",
+            "type": "array"
+          },
+          "confirm_above_usd": {
+            "title": "Confirm Above Usd",
+            "type": "number"
+          },
+          "estimated_usd": {
+            "description": "What one attempt reserves (its most expensive case)",
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "max_usd": {
+            "description": "If every attempt were needed",
+            "title": "Max Usd",
+            "type": "number"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "requires_confirmation": {
+            "title": "Requires Confirmation",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action",
+          "model",
+          "estimated_usd",
+          "max_usd",
+          "caps",
+          "blocking",
+          "requires_confirmation",
+          "confirm_above_usd"
+        ],
+        "title": "AssistEstimateOut",
+        "type": "object"
+      },
       "Brief": {
         "additionalProperties": false,
         "description": "`explorations.brief`: what the person wrote (mentions included) and imported.",
@@ -2527,6 +2592,19 @@
         "title": "ForbiddenActionRule",
         "type": "object"
       },
+      "Framing": {
+        "enum": [
+          "extreme_close_up",
+          "close_up",
+          "medium_close_up",
+          "medium",
+          "medium_wide",
+          "wide",
+          "insert"
+        ],
+        "title": "Framing",
+        "type": "string"
+      },
       "GenerationDetailOut": {
         "properties": {
           "attempts": {
@@ -3347,6 +3425,118 @@
           "providers"
         ],
         "title": "HealthReport",
+        "type": "object"
+      },
+      "ImprovePromptIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "improve_prompt",
+            "default": "improve_prompt",
+            "title": "Action",
+            "type": "string"
+          },
+          "backend_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model the prompt is for (its media and name)",
+            "title": "Backend Id"
+          },
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "goal": {
+            "default": "",
+            "description": "What the change should achieve",
+            "maxLength": 500,
+            "title": "Goal",
+            "type": "string"
+          },
+          "mode": {
+            "default": "copilot",
+            "enum": [
+              "director",
+              "copilot",
+              "autopilot"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "prompt_doc": {
+            "$ref": "#/components/schemas/PromptDoc"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "universe_id",
+          "prompt_doc"
+        ],
+        "title": "ImprovePromptIn",
+        "type": "object"
+      },
+      "ImprovePromptOut": {
+        "properties": {
+          "attempts": {
+            "description": "Calls made: an invalid answer is sent back to be fixed",
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "changes": {
+            "description": "One line per change, explained",
+            "items": {
+              "type": "string"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "cost_usd": {
+            "description": "Every attempt, as settled in cost_ledger (scope lab)",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "prompt_doc": {
+            "$ref": "#/components/schemas/PromptDoc",
+            "description": "Mentions still bound to their entities"
+          },
+          "trace_id": {
+            "description": "Langfuse trace of the calls",
+            "title": "Trace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "attempts",
+          "cost_usd",
+          "trace_id",
+          "prompt_doc",
+          "changes"
+        ],
+        "title": "ImprovePromptOut",
         "type": "object"
       },
       "Issue": {
@@ -4863,6 +5053,94 @@
         "title": "RefSegment",
         "type": "object"
       },
+      "ReferenceAttrs": {
+        "additionalProperties": false,
+        "description": "Structured metadata of a reference, used by the planner. Known by construction (the\npreset that produced it) or detected (archivist), then validated by a person.",
+        "properties": {
+          "expression": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expression"
+          },
+          "framing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Framing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "lighting": {
+            "anyOf": [
+              {
+                "enum": [
+                  "day",
+                  "night",
+                  "dusk",
+                  "interior",
+                  "neutral"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lighting"
+          },
+          "pose": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pose"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset"
+          },
+          "view_yaw": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": -180.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View Yaw"
+          }
+        },
+        "title": "ReferenceAttrs",
+        "type": "object"
+      },
       "ReferenceItem": {
         "additionalProperties": false,
         "properties": {
@@ -5579,6 +5857,230 @@
         "title": "StreamEvent",
         "type": "object"
       },
+      "StructureProfileIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "structure_profile",
+            "default": "structure_profile",
+            "title": "Action",
+            "type": "string"
+          },
+          "asset_ids": {
+            "default": [],
+            "description": "Imported images",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Asset Ids",
+            "type": "array"
+          },
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "description": {
+            "$ref": "#/components/schemas/PromptDoc",
+            "description": "What the creator wrote, mentions included"
+          },
+          "entity_id": {
+            "description": "A draft",
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "mode": {
+            "default": "copilot",
+            "enum": [
+              "director",
+              "copilot",
+              "autopilot"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id"
+        ],
+        "title": "StructureProfileIn",
+        "type": "object"
+      },
+      "StructureProfileOut": {
+        "properties": {
+          "attempts": {
+            "description": "Calls made: an invalid answer is sent back to be fixed",
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "base_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The profile revision it was made from",
+            "title": "Base Revision"
+          },
+          "cost_usd": {
+            "description": "Every attempt, as settled in cost_ledger (scope lab)",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "names": {
+            "description": "Other possible names",
+            "items": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "array"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/EntityProfile",
+            "description": "Proposed: nothing is saved until applied"
+          },
+          "trace_id": {
+            "description": "Langfuse trace of the calls",
+            "title": "Trace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "attempts",
+          "cost_usd",
+          "trace_id",
+          "profile",
+          "names",
+          "base_revision"
+        ],
+        "title": "StructureProfileOut",
+        "type": "object"
+      },
+      "SuggestTagsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "suggest_tags",
+            "default": "suggest_tags",
+            "title": "Action",
+            "type": "string"
+          },
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "output_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Output Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "output_ids"
+        ],
+        "title": "SuggestTagsIn",
+        "type": "object"
+      },
+      "SuggestTagsOut": {
+        "properties": {
+          "attempts": {
+            "description": "Calls made: an invalid answer is sent back to be fixed",
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "description": "Every attempt, as settled in cost_ledger (scope lab)",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedTagsOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "trace_id": {
+            "description": "Langfuse trace of the calls",
+            "title": "Trace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "attempts",
+          "cost_usd",
+          "trace_id",
+          "items"
+        ],
+        "title": "SuggestTagsOut",
+        "type": "object"
+      },
+      "SuggestedTagsOut": {
+        "properties": {
+          "attrs": {
+            "$ref": "#/components/schemas/ReferenceAttrs",
+            "description": "Detected; stored in attrs.detected"
+          },
+          "output_id": {
+            "format": "uuid",
+            "title": "Output Id",
+            "type": "string"
+          },
+          "tags": {
+            "description": "Stored in suggested_tags, to accept or refuse",
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "output_id",
+          "tags",
+          "attrs"
+        ],
+        "title": "SuggestedTagsOut",
+        "type": "object"
+      },
       "SurfaceAttributeSet": {
         "additionalProperties": false,
         "properties": {
@@ -6011,6 +6513,100 @@
         },
         "title": "ValidationReport",
         "type": "object"
+      },
+      "VoiceBriefIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "voice_brief",
+            "default": "voice_brief",
+            "title": "Action",
+            "type": "string"
+          },
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "mode": {
+            "default": "copilot",
+            "enum": [
+              "director",
+              "copilot",
+              "autopilot"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "description": "What the creator hears",
+            "maxLength": 2000,
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id"
+        ],
+        "title": "VoiceBriefIn",
+        "type": "object"
+      },
+      "VoiceBriefOut": {
+        "properties": {
+          "attempts": {
+            "description": "Calls made: an invalid answer is sent back to be fixed",
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "description": "Every attempt, as settled in cost_ledger (scope lab)",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "description": {
+            "description": "English voice description for voice design",
+            "title": "Description",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "sample_text": {
+            "description": "A line the previews speak",
+            "title": "Sample Text",
+            "type": "string"
+          },
+          "trace_id": {
+            "description": "Langfuse trace of the calls",
+            "title": "Trace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "attempts",
+          "cost_usd",
+          "trace_id",
+          "description",
+          "sample_text"
+        ],
+        "title": "VoiceBriefOut",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -6376,6 +6972,448 @@
         "summary": "Read Url",
         "tags": [
           "assets"
+        ]
+      }
+    },
+    "/api/v1/assist/estimate": {
+      "post": {
+        "description": "What an action would reserve, the caps it draws on and whether it needs a\nconfirmation. Claude is not called; nothing is written.",
+        "operationId": "estimate_assist_api_v1_assist_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "improve_prompt": "#/components/schemas/ImprovePromptIn",
+                    "structure_profile": "#/components/schemas/StructureProfileIn",
+                    "suggest_tags": "#/components/schemas/SuggestTagsIn",
+                    "voice_brief": "#/components/schemas/VoiceBriefIn"
+                  },
+                  "propertyName": "action"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/StructureProfileIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ImprovePromptIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SuggestTagsIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/VoiceBriefIn"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistEstimateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Estimate Assist",
+        "tags": [
+          "assist"
+        ]
+      }
+    },
+    "/api/v1/assist/improve-prompt": {
+      "post": {
+        "description": "A prompt reworded toward `goal`, mentions still bound to their entities, each change\nexplained.",
+        "operationId": "improve_prompt_api_v1_assist_improve_prompt_post",
+        "parameters": [
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImprovePromptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImprovePromptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "confirmation_required or budget_exceeded"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "502": {
+            "description": "agent_output_invalid: still invalid after the last attempt"
+          },
+          "503": {
+            "description": "Claude is not configured or unreachable"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Improve Prompt",
+        "tags": [
+          "assist"
+        ]
+      }
+    },
+    "/api/v1/assist/structure-profile": {
+      "post": {
+        "description": "A draft's description and imported images structured into an EntityProfile by the\nart director. A proposal: applying it is `POST /entities/{id}/profile`.",
+        "operationId": "structure_profile_api_v1_assist_structure_profile_post",
+        "parameters": [
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StructureProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructureProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "confirmation_required or budget_exceeded"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "502": {
+            "description": "agent_output_invalid: still invalid after the last attempt"
+          },
+          "503": {
+            "description": "Claude is not configured or unreachable"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Structure Profile",
+        "tags": [
+          "assist"
+        ]
+      }
+    },
+    "/api/v1/assist/suggest-tags": {
+      "post": {
+        "description": "Tags and visible metadata of outputs, by the archivist (vision). Stored as\nsuggestions (`suggested_tags`, `attrs.detected`) for the person to accept or refuse.",
+        "operationId": "suggest_tags_api_v1_assist_suggest_tags_post",
+        "parameters": [
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestTagsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestTagsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "confirmation_required or budget_exceeded"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "502": {
+            "description": "agent_output_invalid: still invalid after the last attempt"
+          },
+          "503": {
+            "description": "Claude is not configured or unreachable"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Suggest Tags",
+        "tags": [
+          "assist"
+        ]
+      }
+    },
+    "/api/v1/assist/voice-brief": {
+      "post": {
+        "description": "A voice design brief (English description, sample line) from an entity's profile,\nwithin the voice design model's limits.",
+        "operationId": "voice_brief_api_v1_assist_voice_brief_post",
+        "parameters": [
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceBriefIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceBriefOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "confirmation_required or budget_exceeded"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "502": {
+            "description": "agent_output_invalid: still invalid after the last attempt"
+          },
+          "503": {
+            "description": "Claude is not configured or unreachable"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Voice Brief",
+        "tags": [
+          "assist"
         ]
       }
     },

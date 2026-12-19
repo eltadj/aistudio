@@ -69,6 +69,10 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
 - Lab references come from `studio_core/lab/references.py` (`POST /references/plan`, settings in
   `config/lab_presets.yaml`); the server recomputes every reference's `scope`, and the provider
   text is rendered from the `PromptDoc` (`render_prompt`), which is stored as written.
+- LLM calls go through `studio_core/agents/structured.run_structured` (BudgetGuard reservation per
+  attempt, invalid answers sent back, then `agent_output_invalid`); prices and limits in
+  `config/llm.yaml`, models in `AGENT_MODELS`. Tests inject FakeLLM (`create_app(assist_llm=...)`);
+  the Claude client is never built when `STUDIO_ENV=test`.
 - SQL via SQLAlchemy 2 typed models; no raw SQL outside ledger/projections.py, realtime.py (`LISTEN`) and migrations.
 - Errors: raise domain exceptions from studio_core/errors.py; API maps them to RFC 9457.
 - Logs: structlog with episode_id/unit_id/take_id bound when known.
@@ -84,7 +88,8 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
 - UI tests check the media actually displayed (sha256, size, duration, fake colour fingerprint),
   not just that an element exists (docs/plan.md section 19).
 - Repository layout: `packages/core/studio_core` (all domain logic), `services/api`, `services/worker`,
-  `apps/web`, `packages/ts-types` (generated, never edit), `migrations` (Alembic), `config` (YAML).
+  `apps/web`, `packages/ts-types` (generated, never edit), `migrations` (Alembic), `config` (YAML),
+  `agents/prompts` (Jinja2 prompts of the agents).
   `services/*` and `apps/web` depend on `packages/*`, never the reverse.
 
 ## Definition of done

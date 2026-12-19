@@ -63,7 +63,7 @@ from studio_core.providers.base import (
     spec_hash,
     video_params,
 )
-from studio_core.providers.llm import LLMCall, LLMResult, LLMUsage
+from studio_core.providers.llm import LLMCall, LLMResult, LLMUsage, parse_answer
 
 
 # ---------------------------------------------------------------- shared knobs
@@ -515,11 +515,17 @@ class FakeLLM:
             raise ProviderError(
                 f"FakeLLM has no scripted answer for purpose '{call.purpose}'", retryable=False
             )
-        data = answer.model_dump() if isinstance(answer, BaseModel) else dict(answer)
-        output = schema.model_validate(data)
-        usage = LLMUsage(input_tokens=len(call.prompt) // 4, output_tokens=len(str(data)) // 4)
+        data = answer.model_dump(mode="json") if isinstance(answer, BaseModel) else dict(answer)
+        text = json.dumps(data, ensure_ascii=False, default=str)
+        usage = LLMUsage(
+            input_tokens=(len(call.system) + len(call.prompt)) // 4 + 400 * len(call.images),
+            output_tokens=len(text) // 4,
+        )
         cost = round((usage.input_tokens + usage.output_tokens) / 1000 * self.usd_per_1k_tokens, 6)
         self.spent_usd = round(self.spent_usd + cost, 6)
+        output = parse_answer(
+            text, schema, model=call.model, usage=usage, cost_usd=cost, request_id="fake"
+        )
         return LLMResult(
             output=output, model=call.model, usage=usage, request_id="fake", cost_usd=cost
         )
