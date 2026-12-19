@@ -4,6 +4,14 @@ Dec 18, 2026 · @Hello
 
 Ce document est la spécification d’implémentation du studio décrit dans « AI animation studio: system design ». Il est écrit pour qu’un agent de code (Claude Code ou équivalent) puisse construire le MVP ticket par ticket.
 
+> **Révision 2 (19 décembre 2026) : Creative Lab et expérience utilisateur.** Le studio a deux espaces connectés : un Creative Lab d’expérimentation libre et un Production Studio pour les épisodes. Ils partagent un même World Engine : canon, entités, assets, capsules, générations.
+>
+> - L’interface est une partie de l’architecture, au même titre que le ledger.
+> - Analyse des écarts, décisions et impact sur le code déjà écrit : [ADR 0004](adr/0004-creative-lab-ux-unified-generations.md).
+> - Sections modifiées : 1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 14, 16, 17 (réécrite), 19, 20 (jalons réordonnés), 21, 22.
+> - Maquettes visuelles : [`docs/ux/wireframes.html`](ux/wireframes.html).
+> - Les tickets M0 à M3-03 sont faits et restent valides.
+
 ## 1. Mode d’emploi pour l’agent de code
 
 Lis ce document dans l’ordre pour comprendre le produit, puis exécute les tickets de la section 20 dans l’ordre du graphe des jalons. Chaque ticket est petit, testable et indépendant du réseau payant.
@@ -17,6 +25,7 @@ Lis ce document dans l’ordre pour comprendre le produit, puis exécute les tic
 7. **Les valeurs marquées « à calibrer »** (seuils, budgets, nombres de prises) sont des points de départ. Mets-les dans la configuration, jamais en dur.
 8. **Identifiants en anglais, documentation en français ou en anglais.** Le code, les tables, les colonnes et les événements sont en anglais.
 9. **Tiens `CLAUDE.md` à jour** (section 21) quand une convention change.
+10. **L’interface fait partie du produit.** Toute action principale doit pouvoir se faire depuis l’interface, sans script Python, sans SQL et sans appel d’API à la main. Un ticket backend qui crée une action utilisateur n’est terminé que lorsque son écran existe ou qu’un ticket d’interface nommé le suit dans le même jalon. Les objets créatifs (personnages, images, vidéos, voix) s’affichent visuellement : jamais un tableau de JSON.
 
 ## 2. L’idée : ce que l’on construit et pourquoi
 
@@ -30,14 +39,41 @@ Les générateurs vidéo actuels (Muse Video 2, Seedance 2.5, Veo…) produisent
 
 **Une série est traitée comme du code** : le canon est une base de données versionnée, chaque épisode est une *compilation* de ce canon vers des requêtes de génération, les générateurs sont des back ends interchangeables, et la continuité est une suite de tests qui s’exécute sur chaque prise.
 
+### Deux espaces, un monde
+
+Le studio n’est pas une chaîne de production à sens unique : c’est un atelier où l’on crée, essaie, compare et décide, avec Claude à côté. Il a deux espaces de travail connectés à un même moteur de monde.
+
+| Espace | Ce qu’on y fait | Ce qu’il ne fait jamais |
+| --- | --- | --- |
+| **Creative Lab** | Créer des personnages, accessoires, lieux, tenues et voix à partir d’un prompt ou d’images importées. Faire reformuler un prompt par Claude. Générer plusieurs concepts, comparer, garder, rejeter, modifier une zone, régénérer. Produire planches, vues, expressions, poses et références de mouvement. Tester des scènes à plusieurs personnages, des vidéos et des directions artistiques. Choisir le modèle et ses paramètres. Voir l’historique, le coût, le prompt et les références de chaque résultat. Fonctionne seul, sans épisode. | Modifier le canon automatiquement. Une expérience reste un brouillon tant qu’un humain ne l’a pas fait entrer au canon. |
+| **Production Studio** | Épisodes : intention, script, scènes, plans, storyboard, génération vidéo, prises, corrections, montage, export. | Inventer une identité hors du canon : il lit les capsules canoniques au bon instant de l’histoire. |
+| **World Engine** (socle commun) | Univers, entités et leurs identifiants, World Ledger, capsules d’identité versionnées, assets, générations, coûts. | Mélanger brouillon et canon : un brouillon n’est visible que dans le Lab et la bibliothèque, avec son badge. |
+
+Un même personnage (`@Mira`) a le même identifiant du premier croquis du Lab jusqu’au dernier épisode publié. Une image du Lab peut devenir une référence officielle ; un plan d’épisode peut s’ouvrir dans le Lab pour y être expérimenté sans toucher l’épisode.
+
 ### Ce que vit l’utilisateur
 
-1. Il écrit une intention en une phrase : « Épisode 14 : Gus retrouve la chaussette perdue de l’épisode 3, transformée en écharpe. »
-2. L’agent showrunner (Claude Opus) interroge le canon, propose un script et signale les conflits avec le canon.
-3. L’utilisateur approuve le script (porte 1), puis un animatique généré automatiquement (porte 2).
-4. Le système compile, génère en parallèle, vérifie chaque prise, répare ce qui est faux.
-5. L’utilisateur ne revoit que les exceptions (porte 3) ; le système assemble et exporte en 9:16.
-6. À la publication, les faits de l’épisode entrent dans le canon et les verdicts de l’utilisateur entraînent le système.
+1. **Il crée sa distribution dans le Lab.** « Nouveau personnage » : il décrit Arthur ou importe des croquis ; Claude structure la description ; le studio génère quatre concepts ; il compare, choisit, fait générer vues et expressions, ajuste les tags, valide les références une à une, choisit une voix. Il fait entrer Arthur au canon (section 17.7).
+2. **Il expérimente librement.** « @Arthur et @Mira au comptoir de la laverie, la nuit » : le Reference Planner propose les références, il en retire une, en ajoute une, voit le coût estimé, génère des images puis une vidéo test. Rien de tout cela ne change le canon.
+3. **Il lance un épisode.** Il écrit une intention en une phrase : « Épisode 14 : Gus retrouve la chaussette perdue de l’épisode 3, transformée en écharpe. » Le showrunner (Claude Opus) interroge le canon, propose un script et signale les conflits.
+4. **Il valide le script (porte 1), puis le storyboard et l’animatique (porte 2).** À chaque plan, il peut changer la caméra, remplacer une référence, régénérer une image clé ou ouvrir le plan dans le Lab.
+5. **Le système compile, estime le coût total, génère en parallèle, vérifie chaque prise et répare ce qui est faux.** L’utilisateur peut interrompre, modifier une consigne ou régénérer un plan à tout moment.
+6. **Il ne revoit que les exceptions (porte 3).** Le système assemble et exporte en 9:16.
+7. **À la publication,** les faits de l’épisode entrent dans le canon, les nouvelles références candidates arrivent dans la bibliothèque, et ses verdicts entraînent le système.
+
+### Trois modes de travail
+
+| Mode | Qui décide | Exemple dans le Lab | Exemple en production |
+| --- | --- | --- | --- |
+| **Director** | L’utilisateur, à chaque action. Claude répond quand on lui parle. | Il écrit le prompt, choisit le modèle et lance chaque génération. | Il valide chaque plan et chaque prise. |
+| **Copilot** (par défaut) | Claude propose sous forme de cartes ; l’utilisateur valide d’un clic. | Claude reformule, propose trois variantes chiffrées et des tags ; rien n’est lancé sans clic. | Le showrunner propose ; trois portes humaines ; les exceptions remontent. |
+| **Autopilot** | Le système enchaîne dans une enveloppe (budget, étapes) et s’arrête sur incertitude. | « Génère 4 concepts puis les vues des 2 meilleurs, 2 $ max » ; arrêt avant la validation des références. | La porte animatique passe seule sans avertissement de lint ; arrêt sur défaut, budget ou politique de contenu. |
+
+Dans tous les modes :
+
+- l’utilisateur peut interrompre un workflow, modifier une consigne, remplacer une référence ou régénérer un plan ;
+- chaque génération payante affiche son coût estimé, respecte le `BudgetGuard` et reste traçable ;
+- l’entrée au canon et le choix d’une ancre restent des décisions humaines.
 
 ### Principes non négociables
 
@@ -49,19 +85,25 @@ Les générateurs vidéo actuels (Muse Video 2, Seedance 2.5, Veo…) produisent
 - **P6 — Révision par exception.** L’humain ne voit que ce qui est incertain, plus un échantillon d’audit.
 - **P7 — Orchestration déterministe.** Le non-déterminisme (LLM, générateurs, réseau) est confiné aux activités Temporal.
 - **P8 — Le développement ne coûte rien en génération.** Fakes et cassettes partout dans les tests.
+- **P9 — Expérimenter ne modifie jamais le canon.** Tout ce qui naît dans le Lab est un brouillon (`draft`). Il ne devient canonique que par un change set validé du World Ledger : Draft → Candidate → Approved → Canonical. Les anciennes versions restent accessibles ; un épisode publié garde ses références d’origine.
+- **P10 — L’interface est une partie de l’architecture.** Toute action principale se fait depuis l’interface. Chaque objet visuel a une vignette, un aperçu agrandi, un historique, un coût et une provenance. L’interface se teste comme le backend, y compris sur les médias réellement affichés.
+- **P11 — Un seul monde, pas de système parallèle.** Le Lab et la production partagent entités, identifiants, assets, capsules, générations et coûts. Une mention `@Mira` désigne un identifiant d’entité, jamais une chaîne.
+- **P12 — Le coût se voit avant la dépense.** Toute action payante affiche son estimation et le budget restant avant lancement. Au-delà d’un seuil configurable, elle demande une confirmation explicite.
 
 ### Périmètre du MVP
 
 | Inclus (phases 0 à 3 de la feuille de route) | Exclu du MVP |
 | --- | --- |
 | Un univers, une série, un utilisateur | Multi-utilisateur, rôles, partage (phase 4) |
+| Creative Lab : explorations, générations libres image, vidéo et voix, comparaison, édition par zone, planches de personnage, voix, entrée au canon | Peinture numérique, retouche image manuelle, montage vidéo libre |
+| Bibliothèque visuelle, mentions `@`, panneau Claude contextuel, modes Director, Copilot et Autopilot | Agents autonomes sans enveloppe de budget |
 | World Ledger, change sets, lint du canon | Base de graphe dédiée |
 | Capsules d’identité, embeddings, index vectoriel | Fine-tuning de modèles (LoRA) |
 | Compilateur IR, regroupement en beats, planificateur de références à règles | Planificateur appris (phase 3, après 200 prises labellisées) |
 | Adaptateurs Muse Video 2, Muse Image 2, Fake ; Seedance 2.5 en second | Contrôle profondeur et pose (Wan VACE, phase 4) |
 | Workflows Temporal avec trois portes humaines | Publication automatique sur les plateformes |
 | Perception : identité, contrats, dialogue ; réparation edit, continue, régénération | Détection fine d’artefacts de mouvement |
-| Console : bande de plans, file de revue, inspecteur de canon, chat, carte de l’histoire | Éditeur de timeline complet, graphe de nœuds |
+| Production Studio : script, storyboard, bande de plans, prises, boîte de validation, carte de l’histoire | Éditeur de timeline complet, graphe de nœuds |
 | Stage 3D simple et plaques de point de vue (phase 3) | Reconstruction 3D automatique des personnages |
 | Export 9:16 avec sous-titres et trois variantes d’accroche | Télémétrie de rétention des plateformes |
 
@@ -74,6 +116,8 @@ Les générateurs vidéo actuels (Muse Video 2, Seedance 2.5, Veo…) produisent
 | Coût de génération par épisode | Plafond configurable, par défaut 50 $ |
 | Erreurs de continuité trouvées après publication | Zéro bloquante |
 | Épisodes par semaine, une série | 10 en fin de phase 3 |
+| Temps pour créer un personnage canonique, du clic à la capsule validée | Moins de 20 minutes |
+| Actions principales faisables depuis l’interface | 100 % (aucun script ni appel d’API manuel) |
 
 ## 3. Glossaire du domaine
 
@@ -111,6 +155,23 @@ Ces termes sont le vocabulaire du code : chaque ligne donne le nom à utiliser d
 | Context pack | `ContextPack` | Extrait de canon compilé pour une tâche d’agent (2 000 à 5 000 tokens). |
 | Porte | `Gate` | Point d’approbation humaine : script, animatique, final. |
 | Chips de raison | `reasons` | Raisons standard d’un rejet (« visage hors modèle », « mauvaise tenue »…). |
+| Creative Lab | `lab` | Espace d’expérimentation libre, indépendant des épisodes. N’écrit que des brouillons. |
+| Production Studio | `production` | Espace des épisodes : script, storyboard, génération, revue, montage, export. |
+| World Engine | `world` | Socle commun : univers, entités, ledger, capsules, assets, générations. Pas un service séparé : c’est `studio_core`. |
+| Exploration | `Exploration` | Planche de travail du Lab (personnage, lieu, accessoire, tenue, voix, scène, style, libre) qui regroupe des générations. |
+| Génération | `Generation` | Un appel à un fournisseur, réel ou factice, depuis le Lab ou la production : requête exacte, coût, état, lignage. Une prise est la vue de production d’une génération. |
+| Sortie | `GenerationOutput` | Un des N fichiers produits par une génération (image, vidéo, audio), avec son état `new`, `kept` ou `rejected`. |
+| Spécification de génération | `GenerationSpec` | Entrée unique des adaptateurs : opérateur, prompt final, références, paramètres, source, zone. |
+| Document de prompt | `PromptDoc` | Prompt saisi par l’utilisateur : texte, mentions et emplacements de référence. |
+| Mention | `Mention` | `@Mira` dans un prompt ou un message : pointe vers un identifiant d’entité, rendue avec vignette et badge. |
+| Cycle de vie | `lifecycle` | `draft` → `candidate` → `approved` → `canonical` (et `archived`). Seul le ledger fait passer à `approved` ou `canonical`. |
+| Profil d’entité | `EntityProfile` | Description structurée d’un brouillon (noyau, surface, tags, prompt, interdits), versionnée dans `entity_profiles`. |
+| Tag | `tags` | Libellé libre de recherche (« écharpe rouge », « nuit »). Proposé par Claude (`suggested_tags`), validé par l’humain. |
+| Métadonnée structurée | `attrs` | Champ typé et validé, utilisé par le planificateur : angle, tenue, expression, pose, cadrage, éclairage. |
+| Référence temporaire | `temporary` | Référence attachée à une seule génération ou épinglée sur une exploration, sans entrer dans une capsule. |
+| Version de capsule | `CapsuleVersion` | Manifeste figé des références approuvées d’une entité, publié dans le canon par `CapsuleVersionPublished`. |
+| Mode | `mode` | `director`, `copilot` ou `autopilot` : qui décide de lancer et de valider. |
+| Enveloppe | `envelope` | Limites d’un travail en Autopilot : budget, nombre d’étapes, seuils d’arrêt. |
 
 ## 4. Stack technique complète
 
@@ -216,6 +277,12 @@ Le worker lit et écrit Postgres et R2 et appelle Modal pour le GPU ; la console
 | Worker | Toute exécution longue ou payante, en activités Temporal idempotentes | Logique dans le code de workflow (déterministe uniquement) |
 | Modal | Inférence GPU sans état | Stocker quoi que ce soit |
 
+**Lab et production passent par les mêmes services.**
+
+- Une génération du Lab est une activité du worker (workflow `LabGenerationWorkflow`), comme une prise d’épisode.
+- L’API n’appelle un fournisseur que pour les appels LLM courts et interactifs : chat et actions `POST /assist/*`. Ces appels passent aussi par le `BudgetGuard`.
+- La console reçoit la progression par SSE (`/stream`) et n’appelle jamais un fournisseur.
+
 **Idempotence des activités** : chaque activité qui écrit reçoit une clé (`take_id`, `cache_key`) et vérifie avant d’agir si le résultat existe déjà. Une activité relancée par Temporal ne doit jamais soumettre deux fois le même job payant : `submit` enregistre `provider_job_id` avant de rendre la main, et une relance reprend le sondage de ce job.
 
 ## 6. Structure du dépôt
@@ -232,6 +299,7 @@ studio/
 ├── docs/
 │   ├── adr/                      # décisions d'architecture numérotées
 │   ├── decisions.md              # petites décisions prises pendant le code
+│   ├── ux/wireframes.html        # maquettes des écrans principaux (section 17)
 │   └── plan.md                   # export de ce document
 ├── infra/
 │   ├── docker-compose.yml        # postgres+pgvector, minio, temporal dev, langfuse
@@ -241,7 +309,9 @@ studio/
 ├── config/
 │   ├── capabilities.yaml         # registre des modèles (section 10)
 │   ├── qc_thresholds.yaml        # seuils de QC à calibrer
-│   ├── budgets.yaml              # plafonds par épisode et par jour
+│   ├── budgets.yaml              # plafonds par épisode, par jour, plafond du Lab
+│   ├── lab_presets.yaml          # planches : angles, expressions, poses, éclairages par type d'entité
+│   ├── ui.yaml                   # seuil de confirmation de coût, mode par défaut, tailles de galerie
 │   └── reasons.yaml              # chips de raison de la revue
 ├── packages/
 │   ├── core/                     # librairie Python « studio_core »
@@ -251,7 +321,8 @@ studio/
 │   │       ├── ledger/           # events, store, projections, branches, changesets, lint
 │   │       ├── assets/           # stockage adressé par contenu, capsules, embeddings
 │   │       ├── stages/           # stages, marques, caméras, plaques
-│   │       ├── compiler/         # lowering, passes, refplanner, dialects/
+│   │       ├── lab/              # explorations, générations libres, sorties, profils, planches, compositeur
+│   │       ├── compiler/         # lowering, passes, refplanner, dialects/ ; produit des GenerationSpec
 │   │       ├── providers/        # base.py, registry.py, budget.py, meta_muse_video.py,
 │   │       │                     # meta_muse_image.py, fal_muse.py, seedance.py, fake.py
 │   │       ├── agents/           # showrunner, specialists, tools, context_packs, prompts/
@@ -269,7 +340,7 @@ studio/
 ├── apps/
 │   └── web/                      # Next.js
 │       ├── app/                  # routes (section 17)
-│       ├── components/           # shot-strip, review-queue, stage, chat, canon
+│       ├── components/           # shell, media (galerie, visionneuse), lab, library, production, claude, canon
 │       └── lib/                  # client API généré, hooks, stores Zustand
 ├── migrations/                   # Alembic
 ├── tests/
@@ -286,7 +357,7 @@ studio/
     └── smoke_muse_video.py       # appel réel, lancé à la main uniquement
 ```
 
-Règle de dépendance : `services/*` et `apps/web` dépendent de `packages/*`, jamais l’inverse. Dans `studio_core`, `ir` ne dépend de rien ; `providers` ne connaît pas `ledger` ; seuls `compiler` et `agents` lisent le ledger.
+Règle de dépendance : `services/*` et `apps/web` dépendent de `packages/*`, jamais l’inverse. Dans `studio_core`, `ir` ne dépend de rien ; `providers` ne connaît pas `ledger` ; seuls `compiler`, `lab` et `agents` lisent le ledger, et seul `lab` écrit des brouillons (jamais d’événements).
 
 ## 7. Modèle de données
 
@@ -589,6 +660,143 @@ create table chat_messages (
 );
 ```
 
+### Révision 2 : Creative Lab et générations unifiées (ADR 0004)
+
+Migration `0004_creative_lab` (ticket L1-01) ; `cost_ledger` est modifié par M3-10. Les tables `takes`, `explorations` et `generations` sont vides au moment de la migration : aucune donnée à déplacer.
+
+```sql
+-- ===== Brouillons : même table, même identifiant du croquis au canon =====
+alter table entities
+  add column lifecycle text not null default 'canonical'
+    check (lifecycle in ('draft','candidate','approved','canonical','archived')),
+  add column created_by text not null default 'system',     -- e-mail ou 'agent:<nom>'
+  add column thumbnail_asset_id uuid references assets(id),  -- image principale (bibliothèque, mentions)
+  add column tags text[] not null default '{}';
+alter table entities drop constraint entities_universe_id_slug_key;
+create unique index entities_slug_live_idx on entities (universe_id, slug) where lifecycle <> 'archived';
+create index entities_lifecycle_idx on entities (universe_id, lifecycle, kind);
+
+create table entity_profiles (                 -- révisions du profil d'un brouillon (append-only)
+  id uuid primary key default gen_random_uuid(),
+  entity_id uuid not null references entities(id),
+  revision int not null,
+  profile jsonb not null,                      -- EntityProfile (section 9)
+  source text not null,                        -- 'human:<email>' | 'agent:<nom>'
+  created_at timestamptz not null default now(),
+  unique (entity_id, revision)
+);
+
+-- ===== Creative Lab =====
+create table explorations (
+  id uuid primary key default gen_random_uuid(),
+  universe_id uuid not null references universes(id),
+  kind text not null check (kind in ('character','location','prop','outfit','voice','scene','style','free')),
+  title text not null,
+  entity_id uuid references entities(id),      -- entité travaillée (brouillon ou canonique), si une seule
+  brief jsonb not null default '{}',           -- PromptDoc + assets importés
+  pinned_refs jsonb not null default '[]',     -- références temporaires épinglées (ReferenceItem[])
+  mode text not null default 'copilot' check (mode in ('director','copilot','autopilot')),
+  envelope jsonb,                              -- Autopilot : {budget_usd, max_steps, stop_on[]}
+  status text not null default 'active' check (status in ('active','archived')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- ===== Une génération = un appel fournisseur, Lab ou production =====
+create table generations (
+  id uuid primary key default gen_random_uuid(),
+  universe_id uuid not null references universes(id),
+  exploration_id uuid references explorations(id),
+  episode_id uuid references episodes(id),
+  media text not null check (media in ('image','video','audio')),
+  operator text not null check (operator in ('generate','edit','continue','variation','tts','voice_design','upscale')),
+  backend_id text not null,
+  model text not null,
+  spec jsonb not null,                         -- GenerationSpec (section 9), sans URL
+  prompt_doc jsonb,                            -- ce que l'utilisateur a écrit, mentions comprises
+  request jsonb,                               -- requête exacte envoyée (URLs présignées comprises)
+  request_hash char(64),                       -- écrits AVANT submit
+  provider_job_id text,
+  status text not null default 'queued'
+    check (status in ('queued','submitted','running','completed','failed','cancelled','budget_blocked')),
+  attempts int not null default 0,
+  estimated_usd numeric(10,4) not null default 0,
+  cost_usd numeric(10,4) not null default 0,
+  error jsonb,
+  parent_generation_id uuid references generations(id),   -- variation, édition, continuation
+  source_output_id uuid,                                  -- sortie éditée (FK ajoutée plus bas)
+  region jsonb,                                           -- Region (section 9)
+  instruction text not null default '',
+  mode text not null default 'copilot',
+  created_by text not null,                               -- e-mail ou 'agent:<nom>'
+  created_at timestamptz not null default now(),
+  submitted_at timestamptz, finished_at timestamptz
+);
+create index generations_feed_idx on generations (universe_id, created_at desc);
+create index generations_exploration_idx on generations (exploration_id, created_at desc);
+create index generations_status_idx on generations (status);
+
+create table generation_outputs (
+  id uuid primary key default gen_random_uuid(),
+  generation_id uuid not null references generations(id) on delete cascade,
+  index smallint not null,
+  asset_id uuid not null references assets(id),
+  state text not null default 'new' check (state in ('new','kept','rejected')),
+  rating smallint check (rating between 1 and 5),
+  tags text[] not null default '{}',
+  suggested_tags text[] not null default '{}',
+  attrs jsonb not null default '{}',           -- ReferenceAttrs connues ou détectées
+  scores jsonb not null default '{}',          -- {identity: {entity_id: cos}, aesthetic?: …}
+  note text,
+  created_at timestamptz not null default now(),
+  unique (generation_id, index)
+);
+alter table generations add foreign key (source_output_id) references generation_outputs(id);
+
+-- ===== Une prise = la vue de production d'une génération =====
+alter table takes
+  add column generation_id uuid unique references generations(id),
+  drop column backend_id, drop column model, drop column provider_job_id,
+  drop column request, drop column request_hash, drop column attempts,
+  drop column cost_usd, drop column output_asset_id, drop column error,
+  drop column submitted_at, drop column finished_at;
+alter table takes alter column generation_id set not null;
+alter table takes drop constraint takes_operator_check;
+alter table takes add constraint takes_operator_check
+  check (operator in ('generate','edit','trim_continue','redub','regenerate_shot','regenerate_unit','adopt'));
+
+-- ===== Références : métadonnées structurées, tags proposés, provenance =====
+alter table capsule_items
+  add column attrs jsonb not null default '{}',              -- ReferenceAttrs (section 9)
+  add column suggested_tags text[] not null default '{}',
+  add column source_output_id uuid references generation_outputs(id),
+  add column scores jsonb not null default '{}';             -- cohérence face aux ancres, etc.
+
+-- ===== Revue, chat, modes, surcharges =====
+alter table reviews drop constraint reviews_item_type_check;
+alter table reviews add constraint reviews_item_type_check
+  check (item_type in ('take','shot','change_set','capsule_item','episode','generation_output'));
+alter table chat_messages
+  add column exploration_id uuid references explorations(id),
+  add column workspace text not null default 'production' check (workspace in ('lab','world','production'));
+alter table episodes add column mode text not null default 'copilot'
+  check (mode in ('director','copilot','autopilot'));
+alter table generation_units add column reference_overrides jsonb not null default '[]';  -- ReferenceOverride[]
+
+-- ===== Coûts (M3-10) =====
+alter table cost_ledger
+  add column generation_id uuid references generations(id),
+  add column scope text not null default 'episode' check (scope in ('episode','lab','system'));
+```
+
+Règles attachées :
+
+- **Lifecycle.** `entities.lifecycle` n’est écrit à `approved` ou `canonical` que par `ChangeSetService.apply()` et `BranchService.publish()`. `draft`, `candidate` et `archived` sont écrits par `lab` (création, proposition, rejet, archivage).
+- **Lectures du canon.** Projections, lint, outils d’agent et planificateur de production ignorent les entités `draft` et `candidate`.
+- **Champs écrits avant submit.** `generations.request` et `generations.request_hash` sont écrits avant `submit`. C’est la règle 7 de `CLAUDE.md`, qui s’appliquait avant à `takes.request`.
+- **Sorties et stockage.** Une sortie n’existe qu’après copie dans notre stockage (règle 6) : `generation_outputs.asset_id` n’est jamais nul.
+- **Rejet.** Une sortie `rejected` est masquée par défaut, jamais supprimée.
+
 ## 8. World Ledger : événements, projections, branches, change sets
 
 Le canon est un journal d’événements append-only dans la table `events`. Tout le reste (état d’une entité, relations, connaissances, emplacement des accessoires) est une projection recalculée à partir de ce journal.
@@ -626,6 +834,7 @@ Les faits fondateurs de l’univers (avant l’épisode 1) utilisent `episode = 
 | `AnomalyRecorded` | `rule_id, description` | Exception assumée à une règle (ex. « sécheuse 7 ») |
 | `EpisodePublished` | `episode_id` | Marque la fusion d’une branche dans `main` |
 | `Retcon` | `supersedes, reason` | Remplace explicitement un événement antérieur |
+| `CapsuleVersionPublished` | `entity_id, version, manifest_sha256` | Nouvelle version canonique de la capsule à partir de ce `story_pos` ; `EntityState.capsule_version` (révision 2) |
 
 Chaque payload est un modèle Pydantic dans `ledger/events.py`, discriminé par `type`. Ajouter un type = ajouter un modèle, un réducteur de projection et un test.
 
@@ -648,6 +857,29 @@ Chaque payload est un modèle Pydantic dans `ledger/events.py`, discriminé par 
 3. **`awaiting_approval`** si un op touche le noyau d’identité, la branche `main`, ou si une règle de lint de sévérité `blocker` a été marquée « assumée ». Sinon passage direct à `approved`.
 4. **`applied`** : insertion des événements en transaction ; si `head_seq` de la branche a bougé et touche les mêmes sujets, `conflicted`.
 5. **`rejected`** : décision humaine, avec raison.
+
+### Cycle de vie d’une entité et de ses références (révision 2)
+
+Le Lab crée des brouillons ; seul le ledger fait entrer au canon.
+
+| Transition | Déclencheur | Écrit par |
+| --- | --- | --- |
+| ∅ → `draft` | « Nouveau personnage » (ou lieu, accessoire, tenue) | `lab.EntityDraftService` : ligne `entities`, slug provisoire `draft-<6 car.>`, profil révision 1 |
+| `draft` → `candidate` | « Proposer au canon » : change set avec `EntityCreated` (même `subject_id`), attributs de surface, `CapsuleVersionPublished` | `lab` à la proposition |
+| `candidate` → `draft` | Change set `rejected` ou `invalid` abandonné | `lab` |
+| `candidate` → `approved` | Change set appliqué sur une branche d’épisode (personnage qui apparaît dans l’épisode en cours) | `ChangeSetService.apply()` |
+| `candidate`/`approved` → `canonical` | Change set appliqué sur `main`, ou fusion de la branche à la publication | `ChangeSetService.apply()`, `BranchService.publish()` |
+| tout état → `archived` | Brouillon abandonné ; une entité canonique n’est jamais archivée | `lab` |
+
+Les références suivent le même chemin, avec les états de capsule existants :
+
+1. une sortie de génération (brouillon) est promue en `capsule_items.status = candidate` ;
+2. un humain l’approuve, une par une (`approved`) ;
+3. elle devient canonique quand une version de capsule qui la contient est publiée (`CapsuleVersionPublished`).
+
+Une version de capsule est un manifeste JSON (`CapsuleManifest`, section 9) stocké comme asset adressé par son contenu. Changer les références officielles d’un personnage canonique revient à publier une nouvelle version, par change set. La version précédente reste en vigueur pour tous les `story_pos` antérieurs, si bien que les épisodes publiés gardent leurs références.
+
+Après l’entrée au canon, modifier le noyau d’identité passe par un change set (`CoreAttributeSet`, approbation humaine), comme avant. Le Lab peut toujours expérimenter sur l’entité : il produit des brouillons et des candidates, jamais des changements directs.
 
 ### Règles de lint du canon
 
@@ -850,6 +1082,96 @@ class RepairPlan(IRModel):
 
 Règles : `extra="forbid"` partout (une sortie LLM avec un champ inconnu est rejetée), objets immuables, identifiants lisibles et stables (`ep14.sh04`) en plus des UUID de base de données. Tout changement de schéma incrémente `ir_version` et ajoute un convertisseur.
 
+### Révision 2 : objets du Creative Lab et spécification de génération (ADR 0004)
+
+```python
+# studio_core/ir/prompt.py
+class TextSegment(IRModel):
+    kind: Literal["text"] = "text"
+    text: str
+
+class MentionSegment(IRModel):
+    kind: Literal["mention"] = "mention"
+    entity: EntityRef            # identifiant stable ; le libellé affiché suit le nom courant
+    label: str                   # nom au moment de la saisie (lisible dans les logs)
+
+class RefSegment(IRModel):
+    kind: Literal["ref"] = "ref"
+    asset_id: UUID               # « cette image » glissée dans le texte
+
+class PromptDoc(IRModel):
+    segments: list[Annotated[TextSegment | MentionSegment | RefSegment, Field(discriminator="kind")]]
+    language: str = "en"
+
+# studio_core/ir/lab.py
+class EntityProfile(IRModel):
+    """Description structurée d'un brouillon ; devient des événements à l'entrée au canon."""
+    kind: Literal["character", "location", "prop", "outfit", "voice", "creature", "faction"]
+    name: str
+    logline: str = ""
+    core: dict[str, str] = {}            # noyau d'identité proposé : silhouette, visage, palette, proportions
+    surface: dict[str, str] = {}         # tenue par défaut, coiffure, accessoires
+    palette: list[str] = []              # couleurs hexadécimales
+    personality: str = ""
+    voice_brief: str = ""
+    donts: list[str] = []                # interdits visuels (« jamais de lunettes »)
+    tags: list[str] = []
+    generation_prompt: PromptDoc         # prompt de base, en anglais, prêt pour le dialecte
+
+class ReferenceAttrs(IRModel):
+    """Métadonnées structurées d'une référence ; utilisées par le planificateur."""
+    expression: str | None = None        # neutral, joy, anger, sadness, surprise, fear, ou libre
+    pose: str | None = None              # idle, walk, run, sit, point, ou libre
+    framing: Framing | None = None
+    lighting: Literal["day", "night", "dusk", "interior", "neutral"] | None = None
+    preset: str | None = None            # entrée de config/lab_presets.yaml qui l'a produite
+
+class Region(IRModel):
+    """Zone visée par une modification : boîte normalisée ou masque, et intervalle pour une vidéo."""
+    box: tuple[float, float, float, float] | None = None   # x, y, w, h dans [0, 1]
+    mask_asset_id: UUID | None = None                      # PNG noir et blanc à la taille de la source
+    t_start_ms: int | None = None
+    t_end_ms: int | None = None
+
+class ReferenceOverride(IRModel):
+    """Modification manuelle du package proposé par le planificateur."""
+    op: Literal["add", "remove", "replace", "pin"]
+    target_asset_id: UUID | None = None  # pour remove, replace
+    item: ReferenceItem | None = None    # pour add, replace, pin
+    note: str = ""
+
+class SpecReference(IRModel):
+    item: ReferenceItem                  # asset, sha256, rôle, entité, libellé, raison
+    source: Literal["auto", "manual", "pinned"]
+    scope: Literal["canonical", "approved", "candidate", "temporary"]
+
+class GenerationSpec(IRModel):
+    """Entrée unique des adaptateurs. Aucune URL : elles sont résolues juste avant build()."""
+    media: Literal["image", "video", "audio"]
+    operator: Literal["generate", "edit", "continue", "variation", "tts", "voice_design", "upscale"]
+    backend_id: str
+    prompt: str                          # texte final, balises @ImageN déjà posées
+    references: list[SpecReference] = []
+    params: dict[str, Any] = {}          # validés contre capabilities.yaml (params)
+    n_outputs: int = Field(default=1, ge=1, le=10)
+    source_asset_id: UUID | None = None  # édition, continuation, variation, upscale
+    region: Region | None = None
+    instruction: str = ""                # consigne d'édition, si distincte du prompt
+    dialect: str | None = None           # template utilisé, pour la traçabilité
+    planner_version: str | None = None
+
+class CapsuleManifest(IRModel):
+    entity: EntityRef
+    version: int = Field(ge=1)
+    items: list[ReferenceItem]           # seulement des items approuvés
+    anchors: list[UUID]                  # asset_id des ancres
+    voice_asset_id: UUID | None = None
+    voice_settings: dict[str, Any] = {}  # fournisseur, voice_id, réglages
+    embedding_model: str | None = None
+```
+
+Ces modèles sont exportés en TypeScript comme les autres. La console manipule `PromptDoc`, `ReferenceOverride` et `Region` directement. `GenerationSpec` est affichée dans l’inspecteur : c’est « ce qui part chez le fournisseur », avant résolution des URLs.
+
 ## 10. Couche fournisseurs
 
 Chaque générateur est un adaptateur qui implémente la même interface. Le reste du code ne connaît ni URL, ni format de requête, ni nom de champ propre à un fournisseur.
@@ -896,6 +1218,36 @@ class ImageBackend(Protocol):
 ```
 
 `ResolvedReferences` transforme chaque `ReferenceItem` en URL présignée (R2, validité 2 h) ou en data URL base64 pour les petits fichiers. Les méthodes `build_*` sont pures et testées par snapshot ; seules `submit`, `poll` et `download` font du réseau.
+
+**Révision 2 : les adaptateurs construisent depuis une `GenerationSpec` (ADR 0004, ticket M3-09).**
+
+- Le compilateur (production) et le compositeur du Lab produisent la même spec. Les adaptateurs n’ont plus de méthode propre à une unité d’épisode.
+- Le texte du prompt est rendu en amont, par le dialecte Jinja (production) ou par l’éditeur du Lab. On voit donc exactement le même prompt dans l’inspecteur, quel que soit l’espace.
+
+```python
+class VideoBackend(Protocol):
+    backend_id: str
+    def capabilities(self) -> ModelCapabilities: ...
+    def build(self, spec: GenerationSpec, refs: ResolvedReferences) -> ProviderRequest: ...  # generate | edit | continue
+    async def submit(self, req: ProviderRequest) -> JobHandle: ...
+    async def poll(self, handle: JobHandle) -> JobStatus: ...
+    async def download(self, handle: JobHandle, dest: Path) -> Path: ...
+
+class ImageBackend(Protocol):
+    backend_id: str
+    def capabilities(self) -> ModelCapabilities: ...
+    def build(self, spec: GenerationSpec, refs: ResolvedReferences) -> ProviderRequest: ...  # generate | edit | variation
+    async def run(self, req: ProviderRequest, dest_dir: Path) -> list[Path]: ...             # appel synchrone, N sorties
+
+class AudioBackend(Protocol):                                                             # tts | voice_design
+    backend_id: str
+    def capabilities(self) -> ModelCapabilities: ...
+    def build(self, spec: GenerationSpec, refs: ResolvedReferences) -> ProviderRequest: ...
+    async def run(self, req: ProviderRequest, dest_dir: Path) -> list[Path]: ...
+```
+
+- `build` vérifie la spec contre les capacités : opérateur supporté, nombre de références, durée, ratio, taille, nombre de sorties. Il vérifie aussi que chaque balise `@ImageN` a son média.
+- Une zone (`Region`) part en masque si `supports.mask_edit` est vrai. Sinon, elle part en consigne textuelle localisée accompagnée du recadrage en référence ; ce repli est noté dans `spec.instruction`.
 
 ### Adaptateur Muse Video 2 (Meta Model API)
 
@@ -976,12 +1328,35 @@ models:
 
 Les scores d’évaluation par classe de plan (gros plan, deux personnages, plan large…) sont en base (`model_evals`) et non dans le YAML.
 
+**Paramètres exposés à l’interface (révision 2, ticket M3-11).** Chaque modèle déclare les paramètres que l’utilisateur peut régler dans le sélecteur de modèle du Lab. `GET /capabilities` les renvoie avec les limites et la formule de coût. Seuls les back ends dont les secrets sont configurés sont listés (plus les fakes hors production).
+
+```yaml
+  meta.muse-image-2:
+    # …
+    supports: {edit: true, mask_edit: false, variations: true, seed: false}
+    params:
+      size:       {type: enum, values: ["1024x1024", "832x1216", "720x1280", "1280x720"], default: "832x1216", label: "Taille"}
+      n_outputs:  {type: int, min: 1, max: 10, default: 4, label: "Nombre d’images"}
+  meta.muse-video-2:
+    # …
+    params:
+      duration:   {type: int, min: 4, max: 30, default: 6, label: "Durée (s)"}
+      ratio:      {type: enum, values: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"], default: "9:16", label: "Format"}
+```
+
+Une clé inconnue dans `params` est une erreur au démarrage. Une valeur hors bornes est refusée par l’API (422) avant toute estimation.
+
 ### BudgetGuard
 
 - Avant chaque `submit` : `reserve(episode_id, estimated_cost)` dans une transaction avec `SELECT … FOR UPDATE` sur l’épisode. Refus si `spent + reserved + estimated > budget`. Exception `BudgetExceeded`, non retentable.
 - Après le job : `settle(reservation_id, actual_cost)` écrit dans `cost_ledger`.
 - Plafond quotidien global (`config/budgets.yaml`) en plus du plafond par épisode.
 - Le guard est le seul chemin vers `submit` : les adaptateurs ne sont jamais appelés directement par le workflow.
+- **Révision 2 (M3-10) : portée `lab`.**
+  - Une génération sans épisode réserve sur le plafond quotidien du Lab (`lab_daily_cap_usd`) et sur le plafond global.
+  - En Autopilot, elle réserve aussi sur l’enveloppe de l’exploration.
+  - `estimate(spec)` renvoie le coût prévu (même formule que la réservation), le budget restant de chaque portée et `requires_confirmation` (au-delà de `ui.confirm_above_usd`).
+  - L’API refuse un lancement dont le `confirm_usd` est inférieur à l’estimation quand une confirmation est requise.
 
 ## 11. Compilateur et planificateur de références
 
@@ -1053,6 +1428,18 @@ def score(c, unit) -> float:
 ```
 
 En phase 3, `score` est remplacé par une politique apprise (Thompson sampling sur des packages candidats ; récompense = score QC × acceptation humaine). Les contraintes dures restent.
+
+**Révision 2 : capsules versionnées, surcharges manuelles et usage dans le Lab.**
+
+- **Capsule en vigueur.** `index.anchors`, `nearest_views` et `detail` lisent la version de capsule en vigueur au `story_pos` de l’unité (`EntityState.capsule_version`). Une branche d’épisode voit les versions publiées avant sa création, plus celles proposées sur la branche.
+- **Surcharges.** Après le calcul, les `generation_units.reference_overrides` de l’utilisateur sont appliquées dans l’ordre (`remove`, `replace`, `add`, `pin`). Elles sont saisies dans le plateau de références du storyboard.
+  - Une référence ajoutée garde `source = manual`.
+  - Les surcharges entrent dans `cache_key` : modifier une référence invalide l’unité et ses descendants, et rien d’autre.
+  - Une surcharge peut violer une contrainte douce (marge de 2 places, score), jamais une limite dure du modèle. Le plateau l’indique avant le lancement.
+- **Dans le Lab.** `plan_lab_references(prompt_doc, camera_preset, outfit, caps)` applique les mêmes contraintes dures à chaque entité mentionnée.
+  - Il n’y a pas d’instant d’histoire : la tenue vient du sélecteur et la caméra d’un préréglage (face, trois-quarts, profil, dos ; cadrage).
+  - Il accepte les références `approved` des brouillons, en plus des références canoniques. Les brouillons n’existent que dans le Lab.
+  - L’interface montre chaque référence proposée avec sa raison (« ancre de face », « vue la plus proche du trois-quarts gauche ») avant tout lancement. L’utilisateur retire, remplace ou ajoute, et tout est stocké dans `GenerationSpec.references` avec `source` et `scope`.
 
 ### Clé de cache et graphe de construction
 
@@ -1140,6 +1527,27 @@ class EpisodeBuildWorkflow:
 - Le parallélisme des enfants est limité par un sémaphore dans l’activité `submit_take` (valeur `concurrency` du registre), pas dans le workflow.
 - Chaque mise à jour d’état écrite en base par une activité publie un événement SSE (`workflow.progress`) via Postgres `NOTIFY` écouté par l’API.
 
+### Révision 2 : workflows du Lab, modes et interruptions
+
+| Workflow | Rôle | Signaux |
+| --- | --- | --- |
+| `LabGenerationWorkflow(generation_id)` | Une génération du Lab : `reserve` (portée `lab`), résolution des URLs, `build`, écriture de `request` + `request_hash`, `submit`/`run`, sondage, copie de chaque sortie dans le stockage, vignettes, embeddings des sorties (si l’exploration vise une entité avec ancres), `settle` | `cancel` |
+| `CharacterSheetWorkflow(exploration_id, sets)` | Planche : une génération enfant par ensemble (vues, expressions, poses, tenues, mouvements), références = concept choisi. Les métadonnées viennent du préréglage (angle, expression), puis tags proposés par l’agent archiviste | `pause`, `resume`, `cancel`, `amend` |
+| `LabAutopilotWorkflow(exploration_id, envelope)` | Enchaîne les étapes du parcours (section 17.7) dans l’enveloppe ; s’arrête sur incertitude | `pause`, `resume`, `cancel`, `amend`, `set_mode` |
+| `EpisodeBuildWorkflow` (existant) | Ajoute les signaux génériques et lit `episodes.mode` | `pause`, `resume`, `cancel`, `amend(target, instruction)`, `replace_reference(unit_id, override)`, `regenerate(shot_id)`, `set_mode` |
+
+- **Signaux génériques.** L’API les relaie par `POST /workflows/{workflow_id}/signal`. Le code de workflow reste déterministe : un signal ne fait que modifier l’état du workflow (file de consignes, drapeau de pause). Les effets (nouvelle génération, recompilation) sont des activités.
+- **`pause`.** Laisse finir les jobs déjà soumis (déjà payés) et n’en soumet plus aucun. `amend` s’applique à la prochaine génération de la cible, jamais à un job en cours.
+- **Arrêts de l’Autopilot.** L’Autopilot s’arrête dans six cas :
+  - cohérence d’identité sous `qc_thresholds.lab_identity_min` ;
+  - `content_policy` ;
+  - enveloppe consommée à 80 % ;
+  - avertissement de lint ;
+  - étape qui exige un humain (validation de références, entrée au canon, ancre) ;
+  - confiance d’une prise sous le seuil.
+- **Notification d’un arrêt.** Il crée un item dans la boîte de validation et une carte dans le panneau Claude, avec la raison et les choix possibles.
+- **Coûts du Lab.** Les générations du Lab ne passent jamais par le code d’épisode. Leurs coûts portent `scope = 'lab'` et `generation_id`.
+
 ## 13. Cycle de vie d’une prise
 
 Une prise (`takes.status`) suit une machine à états stricte, implémentée dans `studio_core/production/take_state.py` : toute transition non listée lève une exception. Une réparation ne modifie jamais une prise ; elle crée une prise enfant qui repart de `queued`.
@@ -1199,6 +1607,12 @@ class GenerateUnitWorkflow:
 
 Une prise `provider_failed` retentable est resoumise par l’activité `poll_until_done` elle-même (même prise, `attempts + 1`) ; une erreur non retentable fait passer la prise en `abandoned` et l’activité lève une erreur non retentable qui remonte au parent.
 
+**Révision 2 : une prise est la vue de production d’une génération.**
+
+- Les champs de job (requête, hash, `provider_job_id`, tentatives, coût, sortie, erreur) vivent dans `generations` et `generation_outputs`. La prise y pointe par `generation_id`.
+- Dans le tableau des états ci-dessus, « écrit avant la transition » s’applique donc à la génération liée. La machine à états de la prise (QC, réparation, revue) est inchangée.
+- **Opérateur `adopt`.** Il crée une prise à partir d’une génération du Lab déjà produite, si son format et sa durée correspondent à l’unité. La prise entre en `stored` puis suit la perception normale. Le lignage garde l’exploration d’origine.
+
 ## 14. Agents IA
 
 Un agent showrunner (Claude Opus) planifie et propose ; des agents spécialistes plus petits vérifient ; aucun agent n’écrit l’état directement. Tous passent par des outils typés et leurs sorties sont validées par Pydantic.
@@ -1213,6 +1627,9 @@ Un agent showrunner (Claude Opus) planifie et propose ; des agents spécialistes
 | Dialogue | `claude-sonnet-5-5` | Répliques + fiches de voix des personnages | Répliques révisées + justification |
 | Juge QC | `claude-haiku-5-5` (vision) | Frames échantillonnées + prédicats | `{predicate_id, verdict, frame_index, confidence}` |
 | Rédacteur d’édition | `claude-sonnet-5-5` | Défauts d’une prise | Instruction d’édition courte et précise |
+| Directeur artistique (Lab, révision 2) | `claude-opus-5-5` | Brief, images importées, sélection, profil courant, style de l’univers | `EntityProfile`, prompts reformulés, cartes de génération proposées, comparaison argumentée |
+| Archiviste (révision 2) | `claude-haiku-5-5` (vision) | Sorties d’une génération + métadonnées attendues du préréglage | Tags proposés, `ReferenceAttrs` détectées, écarts signalés (`{output_id, expected, seen, confidence}`) |
+| Directeur de voix (révision 2) | `claude-sonnet-5-5` | Profil du personnage | Description de voix pour la conception, répliques de test dans le ton |
 
 Les noms de modèles sont dans la configuration (`AGENT_MODELS`), jamais en dur.
 
@@ -1231,6 +1648,28 @@ Les noms de modèles sont dans la configuration (`AGENT_MODELS`), jamais en dur.
 | `propose_change_set` | `summary, ops: list[Event]` | Identifiant et statut du change set |
 
 Les outils de lecture sont des fonctions de `ledger` exposées tel quel ; les deux outils d’écriture ne font que *proposer*.
+
+### Outils du directeur artistique (Lab, révision 2)
+
+| Outil | Paramètres | Retour |
+| --- | --- | --- |
+| `search_library` | `query, kind?, lifecycle?` | Entités et sorties (vignettes, identifiants) |
+| `get_profile` / `propose_profile` | `entity_id` / `profile: EntityProfile` | Profil courant / nouvelle révision proposée (carte « Appliquer ») |
+| `improve_prompt` | `prompt_doc, goal` | `PromptDoc` reformulé + différences expliquées |
+| `plan_references` | `prompt_doc, camera_preset?, outfit?` | Références proposées avec raisons |
+| `propose_generation` | `spec_draft, rationale` | Carte avec prompt, références, modèle, coût estimé et bouton « Lancer » |
+| `launch_generation` | `spec_draft, confirm_usd` | **Autopilot uniquement**, dans l’enveloppe ; identifiant de génération |
+| `compare_outputs` | `output_ids[], criteria` | Analyse visuelle argumentée (l’agent reçoit les images) |
+| `propose_tags` | `output_ids[]` | Tags et métadonnées proposés (délégués à l’archiviste) |
+| `propose_canon_entry` | `entity_id, story_pos?, branch?` | Change set proposé (carte de diff), jamais appliqué |
+
+Le directeur artistique ne voit que le canon et les brouillons de l’univers. Il ne peut ni approuver une référence, ni marquer une ancre, ni appliquer un change set.
+
+**Le mode fait partie du prompt système.**
+
+- Director : répondre et proposer seulement si on le demande.
+- Copilot : proposer des cartes, ne rien lancer.
+- Autopilot : agir dans l’enveloppe et s’arrêter sur les incertitudes listées en section 12.
 
 ### Boucle d’exécution d’un agent
 
@@ -1281,6 +1720,18 @@ Canon context
 ### Chat dans la console
 
 Le chat est un flux SSE (`POST /chat`) ; chaque réponse peut contenir des cartes : aperçu de `StoryIR`, diff de change set (+ / − par événement), boutons Approuver / Modifier / Rejeter. Un message envoyé avec une sélection (plan, prise, entité) reçoit cette sélection dans son contexte.
+
+**Révision 2 : un seul panneau Claude, permanent dans les deux espaces (ticket L1-12).**
+
+- L’agent dépend de l’espace : directeur artistique dans le Lab et la bibliothèque, showrunner dans la production, assistant de canon dans l’Univers.
+- La sélection envoyée avec chaque message peut contenir :
+  - des entités ;
+  - des sorties (jusqu’à 8 images, envoyées à Claude en vision) ;
+  - une zone (`Region`) ;
+  - un plan ou une prise.
+- Une demande sur une zone (« rends les oreilles plus pointues ici ») devient une carte de génération `edit` avec la zone pré-remplie.
+- Les mentions `@` fonctionnent dans le chat comme dans les prompts.
+- L’historique est conservé par exploration ou par épisode (`chat_messages.exploration_id`, `episode_id`).
 
 ## 15. Perception, QC et réparation
 
@@ -1391,6 +1842,41 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | GET | `/costs?episode_id=&from=&to=` | Dépenses par fournisseur et par épisode |
 | GET | `/health` | Base, stockage, Temporal, fournisseurs configurés |
 
+### Routes ajoutées par la révision 2
+
+| Méthode | Chemin | Rôle | Ticket |
+| --- | --- | --- | --- |
+| GET | `/capabilities?kind=` | Modèles disponibles, paramètres réglables, limites, formule de coût | M3-11 |
+| GET | `/budget?universe_id=&episode_id=` | Dépensé et réservé aujourd’hui (Lab, global), budget de l’épisode | M3-10 |
+| POST | `/universes/demo` | Importer l’univers de démonstration depuis l’interface | L2-10 |
+| POST | `/universes/{id}/drafts` | Créer un brouillon d’entité `{kind, name?}` → slug provisoire, profil révision 1 | L1-02 |
+| GET | `/universes/{id}/entities?lifecycle=&kind=&q=&tag=` | Filtres ajoutés ; chaque entité porte `lifecycle`, vignette, tags | L1-02 |
+| PATCH | `/entities/{id}` | Brouillon seulement : nom, slug, tags, vignette | L1-02 |
+| GET, POST | `/entities/{id}/profile` | Révisions du profil ; ajouter une révision | L1-02 |
+| POST | `/entities/{id}/canonize` | Construire et proposer le change set d’entrée au canon `{story_pos?, branch}` → change set (approbation par la route existante) | L1-10 |
+| POST | `/entities/{id}/capsule/build` | Manifeste proposé : couverture, cohérence, éléments manquants | L1-08 |
+| GET | `/entities/{id}/capsule/versions` | Versions de capsule (manifestes, `story_pos`) | L2-05 |
+| PATCH | `/capsule-items/{id}` | Tags, `attrs`, angle, tenue | L1-08 |
+| GET | `/mentions?universe_id=&q=&kinds=` | Suggestions `@` : id, nom, type, vignette, lifecycle (20 max, préfixe et similarité) | U1-06 |
+| GET, POST | `/universes/{id}/explorations` | Lister, créer une exploration (crée le brouillon d’entité pour `character`, `location`, `prop`, `outfit`) | L1-03 |
+| GET, PATCH | `/explorations/{id}` | Titre, mode, enveloppe, références épinglées, archivage | L1-03 |
+| POST | `/references/plan` | Références proposées pour un `PromptDoc` (+ préréglage caméra, tenue, back end) avec raisons | L1-04 |
+| POST | `/generations/estimate` | `{spec_draft}` → coût, détail, budgets restants, `requires_confirmation` | L1-03 |
+| POST | `/generations` | Lancer `{exploration_id | unit_id, spec_draft, prompt_doc, confirm_usd}` → 202 ; `Idempotency-Key` obligatoire | L1-03 |
+| GET | `/generations?universe_id=&exploration_id=&entity_id=&media=&state=&backend_id=&cursor=` | Fil de la galerie (générations avec sorties) | L1-03 |
+| GET | `/generations/{id}` | Détail : spec, requête exacte, hash, références, coût, lignage | L1-03 |
+| POST | `/generations/{id}/cancel` | Annuler ; libère la réservation si non soumis | L1-03 |
+| PATCH | `/generation-outputs/{id}` | `state` (kept, rejected), `rating`, `tags`, `note` | L1-03 |
+| POST | `/generation-outputs/{id}/promote` | Devenir référence candidate `{entity_id, role, attrs, outfit_slug?}` | L1-08 |
+| POST | `/explorations/{id}/character-sheet` | Lancer une planche `{sets[], backend_id, confirm_usd}` | L1-07 |
+| POST | `/assist/structure-profile`, `/assist/improve-prompt`, `/assist/suggest-tags`, `/assist/voice-brief` | Actions Claude ponctuelles, réponse typée (FakeLLM en test) | L1-05 |
+| POST | `/workflows/{id}/signal` | `pause`, `resume`, `cancel`, `amend`, `replace_reference`, `regenerate`, `set_mode` | L2-09 |
+| PUT | `/generation-units/{id}/reference-overrides` | Surcharges manuelles du package de références | M4-04 |
+| POST | `/takes/adopt` | Adopter une génération du Lab comme prise `{unit_id, generation_id}` | M7-03 |
+| GET | `/stream?universe_id=` | SSE étendu au Lab : `generation.updated`, `output.added`, `entity.updated`, `job.progress`, `autopilot.stopped` | U1-05 |
+
+La route `/chat` (existante) reçoit `{workspace, exploration_id?, episode_id?, selection, mode}`. La route `POST /universes/{id}/entities` (création canonique directe) reste disponible pour l’import et les scripts. L’interface passe par le brouillon puis par l’entrée au canon.
+
 ### Conventions
 
 - Erreurs au format RFC 9457 (`application/problem+json`) avec un `code` stable (`budget_exceeded`, `change_set_conflict`, `invalid_ir`).
@@ -1398,27 +1884,458 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 - Toute mutation accepte un en-tête `Idempotency-Key`.
 - Les événements SSE ont un type (`take.updated`, `review.added`, `workflow.progress`, `chat.delta`) et un payload typé exporté dans `ts-types`.
 
-## 17. Interface utilisateur
+## 17. Expérience utilisateur et interface
 
-La console est une application Next.js avec un panneau de chat permanent à droite, contextualisé par la sélection. Le centre n’est ni un chat ni une timeline : c’est l’épisode comme plan vivant, avec le monde à côté.
+L’interface n’est pas une couche de présentation : c’est l’endroit où le créateur pense, essaie et décide. Elle fixe des exigences au backend, qui en découlent toutes : brouillons, générations universelles, mentions par identifiant, coût estimé, interruptions, provenance.
 
-### Pages
+- Chaque écran de cette section a un ticket en section 20.
+- Les maquettes visuelles sont dans [`docs/ux/wireframes.html`](ux/wireframes.html).
+- Les maquettes filaires ci-dessous sont la référence pour l’agent de code.
 
-| Route | Contenu | Composants clés |
-| --- | --- | --- |
-| `/` | Univers et séries, dépenses du mois, file de revue en attente | `UniverseCard`, `CostBadge` |
-| `/u/[universe]/story` | Carte de l’histoire : épisodes × fils × personnages en couloirs ; fils ouverts en couleur | `StoryMap`, `ThreadLane` |
-| `/u/[universe]/canon` | Liste des entités par type ; recherche | `EntityTable` |
-| `/u/[universe]/canon/[entity]` | Golden record, provenance, capsule (grille d’images, ancres marquées), historique, curseur de temps d’histoire | `GoldenRecord`, `CapsuleGrid`, `WorldTimeScrubber` |
-| `/u/[universe]/rules` | Éditeur YAML des règles avec validation | `RulesEditor` |
-| `/u/[universe]/stages/[stage]` | Stage 3D : marques, caméras, plaques | `StageEditor` |
-| `/e/[episode]` | Bande de plans : une carte par plan (vignette, IR, contrat, statut, coût) ; lecteur de l’assemblage ; portes | `ShotStrip`, `ShotCard`, `GateBar`, `EpisodePlayer` |
-| `/e/[episode]/shot/[shot]` | Prises côte à côte, courbes d’identité, défauts sur la timeline, requête exacte, références utilisées | `TakeCompare`, `DriftChart`, `DefectTrack`, `LineageDrawer` |
-| `/review` | File de revue : un item à la fois, ancres à gauche, prise à droite | `ReviewItem`, `ReasonChips` |
-| `/change-sets` | Diffs de canon en attente | `ChangeSetDiff` |
-| `/costs` | Dépenses par jour, fournisseur, épisode | `CostTable` |
+### 17.1 Principes d’expérience
 
-### File de revue (raccourcis clavier)
+1. **Voir avant de lire.** Tout objet créatif s’affiche avec sa vignette au vrai ratio, un aperçu agrandi et un lecteur intégré. Le JSON n’apparaît que dans l’inspecteur, onglet « Avancé ».
+2. **Rien n’est perdu.** Chaque génération, révision de profil ou version de capsule reste consultable et restaurable comme brouillon. « Rejeter » masque, ne supprime pas.
+3. **Claude est toujours là, et sait de quoi on parle.** Le panneau de droite est permanent ; la sélection courante (images, zone, plan, entité) est son contexte, affiché en vignettes.
+4. **Le coût avant la dépense.** Chaque bouton payant affiche son estimation (« Générer · ≈ 0,16 $ ») ; le budget du jour est visible en permanence.
+5. **Guidé mais jamais enfermé.** Les parcours (nouveau personnage, nouvel épisode) sont des vues ordonnées sur des objets ordinaires. On peut sauter une étape, revenir, quitter et reprendre ; tout est enregistré au fil de l’eau.
+6. **Le statut se lit d’un coup d’œil.** Badge de cycle de vie, état du job et origine (Claude ou humain, auto ou manuel) ont chacun un code visuel unique et constant (17.4).
+7. **Le clavier pour les décisions répétitives.** Garder, rejeter, comparer, approuver et naviguer se font sans souris.
+8. **Le Lab n’a pas peur.** L’expérimentation est libre et sans conséquence sur le canon. L’interface le rappelle par la couleur et les badges, sans boîtes de dialogue inutiles.
+
+### 17.2 Architecture de l’information
+
+```text
+Studio
+├── Accueil                         /
+├── Creative Lab                    /u/[u]/lab                     explorations récentes, « Nouveau… »
+│   └── Exploration                 /u/[u]/lab/[exploration]       compositeur + galerie + inspecteur
+│       └── Parcours guidé          …/[exploration]?step=<étape>   nouveau personnage, lieu, accessoire
+├── Bibliothèque                    /u/[u]/library?kind=&lifecycle=&tag=
+│   ├── Fiche d’entité              /u/[u]/library/[entity]        onglets : Identité · Références ·
+│   │                                                              Versions · Voix · État dans le temps ·
+│   │                                                              Historique · Utilisations
+│   └── Galerie globale             /u/[u]/library/gallery         toutes les sorties, filtres, similarité
+├── Univers                         /u/[u]/world                   carte de l’histoire, chronologie,
+│                                                                  règles, bible et direction artistique
+├── Production                      /u/[u]/production              séries et épisodes
+│   ├── Épisode                     /e/[episode]                   Script · Storyboard · Génération ·
+│   │                                                              Montage · Export
+│   └── Plan                        /e/[episode]/shot/[shot]       prises, références, défauts, lignage
+├── Validation                      /inbox?tab=                    Références · Canon · Prises · Portes ·
+│                                                                  Arrêts Autopilot
+└── Coûts                           /costs                         par jour, espace, modèle, épisode
+```
+
+Redirections permanentes depuis les routes de M2-05 et du plan initial :
+
+- `/u/[u]/canon` et `/u/[u]/canon/[entity]` → bibliothèque ;
+- `/review` → `/inbox?tab=takes` ;
+- `/change-sets` → `/inbox?tab=canon` ;
+- `/u/[u]/story` et `/u/[u]/rules` → onglets d’Univers.
+
+### 17.3 Cadre permanent
+
+```text
+┌───────────────────────────────────────────────────────────────────────────────────────────┐
+│ ◆ Moon Laundromat ▾   ⌕ Rechercher, aller à, @mentionner…  ⌘K   Mode [Director|●Copilot|Auto] │
+│                                       Lab 4,20/30 $ · Jour 18/150 $          ⟳ 3 jobs   ◯   │
+├─────────────┬─────────────────────────────────────────────────────────┬───────────────────┤
+│ ⌂ Accueil   │                                                         │ ✦ Claude · Lab    │
+│ ✦ Lab       │                                                         │ Contexte: ▣ ▣ +1  │
+│ ▦ Biblio.   │                                                         │───────────────────│
+│ ◎ Univers   │                ZONE DE TRAVAIL                          │ Toi: compare-les  │
+│ ▶ Production│                                                         │ Claude: le 2 tient│
+│ ✓ Valid. (5)│                                                         │ mieux la palette… │
+│ $ Coûts     │                                                         │ ┌───────────────┐ │
+│             │                                                         │ │3 variantes    │ │
+│             │                                                         │ │≈0,48 $ [Lancer]│ │
+│             │                                                         │ └───────────────┘ │
+│             │                                                         │ @… Message   ⌘↵   │
+├─────────────┴─────────────────────────────────────────────────────────┴───────────────────┤
+│ ▰▰▰▰▱ Planche Arthur 7/10 · 0,28 $ [⏸][✕]   ▰▱▱▱▱ Vidéo test 6 s · ≈0,96 $ [⏸][✕]  ⌃ jobs │
+└───────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+| Élément | Comportement |
+| --- | --- |
+| Rail gauche | Sept espaces, icône et libellé, badge de la boîte de validation. Repliable. `G` puis `L/B/U/P/V/C` pour y aller. |
+| Barre du haut | Sélecteur d’univers (et « Nouvel univers »). Palette ⌘K : aller à, créer, mentionner, actions. Le sélecteur de mode s’applique au contexte affiché (exploration ou épisode) et le nomme au survol. Pastille de budget : un clic détaille Lab, jour et épisode. Indicateur de jobs. |
+| Panneau Claude | Permanent, redimensionnable, repliable (⌘J). Vignettes de contexte supprimables. Cartes : proposition, génération chiffrée, diff de canon, comparaison, arrêt d’Autopilot. Historique par exploration ou épisode. |
+| Tiroir de jobs | Progression en direct (SSE), coût estimé puis réel, pause et annulation, lien vers le résultat. Un job échoué affiche la raison lisible et les actions possibles (« Reformuler », « Changer de modèle »). |
+| Visionneuse | Plein écran sur toute vignette (`Espace`) : zoom et déplacement ; lecteur vidéo image par image ; outil de zone ; panneau d’informations (prompt, références, modèle, coût, lignage) ; flèches pour naviguer. |
+| Notifications | Toasts courts, plus une entrée dans la boîte de validation pour tout ce qui attend une décision. |
+
+### 17.4 Langage visuel et états
+
+| Concept | Code visuel (constant partout) |
+| --- | --- |
+| `draft` | Badge gris « Brouillon », bord pointillé, icône crayon |
+| `candidate` | Badge ambre « Candidat », icône sablier |
+| `approved` | Badge vert « Approuvé », coche |
+| `canonical` | Badge indigo « Canon », sceau ; seul état qui montre la version de capsule (« v2 ») |
+| `archived` | Grisé, masqué par défaut |
+| Référence temporaire | Bord hachuré, icône horloge, mention « cette génération » ou « épinglée » |
+| Origine automatique | Liseré violet et étiquette « auto » (planificateur, Claude) ; « manuel » en blanc |
+| Proposition de Claude | Tout ce que Claude propose est violet : cartes, tags suggérés en pointillé avec ✓/✗, références auto |
+| Tag descriptif | Chip gris `# écharpe rouge` ; tag suggéré : chip violet pointillé |
+| Métadonnée structurée | Ligne `clé : valeur` avec contrôle dédié (boussole pour l’angle, liste pour l’expression ou la tenue) |
+| Mention | Pastille avec avatar, nom et badge de cycle de vie miniature ; survol : carte d’identité |
+| Coût | Chip ambre « ≈ 0,16 $ » avant ; « 0,16 $ » neutre après règlement |
+| Job | Squelette (en file) · barre animée et % (en cours) · vignette (terminé) · rouge et raison (échec) · ambre (budget) |
+| Score de cohérence | Jauge discrète sous la vignette (cosinus face aux ancres) ; rouge sous `lab_identity_min` |
+
+- **Thème et accessibilité.** Thème sombre neutre, accent violet réservé à Claude, contraste AA, focus visible.
+- **Typographie et vignettes.** Inter embarquée. Les vignettes respectent le ratio réel du média (9:16, 1:1, 16:9) dans une grille en maçonnerie.
+
+### 17.5 Écrans et fonctionnalités
+
+| ID | Écran | Route | Fonctionnalités | Ticket |
+| --- | --- | --- | --- | --- |
+| S1 | Accueil | `/` | Reprendre (dernières explorations et épisodes), générations récentes, à valider, budget du jour, actions rapides (Nouveau personnage, Nouvelle exploration, Nouvel épisode) ; studio vide : parcours de démarrage | L2-10 |
+| S2 | Démarrage | `/welcome` | Créer un univers (nom, format, direction artistique avec images de style) ou importer l’univers de démo | L2-10 |
+| S3 | Lab · explorations | `/u/[u]/lab` | Grille des explorations (couverture, type, nb de générations, coût, date), filtres, « Nouveau… » (personnage, lieu, accessoire, tenue, voix, scène, style, libre) | L1-06 |
+| S4 | Lab · exploration | `/u/[u]/lab/[x]` | Compositeur (prompt avec mentions, modèle et paramètres, nombre, plateau de références auto, manuelles et temporaires, coût estimé). Galerie groupée par génération (prompt, modèle, coût, état) ; actions par sortie : garder, rejeter, variation, modifier une zone, comparer, promouvoir en référence, ouvrir dans la visionneuse. Inspecteur : spec, requête exacte, hash, lignage. | L1-06 |
+| S5 | Parcours guidé (personnage, lieu, accessoire) | `/u/[u]/lab/[x]?step=` | Rail d’étapes cliquable (17.7), même compositeur et même galerie, panneaux propres à l’étape (profil structuré, planche, tags, références, voix, capsule, canon) | L1-07 à L1-10, L2-01 |
+| S6 | Visionneuse | superposition | Zoom, lecteur image par image, outil de zone (rectangle, lasso), consigne, panneau d’infos, navigation, comparer avec… | U1-04, L2-03 |
+| S7 | Comparaison | superposition | 2 à 4 sorties côte à côte, zoom et lecture synchronisés, volet A/B, différences de prompt, de références et de paramètres, score d’identité, actions par colonne | L1-07, L2-04 |
+| S8 | Bibliothèque | `/u/[u]/library` | Grille d’entités par type (personnages, lieux, accessoires, tenues, voix), vignette héroïque, badge, tags, filtres, recherche, « Nouveau… » | U1-07 |
+| S9 | Fiche d’entité | `/u/[u]/library/[e]` | Identité (héros, profil, noyau et surface, palette, tags, cycle de vie, actions). Références (planche par rôle : vues avec boussole, expressions, tenues, poses, détails, mouvement, négatifs ; approuver, rejeter, ancre, éditer les métadonnées). Versions (profils, capsules v1↔v2). Voix. État dans le temps et Historique (M2-05). Utilisations (épisodes et plans). « Expérimenter dans le Lab ». | U1-07, L1-08, L2-05 |
+| S10 | Studio de voix | onglet Voix / exploration `voice` | Bibliothèque de voix du fournisseur filtrée, conception depuis une description, répliques de test (suggérées par Claude), comparaison, dialogue à deux voix, choix | L1-09, L2-07 |
+| S11 | Galerie globale | `/u/[u]/library/gallery` | Toutes les sorties ; filtres par entité mentionnée, modèle, état, cycle de vie, coût, date ; « plus comme celle-ci » ; actions groupées | L2-11 |
+| S12 | Univers | `/u/[u]/world` | Carte de l’histoire, chronologie du canon (événements, versions de capsule), règles, bible et direction artistique (images de style, palette) | M7-04, L2-06 |
+| S13 | Production | `/u/[u]/production` | Séries, épisodes (vignette, statut, budget, mode), « Nouvel épisode » | M5-08 |
+| S14 | Épisode | `/e/[ep]` | Script (StoryIR éditable avec mentions, conflits de canon, porte 1). Storyboard (cartes de plan : image clé, caméra, contrat, plateau de références modifiable, coût estimé par unité, « Ouvrir dans le Lab », porte 2). Génération (unités et prises en direct, interruption, régénération). Montage (aperçu, porte 3). Export. | M5-08, M7, M8 |
+| S15 | Plan | `/e/[ep]/shot/[s]` | Prises côte à côte, courbe de dérive, piste de défauts, notes par zone et temps, références utilisées et surcharges, requête exacte, adopter une génération du Lab | M7-02, M7-03 |
+| S16 | Validation | `/inbox` | File unique, clavier d’abord : références candidates, change sets, prises, portes, arrêts d’Autopilot | M7-01 (références dès L1-08) |
+| S17 | Coûts | `/costs` | Par jour, espace (Lab, production), modèle, épisode, exploration ; totaux identiques à `cost_ledger` | M7-05 |
+| S18 | Panneau Claude | permanent | Chat SSE, contexte de sélection, cartes, mentions, historique | L1-12 |
+| S19 | Tiroir de jobs | permanent | Progression, coût, pause, annulation, liens | U1-05 |
+| S20 | Palette ⌘K et sélecteur `@` | global | Aller à, créer, mentionner, action ; vignettes | U1-06 |
+| S21 | Galerie de composants | `/dev/ui` (dev) | Chaque composant dans chaque état, base des captures de non-régression | U1-01 |
+
+### 17.6 Maquettes filaires
+
+Version visuelle : [`docs/ux/wireframes.html`](ux/wireframes.html). Les schémas ci-dessous fixent la disposition et les actions.
+
+**S1 — Accueil**
+
+```text
+┌ Bonsoir. Où en étions-nous ? ───────────────────────────────────────────────┐
+│ [+ Nouveau personnage] [+ Nouvelle exploration] [+ Nouvel épisode]          │
+├ Reprendre ──────────────────────────────────────────────────────────────────┤
+│ ┌▣▣▣▣┐ Arthur (brouillon)   ┌▣▣▣▣┐ Café de nuit     ┌▶▶▶▶┐ Ép. 14 · storyboard │
+│ └────┘ étape 7/14 · 1,20 $  └────┘ 12 générations   └────┘ porte 2 en attente │
+├ À valider (5) ──────────────────┬ Budget ───────────────────────────────────┤
+│ ▣ 4 références · Arthur  [Voir] │ Lab   ▰▰▱▱▱▱▱▱  4,20 / 30 $               │
+│ ⇄ Change set · Mira tenue [Voir]│ Jour  ▰▰▰▱▱▱▱▱  18 / 150 $                │
+│ ⚑ Autopilot arrêté · drift      │ Ép. 14 ▰▰▰▰▰▱▱▱  31 / 50 $                │
+├ Générations récentes ───────────┴───────────────────────────────────────────┤
+│ ▣ ▣ ▶ ▣ ▣ ♪ ▣ ▶ ▣ ▣   (survol : lecture ; clic : visionneuse)                │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+**S4 — Exploration du Lab** (compositeur en haut, galerie au centre, inspecteur à droite du centre)
+
+```text
+┌ Café de nuit · scène · Copilot ─────────────────────────────── [⋯] [Archiver] ┐
+│┌ Prompt ───────────────────────────────────────────────────────────────────┐ │
+││ (@Arthur) et (@Mira) partagent un café au comptoir de (@Laverie), la nuit,│ │
+││ néons verts, plan moyen, trois-quarts gauche                [✦ Améliorer]│ │
+│├ Références ── auto ◆ manuel ◇ temporaire ⌚ ───────────────────────────────┤ │
+││ ◆▣Arthur ancre ◆▣Arthur 3/4G ◆▣Mira ancre ◆▣Laverie nuit ⌚▣croquis [+ ][⟲]│ │
+│├ Modèle ─────────────┬ Paramètres ─────────────────┬────────────────────────┤ │
+││ Muse Image 2 ▾      │ Taille 832×1216 ▾ · Nb 4 ▾  │ ≈ 0,16 $  [Générer ⌘↵] │ │
+│└─────────────────────┴─────────────────────────────┴────────────────────────┘ │
+├ Galerie ─ [Toutes|Gardées|Rejetées] ─ trier: récent ▾ ─────┬ Inspecteur ──────┤
+│ « (@Arthur) et (@Mira)… » · Muse Image 2 · 0,16 $ · 12:04  │ Sortie 2/4       │
+│ ┌──┐┌──┐┌──┐┌──┐                                           │ ★★★★☆  [Garder]  │
+│ │▣ ││▣★││▣ ││▣✕│  K garder · X rejeter · C comparer         │ Prompt envoyé ▸  │
+│ └──┘└──┘└──┘└──┘  E zone · V variation · P promouvoir       │ Références (5) ▸ │
+│ « … plan large » · Muse Video 2 · 6 s · 0,96 $ · 12:10     │ Paramètres ▸     │
+│ ┌────────┐                                                 │ Hash a3f9…  ⧉    │
+│ │ ▶ 0:06 │ ▰▰▰▰▱ 78 %                                       │ Lignage ▣→▣→▣    │
+│ └────────┘                                                 │ [Ouvrir ⤢]       │
+└────────────────────────────────────────────────────────────┴──────────────────┘
+```
+
+**S5 — Nouveau personnage : étape 3, Claude structure la description**
+
+```text
+┌ Nouveau personnage ──────────────────────────────────────────────────────────┐
+│ Décrire · Structurer · Concepts · Comparer · Planche · Tags · Références    │
+│ Voix · Capsule · Canon            (étapes cliquables, parcours non linéaire)│
+├ Votre description ───────────────┬ Proposition de Claude (violet) ───────────┤
+│ « Arthur, vieux veilleur de nuit │ Nom: Arthur Penn   [Arthur ▾ autres noms] │
+│ de la laverie, voûté, gentil,    │ Logline: veilleur de nuit qui parle aux   │
+│ pull trop grand moutarde… »      │ machines                                   │
+│ Images importées: ▣ ▣  [+]       │ Noyau ─ silhouette: voûté, 1,68 m          │
+│ Style: Moon Laundromat ▾         │         visage: rond, sourcils broussailleux│
+│                                  │         palette: ■#C9A227 ■#3B4A5A ■#F2E8D5 │
+│                                  │ Surface ─ tenue: pull moutarde, pantoufles │
+│                                  │ Interdits: jamais de lunettes              │
+│                                  │ Tags: #âgé #doux #nuit                     │
+│                                  │ Prompt (EN) ▸           [diff ⇆] [✎]       │
+│                                  │ [Appliquer] [Régénérer ≈0,01 $] [Ignorer]  │
+└──────────────────────────────────┴───────────────────────────────────────────┘
+```
+
+**S5 — Étapes 4 et 5 : concepts et comparaison**
+
+```text
+┌ 4 · Concepts · Muse Image 2 · 4 × 832×1216 · ≈ 0,16 $ ─── [Générer 4 de plus] ┐
+│ ┌────┐ ┌────┐ ┌────┐ ┌────┐                                                  │
+│ │ ▣1 │ │ ▣2 │ │ ▣3 │ │ ▣4 │   ☐ sélection pour comparer (2 à 4)              │
+│ │ ☑  │ │ ☑  │ │ ☐  │ │ ✕  │                                                  │
+│ └────┘ └────┘ └────┘ └────┘                                                  │
+├ 5 · Comparer (1 · 2) ─ zoom synchronisé ─ [A/B volet] ───────────────────────┤
+│ ┌──────────────────┐ ┌──────────────────┐   Claude: « Le 2 respecte la       │
+│ │       ▣1         │ │       ▣2         │   palette et la silhouette voûtée ; │
+│ │                  │ │                  │   le 1 a des lunettes (interdit). » │
+│ └──────────────────┘ └──────────────────┘                                    │
+│ [Choisir ce concept] [Modifier…] [Variations] [Choisir ce concept] [Modifier…] │
+│ Modifier : consigne globale ou ▭ zone sur l’image + « oreilles plus pointues »│
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+**S5 — Étapes 7 à 10 : planche, tags et métadonnées, validation des références**
+
+```text
+┌ 7 · Planche depuis le concept 2 ─────────────────────────────────────────────┐
+│ ☑ Vues (6) ≈0,24 $  ☑ Expressions (6) ≈0,24 $  ☐ Poses (5)  ☐ Tenues  ☐ Mouv. │
+│ Total ≈ 0,48 $                                            [Lancer la planche]  │
+├ 10 · Références ── Vues ──────────────────────────────────────────────────────┤
+│ ┌──┐ 0°  ┌──┐ 45° ┌──┐ 90° ┌──┐ 180° ┌──┐ -45° ┌──┐ -90°                    │
+│ │▣ │ ✓   │▣ │ ✓   │▣ │ ?   │▣ │ ✓    │▣ │ ⚠0,71│▣ │ ✓                       │
+│ └──┘ ⚓  └──┘     └──┘     └──┘      └──┘      └──┘                          │
+│ ⚠ -45° s’écarte de l’identité (0,71 < 0,80) [Régénérer] [Garder quand même]   │
+├ Sélection : ▣ 45° ────────────────────────────────────────────────────────────┤
+│ Tags: #pull-moutarde #souriant  suggérés: ⋯#trois-quarts ✓✗ ⋯#nuit ✓✗          │
+│ Métadonnées: angle ◔ 45° · expression: neutre ▾ · tenue: défaut ▾ · cadrage MS │
+│ [A Approuver] [R Rejeter] [⚓ Ancre] [E Zone] [↻ Régénérer]                     │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+**S5 — Étapes 12 et 13 : capsule et entrée au canon**
+
+```text
+┌ 12 · Identity Capsule · Arthur (brouillon) ──────────────────────────────────┐
+│ Ancre ⚓▣   Vues ▣▣▣▣▣▣ (6/6 ✓)   Expressions ▣▣▣▣ (4/6)   Voix ♪ ✓          │
+│ Couverture: ✓ face ✓ profils ✓ dos  ✗ expressions peur, surprise [Générer ≈0,08 $]│
+│ Cohérence: 11 / 12 au-dessus du seuil · centroïde DINOv2 calculé               │
+├ 13 · Entrée au canon ────────────────────────────────────────────────────────┤
+│ Change set proposé sur main, à partir de: épisode 0 (fondateur) ▾             │
+│ + EntityCreated  character · arthur · « Arthur Penn » · noyau (4 attributs)   │
+│ + SurfaceAttributeSet  tenue = pull-moutarde                                   │
+│ + CapsuleVersionPublished  v1 · 12 références · manifeste 7c1e…               │
+│ Lint: ✓ aucun conflit · ⚠ nom proche de « Archie » (info)                      │
+│                                      [Approuver et faire entrer au canon]      │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+**S6 — Visionneuse avec outil de zone**
+
+```text
+┌ ◀  Sortie 2/4 · Arthur 45° ·  Muse Image 2  ·  0,04 $                 ✕  ▶ ┐
+│ ┌──────────────────────────────────────────────┐ ┌ Infos ────────────────┐ │
+│ │                                              │ │ Prompt ▸  Réfs (3) ▸  │ │
+│ │            ┌ ─ ─ ─ ┐                          │ │ Params ▸  Lignage ▸   │ │
+│ │              zone    ← rectangle / lasso     │ │ Tags #pull-moutarde   │ │
+│ │            └ ─ ─ ─ ┘                          │ │ Score identité 0,86   │ │
+│ │                                              │ └───────────────────────┘ │
+│ └──────────────────────────────────────────────┘                           │
+│ Consigne pour la zone: [ oreilles plus pointues, rien d’autre      ] ≈0,04 $ │
+│ [Modifier la zone]  [Demander à Claude]  [Comparer avec…]  zoom 100 % ⊖ ⊕     │
+│ Vidéo : ⏮ ◀| ▶ |▶ ⏭  0:02.13 / 0:06  ▁▂▃▅▇ intervalle [0:02–0:03] pour la zone│
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+**S8 — Bibliothèque**
+
+```text
+┌ Bibliothèque ─ [Personnages|Lieux|Accessoires|Tenues|Voix] ─ ⌕ ─ [+ Nouveau] ┐
+│ Filtres: cycle ☑Canon ☑Approuvé ☑Candidat ☐Brouillon · tags ▾ · tri récent ▾ │
+│ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐                                │
+│ │  ▣   │ │  ▣   │ │  ▣   │ │ ┄▣┄  │ │ ┄▣┄  │                                │
+│ │ Mira │ │ Gus  │ │Arthur│ │ Zoé  │ │ ???  │                                │
+│ │⬢Canon│ │⬢Canon│ │⬢Canon│ │◷Cand.│ │✎Brou.│                                │
+│ │v2 ·14│ │v1 ·9 │ │v1 ·12│ │ 6 réf│ │ 2 gen│                                │
+│ └──────┘ └──────┘ └──────┘ └──────┘ └──────┘                                │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+**S9 — Fiche d’entité, onglet Références**
+
+```text
+┌ ▣ Mira  ⬢ Canon · capsule v2 (depuis ép. 12) ─── [Expérimenter dans le Lab] [⋯] ┐
+│ [Identité] [●Références] [Versions] [Voix] [État dans le temps] [Historique] [Utilisations]│
+├ Ancres ⚓ ▣ ▣ ──────────────────────────────────────────────────────────────────┤
+│ Vues      ◔0° ▣  ◔45° ▣  ◔90° ▣  ◔180° ▣                                      │
+│ Expressions  joie ▣  colère ▣  surprise ▣                                      │
+│ Tenues    défaut ▣▣  pluie ▣▣ (◷ candidates 2)                                 │
+│ Détails   bandage main gauche ▣ (depuis ép. 12)                                │
+│ Voix      ♪ ▶ « That's my sock. »                                              │
+│ Négatifs  ▣ (lunettes)                                                         │
+│ [+ Ajouter (import ou depuis la galerie)]  [Proposer la capsule v3]            │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+**S14 — Épisode, onglet Storyboard**
+
+```text
+┌ Ép. 14 « La chaussette » · Copilot · 31/50 $ ─ [Script ✓][●Storyboard][Génération][Montage][Export] ┐
+│ Porte 2 : animatique ▶ [Approuver] [Demander des changements]   Estimation épisode ≈ 27 $ │
+│ ┌ sh01 · 3 s ┐ ┌ sh02 · 4 s ┐ ┌ sh03 · 5 s ┐ ┌ sh04 · 4 s ┐                    │
+│ │ ▣ clé      │ │ ▣ clé      │ │ ▣ clé  ⚠  │ │ ▣ clé      │                    │
+│ │ MCU push-in│ │ WS static  │ │ CU        │ │ MS pan     │                    │
+│ │ @Mira @Gus │ │ @Laverie   │ │ @Mira     │ │ @Gus       │                    │
+│ │ ≈ 0,48 $   │ │ ≈ 0,64 $   │ │ ≈ 0,80 $  │ │ ≈ 0,64 $   │                    │
+│ └────────────┘ └────────────┘ └────────────┘ └────────────┘                    │
+├ Plan sh03 sélectionné ────────────────────────────────────────────────────────┤
+│ Caméra CU ▾ yaw 30° · Références: ◆▣Mira ancre ◆▣Mira 3/4 ◆▣bandage ⌚+ [⟲ auto] │
+│ ⚠ contrat: bandage main gauche visible  [Régénérer l’image clé ≈0,04 $] [Ouvrir dans le Lab] │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+**S16 — Validation**
+
+```text
+┌ Validation ─ [Références 4][Canon 1][Prises 3][Portes 1][Autopilot 1] ───────┐
+│ Arthur · vue -45° · candidate                                 J/K item  ?     │
+│ ┌ Ancres ─────────┐ ┌ Candidate ───────────────────┐                         │
+│ │ ⚓▣  ⚓▣          │ │            ▣                 │  Score identité 0,71 ⚠  │
+│ └─────────────────┘ └──────────────────────────────┘  Origine: planche, préréglage -45° │
+│ [A Approuver]  [R Rejeter → raisons 1-9]  [F À refaire → zone]                │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 17.7 Parcours « Nouveau personnage » en 14 étapes
+
+Le parcours est une exploration de type `character`, avec un rail d’étapes. Chaque étape est enregistrée dès qu’elle change. On peut sauter, revenir, quitter et reprendre depuis l’accueil (« Arthur, étape 7/14 »).
+
+La colonne « Automatisé » indique ce que fait le système selon le mode :
+
+- **D** = Director, rien n’est automatique ;
+- **C** = Copilot, Claude propose ;
+- **A** = Autopilot, le système enchaîne.
+
+| # | Ce que voit l’utilisateur | Actions possibles | Automatisé | Ce que le backend enregistre |
+| --- | --- | --- | --- | --- |
+| 1 | Un bouton « Nouveau personnage » partout : accueil, Lab, bibliothèque, ⌘K. On peut aussi écrire « crée un personnage » à Claude. Le parcours s’ouvre sur l’étape Décrire, avec le mode et le budget visibles. | Choisir l’univers, le mode, l’enveloppe (en A). | Rien. | `explorations` (`kind=character`, `mode`) ; `entities` (`lifecycle=draft`, slug `draft-x7k2pq`, `created_by`) ; `entity_profiles` révision 1 vide. |
+| 2 | Une zone de texte libre (FR ou EN). Glisser-déposer d’images (croquis, planches) avec aperçu. Des mentions possibles (« le frère de @Mira »). Le choix de la direction artistique (style de l’univers par défaut). | Écrire, importer, retirer une image, mentionner. | Les uploads sont hachés et dédupliqués. | `assets` (CAS, sonde, vignette) ; `explorations.brief` = `PromptDoc` + ids des images importées, qui deviennent des références temporaires épinglées (`pinned_refs`). |
+| 3 | Une carte violette « Proposition de Claude » : noms possibles, logline, noyau (silhouette, visage, palette en pastilles, proportions), surface, personnalité, interdits, tags, prompt de génération en anglais. Chaque champ est éditable, avec la différence par rapport à la description d’origine et le coût de l’appel. | Appliquer tout ou partie, éditer, régénérer, ignorer. Choisir le nom définitif (le slug suit). | D : bouton « Structurer avec Claude ». C : proposé dès « Continuer ». A : appliqué automatiquement. | Appel LLM via `BudgetGuard` (portée `lab`, tokens) → `cost_ledger` ; trace Langfuse ; `entity_profiles` révision 2 (`source=agent:art_director`), puis révision 3 si l’humain édite ; `entities.name/slug` mis à jour. |
+| 4 | Le compositeur pré-rempli avec le prompt du profil et les images importées. Choix du modèle et des paramètres (nombre de concepts, taille), coût estimé et budget restant. Puis des cartes squelettes qui se remplissent en direct. | Changer de modèle, de nombre ou de prompt ; lancer ; annuler. | D : lancement manuel. C : Claude propose 4 concepts chiffrés ; un clic. A : lancé dans l’enveloppe. | `POST /generations/estimate`, puis `POST /generations` : `generations` (spec, `prompt_doc`, `estimated_usd`), réservation, `request` + `request_hash` avant soumission. `LabGenerationWorkflow` copie chaque sortie dans le stockage → `generation_outputs` (`state=new`) ; SSE `output.added` ; règlement du coût. |
+| 5 | La sélection de 2 à 4 concepts ouvre la comparaison : côte à côte, zoom synchronisé, volet A/B. Claude peut commenter les concepts sélectionnés contre le profil (interdits, palette). | Garder ou rejeter (K, X), noter, demander une comparaison à Claude. | C : comparaison argumentée sur demande ou proposée. A : Claude classe et garde les 2 meilleurs. | `generation_outputs.state`, `rating` ; `reviews` (`item_type=generation_output`) pour l’apprentissage ; message et cartes dans `chat_messages` (`exploration_id`). |
+| 6 | Sur un concept : « Choisir ce concept », « Modifier… » (consigne globale ou zone dessinée dans la visionneuse), « Variations », « Régénérer avec un autre prompt ». | Choisir, modifier une zone, varier, régénérer. Revenir à l’étape 3 pour changer le profil. | C : Claude reformule la consigne de modification et propose une carte chiffrée. | Génération enfant (`operator=edit` ou `variation`, `parent_generation_id`, `source_output_id`, `region`, `instruction`). Le concept choisi devient `entities.thumbnail_asset_id` et une référence candidate de rôle `anchor` (non approuvée). |
+| 7 | La planche : cases à cocher par ensemble (vues 6 angles, expressions 6, poses, tenues, références de mouvement en vidéo), coût par ensemble et total. Puis la progression par case. | Choisir les ensembles, ajouter une expression libre, lancer, mettre en pause, annuler. | C : Claude propose les ensembles utiles au style de la série. A : lancé dans l’enveloppe. | `CharacterSheetWorkflow` : une génération par ensemble, avec le concept choisi comme référence d’identité. Les sorties reçoivent les `attrs` connues par construction (angle, expression, préréglage). |
+| 8 | Sous chaque image, des tags suggérés (violet pointillé), les métadonnées détectées et une jauge de cohérence d’identité. Un avertissement apparaît si l’angle détecté ≠ demandé ou si la cohérence passe sous le seuil. | Accepter ou refuser chaque suggestion, régénérer une vue qui dérive. | Automatique dans tous les modes (lecture seule, non payant au-delà de l’appel de l’archiviste, chiffré). | Agent archiviste (vision, via `BudgetGuard`) → `generation_outputs.suggested_tags`, `attrs` détectées ; embeddings DINOv2 (via `BudgetGuard`) → `scores.identity`. |
+| 9 | L’édition des tags en chips et des métadonnées avec des contrôles dédiés (boussole d’angle, liste d’expressions, sélecteur de tenue). Édition groupée sur une sélection. | Ajouter, retirer, renommer un tag ; corriger une métadonnée ; appliquer à plusieurs. | Rien (décision humaine). | `generation_outputs.tags`, `attrs` (validées par `ReferenceAttrs`). |
+| 10 | La planche des références par rôle, avec deux colonnes : ancres à gauche, candidate à droite. Approuver ou rejeter une à une, au clavier ; désigner l’ancre. | A approuver, R rejeter (raisons), ⚓ ancre (humain seulement), E refaire une zone. | Jamais automatique, dans aucun mode : l’Autopilot s’arrête ici. | Promotion → `capsule_items` (`candidate`, `source_output_id`, `attrs`, tags copiés) ; approbation → `approved`, `approved_at`, `reviews` ; ancre → `is_anchor` (règles de M2-03). |
+| 11 | Le studio de voix : voix du fournisseur filtrées par la description, ou conception depuis la description proposée par Claude. Répliques de test dans le ton du personnage, écoute comparée. | Écouter, comparer, régénérer, choisir, ou passer (voix plus tard). | C : Claude écrit la description de voix et 3 répliques. A : 3 propositions générées. | Générations `tts` ou `voice_design` (portée `lab`) ; voix choisie → `capsule_items` (`role=voice`, audio, `attrs.voice_settings`). |
+| 12 | La carte d’identité de la capsule : ancre, vues avec leur couverture, expressions, tenues, voix. Une liste de contrôle des manques avec bouton « Générer les manquants » chiffré, et un rapport de cohérence. | Compléter, retirer un item, accepter les manques. | Couverture et cohérence calculées automatiquement. C et A : Claude propose de générer les manquants. | `POST /entities/{id}/capsule/build` → `CapsuleManifest` (items approuvés seulement) stocké comme asset JSON adressé par son contenu (aperçu, non canonique). |
+| 13 | Le change set proposé, sous forme de diff lisible : création, attributs, version de capsule. Le rapport de lint, la branche (`main` ou épisode en cours) et le `story_pos` de début (épisode 0 par défaut). | Approuver, modifier (retour aux étapes), choisir le moment d’entrée dans l’histoire, rejeter. | Validation (schéma, lint, conflits) automatique. L’approbation reste humaine dans tous les modes. | `POST /entities/{id}/canonize` → `change_sets` (`EntityCreated` sur le même UUID, `SurfaceAttributeSet`, `CapsuleVersionPublished`) ; `lifecycle=candidate` ; approbation → `ChangeSetService.apply()` → événements, `lifecycle=canonical` (ou `approved` sur une branche d’épisode). |
+| 14 | Un toast « Arthur est au canon ». Le sceau apparaît dans la bibliothèque, dans le sélecteur `@` et dans les mentions existantes. La fiche d’entité s’ouvre. Le Lab propose « Expérimenter avec Arthur ». | Mentionner @Arthur partout, l’utiliser dans un épisode, continuer à expérimenter (nouveaux brouillons, jamais de modification directe). | Projections, index des références, SSE `entity.updated`. | `EntityState` (capsule v1) ; `ReferenceIndex` voit les items de la version canonique ; le showrunner et le planificateur de production y ont accès. |
+
+**Variantes de parcours.**
+
+- *Nouveau lieu* (L2-01) : mêmes étapes. La planche propose des angles (large, contrechamp, détails), des éclairages (jour, nuit) et des plaques.
+- *Nouvel accessoire* : vues, détails et repère d’échelle.
+- *Nouvelle tenue* : sur une entité canonique, produit des références candidates avec `outfit_slug`. Elle n’entre au canon que par un change set (`EntityCreated` de l’entité tenue et nouvelle version de capsule).
+- *Tester une tenue sans changer l’identité* : une exploration libre qui mentionne @Arthur. Ses sorties restent des brouillons, sauf promotion explicite.
+
+### 17.8 Parcours complet : du studio vide au premier épisode
+
+| Étape | Écran | Ce que fait l’utilisateur | Ce que fait le système | Enregistré |
+| --- | --- | --- | --- | --- |
+| J0 Premier lancement | S2 Démarrage | Se connecte. Crée un univers : nom, logline, format 9:16, durée 45 s. Décrit une direction artistique ou importe des images de style. Peut aussi importer « Moon Laundromat ». | Claude propose un guide de style. 4 images de style chiffrées ; l’utilisateur en choisit 1 à 3. | `universes` (`style` : guide, palette, ancres) ; générations `lab` ; ou univers de démo semé. |
+| J1 Distribution | S5 (×2 à 4) | Crée ses personnages (17.7). | Profil, concepts, planches, tags, cohérence, capsule. | Brouillons → canon ; capsules v1. |
+| J2 Lieux et accessoires | S5 (variantes) | Crée la laverie (jour, nuit), la chaussette rouge. | Planches d’angles et d’éclairages, plaques. | Entités `location` et `prop` canoniques avec capsule. |
+| J3 Voix | S10 | Affine les voix, teste un dialogue à deux. | Synthèse vocale chiffrée. | Items `voice` dans les capsules. |
+| J4 Expérimentation libre | S4 | « @Arthur et @Mira au comptoir la nuit » : images, puis une vidéo test de 6 s. Compare deux modèles et garde ses favoris. | Planificateur de références du Lab, estimation, génération. | Générations et sorties de l’exploration ; aucun événement de canon. |
+| J5 Épisode : intention et script | S13 → S14 Script | « Nouvel épisode » et une phrase d’intention. Lit le script proposé, corrige une réplique, résout un conflit signalé, approuve (porte 1). | Le showrunner interroge le canon et propose une `StoryIR` et un change set sur `ep-1`. | `episodes`, branche `ep-1`, change set, `chat_messages` (`workspace=production`). |
+| J6 Storyboard et animatique | S14 Storyboard | Parcourt les plans. Change une caméra, remplace une référence, régénère une image clé, ouvre un plan dans le Lab. Approuve l’animatique (porte 2). | Cinématographe, contrats, images clés (images bon marché), voix temporaires, animatique. | `shots`, `generation_units.reference_overrides`, générations d’images clés. |
+| J7 Génération | S14 Génération, S15 | Voit l’estimation totale (« 12 unités ≈ 27 $ / budget 50 $ ») et lance. Suit les prises en direct, met en pause, modifie une consigne, régénère un plan. | Compilation en `GenerationSpec`, prises, QC (M6), réparations. | `generations`, `takes`, `cost_ledger` (portée `episode`). |
+| J8 Revue, montage, export | S16, S14 Montage et Export | Traite les exceptions au clavier, approuve le montage (porte 3), télécharge les trois variantes. | Assemblage, sous-titres, export, fusion de la branche, références candidates venues des prises. | `EpisodePublished`, nouvelles candidates dans la bibliothèque (S16 Références). |
+
+Cible de temps (à calibrer) : 20 minutes par personnage, 10 minutes par lieu, 60 minutes pour le premier épisode une fois la distribution prête.
+
+### 17.9 Interactions entre Creative Lab, World Engine et Production Studio
+
+```text
+                 lit: entités, capsules (canon + brouillons), état à un instant, règles (avertit)
+   ┌──────────────┐ ───────────────────────────────────────────────▶ ┌────────────────────┐
+   │ CREATIVE LAB │   écrit: brouillons, profils, explorations,       │    WORLD ENGINE    │
+   │  (brouillons)│   générations, sorties, références candidates     │ ledger · entités · │
+   │              │ ◀─────────────────────────────────────────────── │ capsules versionnées│
+   └──────┬───────┘   propose: change set d’entrée au canon,          │ assets · générations│
+          │           nouvelle version de capsule (humain approuve)   └─────────▲──────────┘
+          │ « Utiliser dans l’épisode » : référence ou image clé épinglée      │ lit: état et capsule
+          │ « Adopter comme prise » (+ QC)                                      │ au story_pos, règles
+          ▼                                                                     │ écrit: change sets sur
+   ┌──────────────────┐ « Ouvrir dans le Lab » : exploration pré-remplie        │ ep-n, fusion à la
+   │ PRODUCTION STUDIO│ ─────────────────────────────────────────▶ (Lab)       │ publication, candidates
+   │    (épisodes)    │ ────────────────────────────────────────────────────────┘ issues des prises
+   └──────────────────┘
+```
+
+| Flux | Objet | Mécanisme | Garde-fou |
+| --- | --- | --- | --- |
+| Lab → World | Brouillon d’entité, profil | `lab.EntityDraftService` | Jamais d’événement ; invisible pour le canon |
+| Lab → World | Référence | Sortie promue en `capsule_items.candidate`, puis approuvée par un humain | Une ancre ne se marque qu’à la main |
+| Lab → World (canon) | Entité, version de capsule | `POST /entities/{id}/canonize` → change set | Approbation humaine (noyau d’identité, P3) ; lint ; conflits |
+| World → Lab | Entités et capsules | Sélecteur `@`, planificateur du Lab | Badges de cycle de vie ; brouillons des autres explorations visibles avec leur badge |
+| World → Lab | État à un instant | « Situer dans l’histoire » : tester Mira telle qu’à l’épisode 12 (bandage) | Lecture seule |
+| World → Lab | Règles | Le Copilot avertit (« Gus ne grimpe pas ») sans bloquer une expérience | Le lint bloque seulement l’entrée au canon |
+| World → Production | Canon à `story_pos`, capsule en vigueur | Projections, planificateur (section 11) | Seules les entités canoniques (ou approuvées sur la branche) |
+| Production → World | Faits de l’épisode | Change sets sur `ep-n`, fusion à la publication | Section 8 |
+| Production → World | Références enrichies | Images de prises acceptées → candidates (M8-05), avec provenance | Garde de dérive, validation humaine dans S16 |
+| Production → Lab | Plan ou prise | « Ouvrir dans le Lab » : exploration `scene` avec prompt, références et paramètres du plan | L’épisode n’est pas modifié |
+| Lab → Production | Image | Épinglée comme image clé ou référence d’un plan (`reference_overrides` `pin`) | Recompile et invalide seulement l’unité |
+| Lab → Production | Vidéo | « Adopter comme prise » (`POST /takes/adopt`) si format et durée correspondent | Passe par la QC comme toute prise |
+
+### 17.10 Modes dans l’interface
+
+**Sélecteur.**
+
+- Le sélecteur de la barre du haut règle le mode du contexte affiché : `explorations.mode` ou `episodes.mode`.
+- Le mode par défaut d’un nouveau contexte vient de `config/ui.yaml` (`copilot`).
+- Changer de mode pendant un workflow envoie le signal `set_mode` ; le changement s’applique à la prochaine décision.
+
+**Director.**
+
+- Les boutons d’action sont au premier plan.
+- Claude ne publie de carte que si on lui parle.
+- Les références auto sont pré-remplies mais signalées « à confirmer ».
+
+**Copilot.**
+
+- Les propositions arrivent en cartes violettes dans le panneau (et en ligne dans le parcours).
+- Chaque carte a « Appliquer », « Modifier » et « Ignorer », plus son coût si elle est payante.
+
+**Autopilot.**
+
+- *Avant de démarrer*, une boîte d’enveloppe : budget maximum, étapes autorisées, seuils d’arrêt.
+- *Pendant le travail*, une frise des actions faites, en cours et prévues, avec les coûts. Un bandeau propose « Mettre en pause » et « Reprendre la main ».
+- *Chaque arrêt* produit une carte (« Arrêt : la vue -45° dérive, 0,71 ; régénérer, garder, ou reprendre la main ») et un item dans S16.
+
+**Interruptions, dans tous les modes.** Le tiroir de jobs et l’onglet Génération d’un épisode offrent :
+
+- pause et reprise ;
+- annulation ;
+- « Modifier la consigne » (amend) ;
+- « Remplacer une référence » ;
+- « Régénérer ce plan ».
+
+### 17.11 Raccourcis clavier
+
+| Contexte | Touches |
+| --- | --- |
+| Global | `⌘K` palette · `⌘J` panneau Claude · `⌘↵` lancer l’action principale (avec son coût) · `G` puis `L/B/U/P/V/C` aller à · `?` aide |
+| Galerie | `←` `→` naviguer · `Espace` visionneuse · `K` garder · `X` rejeter · `C` ajouter à la comparaison · `E` zone · `V` variation · `P` promouvoir · `1`–`5` note |
+| Comparaison | `1`–`4` colonne active · `S` synchroniser zoom et lecture · `W` volet A/B · `Entrée` choisir |
+| Références (parcours, fiche, S16) | `A` approuver · `R` rejeter · `⇧A` ancre (confirmation) · `E` refaire une zone · `J` `K` suivant / précédent |
+
+File de validation, onglet Prises (inchangé depuis le plan initial) :
 
 | Touche | Action |
 | --- | --- |
@@ -1431,7 +2348,7 @@ La console est une application Next.js avec un panneau de chat permanent à droi
 
 Cibles : une décision en moins de 10 secondes pour un cas simple ; aucune souris nécessaire.
 
-### Stage 3D (phase 3)
+### 17.12 Stage 3D (phase 3)
 
 - `@react-three/fiber` avec un modèle glTF du lieu (boîte grise acceptable), une grille, l’échelle en mètres.
 - Marques : sphères nommées déplaçables (`TransformControls`), enregistrées dans `stages.marks`.
@@ -1440,12 +2357,20 @@ Cibles : une décision en moins de 10 secondes pour un cas simple ; aucune souri
 - Plaque : rendu hors écran au ratio de sortie (720×1280), export PNG, upload, enregistrement comme référence `location_plate` liée à `stage_camera_id`.
 - Le Stage écrit des marques et des caméras, jamais d’événements du canon directement.
 
-### Notes de réalisation
+### 17.13 Notes de réalisation
 
-- Thème sombre par défaut (travail sur l’image), contrastes AA.
-- Les vidéos se lisent via URL présignée ; les vignettes sont générées au téléchargement de la prise (image du milieu de chaque plan).
-- Mises à jour en direct par `EventSource` sur `/stream` ; TanStack Query invalide les clés concernées à chaque événement SSE.
-- État de sélection global (Zustand) : `{episodeId, shotId, takeId, entityId}`, envoyé avec chaque message de chat.
+- **Thème et composants.** Thème sombre par défaut, contrastes AA. Composants shadcn/ui (Radix) et icônes lucide. Polices embarquées (pas de CDN), pour des captures stables.
+- **Données serveur.** Lues par TanStack Query et le client généré, à travers le proxy de même origine (M2-05). Aucun `fetch()` dans les composants.
+- **Mises à jour en direct.** `EventSource` sur `/stream?universe_id=`. Chaque événement SSE invalide les clés concernées ; le tiroir de jobs se nourrit du même flux.
+- **État de sélection global** (Zustand) : `{workspace, universeId, explorationId, entityIds, outputIds, region, episodeId, shotId, takeId}`. Il est envoyé avec chaque message de chat et chaque action `assist`.
+- **Éditeur de prompt.** TipTap (ProseMirror, MIT) avec l’extension Mention, sérialisé en `PromptDoc`. Aucun texte libre ne contient `@Nom` sans identifiant.
+- **Médias.**
+  - Grilles virtualisées (`@tanstack/react-virtual`), vignettes `thumbnail_asset_id` dans les grilles et média complet dans la visionneuse.
+  - Vidéos en `preload="metadata"`, lecture muette au survol, pas à pas image par image avec `requestVideoFrameCallback`.
+  - Formes d’onde avec wavesurfer.js. Zones en calque SVG, exportées en `Region` (et en masque PNG si le modèle le supporte).
+- **URLs des médias.** Les médias se lisent via `GET /assets/{id}/content` (URL présignée). Les vignettes sont créées à la copie de chaque sortie (M2-02).
+- **Estimations.** Chaque bouton payant appelle `POST /generations/estimate` (avec debounce) quand ses paramètres changent, et affiche l’estimation dans son libellé.
+- **Galerie de composants.** `/dev/ui` (désactivée si `STUDIO_ENV=prod`) affiche chaque composant dans chaque état. C’est la base des tests de non-régression visuelle (section 19).
 
 ## 18. Post-production et export
 
@@ -1503,6 +2428,9 @@ Le système dépense de l’argent de façon autonome : les garde-fous de coût 
 | Profondeur de réparation | 2 | `MAX_REPAIR_DEPTH` |
 | Tours d’agent | 12 par appel | `AGENT_MAX_TURNS` |
 | Tokens LLM par épisode | 2 M | compteur dans `cost_ledger` |
+| Plafond quotidien du Lab (révision 2) | 30 $ | `config/budgets.yaml` (`lab_daily_cap_usd`) |
+| Seuil de confirmation explicite d’une action payante | 1 $ | `config/ui.yaml` (`confirm_above_usd`) |
+| Enveloppe Autopilot par défaut | 2 $, 20 étapes | `config/ui.yaml` |
 
 ### Observabilité
 
@@ -1523,19 +2451,96 @@ Le système dépense de l’argent de façon autonome : les garde-fous de coût 
 | Agents | `FakeLLM` (réponses scriptées) + 10 cas d’évaluation réels lancés à la main | Boucle outils, validation, retries ; qualité du script en éval séparée | PR / hebdomadaire |
 | Épisode doré | `scripts/run_golden_episode.py` avec fakes | De l’intention à l’export : tous les statuts, fichiers produits, événements fusionnés | Chaque PR |
 | Web | Vitest, Playwright | Composants, file de revue au clavier, flux d’approbation | Chaque PR |
+| Non-régression visuelle (révision 2) | Playwright `toHaveScreenshot` | `/dev/ui` (chaque composant, chaque état) et écrans clés sur données figées | Chaque PR qui touche `apps/web` |
+| Accessibilité (révision 2) | `@axe-core/playwright`, parcours clavier | Aucune violation grave sur S1–S17 ; parcours de validation et de comparaison sans souris | Chaque PR |
+| Parcours de bout en bout (révision 2) | Playwright contre API + worker + Temporal de dev, fournisseurs factices | Vertical slice (L1-13), puis studio vide → premier épisode | Chaque PR |
+| Médias produits (révision 2) | Playwright + sondes serveur (ffprobe, hachage) | L’image ou la vidéo affichée est bien celle demandée (voir ci-dessous) | Chaque PR |
+| Smoke créatif réel (révision 2) | `scripts/smoke_vertical_slice.py` | Parcours complet avec vrais modèles, rapport visuel pour signature humaine, coût < 3 $ | À la main, avant chaque jalon L |
 | Smoke réel | `scripts/smoke_*.py` | Un appel réel par fournisseur, coût < 2 $ | À la main |
 
 L’épisode doré est le test le plus important : s’il passe, le système fonctionne de bout en bout sans dépenser un centime.
 
+### Vérification des interactions visuelles et des médias produits (révision 2)
+
+Un test d’interface qui vérifie seulement « une image est affichée » ne prouve rien. Les tests prouvent que **la bonne** image, vidéo ou voix arrive au **bon** endroit, avec les **bonnes** références. Ils restent sans appel payant.
+
+**1. Fakes à empreinte visuelle déterministe** (extension de M3-03, ticket M3-09).
+
+`FakeImageBackend` et `FakeVideoBackend` produisent des médias dont le contenu encode leur origine :
+
+- couleur de fond = `color_from(sha256(prompt) ⊕ sha256 de la première référence ⊕ index de sortie)` ;
+- bandeau de 8 cases qui code l’index de sortie et les 4 premiers caractères du hash de la spec ;
+- dimensions et durée exactement conformes à la spec.
+
+Le fake écrit aussi dans les métadonnées de sortie la liste des SHA-256 de références qu’il a « reçues ».
+
+**2. Contrôles serveur** (intégration).
+
+- Chaque sortie est dans le stockage, et son SHA-256 correspond à l’asset.
+- `ffprobe` confirme largeur, hauteur, durée (± 1 image), fps, présence de l’audio.
+- La vignette dérive bien du média : distance de hash perceptuel sous un seuil.
+- Les références reçues par le fake sont exactement celles de `generations.request`, sans URL expirée.
+
+**3. Contrôles navigateur** (Playwright, helpers `e2e/media.ts`).
+
+- Pour une image affichée, le test lit son `src` (via le proxy) et compare son SHA-256 à celui que l’API annonce pour la sortie. Il décode l’image dans un `canvas` et vérifie la couleur et le bandeau attendus. On prouve ainsi qu’il n’y a pas d’inversion entre cartes ni d’image périmée en cache.
+- Pour une vidéo : `video.duration` ≈ durée demandée, `videoWidth/videoHeight` au bon ratio ; `currentTime` avance après « lecture » ; une image tirée dans un `canvas` à t = 1 s a la couleur attendue ; le pas à pas change bien d’image.
+- Pour un audio : durée ; fréquence dominante du bip factice (FFT dans le navigateur via `AudioContext`).
+- Pour une mention : l’entité insérée par le sélecteur `@` porte le bon `entity_id` dans le `PromptDoc` envoyé, qu’on capture à la requête réseau.
+- Pour les références : la génération lancée après avoir retiré une référence auto et ajouté un upload ne contient que les références attendues. On le vérifie dans la spec, la requête et l’écho du fake.
+- Pour le coût : le montant affiché sur le bouton = `estimate` = montant réglé dans `cost_ledger` pour les fakes ; la page des coûts affiche la même somme.
+
+**4. Captures de non-régression.**
+
+- Les captures sont prises sur données figées : horloge figée, animations coupées (`prefers-reduced-motion`), polices embarquées, fakes à graine.
+- Seuil de différence configuré (`maxDiffPixelRatio`). Les références sont versionnées dans `apps/web/e2e/__screenshots__` et mises à jour par une commande explicite.
+
+**5. Médias réellement produits par les vrais modèles** (manuel, jamais en CI, règle 1).
+
+`scripts/smoke_vertical_slice.py` rejoue le parcours avec Muse Image 2 et Muse Video 2 (moins de 3 $). Il contrôle automatiquement :
+
+- copie dans le stockage et SHA-256 ;
+- conformité ffprobe ;
+- cohérence d’identité DINOv2 de chaque vue face à l’ancre (au-dessus de `lab_identity_min`) ;
+- jugement de Claude Haiku en vision : « la vue représente-t-elle le personnage décrit, sous l’angle demandé ? » (JSON strict).
+
+Il produit un rapport HTML (planche contact, prompts, références, scores, coûts) dans `docs/smoke/<date>.html`. Le fondateur le signe à la main avant de clore un jalon L.
+
+**6. Artefacts de revue.**
+
+- La CI joint traces, vidéos et captures Playwright en cas d’échec.
+- Sur chaque PR qui touche `apps/web` ou `studio_core/lab`, elle joint aussi une planche contact PNG de tous les médias produits par le parcours de bout en bout, pour un coup d’œil humain.
+
 ## 20. Plan d’exécution : jalons et tickets
 
-Le développement suit dix jalons, M0 à M9, ordonnés par dépendances. Chaque ticket fait de quelques heures à deux jours de travail pour un agent de code supervisé ; les durées indiquées sont des estimations pour un fondateur seul assisté d’un agent. Ordre d’exécution : M0 → M1 → M2 → M3 → M4 → M5 → M8 → M6 → M7 → M9. M8 passe avant M6 pour obtenir un épisode complet de bout en bout dès la semaine 10, puis la QC automatique réduit le temps de revue.
+Le développement suit des jalons ordonnés par dépendances. Chaque ticket fait de quelques heures à deux jours de travail pour un agent de code supervisé ; les durées indiquées sont des estimations pour un fondateur seul assisté d’un agent.
 
-*Diagram: Dix jalons et quatre portes : on ne passe à la suite qu’avec un résultat mesuré (graphe des jalons · 10 jalons, 4 portes de phase)*
+**Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 (M3-01 à M3-03 ✅, puis M3-09, M3-04 à M3-08, M3-10, M3-11) → **U1** → **L1** → **L2** → M4 → M5 → M8 → M6 → M7 → M9.
 
-M2 et M3 ne dépendent que de M1 et peuvent avancer en parallèle si deux agents travaillent ; tout le reste est séquentiel.
+- **U1 — Socle UX.** Cadre, système visuel, médias, temps réel, mentions, bibliothèque.
+- **L1 — Vertical slice « du personnage à la vidéo ».** Testable dans le navigateur avant tout pipeline d’épisode.
+- **L2 — Creative Lab complet.** Lieux, accessoires, tenues, voix, zones, versions, modes, démarrage.
+- **Pourquoi L2 avant M4.** Un épisode a besoin d’une distribution, de lieux et de voix avec des capsules. Le planificateur de références de M4 n’a rien à planifier sans elles, et le Lab est l’outil qui les crée.
+- **M8 avant M6.** Il passe toujours avant M6, pour obtenir un épisode complet le plus tôt possible.
 
-### M0 — Fondations (semaine 1)
+| Jalon | Dépend de | Débloque | Durée estimée |
+| --- | --- | --- | --- |
+| M3 (suite) | M3-01 à M3-03 | U1, L1 (générations réelles et factices par spec) | 1,5 semaine |
+| U1 | M2-05, M3-11 | Tous les écrans | 1 semaine |
+| L1 | U1, M3 | Vertical slice ; L2 ; M5-06 (chat déjà livré) | 2 semaines |
+| L2 | L1 | M4 (capsules remplies), M7-03 (adoption), M8-05 (candidates dans la bibliothèque) | 2,5 semaines |
+| M4 | M1, M2, L1 (spec, surcharges) | M5 | 1,5 semaine |
+| M5 | M4, L1 (panneau Claude, `generations`) | M8 | 2 semaines |
+| M8 | M5 | M6 (épisode complet de bout en bout, semaine 15 environ) | 2 semaines |
+| M6 | M8 | M7 | 3 semaines |
+| M7 | M6 | M9 | 1,5 semaine |
+| M9 | M7 | — | phase 3 |
+
+Parallélisme possible avec deux agents : U1-01 à U1-04 en parallèle de M3-04 à M3-07 ; L2-01 à L2-04 en parallèle de M4-01 à M4-03.
+
+**Statut au 19 décembre 2026 :** M0, M1, M2 et M3-01 à M3-03 sont faits (CI verte). M3-04 est en cours, non commité, et sera repris sur la spec de génération (M3-09).
+
+### M0 — Fondations (semaine 1) ✅
 
 | ID | Tâche | Critères d’acceptation |
 | --- | --- | --- |
@@ -1547,7 +2552,7 @@ M2 et M3 ne dépendent que de M1 et peuvent avancer en parallèle si deux agents
 | M0-05 | FastAPI : `/health`, erreurs RFC 9457, export OpenAPI, génération du client TS | `/health` rapporte base, stockage, Temporal ; `pnpm gen:api` produit le client |
 | M0-06 | Next.js : Auth.js avec liste blanche, mise en page (navigation, panneau de chat vide) | Playwright : connexion OK, e-mail hors liste refusé |
 
-### M1 — Canon (semaines 2 et 3)
+### M1 — Canon (semaines 2 et 3) ✅
 
 | ID | Tâche | Critères d’acceptation |
 | --- | --- | --- |
@@ -1560,7 +2565,9 @@ M2 et M3 ne dépendent que de M1 et peuvent avancer en parallèle si deux agents
 | M1-07 | Routes API univers, entités, événements, change sets, règles | Tests d’intégration sur chaque route |
 | M1-08 | `scripts/seed_demo_universe.py` : Mira, Gus, laverie, chaussette rouge, règles | Requêtes d’état renvoient les valeurs attendues (bandage gauche depuis ép. 12) |
 
-### M2 — Assets et capsules (semaine 4)
+### M2 — Assets et capsules (semaine 4) ✅
+
+M2-05 est repris par U1-07 : les pages de canon deviennent des onglets de la fiche d’entité de la bibliothèque, avec les mêmes tests.
 
 | ID | Tâche | Critères d’acceptation |
 | --- | --- | --- |
@@ -1570,18 +2577,84 @@ M2 et M3 ne dépendent que de M1 et peuvent avancer en parallèle si deux agents
 | M2-04 | Service d’embedding DINOv2 sur Modal + index pgvector + `nearest_views` par angle | Embedder factice en test ; `scripts/smoke_embed.py` sur GPU réel |
 | M2-05 | Pages de canon : golden record, grille de capsule, historique, curseur de temps d’histoire | Playwright : l’état de Mira change entre l’ép. 11 et l’ép. 12 |
 
-### M3 — Fournisseurs (semaines 5 et 6)
+### M3 — Fournisseurs (semaines 5 et 6, puis 1,5 semaine après la révision 2)
+
+Ordre dans le jalon : M3-01 à M3-03 ✅, puis M3-09, M3-04, M3-05, M3-06, M3-07, M3-10, M3-11, M3-08.
 
 | ID | Tâche | Critères d’acceptation |
 | --- | --- | --- |
-| M3-01 | `providers/base.py`, chargement de `capabilities.yaml`, normalisation des erreurs | Clé inconnue dans le YAML = erreur au démarrage |
-| M3-02 | `BudgetGuard` + `cost_ledger` | 20 réservations concurrentes ne dépassent jamais le budget ; `BudgetExceeded` non retentable |
-| M3-03 | `FakeVideoBackend`, `FakeImageBackend`, `FakeLLM` | Échecs, latence et coût configurables |
-| M3-04 | `MetaMuseVideoBackend` : `build_generate/edit/continue`, `submit`, `poll`, `download`, normalisation vidéo | Snapshots des corps de requête ; cassettes pour statuts et erreurs ; balise sans média refusée avant envoi |
+| M3-01 ✅ | `providers/base.py`, chargement de `capabilities.yaml`, normalisation des erreurs | Clé inconnue dans le YAML = erreur au démarrage |
+| M3-02 ✅ | `BudgetGuard` + `cost_ledger` | 20 réservations concurrentes ne dépassent jamais le budget ; `BudgetExceeded` non retentable |
+| M3-03 ✅ | `FakeVideoBackend`, `FakeImageBackend`, `FakeLLM` | Échecs, latence et coût configurables |
+| M3-09 *(nouveau)* | ADR 0004, partie contrat : `PromptDoc`, `GenerationSpec`, `SpecReference`, `Region`, `ReferenceOverride`, `ReferenceAttrs`, `EntityProfile`, `CapsuleManifest` ; protocoles `build(spec)` / `run` ; fakes adaptés avec empreinte visuelle (section 19) ; schémas et types TS régénérés | Tests des fakes portés et verts ; aller-retour JSON des nouveaux modèles ; spec avec balise sans média refusée par `build` ; la couleur d’une sortie factice change quand la première référence change ; `pnpm gen:api` et `export_schemas` à jour |
+| M3-04 *(révisé)* | `MetaMuseVideoBackend` : `build(spec)` pour generate, edit et continue ; `submit`, `poll`, `download`, normalisation vidéo | Snapshots des corps de requête pour les trois opérateurs ; cassettes pour statuts et erreurs ; balise sans média refusée avant envoi |
 | M3-05 | `FalMuseVideoBackend` | La même suite de tests de contrat passe, paramétrée sur les deux back ends |
-| M3-06 | `MetaMuseImageBackend` (+ fal) | Tests de contrat ; tailles multiples de 16 respectées |
-| M3-07 | Voix temporaires ElevenLabs | Cassette ; fichier WAV stocké comme asset |
-| M3-08 | Scripts smoke réels (`smoke_muse_video.py`, `smoke_muse_image.py`) | Vérification manuelle, coût < 2 $ |
+| M3-06 *(révisé)* | `MetaMuseImageBackend` (+ fal) : generate (1 à 10 sorties), edit, variation, masque si `supports.mask_edit`, sinon repli textuel | Tests de contrat ; tailles multiples de 16 respectées ; N sorties = N fichiers ; repli de zone noté dans la spec |
+| M3-07 *(révisé)* | ElevenLabs : synthèse vocale + conception de voix (aperçus) ; `AudioBackend` factice | Cassettes ; WAV stocké comme asset ; une conception renvoie N aperçus stockés |
+| M3-10 *(nouveau)* | `BudgetGuard` : portée `lab`, enveloppe d’exploration, `estimate(spec)` ; `cost_ledger.generation_id` et `scope` (migration) ; `GET /budget` | 20 réservations concurrentes ne dépassent jamais le plafond du Lab ; estimation = montant réglé pour les fakes ; une réservation `lab` ne touche jamais un budget d’épisode |
+| M3-11 *(nouveau)* | Catalogue des modèles : `params` dans `capabilities.yaml`, `GET /capabilities` (paramètres, limites, coût, disponibilité selon les secrets) | Clé de paramètre inconnue = erreur au démarrage ; valeur hors bornes = 422 ; un back end sans secret n’est pas listé (fakes listés hors production) |
+| M3-08 | Scripts smoke réels (`smoke_muse_video.py`, `smoke_muse_image.py`, `smoke_voice.py`) | Vérification manuelle, coût < 2 $ |
+
+### U1 — Socle UX (1 semaine) *(nouveau)*
+
+| ID | Tâche | Critères d’acceptation |
+| --- | --- | --- |
+| U1-01 | Système visuel : jetons (couleurs, états du cycle de vie, espacements, typographie embarquée), shadcn/ui, lucide. Composants `LifecycleBadge`, `CostChip`, `TagChip`, `SuggestedTagChip`, `MentionPill`, `MetaRow`, `RefChip` (auto, manuel, temporaire), `JobProgress`. Galerie `/dev/ui`. | `/dev/ui` montre chaque composant dans chaque état ; captures Playwright stables (deux exécutions identiques) ; axe : aucune violation grave ; `/dev/ui` renvoie 404 en production |
+| U1-02 | Cadre : rail des sept espaces, barre du haut (univers, ⌘K, mode, budget, jobs), panneau Claude repliable avec contexte, tiroir de jobs, routes `/u/[u]/…`, redirections des anciennes routes | Playwright : navigation entre les sept espaces à la souris et au clavier (`G` + lettre) ; panneau et tiroir gardent leur état ; anciennes URL redirigées |
+| U1-03 | Sélection globale (Zustand), multi-sélection dans les grilles (⇧, ⌘), puce de contexte dans le panneau Claude | Vitest sur le store ; Playwright : sélectionner 2 images affiche 2 vignettes dans le contexte ; `Échap` vide la sélection |
+| U1-04 | Médias : `MediaCard` (image, vidéo, audio ; ratio réel ; lecture au survol), `Gallery` virtualisée par curseur, `Viewer` (zoom, pas à pas vidéo, infos, navigation), `AudioPlayer` (forme d’onde) | Playwright sur médias factices : la visionneuse s’ouvre, zoome, navigue ; la vidéo avance ; le pas à pas change d’image (contrôle `canvas`) ; 2 000 cartes défilent sans bloquer (temps de rendu mesuré) |
+| U1-05 | Temps réel : `GET /stream?universe_id=` (SSE via `NOTIFY`), hook client qui invalide les clés TanStack, tiroir de jobs alimenté par SSE | Intégration : un événement publié arrive au client ; Playwright : une génération factice passe de la file à terminé sans rechargement |
+| U1-06 | Sélecteur `@` et palette ⌘K : `GET /mentions`, éditeur TipTap sérialisé en `PromptDoc`, pastilles liées à l’`entity_id` | Vitest : sérialisation `PromptDoc` aller-retour ; Playwright : taper « @mi » liste Mira avec vignette ; `Entrée` insère la pastille ; la requête capturée contient l’`entity_id` ; renommer l’entité met à jour le libellé |
+| U1-07 | Bibliothèque v1 (remplace `EntityTable`) : grille de cartes, filtres (type, cycle de vie, tags), recherche ; fiche d’entité à onglets reprenant M2-05 (État dans le temps, Historique, Capsule) | Playwright : Mira et Gus en cartes avec badge Canon ; le test de canon de M2-05 (ép. 11 sans condition, ép. 12 bandage) passe depuis la fiche |
+
+### L1 — Vertical slice « du personnage à la vidéo » (2 semaines) *(nouveau)*
+
+**Critère du jalon (Playwright, fournisseurs factices, en CI).** Le parcours part d’un univers vide, dans le navigateur, sans aucun script :
+
+1. Nouveau personnage, puis description ;
+2. Claude structure la description ;
+3. 4 concepts, comparaison, choix ;
+4. 6 vues et 4 expressions ;
+5. tags proposés puis corrigés ;
+6. références approuvées une à une et ancre ;
+7. capsule, puis entrée au canon ;
+8. dans le Lab, « @Nom salue la caméra » : vidéo de 6 s qui se lit dans la galerie.
+
+À chaque étape, le coût estimé est visible. La page de budget et `cost_ledger` donnent le même total. Les médias affichés passent les contrôles de la section 19.
+
+**Smoke réel** : `scripts/smoke_vertical_slice.py`, moins de 3 $, rapport signé par le fondateur.
+
+| ID | Tâche | Critères d’acceptation |
+| --- | --- | --- |
+| L1-01 | DDL de la révision 2 (section 7) : migration `0004_creative_lab`, modèles SQLAlchemy, refonte de `takes` autour de `generations` ; `CLAUDE.md` mis à jour (règle 7) | `upgrade` → `downgrade` → `upgrade` ; tests existants verts ; une entité `draft` n’apparaît ni dans les projections, ni dans le lint, ni dans `GET /entities/{id}/state` (409 `entity_is_draft`) |
+| L1-02 | Brouillons et chemin vers le canon : `POST /universes/{id}/drafts`, `PATCH /entities/{id}`, profils versionnés. `EntityCreated` sur un brouillon le promeut. Transitions de `lifecycle`. Événement `CapsuleVersionPublished` + réducteur + `EntityState.capsule_version`. | Intégration : brouillon → proposé (`candidate`) → appliqué (`canonical`) ; change set rejeté → `draft` ; appliqué sur `ep-n` → `approved`, puis `canonical` à la publication ; slug libéré par l’archivage |
+| L1-03 | Explorations et générations : routes de la section 16. `LabGenerationWorkflow` : réservation `lab`, `request` + hash avant soumission, copie des sorties, vignettes, signal `cancel`. Fil de la galerie et SSE. | Environnement de test Temporal avec fakes : N sorties → N assets ; `content_policy` → état d’échec lisible, sans nouvelle tentative ; annulation avant soumission → réservation libérée ; un `submit` qui échoue laisse `request_hash` écrit ; `confirm_usd` insuffisant → 409 `confirmation_required` |
+| L1-04 | Mentions et références dans le Lab : `GET /mentions`, rendu `PromptDoc` → balises, `POST /references/plan` (rules-1 version Lab), plateau auto, manuel et temporaire, surcharges | Tests unitaires : planificateur déterministe, au plus le maximum du modèle, jamais deux tenues pour une même entité ; chaque référence de la spec porte `source` et `scope` ; un renommage ne change pas la mention stockée |
+| L1-05 | Actions Claude ponctuelles : `/assist/structure-profile`, `/assist/improve-prompt`, `/assist/suggest-tags` (vision), `/assist/voice-brief` ; prompts dans `agents/prompts/`, modèles en configuration, `BudgetGuard` (portée `lab`), Langfuse | FakeLLM : sorties validées par Pydantic (`EntityProfile`) ; 3 essais puis erreur RFC 9457 lisible ; coût présent dans `cost_ledger` avec `scope = 'lab'` |
+| L1-06 | Écrans S3 et S4 : liste des explorations ; compositeur (éditeur à mentions, sélecteur de modèle et paramètres via `/capabilities`, plateau de références, coût estimé, lancement) ; galerie groupée par génération ; actions par sortie ; inspecteur (spec, requête, hash, lignage) | Playwright : prompt avec @Mira → références auto en vignettes → en retirer une, ajouter un upload → coût affiché → 4 images en direct → garder 1, rejeter 1 → l’inspecteur montre la requête exacte et le hash ; contrôles de médias de la section 19 sur les 4 images |
+| L1-07 | Parcours S5, étapes 1 à 9 : rail d’étapes, description et import, carte de profil, concepts, comparaison (2 à 4, zoom synchronisé), choix, modification globale et variations, planche (`CharacterSheetWorkflow`, `config/lab_presets.yaml`), tags suggérés et métadonnées, édition groupée | Playwright : étapes 1 à 9 avec fakes ; la comparaison montre 3 sorties côte à côte ; la planche produit 6 vues avec angle pré-rempli ; les tags édités persistent après rechargement ; quitter puis reprendre depuis l’accueil rouvre la bonne étape |
+| L1-08 | Étapes 10 et 12 : planche des références par rôle, promotion, approbation une à une au clavier, ancre ; couverture et cohérence (`ReferenceIndex`, embedder factice) ; `POST /entities/{id}/capsule/build` ; onglet Références de la fiche ; onglet Références de S16 (version minimale) | Intégration : le manifeste ne contient que des items approuvés et son SHA-256 est stable ; Playwright : approuver 6 vues et 1 ancre rend la liste de contrôle verte ; une vue sous le seuil (embedder factice) est signalée ; un agent ne peut pas marquer d’ancre (403) |
+| L1-09 | Étape 11, version minimale : voix du fournisseur ou conception depuis une description (fakes), répliques de test, choix → item `voice` | Playwright : 3 aperçus lisibles (durée et fréquence vérifiées) ; la voix choisie apparaît dans la capsule |
+| L1-10 | Étapes 13 et 14 : « Proposer au canon » (`POST /entities/{id}/canonize`), carte de diff + lint, approbation ; sceau dans la bibliothèque et le sélecteur `@` | Playwright : après approbation, le sélecteur `@` montre le sceau et la carte de la bibliothèque le badge Canon v1 ; intégration : `get_entity_state` (outil du showrunner) renvoie l’entité et `capsule_version = 1` |
+| L1-11 | Vidéo dans le Lab avec un personnage canonique : génération vidéo par spec (fake Muse Video), références automatiques depuis la capsule v1, durée et format, lecture dans la galerie et la visionneuse | Playwright : la carte vidéo se lit (`currentTime > 0`), durée = paramètre ± 1 image, couleur attendue ; les SHA-256 des références de la requête sont ceux des ancres de la capsule v1 |
+| L1-12 | Panneau Claude v1 (avance M5-06) : `POST /chat` en SSE avec espace et sélection ; directeur artistique et ses outils ; cartes (proposition, génération chiffrée « Lancer », comparaison) ; historique par exploration | Playwright (FakeLLM) : sélectionner 2 images et demander une comparaison → la réponse cite les deux ; « propose 3 variantes » → carte avec prompts et coût ; « Lancer » démarre 3 générations ; en Director et Copilot, aucune génération ne part sans clic |
+| L1-13 | Vertical slice de bout en bout et vérification des médias : `e2e/vertical-slice.spec.ts`, helpers `e2e/media.ts`, pile e2e (`scripts/e2e_stack.py` : API + worker + Temporal de dev, fournisseurs factices), planche contact en artefact CI ; `scripts/smoke_vertical_slice.py` | Critère du jalon vert en CI ; smoke réel exécuté une fois et rapport versionné dans `docs/smoke/` |
+
+### L2 — Creative Lab complet (2,5 semaines) *(nouveau)*
+
+| ID | Tâche | Critères d’acceptation |
+| --- | --- | --- |
+| L2-01 | Parcours Nouveau lieu et Nouvel accessoire (préréglages : angles, éclairages jour et nuit, plaques ; vues, détails, échelle) jusqu’au canon | Playwright : un lieu passe du brouillon au canon avec des références `location_plate` approuvées |
+| L2-02 | Tenues et looks : variantes avec `outfit_slug`, « essayer une tenue » sans changer l’identité, entrée au canon d’une tenue (nouvelle version de capsule) | Intégration : la capsule v2 n’est en vigueur qu’à partir de son `story_pos` ; v1 reste servie avant |
+| L2-03 | Modification par zone : rectangle et lasso → masque PNG, consigne → génération `edit` (masque ou repli) ; zone et intervalle sur une vidéo → `edit` | Le masque stocké a la taille de la source ; la requête contient le masque ou le repli textuel ; Playwright : dessiner une zone et lancer l’édition depuis la visionneuse |
+| L2-04 | Comparaison avancée : lecture vidéo synchronisée, volet A/B, différences de prompt, de références et de paramètres, score d’identité | Playwright : deux vidéos restent synchronisées à ± 1 image après lecture et pause |
+| L2-05 | Versions et lignage : graphe de lignage d’une sortie, frise des versions d’une entité (profils, capsules), comparaison v1 ↔ v2, « restaurer comme brouillon » | Playwright : comparer v1 et v2 ; intégration : un plan publié pointe toujours vers les SHA-256 de v1 |
+| L2-06 | Scènes à plusieurs personnages et directions artistiques : planificateur multi-entités (quota par entité), explorations `style` → proposition de mise à jour de `universes.style` (humain seulement) | Unitaire : quota respecté ; Playwright : une image de style approuvée devient ancre de style de l’univers |
+| L2-07 | Studio de voix complet : bibliothèque, conception, comparaison de répliques, dialogue à deux voix | Playwright : un dialogue à deux voix se lit dans l’ordre |
+| L2-08 | Références de mouvement : courtes vidéos (marche, demi-tour) avec le personnage → rôle `motion` | Vidéo ≥ 4 s, format conforme, promue en `motion` |
+| L2-09 | Modes et interruptions : sélecteur, enveloppe, `LabAutopilotWorkflow`, arrêts sur incertitude, `POST /workflows/{id}/signal` (`pause`, `resume`, `cancel`, `amend`, `set_mode`), contrôles du tiroir de jobs | Test de workflow : l’Autopilot s’arrête à la validation des références et à 80 % de l’enveloppe ; `pause` ne soumet plus de job ; `amend` change le prompt de la génération suivante |
+| L2-10 | Démarrage et accueil : création d’univers (format, direction artistique avec images de style), import de l’univers de démo depuis l’interface (`POST /universes/demo`), accueil S1 | Playwright depuis une base vide : créer un univers → l’accueil propose « Nouveau personnage » ; l’import de démo est idempotent |
+| L2-11 | Galerie globale : filtres (entité mentionnée, modèle, état, coût, date), filtres enregistrés, actions groupées, « plus comme celle-ci » (pgvector) | Intégration : la recherche par similarité renvoie d’abord les sorties du même personnage (embedder factice) |
 
 ### M4 — Compilateur (semaines 6 et 7)
 
@@ -1590,8 +2663,8 @@ M2 et M3 ne dépendent que de M1 et peuvent avancer en parallèle si deux agents
 | M4-01 | `lower_story` via l’agent cinématographe (FakeLLM en test) | Somme des durées = cible ± 2 s ; chaque réplique dans un plan |
 | M4-02 | `derive_contracts` | Le bandage gauche de Mira devient un prédicat sur chaque plan où elle apparaît |
 | M4-03 | `group_units` | Tests par propriétés : aucune unité > durée max ; ordre et couverture des plans conservés |
-| M4-04 | `plan_references` (rules-1) | Contraintes dures respectées ; taille ≤ limite ; résultat déterministe |
-| M4-05 | Dialecte Muse (Jinja2) et numérotation des balises | Snapshots ; chaque `@ImageN` a son média |
+| M4-04 *(révisé)* | `plan_references` (rules-1) avec capsule en vigueur au `story_pos` et `reference_overrides` (`PUT /generation-units/{id}/reference-overrides`) | Contraintes dures respectées ; taille ≤ limite ; résultat déterministe ; une surcharge invalide seulement son unité ; une capsule v2 publiée à l’ép. 20 n’affecte pas l’ép. 19 |
+| M4-05 *(révisé)* | Dialecte Muse (Jinja2), numérotation des balises, sortie en `GenerationSpec` | Snapshots ; chaque `@ImageN` a son média ; la spec produite est acceptée par `build` des deux back ends Muse |
 | M4-06 | `cache_key`, `artifacts`, `artifact_edges`, `invalidate` | Modifier une réplique invalide seulement son unité et ses descendants |
 
 ### M5 — Orchestration et agents (semaines 7 et 8)
@@ -1599,13 +2672,13 @@ M2 et M3 ne dépendent que de M1 et peuvent avancer en parallèle si deux agents
 | ID | Tâche | Critères d’acceptation |
 | --- | --- | --- |
 | M5-01 | Worker Temporal, enveloppes d’activités (heartbeats, politiques de retry) | L’environnement de test Temporal exécute un workflow vide |
-| M5-02 | `GenerateUnitWorkflow` (section 12) avec les états de prise (section 13) | Avec fakes : retry si `retryable`, arrêt sur `content_policy`, sortie copiée dans le stockage |
-| M5-03 | `EpisodeBuildWorkflow` avec signaux de portes et requêtes de statut | Test : portes signalées dans l’ordre ; annulation propre ; reprise après redémarrage du worker |
+| M5-02 *(révisé)* | `GenerateUnitWorkflow` (section 12) avec les états de prise (section 13), chaque prise liée à une `generation` | Avec fakes : retry si `retryable`, arrêt sur `content_policy`, sortie copiée dans le stockage ; coût réglé avec `scope = 'episode'` |
+| M5-03 *(révisé)* | `EpisodeBuildWorkflow` avec signaux de portes, requêtes de statut, signaux génériques (`pause`, `amend`, `replace_reference`, `regenerate`, `set_mode`) et `episodes.mode` | Test : portes signalées dans l’ordre ; annulation propre ; reprise après redémarrage du worker ; en Autopilot, la porte animatique passe seule sans avertissement de lint, jamais la porte script |
 | M5-04 | Boucle d’agent showrunner : outils, validation, 3 retries, Langfuse | Conversation scriptée (FakeLLM) produit une `StoryIR` valide et un change set |
 | M5-05 | Constructeur de context pack | Budget de tokens respecté ; priorités tronquées dans l’ordre |
-| M5-06 | `POST /chat` en SSE + panneau de chat avec cartes `StoryIR` et diff de change set | Playwright : approuver un change set depuis le chat |
-| M5-07 | Animatique : plaques ou keyframes, voix temporaires, diaporama FFmpeg | MP4 d’animatique produit avec les fakes |
-| M5-08 | Page épisode : bande de plans, barre de portes, progression en direct | Playwright : intention → script approuvé → animatique approuvée → génération lancée |
+| M5-06 *(révisé)* | Showrunner dans le panneau Claude existant (L1-12), espace production : cartes `StoryIR` et diff de change set | Playwright : approuver un change set depuis le chat |
+| M5-07 *(révisé)* | Storyboard et animatique : images clés par plan (générations d’images, régénérables), voix temporaires, diaporama FFmpeg | MP4 d’animatique produit avec les fakes ; régénérer une image clé ne recompile que son plan |
+| M5-08 *(révisé)* | Espace épisode S13 et S14 : onglets Script (éditeur `StoryIR` à mentions, conflits), Storyboard (cartes de plan, caméra, plateau de références modifiable, coût par unité, « Ouvrir dans le Lab »), Génération (progression, interruptions), estimation totale avant lancement | Playwright : intention → script approuvé → remplacer une référence sur un plan → animatique approuvée → estimation affichée → génération lancée ; « Ouvrir dans le Lab » crée une exploration pré-remplie sans modifier l’épisode |
 
 ### M6 — QC et réparation (semaines 11 à 13)
 
@@ -1624,11 +2697,11 @@ M2 et M3 ne dépendent que de M1 et peuvent avancer en parallèle si deux agents
 
 | ID | Tâche | Critères d’acceptation |
 | --- | --- | --- |
-| M7-01 | API et page de file de revue, raccourcis clavier, chips de raison | Playwright : 10 items traités au clavier seul |
-| M7-02 | Notes datées sur l’image → défaut manuel → réparation | Une note crée un défaut et lance la réparation |
-| M7-03 | Page de plan : prises côte à côte, courbe de dérive, piste de défauts, tiroir de lignage | Requête exacte et références visibles pour chaque prise |
-| M7-04 | Carte de l’histoire et page des change sets | Fils ouverts affichés ; approbation d’un diff |
-| M7-05 | Page des coûts | Totaux identiques à `cost_ledger` |
+| M7-01 *(révisé)* | Boîte de validation S16 complète : onglets Références, Canon, Prises, Portes, Arrêts Autopilot ; raccourcis clavier, chips de raison | Playwright : 10 items de types mélangés traités au clavier seul |
+| M7-02 *(révisé)* | Notes par zone et temps sur une prise (composant de zone de L2-03) → défaut manuel → réparation | Une note crée un défaut et lance la réparation |
+| M7-03 *(révisé)* | Page de plan S15 : prises côte à côte, courbe de dérive, piste de défauts, tiroir de lignage, surcharges de références, « Adopter une génération du Lab » (`POST /takes/adopt`) | Requête exacte et références visibles pour chaque prise ; une génération adoptée passe par la QC et garde son lignage vers l’exploration |
+| M7-04 *(révisé)* | Univers S12 : carte de l’histoire, chronologie du canon avec versions de capsule ; diffs de canon dans S16 | Fils ouverts affichés ; approbation d’un diff |
+| M7-05 *(révisé)* | Page des coûts : par jour, espace (Lab, production), modèle, épisode, exploration | Totaux identiques à `cost_ledger` |
 
 ### M8 — Post-production, export et déploiement (semaines 9 et 10, juste après M5)
 
@@ -1638,7 +2711,7 @@ M2 et M3 ne dépendent que de M1 et peuvent avancer en parallèle si deux agents
 | M8-02 | Assemblage FFmpeg, mixage des re-doublages, loudness | Durée finale = somme des plans ± 1 image ; −14 LUFS ± 1 |
 | M8-03 | Sous-titres ASS et SRT depuis le script, alignés | Chaque réplique affichée pendant sa diction ± 150 ms |
 | M8-04 | Upscale, profils d’export, variantes d’accroche | Trois fichiers 1080×1920 + proxy de revue |
-| M8-05 | Porte finale → fusion de branche → enrichissement des capsules avec garde de dérive | Événements dans `main` ; images sous le seuil exclues |
+| M8-05 *(révisé)* | Porte finale → fusion de branche → enrichissement des capsules avec garde de dérive ; les images retenues arrivent en références candidates dans la bibliothèque et l’onglet Références de S16 | Événements dans `main` ; images sous le seuil exclues ; candidates visibles avec leur prise d’origine |
 | M8-06 | `scripts/run_golden_episode.py` en CI | L’épisode doré passe sans réseau payant |
 | M8-07 | Déploiement : images Docker, Fly.io, Vercel, Temporal Cloud, Modal, Sentry | Vérification manuelle : un épisode réel produit en production |
 
@@ -1656,39 +2729,60 @@ M2 et M3 ne dépendent que de M1 et peuvent avancer en parallèle si deux agents
 
 ## 21. Fichier CLAUDE.md pour l’agent de code
 
-Copie ce bloc à la racine du dépôt avant le premier ticket. Il résume les règles que l’agent doit relire à chaque session.
+Copie ce bloc à la racine du dépôt avant le premier ticket. Il résume les règles que l’agent doit relire à chaque session ; la version en vigueur est le fichier `CLAUDE.md` du dépôt, tenu à jour ticket après ticket (révision 2 : règles 11 et 12, conventions d’interface).
 
 ```markdown
 # AI Animation Studio — instructions for coding agents
 
 ## What this is
-An AI-native animation studio. Canon is an event-sourced ledger; episodes are compiled
-from canon into generation requests; generators are swappable back ends; QC checks every take.
-Full spec: docs/plan.md. Read sections 2, 3, 9 before changing domain code.
+An AI-native animation studio with two connected workspaces: a Creative Lab for free
+experimentation (drafts only) and a Production Studio for episodes, sharing one World Engine.
+Canon is an event-sourced ledger; episodes are compiled from canon into generation requests;
+generators are swappable back ends; QC checks every take.
+Full spec: docs/plan.md. Read sections 2, 3, 9 before changing domain code, and section 17
+before any UI work. Milestone order: docs/plan.md section 20 (revision 2, ADR 0004).
 
 ## Commands
 - Setup: `uv sync && pnpm install && docker compose -f infra/docker-compose.yml up -d`
+- Check local services: `uv run python scripts/check_env.py`
 - Migrate: `uv run alembic upgrade head`
+- Demo universe: `uv run python scripts/seed_demo_universe.py` (idempotent; data in config/demo)
+- GPU embeddings: `modal deploy infra/modal/embed.py`, then `uv run python scripts/smoke_embed.py a.png b.png` (paid; never in tests)
 - API: `uv run uvicorn services.api.main:app --reload`
 - Worker: `uv run python -m services.worker.main`
 - Web: `pnpm --filter web dev`
-- Tests: `uv run pytest -q` ; `pnpm --filter web test` ; `uv run python scripts/run_golden_episode.py`
+- Tests: `uv run pytest -q` ; `pnpm --filter web test` ; `pnpm --filter web e2e` ; `uv run python scripts/run_golden_episode.py`
 - Types: `uv run python scripts/export_schemas.py` after any change in studio_core/ir
-- Lint: `uv run ruff check . && uv run mypy packages/core` ; `pnpm lint`
+- API client: `pnpm gen:api` after any change in an API route or DTO
+- Lint: `uv run ruff check . && uv run ruff format --check . && uv run mypy packages/core services` ; `pnpm lint`
+
+`pnpm --filter web e2e` starts the API itself (`scripts/e2e_api.py`) on a seeded `studio_e2e` database
+of the compose Postgres; set `E2E_DATABASE_URL` to use another one.
+Integration tests (`tests/integration`) start Postgres+pgvector with testcontainers; set
+`TEST_DATABASE_URL` to reuse an existing database instead (it is wiped by the tests).
+Storage tests start MinIO the same way; set `TEST_S3_ENDPOINT_URL` (and `TEST_S3_ACCESS_KEY_ID`,
+`TEST_S3_SECRET_ACCESS_KEY`) to use a running server instead (each session uses its own bucket).
 
 ## Hard rules
 1. Never call a paid provider in tests. Use Fake* backends, FakeLLM and cassettes.
 2. Every paid call goes through BudgetGuard. No direct adapter calls from workflows.
-3. Nothing writes canon except ChangeSet.apply(). Agents only propose.
+3. Nothing writes canon except ChangeSetService.apply() and the publication merge
+   (BranchService.publish()). Agents only propose.
 4. IR models are frozen, extra="forbid". Schema change = ADR + migration + regenerated TS types, same PR.
 5. Temporal workflow code is deterministic: no I/O, no datetime.now(), no random, no LLM calls.
    All of that lives in activities.
 6. Copy every provider output to our object store immediately (Meta deletes after 30 days).
-7. Store the exact provider request (takes.request) and its sha256 before submitting.
+7. Store the exact provider request and its sha256 before submitting
+   (generations.request from L1-01; takes.request before it).
 8. Thresholds, budgets, model names: config files or settings, never literals in code.
-9. One ticket per branch and PR; commit messages start with the ticket ID.
+9. One ticket per commit (see docs/decisions.md for the branch policy); commit messages start with the ticket ID.
 10. If something is ambiguous, pick the simplest option consistent with docs/plan.md,
     write one line in docs/decisions.md, continue.
+11. Experimentation never writes canon. Lab objects are drafts; only ChangeSetService.apply()
+    and BranchService.publish() move an entity to approved/canonical. Anchors and canon entry
+    are human decisions in every mode (Director, Copilot, Autopilot).
+12. The UI is part of the product: every main user action must be doable from the UI (no
+    script, SQL or manual API call). A paid action shows its estimate before launch.
 
 ## Conventions
 - Python 3.12, async everywhere in I/O code, type hints required, ruff + mypy strict in core.
@@ -1697,6 +2791,14 @@ Full spec: docs/plan.md. Read sections 2, 3, 9 before changing domain code.
 - Errors: raise domain exceptions from studio_core/errors.py; API maps them to RFC 9457.
 - Logs: structlog with episode_id/unit_id/take_id bound when known.
 - Frontend: server data via TanStack Query + generated client; no fetch() in components.
+  Creative objects are shown visually (thumbnails at their real ratio, players), never as JSON
+  tables. Lifecycle badges and colours follow docs/plan.md section 17.4. Mentions are
+  `PromptDoc` segments bound to entity ids, never plain `@Name` text.
+- UI tests check the media actually displayed (sha256, size, duration, fake colour fingerprint),
+  not just that an element exists (docs/plan.md section 19).
+- Repository layout: `packages/core/studio_core` (all domain logic), `services/api`, `services/worker`,
+  `apps/web`, `packages/ts-types` (generated, never edit), `migrations` (Alembic), `config` (YAML).
+  `services/*` and `apps/web` depend on `packages/*`, never the reverse.
 
 ## Definition of done
 - Acceptance criteria of the ticket covered by tests that pass in CI.
@@ -1720,6 +2822,13 @@ Ces points ne bloquent pas le démarrage : l’agent applique le choix par défa
 | Langue des épisodes | Anglais, sous-titres FR en option | M8 |
 | Upscaler 720p → 1080p | À évaluer sur 5 plans de référence | M8 |
 | Conditions commerciales et droits sur les sorties de chaque fournisseur | Lecture des conditions + avis juridique | Avant la première monétisation |
+| **Révision 2** — Place du Lab complet (L2) | Avant le compilateur (M4) ; alternative : après M8 pour un premier épisode vers la semaine 12, avec lieux et voix créés plus tard | Validation du plan révisé |
+| **Révision 2** — Plafond quotidien du Lab et seuil de confirmation | 30 $ par jour ; confirmation au-delà de 1 $ | L1 |
+| **Révision 2** — Mode par défaut | Copilot | L1 |
+| **Révision 2** — Voix | Item de capsule du personnage ; une entité `voice` partagée seulement si deux personnages partagent une voix | L1-09 |
+| **Révision 2** — Adopter une vidéo du Lab comme prise d’épisode | Autorisé si format et durée correspondent, avec QC obligatoire | M7-03 |
+| **Révision 2** — Modèle d’image par défaut du Lab | Muse Image 2 (Meta, sinon fal) ; Seedance et autres via le registre | L1 |
+| **Révision 2** — Masque de zone sans support natif | Repli : consigne localisée par Claude + recadrage en référence | L2-03 |
 
 ## Sources
 

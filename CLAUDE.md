@@ -1,9 +1,12 @@
 # AI Animation Studio — instructions for coding agents
 
 ## What this is
-An AI-native animation studio. Canon is an event-sourced ledger; episodes are compiled
-from canon into generation requests; generators are swappable back ends; QC checks every take.
-Full spec: docs/plan.md. Read sections 2, 3, 9 before changing domain code.
+An AI-native animation studio with two connected workspaces: a Creative Lab for free
+experimentation (drafts only) and a Production Studio for episodes, sharing one World Engine.
+Canon is an event-sourced ledger; episodes are compiled from canon into generation requests;
+generators are swappable back ends; QC checks every take.
+Full spec: docs/plan.md. Read sections 2, 3, 9 before changing domain code, and section 17
+before any UI work. Milestone order: docs/plan.md section 20 (revision 2, ADR 0004).
 
 ## Commands
 - Setup: `uv sync && pnpm install && docker compose -f infra/docker-compose.yml up -d`
@@ -35,11 +38,17 @@ Storage tests start MinIO the same way; set `TEST_S3_ENDPOINT_URL` (and `TEST_S3
 5. Temporal workflow code is deterministic: no I/O, no datetime.now(), no random, no LLM calls.
    All of that lives in activities.
 6. Copy every provider output to our object store immediately (Meta deletes after 30 days).
-7. Store the exact provider request (takes.request) and its sha256 before submitting.
+7. Store the exact provider request and its sha256 before submitting
+   (generations.request from L1-01; takes.request before it).
 8. Thresholds, budgets, model names: config files or settings, never literals in code.
 9. One ticket per commit (see docs/decisions.md for the branch policy); commit messages start with the ticket ID.
 10. If something is ambiguous, pick the simplest option consistent with docs/plan.md,
     write one line in docs/decisions.md, continue.
+11. Experimentation never writes canon. Lab objects are drafts; only ChangeSetService.apply()
+    and BranchService.publish() move an entity to approved/canonical. Anchors and canon entry
+    are human decisions in every mode (Director, Copilot, Autopilot).
+12. The UI is part of the product: every main user action must be doable from the UI (no
+    script, SQL or manual API call). A paid action shows its estimate before launch.
 
 ## Conventions
 - Python 3.12, async everywhere in I/O code, type hints required, ruff + mypy strict in core.
@@ -48,6 +57,11 @@ Storage tests start MinIO the same way; set `TEST_S3_ENDPOINT_URL` (and `TEST_S3
 - Errors: raise domain exceptions from studio_core/errors.py; API maps them to RFC 9457.
 - Logs: structlog with episode_id/unit_id/take_id bound when known.
 - Frontend: server data via TanStack Query + generated client; no fetch() in components.
+  Creative objects are shown visually (thumbnails at their real ratio, players), never as JSON
+  tables. Lifecycle badges and colours follow docs/plan.md section 17.4. Mentions are
+  `PromptDoc` segments bound to entity ids, never plain `@Name` text.
+- UI tests check the media actually displayed (sha256, size, duration, fake colour fingerprint),
+  not just that an element exists (docs/plan.md section 19).
 - Repository layout: `packages/core/studio_core` (all domain logic), `services/api`, `services/worker`,
   `apps/web`, `packages/ts-types` (generated, never edit), `migrations` (Alembic), `config` (YAML).
   `services/*` and `apps/web` depend on `packages/*`, never the reverse.

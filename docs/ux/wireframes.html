@@ -1,0 +1,2967 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>AI Animation Studio — maquettes de l’interface (révision 2)</title>
+    <style>
+      :root {
+        --bg: #0b0c10;
+        --p1: #121419;
+        --p2: #181b22;
+        --p3: #20242d;
+        --line: #2a2f3a;
+        --tx: #e8eaf0;
+        --mu: #8d94a3;
+        --mu2: #5f6675;
+        --vi: #8b5cf6;
+        --vi2: #2a1f4a;
+        --am: #f59e0b;
+        --am2: #3a2a0b;
+        --gr: #10b981;
+        --gr2: #0c3327;
+        --in: #6366f1;
+        --in2: #1f2150;
+        --re: #ef4444;
+        --re2: #3b1414;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: #07080b;
+        color: var(--tx);
+        font:
+          13px/1.45 ui-sans-serif,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          Inter,
+          sans-serif;
+      }
+      a {
+        color: inherit;
+      }
+      .doc {
+        max-width: 1500px;
+        margin: 0 auto;
+        padding: 28px 20px 80px;
+      }
+      .doc > header h1 {
+        font-size: 24px;
+        margin: 0 0 6px;
+      }
+      .doc > header p {
+        color: var(--mu);
+        margin: 0 0 14px;
+        max-width: 900px;
+      }
+      .toc {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 12px 0 28px;
+      }
+      .toc a {
+        padding: 4px 10px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        text-decoration: none;
+        color: var(--mu);
+      }
+      .toc a:hover {
+        color: var(--tx);
+        border-color: var(--mu2);
+      }
+      section.mock {
+        margin: 0 0 46px;
+      }
+      section.mock > h2 {
+        font-size: 17px;
+        margin: 0 0 4px;
+      }
+      section.mock > p {
+        color: var(--mu);
+        margin: 0 0 12px;
+        max-width: 1100px;
+      }
+      .fit {
+        width: 100%;
+        overflow: hidden;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+      }
+      .frame {
+        width: 1440px;
+        height: 900px;
+        transform-origin: top left;
+        display: grid;
+        grid-template-rows: 52px 1fr 38px;
+        grid-template-columns: 184px 1fr 330px;
+        background: var(--bg);
+      }
+      .frame.noclaude {
+        grid-template-columns: 184px 1fr;
+      }
+      .top {
+        grid-column: 1/-1;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--line);
+        background: var(--p1);
+      }
+      .uni {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+      }
+      .uni i {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: linear-gradient(135deg, #6366f1, #ec4899);
+      }
+      .search {
+        flex: 1;
+        max-width: 520px;
+        height: 32px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        padding: 0 10px;
+        color: var(--mu2);
+        gap: 8px;
+        background: var(--p2);
+      }
+      .search kbd {
+        margin-left: auto;
+      }
+      kbd {
+        font:
+          11px ui-monospace,
+          monospace;
+        border: 1px solid var(--line);
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        padding: 0 5px;
+        color: var(--mu);
+      }
+      .seg {
+        display: flex;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .seg span {
+        padding: 5px 10px;
+        color: var(--mu);
+      }
+      .seg span.on {
+        background: var(--vi2);
+        color: #d9ccff;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 3px 10px;
+        color: var(--mu);
+        white-space: nowrap;
+      }
+      .jobs {
+        color: #d9ccff;
+        border-color: #4b3a85;
+      }
+      .spin {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        border: 2px solid var(--vi);
+        border-right-color: transparent;
+        display: inline-block;
+      }
+      .avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: #2c3140;
+      }
+      .rail {
+        border-right: 1px solid var(--line);
+        background: var(--p1);
+        padding: 12px 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .rail a {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        color: var(--mu);
+        text-decoration: none;
+      }
+      .rail a.on {
+        background: var(--p3);
+        color: var(--tx);
+      }
+      .rail a b {
+        margin-left: auto;
+        background: var(--am);
+        color: #1a1200;
+        border-radius: 999px;
+        font-size: 11px;
+        padding: 0 6px;
+      }
+      .rail .ico {
+        width: 18px;
+        text-align: center;
+      }
+      .main {
+        overflow: hidden;
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-width: 0;
+      }
+      .claude {
+        border-left: 1px solid var(--line);
+        background: var(--p1);
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .claude header {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      .claude header h3 {
+        margin: 0;
+        font-size: 13px;
+        color: #d9ccff;
+      }
+      .ctx {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        margin-top: 8px;
+        color: var(--mu);
+        font-size: 12px;
+      }
+      .ctx .art {
+        width: 30px;
+        height: 40px;
+        border-radius: 4px;
+      }
+      .msgs {
+        flex: 1;
+        overflow: hidden;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .m {
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: var(--p2);
+        max-width: 92%;
+      }
+      .m.me {
+        align-self: flex-end;
+        background: #1e2533;
+      }
+      .m.cl {
+        border-left: 2px solid var(--vi);
+      }
+      .card {
+        border: 1px solid #4b3a85;
+        background: linear-gradient(180deg, #1b1530, #15121f);
+        border-radius: 10px;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .card h4 {
+        margin: 0;
+        font-size: 12px;
+        color: #d9ccff;
+      }
+      .composer {
+        border-top: 1px solid var(--line);
+        padding: 10px 12px;
+      }
+      .composer .box {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 8px 10px;
+        color: var(--mu2);
+        background: var(--p2);
+        display: flex;
+        justify-content: space-between;
+      }
+      .jobsbar {
+        grid-column: 1/-1;
+        border-top: 1px solid var(--line);
+        background: var(--p1);
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        padding: 0 14px;
+        color: var(--mu);
+        font-size: 12px;
+      }
+      .prog {
+        width: 90px;
+        height: 6px;
+        border-radius: 9px;
+        background: var(--p3);
+        overflow: hidden;
+        display: inline-block;
+        vertical-align: middle;
+      }
+      .prog i {
+        display: block;
+        height: 100%;
+        background: var(--vi);
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--line);
+        background: var(--p2);
+        color: var(--tx);
+        border-radius: 8px;
+        padding: 6px 11px;
+        white-space: nowrap;
+      }
+      .btn.pri {
+        background: #f2f3f7;
+        color: #0b0c10;
+        border-color: #f2f3f7;
+        font-weight: 600;
+      }
+      .btn.vi {
+        background: var(--vi2);
+        border-color: #4b3a85;
+        color: #e3d9ff;
+      }
+      .btn.ok {
+        background: var(--gr2);
+        border-color: #14614a;
+        color: #b6f3dc;
+      }
+      .btn.no {
+        background: var(--re2);
+        border-color: #6b2020;
+        color: #ffc9c9;
+      }
+      .btn.sm {
+        padding: 3px 8px;
+        font-size: 12px;
+      }
+      .cost {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 999px;
+        padding: 1px 8px;
+        font-size: 12px;
+        background: var(--am2);
+        color: #ffd88a;
+        border: 1px solid #6b4b0c;
+        white-space: nowrap;
+      }
+      .cost.done {
+        background: var(--p3);
+        color: var(--mu);
+        border-color: var(--line);
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        border-radius: 999px;
+        padding: 1px 8px;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .b-draft {
+        color: #c4c8d2;
+        border: 1px dashed #6b7280;
+      }
+      .b-cand {
+        background: var(--am2);
+        color: #ffd88a;
+      }
+      .b-appr {
+        background: var(--gr2);
+        color: #9ff0cf;
+      }
+      .b-canon {
+        background: var(--in2);
+        color: #c7c9ff;
+      }
+      .b-arch {
+        color: var(--mu2);
+        border: 1px solid var(--line);
+      }
+      .tag {
+        display: inline-flex;
+        border-radius: 6px;
+        padding: 1px 7px;
+        background: var(--p3);
+        color: #c9ced8;
+        font-size: 12px;
+      }
+      .tag.sug {
+        background: transparent;
+        border: 1px dashed var(--vi);
+        color: #cbb8ff;
+      }
+      .men {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: #1d2232;
+        border: 1px solid #33405e;
+        border-radius: 999px;
+        padding: 0 8px 0 2px;
+        color: #dfe6ff;
+        font-weight: 500;
+      }
+      .men .av {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+      }
+      .men .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--in);
+      }
+      .men .dot.d {
+        background: #9ca3af;
+      }
+      .ref {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 3px 8px 3px 3px;
+        background: var(--p2);
+        font-size: 12px;
+      }
+      .ref .art {
+        width: 26px;
+        height: 34px;
+        border-radius: 4px;
+      }
+      .ref.auto {
+        border-color: #4b3a85;
+        box-shadow: inset 2px 0 0 var(--vi);
+      }
+      .ref.tmp {
+        border-style: dashed;
+        background: repeating-linear-gradient(135deg, var(--p2) 0 6px, #1d2029 6px 12px);
+      }
+      .ref em {
+        font-style: normal;
+        font-size: 10px;
+        color: #cbb8ff;
+        background: var(--vi2);
+        border-radius: 4px;
+        padding: 0 4px;
+      }
+      .ref.man em {
+        color: #ddd;
+        background: var(--p3);
+      }
+      .ref.tmp em {
+        color: #ffd88a;
+        background: var(--am2);
+      }
+      .panel {
+        background: var(--p1);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px;
+      }
+      .panel > h3 {
+        margin: 0 0 8px;
+        font-size: 12px;
+        color: var(--mu);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .col {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .mu {
+        color: var(--mu);
+      }
+      .sm {
+        font-size: 12px;
+      }
+      .h {
+        font-size: 18px;
+        font-weight: 650;
+        margin: 0;
+      }
+      .art {
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(
+          165deg,
+          hsl(var(--h, 220) 35% 26%),
+          hsl(calc(var(--h, 220) + 40) 30% 12%)
+        );
+        border-radius: 8px;
+      }
+      .art::before {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 22%;
+        width: 30%;
+        aspect-ratio: 1;
+        transform: translateX(-50%);
+        border-radius: 50%;
+        background: hsl(var(--h, 220) 45% 62%);
+      }
+      .art::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        bottom: -6%;
+        width: 62%;
+        height: 44%;
+        transform: translateX(-50%);
+        border-radius: 45% 45% 10% 10%;
+        background: hsl(calc(var(--h, 220) + 15) 50% 46%);
+      }
+      .art.loc::before {
+        top: auto;
+        bottom: 38%;
+        left: 0;
+        width: 100%;
+        height: 30%;
+        transform: none;
+        border-radius: 0;
+        aspect-ratio: auto;
+        background: hsl(var(--h) 30% 30%);
+      }
+      .art.loc::after {
+        bottom: 0;
+        width: 100%;
+        height: 38%;
+        border-radius: 0;
+        background: hsl(var(--h) 25% 18%);
+      }
+      .art.side::before {
+        left: 56%;
+      }
+      .art.back::before {
+        background: hsl(var(--h, 220) 30% 40%);
+      }
+      .thumb {
+        position: relative;
+      }
+      .thumb .art {
+        width: 100%;
+        aspect-ratio: 2/3;
+      }
+      .thumb .ov {
+        position: absolute;
+        inset: auto 6px 6px 6px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .thumb .tl {
+        position: absolute;
+        top: 6px;
+        left: 6px;
+        display: flex;
+        gap: 4px;
+      }
+      .thumb .tr {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+      }
+      .chk {
+        width: 18px;
+        height: 18px;
+        border-radius: 5px;
+        border: 1.5px solid #cfd3dc;
+        background: #0008;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+      }
+      .chk.on {
+        background: var(--tx);
+        color: #0b0c10;
+      }
+      .star {
+        color: #ffd166;
+      }
+      .x {
+        color: #ff8a8a;
+      }
+      .rej {
+        opacity: 0.38;
+      }
+      .kept {
+        outline: 2px solid #ffd166;
+        outline-offset: 2px;
+        border-radius: 9px;
+      }
+      .play {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .play::after {
+        content: "";
+        border-left: 18px solid #fffc;
+        border-top: 11px solid transparent;
+        border-bottom: 11px solid transparent;
+      }
+      .dur {
+        background: #000a;
+        border-radius: 4px;
+        padding: 0 5px;
+        font-size: 11px;
+      }
+      .skel {
+        background: linear-gradient(90deg, var(--p2), var(--p3), var(--p2));
+        border-radius: 8px;
+      }
+      .grid4 {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+      }
+      .grid5 {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 12px;
+      }
+      .grid6 {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 10px;
+      }
+      .steps {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      .steps span {
+        padding: 4px 9px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        color: var(--mu);
+        font-size: 12px;
+      }
+      .steps span.done {
+        color: #9ff0cf;
+        border-color: #14614a;
+      }
+      .steps span.on {
+        background: var(--tx);
+        color: #0b0c10;
+        border-color: var(--tx);
+        font-weight: 600;
+      }
+      .field {
+        display: grid;
+        grid-template-columns: 110px 1fr;
+        gap: 8px;
+        align-items: start;
+        padding: 5px 0;
+        border-bottom: 1px solid #1e222b;
+      }
+      .field > span:first-child {
+        color: var(--mu);
+        font-size: 12px;
+      }
+      .sw {
+        display: inline-block;
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        vertical-align: middle;
+        margin-right: 4px;
+        border: 1px solid #0006;
+      }
+      .bar {
+        height: 8px;
+        border-radius: 9px;
+        background: var(--p3);
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+      }
+      .gauge {
+        height: 4px;
+        border-radius: 4px;
+        background: var(--p3);
+        overflow: hidden;
+        margin-top: 5px;
+      }
+      .gauge i {
+        display: block;
+        height: 100%;
+        background: var(--gr);
+      }
+      .gauge.bad i {
+        background: var(--re);
+      }
+      .tabs {
+        display: flex;
+        gap: 2px;
+        border-bottom: 1px solid var(--line);
+      }
+      .tabs span {
+        padding: 7px 12px;
+        color: var(--mu);
+        border-bottom: 2px solid transparent;
+      }
+      .tabs span.on {
+        color: var(--tx);
+        border-color: var(--tx);
+      }
+      .diff div {
+        font:
+          11px ui-monospace,
+          monospace;
+        padding: 3px 8px;
+        border-radius: 5px;
+        background: #0f2a1f;
+        color: #a7f3d0;
+        margin-bottom: 4px;
+      }
+      .prompt {
+        border: 1px solid var(--line);
+        background: var(--p2);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 14px;
+        line-height: 1.9;
+      }
+      .legend {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        margin: 0 0 34px;
+      }
+      .legend .panel {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .region {
+        position: absolute;
+        border: 2px dashed #fff;
+        border-radius: 6px;
+        box-shadow: 0 0 0 9999px #0006;
+      }
+      .compass {
+        display: inline-flex;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 1.5px solid var(--mu);
+        position: relative;
+        vertical-align: middle;
+      }
+      .compass::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 6px;
+        height: 1.5px;
+        background: var(--tx);
+        transform-origin: left center;
+        transform: rotate(var(--a, 0deg));
+      }
+    </style>
+  </head>
+  <body>
+    <div class="doc">
+      <header>
+        <h1>AI Animation Studio — maquettes de l’interface</h1>
+        <p>
+          Révision 2 du plan (docs/plan.md, section 17) : Creative Lab, bibliothèque, parcours «
+          Nouveau personnage », production et validation. Maquettes haute fidélité indicatives ; les
+          données sont fictives. Images remplacées par des silhouettes.
+        </p>
+        <nav class="toc">
+          <a href="#legend">Langage visuel</a><a href="#s1">S1</a><a href="#s4">S4</a
+          ><a href="#s5a">S5</a><a href="#s5b">S5</a><a href="#s5c">S5</a><a href="#s5d">S5</a
+          ><a href="#s6">S6</a><a href="#s8">S8</a><a href="#s9">S9</a><a href="#s14">S14</a
+          ><a href="#s16">S16</a>
+        </nav>
+      </header>
+      <section class="mock" id="legend">
+        <h2>Langage visuel (section 17.4)</h2>
+        <p>Chaque notion a un code visuel unique et constant dans toute l’application.</p>
+        <div class="legend">
+          <div class="panel">
+            <h3>Cycle de vie</h3>
+            <div class="row">
+              <span class="badge b-draft">✎ Brouillon</span
+              ><span class="badge b-cand">◷ Candidat</span
+              ><span class="badge b-appr">✓ Approuvé</span
+              ><span class="badge b-canon">⬢ Canon v2</span
+              ><span class="badge b-arch">Archivé</span>
+            </div>
+            <span class="mu sm"
+              >Brouillon → Candidat → Approuvé → Canon. Seul le World Ledger fait passer à Approuvé
+              ou Canon.</span
+            >
+          </div>
+          <div class="panel">
+            <h3>Références</h3>
+            <div class="row">
+              <span class="ref auto"
+                ><span class="art" style="--h: 300"></span>Mira · ancre<em>auto</em></span
+              ><span class="ref man"
+                ><span class="art" style="--h: 310"></span>Mira · tasse<em>manuel</em></span
+              ><span class="ref tmp"
+                ><span class="art" style="--h: 20"></span>croquis.png<em>temporaire</em></span
+              >
+            </div>
+            <span class="mu sm"
+              >Auto (planificateur, liseré violet), manuelle, temporaire (hachurée : cette
+              génération ou épinglée).</span
+            >
+          </div>
+          <div class="panel">
+            <h3>Mentions, tags, métadonnées</h3>
+            <div class="row">
+              <span class="men"
+                ><span class="av art" style="--h: 300"></span>Mira<span class="dot"></span></span
+              ><span class="men"
+                ><span class="av art" style="--h: 100"></span>Sans nom<span
+                  class="dot d"
+                ></span></span
+              ><span class="tag">#écharpe-rouge</span><span class="tag sug">#nuit ✓✗</span>
+            </div>
+            <div class="field">
+              <span>Angle</span><span><span class="compass" style="--a: -45deg"></span> 45°</span>
+            </div>
+            <span class="mu sm"
+              >Mention = identifiant d’entité. Tag suggéré par Claude = violet pointillé. Métadonnée
+              = champ typé.</span
+            >
+          </div>
+          <div class="panel">
+            <h3>Coût</h3>
+            <div class="row">
+              <span class="cost">≈ 0,16 $</span><span class="cost done">0,16 $</span
+              ><span class="btn pri">Générer · ≈ 0,16 $</span>
+            </div>
+            <span class="mu sm"
+              >Estimation avant (ambre), montant réglé après (neutre). Confirmation explicite
+              au-delà du seuil.</span
+            >
+          </div>
+          <div class="panel">
+            <h3>Claude</h3>
+            <div class="card">
+              <h4>Proposition</h4>
+              <div class="row">
+                <span class="cost">≈ 0,12 $</span><span class="btn vi sm">Lancer</span
+                ><span class="btn sm">Ignorer</span>
+              </div>
+            </div>
+            <span class="mu sm"
+              >Tout ce que Claude propose est violet ; rien n’est lancé sans clic hors
+              Autopilot.</span
+            >
+          </div>
+          <div class="panel">
+            <h3>Modes</h3>
+            <div class="seg" style="align-self: flex-start">
+              <span>Director</span><span class="on">Copilot</span><span>Autopilot</span>
+            </div>
+            <span class="mu sm"
+              >Le mode s’applique au contexte affiché (exploration ou épisode). Interrompre,
+              modifier, remplacer et régénérer restent possibles dans tous les modes.</span
+            >
+          </div>
+        </div>
+      </section>
+      <section class="mock" id="s1">
+        <h2>S1 — Accueil</h2>
+        <p>
+          Point d’entrée : reprendre un travail, voir ce qui attend une décision, le budget du jour
+          et les dernières générations. Les actions rapides ouvrent les parcours guidés.
+        </p>
+        <div class="fit">
+          <div class="frame">
+            <div class="top">
+              <div class="uni"><i></i>Moon Laundromat ▾</div>
+              <div class="search">⌕ Rechercher, aller à, @mentionner… <kbd>⌘K</kbd></div>
+              <div class="seg" title="Mode du contexte affiché">
+                <span class="">Director</span><span class="on">Copilot</span
+                ><span class="">Autopilot</span>
+              </div>
+              <span class="pill">Lab 4,20 / 30 $ · Jour 18 / 150 $</span
+              ><span class="pill jobs"><span class="spin"></span>3 jobs</span
+              ><span class="avatar"></span>
+            </div>
+            <nav class="rail">
+              <a class="on"><span class="ico">⌂</span>Accueil</a
+              ><a class=""><span class="ico">✦</span>Creative Lab</a
+              ><a class=""><span class="ico">▦</span>Bibliothèque</a
+              ><a class=""><span class="ico">◎</span>Univers</a
+              ><a class=""><span class="ico">▶</span>Production</a
+              ><a class=""><span class="ico">✓</span>Validation<b>5</b></a
+              ><a class=""><span class="ico">$</span>Coûts</a>
+            </nav>
+            <div class="main">
+              <div class="row">
+                <div class="grow">
+                  <p class="h">Bonsoir. Où en étions-nous ?</p>
+                  <span class="mu">Univers Moon Laundromat · série « Laverie de nuit »</span>
+                </div>
+                <span class="btn pri">+ Nouveau personnage</span
+                ><span class="btn">+ Nouvelle exploration</span
+                ><span class="btn">+ Nouvel épisode</span>
+              </div>
+              <div class="panel">
+                <h3>Reprendre</h3>
+                <div class="grid4">
+                  <div class="row">
+                    <div style="width: 70px">
+                      <div class="art" style="--h: 35; height: 92px"></div>
+                    </div>
+                    <div class="col" style="gap: 3px">
+                      <b>Arthur</b><span class="badge b-draft">✎ Brouillon</span
+                      ><span class="mu sm">Nouveau personnage · étape 7/14</span
+                      ><span class="cost done">1,20 $</span>
+                    </div>
+                  </div>
+                  <div class="row">
+                    <div style="width: 70px">
+                      <div class="art loc" style="--h: 160; height: 92px"></div>
+                    </div>
+                    <div class="col" style="gap: 3px">
+                      <b>Café de nuit</b><span class="mu sm">Exploration · scène</span
+                      ><span class="mu sm">12 générations</span
+                      ><span class="cost done">2,10 $</span>
+                    </div>
+                  </div>
+                  <div class="row">
+                    <div style="width: 70px; position: relative">
+                      <div class="art" style="--h: 260; height: 92px"></div>
+                      <div class="play"></div>
+                    </div>
+                    <div class="col" style="gap: 3px">
+                      <b>Ép. 14 · La chaussette</b
+                      ><span class="badge b-cand">Porte 2 en attente</span
+                      ><span class="mu sm">Storyboard · 14 plans</span
+                      ><span class="cost done">31 / 50 $</span>
+                    </div>
+                  </div>
+                  <div class="row">
+                    <div style="width: 70px">
+                      <div class="art" style="--h: 300; height: 92px"></div>
+                    </div>
+                    <div class="col" style="gap: 3px">
+                      <b>Mira · tenue pluie</b><span class="badge b-cand">◷ Candidat</span
+                      ><span class="mu sm">2 références à valider</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="row" style="align-items: stretch">
+                <div class="panel grow">
+                  <h3>À valider (5)</h3>
+                  <div class="col">
+                    <div class="row">
+                      <div style="width: 30px">
+                        <div class="art" style="--h: 35; height: 40px"></div>
+                      </div>
+                      <span class="grow">4 références candidates · <b>Arthur</b></span
+                      ><span class="badge b-cand">Références</span><span class="btn sm">Voir</span>
+                    </div>
+                    <div class="row">
+                      <div style="width: 30px">
+                        <div class="art" style="--h: 300; height: 40px"></div>
+                      </div>
+                      <span class="grow">Change set · Mira tenue pluie à partir de l’ép. 15</span
+                      ><span class="badge b-canon">Canon</span><span class="btn sm">Voir</span>
+                    </div>
+                    <div class="row">
+                      <div style="width: 30px">
+                        <div class="art side" style="--h: 35; height: 40px"></div>
+                      </div>
+                      <span class="grow">Autopilot arrêté · vue -45° dérive (0,71)</span
+                      ><span class="badge" style="background: var(--vi2); color: #d9ccff"
+                        >Autopilot</span
+                      ><span class="btn sm">Décider</span>
+                    </div>
+                    <div class="row">
+                      <div style="width: 30px; position: relative">
+                        <div class="art" style="--h: 260; height: 40px"></div>
+                      </div>
+                      <span class="grow">Porte 2 · animatique de l’ép. 14</span
+                      ><span class="badge b-appr">Porte</span><span class="btn sm">Ouvrir</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="panel" style="width: 360px">
+                  <h3>Budget</h3>
+                  <div class="col">
+                    <div>
+                      <div class="row sm">
+                        <span class="grow">Lab aujourd’hui</span><span>4,20 / 30 $</span>
+                      </div>
+                      <div class="bar"><i style="width: 14%; background: var(--vi)"></i></div>
+                    </div>
+                    <div>
+                      <div class="row sm">
+                        <span class="grow">Global aujourd’hui</span><span>18 / 150 $</span>
+                      </div>
+                      <div class="bar"><i style="width: 12%; background: var(--am)"></i></div>
+                    </div>
+                    <div>
+                      <div class="row sm">
+                        <span class="grow">Épisode 14</span><span>31 / 50 $</span>
+                      </div>
+                      <div class="bar"><i style="width: 62%; background: var(--gr)"></i></div>
+                    </div>
+                    <span class="mu sm"
+                      >Chaque action payante affiche son estimation avant lancement.</span
+                    >
+                  </div>
+                </div>
+              </div>
+              <div class="panel">
+                <h3>Générations récentes</h3>
+                <div class="grid6">
+                  <div class="thumb">
+                    <div class="art" style="--h: 35"></div>
+                    <div class="ov"><span class="cost done">0,04 $</span></div>
+                  </div>
+                  <div class="thumb">
+                    <div class="art" style="--h: 300"></div>
+                    <div class="play"></div>
+                    <div class="ov">
+                      <span class="cost done">0,96 $</span><span class="dur">0:06</span>
+                    </div>
+                  </div>
+                  <div class="thumb">
+                    <div class="art loc" style="--h: 160"></div>
+                    <div class="ov"><span class="cost done">0,04 $</span></div>
+                  </div>
+                  <div class="thumb">
+                    <div class="art side" style="--h: 35"></div>
+                    <div class="ov"><span class="cost done">0,04 $</span></div>
+                  </div>
+                  <div class="thumb">
+                    <div class="art" style="--h: 200"></div>
+                    <div class="ov"><span class="cost done">0,04 $</span></div>
+                  </div>
+                  <div class="thumb">
+                    <div class="art" style="--h: 260"></div>
+                    <div class="play"></div>
+                    <div class="ov">
+                      <span class="cost done">0,64 $</span><span class="dur">0:06</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <aside class="claude">
+              <header>
+                <h3>✦ Claude · Accueil</h3>
+                <div class="ctx">Contexte : aucune sélection</div>
+              </header>
+              <div class="msgs">
+                <div class="m cl">
+                  Bonsoir. Trois choses peuvent avancer :<br />1. Valider les 4 références d’Arthur
+                  (2 min).<br />2. L’animatique de l’ép. 14 attend la porte 2.<br />3. La vue -45°
+                  d’Arthur dérive : je propose de la régénérer.
+                </div>
+                <div class="card">
+                  <h4>Régénérer la vue -45° d’Arthur</h4>
+                  <span class="mu sm">Même préréglage, ancre ajoutée en référence.</span>
+                  <div class="row">
+                    <span class="cost">≈ 0,04 $</span><span class="btn vi sm">Lancer</span
+                    ><span class="btn sm">Ignorer</span>
+                  </div>
+                </div>
+              </div>
+              <div class="composer">
+                <div class="box"><span>@… Message à Claude</span><kbd>⌘↵</kbd></div>
+              </div>
+            </aside>
+            <div class="jobsbar">
+              <span
+                ><span class="prog"><i style="width: 70%"></i></span> Planche Arthur 7/10 · 0,28 $
+                <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span
+                ><span class="prog"><i style="width: 22%"></i></span> Vidéo test 6 s ·
+                <span class="cost">≈ 0,96 $</span> <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span style="margin-left: auto">⌃ Tous les jobs</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="mock" id="s4">
+        <h2>S4 — Exploration du Creative Lab</h2>
+        <p>
+          Compositeur (prompt à mentions, plateau de références auto, manuelles et temporaires,
+          modèle, paramètres, coût estimé), galerie groupée par génération avec états gardée ou
+          rejetée et jauge de cohérence, inspecteur avec la requête exacte. Claude répond sur la
+          sélection.
+        </p>
+        <div class="fit">
+          <div class="frame">
+            <div class="top">
+              <div class="uni"><i></i>Moon Laundromat ▾</div>
+              <div class="search">⌕ Rechercher, aller à, @mentionner… <kbd>⌘K</kbd></div>
+              <div class="seg" title="Mode du contexte affiché">
+                <span class="">Director</span><span class="on">Copilot</span
+                ><span class="">Autopilot</span>
+              </div>
+              <span class="pill">Lab 4,20 / 30 $ · Jour 18 / 150 $</span
+              ><span class="pill jobs"><span class="spin"></span>3 jobs</span
+              ><span class="avatar"></span>
+            </div>
+            <nav class="rail">
+              <a class=""><span class="ico">⌂</span>Accueil</a
+              ><a class="on"><span class="ico">✦</span>Creative Lab</a
+              ><a class=""><span class="ico">▦</span>Bibliothèque</a
+              ><a class=""><span class="ico">◎</span>Univers</a
+              ><a class=""><span class="ico">▶</span>Production</a
+              ><a class=""><span class="ico">✓</span>Validation<b>5</b></a
+              ><a class=""><span class="ico">$</span>Coûts</a>
+            </nav>
+            <div class="main">
+              <div class="row">
+                <div class="grow">
+                  <span class="mu sm">Creative Lab ›</span>
+                  <b style="font-size: 16px">Café de nuit</b>
+                  <span class="mu sm">· exploration scène · Copilot</span>
+                </div>
+                <span class="btn sm">Épingler des références</span><span class="btn sm">⋯</span>
+              </div>
+              <div class="panel col" style="gap: 10px">
+                <div class="prompt">
+                  <span class="men"
+                    ><span class="av art" style="--h: 35"></span>Arthur<span class="dot"></span
+                  ></span>
+                  et
+                  <span class="men"
+                    ><span class="av art" style="--h: 300"></span>Mira<span class="dot"></span
+                  ></span>
+                  partagent un café au comptoir de
+                  <span class="men"
+                    ><span class="av art" style="--h: 160"></span>Laverie<span
+                      class="dot"
+                    ></span></span
+                  >, la nuit, néons verts, plan moyen, trois-quarts gauche, ambiance tendre.
+                  <span class="btn vi sm" style="float: right">✦ Améliorer avec Claude</span>
+                </div>
+                <div class="row">
+                  <span class="mu sm" style="width: 84px">Références</span>
+                  <span class="ref auto"
+                    ><span class="art" style="--h: 35"></span>Arthur · ancre<em>auto</em></span
+                  ><span class="ref auto"
+                    ><span class="art side" style="--h: 35"></span>Arthur · 3/4 G<em>auto</em></span
+                  ><span class="ref auto"
+                    ><span class="art" style="--h: 300"></span>Mira · ancre<em>auto</em></span
+                  ><span class="ref auto"
+                    ><span class="art loc" style="--h: 160"></span>Laverie · nuit<em>auto</em></span
+                  ><span class="ref tmp"
+                    ><span class="art" style="--h: 20"></span>croquis.png<em>temporaire</em></span
+                  ><span class="ref man"
+                    ><span class="art" style="--h: 310"></span>Mira tasse<em>manuel</em></span
+                  >
+                  <span class="btn sm">+ Ajouter</span><span class="btn sm">⟲ Auto</span
+                  ><span class="mu sm">6 / 10 max · ◆ auto = Reference Planner</span>
+                </div>
+                <div class="row">
+                  <span class="mu sm" style="width: 84px">Modèle</span
+                  ><span class="btn">Muse Image 2 ▾</span><span class="btn">832×1216 ▾</span
+                  ><span class="btn">×4 ▾</span><span class="btn">Image ▸ Vidéo</span>
+                  <span style="margin-left: auto" class="mu sm">reste 25,80 $</span
+                  ><span class="cost">≈ 0,16 $</span
+                  ><span class="btn pri"
+                    >Générer <kbd style="border-color: #0003; color: #333">⌘↵</kbd></span
+                  >
+                </div>
+              </div>
+              <div class="row" style="align-items: stretch; flex: 1; min-height: 0">
+                <div class="col grow" style="min-width: 0">
+                  <div class="tabs">
+                    <span class="on">Toutes</span><span>Gardées</span><span>Rejetées</span
+                    ><span style="margin-left: auto">Tri : récent ▾</span>
+                  </div>
+                  <div class="row sm mu">
+                    « Arthur et Mira partagent un café… » · Muse Image 2 · 4 × 832×1216 ·
+                    <span class="cost done">0,16 $</span> · 12:04 ·
+                    <span class="mu"
+                      >K garder · X rejeter · C comparer · E zone · V variation · P promouvoir</span
+                    >
+                  </div>
+                  <div class="grid4" style="grid-template-columns: repeat(4, 128px)">
+                    <div class="thumb">
+                      <div class="art" style="--h: 35"></div>
+                      <div class="tl"><span class="chk"></span></div>
+                      <div class="tr"></div>
+                      <div class="ov">
+                        <span class="cost done">0,04 $</span><span class="mu sm"></span>
+                      </div>
+                      <div class="gauge"><i style="width: 88%"></i></div>
+                    </div>
+                    <div class="thumb kept">
+                      <div class="art" style="--h: 40"></div>
+                      <div class="tl"><span class="chk on">✓</span></div>
+                      <div class="tr"><span class="star">★</span></div>
+                      <div class="ov">
+                        <span class="cost done">0,04 $</span><span class="mu sm"></span>
+                      </div>
+                      <div class="gauge"><i style="width: 91%"></i></div>
+                    </div>
+                    <div class="thumb">
+                      <div class="art side" style="--h: 30"></div>
+                      <div class="tl"><span class="chk on">✓</span></div>
+                      <div class="tr"></div>
+                      <div class="ov">
+                        <span class="cost done">0,04 $</span><span class="mu sm"></span>
+                      </div>
+                      <div class="gauge"><i style="width: 84%"></i></div>
+                    </div>
+                    <div class="thumb rej">
+                      <div class="art" style="--h: 45"></div>
+                      <div class="tl"><span class="chk"></span></div>
+                      <div class="tr"><span class="x">✕</span></div>
+                      <div class="ov">
+                        <span class="cost done">0,04 $</span><span class="mu sm"></span>
+                      </div>
+                      <div class="gauge bad"><i style="width: 62%"></i></div>
+                    </div>
+                  </div>
+                  <div class="row sm mu">
+                    « … plan large, ils rient » · Muse Video 2 · 6 s · 9:16 ·
+                    <span class="cost">≈ 0,96 $</span> · en cours
+                  </div>
+                  <div class="row">
+                    <div class="thumb" style="width: 128px">
+                      <div class="art" style="--h: 300"></div>
+                      <div class="play"></div>
+                      <div class="ov">
+                        <span class="dur">0:06</span><span class="dur">78 %</span>
+                      </div>
+                    </div>
+                    <div class="skel" style="width: 128px; height: 192px"></div>
+                  </div>
+                </div>
+                <div class="panel col" style="width: 300px; gap: 6px">
+                  <h3>Inspecteur · sortie 2/4</h3>
+                  <div class="row">
+                    <span class="star">★★★★☆</span><span class="btn ok sm">★ Gardée</span>
+                  </div>
+                  <div class="field">
+                    <span>Prompt envoyé</span
+                    ><span class="sm"
+                      >@Image1 and @Image3 share a coffee at the counter of @Image4, at night, green
+                      neon…</span
+                    >
+                  </div>
+                  <div class="field">
+                    <span>Références</span
+                    ><span class="sm"
+                      >Image1 Arthur ancre · Image2 Arthur 3/4 G · Image3 Mira ancre · Image4
+                      Laverie nuit · Image5 croquis (temp.) · Image6 Mira tasse (manuel)</span
+                    >
+                  </div>
+                  <div class="field">
+                    <span>Paramètres</span><span class="sm">muse-image-2.0 · 832×1216 · n=4</span>
+                  </div>
+                  <div class="field">
+                    <span>Hash requête</span><span class="sm">a3f9c1…7be2 ⧉</span>
+                  </div>
+                  <div class="field"><span>Coût</span><span class="sm">0,04 $ (réglé)</span></div>
+                  <div class="field">
+                    <span>Cohérence</span><span class="sm">Arthur 0,91 · Mira 0,87</span>
+                  </div>
+                  <div class="field">
+                    <span>Lignage</span><span class="sm">brief → génération #12 → sortie 2</span>
+                  </div>
+                  <div class="row">
+                    <span class="btn sm">Variation</span><span class="btn sm">Zone…</span
+                    ><span class="btn sm">Promouvoir en référence</span
+                    ><span class="btn sm">Ouvrir ⤢</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <aside class="claude">
+              <header>
+                <h3>✦ Claude · Lab</h3>
+                <div class="ctx">
+                  Contexte : <span class="art" style="--h: 40"></span
+                  ><span class="art" style="--h: 30"></span> 2 sorties
+                </div>
+              </header>
+              <div class="msgs">
+                <div class="m me">Compare ces deux-là. Laquelle tient le mieux Arthur ?</div>
+                <div class="m cl">
+                  La 2 : silhouette voûtée et pull moutarde fidèles à l’ancre (0,91). La 3 décale
+                  les sourcils et le cadrage coupe la tasse de Mira.
+                </div>
+                <div class="card">
+                  <h4>3 variantes de la sortie 2</h4>
+                  <span class="mu sm"
+                    >Même cadrage ; lumière néon plus chaude ; Mira regarde Arthur.</span
+                  >
+                  <div class="row">
+                    <span class="cost">≈ 0,12 $</span><span class="btn vi sm">Lancer</span
+                    ><span class="btn sm">Modifier</span>
+                  </div>
+                </div>
+                <div class="card">
+                  <h4>Promouvoir la sortie 2</h4>
+                  <span class="mu sm">Référence candidate « scène nuit » pour Arthur et Mira.</span>
+                  <div class="row">
+                    <span class="btn vi sm">Appliquer</span><span class="btn sm">Ignorer</span>
+                  </div>
+                </div>
+              </div>
+              <div class="composer">
+                <div class="box"><span>@… Message à Claude</span><kbd>⌘↵</kbd></div>
+              </div>
+            </aside>
+            <div class="jobsbar">
+              <span
+                ><span class="prog"><i style="width: 70%"></i></span> Planche Arthur 7/10 · 0,28 $
+                <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span
+                ><span class="prog"><i style="width: 22%"></i></span> Vidéo test 6 s ·
+                <span class="cost">≈ 0,96 $</span> <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span style="margin-left: auto">⌃ Tous les jobs</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="mock" id="s5a">
+        <h2>S5 — Nouveau personnage · étape 3, Claude structure la description</h2>
+        <p>
+          La proposition de Claude (violet) est éditable champ par champ, avec les différences par
+          rapport à la description d’origine. Rien n’est appliqué sans clic en Copilot. Le rail
+          d’étapes est cliquable : on peut sauter, revenir, reprendre.
+        </p>
+        <div class="fit">
+          <div class="frame">
+            <div class="top">
+              <div class="uni"><i></i>Moon Laundromat ▾</div>
+              <div class="search">⌕ Rechercher, aller à, @mentionner… <kbd>⌘K</kbd></div>
+              <div class="seg" title="Mode du contexte affiché">
+                <span class="">Director</span><span class="on">Copilot</span
+                ><span class="">Autopilot</span>
+              </div>
+              <span class="pill">Lab 4,20 / 30 $ · Jour 18 / 150 $</span
+              ><span class="pill jobs"><span class="spin"></span>3 jobs</span
+              ><span class="avatar"></span>
+            </div>
+            <nav class="rail">
+              <a class=""><span class="ico">⌂</span>Accueil</a
+              ><a class="on"><span class="ico">✦</span>Creative Lab</a
+              ><a class=""><span class="ico">▦</span>Bibliothèque</a
+              ><a class=""><span class="ico">◎</span>Univers</a
+              ><a class=""><span class="ico">▶</span>Production</a
+              ><a class=""><span class="ico">✓</span>Validation<b>5</b></a
+              ><a class=""><span class="ico">$</span>Coûts</a>
+            </nav>
+            <div class="main">
+              <div class="row">
+                <div class="grow">
+                  <span class="mu sm">Nouveau personnage ›</span>
+                  <b style="font-size: 16px">Arthur</b>
+                  <span class="badge b-draft">✎ Brouillon</span>
+                </div>
+                <span class="mu sm">Enregistré à l’instant · on peut quitter et reprendre</span>
+              </div>
+              <div class="steps">
+                <span class="done">Décrire</span><span class="on">Structurer</span
+                ><span class="">Concepts</span><span class="">Comparer</span
+                ><span class="">Planche</span><span class="">Tags</span
+                ><span class="">Références</span><span class="">Voix</span
+                ><span class="">Capsule</span><span class="">Canon</span
+                ><span style="border: none; color: var(--mu2)"
+                  >· étapes cliquables, parcours non linéaire</span
+                >
+              </div>
+              <div class="row" style="align-items: stretch; flex: 1; min-height: 0">
+                <div class="panel col" style="width: 430px">
+                  <h3>Votre description</h3>
+                  <div class="prompt" style="min-height: 150px">
+                    Arthur, vieux veilleur de nuit de la laverie, voûté, très gentil, pull trop
+                    grand couleur moutarde, pantoufles, parle aux machines. Un peu comme le
+                    grand-père de
+                    <span class="men"
+                      ><span class="av art" style="--h: 300"></span>Mira<span
+                        class="dot"
+                      ></span></span
+                    >.
+                  </div>
+                  <div class="row">
+                    <span class="mu sm">Images importées</span>
+                    <div style="width: 54px">
+                      <div class="art" style="--h: 25; height: 72px"></div>
+                    </div>
+                    <div style="width: 54px">
+                      <div class="art side" style="--h: 55; height: 72px"></div>
+                    </div>
+                    <span class="btn sm">+ Importer</span>
+                  </div>
+                  <div class="row">
+                    <span class="mu sm">Direction artistique</span
+                    ><span class="btn sm">Moon Laundromat (univers) ▾</span>
+                  </div>
+                  <span class="mu sm"
+                    >Les images importées deviennent des références temporaires épinglées sur cette
+                    exploration.</span
+                  >
+                </div>
+                <div class="card grow" style="padding: 14px">
+                  <h4>✦ Proposition de Claude · description structurée</h4>
+                  <div class="field">
+                    <span>Nom</span
+                    ><span
+                      ><b>Arthur Penn</b> <span class="btn sm">Arthur ▾ autres noms</span></span
+                    >
+                  </div>
+                  <div class="field">
+                    <span>Logline</span
+                    ><span
+                      >Veilleur de nuit qui parle aux machines et garde les objets perdus.</span
+                    >
+                  </div>
+                  <div class="field">
+                    <span>Noyau d’identité</span
+                    ><span
+                      >silhouette voûtée, 1,68 m · visage rond, sourcils broussailleux blancs · nez
+                      fort · yeux bleu pâle</span
+                    >
+                  </div>
+                  <div class="field">
+                    <span>Palette</span
+                    ><span
+                      ><i class="sw" style="background: #c9a227"></i
+                      ><i class="sw" style="background: #3b4a5a"></i
+                      ><i class="sw" style="background: #f2e8d5"></i
+                      ><i class="sw" style="background: #7a4e2d"></i
+                    ></span>
+                  </div>
+                  <div class="field">
+                    <span>Surface</span
+                    ><span
+                      >pull moutarde trop grand · pantoufles écossaises · trousseau de clés</span
+                    >
+                  </div>
+                  <div class="field">
+                    <span>Personnalité</span><span>lent, chaleureux, malicieux ; parle bas</span>
+                  </div>
+                  <div class="field">
+                    <span>Interdits</span><span>jamais de lunettes · jamais d’uniforme</span>
+                  </div>
+                  <div class="field">
+                    <span>Tags</span
+                    ><span
+                      ><span class="tag sug">#âgé ✓✗</span> <span class="tag sug">#doux ✓✗</span>
+                      <span class="tag sug">#nuit ✓✗</span></span
+                    >
+                  </div>
+                  <div class="field">
+                    <span>Prompt (EN)</span
+                    ><span class="sm mu"
+                      >Elderly stooped night watchman, round face, bushy white eyebrows, oversized
+                      mustard sweater… <u>voir les différences</u> ✎</span
+                    >
+                  </div>
+                  <div class="row" style="margin-top: 6px">
+                    <span class="btn vi">Appliquer</span
+                    ><span class="btn">Appliquer la sélection</span
+                    ><span class="btn">Régénérer <span class="cost">≈ 0,01 $</span></span
+                    ><span class="btn">Ignorer</span><span class="grow"></span
+                    ><span class="btn pri">Continuer → Concepts</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <aside class="claude">
+              <header>
+                <h3>✦ Claude · Lab</h3>
+                <div class="ctx">Contexte : Arthur (brouillon)</div>
+              </header>
+              <div class="msgs">
+                <div class="m cl">
+                  J’ai structuré la description. J’ai déduit « jamais de lunettes » de « regarde de
+                  près les machines » : à confirmer.
+                </div>
+                <div class="m me">
+                  Garde les lunettes interdites, mais ajoute une casquette de laine.
+                </div>
+                <div class="card">
+                  <h4>Révision du profil</h4>
+                  <div class="diff"><div>+ surface.chapeau = casquette de laine grise</div></div>
+                  <div class="row">
+                    <span class="btn vi sm">Appliquer</span><span class="btn sm">Ignorer</span>
+                  </div>
+                </div>
+              </div>
+              <div class="composer">
+                <div class="box"><span>@… Message à Claude</span><kbd>⌘↵</kbd></div>
+              </div>
+            </aside>
+            <div class="jobsbar">
+              <span
+                ><span class="prog"><i style="width: 70%"></i></span> Planche Arthur 7/10 · 0,28 $
+                <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span
+                ><span class="prog"><i style="width: 22%"></i></span> Vidéo test 6 s ·
+                <span class="cost">≈ 0,96 $</span> <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span style="margin-left: auto">⌃ Tous les jobs</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="mock" id="s5b">
+        <h2>S5 — Étapes 4 à 6 : concepts, comparaison, choix ou modification</h2>
+        <p>
+          Les concepts arrivent en direct. La comparaison synchronise le zoom ; Claude argumente par
+          rapport au profil et aux interdits. Chaque concept peut être choisi, varié ou modifié
+          globalement ou par zone, toujours avec son coût affiché.
+        </p>
+        <div class="fit">
+          <div class="frame">
+            <div class="top">
+              <div class="uni"><i></i>Moon Laundromat ▾</div>
+              <div class="search">⌕ Rechercher, aller à, @mentionner… <kbd>⌘K</kbd></div>
+              <div class="seg" title="Mode du contexte affiché">
+                <span class="">Director</span><span class="on">Copilot</span
+                ><span class="">Autopilot</span>
+              </div>
+              <span class="pill">Lab 4,20 / 30 $ · Jour 18 / 150 $</span
+              ><span class="pill jobs"><span class="spin"></span>3 jobs</span
+              ><span class="avatar"></span>
+            </div>
+            <nav class="rail">
+              <a class=""><span class="ico">⌂</span>Accueil</a
+              ><a class="on"><span class="ico">✦</span>Creative Lab</a
+              ><a class=""><span class="ico">▦</span>Bibliothèque</a
+              ><a class=""><span class="ico">◎</span>Univers</a
+              ><a class=""><span class="ico">▶</span>Production</a
+              ><a class=""><span class="ico">✓</span>Validation<b>5</b></a
+              ><a class=""><span class="ico">$</span>Coûts</a>
+            </nav>
+            <div class="main">
+              <div class="row">
+                <div class="grow">
+                  <span class="mu sm">Nouveau personnage ›</span>
+                  <b style="font-size: 16px">Arthur Penn</b>
+                  <span class="badge b-draft">✎ Brouillon</span>
+                </div>
+              </div>
+              <div class="steps">
+                <span class="done">Décrire</span><span class="done">Structurer</span
+                ><span class="done">Concepts</span><span class="on">Comparer</span
+                ><span class="">Planche</span><span class="">Tags</span
+                ><span class="">Références</span><span class="">Voix</span
+                ><span class="">Capsule</span><span class="">Canon</span
+                ><span style="border: none; color: var(--mu2)"
+                  >· étapes cliquables, parcours non linéaire</span
+                >
+              </div>
+              <div class="panel">
+                <div class="row">
+                  <h3 style="margin: 0" class="grow">4 · Concepts · Muse Image 2 · 4 × 832×1216</h3>
+                  <span class="cost done">0,16 $</span
+                  ><span class="btn sm">Générer 4 de plus <span class="cost">≈ 0,16 $</span></span
+                  ><span class="btn sm">Changer de modèle</span>
+                </div>
+                <div class="row" style="margin-top: 10px">
+                  <div class="thumb" style="width: 150px">
+                    <div class="art" style="--h: 35"></div>
+                    <div class="tl"><span class="chk on">✓</span></div>
+                    <div class="ov"><span class="dur">1</span></div>
+                  </div>
+                  <div class="thumb kept" style="width: 150px">
+                    <div class="art" style="--h: 40"></div>
+                    <div class="tl"><span class="chk on">✓</span></div>
+                    <div class="ov"><span class="dur">2</span><span class="star">★</span></div>
+                  </div>
+                  <div class="thumb" style="width: 150px">
+                    <div class="art side" style="--h: 28"></div>
+                    <div class="tl"><span class="chk"></span></div>
+                    <div class="ov"><span class="dur">3</span></div>
+                  </div>
+                  <div class="thumb rej" style="width: 150px">
+                    <div class="art" style="--h: 50"></div>
+                    <div class="tl"><span class="chk"></span></div>
+                    <div class="ov">
+                      <span class="dur">4</span><span class="x">✕ lunettes</span>
+                    </div>
+                  </div>
+                  <div class="col mu sm" style="width: 220px">
+                    Cochez 2 à 4 concepts pour les comparer.<br />K garder · X rejeter · Espace
+                    agrandir
+                  </div>
+                </div>
+              </div>
+              <div class="panel col" style="flex: 1">
+                <div class="row">
+                  <h3 style="margin: 0" class="grow">5 · Comparer (1 · 2) · zoom synchronisé</h3>
+                  <span class="seg"
+                    ><span class="on">Côte à côte</span><span>Volet A/B</span
+                    ><span>Différences</span></span
+                  >
+                </div>
+                <div class="row" style="align-items: stretch; flex: 1">
+                  <div class="col grow">
+                    <div class="art" style="--h: 35; height: 300px"></div>
+                    <div class="row">
+                      <span class="btn ok sm">Choisir ce concept</span
+                      ><span class="btn sm">Modifier…</span><span class="btn sm">Variations</span
+                      ><span class="mu sm">identité vs brief : —</span>
+                    </div>
+                  </div>
+                  <div class="col grow">
+                    <div
+                      class="art"
+                      style="--h: 40; height: 300px; outline: 2px solid #ffd166"
+                    ></div>
+                    <div class="row">
+                      <span class="btn ok sm">Choisir ce concept</span
+                      ><span class="btn sm">Modifier…</span><span class="btn sm">Variations</span>
+                    </div>
+                  </div>
+                  <div class="col" style="width: 250px">
+                    <div class="m cl sm">
+                      Le concept 2 respecte la palette (moutarde, ardoise) et la silhouette voûtée.
+                      Le 1 est plus jeune ; le 4 porte des lunettes (interdit).
+                    </div>
+                    <div class="panel col sm">
+                      <b>Modifier le concept 2</b
+                      ><span class="mu"
+                        >Consigne globale, ou dessiner une zone dans la visionneuse :</span
+                      >
+                      <div class="prompt sm" style="line-height: 1.5">
+                        oreilles un peu plus pointues, rien d’autre
+                      </div>
+                      <div class="row">
+                        <span class="cost">≈ 0,04 $</span
+                        ><span class="btn vi sm">Lancer l’édition</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <aside class="claude">
+              <header>
+                <h3>✦ Claude · Lab</h3>
+                <div class="ctx">
+                  Contexte : <span class="art" style="--h: 35"></span
+                  ><span class="art" style="--h: 40"></span> concepts 1, 2
+                </div>
+              </header>
+              <div class="msgs">
+                <div class="m me">Lequel colle le mieux à la description ?</div>
+                <div class="m cl">
+                  Le 2, sans hésiter. Je propose de le choisir puis de lancer la planche (6 vues, 6
+                  expressions).
+                </div>
+                <div class="card">
+                  <h4>Choisir le 2 et lancer la planche</h4>
+                  <span class="mu sm"
+                    >12 images · Muse Image 2 · référence d’identité : concept 2</span
+                  >
+                  <div class="row">
+                    <span class="cost">≈ 0,48 $</span><span class="btn vi sm">Lancer</span
+                    ><span class="btn sm">Modifier</span>
+                  </div>
+                </div>
+              </div>
+              <div class="composer">
+                <div class="box"><span>@… Message à Claude</span><kbd>⌘↵</kbd></div>
+              </div>
+            </aside>
+            <div class="jobsbar">
+              <span
+                ><span class="prog"><i style="width: 70%"></i></span> Planche Arthur 7/10 · 0,28 $
+                <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span
+                ><span class="prog"><i style="width: 22%"></i></span> Vidéo test 6 s ·
+                <span class="cost">≈ 0,96 $</span> <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span style="margin-left: auto">⌃ Tous les jobs</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="mock" id="s5c">
+        <h2>S5 — Étapes 7 à 10 : planche, tags et métadonnées, validation une à une</h2>
+        <p>
+          La planche part du concept choisi. Les métadonnées (angle, expression) sont connues par
+          construction puis vérifiées. Les tags suggérés sont en violet pointillé. Chaque référence
+          s’approuve ou se rejette individuellement ; l’ancre est un geste humain. La jauge signale
+          les dérives d’identité.
+        </p>
+        <div class="fit">
+          <div class="frame">
+            <div class="top">
+              <div class="uni"><i></i>Moon Laundromat ▾</div>
+              <div class="search">⌕ Rechercher, aller à, @mentionner… <kbd>⌘K</kbd></div>
+              <div class="seg" title="Mode du contexte affiché">
+                <span class="">Director</span><span class="on">Copilot</span
+                ><span class="">Autopilot</span>
+              </div>
+              <span class="pill">Lab 4,20 / 30 $ · Jour 18 / 150 $</span
+              ><span class="pill jobs"><span class="spin"></span>3 jobs</span
+              ><span class="avatar"></span>
+            </div>
+            <nav class="rail">
+              <a class=""><span class="ico">⌂</span>Accueil</a
+              ><a class="on"><span class="ico">✦</span>Creative Lab</a
+              ><a class=""><span class="ico">▦</span>Bibliothèque</a
+              ><a class=""><span class="ico">◎</span>Univers</a
+              ><a class=""><span class="ico">▶</span>Production</a
+              ><a class=""><span class="ico">✓</span>Validation<b>5</b></a
+              ><a class=""><span class="ico">$</span>Coûts</a>
+            </nav>
+            <div class="main">
+              <div class="row">
+                <div class="grow">
+                  <span class="mu sm">Nouveau personnage ›</span>
+                  <b style="font-size: 16px">Arthur Penn</b>
+                  <span class="badge b-draft">✎ Brouillon</span>
+                </div>
+              </div>
+              <div class="steps">
+                <span class="done">Décrire</span><span class="done">Structurer</span
+                ><span class="done">Concepts</span><span class="done">Comparer</span
+                ><span class="done">Planche</span><span class="done">Tags</span
+                ><span class="on">Références</span><span class="">Voix</span
+                ><span class="">Capsule</span><span class="">Canon</span
+                ><span style="border: none; color: var(--mu2)"
+                  >· étapes cliquables, parcours non linéaire</span
+                >
+              </div>
+              <div class="panel">
+                <h3>7 · Planche depuis le concept 2 · métadonnées connues par construction</h3>
+                <div class="row">
+                  <span class="btn sm">☑ Vues (6) <span class="cost done">0,24 $</span></span
+                  ><span class="btn sm"
+                    >☑ Expressions (6) <span class="cost done">0,24 $</span></span
+                  ><span class="btn sm">☐ Poses (5) <span class="cost">≈ 0,20 $</span></span
+                  ><span class="btn sm">☐ Tenues</span
+                  ><span class="btn sm">☐ Mouvement (vidéo) <span class="cost">≈ 0,64 $</span></span
+                  ><span class="btn sm">Lancer la sélection</span>
+                </div>
+              </div>
+              <div class="row" style="align-items: stretch; flex: 1; min-height: 0">
+                <div class="panel col grow">
+                  <div class="row">
+                    <h3 style="margin: 0" class="grow">10 · Références · vues</h3>
+                    <span class="mu sm">A approuver · R rejeter · ⇧A ancre · J/K suivant</span>
+                  </div>
+                  <div class="grid6">
+                    <div class="col" style="gap: 4px">
+                      <div class="thumb kept">
+                        <div class="art" style="--h: 40"></div>
+                        <div class="tl"><span class="badge b-canon">⚓ ancre</span></div>
+                        <div class="tr"></div>
+                      </div>
+                      <div class="row sm">
+                        <span class="compass" style="--a: -90deg"></span>0°<span class="grow"></span
+                        ><span class="badge" b-appr>✓</span>
+                      </div>
+                      <div class="gauge"><i style="width: 88%"></i></div>
+                    </div>
+                    <div class="col" style="gap: 4px">
+                      <div class="thumb">
+                        <div class="art side" style="--h: 40"></div>
+                        <div class="tl"></div>
+                        <div class="tr"></div>
+                      </div>
+                      <div class="row sm">
+                        <span class="compass" style="--a: -45deg"></span>45°<span
+                          class="grow"
+                        ></span
+                        ><span class="badge" b-appr>✓</span>
+                      </div>
+                      <div class="gauge"><i style="width: 88%"></i></div>
+                    </div>
+                    <div class="col" style="gap: 4px">
+                      <div class="thumb">
+                        <div class="art side" style="--h: 40"></div>
+                        <div class="tl"></div>
+                        <div class="tr"></div>
+                      </div>
+                      <div class="row sm">
+                        <span class="compass" style="--a: 0deg"></span>90°<span class="grow"></span
+                        ><span class="badge" b-cand>◷</span>
+                      </div>
+                      <div class="gauge"><i style="width: 88%"></i></div>
+                    </div>
+                    <div class="col" style="gap: 4px">
+                      <div class="thumb">
+                        <div class="art back" style="--h: 40"></div>
+                        <div class="tl"></div>
+                        <div class="tr"></div>
+                      </div>
+                      <div class="row sm">
+                        <span class="compass" style="--a: 90deg"></span>180°<span
+                          class="grow"
+                        ></span
+                        ><span class="badge" b-appr>✓</span>
+                      </div>
+                      <div class="gauge"><i style="width: 88%"></i></div>
+                    </div>
+                    <div class="col" style="gap: 4px">
+                      <div class="thumb">
+                        <div class="art side" style="--h: 55"></div>
+                        <div class="tl"></div>
+                        <div class="tr"></div>
+                      </div>
+                      <div class="row sm">
+                        <span class="compass" style="--a: -135deg"></span>-45°<span
+                          class="grow"
+                        ></span
+                        ><span class="x">⚠ 0,71</span>
+                      </div>
+                      <div class="gauge bad"><i style="width: 71%"></i></div>
+                    </div>
+                    <div class="col" style="gap: 4px">
+                      <div class="thumb">
+                        <div class="art side" style="--h: 40"></div>
+                        <div class="tl"></div>
+                        <div class="tr"></div>
+                      </div>
+                      <div class="row sm">
+                        <span class="compass" style="--a: 180deg"></span>-90°<span
+                          class="grow"
+                        ></span
+                        ><span class="badge" b-appr>✓</span>
+                      </div>
+                      <div class="gauge"><i style="width: 88%"></i></div>
+                    </div>
+                  </div>
+                  <div
+                    class="row sm"
+                    style="
+                      background: var(--re2);
+                      border: 1px solid #6b2020;
+                      border-radius: 8px;
+                      padding: 6px 10px;
+                    "
+                  >
+                    <span class="x">⚠</span
+                    ><span class="grow"
+                      >La vue -45° s’écarte de l’identité (0,71 &lt; 0,80) et l’angle détecté est
+                      -30°.</span
+                    ><span class="btn sm">Régénérer <span class="cost">≈ 0,04 $</span></span
+                    ><span class="btn sm">Garder quand même</span>
+                  </div>
+                  <div class="tabs">
+                    <span>Vues 5/6</span><span class="on">Expressions 4/6</span><span>Poses</span
+                    ><span>Tenues</span><span>Détails</span><span>Négatifs</span>
+                  </div>
+                  <div class="grid6">
+                    <div class="col" style="gap: 3px">
+                      <div class="thumb"><div class="art" style="--h: 40"></div></div>
+                      <span class="sm">neutre</span>
+                    </div>
+                    <div class="col" style="gap: 3px">
+                      <div class="thumb"><div class="art" style="--h: 40"></div></div>
+                      <span class="sm">joie</span>
+                    </div>
+                    <div class="col" style="gap: 3px">
+                      <div class="thumb"><div class="art" style="--h: 40"></div></div>
+                      <span class="sm">colère</span>
+                    </div>
+                    <div class="col" style="gap: 3px">
+                      <div class="thumb"><div class="art" style="--h: 40"></div></div>
+                      <span class="sm">tristesse</span>
+                    </div>
+                    <div class="col" style="gap: 3px">
+                      <div class="thumb"><div class="art" style="--h: 40"></div></div>
+                      <span class="sm">surprise ◷</span>
+                    </div>
+                    <div class="col" style="gap: 3px">
+                      <div class="thumb"><div class="art" style="--h: 40"></div></div>
+                      <span class="sm">peur ◷</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="panel col" style="width: 330px; gap: 8px">
+                  <h3>Sélection · vue 45°</h3>
+                  <div class="art side" style="--h: 40; height: 200px"></div>
+                  <div class="sm mu">Tags descriptifs</div>
+                  <div class="row">
+                    <span class="tag">#pull-moutarde</span><span class="tag">#souriant</span
+                    ><span class="tag sug">#trois-quarts ✓✗</span
+                    ><span class="tag sug">#éclairage-doux ✓✗</span><span class="btn sm">+</span>
+                  </div>
+                  <div class="sm mu">Métadonnées structurées</div>
+                  <div class="field">
+                    <span>Angle</span
+                    ><span
+                      ><span class="compass" style="--a: -45deg"></span> 45° (préréglage) · détecté
+                      43°</span
+                    >
+                  </div>
+                  <div class="field"><span>Expression</span><span>neutre ▾</span></div>
+                  <div class="field"><span>Tenue</span><span>défaut ▾</span></div>
+                  <div class="field"><span>Cadrage</span><span>plan moyen ▾</span></div>
+                  <div class="row">
+                    <span class="btn ok">A Approuver</span><span class="btn no">R Rejeter</span
+                    ><span class="btn">⚓ Ancre</span><span class="btn">E Zone</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <aside class="claude">
+              <header>
+                <h3>✦ Claude · Lab</h3>
+                <div class="ctx">Contexte : <span class="art" style="--h: 55"></span> vue -45°</div>
+              </header>
+              <div class="msgs">
+                <div class="m cl">
+                  J’ai proposé des tags et vérifié les angles. La vue -45° dérive : sourcils noirs
+                  au lieu de blancs.
+                </div>
+                <div class="card">
+                  <h4>Régénérer la vue -45°</h4>
+                  <span class="mu sm"
+                    >Ajout de la vue 0° en référence, consigne « white bushy eyebrows ».</span
+                  >
+                  <div class="row">
+                    <span class="cost">≈ 0,04 $</span><span class="btn vi sm">Lancer</span>
+                  </div>
+                </div>
+                <div class="m cl">
+                  Il manque deux expressions (surprise, peur) pour une capsule complète.
+                </div>
+              </div>
+              <div class="composer">
+                <div class="box"><span>@… Message à Claude</span><kbd>⌘↵</kbd></div>
+              </div>
+            </aside>
+            <div class="jobsbar">
+              <span
+                ><span class="prog"><i style="width: 70%"></i></span> Planche Arthur 7/10 · 0,28 $
+                <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span
+                ><span class="prog"><i style="width: 22%"></i></span> Vidéo test 6 s ·
+                <span class="cost">≈ 0,96 $</span> <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span style="margin-left: auto">⌃ Tous les jobs</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="mock" id="s5d">
+        <h2>S5 — Étapes 12 à 14 : Identity Capsule et entrée au canon</h2>
+        <p>
+          La capsule montre ancre, couverture, cohérence et voix. L’entrée au canon est un change
+          set lisible (création, attributs, version de capsule) avec le rapport de lint, approuvé
+          par un humain. Ce n’est qu’alors que le personnage devient canonique et disponible
+          partout.
+        </p>
+        <div class="fit">
+          <div class="frame">
+            <div class="top">
+              <div class="uni"><i></i>Moon Laundromat ▾</div>
+              <div class="search">⌕ Rechercher, aller à, @mentionner… <kbd>⌘K</kbd></div>
+              <div class="seg" title="Mode du contexte affiché">
+                <span class="">Director</span><span class="on">Copilot</span
+                ><span class="">Autopilot</span>
+              </div>
+              <span class="pill">Lab 4,20 / 30 $ · Jour 18 / 150 $</span
+              ><span class="pill jobs"><span class="spin"></span>3 jobs</span
+              ><span class="avatar"></span>
+            </div>
+            <nav class="rail">
+              <a class=""><span class="ico">⌂</span>Accueil</a
+              ><a class="on"><span class="ico">✦</span>Creative Lab</a
+              ><a class=""><span class="ico">▦</span>Bibliothèque</a
+              ><a class=""><span class="ico">◎</span>Univers</a
+              ><a class=""><span class="ico">▶</span>Production</a
+              ><a class=""><span class="ico">✓</span>Validation<b>5</b></a
+              ><a class=""><span class="ico">$</span>Coûts</a>
+            </nav>
+            <div class="main">
+              <div class="row">
+                <div class="grow">
+                  <span class="mu sm">Nouveau personnage ›</span>
+                  <b style="font-size: 16px">Arthur Penn</b>
+                  <span class="badge b-cand">◷ Candidat</span>
+                </div>
+              </div>
+              <div class="steps">
+                <span class="done">Décrire</span><span class="done">Structurer</span
+                ><span class="done">Concepts</span><span class="done">Comparer</span
+                ><span class="done">Planche</span><span class="done">Tags</span
+                ><span class="done">Références</span><span class="done">Voix</span
+                ><span class="done">Capsule</span><span class="on">Canon</span
+                ><span style="border: none; color: var(--mu2)"
+                  >· étapes cliquables, parcours non linéaire</span
+                >
+              </div>
+              <div class="row" style="align-items: stretch; flex: 1; min-height: 0">
+                <div class="panel col grow">
+                  <h3>12 · Identity Capsule (aperçu, non canonique)</h3>
+                  <div class="col" style="gap: 10px">
+                    <div class="row" style="align-items: flex-start; gap: 14px">
+                      <div style="width: 110px">
+                        <div
+                          class="art"
+                          style="--h: 40; height: 160px; outline: 2px solid var(--in)"
+                        ></div>
+                        <div class="sm mu" style="margin-top: 4px">⚓ Ancre · concept 2</div>
+                      </div>
+                      <div class="col grow sm">
+                        <b>Arthur Penn · capsule de travail</b
+                        ><span class="mu">12 références approuvées · 1 ancre · voix choisie</span
+                        ><span class="mu"
+                          >Manifeste JSON adressé par son contenu, pas encore canonique.</span
+                        >
+                      </div>
+                    </div>
+                    <div class="row">
+                      <span class="mu sm" style="width: 90px">Vues</span>
+                      <div style="width: 38px">
+                        <div class="art" style="--h: 40; height: 52px"></div>
+                      </div>
+                      <div style="width: 38px">
+                        <div class="art side" style="--h: 40; height: 52px"></div>
+                      </div>
+                      <div style="width: 38px">
+                        <div class="art side" style="--h: 40; height: 52px"></div>
+                      </div>
+                      <div style="width: 38px">
+                        <div class="art back" style="--h: 40; height: 52px"></div>
+                      </div>
+                      <div style="width: 38px">
+                        <div class="art side" style="--h: 40; height: 52px"></div>
+                      </div>
+                      <div style="width: 38px">
+                        <div class="art side" style="--h: 40; height: 52px"></div>
+                      </div>
+                      <span class="badge b-appr">6/6</span>
+                    </div>
+                    <div class="row">
+                      <span class="mu sm" style="width: 90px">Expressions</span>
+                      <div style="width: 38px">
+                        <div class="art" style="--h: 40; height: 52px"></div>
+                      </div>
+                      <div style="width: 38px">
+                        <div class="art" style="--h: 40; height: 52px"></div>
+                      </div>
+                      <div style="width: 38px">
+                        <div class="art" style="--h: 40; height: 52px"></div>
+                      </div>
+                      <div style="width: 38px">
+                        <div class="art" style="--h: 40; height: 52px"></div>
+                      </div>
+                      <span class="badge b-cand">4/6</span>
+                    </div>
+                    <div class="row">
+                      <span class="mu sm" style="width: 90px">Voix</span
+                      ><span class="pill"
+                        >♪ ▶ « Tout objet perdu finit par revenir. » · voix conçue v2</span
+                      ><span class="badge b-appr">✓</span>
+                    </div>
+                    <div class="row">
+                      <span class="mu sm" style="width: 90px">Couverture</span
+                      ><span class="sm"
+                        >✓ face ✓ profils ✓ dos <span class="x">✗ surprise, peur</span></span
+                      ><span class="btn sm"
+                        >Générer les manquants <span class="cost">≈ 0,08 $</span></span
+                      >
+                    </div>
+                    <div class="row">
+                      <span class="mu sm" style="width: 90px">Cohérence</span
+                      ><span class="sm"
+                        >11 / 12 au-dessus du seuil (0,80) · centroïde DINOv2 calculé</span
+                      >
+                    </div>
+                  </div>
+                </div>
+                <div class="panel col" style="width: 470px">
+                  <h3>13 · Entrée au canon</h3>
+                  <div class="row sm">
+                    <span class="mu">Branche</span><span class="btn sm">main ▾</span
+                    ><span class="mu">À partir de</span
+                    ><span class="btn sm">épisode 0 (fondateur) ▾</span>
+                  </div>
+                  <div class="diff">
+                    <div>
+                      + EntityCreated character · arthur · « Arthur Penn » · noyau (4 attributs)
+                    </div>
+                    <div>
+                      + SurfaceAttributeSet tenue = pull-moutarde · chapeau = casquette-laine
+                    </div>
+                    <div>+ CapsuleVersionPublished v1 · 12 références · manifeste 7c1e…a90b</div>
+                  </div>
+                  <div class="sm">
+                    <span class="badge b-appr">✓ Schéma</span>
+                    <span class="badge b-appr">✓ Aucun conflit</span>
+                    <span class="badge" style="background: var(--p3); color: var(--mu)"
+                      >ℹ Nom proche de « Archie »</span
+                    >
+                  </div>
+                  <div class="sm mu">
+                    Le noyau d’identité exige une approbation humaine, quel que soit le mode. Les
+                    expériences du Lab ne modifient jamais cette version : une nouvelle version
+                    passera par un nouveau change set.
+                  </div>
+                  <div class="row">
+                    <span class="btn ok">Approuver et faire entrer au canon</span
+                    ><span class="btn">Revenir aux références</span
+                    ><span class="btn no">Rejeter</span>
+                  </div>
+                  <div class="panel sm" style="background: var(--in2); border-color: #3b3f9a">
+                    <b>Étape 14, après approbation :</b> sceau « Canon v1 » dans la bibliothèque et
+                    dans le sélecteur @, visible du showrunner et du planificateur de production. «
+                    Expérimenter avec Arthur » ouvre une nouvelle exploration.
+                  </div>
+                </div>
+              </div>
+            </div>
+            <aside class="claude">
+              <header>
+                <h3>✦ Claude · Lab</h3>
+                <div class="ctx">Contexte : Arthur (candidat)</div>
+              </header>
+              <div class="msgs">
+                <div class="m cl">
+                  Capsule prête à 92 %. Je recommande de générer surprise et peur avant l’entrée au
+                  canon : l’épisode 14 en a besoin.
+                </div>
+                <div class="card">
+                  <h4>Générer 2 expressions manquantes</h4>
+                  <div class="row">
+                    <span class="cost">≈ 0,08 $</span><span class="btn vi sm">Lancer</span
+                    ><span class="btn sm">Plus tard</span>
+                  </div>
+                </div>
+              </div>
+              <div class="composer">
+                <div class="box"><span>@… Message à Claude</span><kbd>⌘↵</kbd></div>
+              </div>
+            </aside>
+            <div class="jobsbar">
+              <span
+                ><span class="prog"><i style="width: 70%"></i></span> Planche Arthur 7/10 · 0,28 $
+                <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span
+                ><span class="prog"><i style="width: 22%"></i></span> Vidéo test 6 s ·
+                <span class="cost">≈ 0,96 $</span> <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span style="margin-left: auto">⌃ Tous les jobs</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="mock" id="s6">
+        <h2>S6 — Visionneuse avec outil de zone</h2>
+        <p>
+          Aperçu plein écran de toute vignette : zoom, navigation, lecteur image par image pour les
+          vidéos. Une zone se dessine (rectangle ou lasso, intervalle pour une vidéo) et devient une
+          génération d’édition, avec masque si le modèle le permet, sinon un repli explicite.
+        </p>
+        <div class="fit">
+          <div
+            class="frame noclaude"
+            style="
+              grid-template-columns: 1fr;
+              grid-template-rows: 52px 1fr 70px;
+              background: #050608;
+            "
+          >
+            <div class="top" style="grid-column: 1">
+              <span class="btn sm">◀</span><b>Sortie 2/4 · Arthur 45°</b
+              ><span class="mu">Muse Image 2 · 0,04 $ · génération #18</span
+              ><span class="grow" style="flex: 1"></span><span class="badge b-cand">◷ Candidat</span
+              ><span class="btn sm">▶</span><span class="btn sm">✕</span>
+            </div>
+            <div class="row" style="padding: 16px; align-items: stretch; gap: 16px">
+              <div class="grow" style="position: relative; display: flex; justify-content: center">
+                <div style="position: relative; width: 520px; height: 720px">
+                  <div
+                    class="art side"
+                    style="--h: 40; width: 520px; height: 720px; border-radius: 10px"
+                  ></div>
+                  <div
+                    class="region"
+                    style="left: 180px; top: 120px; width: 170px; height: 110px"
+                  ></div>
+                  <span
+                    class="pill"
+                    style="
+                      position: absolute;
+                      left: 180px;
+                      top: 94px;
+                      background: #000c;
+                      color: #fff;
+                    "
+                    >zone 1 · ▭ rectangle ◌ lasso</span
+                  >
+                </div>
+              </div>
+              <div class="panel col" style="width: 360px; gap: 6px">
+                <h3>Infos</h3>
+                <div class="field">
+                  <span>Prompt</span
+                  ><span class="sm">three-quarter left view of @Image1, same outfit…</span>
+                </div>
+                <div class="field">
+                  <span>Références</span><span class="sm">@Image1 concept 2 (ancre candidate)</span>
+                </div>
+                <div class="field">
+                  <span>Paramètres</span><span class="sm">832×1216 · préréglage view_45</span>
+                </div>
+                <div class="field">
+                  <span>Tags</span
+                  ><span
+                    ><span class="tag">#pull-moutarde</span>
+                    <span class="tag sug">#trois-quarts</span></span
+                  >
+                </div>
+                <div class="field">
+                  <span>Identité</span><span class="sm">0,86 face à l’ancre</span>
+                </div>
+                <div class="field">
+                  <span>Lignage</span><span class="sm">concept 2 → planche → sortie 2</span>
+                </div>
+                <div class="panel col sm" style="background: var(--p2)">
+                  <b>Modifier la zone 1</b>
+                  <div class="prompt sm" style="line-height: 1.5">
+                    oreilles plus pointues, rien d’autre
+                  </div>
+                  <div class="row">
+                    <span class="mu">masque non supporté → consigne localisée + recadrage</span>
+                  </div>
+                  <div class="row">
+                    <span class="cost">≈ 0,04 $</span><span class="btn vi sm">Modifier la zone</span
+                    ><span class="btn sm">Demander à Claude</span>
+                  </div>
+                </div>
+                <div class="row">
+                  <span class="btn sm">Comparer avec…</span><span class="btn sm">Promouvoir</span
+                  ><span class="btn sm">Zoom 100 % ⊖ ⊕</span>
+                </div>
+              </div>
+            </div>
+            <div class="jobsbar" style="grid-column: 1; gap: 14px">
+              <span class="mu">Pour une vidéo :</span><span class="btn sm">⏮</span
+              ><span class="btn sm">◀|</span><span class="btn sm">▶</span
+              ><span class="btn sm">|▶</span><span class="btn sm">⏭</span
+              ><span>0:02.13 / 0:06.00</span>
+              <div
+                style="
+                  flex: 1;
+                  height: 26px;
+                  border-radius: 6px;
+                  background: repeating-linear-gradient(90deg, #1b2030 0 60px, #232a3d 60px 120px);
+                  position: relative;
+                "
+              >
+                <div
+                  style="
+                    position: absolute;
+                    left: 33%;
+                    width: 16%;
+                    top: 0;
+                    bottom: 0;
+                    border: 2px dashed #fff;
+                    border-radius: 6px;
+                  "
+                ></div>
+              </div>
+              <span class="mu">intervalle 0:02–0:03 pour la zone</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="mock" id="s8">
+        <h2>S8 — Bibliothèque visuelle</h2>
+        <p>
+          Les entités sont des cartes visuelles avec leur badge de cycle de vie, leur version de
+          capsule et leurs tags. Les brouillons sont visibles (bord pointillé) et clairement
+          distincts du canon.
+        </p>
+        <div class="fit">
+          <div class="frame">
+            <div class="top">
+              <div class="uni"><i></i>Moon Laundromat ▾</div>
+              <div class="search">⌕ Rechercher, aller à, @mentionner… <kbd>⌘K</kbd></div>
+              <div class="seg" title="Mode du contexte affiché">
+                <span class="">Director</span><span class="on">Copilot</span
+                ><span class="">Autopilot</span>
+              </div>
+              <span class="pill">Lab 4,20 / 30 $ · Jour 18 / 150 $</span
+              ><span class="pill jobs"><span class="spin"></span>3 jobs</span
+              ><span class="avatar"></span>
+            </div>
+            <nav class="rail">
+              <a class=""><span class="ico">⌂</span>Accueil</a
+              ><a class=""><span class="ico">✦</span>Creative Lab</a
+              ><a class="on"><span class="ico">▦</span>Bibliothèque</a
+              ><a class=""><span class="ico">◎</span>Univers</a
+              ><a class=""><span class="ico">▶</span>Production</a
+              ><a class=""><span class="ico">✓</span>Validation<b>5</b></a
+              ><a class=""><span class="ico">$</span>Coûts</a>
+            </nav>
+            <div class="main">
+              <div class="row">
+                <p class="h grow">Bibliothèque</p>
+                <span class="btn pri">+ Nouveau personnage</span
+                ><span class="btn">+ Nouveau lieu</span><span class="btn">+ Accessoire</span>
+              </div>
+              <div class="tabs">
+                <span class="on">Personnages 5</span><span>Lieux 3</span><span>Accessoires 6</span
+                ><span>Tenues 4</span><span>Voix 3</span
+                ><span style="margin-left: auto">Galerie globale →</span>
+              </div>
+              <div class="row sm">
+                <span class="mu">Cycle de vie</span><span class="badge b-canon">☑ Canon</span
+                ><span class="badge b-appr">☑ Approuvé</span
+                ><span class="badge b-cand">☑ Candidat</span
+                ><span class="badge b-draft">☑ Brouillon</span
+                ><span class="badge b-arch">☐ Archivé</span
+                ><span class="mu">· Tags ▾ · Tri : récent ▾</span
+                ><span class="search" style="max-width: 280px; height: 28px">⌕ Filtrer…</span>
+              </div>
+              <div class="grid5">
+                <div class="panel col" style="gap: 6px; padding: 8px">
+                  <div class="art" style="--h: 300; height: 200px"></div>
+                  <div class="row">
+                    <b class="grow">Mira</b><span class="badge b-canon">⬢ Canon v2</span>
+                  </div>
+                  <span class="mu sm">14 références · voix ✓ · 9 épisodes</span>
+                  <div class="row">
+                    <span class="tag">#bandage</span><span class="tag">#écharpe</span>
+                  </div>
+                </div>
+                <div class="panel col" style="gap: 6px; padding: 8px">
+                  <div class="art" style="--h: 200; height: 200px"></div>
+                  <div class="row">
+                    <b class="grow">Gus</b><span class="badge b-canon">⬢ Canon v1</span>
+                  </div>
+                  <span class="mu sm">9 références · voix ✓ · 9 épisodes</span>
+                  <div class="row"><span class="tag">#chat</span></div>
+                </div>
+                <div class="panel col" style="gap: 6px; padding: 8px">
+                  <div class="art" style="--h: 40; height: 200px"></div>
+                  <div class="row">
+                    <b class="grow">Arthur Penn</b><span class="badge b-canon">⬢ Canon v1</span>
+                  </div>
+                  <span class="mu sm">12 références · voix ✓ · nouveau</span>
+                  <div class="row"><span class="tag">#âgé</span><span class="tag">#nuit</span></div>
+                </div>
+                <div class="panel col" style="gap: 6px; padding: 8px">
+                  <div class="art" style="--h: 330; height: 200px"></div>
+                  <div class="row">
+                    <b class="grow">Zoé</b><span class="badge b-cand">◷ Candidat</span>
+                  </div>
+                  <span class="mu sm">change set en attente · 6 références</span>
+                  <div class="row"><span class="tag">#voisine</span></div>
+                </div>
+                <div class="panel col" style="gap: 6px; padding: 8px; border-style: dashed">
+                  <div class="art" style="--h: 100; height: 200px"></div>
+                  <div class="row">
+                    <b class="grow">Sans nom</b><span class="badge b-draft">✎ Brouillon</span>
+                  </div>
+                  <span class="mu sm">2 générations · étape 4/14</span>
+                  <div class="row"></div>
+                </div>
+              </div>
+            </div>
+            <aside class="claude">
+              <header>
+                <h3>✦ Claude · Bibliothèque</h3>
+                <div class="ctx">Contexte : aucune sélection</div>
+              </header>
+              <div class="msgs">
+                <div class="m me">Qui n’a pas encore de vue de dos ?</div>
+                <div class="m cl">
+                  Zoé (candidat) et le brouillon sans nom. Gus a une vue de dos mais sous l’ancienne
+                  tenue.
+                </div>
+                <div class="card">
+                  <h4>Compléter Zoé : vue de dos</h4>
+                  <div class="row">
+                    <span class="cost">≈ 0,04 $</span><span class="btn vi sm">Lancer</span>
+                  </div>
+                </div>
+              </div>
+              <div class="composer">
+                <div class="box"><span>@… Message à Claude</span><kbd>⌘↵</kbd></div>
+              </div>
+            </aside>
+            <div class="jobsbar">
+              <span
+                ><span class="prog"><i style="width: 70%"></i></span> Planche Arthur 7/10 · 0,28 $
+                <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span
+                ><span class="prog"><i style="width: 22%"></i></span> Vidéo test 6 s ·
+                <span class="cost">≈ 0,96 $</span> <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span style="margin-left: auto">⌃ Tous les jobs</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="mock" id="s9">
+        <h2>S9 — Fiche d’entité · références et versions</h2>
+        <p>
+          L’identité capsule par rôle, avec les angles sur une boussole, les candidates distinguées,
+          la voix, les négatifs et l’historique des versions. Les pages de canon de M2-05 (état dans
+          le temps, historique) deviennent des onglets.
+        </p>
+        <div class="fit">
+          <div class="frame">
+            <div class="top">
+              <div class="uni"><i></i>Moon Laundromat ▾</div>
+              <div class="search">⌕ Rechercher, aller à, @mentionner… <kbd>⌘K</kbd></div>
+              <div class="seg" title="Mode du contexte affiché">
+                <span class="">Director</span><span class="on">Copilot</span
+                ><span class="">Autopilot</span>
+              </div>
+              <span class="pill">Lab 4,20 / 30 $ · Jour 18 / 150 $</span
+              ><span class="pill jobs"><span class="spin"></span>3 jobs</span
+              ><span class="avatar"></span>
+            </div>
+            <nav class="rail">
+              <a class=""><span class="ico">⌂</span>Accueil</a
+              ><a class=""><span class="ico">✦</span>Creative Lab</a
+              ><a class="on"><span class="ico">▦</span>Bibliothèque</a
+              ><a class=""><span class="ico">◎</span>Univers</a
+              ><a class=""><span class="ico">▶</span>Production</a
+              ><a class=""><span class="ico">✓</span>Validation<b>5</b></a
+              ><a class=""><span class="ico">$</span>Coûts</a>
+            </nav>
+            <div class="main">
+              <div class="row">
+                <div style="width: 64px">
+                  <div class="art" style="--h: 300; height: 84px"></div>
+                </div>
+                <div class="col grow" style="gap: 4px">
+                  <p class="h">Mira</p>
+                  <div class="row">
+                    <span class="badge b-canon">⬢ Canon · capsule v2 (depuis ép. 12)</span
+                    ><span class="tag">#bandage</span><span class="tag">#écharpe</span>
+                  </div>
+                </div>
+                <span class="btn vi">✦ Expérimenter dans le Lab</span
+                ><span class="btn">Proposer la capsule v3</span><span class="btn sm">⋯</span>
+              </div>
+              <div class="tabs">
+                <span>Identité</span><span class="on">Références</span><span>Versions</span
+                ><span>Voix</span><span>État dans le temps</span><span>Historique</span
+                ><span>Utilisations</span>
+              </div>
+              <div class="panel col" style="gap: 8px">
+                <div class="row">
+                  <span class="mu sm" style="width: 110px">Ancres ⚓</span>
+                  <div class="col" style="gap: 2px; width: 50px">
+                    <div
+                      class="art"
+                      style="--h: 300; height: 66px; outline: 2px solid var(--in)"
+                    ></div>
+                    <span class="sm mu">face</span>
+                  </div>
+                  <div class="col" style="gap: 2px; width: 50px">
+                    <div
+                      class="art side"
+                      style="--h: 300; height: 66px; outline: 2px solid var(--in)"
+                    ></div>
+                    <span class="sm mu">3/4</span>
+                  </div>
+                </div>
+                <div class="row">
+                  <span class="mu sm" style="width: 110px">Vues</span>
+                  <div class="col" style="gap: 2px; width: 50px">
+                    <div class="art" style="--h: 300; height: 66px"></div>
+                    <span class="sm mu"><span class="compass" style="--a: -90deg"></span> 0°</span>
+                  </div>
+                  <div class="col" style="gap: 2px; width: 50px">
+                    <div class="art side" style="--h: 300; height: 66px"></div>
+                    <span class="sm mu"><span class="compass" style="--a: -45deg"></span> 45°</span>
+                  </div>
+                  <div class="col" style="gap: 2px; width: 50px">
+                    <div class="art side" style="--h: 300; height: 66px"></div>
+                    <span class="sm mu"><span class="compass"></span> 90°</span>
+                  </div>
+                  <div class="col" style="gap: 2px; width: 50px">
+                    <div class="art back" style="--h: 300; height: 66px"></div>
+                    <span class="sm mu"><span class="compass" style="--a: 90deg"></span> 180°</span>
+                  </div>
+                </div>
+                <div class="row">
+                  <span class="mu sm" style="width: 110px">Expressions</span>
+                  <div class="col" style="gap: 2px; width: 50px">
+                    <div class="art" style="--h: 300; height: 66px"></div>
+                    <span class="sm mu">joie</span>
+                  </div>
+                  <div class="col" style="gap: 2px; width: 50px">
+                    <div class="art" style="--h: 300; height: 66px"></div>
+                    <span class="sm mu">colère</span>
+                  </div>
+                  <div class="col" style="gap: 2px; width: 50px">
+                    <div class="art" style="--h: 300; height: 66px"></div>
+                    <span class="sm mu">surprise</span>
+                  </div>
+                </div>
+                <div class="row">
+                  <span class="mu sm" style="width: 110px">Tenues</span>
+                  <div class="col" style="gap: 2px; width: 50px">
+                    <div class="art" style="--h: 300; height: 66px"></div>
+                    <span class="sm mu">défaut</span>
+                  </div>
+                  <div class="col" style="gap: 2px; width: 50px">
+                    <div class="art side" style="--h: 300; height: 66px"></div>
+                    <span class="sm mu">défaut</span>
+                  </div>
+                  <div class="col" style="gap: 2px; width: 50px">
+                    <div class="art" style="--h: 310; height: 66px"></div>
+                    <span class="sm mu">pluie ◷</span>
+                  </div>
+                  <div class="col" style="gap: 2px; width: 50px">
+                    <div class="art side" style="--h: 310; height: 66px"></div>
+                    <span class="sm mu">pluie ◷</span>
+                  </div>
+                  <span class="badge b-cand">2 candidates</span>
+                </div>
+                <div class="row">
+                  <span class="mu sm" style="width: 110px">Détails</span>
+                  <div class="col" style="gap: 2px; width: 50px">
+                    <div class="art" style="--h: 20; height: 66px"></div>
+                    <span class="sm mu">bandage G</span>
+                  </div>
+                  <span class="mu sm">depuis l’ép. 12 (ConditionChanged)</span>
+                </div>
+                <div class="row">
+                  <span class="mu sm" style="width: 110px">Voix</span
+                  ><span class="pill">♪ ▶ « That’s my sock. » · ElevenLabs · v1</span>
+                </div>
+                <div class="row">
+                  <span class="mu sm" style="width: 110px">Négatifs</span>
+                  <div class="col" style="gap: 2px; width: 50px">
+                    <div class="art" style="--h: 0; height: 66px"></div>
+                    <span class="sm mu">lunettes</span>
+                  </div>
+                </div>
+                <div class="row">
+                  <span class="btn sm">+ Ajouter (import ou galerie)</span
+                  ><span class="mu sm"
+                    >Les nouvelles références arrivent en candidates ; elles ne deviennent
+                    canoniques qu’avec une nouvelle version de capsule.</span
+                  >
+                </div>
+              </div>
+              <div class="panel">
+                <h3>Versions</h3>
+                <div class="row">
+                  <span class="pill">v1 · ép. 0 · 9 références</span><span class="mu">→</span
+                  ><span class="pill" style="border-color: var(--in); color: #c7c9ff"
+                    >v2 · ép. 12 · +bandage, +2 expressions</span
+                  ><span class="btn sm">Comparer v1 ↔ v2</span
+                  ><span class="mu sm">Les épisodes 1 à 11 restent liés à v1.</span>
+                </div>
+              </div>
+            </div>
+            <aside class="claude">
+              <header>
+                <h3>✦ Claude · Bibliothèque</h3>
+                <div class="ctx">Contexte : <span class="art" style="--h: 300"></span> Mira</div>
+              </header>
+              <div class="msgs">
+                <div class="m me">Essaie Mira avec un ciré jaune, sans toucher sa fiche.</div>
+                <div class="m cl">
+                  J’ouvre une exploration « Mira · ciré jaune » : tout y restera brouillon.
+                  Références : ancres v2 + vue 3/4.
+                </div>
+                <div class="card">
+                  <h4>4 essais · ciré jaune</h4>
+                  <div class="row">
+                    <span class="cost">≈ 0,16 $</span
+                    ><span class="btn vi sm">Ouvrir et lancer</span>
+                  </div>
+                </div>
+              </div>
+              <div class="composer">
+                <div class="box"><span>@… Message à Claude</span><kbd>⌘↵</kbd></div>
+              </div>
+            </aside>
+            <div class="jobsbar">
+              <span
+                ><span class="prog"><i style="width: 70%"></i></span> Planche Arthur 7/10 · 0,28 $
+                <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span
+                ><span class="prog"><i style="width: 22%"></i></span> Vidéo test 6 s ·
+                <span class="cost">≈ 0,96 $</span> <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span style="margin-left: auto">⌃ Tous les jobs</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="mock" id="s14">
+        <h2>S14 — Épisode · storyboard</h2>
+        <p>
+          Cartes de plan avec image clé, caméra, mentions et coût estimé. Le plan sélectionné expose
+          caméra et plateau de références modifiable (surcharges manuelles, image épinglée depuis le
+          Lab) et ses contrats. Estimation totale avant lancement, porte 2.
+        </p>
+        <div class="fit">
+          <div class="frame">
+            <div class="top">
+              <div class="uni"><i></i>Moon Laundromat ▾</div>
+              <div class="search">⌕ Rechercher, aller à, @mentionner… <kbd>⌘K</kbd></div>
+              <div class="seg" title="Mode du contexte affiché">
+                <span class="">Director</span><span class="on">Copilot</span
+                ><span class="">Autopilot</span>
+              </div>
+              <span class="pill">Lab 4,20 / 30 $ · Jour 18 / 150 $</span
+              ><span class="pill jobs"><span class="spin"></span>3 jobs</span
+              ><span class="avatar"></span>
+            </div>
+            <nav class="rail">
+              <a class=""><span class="ico">⌂</span>Accueil</a
+              ><a class=""><span class="ico">✦</span>Creative Lab</a
+              ><a class=""><span class="ico">▦</span>Bibliothèque</a
+              ><a class=""><span class="ico">◎</span>Univers</a
+              ><a class="on"><span class="ico">▶</span>Production</a
+              ><a class=""><span class="ico">✓</span>Validation<b>5</b></a
+              ><a class=""><span class="ico">$</span>Coûts</a>
+            </nav>
+            <div class="main">
+              <div class="row">
+                <div class="grow">
+                  <span class="mu sm">Production › Laverie de nuit ›</span>
+                  <b style="font-size: 16px">Ép. 14 « La chaussette »</b>
+                  <span class="mu sm">· Copilot · 31 / 50 $</span>
+                </div>
+                <span class="btn sm">Interrompre</span>
+              </div>
+              <div class="tabs">
+                <span>Script ✓</span><span class="on">Storyboard</span><span>Génération</span
+                ><span>Montage</span><span>Export</span>
+              </div>
+              <div class="row panel" style="padding: 8px 12px">
+                <b>Porte 2 · animatique</b><span class="btn sm">▶ Lire</span
+                ><span class="btn ok sm">Approuver</span
+                ><span class="btn sm">Demander des changements</span><span class="grow"></span
+                ><span class="mu sm">Estimation de l’épisode</span><span class="cost">≈ 27 $</span
+                ><span class="mu sm">budget 50 $</span>
+              </div>
+              <div class="grid5">
+                <div class="panel col" style="gap: 5px; padding: 8px">
+                  <div class="row sm"><b class="grow">sh01</b><span class="mu">3 s</span></div>
+                  <div class="art" style="--h: 300; height: 150px"></div>
+                  <span class="sm">MCU · push-in</span>
+                  <div class="row">
+                    <span class="men"
+                      ><span class="av art" style="--h: 300"></span>Mira<span
+                        class="dot"
+                      ></span></span
+                    ><span class="men"
+                      ><span class="av art" style="--h: 200"></span>Gus<span class="dot"></span
+                    ></span>
+                  </div>
+                  <div class="row"><span class="cost">≈ 0,48 $</span></div>
+                </div>
+                <div class="panel col" style="gap: 5px; padding: 8px">
+                  <div class="row sm"><b class="grow">sh02</b><span class="mu">4 s</span></div>
+                  <div class="art loc" style="--h: 160; height: 150px"></div>
+                  <span class="sm">WS · fixe</span>
+                  <div class="row">
+                    <span class="men"
+                      ><span class="av art" style="--h: 160"></span>Laverie<span class="dot"></span
+                    ></span>
+                  </div>
+                  <div class="row"><span class="cost">≈ 0,64 $</span></div>
+                </div>
+                <div class="panel col" style="gap: 5px; padding: 8px; outline: 2px solid var(--tx)">
+                  <div class="row sm"><b class="grow">sh03</b><span class="mu">5 s</span></div>
+                  <div class="art side" style="--h: 300; height: 150px"></div>
+                  <span class="sm">CU · yaw 30°</span>
+                  <div class="row">
+                    <span class="men"
+                      ><span class="av art" style="--h: 300"></span>Mira<span class="dot"></span
+                    ></span>
+                  </div>
+                  <div class="row">
+                    <span class="cost">≈ 0,80 $</span><span class="x sm">⚠ contrat</span>
+                  </div>
+                </div>
+                <div class="panel col" style="gap: 5px; padding: 8px">
+                  <div class="row sm"><b class="grow">sh04</b><span class="mu">4 s</span></div>
+                  <div class="art" style="--h: 200; height: 150px"></div>
+                  <span class="sm">MS · pan</span>
+                  <div class="row">
+                    <span class="men"
+                      ><span class="av art" style="--h: 200"></span>Gus<span class="dot"></span
+                    ></span>
+                  </div>
+                  <div class="row"><span class="cost">≈ 0,64 $</span></div>
+                </div>
+                <div class="panel col" style="gap: 5px; padding: 8px">
+                  <div class="row sm"><b class="grow">sh05</b><span class="mu">3 s</span></div>
+                  <div class="art" style="--h: 40; height: 150px"></div>
+                  <span class="sm">MCU · fixe</span>
+                  <div class="row">
+                    <span class="men"
+                      ><span class="av art" style="--h: 40"></span>Arthur<span class="dot"></span
+                    ></span>
+                  </div>
+                  <div class="row"><span class="cost">≈ 0,48 $</span></div>
+                </div>
+              </div>
+              <div class="panel col">
+                <div class="row">
+                  <h3 style="margin: 0" class="grow">Plan sh03 · CU · 5 s · @Mira</h3>
+                  <span class="btn sm">Ouvrir dans le Lab</span
+                  ><span class="btn sm"
+                    >Régénérer l’image clé <span class="cost">≈ 0,04 $</span></span
+                  >
+                </div>
+                <div class="row sm">
+                  <span class="mu" style="width: 80px">Caméra</span><span class="btn sm">CU ▾</span
+                  ><span class="btn sm">yaw 30°</span><span class="btn sm">push-in ▾</span>
+                </div>
+                <div class="row sm">
+                  <span class="mu" style="width: 80px">Références</span
+                  ><span class="ref auto"
+                    ><span class="art" style="--h: 300"></span>Mira · ancre v2<em>auto</em></span
+                  ><span class="ref auto"
+                    ><span class="art side" style="--h: 300"></span>Mira · 3/4<em>auto</em></span
+                  ><span class="ref auto"
+                    ><span class="art" style="--h: 20"></span>bandage G<em>auto</em></span
+                  ><span class="ref man"
+                    ><span class="art" style="--h: 310"></span>Lab #18 cadrage<em>manuel</em></span
+                  ><span class="btn sm">+ Ajouter</span><span class="btn sm">⟲ Auto</span
+                  ><span class="mu"
+                    >capsule de Mira en vigueur à l’ép. 14 : v2 (depuis l’ép. 12)</span
+                  >
+                </div>
+                <div
+                  class="row sm"
+                  style="background: var(--am2); border-radius: 8px; padding: 6px 10px"
+                >
+                  <span
+                    >⚠ Contrat : bandage main gauche visible (ConditionChanged, ép. 12). L’image clé
+                    le montre à droite.</span
+                  ><span class="btn sm">Régénérer avec consigne</span>
+                </div>
+              </div>
+            </div>
+            <aside class="claude">
+              <header>
+                <h3>✦ Claude · Production</h3>
+                <div class="ctx">
+                  Contexte : <span class="art" style="--h: 300"></span> plan sh03
+                </div>
+              </header>
+              <div class="msgs">
+                <div class="m me">Le bandage est du mauvais côté sur sh03.</div>
+                <div class="m cl">
+                  Exact. Je propose de régénérer l’image clé avec la référence « bandage G » en tête
+                  et la consigne « bandage on her LEFT hand ».
+                </div>
+                <div class="card">
+                  <h4>Régénérer l’image clé de sh03</h4>
+                  <div class="row">
+                    <span class="cost">≈ 0,04 $</span><span class="btn vi sm">Lancer</span
+                    ><span class="btn sm">Modifier</span>
+                  </div>
+                </div>
+              </div>
+              <div class="composer">
+                <div class="box"><span>@… Message à Claude</span><kbd>⌘↵</kbd></div>
+              </div>
+            </aside>
+            <div class="jobsbar">
+              <span
+                ><span class="prog"><i style="width: 70%"></i></span> Planche Arthur 7/10 · 0,28 $
+                <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span
+                ><span class="prog"><i style="width: 22%"></i></span> Vidéo test 6 s ·
+                <span class="cost">≈ 0,96 $</span> <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span style="margin-left: auto">⌃ Tous les jobs</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="mock" id="s16">
+        <h2>S16 — Boîte de validation</h2>
+        <p>
+          File unique au clavier : références candidates, change sets, prises, portes et arrêts
+          d’Autopilot. Ancres à gauche, candidate au centre, contrôles automatiques à droite. Cible
+          : moins de 10 secondes par décision simple.
+        </p>
+        <div class="fit">
+          <div class="frame noclaude">
+            <div class="top">
+              <div class="uni"><i></i>Moon Laundromat ▾</div>
+              <div class="search">⌕ Rechercher, aller à, @mentionner… <kbd>⌘K</kbd></div>
+              <div class="seg" title="Mode du contexte affiché">
+                <span class="">Director</span><span class="on">Copilot</span
+                ><span class="">Autopilot</span>
+              </div>
+              <span class="pill">Lab 4,20 / 30 $ · Jour 18 / 150 $</span
+              ><span class="pill jobs"><span class="spin"></span>3 jobs</span
+              ><span class="avatar"></span>
+            </div>
+            <nav class="rail">
+              <a class=""><span class="ico">⌂</span>Accueil</a
+              ><a class=""><span class="ico">✦</span>Creative Lab</a
+              ><a class=""><span class="ico">▦</span>Bibliothèque</a
+              ><a class=""><span class="ico">◎</span>Univers</a
+              ><a class=""><span class="ico">▶</span>Production</a
+              ><a class="on"><span class="ico">✓</span>Validation<b>5</b></a
+              ><a class=""><span class="ico">$</span>Coûts</a>
+            </nav>
+            <div class="main">
+              <div class="row">
+                <p class="h grow">Validation</p>
+                <span class="mu sm">J/K item · A approuver · R rejeter · F à refaire · ? aide</span>
+              </div>
+              <div class="tabs">
+                <span class="on">Références 4</span><span>Canon 1</span><span>Prises 3</span
+                ><span>Portes 1</span><span>Autopilot 1</span>
+              </div>
+              <div class="row sm">
+                <b>Arthur Penn · vue -45° · candidate</b><span class="badge b-cand">◷ Candidat</span
+                ><span class="mu">origine : planche, préréglage view_-45 · génération #21</span
+                ><span class="grow"></span><span class="mu">1 / 4</span>
+              </div>
+              <div class="row" style="align-items: stretch; flex: 1">
+                <div class="panel col" style="width: 330px">
+                  <h3>Ancres ⚓</h3>
+                  <div class="row">
+                    <div class="art" style="--h: 40; width: 140px; height: 210px"></div>
+                    <div class="art side" style="--h: 40; width: 140px; height: 210px"></div>
+                  </div>
+                  <span class="mu sm">Capsule de travail (brouillon) · centroïde DINOv2</span>
+                </div>
+                <div class="panel col grow" style="align-items: center">
+                  <h3 style="align-self: flex-start">Candidate</h3>
+                  <div class="art side" style="--h: 55; width: 360px; height: 520px"></div>
+                </div>
+                <div class="panel col" style="width: 300px">
+                  <h3>Contrôles</h3>
+                  <div class="field">
+                    <span>Identité</span><span class="x">0,71 &lt; 0,80</span>
+                  </div>
+                  <div class="field">
+                    <span>Angle</span><span>demandé -45° · détecté -30°</span>
+                  </div>
+                  <div class="field">
+                    <span>Tags</span><span><span class="tag">#pull-moutarde</span></span>
+                  </div>
+                  <div class="field">
+                    <span>Archiviste</span><span class="sm">sourcils noirs au lieu de blancs</span>
+                  </div>
+                  <div class="col">
+                    <span class="btn ok">A Approuver</span
+                    ><span class="btn no">R Rejeter → raisons 1-9</span
+                    ><span class="btn">F À refaire (zone)</span
+                    ><span class="btn">↻ Régénérer <span class="cost">≈ 0,04 $</span></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="jobsbar">
+              <span
+                ><span class="prog"><i style="width: 70%"></i></span> Planche Arthur 7/10 · 0,28 $
+                <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span
+                ><span class="prog"><i style="width: 22%"></i></span> Vidéo test 6 s ·
+                <span class="cost">≈ 0,96 $</span> <kbd>⏸</kbd> <kbd>✕</kbd></span
+              >
+              <span style="margin-left: auto">⌃ Tous les jobs</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      function fit() {
+        document.querySelectorAll(".fit").forEach((w) => {
+          const f = w.firstElementChild;
+          const s = Math.min(1, w.clientWidth / 1440);
+          f.style.transform = "scale(" + s + ")";
+          w.style.height = 900 * s + "px";
+        });
+      }
+      addEventListener("resize", fit);
+      addEventListener("DOMContentLoaded", fit);
+    </script>
+  </body>
+</html>
