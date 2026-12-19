@@ -1,9 +1,90 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens (docs/plan.md 17.4). Every colour below has one meaning, everywhere:
+ * lifecycle states, Claude's violet, cost amber, failure red. Text colours pass WCAG AA
+ * on the surfaces they sit on; `ink-faint` is for borders and decoration only.
+ */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* Surfaces, from the page background up. */
+  --color-canvas: #0b0c10;
+  --color-panel: #121419;
+  --color-raised: #181b22;
+  --color-overlay: #20242d;
+  --color-line: #2a2f3a;
+  --color-line-strong: #3d4453;
+  --color-ink: #e8eaf0;
+  --color-ink-muted: #9aa1af;
+  --color-ink-faint: #5f6675;
+
+  /* Lifecycle: draft grey, candidate amber, approved green, canonical indigo, archived dim. */
+  --color-draft: #c4c9d4;
+  --color-draft-soft: #20242d;
+  --color-candidate: #fbbf24;
+  --color-candidate-soft: #3a2a0b;
+  --color-approved: #34d399;
+  --color-approved-soft: #0c3327;
+  --color-canonical: #a5b4fc;
+  --color-canonical-soft: #1f2150;
+  --color-archived: #9aa1af;
+  --color-archived-soft: #181b22;
+
+  /* Violet is reserved for Claude: its proposals, suggested tags, automatic references. */
+  --color-claude: #8b5cf6;
+  --color-claude-ink: #c4b5fd;
+  --color-claude-soft: #2a1f4a;
+
+  /* Cost before spending (amber), budget stops (amber), failures (red). */
+  --color-cost: #fbbf24;
+  --color-cost-soft: #3a2a0b;
+  --color-danger: #f87171;
+  --color-danger-soft: #3b1414;
+
+  --radius-chip: 0.375rem;
+  --radius-card: 0.625rem;
+
+  --animate-indeterminate: indeterminate 1.4s ease-in-out infinite;
+
+  @keyframes indeterminate {
+    0% {
+      transform: translateX(-100%);
+    }
+    100% {
+      transform: translateX(250%);
+    }
+  }
+}
+
+/* Temporary references: a hatched frame (wrap the chip, pad by the frame width). */
+@utility hatched {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--color-ink-muted) 0 2px,
+    transparent 2px 5px
+  );
+}
+
 :root {
   color-scheme: dark;
 }
 
 body {
-  @apply bg-neutral-950 text-neutral-100 antialiased;
+  @apply bg-canvas font-sans text-ink antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

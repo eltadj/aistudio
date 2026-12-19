@@ -1,0 +1,217 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+// S21 (docs/plan.md 17.5): /dev/ui shows every component in every state. It needs no login:
+// it holds frozen data only, and answers 404 when STUDIO_ENV=prod (app/dev/layout.test.ts).
+
+const SECTIONS = [
+  "tokens",
+  "lifecycle-badge",
+  "cost-chip",
+  "tag-chip",
+  "mention-pill",
+  "meta-row",
+  "ref-chip",
+  "job-progress",
+] as const;
+
+async function openGallery(page: Page) {
+  const response = await page.goto("/dev/ui");
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Galerie de composants" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** Serious and critical axe violations, with the offending nodes, for a readable failure. */
+async function seriousViolations(page: Page) {
+  const results = await new AxeBuilder({ page }).analyze();
+  return results.violations
+    .filter((v) => v.impact === "serious" || v.impact === "critical")
+    .map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target.join(" ")) }));
+}
+
+test.describe("component gallery", () => {
+  test.beforeEach(async ({ page }) => {
+    await openGallery(page);
+  });
+
+  test("captures of every section are stable", async ({ page }) => {
+    // toHaveScreenshot waits for two identical consecutive captures, then compares them
+    // with the versioned reference.
+    for (const id of SECTIONS) {
+      await expect(page.getByTestId(`section-${id}`)).toHaveScreenshot(`${id}.png`);
+    }
+  });
+
+  test("has no serious accessibility violation", async ({ page }) => {
+    expect(await seriousViolations(page)).toEqual([]);
+    // Identity card open (portal content).
+    await page.getByTestId("section-mention-pill").getByText("Mira").first().hover();
+    await expect(page.locator('[data-slot="mention-card"]')).toBeVisible();
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+
+  test("lifecycle badges: one label per state, version only on canonical", async ({ page }) => {
+    const section = page.getByTestId("section-lifecycle-badge");
+    const badges = section.locator('[data-slot="lifecycle-badge"]');
+    await expect(badges).toHaveCount(12);
+    const states: [string, string][] = [
+      ["draft", "Brouillon"],
+      ["candidate", "Candidat"],
+      ["approved", "Approuvé"],
+      ["canonical", "Canon"],
+      ["archived", "Archivé"],
+    ];
+    for (const [state, label] of states) {
+      await expect(badges.filter({ hasText: label }).first()).toHaveAttribute(
+        "data-lifecycle",
+        state,
+      );
+      await expect(section.getByRole("img", { name: label, exact: true })).toBeVisible();
+    }
+    await expect(section.getByText("Canon v2")).toBeVisible();
+    await expect(section.getByRole("img", { name: "Canon v2" })).toBeVisible();
+    await expect(section.getByText(/v\d/)).toHaveCount(1);
+  });
+
+  test("cost chips: amber estimate before, neutral amount after", async ({ page }) => {
+    const chips = page.getByTestId("section-cost-chip").locator('[data-slot="cost-chip"]');
+    await expect(chips).toHaveText([
+      "environ 0,16 $",
+      "environ 12,40 $",
+      "environ < 0,01 $",
+      "environ estimation en cours",
+      "0,16 $",
+      "0,00 $",
+    ]);
+    await expect(chips.nth(0)).toHaveAttribute("data-state", "estimate");
+    await expect(chips.nth(3)).toHaveAttribute("aria-busy", "true");
+    await expect(chips.nth(4)).toHaveAttribute("data-state", "settled");
+    const amber = await chips.nth(0).evaluate((el) => getComputedStyle(el).color);
+    const neutral = await chips.nth(4).evaluate((el) => getComputedStyle(el).color);
+    expect(amber).toBe("rgb(251, 191, 36)");
+    expect(neutral).toBe("rgb(232, 234, 240)");
+  });
+
+  test("a suggested tag is accepted or refused in one click", async ({ page }) => {
+    const section = page.getByTestId("section-tag-chip");
+    const tags = section.locator('[data-slot="tag-chip"]');
+    const suggested = section.locator('[data-slot="suggested-tag-chip"]');
+    await expect(tags).toHaveText(["laverie", /écharpe rouge/, /cheveux courts/]);
+    await expect(suggested).toHaveCount(2);
+
+    await section.getByRole("button", { name: "Accepter le tag sourire en coin" }).click();
+    await expect(tags.last()).toContainText("sourire en coin");
+    await section.getByRole("button", { name: "Refuser le tag tablier bleu" }).click();
+    await expect(suggested).toHaveCount(0);
+    await expect(tags).toHaveCount(4);
+
+    await section.getByRole("button", { name: "Retirer le tag écharpe rouge" }).click();
+    await expect(tags).toHaveCount(3);
+  });
+
+  test("a mention is bound to its entity and shows its identity card", async ({ page }) => {
+    const pill = page
+      .getByTestId("section-mention-pill")
+      .locator('[data-slot="mention-pill"]')
+      .first();
+    await expect(pill).toHaveAttribute("data-entity-id", "0b6f3c1e-1d2a-4c55-9a39-5f1d2a6b7c01");
+    await expect(pill.getByRole("img", { name: "Canon v2" })).toBeVisible();
+
+    // Keyboard first: focus opens the card as hovering does.
+    await pill.focus();
+    const card = page.locator('[data-slot="mention-card"]');
+    await expect(card).toBeVisible();
+    await expect(card).toHaveAttribute("data-entity-id", "0b6f3c1e-1d2a-4c55-9a39-5f1d2a6b7c01");
+    await expect(card).toContainText("Personnage");
+    await expect(card).toContainText("Gérante de la laverie");
+    await expect(card).toHaveScreenshot("mention-card.png");
+  });
+
+  test("the angle compass turns with the arrow keys", async ({ page }) => {
+    const section = page.getByTestId("section-meta-row");
+    const compass = section.getByRole("slider", { name: "Angle de vue", exact: true });
+    await expect(compass).toHaveAttribute("aria-valuetext", "Trois-quarts, 45°");
+    await compass.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(compass).toHaveAttribute("aria-valuenow", "90");
+    await expect(compass).toHaveAttribute("aria-valuetext", "Profil, 90°");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await expect(compass).toHaveAttribute("aria-valuenow", "0");
+    await expect(section.getByText("Face · 0°")).toBeVisible();
+    await expect(
+      section.getByRole("slider", { name: "Angle de vue en lecture seule" }),
+    ).toHaveAttribute("aria-valuetext", "Profil, \u221290°");
+
+    const auto = section.locator('[data-slot="meta-row"][data-origin="auto"]');
+    await expect(auto).toHaveCount(2);
+    await expect(auto.first().getByText("auto", { exact: true })).toBeVisible();
+
+    const expression = section.getByRole("combobox", { name: "Expression" });
+    await expression.selectOption("fear");
+    await expect(expression).toHaveValue("fear");
+    // A free value stays visible as itself.
+    await expect(section.getByRole("combobox", { name: "Pose" })).toHaveValue("danse");
+  });
+
+  test("reference chips show who chose them and how long they last", async ({ page }) => {
+    const chips = page.getByTestId("section-ref-chip").locator('[data-slot="ref-chip"]');
+    await expect(chips).toHaveCount(5);
+    const looks = await chips.evaluateAll((els) =>
+      els.map((el) => [el.dataset.origin, el.dataset.temporary ?? null]),
+    );
+    expect(looks).toEqual([
+      ["auto", null],
+      ["manual", null],
+      ["manual", "this_generation"],
+      ["manual", "pinned"],
+      ["auto", "this_generation"],
+    ]);
+    await expect(chips.nth(0)).toContainText("auto");
+    await expect(chips.nth(1)).toContainText("manuel");
+    await expect(chips.nth(2)).toContainText("cette génération");
+    await expect(chips.nth(3)).toContainText("épinglée");
+    await expect(chips.nth(0)).toHaveAttribute("title", /Ancre d'identité/);
+  });
+
+  test("jobs: one look per status, pause and cancel only while active", async ({ page }) => {
+    const jobs = page.getByTestId("section-job-progress").locator('[data-slot="job-progress"]');
+    await expect(jobs).toHaveCount(8);
+    const statuses = await jobs.evaluateAll((els) => els.map((el) => el.dataset.status));
+    expect(statuses).toEqual([
+      "queued",
+      "submitted",
+      "running",
+      "running",
+      "completed",
+      "failed",
+      "budget_blocked",
+      "cancelled",
+    ]);
+    const running = jobs.nth(2);
+    await expect(running).toContainText("7/10");
+    await expect(running).toContainText("70 %");
+    await expect(running.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "70");
+    await expect(jobs.nth(3).getByRole("progressbar")).not.toHaveAttribute("aria-valuenow");
+    await expect(
+      jobs.nth(4).getByRole("img", { name: "Résultat de Concepts de Mira" }),
+    ).toBeVisible();
+    await expect(jobs.nth(4).locator('[data-slot="cost-chip"]')).toHaveAttribute(
+      "data-state",
+      "settled",
+    );
+    await expect(jobs.nth(5)).toContainText("refusé la consigne");
+    await expect(jobs.nth(5).getByRole("button", { name: "Changer de modèle" })).toBeVisible();
+    await expect(jobs.nth(6)).toContainText("Plafond du Lab atteint");
+
+    for (const i of [0, 1, 2, 3]) {
+      await expect(jobs.nth(i).getByRole("button", { name: /^Annuler / })).toBeVisible();
+    }
+    for (const i of [4, 5, 6, 7]) {
+      await expect(
+        jobs.nth(i).getByRole("button", { name: /^(Annuler|Mettre en pause) / }),
+      ).toHaveCount(0);
+    }
+  });
+});

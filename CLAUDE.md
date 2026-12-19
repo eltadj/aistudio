@@ -19,6 +19,7 @@ before any UI work. Milestone order: docs/plan.md section 20 (revision 2, ADR 00
 - Worker: `uv run python -m services.worker.main`
 - Web: `pnpm --filter web dev`
 - Tests: `uv run pytest -q` ; `pnpm --filter web test` ; `pnpm --filter web e2e` ; `uv run python scripts/run_golden_episode.py`
+- Visual references: `pnpm --filter web e2e:update-screenshots` after a deliberate UI change (component gallery at `/dev/ui`, 404 when `STUDIO_ENV=prod`)
 - Types: `uv run python scripts/export_schemas.py` after any change in studio_core/ir
 - API client: `pnpm gen:api` after any change in an API route or DTO
 - Lint: `uv run ruff check . && uv run ruff format --check . && uv run mypy packages/core services` ; `pnpm lint`
@@ -61,6 +62,9 @@ Storage tests start MinIO the same way; set `TEST_S3_ENDPOINT_URL` (and `TEST_S3
   Creative objects are shown visually (thumbnails at their real ratio, players), never as JSON
   tables. Lifecycle badges and colours follow docs/plan.md section 17.4. Mentions are
   `PromptDoc` segments bound to entity ids, never plain `@Name` text.
+  Design tokens live in `apps/web/app/globals.css`; reuse `components/studio` (LifecycleBadge,
+  CostChip, RefChip…) and `components/ui` (shadcn/ui style) rather than restyling ad hoc. Show every
+  new component state in `/dev/ui`.
 - UI tests check the media actually displayed (sha256, size, duration, fake colour fingerprint),
   not just that an element exists (docs/plan.md section 19).
 - Repository layout: `packages/core/studio_core` (all domain logic), `services/api`, `services/worker`,

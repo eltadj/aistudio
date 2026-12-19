@@ -1,0 +1,355 @@
+"use client";
+
+import { type ReactNode, useState } from "react";
+import { CostChip } from "@/components/studio/cost-chip";
+import { JobProgress, type JobView } from "@/components/studio/job-progress";
+import { LifecycleBadge } from "@/components/studio/lifecycle-badge";
+import { MentionPill, type MentionEntity } from "@/components/studio/mention-pill";
+import { AngleControl, ChoiceControl, MetaList, MetaRow } from "@/components/studio/meta-row";
+import { RefChip } from "@/components/studio/ref-chip";
+import { SuggestedTagChip, TagChip } from "@/components/studio/tag-chip";
+import { LIFECYCLES } from "@/lib/lifecycle";
+import { EXPRESSIONS, LIGHTINGS, POSES } from "@/lib/meta";
+
+// Frozen data: fixed ids and values, so every render (and every capture) is identical.
+const MIRA: MentionEntity = {
+  id: "0b6f3c1e-1d2a-4c55-9a39-5f1d2a6b7c01",
+  name: "Mira",
+  kind: "character",
+  lifecycle: "canonical",
+  capsuleVersion: 2,
+  summary: "Gérante de la laverie, rêve de la lune depuis l'enfance.",
+};
+const MENTIONS: MentionEntity[] = [
+  MIRA,
+  {
+    id: "1c7a4d2f-2e3b-4d66-8b4a-6a2e3b7c8d02",
+    name: "Gus",
+    kind: "character",
+    lifecycle: "approved",
+  },
+  {
+    id: "2d8b5e3a-3f4c-4e77-9c5b-7b3f4c8d9e03",
+    name: "Nouveau personnage",
+    kind: "character",
+    lifecycle: "draft",
+  },
+  {
+    id: "3e9c6f4b-4a5d-4f88-8d6c-8c4a5d9eaf04",
+    name: "La laverie",
+    kind: "location",
+    lifecycle: "candidate",
+  },
+  {
+    id: "4fad7a5c-5b6e-4a99-9e7d-9d5b6eaf0a05",
+    name: "Vieux tablier",
+    kind: "outfit",
+    lifecycle: "archived",
+  },
+];
+
+const JOBS: JobView[] = [
+  { id: "job-queued", label: "Vidéo test 6 s", status: "queued", estimateUsd: 0.96 },
+  { id: "job-submitted", label: "Expressions de Mira", status: "submitted", estimateUsd: 0.24 },
+  {
+    id: "job-running",
+    label: "Planche Arthur",
+    status: "running",
+    progress: 0.7,
+    done: 7,
+    total: 10,
+    estimateUsd: 0.4,
+  },
+  { id: "job-indeterminate", label: "Voix de Gus", status: "running", estimateUsd: 0.05 },
+  {
+    id: "job-completed",
+    label: "Concepts de Mira",
+    status: "completed",
+    done: 4,
+    total: 4,
+    settledUsd: 0.16,
+    resultHref: "#job-completed",
+  },
+  {
+    id: "job-failed",
+    label: "Mira de dos",
+    status: "failed",
+    estimateUsd: 0.04,
+    reason: "Le fournisseur a refusé la consigne (contenu jugé ambigu).",
+  },
+  {
+    id: "job-budget",
+    label: "Plan 4 · prise 2",
+    status: "budget_blocked",
+    estimateUsd: 1.92,
+    reason: "Plafond du Lab atteint : 29,10 $ sur 30 $ aujourd'hui.",
+  },
+  { id: "job-cancelled", label: "Variante nocturne", status: "cancelled", estimateUsd: 0.08 },
+];
+
+const noop = () => {};
+
+export function Gallery() {
+  const [suggested, setSuggested] = useState(["sourire en coin", "tablier bleu"]);
+  const [tags, setTags] = useState(["écharpe rouge", "cheveux courts"]);
+  const [yaw, setYaw] = useState(45);
+  const [expression, setExpression] = useState("joy");
+
+  return (
+    <main className="mx-auto max-w-5xl space-y-10 p-8">
+      <header className="space-y-1">
+        <h1 className="text-2xl font-semibold">Galerie de composants</h1>
+        <p className="text-sm text-ink-muted">
+          Chaque composant dans chaque état (docs/plan.md 17.4). Base des captures de non-régression
+          ; absente en production.
+        </p>
+      </header>
+
+      <Section id="tokens" title="Jetons" note="Surfaces, cycle de vie, Claude, coût et échec.">
+        <div className="grid grid-cols-4 gap-3 sm:grid-cols-8">
+          {[
+            ["canvas", "bg-canvas"],
+            ["panel", "bg-panel"],
+            ["raised", "bg-raised"],
+            ["overlay", "bg-overlay"],
+            ["line", "bg-line"],
+            ["ink", "bg-ink"],
+            ["ink-muted", "bg-ink-muted"],
+            ["ink-faint", "bg-ink-faint"],
+            ["draft", "bg-draft"],
+            ["candidate", "bg-candidate"],
+            ["approved", "bg-approved"],
+            ["canonical", "bg-canonical"],
+            ["archived", "bg-archived"],
+            ["claude", "bg-claude"],
+            ["cost", "bg-cost"],
+            ["danger", "bg-danger"],
+          ].map(([name, swatch]) => (
+            <figure key={name} className="space-y-1">
+              <div className={`h-10 rounded-chip border border-line ${swatch}`} />
+              <figcaption className="text-xs text-ink-muted">{name}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </Section>
+
+      <Section
+        id="lifecycle-badge"
+        title="LifecycleBadge"
+        note="Seul l'état Canon montre la version de capsule. Format réduit pour les mentions."
+      >
+        <Row>
+          {LIFECYCLES.map((lifecycle) => (
+            <LifecycleBadge key={lifecycle} lifecycle={lifecycle} />
+          ))}
+          <LifecycleBadge lifecycle="canonical" capsuleVersion={2} />
+        </Row>
+        <Row>
+          {LIFECYCLES.map((lifecycle) => (
+            <LifecycleBadge key={lifecycle} lifecycle={lifecycle} size="mini" />
+          ))}
+          <LifecycleBadge lifecycle="canonical" capsuleVersion={2} size="mini" />
+        </Row>
+      </Section>
+
+      <Section
+        id="cost-chip"
+        title="CostChip"
+        note="Ambre avant la dépense (estimation), neutre après règlement."
+      >
+        <Row>
+          <CostChip state="estimate" usd={0.16} />
+          <CostChip state="estimate" usd={12.4} />
+          <CostChip state="estimate" usd={0.004} />
+          <CostChip state="pending" />
+          <CostChip state="settled" usd={0.16} />
+          <CostChip state="settled" usd={0} />
+        </Row>
+      </Section>
+
+      <Section
+        id="tag-chip"
+        title="TagChip · SuggestedTagChip"
+        note="Tag descriptif gris ; tag suggéré par Claude en violet pointillé, à accepter ou refuser."
+      >
+        <Row>
+          <TagChip label="laverie" />
+          {tags.map((tag) => (
+            <TagChip
+              key={tag}
+              label={tag}
+              onRemove={() => setTags((all) => all.filter((t) => t !== tag))}
+            />
+          ))}
+        </Row>
+        <Row>
+          {suggested.map((tag) => (
+            <SuggestedTagChip
+              key={tag}
+              label={tag}
+              onAccept={() => {
+                setSuggested((all) => all.filter((t) => t !== tag));
+                setTags((all) => [...all, tag]);
+              }}
+              onReject={() => setSuggested((all) => all.filter((t) => t !== tag))}
+            />
+          ))}
+        </Row>
+      </Section>
+
+      <Section
+        id="mention-pill"
+        title="MentionPill"
+        note="Avatar, nom et badge réduit, liés à l'identifiant ; survol ou focus : carte d'identité."
+      >
+        <Row>
+          {MENTIONS.map((entity) => (
+            <MentionPill key={entity.id} entity={entity} />
+          ))}
+        </Row>
+        <p className="max-w-xl text-sm leading-7 text-ink">
+          Dans un prompt : <MentionPill entity={MIRA} /> plie le linge pendant que{" "}
+          <MentionPill entity={MENTIONS[1]!} /> lit le journal.
+        </p>
+      </Section>
+
+      <Section
+        id="meta-row"
+        title="MetaRow"
+        note="Clé : valeur avec contrôle dédié ; liseré violet et « auto » quand Claude ou le planificateur l'a rempli."
+      >
+        <MetaList className="max-w-md rounded-card border border-line bg-panel px-2">
+          <MetaRow label="Angle" origin="auto">
+            <AngleControl yaw={yaw} label="Angle de vue" onChange={setYaw} />
+          </MetaRow>
+          <MetaRow label="Angle (lecture)">
+            <AngleControl yaw={-90} label="Angle de vue en lecture seule" />
+          </MetaRow>
+          <MetaRow label="Expression">
+            <ChoiceControl
+              value={expression}
+              choices={EXPRESSIONS}
+              label="Expression"
+              onChange={setExpression}
+            />
+          </MetaRow>
+          <MetaRow label="Pose" origin="auto">
+            <ChoiceControl value="danse" choices={POSES} label="Pose" onChange={noop} />
+          </MetaRow>
+          <MetaRow label="Lumière">
+            <ChoiceControl value="dusk" choices={LIGHTINGS} label="Lumière" />
+          </MetaRow>
+          <MetaRow label="Tenue">
+            <span className="text-ink">Tablier bleu, manches retroussées</span>
+          </MetaRow>
+        </MetaList>
+      </Section>
+
+      <Section
+        id="ref-chip"
+        title="RefChip"
+        note="Auto (liseré violet), manuel (blanc), temporaire (hachuré, horloge)."
+      >
+        <Row>
+          <RefChip
+            assetId="a1"
+            label="Mira face"
+            role="identity"
+            source="auto"
+            scope="canonical"
+            reason="Ancre d'identité, la plus proche de l'angle demandé"
+          />
+          <RefChip
+            assetId="a2"
+            label="Tablier bleu"
+            role="outfit"
+            source="manual"
+            scope="approved"
+          />
+          <RefChip
+            assetId="a3"
+            label="Croquis de pose"
+            role="detail"
+            source="manual"
+            scope="temporary"
+            onRemove={noop}
+          />
+          <RefChip
+            assetId="a4"
+            label="Palette néon"
+            role="style"
+            source="pinned"
+            scope="temporary"
+          />
+          <RefChip
+            assetId="a5"
+            label="Laverie nuit"
+            role="location_plate"
+            source="auto"
+            scope="temporary"
+            onRemove={noop}
+          />
+        </Row>
+      </Section>
+
+      <Section
+        id="job-progress"
+        title="JobProgress"
+        note="Squelette en file, barre et % en cours, vignette terminé, rouge en échec, ambre au budget."
+      >
+        <div className="grid items-start gap-3 sm:grid-cols-2">
+          {JOBS.map((job) => (
+            <JobProgress
+              key={job.id}
+              job={job}
+              onPause={noop}
+              onCancel={noop}
+              actions={
+                job.status === "failed"
+                  ? [
+                      { label: "Reformuler", onClick: noop },
+                      { label: "Changer de modèle", onClick: noop },
+                    ]
+                  : job.status === "budget_blocked"
+                    ? [{ label: "Voir le budget", onClick: noop }]
+                    : []
+              }
+            />
+          ))}
+        </div>
+      </Section>
+    </main>
+  );
+}
+
+function Section({
+  id,
+  title,
+  note,
+  children,
+}: {
+  id: string;
+  title: string;
+  note: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-labelledby={`${id}-title`}
+      data-testid={`section-${id}`}
+      className="space-y-3 rounded-card border border-line bg-canvas p-4"
+    >
+      <div>
+        <h2 id={`${id}-title`} className="text-base font-semibold">
+          {title}
+        </h2>
+        <p className="text-sm text-ink-muted">{note}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Row({ children }: { children: ReactNode }) {
+  return <div className="flex flex-wrap items-center gap-2">{children}</div>;
+}

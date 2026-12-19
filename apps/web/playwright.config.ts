@@ -13,7 +13,27 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
-  use: { baseURL: `http://localhost:${PORT}`, trace: "off" },
+  // Visual references (docs/plan.md 19): versioned here, refreshed only by
+  // `pnpm --filter web e2e:update-screenshots`.
+  snapshotPathTemplate: "{testDir}/__screenshots__/{testFilePath}/{arg}{ext}",
+  expect: {
+    // threshold 0.1 (per pixel, YIQ): low enough to see a border change on the dark theme
+    // (line on panel differs by ~0.1); maxDiffPixelRatio absorbs anti-aliasing noise.
+    toHaveScreenshot: {
+      threshold: 0.1,
+      maxDiffPixelRatio: 0.002,
+      animations: "disabled",
+      caret: "hide",
+    },
+  },
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    trace: "off",
+    // Frozen conditions for captures: no motion, fixed locale and time zone.
+    reducedMotion: "reduce",
+    locale: "fr-FR",
+    timezoneId: "UTC",
+  },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {

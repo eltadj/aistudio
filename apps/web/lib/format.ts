@@ -1,0 +1,42 @@
+/** Display formats shared by every screen (French locale, the studio's working language). */
+
+const NNBSP = "\u202f"; // narrow no-break space, as French typography puts before "$" and "%"
+
+const twoDecimals = new Intl.NumberFormat("fr-FR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/** "0,16 $", "12,40 $", "< 0,01 $" for a positive amount that rounds to zero. */
+export function formatUsd(usd: number): string {
+  if (!Number.isFinite(usd)) throw new RangeError(`not a finite amount: ${usd}`);
+  if (usd > 0 && usd < 0.005) return `<${NNBSP}0,01${NNBSP}$`;
+  return `${twoDecimals.format(usd)}${NNBSP}$`;
+}
+
+/** "42 %" for a ratio in [0, 1], clamped. */
+export function formatPercent(ratio: number): string {
+  const clamped = Math.min(1, Math.max(0, ratio));
+  return `${Math.round(clamped * 100)}${NNBSP}%`;
+}
+
+/**
+ * Name of a view angle, from `view_yaw` (-180..180, 0 = facing the camera), as the
+ * planner rounds it: within 22° of a named view.
+ */
+export function yawLabel(yaw: number): string {
+  if (!Number.isInteger(yaw) || yaw < -180 || yaw > 180) {
+    throw new RangeError(`view_yaw must be an integer in -180..180: ${yaw}`);
+  }
+  const a = Math.abs(yaw);
+  if (a <= 22) return "Face";
+  if (a <= 67) return "Trois-quarts";
+  if (a <= 112) return "Profil";
+  if (a <= 157) return "Trois-quarts dos";
+  return "Dos";
+}
+
+/** "45°", "−90°" (true minus sign, which the embedded font draws as wide as the digits). */
+export function formatYaw(yaw: number): string {
+  return `${yaw < 0 ? "\u2212" : ""}${Math.abs(yaw)}°`;
+}
