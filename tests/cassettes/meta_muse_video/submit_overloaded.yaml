@@ -1,0 +1,19 @@
+# Hand-written from the documented Muse Video 2 API (docs/plan.md, section 10); never recorded
+# against the paid API. Replayed by vcrpy with record_mode=none: an unexpected request fails.
+interactions:
+- request:
+    method: POST
+    uri: https://api.meta.ai/v1/videos
+    body: null
+    headers: {}
+  response:
+    status:
+      code: 503
+      message: Service Unavailable
+    headers:
+      content-type:
+      - application/json
+    body:
+      string: '{"error": {"type": "server_error", "code": "service_overloaded", "message":
+        "The service is overloaded, try again later.", "retryable": true}}'
+version: 1

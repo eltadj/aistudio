@@ -1,0 +1,21 @@
+# Hand-written from the documented Muse Video 2 API (docs/plan.md, section 10); never recorded
+# against the paid API. Replayed by vcrpy with record_mode=none: an unexpected request fails.
+interactions:
+- request:
+    method: POST
+    uri: https://api.meta.ai/v1/videos
+    body: null
+    headers: {}
+  response:
+    status:
+      code: 429
+      message: Too Many Requests
+    headers:
+      content-type:
+      - application/json
+      retry-after:
+      - '20'
+    body:
+      string: '{"error": {"type": "rate_limit_error", "code": "rate_limit_exceeded",
+        "message": "Too many concurrent jobs."}}'
+version: 1

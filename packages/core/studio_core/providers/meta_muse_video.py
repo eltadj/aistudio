@@ -4,6 +4,13 @@
     GET  /v1/videos/{id}         poll every 10-20 s until "completed" or "failed"
     GET  /v1/videos/{id}/content MP4 (H.264, 24 fps, AAC), deleted after 30 days
 
+`build(spec, refs)` turns a GenerationSpec into the exact JSON body (ADR 0004):
+
+- generate: the spec's prompt, its references as reference_images / _videos / _audios;
+- edit: the source clip goes first in reference_videos (it is @Video1, so the other video
+  tags of the text shift by one); a region becomes a textual constraint (no mask support);
+- continue: the source clip is `previous_video`; the output holds only the new clip.
+
 Prompt tags (@Image1, @Video1, @Audio1) are case-sensitive and numbered per media in array
 order; a tag with no matching media is refused here, before anything is sent. Input videos
 must already be normalised (exact output size, 24 fps, no rotation, 4 s or more): see
@@ -23,9 +30,8 @@ from typing import Any
 import httpx
 from pydantic import SecretStr
 
-from studio_core.compiler.dialects import render_prompt
 from studio_core.errors import ConfigError, ProviderError, StudioError
-from studio_core.ir.generation import GenerationUnitIR
+from studio_core.ir.lab import GenerationSpec, Region
 from studio_core.logging import get_logger
 from studio_core.media.probe import MediaTools
 from studio_core.providers.base import (
@@ -39,10 +45,11 @@ from studio_core.providers.base import (
     ResolvedReferences,
     ResolvedVideo,
     check_references,
-    check_unit,
+    check_spec,
     code_from_http,
     output_size,
     provider_exception,
+    video_params,
 )
 
 DEFAULT_BASE_URL = "https://api.meta.ai/v1"
@@ -86,6 +93,22 @@ def check_prompt_tags(body: Mapping[str, Any]) -> None:
                 ErrorCode.INVALID,
                 f"prompt tag @{kind}{number} has no media ({available} {kind.lower()}(s) sent)",
             )
+
+
+def region_hint(region: Region | None) -> str:
+    """A region as words: Muse Video takes no mask, so the edit is constrained in the text."""
+    if region is None:
+        return ""
+    parts = []
+    if region.box is not None:
+        x, y, w, h = (round(v * 100) for v in region.box)
+        parts.append(
+            f"Change only the area {x}% from the left and {y}% from the top, "
+            f"{w}% wide and {h}% high."
+        )
+    if region.t_start_ms is not None and region.t_end_ms is not None:
+        parts.append(f"Change only {region.t_start_ms / 1000:g}-{region.t_end_ms / 1000:g}s.")
+    return " ".join(parts) + " Keep everything else identical." if parts else ""
 
 
 def _shift_video_tags(text: str, by: int) -> str:
@@ -207,46 +230,28 @@ class MetaMuseVideoBackend:
         check_prompt_tags(body)
         return ProviderRequest.of(self.backend_id, body, self.caps.video_cost(duration))
 
-    def _prompt(self, unit: GenerationUnitIR, refs: ResolvedReferences) -> str:
-        return render_prompt(self.caps.prompt_dialect or "muse_video", unit, refs)
-
-    def build_generate(self, unit: GenerationUnitIR, refs: ResolvedReferences) -> ProviderRequest:
-        check_unit(self.caps, unit.duration_s, unit.aspect)
-        return self._body(
-            self._prompt(unit, refs), refs, duration=unit.duration_s, ratio=unit.aspect
-        )
-
-    def build_edit(
-        self, source: ResolvedVideo, instruction: str, refs: ResolvedReferences
-    ) -> ProviderRequest:
-        """The source clip goes first in reference_videos (it is @Video1); video tags in the
-        instruction that point at the other references are shifted by one."""
-        if not self.caps.supports.edit:
-            raise provider_exception(ErrorCode.INVALID, f"{self.backend_id} cannot edit")
+    def build(self, spec: GenerationSpec, refs: ResolvedReferences) -> ProviderRequest:
+        """generate, edit or continue (docs/plan.md, section 10)."""
+        check_spec(self.caps, spec, refs)
+        duration, ratio = video_params(self.caps, spec, refs)
+        source = refs.source
+        if spec.operator == "generate":
+            return self._body(spec.prompt, refs, duration=duration, ratio=ratio)
+        assert isinstance(source, ResolvedVideo)  # check_spec: edit and continue have one
         self.check_input_video(source)
-        ratio = next(
-            r
-            for r, size in OUTPUT_SIZES[self.caps.resolution or "720p"].items()
-            if size == (source.width, source.height)
-        )
-        duration = round(source.duration_s)
-        prompt = f"Edit @Video1. {_shift_video_tags(instruction.strip(), 1)}"
-        return self._body(prompt, refs, duration=duration, ratio=ratio, lead_videos=(source.url,))
-
-    def build_continue(
-        self, previous: ResolvedVideo, unit: GenerationUnitIR, refs: ResolvedReferences
-    ) -> ProviderRequest:
-        """Continues `previous`; the output holds only the new clip (joined by the editor)."""
-        if not self.caps.supports.continue_:
-            raise provider_exception(ErrorCode.INVALID, f"{self.backend_id} cannot continue")
-        self.check_input_video(previous)
-        check_unit(self.caps, unit.duration_s, unit.aspect)
-        return self._body(
-            self._prompt(unit, refs),
-            refs,
-            duration=unit.duration_s,
-            ratio=unit.aspect,
-            previous_video=previous.url,
+        if spec.operator == "edit":
+            text = " ".join(t for t in (spec.prompt.strip(), spec.instruction.strip()) if t)
+            hint = region_hint(spec.region)
+            prompt = f"Edit @Video1. {_shift_video_tags(text, 1)}" + (f" {hint}" if hint else "")
+            return self._body(
+                prompt, refs, duration=duration, ratio=ratio, lead_videos=(source.url,)
+            )
+        if spec.operator == "continue":
+            return self._body(
+                spec.prompt, refs, duration=duration, ratio=ratio, previous_video=source.url
+            )
+        raise provider_exception(
+            ErrorCode.INVALID, f"{self.backend_id}: operator {spec.operator} not supported"
         )
 
     # ------------------------------------------------------------ network

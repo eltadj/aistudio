@@ -1,0 +1,19 @@
+# Hand-written from the documented Muse Video 2 API (docs/plan.md, section 10); never recorded
+# against the paid API. Replayed by vcrpy with record_mode=none: an unexpected request fails.
+interactions:
+- request:
+    method: POST
+    uri: https://api.meta.ai/v1/videos
+    body: null
+    headers: {}
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      content-type:
+      - application/json
+    body:
+      string: '{"id": "vid_8f2c41", "object": "video", "model": "muse-video-2.0",
+        "status": "queued", "created_at": 1797638400}'
+version: 1

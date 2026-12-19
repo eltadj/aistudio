@@ -1,0 +1,20 @@
+# Hand-written from the documented Muse Video 2 API (docs/plan.md, section 10); never recorded
+# against the paid API. Replayed by vcrpy with record_mode=none: an unexpected request fails.
+interactions:
+- request:
+    method: GET
+    uri: https://api.meta.ai/v1/videos/vid_8f2c41
+    body: null
+    headers: {}
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      content-type:
+      - application/json
+    body:
+      string: '{"id": "vid_8f2c41", "object": "video", "status": "failed", "error":
+        {"code": "service_overloaded", "message": "Rendering capacity exhausted.",
+        "retryable": true}}'
+version: 1

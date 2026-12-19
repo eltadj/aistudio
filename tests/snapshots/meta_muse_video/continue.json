@@ -1,0 +1,20 @@
+{
+  "backend_id": "meta.muse-video-2",
+  "body": {
+    "duration": 5,
+    "model": "muse-video-2.0",
+    "previous_video": {
+      "video_url": "https://cdn.test/source.mp4"
+    },
+    "prompt": "Gus @Image1 rolls out of frame, the neon flickers.",
+    "ratio": "16:9",
+    "reference_images": [
+      {
+        "image_url": "https://cdn.test/00000000-0000-4000-9001-000000000000"
+      }
+    ],
+    "resolution": "720p"
+  },
+  "estimated_cost_usd": 0.8,
+  "request_hash": "6f107e53a340e882dfcc8d874630bf69a0b41a4dbbbedbf4638286f6f0411b1c"
+}

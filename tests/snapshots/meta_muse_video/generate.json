@@ -1,0 +1,26 @@
+{
+  "backend_id": "meta.muse-video-2",
+  "body": {
+    "duration": 6,
+    "model": "muse-video-2.0",
+    "prompt": "Shot 1, 0-2s: medium close-up, slow push-in.\nMira @Image1 raises the red scarf. Gus @Image2 watches.\nMira, whispered, voice @Audio1: \"That's the sock!\"",
+    "ratio": "9:16",
+    "reference_audios": [
+      {
+        "audio_url": "https://cdn.test/00000000-0000-4000-9003-000000000000"
+      }
+    ],
+    "reference_images": [
+      {
+        "image_url": "https://cdn.test/00000000-0000-4000-9001-000000000000"
+      },
+      {
+        "image_url": "https://cdn.test/00000000-0000-4000-9001-000000000001"
+      }
+    ],
+    "resolution": "720p",
+    "safety_identifier": "41cb69abe0cf0eb528152a10f19eede3"
+  },
+  "estimated_cost_usd": 0.96,
+  "request_hash": "9ee4492d552bdb6e155798699bd66c7156e52e33912aecce72d2fd65f5aa7448"
+}

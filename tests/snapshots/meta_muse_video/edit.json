@@ -1,0 +1,25 @@
+{
+  "backend_id": "meta.muse-video-2",
+  "body": {
+    "duration": 6,
+    "model": "muse-video-2.0",
+    "prompt": "Edit @Video1. Make the scarf red and match the motion of @Video2. Change only the area 25% from the left and 50% from the top, 50% wide and 25% high. Change only 2-3.5s. Keep everything else identical.",
+    "ratio": "9:16",
+    "reference_images": [
+      {
+        "image_url": "https://cdn.test/00000000-0000-4000-9001-000000000000"
+      }
+    ],
+    "reference_videos": [
+      {
+        "video_url": "https://cdn.test/source.mp4"
+      },
+      {
+        "video_url": "https://cdn.test/00000000-0000-4000-9002-000000000000"
+      }
+    ],
+    "resolution": "720p"
+  },
+  "estimated_cost_usd": 0.96,
+  "request_hash": "5df29ee2797d0a29d6079d116906adb48d8e4357483fb3fde585286924a9bd3c"
+}

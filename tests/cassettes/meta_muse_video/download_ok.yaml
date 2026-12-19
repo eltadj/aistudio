@@ -1,0 +1,18 @@
+# Hand-written from the documented Muse Video 2 API (docs/plan.md, section 10); never recorded
+# against the paid API. Replayed by vcrpy with record_mode=none: an unexpected request fails.
+interactions:
+- request:
+    method: GET
+    uri: https://api.meta.ai/v1/videos/vid_8f2c41/content
+    body: null
+    headers: {}
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      content-type:
+      - video/mp4
+    body:
+      string: 'fake-mp4-bytes: stand-in for the H.264 file'
+version: 1
