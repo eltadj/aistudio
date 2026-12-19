@@ -2583,7 +2583,7 @@ M2-05 est repris par U1-07 : les pages de canon deviennent des onglets de la fic
 
 ### M3 — Fournisseurs (semaines 5 et 6, puis 1,5 semaine après la révision 2)
 
-Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06 ✅, M3-07 ✅, M3-10 ✅, M3-11 ✅, puis M3-08.
+Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06 ✅, M3-07 ✅, M3-10 ✅, M3-11 ✅, M3-08 ✅ (scripts livrés ; le passage réel, payant, se fait à la main).
 
 | ID | Tâche | Critères d’acceptation |
 | --- | --- | --- |
@@ -2597,7 +2597,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | M3-07 ✅ *(révisé)* | ElevenLabs : synthèse vocale + conception de voix (aperçus) ; `AudioBackend` factice | Cassettes ; WAV stocké comme asset ; une conception renvoie N aperçus stockés |
 | M3-10 ✅ *(nouveau)* | `BudgetGuard` : portées `lab` et `system`, `estimate(request)` ; `cost_ledger.generation_id` et `scope` (migration) ; `GET /budget` | 20 réservations concurrentes ne dépassent jamais le plafond du Lab ; estimation = montant réglé pour les fakes ; une réservation `lab` ne touche jamais un budget d’épisode |
 | M3-11 ✅ *(nouveau)* | Catalogue des modèles : `params` dans `capabilities.yaml`, `GET /capabilities` (paramètres, limites, coût, disponibilité selon les secrets) | Clé de paramètre inconnue = erreur au démarrage ; valeur hors bornes = 422 ; un back end sans secret n’est pas listé (fakes listés hors production) |
-| M3-08 | Scripts smoke réels (`smoke_muse_video.py`, `smoke_muse_image.py`, `smoke_voice.py`) | Vérification manuelle, coût < 2 $ |
+| M3-08 ✅ | Scripts smoke réels (`smoke_muse_video.py`, `smoke_muse_image.py`, `smoke_voice.py`) | Vérification manuelle, coût < 2 $ |
 
 ### U1 — Socle UX (1 semaine) *(nouveau)*
 

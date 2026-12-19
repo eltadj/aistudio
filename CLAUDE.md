@@ -14,6 +14,7 @@ before any UI work. Milestone order: docs/plan.md section 20 (revision 2, ADR 00
 - Migrate: `uv run alembic upgrade head`
 - Demo universe: `uv run python scripts/seed_demo_universe.py` (idempotent; data in config/demo)
 - GPU embeddings: `modal deploy infra/modal/embed.py`, then `uv run python scripts/smoke_embed.py a.png b.png` (paid; never in tests)
+- Provider smoke: `uv run python scripts/smoke_muse_video.py` (also `smoke_muse_image.py`, `smoke_voice.py`); paid, by hand, through BudgetGuard; `--dry-run` shows the exact request and estimate without sending
 - API: `uv run uvicorn services.api.main:app --reload`
 - Worker: `uv run python -m services.worker.main`
 - Web: `pnpm --filter web dev`
