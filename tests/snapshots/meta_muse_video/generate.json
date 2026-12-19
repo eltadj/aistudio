@@ -18,9 +18,8 @@
         "image_url": "https://cdn.test/00000000-0000-4000-9001-000000000001"
       }
     ],
-    "resolution": "720p",
-    "safety_identifier": "41cb69abe0cf0eb528152a10f19eede3"
+    "resolution": "720p"
   },
   "estimated_cost_usd": 0.96,
-  "request_hash": "9ee4492d552bdb6e155798699bd66c7156e52e33912aecce72d2fd65f5aa7448"
+  "request_hash": "1ea86dbd89c05bf95a8258474e0f5a664d4ee8341ea4a84eedd5c0bf065e9f74"
 }

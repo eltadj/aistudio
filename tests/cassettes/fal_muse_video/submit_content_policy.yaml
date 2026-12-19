@@ -1,0 +1,18 @@
+# Hand-written from the fal queue protocol (docs/plan.md, section 10; field names checked by the
+# M3-08 smoke script); never recorded. Replayed by vcrpy with record_mode=none.
+interactions:
+- request:
+    method: POST
+    uri: https://queue.fal.run/meta/muse-video-2/reference-to-video
+    body: null
+    headers: {}
+  response:
+    status:
+      code: 422
+      message: Unprocessable Entity
+    headers:
+      content-type:
+      - application/json
+    body:
+      string: '{"detail": [{"loc": ["body", "prompt"], "msg": "The prompt was flagged by the content checker.", "type": "content_policy_violation"}]}'
+version: 1

@@ -1,0 +1,31 @@
+# Hand-written from the fal queue protocol (docs/plan.md, section 10; field names checked by the
+# M3-08 smoke script); never recorded. Replayed by vcrpy with record_mode=none.
+interactions:
+- request:
+    method: GET
+    uri: https://queue.fal.run/meta/muse-video-2/requests/8e3b1c74-5d2a-4f0e-9a61-2c7f0b9d4e18/status
+    body: null
+    headers: {}
+  response:
+    status: {code: 200, message: OK}
+    headers: {content-type: [application/json]}
+    body: {string: '{"status": "IN_QUEUE", "request_id": "8e3b1c74-5d2a-4f0e-9a61-2c7f0b9d4e18", "queue_position": 2}'}
+- request:
+    method: GET
+    uri: https://queue.fal.run/meta/muse-video-2/requests/8e3b1c74-5d2a-4f0e-9a61-2c7f0b9d4e18/status
+    body: null
+    headers: {}
+  response:
+    status: {code: 200, message: OK}
+    headers: {content-type: [application/json]}
+    body: {string: '{"status": "IN_PROGRESS", "request_id": "8e3b1c74-5d2a-4f0e-9a61-2c7f0b9d4e18", "logs": null}'}
+- request:
+    method: GET
+    uri: https://queue.fal.run/meta/muse-video-2/requests/8e3b1c74-5d2a-4f0e-9a61-2c7f0b9d4e18/status
+    body: null
+    headers: {}
+  response:
+    status: {code: 200, message: OK}
+    headers: {content-type: [application/json]}
+    body: {string: '{"status": "COMPLETED", "request_id": "8e3b1c74-5d2a-4f0e-9a61-2c7f0b9d4e18", "metrics": {"inference_time": 94.2}}'}
+version: 1

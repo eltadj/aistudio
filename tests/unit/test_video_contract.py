@@ -1,0 +1,384 @@
+"""M3-04 / M3-05: one contract suite for every Muse Video adapter (Meta Model API, fal queue).
+
+Each back end is described by a `Wire` (where its cassettes and snapshots live, how its body
+names things); the tests themselves are the same for both. Request bodies are snapshot-tested
+for the three operators; statuses and errors are replayed from hand-written cassettes
+(record_mode=none: no request ever reaches the network)."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from studio_core.errors import (
+    ConfigError,
+    ContentPolicyViolation,
+    ProviderError,
+    ProviderUnavailable,
+    RateLimited,
+)
+from studio_core.ir.lab import Region
+from studio_core.providers.base import (
+    ErrorCode,
+    JobHandle,
+    JobState,
+    ProviderRequest,
+    VideoBackend,
+    is_retryable,
+)
+from studio_core.providers.registry import load_capabilities
+from tests.factories import ref_item, resolve, source_video, spec
+from tests.snapshots import assert_snapshot
+from tests.vcr_replay import Recorder, header
+
+CONFIG = Path(__file__).resolve().parents[2] / "config"
+CAPS = load_capabilities(CONFIG)
+
+
+class Wire:
+    """How one back end puts a request on the wire (accessors read a built request)."""
+
+    backend_id = ""
+    folder = ""  # cassettes and snapshots
+    key_name = ""
+    auth_scheme = ""
+    job = ""
+
+    def payload(self, request: ProviderRequest) -> dict[str, Any]:
+        """What goes over the wire, as JSON."""
+        raise NotImplementedError
+
+    def images(self, request: ProviderRequest) -> list[str]:
+        raise NotImplementedError
+
+    def videos(self, request: ProviderRequest) -> list[str]:
+        """The tagged videos, @Video1 first."""
+        raise NotImplementedError
+
+    def previous(self, request: ProviderRequest) -> str | None:
+        """The clip a continuation extends."""
+        raise NotImplementedError
+
+    def shape(self, request: ProviderRequest) -> tuple[int, str]:
+        raise NotImplementedError
+
+    def forged(self, prompt: str) -> ProviderRequest:
+        """A request with one image reference whatever its prompt says (never built)."""
+        raise NotImplementedError
+
+
+class MetaWire(Wire):
+    backend_id = "meta.muse-video-2"
+    folder = "meta_muse_video"
+    key_name = "META_MODEL_API_KEY"
+    auth_scheme = "Bearer"
+    job = "vid_8f2c41"
+
+    def payload(self, request: ProviderRequest) -> dict[str, Any]:
+        return dict(request.body)
+
+    def images(self, request: ProviderRequest) -> list[str]:
+        return [i["image_url"] for i in request.body.get("reference_images", [])]
+
+    def videos(self, request: ProviderRequest) -> list[str]:
+        return [v["video_url"] for v in request.body.get("reference_videos", [])]
+
+    def previous(self, request: ProviderRequest) -> str | None:
+        previous = request.body.get("previous_video")
+        return previous["video_url"] if previous else None
+
+    def shape(self, request: ProviderRequest) -> tuple[int, str]:
+        return request.body["duration"], request.body["ratio"]
+
+    def forged(self, prompt: str) -> ProviderRequest:
+        body = {"model": "muse-video-2.0", "prompt": prompt, "reference_images": [{}]}
+        return ProviderRequest.of(self.backend_id, body, 0.96)
+
+
+class FalWire(Wire):
+    backend_id = "fal.muse-video-2"
+    folder = "fal_muse_video"
+    key_name = "FAL_KEY"
+    auth_scheme = "Key"
+    job = "8e3b1c74-5d2a-4f0e-9a61-2c7f0b9d4e18"
+
+    def payload(self, request: ProviderRequest) -> dict[str, Any]:
+        return dict(request.body["input"])
+
+    @staticmethod
+    def _edit(request: ProviderRequest) -> bool:
+        return str(request.body["endpoint"]).endswith("/video-to-video")
+
+    def images(self, request: ProviderRequest) -> list[str]:
+        return list(request.body["input"].get("image_urls", []))
+
+    def videos(self, request: ProviderRequest) -> list[str]:
+        payload = request.body["input"]
+        lead = [payload["video_url"]] if self._edit(request) else []
+        return lead + list(payload.get("video_urls", []))
+
+    def previous(self, request: ProviderRequest) -> str | None:
+        return None if self._edit(request) else request.body["input"].get("video_url")
+
+    def shape(self, request: ProviderRequest) -> tuple[int, str]:
+        payload = request.body["input"]
+        return payload["duration"], payload["aspect_ratio"]
+
+    def forged(self, prompt: str) -> ProviderRequest:
+        body = {
+            "endpoint": "meta/muse-video-2/reference-to-video",
+            "input": {"prompt": prompt, "image_urls": ["https://cdn.test/a.png"]},
+        }
+        return ProviderRequest.of(self.backend_id, body, 0.96)
+
+
+WIRES = [MetaWire(), FalWire()]
+by_backend = pytest.mark.parametrize("wire", WIRES, ids=[w.backend_id for w in WIRES])
+
+
+def backend(wire: Wire, **kwargs: Any) -> Any:
+    kwargs.setdefault("api_key", "test-key-not-a-secret")
+    return CAPS.build(wire.backend_id, **kwargs)
+
+
+def muse_spec(wire: Wire, **kwargs: Any):  # type: ignore[no-untyped-def]
+    return spec(backend_id=wire.backend_id, **kwargs)
+
+
+def handle(wire: Wire) -> JobHandle:
+    return JobHandle(
+        backend_id=wire.backend_id, provider_job_id=wire.job, submitted_at=datetime.now(UTC)
+    )
+
+
+# ---------------------------------------------------------------- construction
+@by_backend
+def test_needs_a_key_and_satisfies_the_protocol(wire: Wire) -> None:
+    with pytest.raises(ConfigError, match=wire.key_name):
+        backend(wire, api_key=None)
+    adapter = backend(wire)
+    assert isinstance(adapter, VideoBackend)
+    assert adapter.capabilities().backend_id == wire.backend_id
+
+
+# ---------------------------------------------------------------- pure builder
+@by_backend
+def test_generate_body_snapshot(wire: Wire) -> None:
+    s = muse_spec(
+        wire,
+        prompt=(
+            "Shot 1, 0-2s: medium close-up, slow push-in.\nMira @Image1 raises the red scarf. "
+            'Gus @Image2 watches.\nMira, whispered, voice @Audio1: "That\'s the sock!"'
+        ),
+        images=2,
+        audios=1,
+        params={"duration": 6, "ratio": "9:16"},
+    )
+    request = backend(wire).build(s, resolve(s))
+    assert request.estimated_cost_usd == pytest.approx(0.96)  # 6 s x 0.16
+    assert wire.images(request) == [f"https://cdn.test/{r.item.asset_id}" for r in s.references[:2]]
+    assert wire.videos(request) == [] and wire.previous(request) is None
+    assert wire.shape(request) == (6, "9:16")
+    assert wire.payload(request)["prompt"] == s.prompt  # the dialect's text, sent as is
+    assert_snapshot(f"{wire.folder}/generate", request.model_dump(mode="json"))
+
+
+@by_backend
+def test_edit_body_snapshot_shifts_video_tags_and_words_the_region(wire: Wire) -> None:
+    s = muse_spec(
+        wire,
+        operator="edit",
+        source=True,
+        prompt="",
+        instruction="Make the scarf red and match the motion of @Video1.",
+        images=1,
+        videos=1,
+        region=Region(box=(0.25, 0.5, 0.5, 0.25), t_start_ms=2000, t_end_ms=3500),
+    )
+    request = backend(wire).build(s, resolve(s))
+    prompt = wire.payload(request)["prompt"]
+    assert wire.videos(request) == [
+        "https://cdn.test/source.mp4",  # the source clip is @Video1
+        f"https://cdn.test/{s.references[1].item.asset_id}",
+    ]
+    assert prompt.startswith("Edit @Video1. Make the scarf red and match the motion of @Video2.")
+    assert "25% from the left and 50% from the top, 50% wide and 25% high" in prompt
+    assert "Change only 2-3.5s." in prompt
+    assert wire.shape(request) == (6, "9:16")  # those of the source
+    assert_snapshot(f"{wire.folder}/edit", request.model_dump(mode="json"))
+
+
+@by_backend
+def test_continue_body_snapshot(wire: Wire) -> None:
+    s = muse_spec(
+        wire,
+        operator="continue",
+        source=True,
+        prompt="Gus @Image1 rolls out of frame, the neon flickers.",
+        images=1,
+        params={"duration": 5},
+    )
+    request = backend(wire).build(s, resolve(s, source=source_video(width=1280, height=720)))
+    assert wire.previous(request) == "https://cdn.test/source.mp4" and wire.videos(request) == []
+    assert wire.shape(request) == (5, "16:9")
+    assert request.estimated_cost_usd == pytest.approx(0.8)
+    assert_snapshot(f"{wire.folder}/continue", request.model_dump(mode="json"))
+
+
+@by_backend
+def test_the_same_spec_costs_the_same_on_both_routes(wire: Wire) -> None:
+    s = muse_spec(wire, params={"duration": 8, "ratio": "16:9"})
+    assert backend(wire).build(s, resolve(s)).estimated_cost_usd == pytest.approx(1.28)
+
+
+REFUSALS = [
+    ({"prompt": "Mira @Image3 waves."}, None, "@Image3 has no media"),
+    ({"prompt": "@Audio1 hums.", "images": 0}, None, "@Audio1 has no media"),
+    ({"images": 21}, None, "20 reference image"),
+    ({"params": {"duration": 31, "ratio": "9:16"}}, None, "duration 31s"),
+    ({"params": {"duration": 6, "ratio": "2:1"}}, None, "ratio 2:1"),
+    ({"n_outputs": 2}, None, "2 outputs"),
+    (
+        {"operator": "edit", "source": True, "instruction": "x", "videos": 5, "prompt": ""},
+        None,
+        "5 reference video",  # the source clip takes one of the five slots
+    ),
+    (
+        {"operator": "edit", "source": True, "instruction": "x", "prompt": ""},
+        source_video(width=1080, height=1920),
+        "not an output size",
+    ),
+    (
+        {"operator": "continue", "source": True, "params": {"duration": 6}},
+        source_video().model_copy(update={"fps": 30.0}),
+        "30.0 fps, needs 24",
+    ),
+    (
+        {"operator": "continue", "source": True, "params": {"duration": 6}},
+        source_video(duration_s=2.5),
+        "lasts 2.5s",
+    ),
+    (
+        {
+            "operator": "edit",
+            "source": True,
+            "instruction": "x",
+            "prompt": "",
+            "region": Region(mask_asset_id=ref_item("image", 9).asset_id),
+        },
+        None,
+        "mask edits not supported",
+    ),
+]
+
+
+@by_backend
+@pytest.mark.parametrize(("kwargs", "source", "message"), REFUSALS)
+def test_build_refuses_before_sending(
+    wire: Wire, kwargs: dict[str, Any], source: Any, message: str
+) -> None:
+    s = muse_spec(wire, **kwargs)
+    with pytest.raises(ProviderError, match=message) as refused:
+        backend(wire).build(s, resolve(s, source=source))
+    assert refused.value.extra["provider_code"] == "invalid" and not is_retryable(refused.value)
+
+
+# ---------------------------------------------------------------- network (cassettes)
+@by_backend
+async def test_submit_sends_the_exact_body(wire: Wire) -> None:
+    rec = Recorder(wire.folder)
+    s = muse_spec(wire)
+    adapter = backend(wire)
+    request = adapter.build(s, resolve(s))
+    with rec.cassette("submit_ok") as cassette:
+        submitted = await adapter.submit(request)
+    assert cassette.all_played
+    assert submitted.provider_job_id == wire.job and submitted.backend_id == wire.backend_id
+    assert json.loads(rec.sent[0].body) == wire.payload(request)  # nothing added or dropped
+    assert header(rec.sent[0], "authorization") == f"{wire.auth_scheme} test-key-not-a-secret"
+
+
+@by_backend
+async def test_a_tag_without_media_is_never_sent(wire: Wire) -> None:
+    rec = Recorder(wire.folder)
+    with rec.cassette("no_request"), pytest.raises(ProviderError, match="@Image2 has no media"):
+        await backend(wire).submit(wire.forged("Mira @Image2"))
+    assert rec.sent == []
+
+
+@by_backend
+@pytest.mark.parametrize(
+    ("cassette", "exception", "code", "retryable"),
+    [
+        ("submit_content_policy", ContentPolicyViolation, "content_policy", False),
+        ("submit_rate_limited", RateLimited, "rate_limited", True),
+        ("submit_overloaded", ProviderUnavailable, "overloaded", True),
+    ],
+)
+async def test_submit_errors_are_normalised(
+    wire: Wire, cassette: str, exception: type[Exception], code: str, retryable: bool
+) -> None:
+    s = muse_spec(wire)
+    adapter = backend(wire)
+    with Recorder(wire.folder).cassette(cassette), pytest.raises(exception) as raised:
+        await adapter.submit(adapter.build(s, resolve(s)))
+    assert raised.value.extra["provider_code"] == code  # type: ignore[attr-defined]
+    assert is_retryable(raised.value) is retryable
+    if cassette == "submit_rate_limited":
+        assert raised.value.extra["retry_after"] == "20"  # type: ignore[attr-defined]
+
+
+@by_backend
+async def test_poll_lifecycle(wire: Wire) -> None:
+    adapter = backend(wire)
+    with Recorder(wire.folder).cassette("poll_lifecycle") as cassette:
+        states = [(await adapter.poll(handle(wire))).state for _ in range(3)]
+    assert states == [JobState.QUEUED, JobState.RUNNING, JobState.COMPLETED]
+    assert cassette.all_played
+
+
+@by_backend
+@pytest.mark.parametrize(
+    ("cassette", "code", "retryable", "exception"),
+    [
+        ("poll_failed_retryable", ErrorCode.OVERLOADED, True, ProviderUnavailable),
+        # A content-policy refusal is never retried as is, whatever the provider says.
+        ("poll_failed_policy", ErrorCode.CONTENT_POLICY, False, ContentPolicyViolation),
+    ],
+)
+async def test_poll_failures(
+    wire: Wire, cassette: str, code: ErrorCode, retryable: bool, exception: type[Exception]
+) -> None:
+    with Recorder(wire.folder).cassette(cassette):
+        status = await backend(wire).poll(handle(wire))
+    assert status.state is JobState.FAILED and status.done
+    assert status.error_code is code and status.retryable is retryable
+    with pytest.raises(exception):
+        status.raise_for_failure()
+
+
+@by_backend
+async def test_download_copies_the_file(wire: Wire, tmp_path: Path) -> None:
+    dest = tmp_path / "takes" / "take.mp4"
+    rec = Recorder(wire.folder)
+    with rec.cassette("download_ok") as cassette:
+        out = await backend(wire).download(handle(wire), dest)
+    assert cassette.all_played
+    assert out == dest and dest.read_bytes().startswith(b"fake-mp4-bytes")
+    assert list(dest.parent.iterdir()) == [dest]  # no partial file left behind
+    media_host = rec.sent[-1]
+    if media_host.host != rec.sent[0].host:  # a CDN URL: the provider key never goes there
+        assert header(media_host, "authorization") is None
+
+
+@by_backend
+async def test_download_of_an_expired_video(wire: Wire, tmp_path: Path) -> None:
+    dest = tmp_path / "take.mp4"
+    with Recorder(wire.folder).cassette("download_expired"), pytest.raises(ProviderError) as raised:
+        await backend(wire).download(handle(wire), dest)
+    assert raised.value.extra["http_status"] == 404 and not is_retryable(raised.value)
+    assert not dest.exists() and not (tmp_path / ".take.mp4.part").exists()

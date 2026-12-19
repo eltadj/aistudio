@@ -2582,7 +2582,7 @@ M2-05 est repris par U1-07 : les pages de canon deviennent des onglets de la fic
 
 ### M3 — Fournisseurs (semaines 5 et 6, puis 1,5 semaine après la révision 2)
 
-Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, puis M3-05, M3-06, M3-07, M3-10, M3-11, M3-08.
+Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, puis M3-06, M3-07, M3-10, M3-11, M3-08.
 
 | ID | Tâche | Critères d’acceptation |
 | --- | --- | --- |
@@ -2591,7 +2591,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, puis M3-05, M3-0
 | M3-03 ✅ | `FakeVideoBackend`, `FakeImageBackend`, `FakeLLM` | Échecs, latence et coût configurables |
 | M3-09 ✅ *(nouveau)* | ADR 0004, partie contrat : `PromptDoc`, `GenerationSpec`, `SpecReference`, `Region`, `ReferenceOverride`, `ReferenceAttrs`, `EntityProfile`, `CapsuleManifest` ; protocoles `build(spec)` / `run` ; fakes adaptés avec empreinte visuelle (section 19) ; schémas et types TS régénérés | Tests des fakes portés et verts ; aller-retour JSON des nouveaux modèles ; spec avec balise sans média refusée par `build` ; la couleur d’une sortie factice change quand la première référence change ; `pnpm gen:api` et `export_schemas` à jour |
 | M3-04 ✅ *(révisé)* | `MetaMuseVideoBackend` : `build(spec)` pour generate, edit et continue ; `submit`, `poll`, `download`, normalisation vidéo | Snapshots des corps de requête pour les trois opérateurs ; cassettes pour statuts et erreurs ; balise sans média refusée avant envoi |
-| M3-05 | `FalMuseVideoBackend` | La même suite de tests de contrat passe, paramétrée sur les deux back ends |
+| M3-05 ✅ | `FalMuseVideoBackend` | La même suite de tests de contrat passe, paramétrée sur les deux back ends |
 | M3-06 *(révisé)* | `MetaMuseImageBackend` (+ fal) : generate (1 à 10 sorties), edit, variation, masque si `supports.mask_edit`, sinon repli textuel | Tests de contrat ; tailles multiples de 16 respectées ; N sorties = N fichiers ; repli de zone noté dans la spec |
 | M3-07 *(révisé)* | ElevenLabs : synthèse vocale + conception de voix (aperçus) ; `AudioBackend` factice | Cassettes ; WAV stocké comme asset ; une conception renvoie N aperçus stockés |
 | M3-10 *(nouveau)* | `BudgetGuard` : portée `lab`, enveloppe d’exploration, `estimate(spec)` ; `cost_ledger.generation_id` et `scope` (migration) ; `GET /budget` | 20 réservations concurrentes ne dépassent jamais le plafond du Lab ; estimation = montant réglé pour les fakes ; une réservation `lab` ne touche jamais un budget d’épisode |
