@@ -39,3 +39,23 @@ Les adaptateurs ne lèvent que ces exceptions ; Temporal s'appuie sur leurs noms
 capacité de plus demande de modifier `ModelCapabilities` et cet ADR. Les adaptateurs sont
 importés à la première construction (`CapabilityRegistry.build`), pas au démarrage : une
 entrée dont le module manque n'échoue qu'à l'usage.
+
+## Complément (M3-11, révision 2) : catalogue des modèles
+
+ADR 0004 prévoit un schéma `params` par modèle pour le sélecteur du Lab. Ajouts à
+`ModelCapabilities` :
+
+- `params` : paramètres réglables, chacun décrit par `ParamSpec` (`type` parmi `int`,
+  `number`, `enum`, `bool`, `text` ; `label`, `default`, `min`/`max`, `values`, `max_length`,
+  `help`, `operators`). Le nom doit être connu de la spec pour ce type de modèle
+  (`PARAM_NAMES` : `n_outputs`, `duration`, `ratio`, `size`, `seed`…) et ses bornes doivent
+  tenir dans les capacités du modèle (durées, formats, tailles, nombre de sorties, seed). Sinon
+  le démarrage s'arrête. `check_params` refuse une valeur hors bornes avec `InvalidInput` (422).
+- `secret` : nom de la variable d'environnement qui rend un back end réel disponible
+  (`META_MODEL_API_KEY`, `FAL_KEY`, `ELEVENLABS_API_KEY`). Il est obligatoire hors fakes et doit
+  nommer un secret de `Settings`. Un fake est reconnu à son adaptateur
+  (`studio_core.providers.fake:`).
+- `supports.tts` : le modèle sait dire une réplique avec une voix. Une entrée de conception de
+  voix ne le sait pas ; `check_spec` refuse alors `tts` comme tout opérateur non pris en charge.
+- Propriétés dérivées pour `GET /capabilities` : `operators` (dans l'ordre du catalogue),
+  `cost` (`CostFormula` : unité et prix unitaire), `is_fake`.

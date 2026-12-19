@@ -8,7 +8,7 @@ does not load provider SDKs it never uses.
 from __future__ import annotations
 
 import importlib
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -107,6 +107,30 @@ class CapabilityRegistry:
 
     def of_kind(self, kind: BackendKind) -> list[ModelCapabilities]:
         return [m for m in self._models.values() if m.kind == kind]
+
+    def check_secrets(self, known: Collection[str]) -> None:
+        """Every `secret` names a known secret setting (checked at start-up)."""
+        unknown = sorted(
+            f"{m.backend_id}: {m.secret}" for m in self if m.secret and m.secret not in known
+        )
+        if unknown:
+            raise ConfigError(f"{CAPABILITIES_FILE}: unknown secret ({'; '.join(unknown)})")
+
+    def available(
+        self,
+        configured: Collection[str],
+        *,
+        include_fakes: bool,
+        kind: BackendKind | None = None,
+    ) -> list[ModelCapabilities]:
+        """Back ends that can run here: real ones whose secret is configured, plus the fakes
+        when `include_fakes` (every environment but production)."""
+        return [
+            m
+            for m in self
+            if (kind is None or m.kind == kind)
+            and (include_fakes if m.is_fake else m.secret in configured)
+        ]
 
     def adapter_class(self, backend_id: str) -> type[Any]:
         """Import the adapter class named by the entry (`package.module:Class`)."""

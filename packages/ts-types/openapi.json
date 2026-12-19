@@ -823,6 +823,29 @@
         "title": "CoreAttributeSet",
         "type": "object"
       },
+      "CostFormulaOut": {
+        "properties": {
+          "unit": {
+            "enum": [
+              "second",
+              "image",
+              "1k_chars"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "usd_per_unit": {
+            "title": "Usd Per Unit",
+            "type": "number"
+          }
+        },
+        "required": [
+          "unit",
+          "usd_per_unit"
+        ],
+        "title": "CostFormulaOut",
+        "type": "object"
+      },
       "DerivedRule": {
         "additionalProperties": false,
         "properties": {
@@ -1700,6 +1723,98 @@
         "title": "KnowledgeGained",
         "type": "object"
       },
+      "LimitsOut": {
+        "properties": {
+          "duration_s": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "{min, max} of a video model",
+            "title": "Duration S"
+          },
+          "fps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fps"
+          },
+          "image_sizes": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "{multiple, min_pixels, max_pixels} of an image model",
+            "title": "Image Sizes"
+          },
+          "max_outputs": {
+            "title": "Max Outputs",
+            "type": "integer"
+          },
+          "max_ref_audios": {
+            "title": "Max Ref Audios",
+            "type": "integer"
+          },
+          "max_ref_images": {
+            "title": "Max Ref Images",
+            "type": "integer"
+          },
+          "max_ref_videos": {
+            "title": "Max Ref Videos",
+            "type": "integer"
+          },
+          "ratios": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ratios",
+            "type": "array"
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution"
+          }
+        },
+        "required": [
+          "max_ref_images",
+          "max_ref_videos",
+          "max_ref_audios",
+          "max_outputs",
+          "duration_s",
+          "ratios",
+          "image_sizes",
+          "resolution",
+          "fps"
+        ],
+        "title": "LimitsOut",
+        "type": "object"
+      },
       "LintFinding": {
         "additionalProperties": false,
         "description": "One rule found violated. `op_index` points into the change set's ops, when known.",
@@ -1762,6 +1877,92 @@
           "message"
         ],
         "title": "LintFinding",
+        "type": "object"
+      },
+      "ModelOut": {
+        "properties": {
+          "backend_id": {
+            "title": "Backend Id",
+            "type": "string"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/CostFormulaOut"
+          },
+          "fake": {
+            "description": "A test back end: free, listed outside production only",
+            "title": "Fake",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "video",
+              "image",
+              "voice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LimitsOut"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "operators": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Operators",
+            "type": "array"
+          },
+          "output_retention_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Retention Days"
+          },
+          "params": {
+            "description": "What the model picker offers, in order",
+            "items": {
+              "$ref": "#/components/schemas/ParamOut"
+            },
+            "title": "Params",
+            "type": "array"
+          },
+          "supports": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "title": "Supports",
+            "type": "object"
+          }
+        },
+        "required": [
+          "backend_id",
+          "kind",
+          "model",
+          "fake",
+          "operators",
+          "params",
+          "limits",
+          "supports",
+          "cost",
+          "output_retention_days"
+        ],
+        "title": "ModelOut",
         "type": "object"
       },
       "Moved": {
@@ -1951,6 +2152,136 @@
           "items"
         ],
         "title": "Page[UniverseOut]",
+        "type": "object"
+      },
+      "ParamOut": {
+        "properties": {
+          "default": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "help": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Help"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "max_length": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Length"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "operators": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Operators it applies to; null: all",
+            "title": "Operators"
+          },
+          "type": {
+            "enum": [
+              "int",
+              "number",
+              "enum",
+              "bool",
+              "text"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "label",
+          "default",
+          "min",
+          "max",
+          "values",
+          "max_length",
+          "help",
+          "operators"
+        ],
+        "title": "ParamOut",
         "type": "object"
       },
       "PresignedUploadOut": {
@@ -3313,6 +3644,82 @@
         "summary": "Get Budget",
         "tags": [
           "budget"
+        ]
+      }
+    },
+    "/api/v1/capabilities": {
+      "get": {
+        "description": "Models that can run here, with their adjustable parameters, limits and cost formula.\n\nA real back end is listed only when its secret is configured; the fakes are listed in\nevery environment but production.",
+        "operationId": "list_capabilities_api_v1_capabilities_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "video",
+                    "image",
+                    "voice"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ModelOut"
+                  },
+                  "title": "Response List Capabilities Api V1 Capabilities Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Capabilities",
+        "tags": [
+          "capabilities"
         ]
       }
     },

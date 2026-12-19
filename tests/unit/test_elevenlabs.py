@@ -132,7 +132,7 @@ def test_design_body_snapshots() -> None:
         (
             "elevenlabs.voice-design",
             lambda: tts_spec(backend_id="elevenlabs.voice-design"),
-            "does voice_design, not tts",
+            "operator tts not supported",
         ),
         ("elevenlabs.voice-design", lambda: design_spec(prompt="Raspy."), "20-1000 characters"),
         (

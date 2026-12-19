@@ -117,6 +117,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Capabilities
+         * @description Models that can run here, with their adjustable parameters, limits and cost formula.
+         *
+         *     A real back end is listed only when its secret is configured; the fakes are listed in
+         *     every environment but production.
+         */
+        get: operations["list_capabilities_api_v1_capabilities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/capsule-items/{item_id}": {
         parameters: {
             query?: never;
@@ -814,6 +837,16 @@ export interface components {
             /** Value */
             value: unknown;
         };
+        /** CostFormulaOut */
+        CostFormulaOut: {
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "second" | "image" | "1k_chars";
+            /** Usd Per Unit */
+            usd_per_unit: number;
+        };
         /** DerivedRule */
         DerivedRule: {
             /** Condition */
@@ -1189,6 +1222,37 @@ export interface components {
              */
             type: "KnowledgeGained";
         };
+        /** LimitsOut */
+        LimitsOut: {
+            /**
+             * Duration S
+             * @description {min, max} of a video model
+             */
+            duration_s: {
+                [key: string]: number;
+            } | null;
+            /** Fps */
+            fps: number | null;
+            /**
+             * Image Sizes
+             * @description {multiple, min_pixels, max_pixels} of an image model
+             */
+            image_sizes: {
+                [key: string]: number;
+            } | null;
+            /** Max Outputs */
+            max_outputs: number;
+            /** Max Ref Audios */
+            max_ref_audios: number;
+            /** Max Ref Images */
+            max_ref_images: number;
+            /** Max Ref Videos */
+            max_ref_videos: number;
+            /** Ratios */
+            ratios: string[];
+            /** Resolution */
+            resolution: string | null;
+        };
         /**
          * LintFinding
          * @description One rule found violated. `op_index` points into the change set's ops, when known.
@@ -1221,6 +1285,38 @@ export interface components {
              * @enum {string}
              */
             severity: "low" | "medium" | "high" | "blocker";
+        };
+        /** ModelOut */
+        ModelOut: {
+            /** Backend Id */
+            backend_id: string;
+            cost: components["schemas"]["CostFormulaOut"];
+            /**
+             * Fake
+             * @description A test back end: free, listed outside production only
+             */
+            fake: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "video" | "image" | "voice";
+            limits: components["schemas"]["LimitsOut"];
+            /** Model */
+            model: string | null;
+            /** Operators */
+            operators: string[];
+            /** Output Retention Days */
+            output_retention_days: number | null;
+            /**
+             * Params
+             * @description What the model picker offers, in order
+             */
+            params: components["schemas"]["ParamOut"][];
+            /** Supports */
+            supports: {
+                [key: string]: boolean;
+            };
         };
         /** Moved */
         Moved: {
@@ -1281,6 +1377,35 @@ export interface components {
             items: components["schemas"]["UniverseOut"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /** ParamOut */
+        ParamOut: {
+            /** Default */
+            default: number | string | boolean | null;
+            /** Help */
+            help: string | null;
+            /** Label */
+            label: string;
+            /** Max */
+            max: number | null;
+            /** Max Length */
+            max_length: number | null;
+            /** Min */
+            min: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Operators
+             * @description Operators it applies to; null: all
+             */
+            operators: string[] | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "int" | "number" | "enum" | "bool" | "text";
+            /** Values */
+            values: string[] | null;
         };
         /** PresignedUploadOut */
         PresignedUploadOut: {
@@ -1938,6 +2063,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BudgetOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_capabilities_api_v1_capabilities_get: {
+        parameters: {
+            query?: {
+                kind?: ("video" | "image" | "voice") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelOut"][];
                 };
             };
             /** @description Client error */

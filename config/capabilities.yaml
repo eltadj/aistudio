@@ -1,6 +1,8 @@
 # Model registry (docs/plan.md, section 10). Loaded and validated at start-up: an unknown key
 # stops the process. `extends` deep-merges the parent entry. Prices and concurrency are
 # starting points "à calibrer"; per-shot-class evaluation scores live in the model_evals table.
+# `params` are what the Lab's model picker offers (labels shown in the interface); `secret`
+# names the environment variable without which a real back end is not listed.
 models:
   meta.muse-video-2:
     kind: video
@@ -27,11 +29,22 @@ models:
     prompt_dialect: muse_video
     poll_interval_s: 15 # 10-20 s advised; typical render 1-4 min
     timeout_s: 900
+    secret: META_MODEL_API_KEY
+    params: &video_params
+      duration:
+        { type: int, min: 4, max: 30, default: 6, label: "Durée (s)", operators: [generate] }
+      ratio:
+        type: enum
+        values: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"]
+        default: "9:16"
+        label: "Format"
+        operators: [generate, continue]
 
   fal.muse-video-2:
     extends: meta.muse-video-2
     adapter: studio_core.providers.fal_muse:FalMuseVideoBackend
     model: meta/muse-video-2
+    secret: FAL_KEY
 
   meta.muse-image-2:
     kind: image
@@ -44,27 +57,40 @@ models:
     cost_usd_per_image: 0.04 # à calibrer: no official price yet
     concurrency: 4
     timeout_s: 300
+    secret: META_MODEL_API_KEY
+    params: &image_params
+      size:
+        type: enum
+        values: ["1024x1024", "832x1216", "720x1280", "1280x720"]
+        default: "832x1216"
+        label: "Taille"
+        operators: [generate]
+      n_outputs: { type: int, min: 1, max: 10, default: 4, label: "Nombre d’images" }
 
   fal.muse-image-2:
     extends: meta.muse-image-2
     adapter: studio_core.providers.fal_muse:FalMuseImageBackend
     model: meta/muse-image-2
+    secret: FAL_KEY
 
   elevenlabs.tts:
     kind: voice
     adapter: studio_core.providers.elevenlabs:ElevenLabsVoiceBackend
     model: eleven_multilingual_v2
-    supports: { seed: true }
+    supports: { tts: true, seed: true }
     cost_usd_per_1k_chars: 0.30 # à calibrer against the subscription tier
     concurrency: 2
     timeout_s: 120
+    secret: ELEVENLABS_API_KEY
 
   elevenlabs.voice-design:
     extends: elevenlabs.tts
     model: eleven_multilingual_ttv_v2
-    supports: { voice_design: true } # this entry designs voices, it does not speak
+    supports: { voice_design: true, tts: false } # this entry designs voices, it does not speak
     max_outputs: 3 # previews per design call
     cost_usd_per_1k_chars: 0.30 # à calibrer: billed on the preview line
+    params:
+      n_outputs: { type: int, min: 1, max: 3, default: 3, label: "Nombre d’aperçus" }
 
   fake.video:
     kind: video
@@ -79,6 +105,7 @@ models:
     cost_usd_per_s: 0.0
     concurrency: 8
     poll_interval_s: 0.01
+    params: *video_params
 
   fake.image:
     kind: image
@@ -89,11 +116,20 @@ models:
     supports: { edit: true, mask_edit: true, variations: true, seed: true }
     cost_usd_per_image: 0.0
     concurrency: 8
+    params: *image_params
 
   fake.audio:
     kind: voice
     adapter: studio_core.providers.fake:FakeAudioBackend
-    supports: { voice_design: true, seed: true } # tts and voice design
+    supports: { tts: true, voice_design: true, seed: true }
     max_outputs: 3
     cost_usd_per_1k_chars: 0.0
     concurrency: 8
+    params:
+      n_outputs:
+        type: int
+        min: 1
+        max: 3
+        default: 3
+        label: "Nombre d’aperçus"
+        operators: [voice_design]

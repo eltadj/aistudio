@@ -22,7 +22,9 @@ from studio_core.ledger.changesets import ChangeSetService, ValidationReport
 from studio_core.ledger.events import AnyEvent, EntityKind, Slug, StoredEvent
 from studio_core.ledger.lint.rules import AnyRule
 from studio_core.ledger.projections import EntityState
+from studio_core.providers.base import ModelCapabilities
 from studio_core.providers.budget import BudgetView, CapUsage
+from studio_core.providers.params import ParamSpec
 
 
 class _In(BaseModel):
@@ -389,4 +391,79 @@ class BudgetOut(BaseModel):
             daily=CapUsageOut.of(view.daily),
             episode=CapUsageOut.of(view.episode) if view.episode is not None else None,
             confirm_above_usd=float(confirm_above_usd),
+        )
+
+
+# ------------------------------------------------------------------ model catalog (M3-11)
+class ParamOut(BaseModel):
+    name: str
+    type: Literal["int", "number", "enum", "bool", "text"]
+    label: str
+    default: int | float | str | bool | None
+    min: float | None
+    max: float | None
+    values: list[str] | None
+    max_length: int | None
+    help: str | None
+    operators: list[str] | None = Field(description="Operators it applies to; null: all")
+
+    @classmethod
+    def of(cls, name: str, spec: ParamSpec) -> ParamOut:
+        return cls(name=name, **spec.model_dump())
+
+
+class LimitsOut(BaseModel):
+    max_ref_images: int
+    max_ref_videos: int
+    max_ref_audios: int
+    max_outputs: int
+    duration_s: dict[str, int] | None = Field(description="{min, max} of a video model")
+    ratios: list[str]
+    image_sizes: dict[str, int] | None = Field(
+        description="{multiple, min_pixels, max_pixels} of an image model"
+    )
+    resolution: str | None
+    fps: int | None
+
+
+class CostFormulaOut(BaseModel):
+    unit: Literal["second", "image", "1k_chars"]
+    usd_per_unit: float
+
+
+class ModelOut(BaseModel):
+    backend_id: str
+    kind: Literal["video", "image", "voice"]
+    model: str | None
+    fake: bool = Field(description="A test back end: free, listed outside production only")
+    operators: list[str]
+    params: list[ParamOut] = Field(description="What the model picker offers, in order")
+    limits: LimitsOut
+    supports: dict[str, bool]
+    cost: CostFormulaOut
+    output_retention_days: int | None
+
+    @classmethod
+    def of(cls, caps: ModelCapabilities) -> ModelOut:
+        return cls(
+            backend_id=caps.backend_id,
+            kind=caps.kind,
+            model=caps.model,
+            fake=caps.is_fake,
+            operators=caps.operators,
+            params=[ParamOut.of(name, spec) for name, spec in caps.params.items()],
+            limits=LimitsOut(
+                max_ref_images=caps.max_ref_images,
+                max_ref_videos=caps.max_ref_videos,
+                max_ref_audios=caps.max_ref_audios,
+                max_outputs=caps.max_outputs,
+                duration_s=caps.duration_s.model_dump() if caps.duration_s else None,
+                ratios=list(caps.ratios),
+                image_sizes=caps.image_sizes.model_dump() if caps.image_sizes else None,
+                resolution=caps.resolution,
+                fps=caps.fps,
+            ),
+            supports=caps.supports.model_dump(by_alias=True),
+            cost=CostFormulaOut(**caps.cost.model_dump()),
+            output_retention_days=caps.output_retention_days,
         )

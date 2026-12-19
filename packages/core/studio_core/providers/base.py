@@ -30,7 +30,8 @@ from studio_core.errors import (
 )
 from studio_core.ir.base import EntityRef
 from studio_core.ir.generation import Aspect, ReferenceItem, RefRole
-from studio_core.ir.lab import GenerationSpec, Region
+from studio_core.ir.lab import OPERATORS, GenerationSpec, Region
+from studio_core.providers.params import PARAM_NAMES, ParamSpec
 
 
 class _Frozen(BaseModel):
@@ -155,6 +156,7 @@ class Supports(_Frozen):
     mask_edit: bool = False  # a Region mask is sent as such; otherwise textual fallback
     upscale: bool = False
     voice_design: bool = False
+    tts: bool = False  # speaks a line with a voice (a voice-design entry may not)
 
 
 class ImageSizeRules(_Frozen):
@@ -177,6 +179,16 @@ class ImageSizeRules(_Frozen):
 
 
 BackendKind = Literal["video", "image", "voice"]
+# Catalogue order of the operators (GET /capabilities).
+OPERATOR_ORDER = ("generate", "edit", "continue", "variation", "upscale", "tts", "voice_design")
+FAKE_ADAPTERS = "studio_core.providers.fake:"
+
+
+class CostFormula(_Frozen):
+    """How a model is billed: `usd_per_unit` per second, image or 1,000 characters."""
+
+    unit: Literal["second", "image", "1k_chars"]
+    usd_per_unit: float
 
 
 class ModelCapabilities(_Frozen):
@@ -205,6 +217,10 @@ class ModelCapabilities(_Frozen):
     prompt_dialect: str | None = None
     poll_interval_s: float = Field(default=15, gt=0)
     timeout_s: float = Field(default=600, gt=0)
+    # Revision 2 (M3-11): what the Lab's model picker offers, and the environment variable
+    # that makes a real back end available (fakes need none).
+    params: dict[str, ParamSpec] = Field(default_factory=dict)
+    secret: str | None = Field(default=None, pattern=r"^[A-Z][A-Z0-9_]*$")
 
     @model_validator(mode="after")
     def _complete_for_kind(self) -> ModelCapabilities:
@@ -219,7 +235,79 @@ class ModelCapabilities(_Frozen):
             missing.append("cost_usd_per_1k_chars")
         if missing:
             raise ValueError(f"a {self.kind} model needs {', '.join(missing)}")
+        if not self.is_fake and self.secret is None:
+            raise ValueError("a real back end names its secret (environment variable)")
+        self._check_params()
         return self
+
+    def _check_params(self) -> None:
+        """Every parameter is one the spec knows, within what the model can do."""
+        unknown = sorted(set(self.params) - PARAM_NAMES[self.kind])
+        if unknown:
+            raise ValueError(f"params: {', '.join(unknown)}: unknown parameter")
+        for name, spec in self.params.items():
+            bad = [op for op in spec.operators or [] if op not in self.operators]
+            if bad:
+                raise ValueError(f"params.{name}: operator {', '.join(bad)} not supported")
+            if why := self._param_out_of_reach(name, spec):
+                raise ValueError(f"params.{name}: {why}")
+
+    def _param_out_of_reach(self, name: str, spec: ParamSpec) -> str | None:
+        def within(low: int, high: int) -> str | None:
+            if spec.type != "int":
+                return "must be an int"
+            if spec.min is None or spec.max is None or spec.min < low or spec.max > high:
+                return f"bounds must lie within {low}-{high}"
+            return None
+
+        match name:
+            case "n_outputs":
+                return within(1, self.max_outputs)
+            case "duration":
+                assert self.duration_s is not None  # a video model has one
+                return within(self.duration_s.min, self.duration_s.max)
+            case "ratio":
+                extra = set(spec.values or []) - set(self.ratios)
+                if spec.type != "enum" or extra:
+                    return f"values must be among the model's ratios {self.ratios}"
+            case "size":
+                assert self.image_sizes is not None  # an image model has them
+                if spec.type != "enum":
+                    return "must be an enum of WIDTHxHEIGHT sizes"
+                for value in spec.values or []:
+                    width, _, height = value.partition("x")
+                    if not (width.isdigit() and height.isdigit()):
+                        return f"{value} is not WIDTHxHEIGHT"
+                    if why := self.image_sizes.check(int(width), int(height)):
+                        return why
+            case "seed":
+                if not self.supports.seed:
+                    return "the model takes no seed"
+                if spec.type != "int":
+                    return "must be an int"
+        return None
+
+    @property
+    def is_fake(self) -> bool:
+        return self.adapter.startswith(FAKE_ADAPTERS)
+
+    @property
+    def media(self) -> str:
+        return _MEDIA_OF_KIND[self.kind]
+
+    @property
+    def operators(self) -> list[str]:
+        """What the model can do, in catalogue order."""
+        allowed = OPERATORS[self.media]
+        return [op for op in OPERATOR_ORDER if op in allowed and _operator_supported(self, op)]
+
+    @property
+    def cost(self) -> CostFormula:
+        if self.kind == "video":
+            return CostFormula(unit="second", usd_per_unit=self.cost_usd_per_s or 0.0)
+        if self.kind == "image":
+            return CostFormula(unit="image", usd_per_unit=self.cost_usd_per_image or 0.0)
+        return CostFormula(unit="1k_chars", usd_per_unit=self.cost_usd_per_1k_chars or 0.0)
 
     def video_cost(self, duration_s: float) -> float:
         if self.cost_usd_per_s is None:
@@ -498,8 +586,10 @@ def check_tags(text: str, refs: ResolvedReferences) -> None:
 
 def _operator_supported(caps: ModelCapabilities, operator: str) -> bool:
     match operator:
-        case "generate" | "tts":
+        case "generate":
             return True
+        case "tts":
+            return caps.supports.tts
         case "continue":
             return caps.supports.continue_
         case "variation":

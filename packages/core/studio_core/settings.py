@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict, SettingsError
@@ -140,6 +140,23 @@ class Settings(BaseSettings):
                     "API_JWT_SECRET and ALLOWED_EMAILS are required when STUDIO_ENV=prod"
                 )
         return self
+
+    @classmethod
+    def secret_names(cls) -> frozenset[str]:
+        """Environment variable names of every secret setting (META_MODEL_API_KEY, …)."""
+        return frozenset(
+            name.upper()
+            for name, field in cls.model_fields.items()
+            if field.annotation is SecretStr or SecretStr in get_args(field.annotation)
+        )
+
+    def configured_secrets(self) -> frozenset[str]:
+        """Names of the secrets that hold a value, never the values themselves."""
+        return frozenset(
+            name
+            for name in self.secret_names()
+            if (value := getattr(self, name.lower())) is not None and value.get_secret_value()
+        )
 
     def secret_values(self) -> list[str]:
         """Every secret value, so that the log filter can mask them."""

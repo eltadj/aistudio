@@ -73,9 +73,9 @@ def test_committed_capabilities_load() -> None:
     fal = caps.get("fal.muse-video-2")
     assert fal.adapter.endswith("fal_muse:FalMuseVideoBackend")
     assert fal.model == "meta/muse-video-2"
-    assert fal.model_dump(exclude={"backend_id", "adapter", "model"}) == meta.model_dump(
-        exclude={"backend_id", "adapter", "model"}
-    )
+    own = {"backend_id", "adapter", "model", "secret"}
+    assert fal.model_dump(exclude=own) == meta.model_dump(exclude=own)
+    assert (meta.secret, fal.secret) == ("META_MODEL_API_KEY", "FAL_KEY")
     image = caps.get("meta.muse-image-2")
     assert image.image_sizes == ImageSizeRules(multiple=16, min_pixels=262144, max_pixels=4608000)
     assert {m.backend_id for m in caps.of_kind("video")} >= {"fake.video", "meta.muse-video-2"}
@@ -139,7 +139,7 @@ def test_adapters_are_imported_lazily() -> None:
     caps = registry(
         {
             "ok": video_entry(adapter="studio_core.providers.fake:FakeLLM"),
-            "no.module": video_entry(adapter="studio_core.providers.nowhere:X"),
+            "no.module": video_entry(adapter="studio_core.providers.nowhere:X", secret="X_KEY"),
             "no.class": video_entry(adapter="studio_core.providers.fake:Nothing"),
         }
     )

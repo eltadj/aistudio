@@ -19,6 +19,7 @@ from services.api.problems import PROBLEM_RESPONSES, install_problem_handlers
 from services.api.routers import (
     assets,
     budget,
+    capabilities,
     capsules,
     change_sets,
     entities,
@@ -56,6 +57,7 @@ def create_app(
         app.state.lint_config = load_lint_config(s.config_dir)
         app.state.assets_config = load_assets_config(s.config_dir)
         app.state.capabilities = load_capabilities(s.config_dir)
+        app.state.capabilities.check_secrets(Settings.secret_names())
         app.state.budget_config = load_budget_config(s.config_dir)
         app.state.ui_config = load_ui_config(s.config_dir)
         app.state.llm = llm
@@ -82,6 +84,7 @@ def create_app(
         app.state.lint_config = load_lint_config(settings.config_dir)
         app.state.assets_config = load_assets_config(settings.config_dir)
         app.state.capabilities = load_capabilities(settings.config_dir)
+        app.state.capabilities.check_secrets(Settings.secret_names())
         app.state.budget_config = load_budget_config(settings.config_dir)
         app.state.ui_config = load_ui_config(settings.config_dir)
         app.state.store = store or S3ObjectStore.from_settings(settings)
@@ -112,6 +115,7 @@ def create_app(
     api.include_router(assets.router)
     api.include_router(capsules.router)
     api.include_router(budget.router)
+    api.include_router(capabilities.router)
     app.include_router(api)
     return app
 
