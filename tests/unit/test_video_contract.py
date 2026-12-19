@@ -370,9 +370,10 @@ async def test_download_copies_the_file(wire: Wire, tmp_path: Path) -> None:
     assert cassette.all_played
     assert out == dest and dest.read_bytes().startswith(b"fake-mp4-bytes")
     assert list(dest.parent.iterdir()) == [dest]  # no partial file left behind
-    media_host = rec.sent[-1]
-    if media_host.host != rec.sent[0].host:  # a CDN URL: the provider key never goes there
-        assert header(media_host, "authorization") is None
+    cdn = [r for r in rec.sent if r.host != rec.sent[0].host]  # vcrpy may capture a call twice
+    assert all(header(r, "authorization") is None for r in cdn)  # no provider key on a CDN
+    if isinstance(wire, FalWire):
+        assert {r.host for r in cdn} == {"v3.fal.media"}
 
 
 @by_backend

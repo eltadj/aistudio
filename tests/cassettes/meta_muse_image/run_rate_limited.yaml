@@ -1,0 +1,22 @@
+# Hand-written from the OpenAI-compatible Images API of Muse Image 2
+# (docs/plan.md, section 10; field names checked by the M3-08 smoke script); never
+# recorded. Replayed by vcrpy with record_mode=none: an unexpected request fails.
+interactions:
+- request:
+    method: POST
+    uri: https://api.meta.ai/v1/images/edits
+    body: null
+    headers: {}
+  response:
+    status:
+      code: 429
+      message: Too Many Requests
+    headers:
+      content-type:
+      - application/json
+      retry-after:
+      - '20'
+    body:
+      string: '{"error": {"type": "rate_limit_error", "code": "rate_limit_exceeded", "message": "Too many
+        requests."}}'
+version: 1

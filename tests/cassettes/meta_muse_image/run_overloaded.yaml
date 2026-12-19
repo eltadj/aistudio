@@ -1,0 +1,20 @@
+# Hand-written from the OpenAI-compatible Images API of Muse Image 2
+# (docs/plan.md, section 10; field names checked by the M3-08 smoke script); never
+# recorded. Replayed by vcrpy with record_mode=none: an unexpected request fails.
+interactions:
+- request:
+    method: POST
+    uri: https://api.meta.ai/v1/images/edits
+    body: null
+    headers: {}
+  response:
+    status:
+      code: 503
+      message: Service Unavailable
+    headers:
+      content-type:
+      - application/json
+    body:
+      string: '{"error": {"code": "service_overloaded", "message": "The service is overloaded.", "retryable":
+        true}}'
+version: 1

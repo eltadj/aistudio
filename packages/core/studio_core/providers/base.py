@@ -30,7 +30,7 @@ from studio_core.errors import (
 )
 from studio_core.ir.base import EntityRef
 from studio_core.ir.generation import Aspect, ReferenceItem, RefRole
-from studio_core.ir.lab import GenerationSpec
+from studio_core.ir.lab import GenerationSpec, Region
 
 
 class _Frozen(BaseModel):
@@ -607,3 +607,43 @@ def image_params(
     if caps.image_sizes is not None and (why := caps.image_sizes.check(width, height)):
         raise provider_exception(ErrorCode.INVALID, f"{caps.backend_id}: {why}")
     return width, height
+
+
+# ---------------------------------------------------------------- regions
+def region_hint(region: Region | None) -> str:
+    """A region as words, for a model that takes no mask (box in percent, time in seconds)."""
+    if region is None:
+        return ""
+    parts = []
+    if region.box is not None:
+        x, y, w, h = (round(v * 100) for v in region.box)
+        parts.append(
+            f"Change only the area {x}% from the left and {y}% from the top, "
+            f"{w}% wide and {h}% high."
+        )
+    if region.t_start_ms is not None and region.t_end_ms is not None:
+        parts.append(f"Change only {region.t_start_ms / 1000:g}-{region.t_end_ms / 1000:g}s.")
+    return " ".join(parts) + " Keep everything else identical." if parts else ""
+
+
+def region_fallback(caps: ModelCapabilities, spec: GenerationSpec) -> GenerationSpec:
+    """The spec as this model can take it (docs/plan.md, section 10, revision 2).
+
+    A mask goes as such when `supports.mask_edit`; otherwise the box and time range move into
+    `instruction` as words and the region is dropped, so the fallback is noted in the spec the
+    caller stores. Adapters apply it in `build` (idempotent). A mask with no box cannot be
+    worded here: Claude writes the localised instruction (L2-03) and the spec drops the mask.
+    """
+    region = spec.region
+    if region is None or (region.mask_asset_id is not None and caps.supports.mask_edit):
+        return spec
+    hint = region_hint(region)
+    if not hint:
+        raise provider_exception(
+            ErrorCode.INVALID,
+            f"{caps.backend_id}: mask edits not supported; word the zone in the instruction",
+        )
+    instruction = " ".join(t for t in (spec.instruction.strip(), hint) if t)
+    data = spec.model_dump(mode="json")
+    data.update(instruction=instruction, region=None)
+    return GenerationSpec.model_validate(data)

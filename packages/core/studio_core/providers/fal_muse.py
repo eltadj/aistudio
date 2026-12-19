@@ -1,9 +1,14 @@
-"""Muse Video 2 through the fal queue: the fallback route to the same model (docs/plan.md,
-section 10). Same inputs and checks as the Meta adapter; only the wire format differs.
+"""Muse Video 2 and Muse Image 2 on fal: the fallback route to the same models (docs/plan.md,
+section 10). Same inputs and checks as the Meta adapters; only the wire format differs.
+
+Video, through the queue:
 
     POST {queue}/{model}/{endpoint}          input JSON -> {"request_id", "status_url", ...}
     GET  {queue}/{model}/requests/{id}/status  IN_QUEUE | IN_PROGRESS | COMPLETED
     GET  {queue}/{model}/requests/{id}         {"video": {"url": ...}} (fal CDN, no auth)
+
+Images, synchronous: POST {run}/{model}[/edit] -> {"images": [{"url": ...}, ...]}; `/edit`
+as soon as there is an input image (source first, @Image1), as with Meta.
 
 Endpoints by operator: generate -> reference-to-video, edit -> video-to-video,
 continue -> continue-video. `ProviderRequest.body` is {"endpoint", "input"}: the endpoint is
@@ -11,8 +16,9 @@ part of the exact request (and of its sha256); only `input` goes over the wire.
 
 Edits: the source clip is `video_url` and counts as @Video1 (the spec's video tags shift by
 one, as with Meta); continuations: `video_url` is the previous clip, not a tagged reference.
-The field names follow fal's usual schema (image_urls, video_urls, audio_urls, aspect_ratio):
-the real-API smoke script (M3-08) checks them, see docs/decisions.md.
+The field names follow fal's usual schema (image_urls, video_urls, audio_urls, aspect_ratio,
+num_images, image_size, mask_url): the real-API smoke script (M3-08) checks them, see
+docs/decisions.md.
 """
 
 from __future__ import annotations
@@ -40,6 +46,7 @@ from studio_core.providers.base import (
     check_references,
     check_spec,
     provider_exception,
+    region_fallback,
     video_params,
 )
 from studio_core.providers.muse_common import (
@@ -48,9 +55,12 @@ from studio_core.providers.muse_common import (
     check_input_video,
     check_tag_counts,
     edit_prompt,
+    image_call,
+    output_stem,
 )
 
 DEFAULT_QUEUE_URL = "https://queue.fal.run"
+DEFAULT_RUN_URL = "https://fal.run"
 VIDEO_ENDPOINTS = {
     "generate": "reference-to-video",
     "edit": "video-to-video",
@@ -95,8 +105,8 @@ def _secret(caps: ModelCapabilities, api_key: str | SecretStr | None) -> str:
     return secret
 
 
-class FalQueueBackend(HttpBackend):
-    """fal's queue protocol and error bodies, shared by the fal adapters."""
+class FalBackend(HttpBackend):
+    """fal's key, queue protocol and error bodies, shared by the fal adapters."""
 
     codes = {
         "content_policy_violation": ErrorCode.CONTENT_POLICY,
@@ -114,6 +124,7 @@ class FalQueueBackend(HttpBackend):
         *,
         api_key: str | SecretStr | None,
         queue_url: str = DEFAULT_QUEUE_URL,
+        run_url: str = DEFAULT_RUN_URL,
         client: httpx.AsyncClient | None = None,
         http_timeout_s: float = 60.0,
     ) -> None:
@@ -123,6 +134,7 @@ class FalQueueBackend(HttpBackend):
         self.backend_id = caps.backend_id
         self.model = str(caps.model).strip("/")
         self.queue_url = queue_url.rstrip("/")
+        self.run_url = run_url.rstrip("/")
         self._headers = {"Authorization": f"Key {secret}"}
 
     def capabilities(self) -> ModelCapabilities:
@@ -155,7 +167,7 @@ class FalQueueBackend(HttpBackend):
         endpoint = str(req.body.get("endpoint", ""))
         if not endpoint.startswith(f"{self.model}/"):
             raise provider_exception(
-                ErrorCode.INVALID, f"endpoint {endpoint!r} not of {self.model}"
+                ErrorCode.INVALID, f"endpoint {endpoint!r} is not one of {self.model}"
             )
         response = await self.send(
             "POST", f"{self.queue_url}/{endpoint}", self._headers, json=req.body.get("input")
@@ -208,11 +220,12 @@ class FalQueueBackend(HttpBackend):
         return data
 
 
-class FalMuseVideoBackend(FalQueueBackend):
+class FalMuseVideoBackend(FalBackend):
     """Implements VideoBackend for `fal.muse-video-2`."""
 
     def build(self, spec: GenerationSpec, refs: ResolvedReferences) -> ProviderRequest:
         """generate, edit or continue, as with the Meta adapter (docs/plan.md, section 10)."""
+        spec = region_fallback(self.caps, spec)  # a region becomes words (no mask)
         check_spec(self.caps, spec, refs)
         duration, ratio = video_params(self.caps, spec, refs)
         endpoint = VIDEO_ENDPOINTS.get(spec.operator)
@@ -286,3 +299,61 @@ class FalMuseVideoBackend(FalQueueBackend):
         if not isinstance(url, str) or not url.startswith("https://"):
             raise ProviderError(f"{self.backend_id}: no video URL in {handle.provider_job_id}")
         return await self.stream_to(url, dest, {})
+
+
+class FalMuseImageBackend(FalBackend):
+    """Implements ImageBackend for `fal.muse-image-2` (synchronous endpoint)."""
+
+    def build(self, spec: GenerationSpec, refs: ResolvedReferences) -> ProviderRequest:
+        """generate, edit or variation, as with the Meta adapter (docs/plan.md, section 10)."""
+        call = image_call(self.caps, spec, refs)
+        payload: dict[str, Any] = {"prompt": call.prompt}
+        if call.images:
+            payload["image_urls"] = call.images
+        if call.mask is not None:
+            payload["mask_url"] = call.mask
+        payload["num_images"] = call.n
+        payload["image_size"] = {"width": call.width, "height": call.height}
+        payload["output_format"] = "png"
+        endpoint = f"{self.model}/edit" if call.images else self.model
+        body = {"endpoint": endpoint, "input": payload}
+        check_input_tags(body)
+        return ProviderRequest.of(self.backend_id, body, call.cost_usd)
+
+    async def run(self, req: ProviderRequest, dest_dir: Path) -> list[Path]:
+        """Run the model and copy each returned image from fal's CDN (no auth header there)."""
+        if req.backend_id != self.backend_id:
+            raise provider_exception(ErrorCode.INVALID, f"request built for {req.backend_id}")
+        endpoint = str(req.body.get("endpoint", ""))
+        if endpoint not in (self.model, f"{self.model}/edit"):
+            raise provider_exception(
+                ErrorCode.INVALID, f"endpoint {endpoint!r} is not one of {self.model}"
+            )
+        check_input_tags(req.body)
+        response = await self.send(
+            "POST",
+            f"{self.run_url}/{endpoint}",
+            self._headers,
+            json=req.body["input"],
+            timeout=self.caps.timeout_s,
+        )
+        data = response.json()
+        images = data.get("images") if isinstance(data, Mapping) else None
+        if not isinstance(images, list) or not images:
+            raise ProviderError(f"{self.backend_id}: no image in the response")
+        paths = []
+        for index, image in enumerate(images):
+            url = image.get("url") if isinstance(image, Mapping) else None
+            if not isinstance(url, str) or not url.startswith("https://"):
+                raise ProviderError(f"{self.backend_id}: output {index + 1} has no image URL")
+            paths.append(await self.fetch_image(url, dest_dir, output_stem(req, index)))
+        expected = req.body["input"].get("num_images")
+        if expected != len(paths):
+            log.warning(
+                "provider.output_count",
+                backend=self.backend_id,
+                expected=expected,
+                received=len(paths),
+                request_hash=req.request_hash,
+            )
+        return paths

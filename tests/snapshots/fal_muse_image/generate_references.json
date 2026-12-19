@@ -1,0 +1,21 @@
+{
+  "backend_id": "fal.muse-image-2",
+  "body": {
+    "endpoint": "meta/muse-image-2/edit",
+    "input": {
+      "image_size": {
+        "height": 1280,
+        "width": 720
+      },
+      "image_urls": [
+        "https://cdn.test/00000000-0000-4000-9001-000000000000",
+        "https://cdn.test/00000000-0000-4000-9001-000000000001"
+      ],
+      "num_images": 3,
+      "output_format": "png",
+      "prompt": "Mira @Image1 raises the red scarf; Gus @Image2 watches."
+    }
+  },
+  "estimated_cost_usd": 0.12,
+  "request_hash": "26e6b058c1e53bec39a3ad41addcb06721e8eaf0bb0b99cae44338154cd6b77a"
+}

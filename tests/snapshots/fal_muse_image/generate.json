@@ -1,0 +1,17 @@
+{
+  "backend_id": "fal.muse-image-2",
+  "body": {
+    "endpoint": "meta/muse-image-2",
+    "input": {
+      "image_size": {
+        "height": 1216,
+        "width": 832
+      },
+      "num_images": 4,
+      "output_format": "png",
+      "prompt": "Turnaround sheet of a small grey sock puppet, flat light."
+    }
+  },
+  "estimated_cost_usd": 0.16,
+  "request_hash": "96fb1970ae69f4a5b38f0db31a0e456847a82140ecc998a58df4d3badbeb56cd"
+}

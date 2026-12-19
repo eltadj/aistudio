@@ -1,0 +1,34 @@
+# Hand-written from the fal synchronous endpoint of Muse Image 2
+# (docs/plan.md, section 10; field names checked by the M3-08 smoke script); never
+# recorded. Replayed by vcrpy with record_mode=none: an unexpected request fails.
+interactions:
+- request:
+    method: POST
+    uri: https://fal.run/meta/muse-image-2/edit
+    body: null
+    headers: {}
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      content-type:
+      - application/json
+    body:
+      string: '{"images": [{"url": "https://v3.fal.media/files/zebra/Nq41/output.png", "content_type":
+        "image/png", "width": 16, "height": 16}], "seed": 381904}'
+- request:
+    method: GET
+    uri: https://v3.fal.media/files/zebra/Nq41/output.png
+    body: null
+    headers: {}
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      content-type:
+      - text/html
+    body:
+      string: <html>oops</html>
+version: 1

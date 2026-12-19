@@ -19,7 +19,8 @@ class Recorder:
     """vcrpy configured to replay only, capturing the live requests.
 
     vcrpy also passes the cassette's own requests through the hook when it loads a file;
-    those have no headers, live ones carry the client's user agent."""
+    those have no headers, live ones carry the client's user agent. A live request can be
+    captured more than once (vcrpy calls the hook when matching and when playing)."""
 
     def __init__(self, folder: str) -> None:
         self.sent: list[Any] = []

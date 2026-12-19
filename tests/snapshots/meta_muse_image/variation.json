@@ -1,0 +1,19 @@
+{
+  "backend_id": "meta.muse-image-2",
+  "body": {
+    "endpoint": "/images/edits",
+    "input": {
+      "images": [
+        {
+          "image_url": "https://cdn.test/source.png"
+        }
+      ],
+      "model": "muse-image-2.0",
+      "n": 4,
+      "prompt": "Make a variation of @Image1: same subject, identity, palette and style.",
+      "size": "1024x1024"
+    }
+  },
+  "estimated_cost_usd": 0.16,
+  "request_hash": "a6e00737fad58fa0ae5d0bb07120effdccf0fc3f3d8b19804148700ece480144"
+}

@@ -25,10 +25,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import httpx
-from pydantic import SecretStr
-
-from studio_core.errors import ConfigError, ProviderError
+from studio_core.errors import ProviderError
 from studio_core.ir.lab import GenerationSpec
 from studio_core.logging import get_logger
 from studio_core.providers.base import (
@@ -36,18 +33,17 @@ from studio_core.providers.base import (
     JobHandle,
     JobState,
     JobStatus,
-    ModelCapabilities,
     ProviderRequest,
     ResolvedReferences,
     ResolvedVideo,
     check_references,
     check_spec,
     provider_exception,
+    region_fallback,
     video_params,
 )
+from studio_core.providers.meta_api import MetaApiBackend
 from studio_core.providers.muse_common import (
-    ErrorInfo,
-    HttpBackend,
     check_input_video,
     check_tag_counts,
     edit_prompt,
@@ -63,7 +59,6 @@ __all__ = [
     "safety_identifier_for",
 ]
 
-DEFAULT_BASE_URL = "https://api.meta.ai/v1"
 _ARRAYS = {"Image": "reference_images", "Video": "reference_videos", "Audio": "reference_audios"}
 
 _STATES = {
@@ -95,59 +90,13 @@ def check_prompt_tags(body: Mapping[str, Any]) -> None:
     )
 
 
-class MetaMuseVideoBackend(HttpBackend):
+class MetaMuseVideoBackend(MetaApiBackend):
     """Implements VideoBackend for `meta.muse-video-2`."""
-
-    codes = {
-        "content_policy_violation": ErrorCode.CONTENT_POLICY,
-        "service_overloaded": ErrorCode.OVERLOADED,
-        "rate_limit_exceeded": ErrorCode.RATE_LIMITED,
-        "invalid_request_error": ErrorCode.INVALID,
-        "invalid_request": ErrorCode.INVALID,
-    }
-
-    def __init__(
-        self,
-        caps: ModelCapabilities,
-        *,
-        api_key: str | SecretStr | None,
-        base_url: str = DEFAULT_BASE_URL,
-        safety_identifier: str | None = None,
-        client: httpx.AsyncClient | None = None,
-        http_timeout_s: float = 60.0,
-    ) -> None:
-        secret = api_key.get_secret_value() if isinstance(api_key, SecretStr) else api_key
-        if not secret:
-            raise ConfigError(f"{caps.backend_id}: META_MODEL_API_KEY is not set")
-        if caps.model is None:
-            raise ConfigError(f"{caps.backend_id}: capabilities name no model")
-        super().__init__(client, http_timeout_s)
-        self.caps = caps
-        self.backend_id = caps.backend_id
-        self.base_url = base_url.rstrip("/")
-        self.safety_identifier = safety_identifier
-        self._headers = {"Authorization": f"Bearer {secret}"}
-
-    def capabilities(self) -> ModelCapabilities:
-        return self.caps
-
-    @staticmethod
-    def error_info(payload: Any) -> ErrorInfo:
-        error = payload.get("error") if isinstance(payload, Mapping) else None
-        if isinstance(error, Mapping):
-            retryable = error.get("retryable")
-            return (
-                error.get("code") or error.get("type"),
-                error.get("message"),
-                retryable if isinstance(retryable, bool) else None,
-            )
-        if isinstance(error, str):
-            return None, error, None
-        return None, None, None
 
     # ------------------------------------------------------------ pure builder
     def build(self, spec: GenerationSpec, refs: ResolvedReferences) -> ProviderRequest:
         """generate, edit or continue (docs/plan.md, section 10)."""
+        spec = region_fallback(self.caps, spec)  # a region becomes words (no mask)
         check_spec(self.caps, spec, refs)
         duration, ratio = video_params(self.caps, spec, refs)
         if spec.operator == "generate":
@@ -210,7 +159,7 @@ class MetaMuseVideoBackend(HttpBackend):
         if req.backend_id != self.backend_id:
             raise provider_exception(ErrorCode.INVALID, f"request built for {req.backend_id}")
         check_prompt_tags(req.body)
-        response = await self.send("POST", f"{self.base_url}/videos", self._headers, json=req.body)
+        response = await self.send("POST", self.url("videos"), self._headers, json=req.body)
         data = response.json()
         job_id = data.get("id") if isinstance(data, Mapping) else None
         if not isinstance(job_id, str) or not job_id:
@@ -227,7 +176,7 @@ class MetaMuseVideoBackend(HttpBackend):
 
     async def poll(self, handle: JobHandle) -> JobStatus:
         response = await self.send(
-            "GET", f"{self.base_url}/videos/{handle.provider_job_id}", self._headers
+            "GET", self.url(f"videos/{handle.provider_job_id}"), self._headers
         )
         data = response.json()
         if not isinstance(data, Mapping):
@@ -254,5 +203,5 @@ class MetaMuseVideoBackend(HttpBackend):
     async def download(self, handle: JobHandle, dest: Path) -> Path:
         """Stream the MP4 to `dest` (copy it at once: Meta deletes it after 30 days)."""
         return await self.stream_to(
-            f"{self.base_url}/videos/{handle.provider_job_id}/content", dest, self._headers
+            self.url(f"videos/{handle.provider_job_id}/content"), dest, self._headers
         )

@@ -1,0 +1,70 @@
+# Hand-written from the fal synchronous endpoint of Muse Image 2
+# (docs/plan.md, section 10; field names checked by the M3-08 smoke script); never
+# recorded. Replayed by vcrpy with record_mode=none: an unexpected request fails.
+interactions:
+- request:
+    method: POST
+    uri: https://fal.run/meta/muse-image-2/edit
+    body: null
+    headers: {}
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      content-type:
+      - application/json
+    body:
+      string: '{"images": [{"url": "https://v3.fal.media/files/zebra/Nq41/output.png", "content_type":
+        "image/png", "width": 16, "height": 16}, {"url": "https://v3.fal.media/files/zebra/Nq42/output.png",
+        "content_type": "image/png", "width": 16, "height": 16}, {"url": "https://v3.fal.media/files/zebra/Nq43/output.png",
+        "content_type": "image/png", "width": 16, "height": 16}], "seed": 381904}'
+- request:
+    method: GET
+    uri: https://v3.fal.media/files/zebra/Nq41/output.png
+    body: null
+    headers: {}
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      content-type:
+      - image/png
+    body:
+      string: !!binary |
+        iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR42mM4oaFBEmIY1TCqYfhq
+        AAB8MxgQ+iSj5QAAAABJRU5ErkJggg==
+- request:
+    method: GET
+    uri: https://v3.fal.media/files/zebra/Nq42/output.png
+    body: null
+    headers: {}
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      content-type:
+      - image/png
+    body:
+      string: !!binary |
+        iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR42mPQWGBDEmIY1TCqYfhq
+        AAAmYgQQVW0gCAAAAABJRU5ErkJggg==
+- request:
+    method: GET
+    uri: https://v3.fal.media/files/zebra/Nq43/output.png
+    body: null
+    headers: {}
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      content-type:
+      - image/png
+    body:
+      string: !!binary |
+        iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR42mPQcDtBEmIY1TCqYfhq
+        AAAu1jYQjdTRlgAAAABJRU5ErkJggg==
+version: 1

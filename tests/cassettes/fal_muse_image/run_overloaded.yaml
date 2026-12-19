@@ -1,0 +1,19 @@
+# Hand-written from the fal synchronous endpoint of Muse Image 2
+# (docs/plan.md, section 10; field names checked by the M3-08 smoke script); never
+# recorded. Replayed by vcrpy with record_mode=none: an unexpected request fails.
+interactions:
+- request:
+    method: POST
+    uri: https://fal.run/meta/muse-image-2/edit
+    body: null
+    headers: {}
+  response:
+    status:
+      code: 503
+      message: Service Unavailable
+    headers:
+      content-type:
+      - application/json
+    body:
+      string: '{"detail": "No runner available, try again later."}'
+version: 1

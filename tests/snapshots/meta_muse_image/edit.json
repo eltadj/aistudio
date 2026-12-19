@@ -1,0 +1,22 @@
+{
+  "backend_id": "meta.muse-image-2",
+  "body": {
+    "endpoint": "/images/edits",
+    "input": {
+      "images": [
+        {
+          "image_url": "https://cdn.test/source.png"
+        },
+        {
+          "image_url": "https://cdn.test/00000000-0000-4000-9001-000000000000"
+        }
+      ],
+      "model": "muse-image-2.0",
+      "n": 1,
+      "prompt": "Edit @Image1. Give her the red scarf of @Image2. Change only the area 25% from the left and 50% from the top, 50% wide and 25% high. Keep everything else identical.",
+      "size": "832x1216"
+    }
+  },
+  "estimated_cost_usd": 0.04,
+  "request_hash": "c1e1e7925717a7b9492e685f78c2406a1c0b65b67a88fc4f34a2400b27f8f1f8"
+}

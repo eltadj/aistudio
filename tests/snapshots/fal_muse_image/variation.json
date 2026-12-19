@@ -1,0 +1,20 @@
+{
+  "backend_id": "fal.muse-image-2",
+  "body": {
+    "endpoint": "meta/muse-image-2/edit",
+    "input": {
+      "image_size": {
+        "height": 1024,
+        "width": 1024
+      },
+      "image_urls": [
+        "https://cdn.test/source.png"
+      ],
+      "num_images": 4,
+      "output_format": "png",
+      "prompt": "Make a variation of @Image1: same subject, identity, palette and style."
+    }
+  },
+  "estimated_cost_usd": 0.16,
+  "request_hash": "79ec74991c4f11c7c48f067126d62e7f1560f49635cb756ef1ddb0c46f5f1f34"
+}
