@@ -156,6 +156,27 @@ test.describe("component gallery", () => {
     await expect(chips.nth(0)).toHaveAttribute("title", /Ancre d'identité/);
   });
 
+  test("selection: the context chip follows the demo grid", async ({ page }) => {
+    const section = page.getByTestId("section-selection");
+    const grid = section.getByRole("listbox", { name: "Grille de démonstration" });
+    const live = section.getByTestId("claude-context").first();
+    await expect(grid.locator('[aria-selected="true"]')).toHaveCount(2);
+    await expect(live).toContainText("1 sortie, 1 référence");
+    await grid
+      .getByRole("option")
+      .nth(3)
+      .click({ modifiers: ["Shift"] });
+    await expect(grid.locator('[aria-selected="true"]')).toHaveCount(2);
+    await expect(live.getByTestId("context-thumb")).toHaveCount(2);
+    await live.getByRole("button", { name: "Vider la sélection" }).click();
+    await expect(live).toHaveText("Contexte : aucune sélection");
+    // Static states: empty, and six items shown as four thumbnails and "+2".
+    const mixed = section.getByTestId("claude-context").last();
+    await expect(mixed.getByTestId("context-thumb")).toHaveCount(4);
+    await expect(mixed).toContainText("+2");
+    await expect(mixed).toContainText("1 entité, 3 sorties, 2 références");
+  });
+
   test("jobs: one look per status, pause and cancel only while active", async ({ page }) => {
     const jobs = page.getByTestId("section-job-progress").locator('[data-slot="job-progress"]');
     await expect(jobs).toHaveCount(8);

@@ -1,15 +1,25 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
+import {
+  SelectionProvider,
+  useSelectableGrid,
+  useSelection,
+} from "@/components/selection-provider";
+import { ContextChip } from "@/components/studio/context-chip";
 import { CostChip } from "@/components/studio/cost-chip";
 import { JobProgress, type JobView } from "@/components/studio/job-progress";
 import { LifecycleBadge } from "@/components/studio/lifecycle-badge";
 import { MentionPill, type MentionEntity } from "@/components/studio/mention-pill";
 import { AngleControl, ChoiceControl, MetaList, MetaRow } from "@/components/studio/meta-row";
 import { RefChip } from "@/components/studio/ref-chip";
+import { SELECTED_OUTLINE, SelectedMark } from "@/components/studio/selected-mark";
+import { Thumb } from "@/components/studio/thumb";
 import { SuggestedTagChip, TagChip } from "@/components/studio/tag-chip";
 import { LIFECYCLES } from "@/lib/lifecycle";
 import { EXPRESSIONS, LIGHTINGS, POSES } from "@/lib/meta";
+import type { SelectedItem } from "@/lib/selection";
+import { cn } from "@/lib/utils";
 
 // Frozen data: fixed ids and values, so every render (and every capture) is identical.
 const MIRA: MentionEntity = {
@@ -88,6 +98,19 @@ const JOBS: JobView[] = [
 ];
 
 const noop = () => {};
+
+const TILES: SelectedItem[] = [
+  { kind: "reference", id: "ref-face", label: "Mira face", thumbUrl: null, ratio: 3 / 4 },
+  { kind: "reference", id: "ref-profile", label: "Mira profil", thumbUrl: null, ratio: 3 / 4 },
+  { kind: "output", id: "out-night", label: "Laverie nuit", thumbUrl: null, ratio: 9 / 16 },
+  { kind: "output", id: "out-wide", label: "Rue large", thumbUrl: null, ratio: 16 / 9 },
+];
+
+const MIXED: SelectedItem[] = [
+  { kind: "entity", id: "ent-mira", label: "Mira", thumbUrl: null, ratio: null },
+  ...TILES,
+  { kind: "output", id: "out-square", label: "Carré", thumbUrl: null, ratio: 1 },
+];
 
 export function Gallery() {
   const [suggested, setSuggested] = useState(["sourire en coin", "tablier bleu"]);
@@ -293,6 +316,20 @@ export function Gallery() {
       </Section>
 
       <Section
+        id="selection"
+        title="Sélection et ContextChip"
+        note="Clic, Cmd/Ctrl + clic, Maj + clic ; contour blanc et coche ; contexte vide, deux références, entité ronde et +N."
+      >
+        <SelectionProvider initial={{ items: [TILES[0]!, TILES[2]!], anchorId: TILES[2]!.id }}>
+          <SelectionDemo />
+        </SelectionProvider>
+        <div className="grid max-w-sm gap-2">
+          <ContextChip items={[]} />
+          <ContextChip items={MIXED} onClear={noop} />
+        </div>
+      </Section>
+
+      <Section
         id="job-progress"
         title="JobProgress"
         note="Squelette en file, barre et % en cours, vignette terminé, rouge en échec, ambre au budget."
@@ -347,6 +384,34 @@ function Section({
       </div>
       {children}
     </section>
+  );
+}
+
+function SelectionDemo() {
+  const { listProps, itemProps, isSelected } = useSelectableGrid(TILES);
+  const items = useSelection((s) => s.items);
+  const clear = useSelection((s) => s.clear);
+  return (
+    <div className="space-y-3">
+      <ul {...listProps} aria-label="Grille de démonstration" className="flex items-end gap-3">
+        {TILES.map((tile, index) => (
+          <li
+            key={tile.id}
+            {...itemProps(tile, index)}
+            className={cn(
+              "relative w-[90px] cursor-pointer rounded-chip select-none",
+              isSelected(tile.id) && SELECTED_OUTLINE,
+            )}
+          >
+            <Thumb alt={tile.label} seed={tile.id} ratio={String(tile.ratio)} />
+            {isSelected(tile.id) && <SelectedMark />}
+          </li>
+        ))}
+      </ul>
+      <div className="max-w-sm">
+        <ContextChip items={items} onClear={clear} />
+      </div>
+    </div>
   );
 }
 

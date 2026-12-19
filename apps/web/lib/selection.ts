@@ -1,0 +1,186 @@
+/**
+ * Global selection (docs/plan.md 17.13): what the user has picked on screen. Claude's panel
+ * shows it as its context, and it goes with every chat message and `assist` action.
+ */
+import type { Region } from "@studio/ts-types/ir";
+import { createStore, type StoreApi } from "zustand/vanilla";
+import type { SpaceId } from "./spaces";
+
+/** Workspace of a chat message (`chat_messages.workspace`). */
+export type Workspace = "lab" | "world" | "production";
+
+/** Entities, generation outputs, and capsule references (an image of a capsule). */
+export type SelectedKind = "entity" | "output" | "reference";
+
+export interface SelectedItem {
+  kind: SelectedKind;
+  id: string;
+  /** Name read by screen readers and shown in the thumbnail's tooltip. */
+  label: string;
+  /** Thumbnail URL; an entity without one shows its initials. */
+  thumbUrl: string | null;
+  /** Width / height of the media, to draw the thumbnail at its real ratio. */
+  ratio: number | null;
+}
+
+export interface SelectionScope {
+  workspace: Workspace | null;
+  universeId: string | null;
+  explorationId: string | null;
+  episodeId: string | null;
+  shotId: string | null;
+  takeId: string | null;
+}
+
+export interface SelectionState extends SelectionScope {
+  /** In the order they were picked. */
+  items: SelectedItem[];
+  region: Region | null;
+  /** Item a ⇧ click extends from: the last one clicked without ⇧. */
+  anchorId: string | null;
+}
+
+export interface SelectionActions {
+  /** Plain click: this item alone. */
+  select: (item: SelectedItem) => void;
+  /** ⌘ or Ctrl click: add the item, or remove it if it is already selected. */
+  toggle: (item: SelectedItem) => void;
+  /** ⇧ click: the items from the anchor to this one, in the grid's order. */
+  extend: (item: SelectedItem, ordered: readonly SelectedItem[]) => void;
+  selectAll: (ordered: readonly SelectedItem[]) => void;
+  clear: () => void;
+  setRegion: (region: Region | null) => void;
+  /** Changing universe empties the selection: its items belong to the previous one. */
+  setScope: (patch: Partial<SelectionScope>) => void;
+}
+
+export type SelectionStore = StoreApi<SelectionState & SelectionActions>;
+
+export const EMPTY_SCOPE: SelectionScope = {
+  workspace: null,
+  universeId: null,
+  explorationId: null,
+  episodeId: null,
+  shotId: null,
+  takeId: null,
+};
+
+/** The space on screen decides Claude's role (docs/plan.md 14, revision 2). */
+export function workspaceOf(space: SpaceId | null): Workspace | null {
+  switch (space) {
+    case "lab":
+    case "library":
+      return "lab";
+    case "world":
+      return "world";
+    case "production":
+      return "production";
+    default:
+      return null;
+  }
+}
+
+/** What a click does, from its modifier keys. */
+export function clickIntent(
+  event: Pick<MouseEvent, "shiftKey" | "metaKey" | "ctrlKey">,
+): "select" | "toggle" | "extend" {
+  if (event.shiftKey) return "extend";
+  if (event.metaKey || event.ctrlKey) return "toggle";
+  return "select";
+}
+
+/** Inclusive range between two items of the grid, or null if either is not in it. */
+export function rangeBetween<T extends { id: string }>(
+  ordered: readonly T[],
+  fromId: string,
+  toId: string,
+): T[] | null {
+  const from = ordered.findIndex((i) => i.id === fromId);
+  const to = ordered.findIndex((i) => i.id === toId);
+  if (from < 0 || to < 0) return null;
+  return ordered.slice(Math.min(from, to), Math.max(from, to) + 1);
+}
+
+export function createSelectionStore(initial: Partial<SelectionState> = {}): SelectionStore {
+  return createStore<SelectionState & SelectionActions>()((set) => ({
+    ...EMPTY_SCOPE,
+    items: [],
+    region: null,
+    anchorId: null,
+    ...initial,
+    select: (item) => set({ items: [item], anchorId: item.id, region: null }),
+    toggle: (item) =>
+      set((s) => {
+        const present = s.items.some((i) => i.id === item.id);
+        return {
+          items: present ? s.items.filter((i) => i.id !== item.id) : [...s.items, item],
+          anchorId: item.id,
+          region: null,
+        };
+      }),
+    extend: (item, ordered) =>
+      set((s) => {
+        const range = s.anchorId ? rangeBetween(ordered, s.anchorId, item.id) : null;
+        // Without an anchor in this grid, ⇧ click behaves like a plain click.
+        if (!range) return { items: [item], anchorId: item.id, region: null };
+        return { items: range, region: null };
+      }),
+    selectAll: (ordered) =>
+      set({ items: [...ordered], anchorId: ordered[0]?.id ?? null, region: null }),
+    clear: () => set({ items: [], anchorId: null, region: null }),
+    setRegion: (region) => set({ region }),
+    setScope: (patch) =>
+      set((s) => {
+        const changedUniverse = patch.universeId !== undefined && patch.universeId !== s.universeId;
+        return changedUniverse ? { ...patch, items: [], anchorId: null, region: null } : patch;
+      }),
+  }));
+}
+
+/**
+ * Payload sent with a chat message or an `assist` action (docs/plan.md 17.13), with the
+ * capsule references apart from the generation outputs.
+ */
+export interface ChatSelection extends SelectionScope {
+  entityIds: string[];
+  outputIds: string[];
+  referenceIds: string[];
+  region: Region | null;
+}
+
+export function toChatSelection(state: SelectionState): ChatSelection {
+  const ids = (kind: SelectedKind) => state.items.filter((i) => i.kind === kind).map((i) => i.id);
+  return {
+    workspace: state.workspace,
+    universeId: state.universeId,
+    explorationId: state.explorationId,
+    episodeId: state.episodeId,
+    shotId: state.shotId,
+    takeId: state.takeId,
+    entityIds: ids("entity"),
+    outputIds: ids("output"),
+    referenceIds: ids("reference"),
+    region: state.region,
+  };
+}
+
+const KIND_WORDS: Record<SelectedKind, [string, string]> = {
+  entity: ["entité", "entités"],
+  output: ["sortie", "sorties"],
+  reference: ["référence", "références"],
+};
+
+/** "2 références", "1 entité, 3 sorties", or "aucune sélection". */
+export function selectionSummary(items: readonly Pick<SelectedItem, "kind">[]): string {
+  if (items.length === 0) return "aucune sélection";
+  const order: SelectedKind[] = ["entity", "output", "reference"];
+  return order
+    .map((kind) => {
+      const n = items.filter((i) => i.kind === kind).length;
+      if (n === 0) return null;
+      const [one, many] = KIND_WORDS[kind];
+      return `${n} ${n === 1 ? one : many}`;
+    })
+    .filter(Boolean)
+    .join(", ");
+}

@@ -30,13 +30,13 @@ export function EntityTable({ universeSlug }: { universeSlug: string }) {
   const groups = useMemo(() => group(entities.data ?? [], search), [entities.data, search]);
 
   if (universe.isSuccess && universe.data === null) {
-    return <p className="p-8 text-sm text-neutral-400">Univers « {universeSlug} » introuvable.</p>;
+    return <p className="p-8 text-sm text-ink-muted">Univers « {universeSlug} » introuvable.</p>;
   }
   return (
     <div className="space-y-6 p-8">
       <header className="flex items-end justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-wide text-neutral-500">
+          <p className="text-xs uppercase tracking-wide text-ink-muted">
             {universe.data?.name ?? universeSlug}
           </p>
           <h1 className="text-2xl font-semibold">Bibliothèque</h1>
@@ -53,7 +53,7 @@ export function EntityTable({ universeSlug }: { universeSlug: string }) {
       <QueryState query={entities} label="entités">
         {() =>
           groups.length === 0 ? (
-            <p className="text-sm text-neutral-500">Aucune entité.</p>
+            <p className="text-sm text-ink-muted">Aucune entité.</p>
           ) : (
             <div className="space-y-6">
               {groups.map(([kind, items]) => (
@@ -73,8 +73,8 @@ export function EntityTable({ universeSlug }: { universeSlug: string }) {
                               {e.name}
                             </Link>
                           </td>
-                          <td className="w-40 py-2 font-mono text-xs text-neutral-500">{e.slug}</td>
-                          <td className="py-2 text-neutral-400">{e.description_short}</td>
+                          <td className="w-40 py-2 font-mono text-xs text-ink-muted">{e.slug}</td>
+                          <td className="py-2 text-ink-muted">{e.description_short}</td>
                         </tr>
                       ))}
                     </tbody>

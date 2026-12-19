@@ -46,7 +46,7 @@ export function WorldTimeScrubber({
         ))}
       </datalist>
       {stops.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-neutral-400">
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
           <span>Changements :</span>
           {stops.map((s) => (
             <button

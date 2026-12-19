@@ -14,7 +14,7 @@ export function QueryState<T>({
   children: (data: T) => ReactNode;
 }) {
   if (query.isPending) {
-    return <p className="text-sm text-neutral-500">Chargement des {label}…</p>;
+    return <p className="text-sm text-ink-muted">Chargement des {label}…</p>;
   }
   if (query.isError) {
     return (

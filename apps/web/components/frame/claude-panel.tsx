@@ -3,16 +3,20 @@
 import { PanelRightClose, Sparkles } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type KeyboardEvent, type PointerEvent, useRef } from "react";
+import { useSelection } from "@/components/selection-provider";
+import { ContextChip } from "@/components/studio/context-chip";
 import { CLAUDE_WIDTH } from "@/lib/frame";
 import { activeSpace, spaceById } from "@/lib/spaces";
 import { useFrame } from "./frame-provider";
 
 /**
  * Claude panel (docs/plan.md 17.3): permanent, resizable, collapsible (⌘J). The selection
- * is its context (U1-03); the conversation arrives with L1-12.
+ * is its context; the conversation arrives with L1-12.
  */
 export function ClaudePanel() {
   const { frame, toggleClaude, setClaudeWidth } = useFrame();
+  const selection = useSelection((s) => s.items);
+  const clearSelection = useSelection((s) => s.clear);
   const pathname = usePathname();
   const space = activeSpace(pathname);
   const where = space ? spaceById(space).label : "Studio";
@@ -31,10 +35,23 @@ export function ClaudePanel() {
           onClick={toggleClaude}
           aria-expanded="false"
           aria-keyshortcuts="Control+J Meta+J"
-          aria-label="Ouvrir le panneau Claude"
-          className="flex size-8 items-center justify-center rounded-chip text-claude-ink hover:bg-claude-soft"
+          aria-label={
+            selection.length > 0
+              ? `Ouvrir le panneau Claude (${selection.length} en contexte)`
+              : "Ouvrir le panneau Claude"
+          }
+          className="relative flex size-8 items-center justify-center rounded-chip text-claude-ink hover:bg-claude-soft"
         >
           <Sparkles aria-hidden="true" className="size-4" />
+          {selection.length > 0 && (
+            <span
+              aria-hidden="true"
+              data-testid="claude-context-count"
+              className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-claude px-1 text-[10px] font-semibold text-white tabular-nums"
+            >
+              {selection.length}
+            </span>
+          )}
         </button>
       </aside>
     );
@@ -97,11 +114,8 @@ export function ClaudePanel() {
           <PanelRightClose aria-hidden="true" className="size-4" />
         </button>
       </header>
-      <div
-        data-testid="claude-context"
-        className="border-b border-line px-3 py-2 text-xs text-ink-muted"
-      >
-        Contexte : aucune sélection
+      <div className="border-b border-line px-3 py-2">
+        <ContextChip items={selection} onClear={clearSelection} />
       </div>
       <div className="flex-1 overflow-y-auto p-3 text-sm text-ink-muted">
         Claude voit ce que vous sélectionnez et propose ici des cartes à appliquer. La conversation

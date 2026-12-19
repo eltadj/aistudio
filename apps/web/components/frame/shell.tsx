@@ -1,12 +1,14 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { SelectionProvider } from "@/components/selection-provider";
 import type { FrameState } from "@/lib/frame";
 import { ClaudePanel } from "./claude-panel";
 import { CommandPalette } from "./command-palette";
 import { FrameProvider, useFrame } from "./frame-provider";
 import { JobsDrawer } from "./jobs-drawer";
 import { Rail } from "./rail";
+import { SelectionScope } from "./selection-scope";
 import { Shortcuts } from "./shortcuts";
 import { TopBar } from "./top-bar";
 
@@ -26,11 +28,14 @@ export function Shell({
 }) {
   return (
     <FrameProvider initialFrame={initialFrame} initialUniverse={initialUniverse}>
-      <Grid email={email} logout={logout}>
-        {children}
-      </Grid>
-      <CommandPalette />
-      <Shortcuts />
+      <SelectionProvider>
+        <Grid email={email} logout={logout}>
+          {children}
+        </Grid>
+        <CommandPalette />
+        <Shortcuts />
+        <SelectionScope />
+      </SelectionProvider>
     </FrameProvider>
   );
 }

@@ -44,14 +44,14 @@ export function EntityCanon({
   const state = useEntityState(entity?.id, history.isSuccess ? episode : undefined);
 
   if (universe.isSuccess && universe.data === null) {
-    return <p className="p-8 text-sm text-neutral-400">Univers « {universeSlug} » introuvable.</p>;
+    return <p className="p-8 text-sm text-ink-muted">Univers « {universeSlug} » introuvable.</p>;
   }
   if (entities.isSuccess && !entity) {
-    return <p className="p-8 text-sm text-neutral-400">Entité « {entitySlug} » introuvable.</p>;
+    return <p className="p-8 text-sm text-ink-muted">Entité « {entitySlug} » introuvable.</p>;
   }
   return (
     <div className="space-y-8 p-8">
-      <nav aria-label="Fil d'Ariane" className="text-xs text-neutral-500">
+      <nav aria-label="Fil d'Ariane" className="text-xs text-ink-muted">
         <Link href={`/u/${universeSlug}/library`} className="hover:underline">
           {universe.data?.name ?? universeSlug} · Bibliothèque
         </Link>

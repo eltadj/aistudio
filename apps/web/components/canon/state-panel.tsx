@@ -26,21 +26,21 @@ export function StatePanel({
         État à la fin de l&apos;épisode {episode}
       </h2>
       {!state.exists ? (
-        <p className="text-sm text-neutral-500">
+        <p className="text-sm text-ink-muted">
           N&apos;existe pas encore à ce moment de l&apos;histoire.
         </p>
       ) : (
         <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-2 text-sm">
           {rows.map(([label, value]) => (
             <div key={label} className="contents">
-              <dt className="text-neutral-500">{label}</dt>
+              <dt className="text-ink-muted">{label}</dt>
               <dd>{value}</dd>
             </div>
           ))}
-          <dt className="text-neutral-500">Conditions</dt>
+          <dt className="text-ink-muted">Conditions</dt>
           <dd data-testid="entity-conditions">
             {conditions.length === 0 ? (
-              <span className="text-neutral-500">Aucune condition</span>
+              <span className="text-ink-muted">Aucune condition</span>
             ) : (
               <ul className="flex flex-wrap gap-2">
                 {conditions.map((c) => (

@@ -11,6 +11,7 @@ const SECTIONS = [
   "mention-pill",
   "meta-row",
   "ref-chip",
+  "selection",
   "job-progress",
 ] as const;
 
