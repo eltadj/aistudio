@@ -113,7 +113,7 @@ test.describe("capsule with fake media", () => {
 
     // The drawn width follows the zoom (read once painted: the box lags the style).
     const stage = page.getByTestId("viewer-stage");
-    const fitted = await image.evaluate((img) => img.offsetWidth);
+    const fitted = await image.evaluate((img: HTMLImageElement) => img.offsetWidth);
     const drawn = async () => Math.round((await image.boundingBox())!.width);
     await expect.poll(drawn).toBe(fitted);
     await page.getByRole("button", { name: "Zoomer", exact: true }).click();
