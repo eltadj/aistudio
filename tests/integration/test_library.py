@@ -176,3 +176,31 @@ async def test_pages_follow_the_ranking(api: httpx.AsyncClient, db: Database) ->
             break
     # Two prefixes, by name; "m" is too short to look into summaries.
     assert seen == ["mira", "laundromat"]
+
+
+async def test_an_entity_s_own_lifecycle_image_and_tags_come_first(
+    api: httpx.AsyncClient, db: Database
+) -> None:
+    """L1-01: `entities.lifecycle`, `thumbnail_asset_id` and `tags` are read when set."""
+    universe, ids = await seed(db)
+    await reference(db, ids["mira"], ["raincoat", "curly hair"], anchor=True)
+    chosen = await reference(db, ids["gus"], approve=False)  # not approved, set by hand
+    async with db.session() as s:
+        mira = await s.get(models.Entity, ids["mira"])
+        gus = await s.get(models.Entity, ids["gus"])
+        assert mira is not None and gus is not None
+        mira.tags = ["Curly hair", "red boots"]  # the capsule's "curly hair" is not repeated
+        gus.thumbnail_asset_id = chosen
+        gus.lifecycle = "archived"
+
+    cards = {e["slug"]: e for e in (await page(api, universe, lifecycle="archived"))["items"]}
+    assert set(cards) == {"gus"}
+    assert cards["gus"]["thumbnail_asset_id"] == str(chosen)
+    assert (cards["gus"]["thumbnail_width"], cards["gus"]["thumbnail_height"]) == (768, 1024)
+    body = await page(api, universe)
+    assert "gus" not in slugs(body)  # archived is hidden unless asked
+    # its facet still counts it, so it can be ticked
+    assert body["facets"]["lifecycles"] == {"archived": 1, "canonical": 3}
+    mira_card = next(e for e in body["items"] if e["slug"] == "mira")
+    assert mira_card["tags"] == ["Curly hair", "red boots", "raincoat"]
+    assert slugs(await page(api, universe, tag="red boots")) == ["mira"]

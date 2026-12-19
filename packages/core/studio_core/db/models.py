@@ -1,4 +1,4 @@
-"""SQLAlchemy 2 typed models: a faithful mirror of migrations/sql/0001_initial.up.sql.
+"""SQLAlchemy 2 typed models: a faithful mirror of the schema migrations/sql builds.
 
 The SQL migration is the contract (docs/plan.md, section 7); these classes exist for typed
 queries. `tests/integration/test_migrations.py` fails if they drift from the migrated schema.
@@ -37,6 +37,10 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 ENTITY_KINDS = ("character", "location", "prop", "outfit", "voice", "creature", "faction")
+# Revision 2 (L1-01): a draft keeps its id up to canon. Only ChangeSetService.apply() and
+# BranchService.publish() write approved or canonical (docs/plan.md section 7).
+LIFECYCLES = ("draft", "candidate", "approved", "canonical", "archived")
+NOT_IN_CANON = ("draft", "candidate")
 BRANCH_STATUSES = ("open", "merged", "abandoned")
 AUTHOR_KINDS = ("agent", "human", "perception")
 CHANGE_SET_STATUSES = (
@@ -92,15 +96,47 @@ TAKE_OPERATORS = (
     "redub",
     "regenerate_shot",
     "regenerate_unit",
+    "adopt",
 )
 SEVERITIES = ("low", "medium", "high", "blocker")
 DEFECT_ORIGINS = ("perception", "human")
 DEFECT_STATUSES = ("open", "repairing", "fixed", "accepted", "wontfix")
-REVIEW_ITEM_TYPES = ("take", "shot", "change_set", "capsule_item", "episode")
+REVIEW_ITEM_TYPES = (
+    "take",
+    "shot",
+    "change_set",
+    "capsule_item",
+    "episode",
+    "generation_output",
+)
 VERDICTS = ("accept", "reject", "fix")
 COST_KINDS = ("reservation", "settlement", "release")
 COST_SCOPES = ("episode", "lab", "system")
 CHAT_ROLES = ("user", "assistant", "tool")
+CHAT_WORKSPACES = ("lab", "world", "production")
+MODES = ("director", "copilot", "autopilot")
+EXPLORATION_KINDS = ("character", "location", "prop", "outfit", "voice", "scene", "style", "free")
+EXPLORATION_STATUSES = ("active", "archived")
+GENERATION_MEDIA = ("image", "video", "audio")
+GENERATION_OPERATORS = (
+    "generate",
+    "edit",
+    "continue",
+    "variation",
+    "tts",
+    "voice_design",
+    "upscale",
+)
+GENERATION_STATUSES = (
+    "queued",
+    "submitted",
+    "running",
+    "completed",
+    "failed",
+    "cancelled",
+    "budget_blocked",
+)
+OUTPUT_STATES = ("new", "kept", "rejected")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -144,8 +180,17 @@ class Universe(Base):
 class Entity(Base):
     __tablename__ = "entities"
     __table_args__ = (
-        UniqueConstraint("universe_id", "slug"),
         CheckConstraint(_in("kind", ENTITY_KINDS), name="entities_kind_check"),
+        CheckConstraint(_in("lifecycle", LIFECYCLES), name="entities_lifecycle_check"),
+        # An archived entity frees its slug.
+        Index(
+            "entities_slug_live_idx",
+            "universe_id",
+            "slug",
+            unique=True,
+            postgresql_where=text("lifecycle <> 'archived'"),
+        ),
+        Index("entities_lifecycle_idx", "universe_id", "lifecycle", "kind"),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -154,6 +199,25 @@ class Entity(Base):
     slug: Mapped[str] = mapped_column(Text, nullable=False)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     description_short: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    lifecycle: Mapped[str] = mapped_column(Text, nullable=False, server_default="canonical")
+    created_by: Mapped[str] = mapped_column(Text, nullable=False, server_default="system")
+    # Main image (library, mentions).
+    thumbnail_asset_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("assets.id"))
+    tags: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
+    created_at: Mapped[datetime] = _created_at()
+
+
+class EntityProfile(Base):
+    """Revisions of a draft's profile (append-only)."""
+
+    __tablename__ = "entity_profiles"
+    __table_args__ = (UniqueConstraint("entity_id", "revision"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    entity_id: Mapped[uuid.UUID] = mapped_column(UUID, _fk("entities.id"), nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    profile: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)  # EntityProfile
+    source: Mapped[str] = mapped_column(Text, nullable=False)  # 'human:<email>' | 'agent:<name>'
     created_at: Mapped[datetime] = _created_at()
 
 
@@ -279,6 +343,12 @@ class CapsuleItem(Base):
     embedding_model: Mapped[str | None] = mapped_column(Text)
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created_at()
+    attrs: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    suggested_tags: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default="{}"
+    )
+    source_output_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("generation_outputs.id"))
+    scores: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
 
 
 class Stage(Base):
@@ -295,6 +365,113 @@ class Stage(Base):
     )
     lights: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, server_default="[]")
     meters_per_unit: Mapped[Decimal] = mapped_column(Numeric, nullable=False, server_default="1")
+
+
+# =================================================================== Creative Lab (revision 2)
+class Exploration(Base):
+    __tablename__ = "explorations"
+    __table_args__ = (
+        CheckConstraint(_in("kind", EXPLORATION_KINDS), name="explorations_kind_check"),
+        CheckConstraint(_in("mode", MODES), name="explorations_mode_check"),
+        CheckConstraint(_in("status", EXPLORATION_STATUSES), name="explorations_status_check"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    universe_id: Mapped[uuid.UUID] = mapped_column(UUID, _fk("universes.id"), nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    # The entity worked on (draft or canonical), when there is only one.
+    entity_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("entities.id"))
+    brief: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    # Temporary pinned references (ReferenceItem[]).
+    pinned_refs: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default="[]"
+    )
+    mode: Mapped[str] = mapped_column(Text, nullable=False, server_default="copilot")
+    envelope: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # Autopilot limits
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="active")
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class Generation(Base):
+    """One provider call, Lab or production. `request` and `request_hash` are written before
+    submit (CLAUDE.md rule 7)."""
+
+    __tablename__ = "generations"
+    __table_args__ = (
+        CheckConstraint(_in("media", GENERATION_MEDIA), name="generations_media_check"),
+        CheckConstraint(_in("operator", GENERATION_OPERATORS), name="generations_operator_check"),
+        CheckConstraint(_in("status", GENERATION_STATUSES), name="generations_status_check"),
+        Index("generations_feed_idx", "universe_id", text("created_at DESC")),
+        Index("generations_exploration_idx", "exploration_id", text("created_at DESC")),
+        Index("generations_status_idx", "status"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    universe_id: Mapped[uuid.UUID] = mapped_column(UUID, _fk("universes.id"), nullable=False)
+    exploration_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("explorations.id"))
+    episode_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("episodes.id"))
+    media: Mapped[str] = mapped_column(Text, nullable=False)
+    operator: Mapped[str] = mapped_column(Text, nullable=False)
+    backend_id: Mapped[str] = mapped_column(Text, nullable=False)
+    model: Mapped[str] = mapped_column(Text, nullable=False)
+    spec: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)  # GenerationSpec, no URL
+    prompt_doc: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    request: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    request_hash: Mapped[str | None] = mapped_column(CHAR(64))
+    provider_job_id: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="queued")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    estimated_usd: Mapped[Decimal] = mapped_column(
+        Numeric(10, 4), nullable=False, server_default="0"
+    )
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(10, 4), nullable=False, server_default="0")
+    error: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # Variation, edit, continuation.
+    parent_generation_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("generations.id"))
+    source_output_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID,
+        _fk("generation_outputs.id", use_alter=True, name="generations_source_output_id_fkey"),
+    )
+    region: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # Region
+    instruction: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    mode: Mapped[str] = mapped_column(Text, nullable=False, server_default="copilot")
+    created_by: Mapped[str] = mapped_column(Text, nullable=False)  # e-mail or 'agent:<name>'
+    created_at: Mapped[datetime] = _created_at()
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class GenerationOutput(Base):
+    """An output exists only once copied to our store (rule 6); a rejected one is hidden by
+    default, never deleted."""
+
+    __tablename__ = "generation_outputs"
+    __table_args__ = (
+        UniqueConstraint("generation_id", "index"),
+        CheckConstraint(_in("state", OUTPUT_STATES), name="generation_outputs_state_check"),
+        CheckConstraint("rating between 1 and 5", name="generation_outputs_rating_check"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    generation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID, _fk("generations.id", ondelete="CASCADE"), nullable=False
+    )
+    index: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    asset_id: Mapped[uuid.UUID] = mapped_column(UUID, _fk("assets.id"), nullable=False)
+    state: Mapped[str] = mapped_column(Text, nullable=False, server_default="new")
+    rating: Mapped[int | None] = mapped_column(SmallInteger)
+    tags: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
+    suggested_tags: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default="{}"
+    )
+    attrs: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    scores: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created_at()
 
 
 # =================================================================== Production
@@ -316,6 +493,7 @@ class Episode(Base):
     __table_args__ = (
         UniqueConstraint("series_id", "number"),
         CheckConstraint(_in("status", EPISODE_STATUSES), name="episodes_status_check"),
+        CheckConstraint(_in("mode", MODES), name="episodes_mode_check"),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -334,6 +512,7 @@ class Episode(Base):
     workflow_id: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _created_at()
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    mode: Mapped[str] = mapped_column(Text, nullable=False, server_default="copilot")
 
 
 class Shot(Base):
@@ -373,9 +552,15 @@ class GenerationUnit(Base):
     reference_package: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     cache_key: Mapped[str] = mapped_column(CHAR(64), nullable=False)
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="pending")
+    reference_overrides: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default="[]"
+    )  # ReferenceOverride[]
 
 
 class Take(Base):
+    """The production view of a generation (revision 2): unit, operator, repair lineage.
+    The provider job (request, hash, cost, output) lives in `generations`."""
+
     __tablename__ = "takes"
     __table_args__ = (
         CheckConstraint(_in("operator", TAKE_OPERATORS), name="takes_operator_check"),
@@ -389,20 +574,12 @@ class Take(Base):
     parent_take_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("takes.id"))
     operator: Mapped[str] = mapped_column(Text, nullable=False, server_default="generate")
     repair_depth: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    backend_id: Mapped[str] = mapped_column(Text, nullable=False)
-    model: Mapped[str] = mapped_column(Text, nullable=False)
-    provider_job_id: Mapped[str | None] = mapped_column(Text)
-    request: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
-    request_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False)
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="queued")
-    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    cost_usd: Mapped[Decimal] = mapped_column(Numeric(10, 4), nullable=False, server_default="0")
-    output_asset_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("assets.id"))
     take_confidence: Mapped[float | None] = mapped_column(REAL)
-    error: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _created_at()
-    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    generation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID, _fk("generations.id"), unique=True, nullable=False
+    )
 
 
 class QcCheck(Base):
@@ -526,9 +703,11 @@ class CostLedgerEntry(Base):
     take_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("takes.id"))
     # The reservation a settlement or release closes (ADR 0003); null on a reservation.
     reservation_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("cost_ledger.id"))
-    # Revision 2 (M3-10): the generation that spent it (foreign key added with `generations`,
-    # L1-01) and who pays: an episode budget, the Creative Lab's daily cap, or the system.
-    generation_id: Mapped[uuid.UUID | None] = mapped_column(UUID)
+    # Revision 2: the generation that spent it, and who pays: an episode budget, the Creative
+    # Lab's daily cap, or the system.
+    generation_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID, _fk("generations.id", name="cost_ledger_generation_id_fkey")
+    )
     scope: Mapped[str] = mapped_column(Text, nullable=False, server_default="episode")
     provider: Mapped[str] = mapped_column(Text, nullable=False)
     kind: Mapped[str] = mapped_column(Text, nullable=False)
@@ -553,7 +732,10 @@ class ModelEval(Base):
 
 class ChatMessage(Base):
     __tablename__ = "chat_messages"
-    __table_args__ = (CheckConstraint(_in("role", CHAT_ROLES), name="chat_messages_role_check"),)
+    __table_args__ = (
+        CheckConstraint(_in("role", CHAT_ROLES), name="chat_messages_role_check"),
+        CheckConstraint(_in("workspace", CHAT_WORKSPACES), name="chat_messages_workspace_check"),
+    )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     universe_id: Mapped[uuid.UUID] = mapped_column(UUID, _fk("universes.id"), nullable=False)
@@ -562,6 +744,8 @@ class ChatMessage(Base):
     content: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     selection: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _created_at()
+    exploration_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("explorations.id"))
+    workspace: Mapped[str] = mapped_column(Text, nullable=False, server_default="production")
 
 
 # ===== API (ADR 0001) =====

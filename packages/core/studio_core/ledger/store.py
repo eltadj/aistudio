@@ -330,7 +330,9 @@ class EventStore:
         clash = (
             await self.session.execute(
                 select(models.Entity.id).where(
-                    models.Entity.universe_id == universe_id, models.Entity.slug == ev.slug
+                    models.Entity.universe_id == universe_id,
+                    models.Entity.slug == ev.slug,
+                    models.Entity.lifecycle != "archived",
                 )
             )
         ).first()

@@ -113,6 +113,14 @@ class BranchConflict(StudioError):
     title = "Branch cannot be merged without resolution"
 
 
+class EntityIsDraft(StudioError):
+    """A draft or candidate entity is not in the canon yet: it has no projected state."""
+
+    code = "entity_is_draft"
+    status = 409
+    title = "Entity is not in the canon yet"
+
+
 # ---------------------------------------------------------------- generation and budget
 class BudgetExceeded(StudioError):
     code = "budget_exceeded"

@@ -5,17 +5,16 @@ tags and how many references back the entity. `library` filters them by kind, li
 tags and a search text, and counts what each filter would leave (facets), so the screen can
 show "Personnages 3" before it is clicked.
 
-Until migration 0005 (L1-01) adds `entities.lifecycle`, `thumbnail_asset_id` and `tags`,
-they are read from what exists: every entity is canonical (that migration's default), its
-image is the one of its first approved reference (anchors first) and its tags are those of
-its approved references, most used first.
+The lifecycle is the entity's own (`entities.lifecycle`, L1-01). Its main image is the one
+set on the entity, else that of its first approved reference (anchors first); its tags are
+its own, then those of its approved references, most used first.
 """
 
 from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from uuid import UUID
 
 from sqlalchemy import Select, select
@@ -24,9 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from studio_core.db import models
 from studio_core.text_search import SIMILAR, fold, match_rank
 
-LIFECYCLES = ("draft", "candidate", "approved", "canonical", "archived")
-# What every entity is until L1-01 stores a lifecycle per entity.
-CANONICAL = "canonical"
+LIFECYCLES = models.LIFECYCLES
 # Rank of a search text found in the summary or the tags, after every match on the name.
 DESCRIBED = SIMILAR + 1
 
@@ -64,16 +61,50 @@ async def capsule_summaries(
     return {entity_id: _summary(items) for entity_id, items in by_entity.items()}
 
 
+async def entity_summaries(
+    session: AsyncSession, entities: Sequence[models.Entity]
+) -> dict[UUID, CapsuleSummary]:
+    """What a card shows of each entity: its capsule summary, with the entity's own main image
+    and tags first. Every entity is in the result."""
+    capsules = await capsule_summaries(session, [e.id for e in entities])
+    chosen = {e.thumbnail_asset_id for e in entities if e.thumbnail_asset_id is not None}
+    images: dict[UUID, models.Asset] = {}
+    if chosen:
+        rows = await session.scalars(select(models.Asset).where(models.Asset.id.in_(chosen)))
+        images = {a.id: a for a in rows.all()}
+    out: dict[UUID, CapsuleSummary] = {}
+    for entity in entities:
+        summary = capsules.get(entity.id, CapsuleSummary())
+        image = images.get(entity.thumbnail_asset_id) if entity.thumbnail_asset_id else None
+        if image is not None and (thumbnail := _thumbnail_of(image)) is not None:
+            summary = replace(
+                summary,
+                thumbnail_asset_id=thumbnail,
+                thumbnail_width=image.width,
+                thumbnail_height=image.height,
+            )
+        if entity.tags:
+            own = {fold(t) for t in entity.tags}
+            tags = (*dict.fromkeys(entity.tags), *(t for t in summary.tags if fold(t) not in own))
+            summary = replace(summary, tags=tags)
+        out[entity.id] = summary
+    return out
+
+
+def _thumbnail_of(asset: models.Asset) -> UUID | None:
+    """The image a card draws for an asset: its derived thumbnail, else the image itself."""
+    thumb = asset.meta.get("thumbnail_asset_id")
+    if thumb:
+        return UUID(str(thumb))
+    return asset.id if asset.kind == "image" else None
+
+
 def _summary(items: list[tuple[models.CapsuleItem, models.Asset]]) -> CapsuleSummary:
     approved = [(item, asset) for item, asset in items if item.status == "approved"]
     thumbnail: UUID | None = None
     shown: models.Asset | None = None
     for _, asset in approved:
-        thumb = asset.meta.get("thumbnail_asset_id")
-        if thumb:
-            thumbnail = UUID(str(thumb))
-        elif asset.kind == "image":
-            thumbnail = asset.id
+        thumbnail = _thumbnail_of(asset)
         if thumbnail:
             shown = asset
             break
@@ -146,16 +177,16 @@ async def library(
     if visible is not None:
         stmt = stmt.where(models.Entity.id.in_(visible))
     entities = list((await session.scalars(stmt)).all())
-    capsules = await capsule_summaries(session, [e.id for e in entities])
+    capsules = await entity_summaries(session, entities)
     text = fold(query.text.removeprefix("@"))
     tags = {fold(t) for t in query.tags}
 
     found: list[LibraryEntity] = []
     for entity in entities:
-        capsule = capsules.get(entity.id, CapsuleSummary())
+        capsule = capsules[entity.id]
         rank = _text_rank(text, entity, capsule, min_similarity, described_from)
         if rank is not None:
-            found.append(LibraryEntity(entity, CANONICAL, capsule, rank))
+            found.append(LibraryEntity(entity, entity.lifecycle, capsule, rank))
 
     def keeps(
         item: LibraryEntity, *, kind: bool = True, life: bool = True, tag: bool = True

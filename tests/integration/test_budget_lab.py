@@ -40,6 +40,26 @@ def config(**overrides: Any) -> BudgetConfig:
     return BudgetConfig.model_validate({**values, **overrides})
 
 
+async def make_generation(db: Database) -> uuid.UUID:
+    """A Lab generation row for the ledger to point at (foreign key since L1-01)."""
+    async with db.session() as s:
+        universe = models.Universe(slug=f"u-{uuid.uuid4().hex[:8]}", name="Moon Laundromat")
+        s.add(universe)
+        await s.flush()
+        generation = models.Generation(
+            universe_id=universe.id,
+            media="video",
+            operator="generate",
+            backend_id="fake.video",
+            model="fake-video",
+            spec={},
+            created_by="test@example.com",
+        )
+        s.add(generation)
+        await s.flush()
+        return generation.id
+
+
 async def ledger(db: Database) -> list[models.CostLedgerEntry]:
     async with db.session() as s:
         entry = models.CostLedgerEntry
@@ -72,7 +92,7 @@ async def test_twenty_concurrent_lab_reservations_never_exceed_the_lab_cap(db: D
 async def test_a_lab_reservation_never_touches_an_episode_budget(db: Database) -> None:
     episode_id = await make_episode(db, budget="5")
     guard = BudgetGuard(db, config(daily_cap_usd=12, lab_daily_cap_usd=30))
-    generation_id = uuid.uuid4()
+    generation_id = await make_generation(db)
     lab = await guard.reserve(
         provider="fake.image",
         usd="4",
@@ -153,7 +173,12 @@ async def test_the_estimate_is_the_settled_amount_for_fakes(
 
     if backend_id == "fake.video":
         submitted = await guard.submit(
-            backend, request, units=6, unit="seconds", scope="lab", generation_id=uuid.uuid4()
+            backend,
+            request,
+            units=6,
+            unit="seconds",
+            scope="lab",
+            generation_id=await make_generation(db),
         )
         assert (await backend.poll(submitted.handle)).done
         row = await guard.settle(submitted.reservation.id, backend.cost_of(submitted.handle))

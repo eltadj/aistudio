@@ -148,8 +148,12 @@ class UniverseLinter:
         return findings
 
     async def _entities(self, universe_id: UUID) -> dict[UUID, _Entity]:
+        """Entities of the canon: drafts and candidates are not read (section 7, rev. 2)."""
         rows = await self.session.execute(
-            select(models.Entity).where(models.Entity.universe_id == universe_id)
+            select(models.Entity).where(
+                models.Entity.universe_id == universe_id,
+                models.Entity.lifecycle.not_in(models.NOT_IN_CANON),
+            )
         )
         return {e.id: _Entity(e.id, e.kind, e.slug, e.name) for e in rows.scalars()}
 

@@ -144,6 +144,27 @@ async def test_ids_give_current_names(api: httpx.AsyncClient, db: Database) -> N
     assert await names(api, universe, ids=[str(ids["mira"])]) == ["Mirabelle"]
 
 
+async def test_lifecycle_and_archived_entities(api: httpx.AsyncClient, db: Database) -> None:
+    """L1-01: a suggestion carries the entity's lifecycle; an archived entity is not offered,
+    but a stored mention of it still reads its name."""
+    universe, ids = await seed(db)
+    async with db.session() as s:
+        await s.execute(
+            update(models.Entity).where(models.Entity.id == ids["mira"]).values(lifecycle="draft")
+        )
+        await s.execute(
+            update(models.Entity).where(models.Entity.id == ids["gus"]).values(lifecycle="archived")
+        )
+    r = await api.get("/mentions", params={"universe_id": str(universe)})
+    assert [(m["name"], m["lifecycle"]) for m in r.json()] == [
+        ("Mira", "draft"),
+        ("Moon Laundromat", "canonical"),
+        ("red sock", "canonical"),
+    ]
+    r = await api.get("/mentions", params={"universe_id": str(universe), "ids": [str(ids["gus"])]})
+    assert [(m["name"], m["lifecycle"]) for m in r.json()] == [("Gus", "archived")]
+
+
 async def test_errors(api: httpx.AsyncClient, app: Any, db: Database) -> None:
     await seed(db)
     r = await api.get("/mentions", params={"universe_id": str(uuid.uuid4())})

@@ -24,7 +24,7 @@ from studio_core.config import MentionsConfig
 from studio_core.db import models
 from studio_core.errors import InvalidInput
 from studio_core.ir import EntityRef, MentionSegment, PromptDoc
-from studio_core.library import CANONICAL, capsule_summaries
+from studio_core.library import entity_summaries
 from studio_core.text_search import fold, match_rank
 
 
@@ -41,7 +41,7 @@ class Mention:
 
 
 async def _mentions(session: AsyncSession, entities: Sequence[models.Entity]) -> list[Mention]:
-    capsules = await capsule_summaries(session, [e.id for e in entities])
+    cards = await entity_summaries(session, entities)
     return [
         Mention(
             id=e.id,
@@ -49,8 +49,8 @@ async def _mentions(session: AsyncSession, entities: Sequence[models.Entity]) ->
             kind=e.kind,
             slug=e.slug,
             name=e.name,
-            lifecycle=CANONICAL,
-            thumbnail_asset_id=capsules[e.id].thumbnail_asset_id if e.id in capsules else None,
+            lifecycle=e.lifecycle,
+            thumbnail_asset_id=cards[e.id].thumbnail_asset_id,
             summary=e.description_short,
         )
         for e in entities
@@ -64,8 +64,11 @@ async def suggest(
     config: MentionsConfig,
     kinds: Sequence[str] = (),
 ) -> list[Mention]:
-    """At most `config.limit` entities, best match first, then by name."""
-    stmt = select(models.Entity).where(models.Entity.universe_id == universe_id)
+    """At most `config.limit` entities, best match first, then by name. Archived entities
+    are not offered (a stored mention of one still resolves through `lookup`)."""
+    stmt = select(models.Entity).where(
+        models.Entity.universe_id == universe_id, models.Entity.lifecycle != "archived"
+    )
     if kinds:
         stmt = stmt.where(models.Entity.kind.in_(kinds))
     q = fold(query.removeprefix("@"))

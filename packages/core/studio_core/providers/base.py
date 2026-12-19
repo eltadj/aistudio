@@ -103,7 +103,7 @@ def request_hash(body: Mapping[str, Any]) -> str:
 
 
 class ProviderRequest(_Frozen):
-    """The exact request sent to a provider; stored in `takes.request` before submission."""
+    """The exact request sent to a provider; stored in `generations.request` before submit."""
 
     backend_id: str
     body: dict[str, Any]

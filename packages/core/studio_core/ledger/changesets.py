@@ -386,7 +386,12 @@ class ChangeSetService:
             rows = await self.session.execute(
                 select(models.Entity.id, models.Entity.slug).where(
                     models.Entity.universe_id == cs.universe_id,
-                    (models.Entity.id.in_(list(created))) | (models.Entity.slug.in_(list(slugs))),
+                    (models.Entity.id.in_(list(created)))
+                    # an archived entity frees its slug
+                    | (
+                        models.Entity.slug.in_(list(slugs))
+                        & (models.Entity.lifecycle != "archived")
+                    ),
                 )
             )
             for entity_id, slug in rows.all():

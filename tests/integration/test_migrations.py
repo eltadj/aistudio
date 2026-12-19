@@ -1,4 +1,4 @@
-"""M0-04: the first migration is the DDL of section 7; models mirror it exactly."""
+"""M0-04, L1-01: the migrations build the DDL of section 7; models mirror it exactly."""
 
 from __future__ import annotations
 
@@ -29,7 +29,8 @@ def _tables(url: str) -> set[str]:
 def test_upgrade_downgrade_upgrade(migrated_url: str) -> None:
     cfg = alembic_config(migrated_url)
     assert _tables(migrated_url) == set(models.ALL_TABLES)
-    assert len(models.ALL_TABLES) == 24  # 23 tables of docs/plan.md section 7 + ADR 0001
+    # 23 tables of docs/plan.md section 7, ADR 0001, and the 4 of revision 2 (ADR 0004)
+    assert len(models.ALL_TABLES) == 28
 
     command.downgrade(cfg, "base")
     assert _tables(migrated_url) == set()

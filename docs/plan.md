@@ -1197,7 +1197,7 @@ class JobStatus(BaseModel):
 
 class ProviderRequest(BaseModel):
     backend_id: str
-    body: dict                         # requête exacte envoyée, stockée dans takes.request
+    body: dict                         # requête exacte envoyée, stockée dans generations.request
     estimated_cost_usd: float
     request_hash: str                  # sha256 du JSON canonique (clés triées)
 
@@ -2519,7 +2519,7 @@ Il produit un rapport HTML (planche contact, prompts, références, scores, coû
 
 Le développement suit des jalons ordonnés par dépendances. Chaque ticket fait de quelques heures à deux jours de travail pour un agent de code supervisé ; les durées indiquées sont des estimations pour un fondateur seul assisté d’un agent.
 
-**Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 à U1-07 ✅) → **L1** → **L2** → M4 → M5 → M8 → M6 → M7 → M9.
+**Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 à U1-07 ✅) → **L1** (L1-01 ✅) → **L2** → M4 → M5 → M8 → M6 → M7 → M9.
 
 - **U1 — Socle UX.** Cadre, système visuel, médias, temps réel, mentions, bibliothèque.
 - **L1 — Vertical slice « du personnage à la vidéo ».** Testable dans le navigateur avant tout pipeline d’épisode.
@@ -2777,7 +2777,8 @@ Storage tests start MinIO the same way; set `TEST_S3_ENDPOINT_URL` (and `TEST_S3
    All of that lives in activities.
 6. Copy every provider output to our object store immediately (Meta deletes after 30 days).
 7. Store the exact provider request and its sha256 before submitting
-   (generations.request from L1-01; takes.request before it).
+   (generations.request and generations.request_hash; a take reads them through its
+   generation).
 8. Thresholds, budgets, model names: config files or settings, never literals in code.
 9. One ticket per commit (see docs/decisions.md for the branch policy); commit messages start with the ticket ID.
 10. If something is ambiguous, pick the simplest option consistent with docs/plan.md,

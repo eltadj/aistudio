@@ -19,7 +19,7 @@ from services.api.pagination import (
 )
 from services.api.schemas import EntityOut, EventOut, GoldenRecordOut
 from studio_core.db import models
-from studio_core.errors import InvalidInput, NotFound
+from studio_core.errors import EntityIsDraft, InvalidInput, NotFound
 from studio_core.ir.base import MAX_EPISODE, MAX_LEVEL, story_pos
 from studio_core.ledger.projections import EntityState, Projector
 from studio_core.ledger.store import MAIN, EventStore
@@ -34,6 +34,11 @@ async def get_entity(session: AsyncSession, entity_id: UUID) -> models.Entity:
     if entity is None:
         raise NotFound(f"entity {entity_id} does not exist")
     return entity
+
+
+def in_canon(entity: models.Entity) -> bool:
+    """Projections ignore drafts and candidates (docs/plan.md section 7, revision 2)."""
+    return entity.lifecycle not in models.NOT_IN_CANON
 
 
 def story_point(
@@ -60,6 +65,10 @@ async def golden_record(
     entity_id: UUID, session: SessionDep, branch: str = MAIN
 ) -> GoldenRecordOut:
     entity = await get_entity(session, entity_id)
+    if not in_canon(entity):  # a draft has its record, not a canon state yet
+        return GoldenRecordOut(
+            entity=EntityOut.of(entity), branch=branch, state=EntityState(entity_id=entity_id)
+        )
     state = await Projector(session).entity_state(entity.universe_id, entity_id, branch=branch)
     return GoldenRecordOut(entity=EntityOut.of(entity), branch=branch, state=state)
 
@@ -75,6 +84,11 @@ async def state_at(
     branch: str = MAIN,
 ) -> EntityState:
     entity = await get_entity(session, entity_id)
+    if not in_canon(entity):
+        raise EntityIsDraft(
+            f"entity {entity.slug} is a {entity.lifecycle}: it has no state in the canon yet",
+            lifecycle=entity.lifecycle,
+        )
     at = story_point(episode, scene, beat, shot)
     return await Projector(session).entity_state(
         entity.universe_id, entity_id, at=at, branch=branch

@@ -43,7 +43,8 @@ Storage tests start MinIO the same way; set `TEST_S3_ENDPOINT_URL` (and `TEST_S3
    All of that lives in activities.
 6. Copy every provider output to our object store immediately (Meta deletes after 30 days).
 7. Store the exact provider request and its sha256 before submitting
-   (generations.request from L1-01; takes.request before it).
+   (generations.request and generations.request_hash; a take reads them through its
+   generation).
 8. Thresholds, budgets, model names: config files or settings, never literals in code.
 9. One ticket per commit (see docs/decisions.md for the branch policy); commit messages start with the ticket ID.
 10. If something is ambiguous, pick the simplest option consistent with docs/plan.md,
@@ -57,6 +58,9 @@ Storage tests start MinIO the same way; set `TEST_S3_ENDPOINT_URL` (and `TEST_S3
 ## Conventions
 - Python 3.12, async everywhere in I/O code, type hints required, ruff + mypy strict in core.
 - Identifiers in English. Human-readable IDs like ep14.sh04 alongside UUIDs.
+- Canon reads (projections, lint, agent tools, production planner) skip entities whose
+  `lifecycle` is in `models.NOT_IN_CANON` (draft, candidate); a provider job is a `generations`
+  row, a take only points at one.
 - SQL via SQLAlchemy 2 typed models; no raw SQL outside ledger/projections.py, realtime.py (`LISTEN`) and migrations.
 - Errors: raise domain exceptions from studio_core/errors.py; API maps them to RFC 9457.
 - Logs: structlog with episode_id/unit_id/take_id bound when known.

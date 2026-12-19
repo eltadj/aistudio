@@ -8,8 +8,10 @@ from typing import Any
 
 import pytest
 import yaml
+from sqlalchemy import update
 
 from studio_core.config import load_lint_config
+from studio_core.db import models
 from studio_core.db.session import Database
 from studio_core.ir import story_pos
 from studio_core.ledger.changesets import ChangeSetService
@@ -25,7 +27,7 @@ from studio_core.ledger.lint.linter import UniverseLinter
 from studio_core.ledger.store import MAIN, EventStore, create_universe
 from studio_core.providers.fake import FakeLLM
 from studio_core.providers.llm import LLMCall
-from tests.factories import MIRA, story
+from tests.factories import GUS, MIRA, story
 
 pytestmark = pytest.mark.integration
 DEMO = yaml.safe_load(Path("config/demo/moon_laundromat.yaml").read_text(encoding="utf-8"))
@@ -103,6 +105,21 @@ async def test_gus_climbs_and_dryer_seven_are_flagged(db: Database, demo: uuid.U
         call.model == MODEL
         and "Gus (character) must never do any of these: climb; jump onto shelf" in call.prompt
     )
+
+
+async def test_a_draft_entity_is_not_read(db: Database, demo: uuid.UUID) -> None:
+    """L1-01: lint reads the canon only; a draft (or candidate) Gus has no rule to break."""
+    llm = FakeLLM(judge)
+    text = "Gus grimpe sur la sécheuse 7."
+    async with db.session() as s:
+        await s.execute(
+            update(models.Entity).where(models.Entity.id == GUS.entity_id).values(lifecycle="draft")
+        )
+        findings = await linter(s, llm).lint(
+            LintSubject(universe_id=demo, branch="ep-14", text=text)
+        )
+    assert {f.rule_id for f in findings} == {"laundromat-six-dryers"}
+    assert llm.calls_for("lint.forbidden_action") == []
 
 
 async def test_clean_text_and_out_of_scope_rules(db: Database, demo: uuid.UUID) -> None:
