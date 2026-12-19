@@ -10,9 +10,12 @@ import { Thumb } from "./thumb";
 
 export interface MentionEntity {
   id: string;
+  /** Readable id, carried into the `PromptDoc` with the entity id. */
+  slug?: string;
   name: string;
-  kind: EntityKind;
-  lifecycle: Lifecycle;
+  /** Unknown while a stored mention waits for the entity's current state. */
+  kind?: EntityKind;
+  lifecycle?: Lifecycle;
   capsuleVersion?: number | null;
   thumbnailUrl?: string | null;
   /** One line for the identity card (logline). */
@@ -26,10 +29,13 @@ export interface MentionEntity {
 export function MentionPill({
   entity,
   href,
+  focusable = true,
   className,
 }: {
   entity: MentionEntity;
   href?: string;
+  /** False inside the prompt editor, where the caret moves over the pill as one character. */
+  focusable?: boolean;
   className?: string;
 }) {
   const pill = cn(
@@ -46,12 +52,16 @@ export function MentionPill({
         rounded="rounded-full"
         className="size-5 text-[0.6rem]"
       />
-      <span className="truncate">{entity.name}</span>
-      <LifecycleBadge
-        lifecycle={entity.lifecycle}
-        capsuleVersion={entity.capsuleVersion}
-        size="mini"
-      />
+      <span className="truncate" data-slot="mention-label">
+        {entity.name}
+      </span>
+      {entity.lifecycle && (
+        <LifecycleBadge
+          lifecycle={entity.lifecycle}
+          capsuleVersion={entity.capsuleVersion}
+          size="mini"
+        />
+      )}
     </>
   );
   return (
@@ -62,7 +72,12 @@ export function MentionPill({
             {body}
           </Link>
         ) : (
-          <span tabIndex={0} data-slot="mention-pill" data-entity-id={entity.id} className={pill}>
+          <span
+            tabIndex={focusable ? 0 : undefined}
+            data-slot="mention-pill"
+            data-entity-id={entity.id}
+            className={pill}
+          >
             {body}
           </span>
         )}
@@ -77,8 +92,12 @@ export function MentionPill({
           />
           <div className="min-w-0 space-y-1">
             <p className="truncate font-semibold">{entity.name}</p>
-            <p className="text-xs text-ink-muted">{ENTITY_KIND_LABELS[entity.kind]}</p>
-            <LifecycleBadge lifecycle={entity.lifecycle} capsuleVersion={entity.capsuleVersion} />
+            {entity.kind && (
+              <p className="text-xs text-ink-muted">{ENTITY_KIND_LABELS[entity.kind]}</p>
+            )}
+            {entity.lifecycle && (
+              <LifecycleBadge lifecycle={entity.lifecycle} capsuleVersion={entity.capsuleVersion} />
+            )}
           </div>
         </div>
         {entity.summary && <p className="mt-2 text-xs text-ink-muted">{entity.summary}</p>}

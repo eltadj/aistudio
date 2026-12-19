@@ -88,3 +88,12 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Prompt editor (TipTap, components/prompt): the placeholder of an empty box. */
+.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--color-ink-muted);
+}

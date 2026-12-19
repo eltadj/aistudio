@@ -94,9 +94,11 @@ export function invalidations(type: StreamEventType, message: StreamMessage): Qu
   const entityId = text(message.data.entity_id);
   switch (type) {
     case "entity.updated":
+      // A rename shows in every pill: mentions are read by id, under ["mentions"].
       return [
         ...(message.universe_id ? [["universes", message.universe_id, "entities"]] : []),
         ...(entityId ? [["entities", entityId]] : []),
+        ["mentions"],
       ];
     case "output.added":
       return entityId ? [["entities", entityId, "capsule"]] : [["generations"]];

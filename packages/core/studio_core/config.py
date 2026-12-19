@@ -119,10 +119,18 @@ def load_budget_config(config_dir: Path) -> BudgetConfig:
         raise ConfigError(f"invalid {config_dir / 'budgets.yaml'}: {exc}") from exc
 
 
+class MentionsConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    limit: int = Field(default=20, ge=1, le=100)
+    min_similarity: float = Field(default=0.6, gt=0, le=1)
+
+
 class UiConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     confirm_above_usd: Decimal = Field(ge=0)
+    mentions: MentionsConfig = Field(default_factory=MentionsConfig)
 
 
 def load_ui_config(config_dir: Path) -> UiConfig:

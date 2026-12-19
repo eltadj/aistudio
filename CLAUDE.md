@@ -63,7 +63,8 @@ Storage tests start MinIO the same way; set `TEST_S3_ENDPOINT_URL` (and `TEST_S3
 - Frontend: server data via TanStack Query + generated client; no fetch() in components.
   Creative objects are shown visually (thumbnails at their real ratio, players), never as JSON
   tables. Lifecycle badges and colours follow docs/plan.md section 17.4. Mentions are
-  `PromptDoc` segments bound to entity ids, never plain `@Name` text.
+  `PromptDoc` segments bound to entity ids, never plain `@Name` text: every prompt input is
+  `components/prompt` `PromptEditor` (TipTap), shown back with `PromptView`.
   Design tokens live in `apps/web/app/globals.css`; reuse `components/studio` (LifecycleBadge,
   CostChip, RefChip…) and `components/ui` (shadcn/ui style) rather than restyling ad hoc. Show every
   new component state in `/dev/ui`.

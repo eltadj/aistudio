@@ -12,12 +12,20 @@ export function CommandDialog({
   onOpenChange,
   title,
   description,
+  shouldFilter = true,
+  value,
+  onValueChange,
   children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   description: string;
+  /** False when the items are already the answer to the query (server search). */
+  shouldFilter?: boolean;
+  /** The highlighted item's value, when the caller drives it. */
+  value?: string;
+  onValueChange?: (value: string) => void;
   children: ReactNode;
 }) {
   return (
@@ -35,6 +43,9 @@ export function CommandDialog({
           <CommandPrimitive
             label={title}
             className="flex max-h-[60vh] flex-col text-sm text-ink"
+            shouldFilter={shouldFilter}
+            value={value}
+            onValueChange={onValueChange}
             loop
           >
             {children}

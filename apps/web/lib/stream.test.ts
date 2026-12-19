@@ -76,6 +76,7 @@ describe("live updates", () => {
     expect(invalidations("entity.updated", { universe_id: U, data: { entity_id: "e1" } })).toEqual([
       ["universes", U, "entities"],
       ["entities", "e1"],
+      ["mentions"],
     ]);
     expect(invalidations("output.added", { universe_id: U, data: { entity_id: "e1" } })).toEqual([
       ["entities", "e1", "capsule"],

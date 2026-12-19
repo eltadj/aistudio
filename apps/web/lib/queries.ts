@@ -2,6 +2,7 @@
 /** TanStack Query hooks over the generated client (docs/plan.md, section 17). */
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { browserApi, unwrap } from "@/lib/browser-api";
+import { mentionKeys, toMentionEntity } from "@/lib/mentions";
 
 const PAGE = 200; // the API's maximum page size
 
@@ -104,5 +105,21 @@ export function useBudget() {
   return useQuery({
     queryKey: ["budget"],
     queryFn: async () => unwrap(await browserApi.GET("/api/v1/budget")),
+  });
+}
+
+/** Entities answering a typed query (`GET /mentions`), for the ⌘K palette. */
+export function useMentionSearch(universeId: string | null, query: string, enabled = true) {
+  return useQuery({
+    queryKey: mentionKeys.search(universeId ?? "", query),
+    enabled: enabled && Boolean(universeId),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/mentions", {
+          params: { query: { universe_id: universeId!, q: query } },
+        }),
+      ).map(toMentionEntity),
   });
 }

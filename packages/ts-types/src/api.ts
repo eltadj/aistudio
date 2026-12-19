@@ -401,6 +401,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mentions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest Mentions
+         * @description Entities matching `q` (exact, prefix, word prefix, substring, then similarity; case
+         *     and accents ignored), best first, at most `mentions.limit` of config/ui.yaml. With
+         *     `ids`, those entities instead, in that order: a mention shows the current name.
+         */
+        get: operations["suggest_mentions_api_v1_mentions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prompts/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve Prompt
+         * @description Check that every mention points to an entity of the universe (422 otherwise) and
+         *     give the prompt back with current names: the entity id is what counts.
+         */
+        post: operations["resolve_prompt_api_v1_prompts_resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stream": {
         parameters: {
             query?: never;
@@ -1051,6 +1094,22 @@ export interface components {
              */
             universe_id: string;
         };
+        /** EntityRef */
+        EntityRef: {
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /** Slug */
+            slug: string;
+        };
         /** EntityState */
         EntityState: {
             /**
@@ -1377,6 +1436,60 @@ export interface components {
              */
             severity: "low" | "medium" | "high" | "blocker";
         };
+        /** MentionOut */
+        MentionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "character" | "location" | "prop" | "outfit" | "voice" | "creature" | "faction";
+            /**
+             * Lifecycle
+             * @enum {string}
+             */
+            lifecycle: "draft" | "candidate" | "approved" | "canonical" | "archived";
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /**
+             * Summary
+             * @description One line for the identity card
+             */
+            summary: string;
+            /**
+             * Thumbnail Asset Id
+             * @description Thumbnail of the entity's main image, read by GET /assets/{id}/content
+             */
+            thumbnail_asset_id: string | null;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
+        /** MentionSegment */
+        MentionSegment: {
+            entity: components["schemas"]["EntityRef"];
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "mention";
+            /** Label */
+            label: string;
+        };
         /** ModelOut */
         ModelOut: {
             /** Backend Id */
@@ -1540,6 +1653,49 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** PromptDoc */
+        PromptDoc: {
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * Language
+             * @default en
+             */
+            language: string;
+            /**
+             * Segments
+             * @default []
+             */
+            segments: (components["schemas"]["TextSegment"] | components["schemas"]["MentionSegment"] | components["schemas"]["RefSegment"])[];
+        };
+        /** PromptResolveIn */
+        PromptResolveIn: {
+            prompt: components["schemas"]["PromptDoc"];
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
+        /** PromptResolveOut */
+        PromptResolveOut: {
+            /**
+             * Mentions
+             * @description Mentioned entities, first mention first
+             */
+            mentions: components["schemas"]["MentionOut"][];
+            /** @description The prompt with each mention's current name */
+            prompt: components["schemas"]["PromptDoc"];
+            /**
+             * Text
+             * @description The prompt as a person reads it
+             */
+            text: string;
+        };
         /** PropForm */
         PropForm: {
             /** Description */
@@ -1639,6 +1795,25 @@ export interface components {
             };
             /** Story Pos */
             story_pos: number;
+        };
+        /** RefSegment */
+        RefSegment: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "ref";
         };
         /** RejectIn */
         RejectIn: {
@@ -1786,6 +1961,22 @@ export interface components {
             type: "SurfaceAttributeSet";
             /** Value */
             value: unknown;
+        };
+        /** TextSegment */
+        TextSegment: {
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "text";
+            /** Text */
+            text: string;
         };
         /** ThreadOpened */
         ThreadOpened: {
@@ -2956,6 +3147,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthReport"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    suggest_mentions_api_v1_mentions_get: {
+        parameters: {
+            query: {
+                universe_id: string;
+                q?: string;
+                kinds?: ("character" | "location" | "prop" | "outfit" | "voice" | "creature" | "faction")[] | null;
+                ids?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MentionOut"][];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    resolve_prompt_api_v1_prompts_resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptResolveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptResolveOut"];
                 };
             };
             /** @description Client error */

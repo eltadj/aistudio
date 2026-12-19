@@ -9,6 +9,7 @@ const SECTIONS = [
   "cost-chip",
   "tag-chip",
   "mention-pill",
+  "prompt-editor",
   "meta-row",
   "ref-chip",
   "selection",
@@ -28,6 +29,12 @@ for (const id of SECTIONS) {
     if (id === "media") {
       // The waveform is drawn once wavesurfer.js has loaded.
       await expect(page.getByTestId("waveform")).toHaveAttribute("data-drawn", "true");
+    }
+    if (id === "prompt-editor") {
+      // The editors draw their content once mounted.
+      await expect(
+        page.getByTestId("section-prompt-editor").locator('[data-slot="mention-pill"]'),
+      ).toHaveCount(4);
     }
     await expect(page.getByTestId(`section-${id}`)).toHaveScreenshot(`${id}.png`);
   });

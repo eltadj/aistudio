@@ -1,8 +1,10 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { ApiMentionSource } from "@/components/prompt/mention-source";
 import { SelectionProvider } from "@/components/selection-provider";
 import type { FrameState } from "@/lib/frame";
+import { useUniverses } from "@/lib/queries";
 import { ClaudePanel } from "./claude-panel";
 import { CommandPalette } from "./command-palette";
 import { FrameProvider, useFrame } from "./frame-provider";
@@ -30,15 +32,28 @@ export function Shell({
   return (
     <FrameProvider initialFrame={initialFrame} initialUniverse={initialUniverse}>
       <SelectionProvider>
-        <Grid email={email} logout={logout}>
-          {children}
-        </Grid>
-        <CommandPalette />
+        <Mentions>
+          <Grid email={email} logout={logout}>
+            {children}
+          </Grid>
+          <CommandPalette />
+        </Mentions>
         <Shortcuts />
         <SelectionScope />
         <LiveUpdates />
       </SelectionProvider>
     </FrameProvider>
+  );
+}
+
+/** Mentions of the frame's universe, for every prompt editor and the palette. */
+function Mentions({ children }: { children: ReactNode }) {
+  const { universeId } = useFrame();
+  const universes = useUniverses();
+  return (
+    <ApiMentionSource universeId={universeId} pending={universes.isPending}>
+      {children}
+    </ApiMentionSource>
   );
 }
 

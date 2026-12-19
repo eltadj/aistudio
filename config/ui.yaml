@@ -1,2 +1,5 @@
 # Interface thresholds (docs/plan.md, section 17). Starting values "à calibrer".
 confirm_above_usd: 1 # a paid action estimated above this asks for an explicit confirmation
+mentions: # the @ picker and the ⌘K palette (GET /mentions)
+  limit: 20 # suggestions shown at most
+  min_similarity: 0.6 # a typo still matches above this ratio (difflib), "à calibrer"

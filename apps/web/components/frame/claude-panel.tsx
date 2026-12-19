@@ -1,26 +1,61 @@
 "use client";
 
-import { PanelRightClose, Sparkles } from "lucide-react";
+import type { PromptDoc } from "@studio/ts-types/ir";
+import { useMutation } from "@tanstack/react-query";
+import { PanelRightClose, SendHorizontal, Sparkles } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { type KeyboardEvent, type PointerEvent, useRef } from "react";
+import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
+import { PromptEditor, type PromptEditorHandle } from "@/components/prompt/prompt-editor";
+import { PromptView } from "@/components/prompt/prompt-view";
 import { useSelection } from "@/components/selection-provider";
 import { ContextChip } from "@/components/studio/context-chip";
+import { Button } from "@/components/ui/button";
+import { browserApi, unwrap } from "@/lib/browser-api";
 import { CLAUDE_WIDTH } from "@/lib/frame";
+import { isEmptyPrompt, toApiPromptDoc } from "@/lib/prompt-doc";
 import { activeSpace, spaceById } from "@/lib/spaces";
 import { useFrame } from "./frame-provider";
 
+interface SentMessage {
+  id: number;
+  prompt: PromptDoc;
+}
+
 /**
  * Claude panel (docs/plan.md 17.3): permanent, resizable, collapsible (⌘J). The selection
- * is its context; the conversation arrives with L1-12.
+ * is its context. The message box is the prompt editor: `@` mentions are bound to entity ids,
+ * and a message is checked by `POST /prompts/resolve` before it is shown; Claude's answers
+ * (`POST /chat`) arrive with L1-12.
  */
 export function ClaudePanel() {
-  const { frame, toggleClaude, setClaudeWidth } = useFrame();
+  const { frame, toggleClaude, setClaudeWidth, universeId, pendingMention, clearPendingMention } =
+    useFrame();
   const selection = useSelection((s) => s.items);
   const clearSelection = useSelection((s) => s.clear);
   const pathname = usePathname();
   const space = activeSpace(pathname);
   const where = space ? spaceById(space).label : "Studio";
   const drag = useRef<{ x: number; width: number } | null>(null);
+  const editor = useRef<PromptEditorHandle>(null);
+  const [messages, setMessages] = useState<SentMessage[]>([]);
+  const resolve = useMutation({
+    mutationFn: async (prompt: PromptDoc) =>
+      universeId
+        ? unwrap(
+            await browserApi.POST("/api/v1/prompts/resolve", {
+              body: { universe_id: universeId, prompt: toApiPromptDoc(prompt) },
+            }),
+          ).prompt
+        : prompt,
+    onSuccess: (prompt) => {
+      setMessages((all) => [...all, { id: all.length + 1, prompt }]);
+      editor.current?.clear();
+    },
+  });
+  const send = (prompt: PromptDoc | undefined) => {
+    if (!prompt || isEmptyPrompt(prompt) || resolve.isPending) return;
+    resolve.mutate(prompt);
+  };
 
   if (!frame.claudeOpen) {
     return (
@@ -117,21 +152,59 @@ export function ClaudePanel() {
       <div className="border-b border-line px-3 py-2">
         <ContextChip items={selection} onClear={clearSelection} />
       </div>
-      <div className="flex-1 overflow-y-auto p-3 text-sm text-ink-muted">
-        Claude voit ce que vous sélectionnez et propose ici des cartes à appliquer. La conversation
-        arrive avec le jalon L1.
+      <div className="flex-1 space-y-3 overflow-y-auto p-3 text-sm" data-testid="claude-messages">
+        {messages.length === 0 ? (
+          <p className="text-ink-muted">
+            Claude voit ce que vous sélectionnez et propose ici des cartes à appliquer. Tapez @ pour
+            mentionner une entité.
+          </p>
+        ) : (
+          <>
+            {messages.map((message) => (
+              <div
+                key={message.id}
+                data-testid="claude-message"
+                className="ml-6 rounded-card bg-raised px-3 py-2"
+              >
+                <p className="mb-1 text-xs text-ink-muted">Vous</p>
+                <PromptView prompt={message.prompt} />
+              </div>
+            ))}
+            <p className="text-xs text-ink-muted">
+              Claude répondra ici quand la conversation sera branchée (jalon L1).
+            </p>
+          </>
+        )}
       </div>
-      <form className="border-t border-line p-3" onSubmit={(e) => e.preventDefault()}>
-        <label htmlFor="claude-message" className="sr-only">
-          Message à Claude
-        </label>
-        <textarea
-          id="claude-message"
-          disabled
-          rows={3}
-          placeholder="Message à Claude (bientôt) · @ pour mentionner"
-          className="w-full resize-none rounded-chip border border-line bg-raised px-3 py-2 text-sm text-ink placeholder:text-ink-muted disabled:cursor-not-allowed"
+      <form
+        className="space-y-2 border-t border-line p-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          send(editor.current?.getPromptDoc());
+        }}
+      >
+        <PromptEditor
+          ref={editor}
+          label="Message à Claude"
+          placeholder="Message à Claude · @ pour mentionner"
+          language="fr"
+          onSubmit={send}
+          pendingMention={pendingMention}
+          onMentionInserted={clearPendingMention}
+          className="max-h-48 overflow-y-auto"
         />
+        {resolve.isError && (
+          <p role="alert" className="text-xs text-danger">
+            Message refusé : {resolve.error.message}
+          </p>
+        )}
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs text-ink-muted">Cmd/Ctrl + Entrée pour envoyer</span>
+          <Button type="submit" size="sm" variant="claude" disabled={resolve.isPending}>
+            <SendHorizontal aria-hidden="true" />
+            Envoyer
+          </Button>
+        </div>
       </form>
     </aside>
   );

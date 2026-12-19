@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import type { JobView } from "@/components/studio/job-progress";
+import type { MentionEntity } from "@/components/studio/mention-pill";
 import type { StreamState } from "@/components/studio/stream-status";
 import { useUniverses } from "@/lib/queries";
 import { upsertJob } from "@/lib/stream";
@@ -38,6 +39,8 @@ interface FrameContextValue {
   setClaudeWidth: (width: number) => void;
   /** Universe of the universe spaces: the URL's, else the last one visited. */
   universe: string | null;
+  /** Id of `universe`, once the universes are loaded. */
+  universeId: string | null;
   chooseUniverse: (slug: string) => void;
   paletteOpen: boolean;
   setPaletteOpen: (open: boolean | ((open: boolean) => boolean)) => void;
@@ -48,6 +51,10 @@ interface FrameContextValue {
   /** State of the event stream: the drawer says when updates are live. */
   stream: StreamState;
   setStream: (state: StreamState) => void;
+  /** An entity chosen in the palette, waiting to be mentioned in Claude's message box. */
+  pendingMention: MentionEntity | null;
+  mentionInClaude: (entity: MentionEntity) => void;
+  clearPendingMention: () => void;
 }
 
 const FrameContext = createContext<FrameContextValue | null>(null);
@@ -76,12 +83,15 @@ export function FrameProvider({
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [jobs, setJobs] = useState<JobView[]>([]);
   const [stream, setStream] = useState<StreamState>("connecting");
+  const [pendingMention, setPendingMention] = useState<MentionEntity | null>(null);
   const applyJob = useCallback((job: JobView) => setJobs((all) => upsertJob(all, job)), []);
   const params = useParams<{ universe?: string }>();
   const fromUrl = typeof params.universe === "string" ? decodeURIComponent(params.universe) : null;
   // Before any visit, the rail leads to the first universe.
-  const first = useUniverses().data?.[0]?.slug ?? null;
+  const universes = useUniverses().data;
+  const first = universes?.[0]?.slug ?? null;
   const universe = fromUrl ?? lastUniverse ?? first;
+  const universeId = universes?.find((u) => u.slug === universe)?.id ?? null;
 
   const update = useCallback((patch: (f: FrameState) => Partial<FrameState>) => {
     setFrame((current) => {
@@ -109,6 +119,7 @@ export function FrameProvider({
       toggleDrawer: () => update((f) => ({ drawerOpen: !f.drawerOpen })),
       setClaudeWidth: (width) => update(() => ({ claudeWidth: clampClaudeWidth(width) })),
       universe,
+      universeId,
       chooseUniverse,
       paletteOpen,
       setPaletteOpen,
@@ -117,8 +128,25 @@ export function FrameProvider({
       applyJob,
       stream,
       setStream,
+      pendingMention,
+      mentionInClaude: (entity) => {
+        setPendingMention(entity);
+        update(() => ({ claudeOpen: true }));
+      },
+      clearPendingMention: () => setPendingMention(null),
     }),
-    [frame, update, universe, chooseUniverse, paletteOpen, jobs, applyJob, stream],
+    [
+      frame,
+      update,
+      universe,
+      universeId,
+      chooseUniverse,
+      paletteOpen,
+      jobs,
+      applyJob,
+      stream,
+      pendingMention,
+    ],
   );
   return <FrameContext.Provider value={value}>{children}</FrameContext.Provider>;
 }

@@ -226,4 +226,31 @@ test.describe("component gallery", () => {
       "closed",
     ]);
   });
+
+  test("prompt editor: pills bound to ids, a read-only view, the @ picker's states", async ({
+    page,
+  }) => {
+    const section = page.getByTestId("section-prompt-editor");
+    const filled = section.getByRole("textbox", { name: "Prompt avec mentions" });
+    await expect(filled.locator('[data-slot="mention-pill"]')).toHaveText([/Mira/, /Gus/]);
+    await expect(filled.locator("[data-prompt-ref]")).toHaveText("image");
+    const view = section.locator('[data-slot="prompt-view"]');
+    await expect(view).toContainText("plie le linge pendant que");
+    await expect(view.locator('[data-slot="mention-pill"]')).toHaveCount(2);
+    const menus = section.getByTestId("mention-menu");
+    await expect(menus.nth(0).getByRole("option")).toHaveCount(4);
+    await expect(menus.nth(0).getByRole("option", { selected: true })).toHaveText(/Gus/);
+    await expect(menus.nth(1)).toHaveText("Recherche…");
+    await expect(menus.nth(2)).toHaveText("Aucune entité pour « zz ».");
+    await expect(menus.nth(3)).toHaveText("Ouvrez un univers pour mentionner ses entités.");
+
+    // The empty box mentions from the fixed list.
+    const empty = section.getByRole("textbox", { name: "Prompt vide" });
+    await empty.click();
+    await page.keyboard.type("@gu");
+    const picker = page.locator('body > [data-testid="mention-menu"]');
+    await expect(picker.getByRole("option")).toHaveText([/Gus/]);
+    await page.keyboard.press("Enter");
+    await expect(empty.locator('[data-slot="mention-pill"]')).toHaveText(/Gus/);
+  });
 });

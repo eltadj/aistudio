@@ -9,6 +9,10 @@ import {
   useSelectableGrid,
   useSelection,
 } from "@/components/selection-provider";
+import { MentionMenu, type MentionMenuState } from "@/components/prompt/mention-menu";
+import { MentionSourceProvider, staticMentionSource } from "@/components/prompt/mention-source";
+import { PromptEditor } from "@/components/prompt/prompt-editor";
+import { PromptView } from "@/components/prompt/prompt-view";
 import { ContextChip } from "@/components/studio/context-chip";
 import { CostChip } from "@/components/studio/cost-chip";
 import { JobProgress, type JobView } from "@/components/studio/job-progress";
@@ -24,6 +28,7 @@ import { LIFECYCLES } from "@/lib/lifecycle";
 import type { MediaItem } from "@/lib/media";
 import { EXPRESSIONS, LIGHTINGS, POSES } from "@/lib/meta";
 import type { SelectedItem } from "@/lib/selection";
+import type { PromptDoc } from "@studio/ts-types/ir";
 import { cn } from "@/lib/utils";
 
 // Frozen data: fixed ids and values, so every render (and every capture) is identical.
@@ -60,6 +65,44 @@ const MENTIONS: MentionEntity[] = [
     name: "Vieux tablier",
     kind: "outfit",
     lifecycle: "archived",
+  },
+];
+
+const MENTION_SOURCE = staticMentionSource(MENTIONS);
+const PROMPT: PromptDoc = {
+  language: "fr",
+  segments: [
+    { kind: "mention", entity: { entity_id: MIRA.id, slug: "mira" }, label: "Mira" },
+    { kind: "text", text: " plie le linge pendant que " },
+    { kind: "mention", entity: { entity_id: MENTIONS[1]!.id, slug: "gus" }, label: "Gus" },
+    { kind: "text", text: " lit le journal, cadré comme " },
+    { kind: "ref", asset_id: "5abe8b6d-6c7f-4baa-8f8e-ae6c7fb01b06" },
+  ],
+};
+const noopCommand = () => undefined;
+const MENU_STATES: { label: string; state: MentionMenuState; noUniverse?: boolean }[] = [
+  {
+    label: "Résultats",
+    state: {
+      query: "",
+      items: MENTIONS.slice(0, 4),
+      loading: false,
+      rect: null,
+      command: noopCommand,
+    },
+  },
+  {
+    label: "Recherche",
+    state: { query: "mi", items: [], loading: true, rect: null, command: noopCommand },
+  },
+  {
+    label: "Aucun résultat",
+    state: { query: "zz", items: [], loading: false, rect: null, command: noopCommand },
+  },
+  {
+    label: "Sans univers",
+    state: { query: "", items: [], loading: false, rect: null, command: noopCommand },
+    noUniverse: true,
   },
 ];
 
@@ -288,6 +331,36 @@ export function Gallery() {
           Dans un prompt : <MentionPill entity={MIRA} /> plie le linge pendant que{" "}
           <MentionPill entity={MENTIONS[1]!} /> lit le journal.
         </p>
+      </Section>
+
+      <Section
+        id="prompt-editor"
+        title="PromptEditor et sélecteur @"
+        note="Éditeur TipTap sérialisé en PromptDoc : vide avec son indication, avec pastilles et image ; lecture seule ; sélecteur @ (résultats, recherche, aucun résultat, sans univers)."
+      >
+        <MentionSourceProvider source={MENTION_SOURCE}>
+          <div className="grid max-w-3xl gap-3 sm:grid-cols-2">
+            <PromptEditor label="Prompt vide" placeholder="Décrivez la scène · @ pour mentionner" />
+            <PromptEditor label="Prompt avec mentions" initial={PROMPT} language="fr" />
+          </div>
+          <PromptView prompt={PROMPT} className="max-w-xl leading-7" />
+          <div className="grid max-w-3xl items-start gap-3 sm:grid-cols-2">
+            {MENU_STATES.map(({ label, state, noUniverse }, i) => (
+              <figure key={label} className="space-y-1">
+                <figcaption className="text-xs text-ink-muted">{label}</figcaption>
+                <MentionMenu
+                  id={`menu-demo-${i}`}
+                  state={state}
+                  active={1}
+                  onHover={() => undefined}
+                  onChoose={() => undefined}
+                  noUniverse={Boolean(noUniverse)}
+                  inline
+                />
+              </figure>
+            ))}
+          </div>
+        </MentionSourceProvider>
       </Section>
 
       <Section
