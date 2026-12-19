@@ -39,6 +39,7 @@ class LLMResult[T: BaseModel]:
     model: str
     usage: LLMUsage = field(default_factory=LLMUsage)
     request_id: str | None = None
+    cost_usd: float = 0.0  # what the call was billed, for BudgetGuard.settle
 
 
 class LLMClient(Protocol):

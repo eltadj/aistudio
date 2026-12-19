@@ -18,6 +18,8 @@ from studio_core.ir import (
     StoryIR,
     StoryTime,
 )
+from studio_core.ir.generation import GenerationUnitIR, ReferenceItem, RefRole
+from studio_core.providers.base import ResolvedReference, ResolvedReferences
 
 MIRA = EntityRef(entity_id=uuid.UUID("00000000-0000-4000-8000-000000000001"), slug="mira")
 GUS = EntityRef(entity_id=uuid.UUID("00000000-0000-4000-8000-000000000002"), slug="gus")
@@ -86,4 +88,34 @@ def shot(n: int = 4, *, duration_s: float = 5.0, episode: int = 14) -> ShotIR:
                 )
             ]
         ),
+    )
+
+
+def generation_unit(duration_s: int = 6, aspect: str = "9:16") -> GenerationUnitIR:
+    return GenerationUnitIR(
+        unit_id="ep14.uA",
+        shot_ids=["ep14.sh01", "ep14.sh02"],
+        duration_s=duration_s,
+        aspect=aspect,  # type: ignore[arg-type]
+        shots=[shot(1, duration_s=2.0), shot(2, duration_s=4.0)],
+    )
+
+
+def resolved_refs(images: int = 2, videos: int = 0) -> ResolvedReferences:
+    def item(media: str, i: int) -> ResolvedReference:
+        return ResolvedReference(
+            item=ReferenceItem(
+                asset_id=uuid.uuid4(),
+                sha256=f"{i:064x}",
+                media=media,  # type: ignore[arg-type]
+                role=RefRole.IDENTITY if media == "image" else RefRole.MOTION,
+                entity=MIRA if i % 2 == 0 else GUS,
+                label=f"{media}-{i}",
+                reason="test",
+            ),
+            url=f"https://cdn.test/{media}/{i}",
+        )
+
+    return ResolvedReferences(
+        items=[item("image", i) for i in range(images)] + [item("video", i) for i in range(videos)]
     )

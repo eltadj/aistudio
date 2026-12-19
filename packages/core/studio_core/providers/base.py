@@ -371,3 +371,72 @@ def is_retryable(exc: BaseException) -> bool:
     if isinstance(exc, StudioError):
         return exc.retryable
     return False
+
+
+# ---------------------------------------------------------------- shared checks
+# Output frame sizes by ratio. Input videos must match one exactly (9:16 = 720x1280).
+OUTPUT_SIZES: dict[str, dict[str, tuple[int, int]]] = {
+    "720p": {
+        "9:16": (720, 1280),
+        "16:9": (1280, 720),
+        "1:1": (720, 720),
+        "4:3": (960, 720),
+        "3:4": (720, 960),
+        "21:9": (1680, 720),
+    }
+}
+
+
+def output_size(ratio: str, resolution: str | None = "720p") -> tuple[int, int]:
+    try:
+        return OUTPUT_SIZES[resolution or "720p"][ratio]
+    except KeyError:
+        raise provider_exception(
+            ErrorCode.INVALID, f"no output size for ratio {ratio} at {resolution}"
+        ) from None
+
+
+def parse_size(size: str) -> tuple[int, int]:
+    """ "720x1280" -> (720, 1280)."""
+    width, sep, height = size.lower().partition("x")
+    if not sep or not width.isdigit() or not height.isdigit():
+        raise provider_exception(ErrorCode.INVALID, f"size {size!r} is not WIDTHxHEIGHT")
+    return int(width), int(height)
+
+
+def check_references(caps: ModelCapabilities, refs: ResolvedReferences) -> None:
+    """Refuse, before any network call, more references than the model accepts."""
+    for media, limit in (
+        ("image", caps.max_ref_images),
+        ("video", caps.max_ref_videos),
+        ("audio", caps.max_ref_audios),
+    ):
+        count = len(refs.of_media(media))  # type: ignore[arg-type]
+        if count > limit:
+            raise provider_exception(
+                ErrorCode.INVALID,
+                f"{caps.backend_id} accepts {limit} reference {media}(s), got {count}",
+            )
+
+
+def check_unit(caps: ModelCapabilities, duration_s: int, ratio: str) -> None:
+    if caps.duration_s is None or duration_s not in caps.duration_s:
+        raise provider_exception(
+            ErrorCode.INVALID, f"{caps.backend_id}: duration {duration_s}s out of range"
+        )
+    if caps.ratios and ratio not in caps.ratios:
+        raise provider_exception(ErrorCode.INVALID, f"{caps.backend_id}: ratio {ratio} refused")
+
+
+def check_image_request(
+    caps: ModelCapabilities, refs: ResolvedReferences, n: int, size: str
+) -> tuple[int, int]:
+    width, height = parse_size(size)
+    if caps.image_sizes is not None and (why := caps.image_sizes.check(width, height)):
+        raise provider_exception(ErrorCode.INVALID, f"{caps.backend_id}: {why}")
+    if not 1 <= n <= caps.max_outputs:
+        raise provider_exception(
+            ErrorCode.INVALID, f"{caps.backend_id}: {n} outputs, allowed 1-{caps.max_outputs}"
+        )
+    check_references(caps, refs)
+    return width, height

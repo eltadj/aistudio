@@ -226,3 +226,56 @@ class MediaTools:
         )
         if not await asyncio.to_thread(_nonempty_file, dst):
             raise MediaError("ffmpeg produced no thumbnail")
+
+    async def color_clip(
+        self,
+        dst: Path,
+        *,
+        width: int,
+        height: int,
+        duration_s: float,
+        fps: int = 24,
+        rgb: tuple[int, int, int] = (128, 128, 128),
+        tone_hz: float | None = 440.0,
+    ) -> Path:
+        """An H.264/AAC MP4 of one colour (and a sine tone): stand-in output for fakes."""
+        colour = "0x{:02x}{:02x}{:02x}".format(*rgb)
+        inputs = [
+            "-f",
+            "lavfi",
+            "-i",
+            f"color=c={colour}:s={width}x{height}:r={fps}:d={duration_s}",
+        ]
+        audio: list[str] = ["-an"]
+        if tone_hz is not None:
+            inputs += [
+                "-f",
+                "lavfi",
+                "-i",
+                f"sine=frequency={tone_hz}:sample_rate=48000:duration={duration_s}",
+            ]
+            audio = ["-c:a", "aac", "-b:a", "64k", "-shortest"]
+        await _run(
+            [
+                self.config.ffmpeg,
+                "-v",
+                "error",
+                "-nostdin",
+                "-y",
+                *inputs,
+                "-c:v",
+                "libx264",
+                "-preset",
+                "ultrafast",
+                "-pix_fmt",
+                "yuv420p",
+                *audio,
+                "-movflags",
+                "+faststart",
+                str(dst),
+            ],
+            self.config.thumbnail_timeout_s,
+        )
+        if not await asyncio.to_thread(_nonempty_file, dst):
+            raise MediaError("ffmpeg produced no clip")
+        return dst
