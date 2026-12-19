@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Any, Literal, cast
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -22,6 +22,7 @@ from studio_core.ledger.changesets import ChangeSetService, ValidationReport
 from studio_core.ledger.events import AnyEvent, EntityKind, Slug, StoredEvent
 from studio_core.ledger.lint.rules import AnyRule
 from studio_core.ledger.projections import EntityState
+from studio_core.library import Facets, LibraryEntity
 from studio_core.providers.base import ModelCapabilities
 from studio_core.providers.budget import BudgetView, CapUsage
 from studio_core.providers.params import ParamSpec
@@ -99,6 +100,64 @@ class EntityOut(BaseModel):
             description_short=e.description_short,
             created_at=e.created_at,
         )
+
+
+Lifecycle = Literal["draft", "candidate", "approved", "canonical", "archived"]
+
+
+class LibraryEntityOut(EntityOut):
+    """An entity as a library card (docs/plan.md 17.5, S8)."""
+
+    lifecycle: Lifecycle
+    thumbnail_asset_id: UUID | None = Field(description="Main image (thumbnail asset)")
+    thumbnail_width: int | None = Field(description="Size of the image it shows (its ratio)")
+    thumbnail_height: int | None
+    tags: list[str] = Field(description="Most used first")
+    references: int = Field(description="Approved references in the capsule")
+    anchors: int
+    candidates: int = Field(description="References waiting for a decision")
+
+    @classmethod
+    def card(cls, item: LibraryEntity) -> LibraryEntityOut:
+        e, c = item.entity, item.capsule
+        return cls(
+            **EntityOut.of(e).model_dump(),
+            lifecycle=cast(Lifecycle, item.lifecycle),
+            thumbnail_asset_id=c.thumbnail_asset_id,
+            thumbnail_width=c.thumbnail_width,
+            thumbnail_height=c.thumbnail_height,
+            tags=list(c.tags),
+            references=c.references,
+            anchors=c.anchors,
+            candidates=c.candidates,
+        )
+
+
+class TagCountOut(BaseModel):
+    tag: str
+    count: int
+
+
+class LibraryFacetsOut(BaseModel):
+    """How many entities each value would leave, the other filters applied."""
+
+    kinds: dict[str, int]
+    lifecycles: dict[str, int]
+    tags: list[TagCountOut] = Field(description="Most used first")
+
+    @classmethod
+    def of(cls, facets: Facets) -> LibraryFacetsOut:
+        return cls(
+            kinds=facets.kinds,
+            lifecycles=facets.lifecycles,
+            tags=[TagCountOut(tag=t, count=n) for t, n in facets.tags],
+        )
+
+
+class EntityPage(BaseModel):
+    items: list[LibraryEntityOut]
+    next_cursor: str | None = None
+    facets: LibraryFacetsOut
 
 
 class GoldenRecordOut(BaseModel):

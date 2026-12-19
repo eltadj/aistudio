@@ -1,11 +1,11 @@
-"""U1-06: how a typed query ranks entity names (accents and case ignored)."""
+"""U1-06: how a typed query ranks names (accents and case ignored), mentions and library."""
 
 from __future__ import annotations
 
 import pytest
 
 from studio_core.config import MentionsConfig
-from studio_core.mentions import (
+from studio_core.text_search import (
     EXACT,
     PREFIX,
     SIMILAR,

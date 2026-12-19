@@ -12,6 +12,15 @@ export const ENTITY_KIND_LABELS: Record<EntityKind, string> = {
   faction: "Faction",
 };
 
+export function isEntityKind(kind: string): kind is EntityKind {
+  return kind in ENTITY_KIND_LABELS;
+}
+
+/** Singular name of a kind ("Personnage"); an unknown kind is shown as is. */
+export function kindName(kind: string): string {
+  return isEntityKind(kind) ? ENTITY_KIND_LABELS[kind] : kind;
+}
+
 /** Stable hue in [0, 360) for an id: placeholder thumbnails keep their colour across renders. */
 export function seedHue(seed: string): number {
   let hash = 2166136261; // FNV-1a

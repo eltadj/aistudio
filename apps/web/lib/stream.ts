@@ -101,7 +101,13 @@ export function invalidations(type: StreamEventType, message: StreamMessage): Qu
         ["mentions"],
       ];
     case "output.added":
-      return entityId ? [["entities", entityId, "capsule"]] : [["generations"]];
+      // A new reference changes the entity's card in the library too.
+      return entityId
+        ? [
+            ["entities", entityId, "capsule"],
+            ...(message.universe_id ? [["universes", message.universe_id, "entities"]] : []),
+          ]
+        : [["generations"]];
     case "generation.updated": {
       // Spending changes when a job settles or stops.
       const status = message.data.status as JobStatus | undefined;

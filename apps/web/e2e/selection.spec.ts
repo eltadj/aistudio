@@ -32,7 +32,7 @@ test.beforeEach(async ({ page }) => {
   await routeSolidImages(page, Object.fromEntries(IMAGES.map((image) => [image.id, image])));
   await login(page, E2E_ALLOWED_EMAIL);
   await expect(page).toHaveURL(/\/$/);
-  await page.goto("/u/moon-laundromat/library/mira");
+  await page.goto("/u/moon-laundromat/library/mira?tab=references");
   await expect(options(page)).toHaveCount(3);
   await expect(context(page)).toHaveText("Contexte : aucune sélection");
 });

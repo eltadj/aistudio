@@ -2,9 +2,11 @@
 /** TanStack Query hooks over the generated client (docs/plan.md, section 17). */
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { browserApi, unwrap } from "@/lib/browser-api";
+import { type LibraryFilters, libraryQuery } from "@/lib/library";
 import { mentionKeys, toMentionEntity } from "@/lib/mentions";
 
 const PAGE = 200; // the API's maximum page size
+const LIBRARY_PAGE = 60; // cards per page in the library
 
 export function useUniverses() {
   return useQuery({
@@ -121,5 +123,52 @@ export function useMentionSearch(universeId: string | null, query: string, enabl
           params: { query: { universe_id: universeId!, q: query } },
         }),
       ).map(toMentionEntity),
+  });
+}
+
+/**
+ * The library's cards for the filters, page by page; facets come with every page. Under
+ * ["universes", id, "entities"], so an `entity.updated` notice refreshes them.
+ */
+export function useLibrary(universeId: string | undefined, filters: LibraryFilters) {
+  return useInfiniteQuery({
+    queryKey: ["universes", universeId, "entities", "library", libraryQuery(filters)],
+    // No lifecycle ticked: nothing to show, nothing to ask.
+    enabled: Boolean(universeId) && filters.lifecycles.length > 0,
+    placeholderData: keepPreviousData,
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }) =>
+      unwrap(
+        await browserApi.GET("/api/v1/universes/{universe_id}/entities", {
+          params: {
+            path: { universe_id: universeId! },
+            query: {
+              ...libraryQuery(filters),
+              limit: LIBRARY_PAGE,
+              ...(pageParam ? { cursor: pageParam } : {}),
+            },
+          },
+        }),
+      ),
+    getNextPageParam: (page) => page.next_cursor ?? null,
+  });
+}
+
+/** One entity as a card (lifecycle, main image, tags, references), by slug; null if none. */
+export function useLibraryEntity(universeId: string | undefined, slug: string) {
+  return useQuery({
+    queryKey: ["universes", universeId, "entities", "slug", slug],
+    enabled: Boolean(universeId),
+    queryFn: async () => {
+      const page = unwrap(
+        await browserApi.GET("/api/v1/universes/{universe_id}/entities", {
+          params: {
+            path: { universe_id: universeId! },
+            query: { slug, lifecycle: ["draft", "candidate", "approved", "canonical", "archived"] },
+          },
+        }),
+      );
+      return page.items[0] ?? null;
+    },
   });
 }

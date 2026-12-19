@@ -1,7 +1,12 @@
-import { EntityTable } from "@/components/canon/entity-table";
+import { Suspense } from "react";
+import { Library } from "@/components/library/library";
 
-/** S8 Library (docs/plan.md 17.5); the card grid replaces this table with U1-07. */
+/** S8 Library (docs/plan.md 17.5): entity cards, filtered from the URL's query. */
 export default async function LibraryPage({ params }: { params: Promise<{ universe: string }> }) {
   const { universe } = await params;
-  return <EntityTable universeSlug={universe} />;
+  return (
+    <Suspense>
+      <Library universeSlug={universe} />
+    </Suspense>
+  );
 }

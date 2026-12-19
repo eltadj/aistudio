@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from services.api.deps import LinterDep, SessionDep, UserDep, require_user
+from services.api.deps import LinterDep, SessionDep, UiConfigDep, UserDep, require_user
 from services.api.idempotency import IdempotencyDep
 from services.api.pagination import (
     DEFAULT_LIMIT,
@@ -27,7 +27,11 @@ from services.api.schemas import (
     EntityCreatedOut,
     EntityIn,
     EntityOut,
+    EntityPage,
     EventOut,
+    LibraryEntityOut,
+    LibraryFacetsOut,
+    Lifecycle,
     RulesIn,
     RulesOut,
     UniverseIn,
@@ -41,6 +45,7 @@ from studio_core.ledger.changesets import ChangeSetService
 from studio_core.ledger.events import EntityCreated, EventOp
 from studio_core.ledger.lint.rules import parse_rules, rule_refs
 from studio_core.ledger.store import MAIN, EventStore, create_universe
+from studio_core.library import LibraryQuery, library, sort_key
 
 router = APIRouter(tags=["universes"], dependencies=[Depends(require_user)])
 
@@ -113,34 +118,50 @@ async def update(
 
 
 # ------------------------------------------------------------------ entities
-@router.get("/universes/{universe_id}/entities", response_model=Page[EntityOut])
+@router.get("/universes/{universe_id}/entities", response_model=EntityPage)
 async def list_entities(
     universe_id: UUID,
     session: SessionDep,
-    kind: str | None = None,
+    ui: UiConfigDep,
+    kind: Annotated[list[str] | None, Query()] = None,
+    lifecycle: Annotated[list[Lifecycle] | None, Query()] = None,
+    tag: Annotated[list[str] | None, Query(description="Every tag given")] = None,
+    q: Annotated[str, Query(max_length=200, description="Name, slug, summary or tag")] = "",
     slug: str | None = None,
     branch: str = MAIN,
     cursor: CursorQuery = None,
     limit: LimitQuery = DEFAULT_LIMIT,
-) -> Page[EntityOut]:
-    """Entities visible on `branch`, by slug; `kind` and `slug` filter."""
+) -> EntityPage:
+    """Entities visible on `branch` as library cards, best match for `q` first, then by name.
+
+    `kind`, `lifecycle` and `tag` take several values (any kind, any lifecycle, every tag);
+    archived entities only show when `lifecycle` asks for them. `facets` count what each
+    value would leave, the other filters applied.
+    """
     await get_universe(session, universe_id)
-    visible = await EventStore(session).visible_entities_subquery(universe_id, branch)
-    stmt = (
-        select(models.Entity)
-        .where(models.Entity.universe_id == universe_id, models.Entity.id.in_(visible))
-        .order_by(models.Entity.slug)
+    found = await library(
+        session,
+        universe_id,
+        LibraryQuery(
+            kinds=frozenset(kind or ()),
+            lifecycles=frozenset(lifecycle or ()),
+            tags=frozenset(tag or ()),
+            text=q,
+        ),
+        min_similarity=ui.mentions.min_similarity,
+        described_from=ui.library.described_from,
+        visible=await EventStore(session).visible_entities_subquery(universe_id, branch),
+        tag_facets=ui.library.tag_facets,
     )
-    if kind is not None:
-        stmt = stmt.where(models.Entity.kind == kind)
-    if slug is not None:
-        stmt = stmt.where(models.Entity.slug == slug)
-    if (after := decode_cursor(cursor, 1)) is not None:
-        stmt = stmt.where(models.Entity.slug > after[0])
-    rows = list((await session.execute(stmt.limit(limit + 1))).scalars())
-    items = [EntityOut.of(e) for e in rows[:limit]]
-    return Page(
-        items=items, next_cursor=encode_cursor(items[-1].slug) if len(rows) > limit else None
+    items = [i for i in found.items if slug is None or i.entity.slug == slug]
+    if (after := decode_cursor(cursor, 3)) is not None:
+        last = (int(after[0]), str(after[1]), str(after[2]))
+        items = [i for i in items if sort_key(i) > last]
+    page = items[:limit]
+    return EntityPage(
+        items=[LibraryEntityOut.card(i) for i in page],
+        next_cursor=encode_cursor(*sort_key(page[-1])) if len(items) > limit else None,
+        facets=LibraryFacetsOut.of(found.facets),
     )
 
 

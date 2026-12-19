@@ -1,6 +1,8 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
+import { EntityCard } from "@/components/library/entity-card";
+import { LibraryFilterBar } from "@/components/library/library-filters";
 import { AudioPlayer } from "@/components/media/audio-player";
 import { Gallery as MediaGallery } from "@/components/media/gallery";
 import { MediaCard } from "@/components/media/media-card";
@@ -24,6 +26,7 @@ import { RefChip } from "@/components/studio/ref-chip";
 import { SELECTED_OUTLINE, SelectedMark } from "@/components/studio/selected-mark";
 import { Thumb } from "@/components/studio/thumb";
 import { SuggestedTagChip, TagChip } from "@/components/studio/tag-chip";
+import { DEFAULT_FILTERS, type LibraryEntity, type LibraryFilters } from "@/lib/library";
 import { LIFECYCLES } from "@/lib/lifecycle";
 import type { MediaItem } from "@/lib/media";
 import { EXPRESSIONS, LIGHTINGS, POSES } from "@/lib/meta";
@@ -208,6 +211,100 @@ const MIXED: SelectedItem[] = [
   ...TILES,
   { kind: "output", id: "out-square", label: "Carré", thumbUrl: null, ratio: 1 },
 ];
+
+/** A solid image, inline: the gallery never asks the network for media. */
+function solidImage(colour: string, width: number, height: number): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${colour}"/></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+function card(patch: Partial<LibraryEntity> & Pick<LibraryEntity, "id" | "name">): LibraryEntity {
+  return {
+    universe_id: "u",
+    kind: "character",
+    slug: patch.name.toLowerCase().replace(/\W+/g, "-"),
+    description_short: "",
+    created_at: "2026-01-01T00:00:00Z",
+    lifecycle: "canonical",
+    thumbnail_asset_id: null,
+    thumbnail_width: null,
+    thumbnail_height: null,
+    tags: [],
+    references: 0,
+    anchors: 0,
+    candidates: 0,
+    ...patch,
+  };
+}
+
+const LIBRARY_CARDS: { entity: LibraryEntity; image?: string }[] = [
+  {
+    entity: card({
+      id: "card-mira",
+      name: "Mira",
+      thumbnail_asset_id: "img",
+      thumbnail_width: 768,
+      thumbnail_height: 1024,
+      tags: ["ciré jaune", "cheveux bouclés", "chaussettes"],
+      references: 14,
+      anchors: 2,
+    }),
+    image: solidImage("#e0a020", 768, 1024),
+  },
+  {
+    entity: card({
+      id: "card-laverie",
+      name: "La laverie",
+      kind: "location",
+      thumbnail_asset_id: "img",
+      thumbnail_width: 1920,
+      thumbnail_height: 1080,
+      tags: ["néons", "nuit"],
+      references: 6,
+      anchors: 1,
+      lifecycle: "approved",
+    }),
+    image: solidImage("#2f6f8f", 1920, 1080),
+  },
+  {
+    entity: card({
+      id: "card-zoe",
+      name: "Zoé",
+      lifecycle: "candidate",
+      references: 2,
+      candidates: 4,
+    }),
+  },
+  { entity: card({ id: "card-new", name: "Nouveau personnage", lifecycle: "draft" }) },
+  {
+    entity: card({
+      id: "card-old",
+      name: "Ancienne enseigne lumineuse de la laverie",
+      kind: "prop",
+      lifecycle: "archived",
+      references: 1,
+      tags: ["enseigne"],
+    }),
+  },
+];
+
+const LIBRARY_FACETS = {
+  kinds: { character: 3, location: 1, prop: 1, creature: 1 },
+  lifecycles: { draft: 1, candidate: 1, approved: 1, canonical: 1, archived: 1 },
+  tags: [
+    { tag: "ciré jaune", count: 1 },
+    { tag: "nuit", count: 1 },
+  ],
+};
+
+function LibraryFiltersDemo() {
+  const [filters, setFilters] = useState<LibraryFilters>({
+    ...DEFAULT_FILTERS,
+    kind: "character",
+    tags: ["ciré jaune"],
+  });
+  return <LibraryFilterBar filters={filters} facets={LIBRARY_FACETS} onChange={setFilters} />;
+}
 
 export function Gallery() {
   const [suggested, setSuggested] = useState(["sourire en coin", "tablier bleu"]);
@@ -528,6 +625,24 @@ export function Gallery() {
           <StreamStatus state="open" />
           <StreamStatus state="closed" />
         </div>
+      </Section>
+
+      <Section
+        id="library"
+        title="Bibliothèque : EntityCard et filtres"
+        note="Carte d’entité (image principale entière à son ratio, badge, références, tags) dans chaque cycle de vie ; filtres : types avec leurs nombres, recherche, cycles de vie cochés, tags."
+      >
+        <LibraryFiltersDemo />
+        <ul
+          aria-label="Cartes de démonstration"
+          className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-4"
+        >
+          {LIBRARY_CARDS.map(({ entity, image }) => (
+            <li key={entity.id}>
+              <EntityCard entity={entity} href="/dev/ui" imageSrc={image} />
+            </li>
+          ))}
+        </ul>
       </Section>
     </main>
   );

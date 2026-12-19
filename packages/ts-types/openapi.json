@@ -1146,6 +1146,37 @@
         "title": "EntityOut",
         "type": "object"
       },
+      "EntityPage": {
+        "properties": {
+          "facets": {
+            "$ref": "#/components/schemas/LibraryFacetsOut"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryEntityOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "facets"
+        ],
+        "title": "EntityPage",
+        "type": "object"
+      },
       "EntityRef": {
         "additionalProperties": false,
         "properties": {
@@ -1809,6 +1840,164 @@
         "title": "KnowledgeGained",
         "type": "object"
       },
+      "LibraryEntityOut": {
+        "description": "An entity as a library card (docs/plan.md 17.5, S8).",
+        "properties": {
+          "anchors": {
+            "title": "Anchors",
+            "type": "integer"
+          },
+          "candidates": {
+            "description": "References waiting for a decision",
+            "title": "Candidates",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description_short": {
+            "title": "Description Short",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "lifecycle": {
+            "enum": [
+              "draft",
+              "candidate",
+              "approved",
+              "canonical",
+              "archived"
+            ],
+            "title": "Lifecycle",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "references": {
+            "description": "Approved references in the capsule",
+            "title": "References",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "tags": {
+            "description": "Most used first",
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "thumbnail_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Main image (thumbnail asset)",
+            "title": "Thumbnail Asset Id"
+          },
+          "thumbnail_height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Height"
+          },
+          "thumbnail_width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Size of the image it shows (its ratio)",
+            "title": "Thumbnail Width"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "universe_id",
+          "kind",
+          "slug",
+          "name",
+          "description_short",
+          "created_at",
+          "lifecycle",
+          "thumbnail_asset_id",
+          "thumbnail_width",
+          "thumbnail_height",
+          "tags",
+          "references",
+          "anchors",
+          "candidates"
+        ],
+        "title": "LibraryEntityOut",
+        "type": "object"
+      },
+      "LibraryFacetsOut": {
+        "description": "How many entities each value would leave, the other filters applied.",
+        "properties": {
+          "kinds": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Kinds",
+            "type": "object"
+          },
+          "lifecycles": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Lifecycles",
+            "type": "object"
+          },
+          "tags": {
+            "description": "Most used first",
+            "items": {
+              "$ref": "#/components/schemas/TagCountOut"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kinds",
+          "lifecycles",
+          "tags"
+        ],
+        "title": "LibraryFacetsOut",
+        "type": "object"
+      },
       "LimitsOut": {
         "properties": {
           "duration_s": {
@@ -2264,33 +2453,6 @@
           "items"
         ],
         "title": "Page[ChangeSetOut]",
-        "type": "object"
-      },
-      "Page_EntityOut_": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/EntityOut"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Cursor"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "title": "Page[EntityOut]",
         "type": "object"
       },
       "Page_EventOut_": {
@@ -3181,6 +3343,24 @@
           "value"
         ],
         "title": "SurfaceAttributeSet",
+        "type": "object"
+      },
+      "TagCountOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag",
+          "count"
+        ],
+        "title": "TagCountOut",
         "type": "object"
       },
       "TextSegment": {
@@ -6092,7 +6272,7 @@
     },
     "/api/v1/universes/{universe_id}/entities": {
       "get": {
-        "description": "Entities visible on `branch`, by slug; `kind` and `slug` filter.",
+        "description": "Entities visible on `branch` as library cards, best match for `q` first, then by name.\n\n`kind`, `lifecycle` and `tag` take several values (any kind, any lifecycle, every tag);\narchived entities only show when `lifecycle` asks for them. `facets` count what each\nvalue would leave, the other filters applied.",
         "operationId": "list_entities_api_v1_universes__universe_id__entities_get",
         "parameters": [
           {
@@ -6112,13 +6292,76 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
               "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lifecycle",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "draft",
+                      "candidate",
+                      "approved",
+                      "canonical",
+                      "archived"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lifecycle"
+            }
+          },
+          {
+            "description": "Every tag given",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Every tag given",
+              "title": "Tag"
+            }
+          },
+          {
+            "description": "Name, slug, summary or tag",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Name, slug, summary or tag",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
             }
           },
           {
@@ -6185,7 +6428,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_EntityOut_"
+                  "$ref": "#/components/schemas/EntityPage"
                 }
               }
             },

@@ -1,0 +1,217 @@
+"use client";
+
+import { AtSign } from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useMemo, useState } from "react";
+import { CapsuleGrid } from "@/components/canon/capsule-grid";
+import { CoreAttributes } from "@/components/canon/golden-record";
+import { HistoryList } from "@/components/canon/history-list";
+import { QueryState } from "@/components/canon/query-state";
+import { StatePanel } from "@/components/canon/state-panel";
+import { WorldTimeScrubber } from "@/components/canon/world-time-scrubber";
+import { useFrame } from "@/components/frame/frame-provider";
+import { LifecycleBadge } from "@/components/studio/lifecycle-badge";
+import { TagChip } from "@/components/studio/tag-chip";
+import { Thumb } from "@/components/studio/thumb";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { episodeRange, episodeStops, type Names } from "@/lib/canon";
+import { initials, isEntityKind, kindName } from "@/lib/entity";
+import { type LibraryEntity, capsuleLine, thumbnailRatio, thumbnailUrl } from "@/lib/library";
+import {
+  useCapsule,
+  useEntities,
+  useEntityHistory,
+  useEntityState,
+  useGoldenRecord,
+  useLibraryEntity,
+  useUniverseBySlug,
+} from "@/lib/queries";
+
+/** Tabs of the sheet (docs/plan.md 17.2); Versions, Voix and Utilisations come with L1 and L2. */
+export const SHEET_TABS = [
+  { id: "identity", label: "Identité" },
+  { id: "references", label: "Références" },
+  { id: "state", label: "État dans le temps" },
+  { id: "history", label: "Historique" },
+] as const;
+type SheetTab = (typeof SHEET_TABS)[number]["id"];
+
+function tabOf(value: string | null): SheetTab {
+  return SHEET_TABS.find((t) => t.id === value)?.id ?? "identity";
+}
+
+/** Who the entity is at a glance: main image, name, badge, kind, summary, tags. */
+function SheetHeader({ entity }: { entity: LibraryEntity }) {
+  const { mentionInClaude } = useFrame();
+  const src = thumbnailUrl(entity);
+  const ratio = thumbnailRatio(entity);
+  return (
+    <header className="flex gap-5" data-testid="entity-sheet-header">
+      <div className="flex h-36 w-28 shrink-0 items-center justify-center overflow-hidden rounded-card border border-line bg-canvas">
+        {src ? (
+          // eslint-disable-next-line @next/next/no-img-element -- presigned media URLs, sized by ratio
+          <img
+            src={src}
+            alt={`Image principale de ${entity.name}`}
+            data-testid="entity-sheet-image"
+            style={{ aspectRatio: String(ratio) }}
+            className={ratio < 28 / 36 ? "h-full object-contain" : "w-full object-contain"}
+          />
+        ) : (
+          <Thumb
+            alt=""
+            seed={entity.id}
+            label={initials(entity.name)}
+            ratio="28 / 36"
+            rounded="rounded-none"
+            className="h-full w-full text-3xl"
+          />
+        )}
+      </div>
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-semibold">{entity.name}</h1>
+          <LifecycleBadge lifecycle={entity.lifecycle} />
+        </div>
+        <p className="text-xs text-ink-muted">
+          {kindName(entity.kind)} · <span className="font-mono">{entity.slug}</span> ·{" "}
+          {capsuleLine(entity)}
+        </p>
+        {entity.description_short && <p className="text-sm">{entity.description_short}</p>}
+        {entity.tags.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {entity.tags.map((tag) => (
+              <TagChip key={tag} label={tag} />
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="shrink-0">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            mentionInClaude({
+              id: entity.id,
+              slug: entity.slug,
+              name: entity.name,
+              kind: isEntityKind(entity.kind) ? entity.kind : undefined,
+              lifecycle: entity.lifecycle,
+              thumbnailUrl: src,
+              summary: entity.description_short || null,
+            })
+          }
+        >
+          <AtSign aria-hidden="true" />
+          Mentionner à Claude
+        </Button>
+      </div>
+    </header>
+  );
+}
+
+/**
+ * `/u/[universe]/library/[entity]` (docs/plan.md 17.5, S9): the entity's header, then tabs:
+ * identity (core attributes and where they come from), references (the capsule), state at a
+ * story time, history. The tab is in the URL (`?tab=`).
+ */
+export function EntitySheet({
+  universeSlug,
+  entitySlug,
+}: {
+  universeSlug: string;
+  entitySlug: string;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const tab = tabOf(useSearchParams().get("tab"));
+  const universe = useUniverseBySlug(universeSlug);
+  const card = useLibraryEntity(universe.data?.id, entitySlug);
+  const entities = useEntities(universe.data?.id);
+  const entity = card.data ?? undefined;
+  const names: Names = useMemo(
+    () => new Map((entities.data ?? []).map((e) => [e.id, e.name])),
+    [entities.data],
+  );
+
+  const record = useGoldenRecord(entity?.id);
+  const history = useEntityHistory(entity?.id);
+  const capsule = useCapsule(entity?.id);
+  const range = episodeRange(history.data ?? []);
+  const stops = episodeStops(history.data ?? []);
+  const [chosen, setChosen] = useState<number | null>(null);
+  const episode = chosen ?? range[1];
+  const state = useEntityState(entity?.id, history.isSuccess ? episode : undefined);
+
+  if (universe.isSuccess && universe.data === null) {
+    return <p className="p-8 text-sm text-ink-muted">Univers « {universeSlug} » introuvable.</p>;
+  }
+  if (card.isSuccess && !entity) {
+    return <p className="p-8 text-sm text-ink-muted">Entité « {entitySlug} » introuvable.</p>;
+  }
+  const library = `/u/${universeSlug}/library`;
+  return (
+    <div className="space-y-6 p-8">
+      <nav aria-label="Fil d'Ariane" className="text-xs text-ink-muted">
+        <Link href={library} className="hover:underline">
+          {universe.data?.name ?? universeSlug} · Bibliothèque
+        </Link>
+      </nav>
+      {entity ? (
+        <SheetHeader entity={entity} />
+      ) : (
+        <p className="text-sm text-ink-muted">Chargement de l’entité…</p>
+      )}
+
+      <Tabs
+        value={tab}
+        onValueChange={(next) =>
+          router.replace(next === "identity" ? pathname : `${pathname}?tab=${next}`, {
+            scroll: false,
+          })
+        }
+      >
+        <TabsList aria-label="Fiche de l'entité">
+          {SHEET_TABS.map((t) => (
+            <TabsTrigger key={t.id} value={t.id}>
+              {t.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        <TabsContent value="identity" className="space-y-3">
+          <h2 className="text-sm font-medium text-ink-muted">Noyau</h2>
+          <QueryState query={record} label="données de l'entité">
+            {(data) => <CoreAttributes record={data} history={history.data ?? []} />}
+          </QueryState>
+        </TabsContent>
+
+        <TabsContent value="references">
+          <CapsuleGrid query={capsule} />
+        </TabsContent>
+
+        <TabsContent value="state" className="space-y-3">
+          <WorldTimeScrubber range={range} stops={stops} value={episode} onChange={setChosen} />
+          <QueryState query={state} label="états">
+            {(data) => (
+              <StatePanel
+                state={data}
+                episode={episode}
+                names={names}
+                stale={state.isPlaceholderData}
+              />
+            )}
+          </QueryState>
+        </TabsContent>
+
+        <TabsContent value="history">
+          <QueryState query={history} label="événements">
+            {(events) => <HistoryList events={events} names={names} />}
+          </QueryState>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

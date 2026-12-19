@@ -126,11 +126,19 @@ class MentionsConfig(BaseModel):
     min_similarity: float = Field(default=0.6, gt=0, le=1)
 
 
+class LibraryConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    tag_facets: int = Field(default=50, ge=1, le=500)
+    described_from: int = Field(default=3, ge=1, le=20)
+
+
 class UiConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     confirm_above_usd: Decimal = Field(ge=0)
     mentions: MentionsConfig = Field(default_factory=MentionsConfig)
+    library: LibraryConfig = Field(default_factory=LibraryConfig)
 
 
 def load_ui_config(config_dir: Path) -> UiConfig:

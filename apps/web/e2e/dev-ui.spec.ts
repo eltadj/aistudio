@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { centreColour } from "./fixtures";
 
 // S21 (docs/plan.md 17.5): /dev/ui shows every component in every state. It needs no login:
 // it holds frozen data only, and answers 404 when STUDIO_ENV=prod (app/dev/layout.test.ts).
@@ -252,5 +253,50 @@ test.describe("component gallery", () => {
     await expect(picker.getByRole("option")).toHaveText([/Gus/]);
     await page.keyboard.press("Enter");
     await expect(empty.locator('[data-slot="mention-pill"]')).toHaveText(/Gus/);
+  });
+
+  test("library cards in every lifecycle, images at their ratio; filters keep their state", async ({
+    page,
+  }) => {
+    const section = page.getByTestId("section-library");
+    const cards = section.getByTestId("entity-card");
+    await expect(cards.locator('[data-slot="lifecycle-badge"]')).toHaveText([
+      "Canon",
+      "Approuvé",
+      "Candidat",
+      "Brouillon",
+      "Archivé",
+    ]);
+    // Card images load lazily: bring them on screen first.
+    await section.scrollIntoViewIfNeeded();
+    const mira = cards.filter({ hasText: "Mira" }).getByTestId("entity-card-image");
+    expect(await centreColour(mira)).toBe("#e0a020");
+    const portrait = (await mira.boundingBox())!;
+    expect(portrait.width / portrait.height).toBeCloseTo(3 / 4, 2);
+    const laverie = cards.filter({ hasText: "La laverie" }).getByTestId("entity-card-image");
+    expect(await centreColour(laverie)).toBe("#2f6f8f");
+    const landscape = (await laverie.boundingBox())!;
+    expect(landscape.width / landscape.height).toBeCloseTo(16 / 9, 1);
+    await expect(cards.filter({ hasText: "Mira" })).toContainText("14 réf. · 2 ancres");
+    await expect(cards.filter({ hasText: "Zoé" })).toContainText("2 réf. · 4 à valider");
+    await expect(cards.filter({ hasText: "Nouveau personnage" })).toHaveClass(/border-dashed/);
+
+    const kind = (value: string) =>
+      section.locator(`[data-testid="kind-filter"][data-value="${value}"]`);
+    await expect(kind("character")).toHaveAttribute("aria-pressed", "true");
+    await expect(kind("creature")).toHaveText(/Créatures\s*1/);
+    await kind("location").click();
+    await expect(kind("location")).toHaveAttribute("aria-pressed", "true");
+    await expect(kind("character")).toHaveAttribute("aria-pressed", "false");
+    const draft = section.locator('[data-testid="lifecycle-filter"][data-value="draft"]');
+    await expect(draft).toHaveAttribute("aria-pressed", "false");
+    await draft.click();
+    await expect(draft).toHaveAttribute("aria-pressed", "true");
+    await section.getByRole("button", { name: "Retirer le tag ciré jaune" }).click();
+    await expect(
+      section.locator('[data-slot="tag-chip"]').filter({ hasText: "ciré jaune" }),
+    ).toHaveCount(
+      1, // still on Mira's card
+    );
   });
 });

@@ -16,15 +16,20 @@ test("the home page lists the universes and leads to their library", async ({ pa
   await card.getByRole("link").click();
   await expect(page).toHaveURL(/\/u\/moon-laundromat\/library$/);
 
+  await expect(page.getByRole("link", { name: /Gus/ })).toBeVisible();
   await page.getByLabel("Rechercher une entité").fill("mir");
+  await expect(page).toHaveURL(/\/library\?q=mir$/);
   await expect(page.getByRole("link", { name: /Gus/ })).toHaveCount(0);
   await page.getByRole("link", { name: /Mira/ }).click();
   await expect(page).toHaveURL(/\/u\/moon-laundromat\/library\/mira$/);
   await expect(page.getByRole("heading", { name: "Mira" })).toBeVisible();
 });
 
+// M2-05's canon checks, now from the tabs of the entity sheet (U1-07).
 test("Mira's state changes between episode 11 and episode 12", async ({ page }) => {
   await page.goto("/u/moon-laundromat/library/mira");
+  await page.getByRole("tab", { name: "État dans le temps" }).click();
+  await expect(page).toHaveURL(/\/library\/mira\?tab=state$/);
   const slider = page.getByLabel("Épisode");
   const state = page.getByTestId("entity-state");
   const conditions = page.getByTestId("entity-conditions");
@@ -48,6 +53,7 @@ test("Mira's state changes between episode 11 and episode 12", async ({ page }) 
   await expect(page.getByTestId("story-time-value")).toHaveText("1");
   await expect(state).toContainText("yellow-raincoat");
 
+  await page.getByRole("tab", { name: "Historique" }).click();
   await expect(page.getByTestId("entity-history")).toContainText("Condition ajoutée : bandage");
 });
 
@@ -58,7 +64,11 @@ test("anchors are flagged in the capsule grid", async ({ page }) => {
     capsuleItem({ id: "11111111-1111-4111-8111-111111111112", assetId: asset, anchor: true }),
   ]);
   await routeSolidImages(page, {});
-  await page.goto("/u/moon-laundromat/library/mira");
+  await page.goto("/u/moon-laundromat/library/mira?tab=references");
+  await expect(page.getByRole("tab", { name: "Références" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   const items = page.getByTestId("gallery-item");
   await expect(items).toHaveCount(2);
   // Anchors come first and carry the badge.

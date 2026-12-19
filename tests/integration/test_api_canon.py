@@ -148,7 +148,8 @@ async def test_entities_state_history_and_events(api: httpx.AsyncClient) -> None
             f"/universes/{uid}/entities", params={"limit": 1, "cursor": page["next_cursor"]}
         )
     ).json()
-    assert [e["slug"] for e in page["items"] + rest["items"]] == ["laundromat", "mira"]
+    # By name: "Mira" before "Moon Laundromat".
+    assert [e["slug"] for e in page["items"] + rest["items"]] == ["mira", "laundromat"]
 
     golden = (await api.get(f"/entities/{mira['id']}")).json()
     assert golden["state"]["core"] == {"eyes": "brown"} and golden["state"]["outfit"] == "raincoat"

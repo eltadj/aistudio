@@ -16,6 +16,7 @@ const SECTIONS = [
   "media",
   "job-progress",
   "stream-status",
+  "library",
 ] as const;
 
 test.beforeEach(async ({ page }) => {
@@ -35,6 +36,18 @@ for (const id of SECTIONS) {
       await expect(
         page.getByTestId("section-prompt-editor").locator('[data-slot="mention-pill"]'),
       ).toHaveCount(4);
+    }
+    if (id === "library") {
+      // Card images load lazily, once on screen.
+      const section = page.getByTestId("section-library");
+      await section.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() =>
+          section
+            .locator("img")
+            .evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).complete)),
+        )
+        .toBe(true);
     }
     await expect(page.getByTestId(`section-${id}`)).toHaveScreenshot(`${id}.png`);
   });

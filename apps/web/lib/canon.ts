@@ -18,7 +18,7 @@ export type Names = ReadonlyMap<string, string>;
 export const KIND_LABELS: Record<string, string> = {
   character: "Personnages",
   location: "Lieux",
-  prop: "Objets",
+  prop: "Accessoires",
   outfit: "Tenues",
   voice: "Voix",
   creature: "Créatures",

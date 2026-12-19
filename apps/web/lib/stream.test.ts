@@ -80,6 +80,7 @@ describe("live updates", () => {
     ]);
     expect(invalidations("output.added", { universe_id: U, data: { entity_id: "e1" } })).toEqual([
       ["entities", "e1", "capsule"],
+      ["universes", U, "entities"],
     ]);
     expect(
       invalidations("generation.updated", { universe_id: U, data: { status: "running" } }),

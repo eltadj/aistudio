@@ -513,7 +513,11 @@ export interface paths {
         };
         /**
          * List Entities
-         * @description Entities visible on `branch`, by slug; `kind` and `slug` filter.
+         * @description Entities visible on `branch` as library cards, best match for `q` first, then by name.
+         *
+         *     `kind`, `lifecycle` and `tag` take several values (any kind, any lifecycle, every tag);
+         *     archived entities only show when `lifecycle` asks for them. `facets` count what each
+         *     value would leave, the other filters applied.
          */
         get: operations["list_entities_api_v1_universes__universe_id__entities_get"];
         put?: never;
@@ -1094,6 +1098,14 @@ export interface components {
              */
             universe_id: string;
         };
+        /** EntityPage */
+        EntityPage: {
+            facets: components["schemas"]["LibraryFacetsOut"];
+            /** Items */
+            items: components["schemas"]["LibraryEntityOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** EntityRef */
         EntityRef: {
             /**
@@ -1372,6 +1384,88 @@ export interface components {
              */
             type: "KnowledgeGained";
         };
+        /**
+         * LibraryEntityOut
+         * @description An entity as a library card (docs/plan.md 17.5, S8).
+         */
+        LibraryEntityOut: {
+            /** Anchors */
+            anchors: number;
+            /**
+             * Candidates
+             * @description References waiting for a decision
+             */
+            candidates: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description Short */
+            description_short: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Lifecycle
+             * @enum {string}
+             */
+            lifecycle: "draft" | "candidate" | "approved" | "canonical" | "archived";
+            /** Name */
+            name: string;
+            /**
+             * References
+             * @description Approved references in the capsule
+             */
+            references: number;
+            /** Slug */
+            slug: string;
+            /**
+             * Tags
+             * @description Most used first
+             */
+            tags: string[];
+            /**
+             * Thumbnail Asset Id
+             * @description Main image (thumbnail asset)
+             */
+            thumbnail_asset_id: string | null;
+            /** Thumbnail Height */
+            thumbnail_height: number | null;
+            /**
+             * Thumbnail Width
+             * @description Size of the image it shows (its ratio)
+             */
+            thumbnail_width: number | null;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
+        /**
+         * LibraryFacetsOut
+         * @description How many entities each value would leave, the other filters applied.
+         */
+        LibraryFacetsOut: {
+            /** Kinds */
+            kinds: {
+                [key: string]: number;
+            };
+            /** Lifecycles */
+            lifecycles: {
+                [key: string]: number;
+            };
+            /**
+             * Tags
+             * @description Most used first
+             */
+            tags: components["schemas"]["TagCountOut"][];
+        };
         /** LimitsOut */
         LimitsOut: {
             /**
@@ -1558,13 +1652,6 @@ export interface components {
         Page_ChangeSetOut_: {
             /** Items */
             items: components["schemas"]["ChangeSetOut"][];
-            /** Next Cursor */
-            next_cursor?: string | null;
-        };
-        /** Page[EntityOut] */
-        Page_EntityOut_: {
-            /** Items */
-            items: components["schemas"]["EntityOut"][];
             /** Next Cursor */
             next_cursor?: string | null;
         };
@@ -1961,6 +2048,13 @@ export interface components {
             type: "SurfaceAttributeSet";
             /** Value */
             value: unknown;
+        };
+        /** TagCountOut */
+        TagCountOut: {
+            /** Count */
+            count: number;
+            /** Tag */
+            tag: string;
         };
         /** TextSegment */
         TextSegment: {
@@ -3489,7 +3583,12 @@ export interface operations {
     list_entities_api_v1_universes__universe_id__entities_get: {
         parameters: {
             query?: {
-                kind?: string | null;
+                kind?: string[] | null;
+                lifecycle?: ("draft" | "candidate" | "approved" | "canonical" | "archived")[] | null;
+                /** @description Every tag given */
+                tag?: string[] | null;
+                /** @description Name, slug, summary or tag */
+                q?: string;
                 slug?: string | null;
                 branch?: string;
                 /** @description Opaque cursor from the previous page's next_cursor */
@@ -3511,7 +3610,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page_EntityOut_"];
+                    "application/json": components["schemas"]["EntityPage"];
                 };
             };
             /** @description Client error */

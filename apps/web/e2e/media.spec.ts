@@ -27,7 +27,7 @@ const viewer = (page: Page) => page.getByTestId("viewer");
 async function openCapsule(page: Page) {
   await login(page, E2E_ALLOWED_EMAIL);
   await expect(page).toHaveURL(/\/$/);
-  await page.goto("/u/moon-laundromat/library/mira");
+  await page.goto("/u/moon-laundromat/library/mira?tab=references");
 }
 
 test.describe("capsule with fake media", () => {
