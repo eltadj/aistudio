@@ -1,0 +1,55 @@
+"use client";
+
+import { cn } from "@/lib/utils";
+import { type ModeContext, useFrame } from "./frame-provider";
+
+const MODES: { value: ModeContext["mode"]; label: string }[] = [
+  { value: "director", label: "Director" },
+  { value: "copilot", label: "Copilot" },
+  { value: "autopilot", label: "Auto" },
+];
+
+/**
+ * Mode of the context on screen (docs/plan.md 17.10): an exploration or an episode. Without
+ * one there is nothing to set, and the control says so.
+ */
+export function ModeSwitcher() {
+  const { modeContext } = useFrame();
+  const scope = modeContext
+    ? `Mode de ${modeContext.kind === "episode" ? "l'épisode" : "l'exploration"} « ${modeContext.name} »`
+    : "Le mode s'applique à une exploration ou à un épisode ouvert";
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Mode"
+      aria-describedby="mode-scope"
+      aria-disabled={!modeContext || undefined}
+      title={scope}
+      data-testid="mode-switcher"
+      className="flex h-8 items-center rounded-chip border border-line bg-raised p-0.5 text-xs"
+    >
+      <span id="mode-scope" hidden>
+        {scope}
+      </span>
+      {MODES.map((mode) => {
+        const checked = modeContext?.mode === mode.value;
+        return (
+          <button
+            key={mode.value}
+            type="button"
+            role="radio"
+            aria-checked={checked}
+            disabled={!modeContext}
+            onClick={() => modeContext?.onChange(mode.value)}
+            className={cn(
+              "h-full rounded-[0.25rem] px-2 font-medium disabled:cursor-not-allowed",
+              checked ? "bg-overlay text-ink" : "text-ink-muted enabled:hover:text-ink",
+            )}
+          >
+            {mode.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

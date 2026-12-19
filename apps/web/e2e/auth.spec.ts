@@ -13,13 +13,15 @@ test("an allowlisted e-mail signs in and sees the console shell", async ({ page 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("navigation", { name: "Navigation principale" })).toBeVisible();
   await expect(page.getByTestId("chat-panel")).toBeVisible();
-  await expect(page.getByTestId("current-user")).toHaveText(E2E_ALLOWED_EMAIL);
   await expect(page.getByRole("heading", { name: "Univers et séries" })).toBeVisible();
 
-  await page.getByRole("link", { name: "File de revue" }).click();
-  await expect(page.getByRole("heading", { name: "File de revue" })).toBeVisible();
+  await page.getByRole("link", { name: "Validation" }).click();
+  await expect(page.getByRole("heading", { name: "Validation", level: 1 })).toBeVisible();
 
-  await page.getByRole("button", { name: "Se déconnecter" }).click();
+  const account = page.getByRole("button", { name: `Compte : ${E2E_ALLOWED_EMAIL}` });
+  await account.click();
+  await expect(page.getByTestId("current-user")).toHaveText(E2E_ALLOWED_EMAIL);
+  await page.getByRole("menuitem", { name: "Se déconnecter" }).click();
   await expect(page).toHaveURL(/\/login/);
   await page.goto("/");
   await expect(page).toHaveURL(/\/login/);

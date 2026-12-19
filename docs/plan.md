@@ -2519,7 +2519,7 @@ Il produit un rapport HTML (planche contact, prompts, références, scores, coû
 
 Le développement suit des jalons ordonnés par dépendances. Chaque ticket fait de quelques heures à deux jours de travail pour un agent de code supervisé ; les durées indiquées sont des estimations pour un fondateur seul assisté d’un agent.
 
-**Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 ✅) → **L1** → **L2** → M4 → M5 → M8 → M6 → M7 → M9.
+**Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 ✅, U1-02 ✅) → **L1** → **L2** → M4 → M5 → M8 → M6 → M7 → M9.
 
 - **U1 — Socle UX.** Cadre, système visuel, médias, temps réel, mentions, bibliothèque.
 - **L1 — Vertical slice « du personnage à la vidéo ».** Testable dans le navigateur avant tout pipeline d’épisode.
@@ -2604,7 +2604,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | ID | Tâche | Critères d’acceptation |
 | --- | --- | --- |
 | U1-01 ✅ | Système visuel : jetons (couleurs, états du cycle de vie, espacements, typographie embarquée), shadcn/ui, lucide. Composants `LifecycleBadge`, `CostChip`, `TagChip`, `SuggestedTagChip`, `MentionPill`, `MetaRow`, `RefChip` (auto, manuel, temporaire), `JobProgress`. Galerie `/dev/ui`. | `/dev/ui` montre chaque composant dans chaque état ; captures Playwright stables (deux exécutions identiques) ; axe : aucune violation grave ; `/dev/ui` renvoie 404 en production |
-| U1-02 | Cadre : rail des sept espaces, barre du haut (univers, ⌘K, mode, budget, jobs), panneau Claude repliable avec contexte, tiroir de jobs, routes `/u/[u]/…`, redirections des anciennes routes | Playwright : navigation entre les sept espaces à la souris et au clavier (`G` + lettre) ; panneau et tiroir gardent leur état ; anciennes URL redirigées |
+| U1-02 ✅ | Cadre : rail des sept espaces, barre du haut (univers, ⌘K, mode, budget, jobs), panneau Claude repliable avec contexte, tiroir de jobs, routes `/u/[u]/…`, redirections des anciennes routes | Playwright : navigation entre les sept espaces à la souris et au clavier (`G` + lettre) ; panneau et tiroir gardent leur état ; anciennes URL redirigées |
 | U1-03 | Sélection globale (Zustand), multi-sélection dans les grilles (⇧, ⌘), puce de contexte dans le panneau Claude | Vitest sur le store ; Playwright : sélectionner 2 images affiche 2 vignettes dans le contexte ; `Échap` vide la sélection |
 | U1-04 | Médias : `MediaCard` (image, vidéo, audio ; ratio réel ; lecture au survol), `Gallery` virtualisée par curseur, `Viewer` (zoom, pas à pas vidéo, infos, navigation), `AudioPlayer` (forme d’onde) | Playwright sur médias factices : la visionneuse s’ouvre, zoome, navigue ; la vidéo avance ; le pas à pas change d’image (contrôle `canvas`) ; 2 000 cartes défilent sans bloquer (temps de rendu mesuré) |
 | U1-05 | Temps réel : `GET /stream?universe_id=` (SSE via `NOTIFY`), hook client qui invalide les clés TanStack, tiroir de jobs alimenté par SSE | Intégration : un événement publié arrive au client ; Playwright : une génération factice passe de la file à terminé sans rechargement |

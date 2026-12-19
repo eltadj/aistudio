@@ -40,3 +40,9 @@ export function yawLabel(yaw: number): string {
 export function formatYaw(yaw: number): string {
   return `${yaw < 0 ? "\u2212" : ""}${Math.abs(yaw)}°`;
 }
+
+/** A cap or a round amount: "30 $", "150 $", "4,20 $". */
+export function formatUsdShort(usd: number): string {
+  if (!Number.isFinite(usd)) throw new RangeError(`not a finite amount: ${usd}`);
+  return Number.isInteger(usd) ? `${usd}${NNBSP}$` : formatUsd(usd);
+}

@@ -146,3 +146,11 @@ describe("devUiEnabled", () => {
     expect(devUiEnabled({ STUDIO_ENV: " PROD " })).toBe(false);
   });
 });
+
+describe("formatUsdShort", () => {
+  it("drops the decimals of a round amount", async () => {
+    const { formatUsdShort } = await import("./format");
+    expect(formatUsdShort(30)).toBe(`30${NNBSP}$`);
+    expect(formatUsdShort(4.2)).toBe(`4,20${NNBSP}$`);
+  });
+});

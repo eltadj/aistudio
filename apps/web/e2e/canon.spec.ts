@@ -11,20 +11,20 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("the home page lists the universes and leads to their canon", async ({ page }) => {
+test("the home page lists the universes and leads to their library", async ({ page }) => {
   const card = page.getByTestId("universe-card").filter({ hasText: "Moon Laundromat" });
   await card.getByRole("link").click();
-  await expect(page).toHaveURL(/\/u\/moon-laundromat\/canon$/);
+  await expect(page).toHaveURL(/\/u\/moon-laundromat\/library$/);
 
   await page.getByLabel("Rechercher une entité").fill("mir");
   await expect(page.getByRole("link", { name: /Gus/ })).toHaveCount(0);
   await page.getByRole("link", { name: /Mira/ }).click();
-  await expect(page).toHaveURL(/\/u\/moon-laundromat\/canon\/mira$/);
+  await expect(page).toHaveURL(/\/u\/moon-laundromat\/library\/mira$/);
   await expect(page.getByRole("heading", { name: "Mira" })).toBeVisible();
 });
 
 test("Mira's state changes between episode 11 and episode 12", async ({ page }) => {
-  await page.goto("/u/moon-laundromat/canon/mira");
+  await page.goto("/u/moon-laundromat/library/mira");
   const slider = page.getByLabel("Épisode");
   const state = page.getByTestId("entity-state");
   const conditions = page.getByTestId("entity-conditions");
@@ -67,7 +67,7 @@ test("anchors are flagged in the capsule grid", async ({ page }) => {
   await page.route(/\/api\/v1\/assets\/[^/]+\/content$/, (route) =>
     route.fulfill({ status: 404, body: "" }),
   );
-  await page.goto("/u/moon-laundromat/canon/mira");
+  await page.goto("/u/moon-laundromat/library/mira");
   const items = page.getByTestId("capsule-item");
   await expect(items).toHaveCount(2);
   // Anchors come first and carry the badge.

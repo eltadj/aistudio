@@ -11,7 +11,7 @@ export function UniverseList() {
     <QueryState query={universes} label="univers">
       {(items) =>
         items.length === 0 ? (
-          <section className="rounded-xl border border-dashed border-neutral-800 p-6 text-sm text-neutral-500">
+          <section className="rounded-card border border-dashed border-line p-6 text-sm text-ink-muted">
             Aucun univers pour l&apos;instant. Lancez <code>scripts/seed_demo_universe.py</code>{" "}
             pour créer « Moon Laundromat ».
           </section>
@@ -20,14 +20,12 @@ export function UniverseList() {
             {items.map((u) => (
               <li key={u.id} data-testid="universe-card">
                 <Link
-                  href={`/u/${u.slug}/canon`}
-                  className="block rounded-xl border border-neutral-800 bg-neutral-900/50 p-5 hover:border-neutral-600"
+                  href={`/u/${u.slug}/library`}
+                  className="block rounded-card border border-line bg-panel p-5 hover:border-line-strong"
                 >
                   <h2 className="text-lg font-medium">{u.name}</h2>
-                  <p className="mt-1 line-clamp-2 text-sm text-neutral-400">
-                    {u.bible_md || u.slug}
-                  </p>
-                  <p className="mt-3 text-xs text-neutral-500">Canon →</p>
+                  <p className="mt-1 line-clamp-2 text-sm text-ink-muted">{u.bible_md || u.slug}</p>
+                  <p className="mt-3 text-xs text-ink-muted">Bibliothèque</p>
                 </Link>
               </li>
             ))}

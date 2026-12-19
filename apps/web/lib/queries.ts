@@ -92,3 +92,11 @@ export function useCapsule(entityId: string | undefined) {
       ).items,
   });
 }
+
+/** Spent and reserved today (Lab and all scopes), for the budget pill. */
+export function useBudget() {
+  return useQuery({
+    queryKey: ["budget"],
+    queryFn: async () => unwrap(await browserApi.GET("/api/v1/budget")),
+  });
+}

@@ -18,7 +18,7 @@ import { QueryState } from "@/components/canon/query-state";
 import { StatePanel } from "@/components/canon/state-panel";
 import { WorldTimeScrubber } from "@/components/canon/world-time-scrubber";
 
-/** `/u/[universe]/canon/[entity]`: golden record, state at a story time, capsule, history. */
+/** `/u/[universe]/library/[entity]`: golden record, state at a story time, capsule, history. */
 export function EntityCanon({
   universeSlug,
   entitySlug,
@@ -52,8 +52,8 @@ export function EntityCanon({
   return (
     <div className="space-y-8 p-8">
       <nav aria-label="Fil d'Ariane" className="text-xs text-neutral-500">
-        <Link href={`/u/${universeSlug}/canon`} className="hover:underline">
-          {universe.data?.name ?? universeSlug} · Canon
+        <Link href={`/u/${universeSlug}/library`} className="hover:underline">
+          {universe.data?.name ?? universeSlug} · Bibliothèque
         </Link>
       </nav>
       <QueryState query={record} label="données de l'entité">

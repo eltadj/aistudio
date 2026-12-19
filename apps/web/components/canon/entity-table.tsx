@@ -22,7 +22,7 @@ function group(entities: Entity[], search: string): [string, Entity[]][] {
   return [...byKind.entries()].sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
 }
 
-/** `/u/[universe]/canon`: entities by kind, with a search box. */
+/** `/u/[universe]/library`: entities by kind, with a search box. */
 export function EntityTable({ universeSlug }: { universeSlug: string }) {
   const universe = useUniverseBySlug(universeSlug);
   const entities = useEntities(universe.data?.id);
@@ -39,7 +39,7 @@ export function EntityTable({ universeSlug }: { universeSlug: string }) {
           <p className="text-xs uppercase tracking-wide text-neutral-500">
             {universe.data?.name ?? universeSlug}
           </p>
-          <h1 className="text-2xl font-semibold">Canon</h1>
+          <h1 className="text-2xl font-semibold">Bibliothèque</h1>
         </div>
         <input
           type="search"
@@ -67,7 +67,7 @@ export function EntityTable({ universeSlug }: { universeSlug: string }) {
                         <tr key={e.id} className="border-t border-neutral-800">
                           <td className="w-48 py-2">
                             <Link
-                              href={`/u/${universeSlug}/canon/${e.slug}`}
+                              href={`/u/${universeSlug}/library/${e.slug}`}
                               className="font-medium text-neutral-100 hover:underline"
                             >
                               {e.name}
