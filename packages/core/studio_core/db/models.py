@@ -99,6 +99,7 @@ DEFECT_STATUSES = ("open", "repairing", "fixed", "accepted", "wontfix")
 REVIEW_ITEM_TYPES = ("take", "shot", "change_set", "capsule_item", "episode")
 VERDICTS = ("accept", "reject", "fix")
 COST_KINDS = ("reservation", "settlement", "release")
+COST_SCOPES = ("episode", "lab", "system")
 CHAT_ROLES = ("user", "assistant", "tool")
 
 
@@ -508,6 +509,7 @@ class CostLedgerEntry(Base):
             name="cost_ledger_reservation_link_check",
         ),
         CheckConstraint("usd >= 0", name="cost_ledger_usd_check"),
+        CheckConstraint(_in("scope", COST_SCOPES), name="cost_ledger_scope_check"),
         Index(
             "cost_ledger_closing_idx",
             "reservation_id",
@@ -516,6 +518,7 @@ class CostLedgerEntry(Base):
         ),
         Index("cost_ledger_episode_idx", "episode_id", "kind"),
         Index("cost_ledger_created_idx", "created_at"),
+        Index("cost_ledger_scope_idx", "scope", "kind", "created_at"),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -523,6 +526,10 @@ class CostLedgerEntry(Base):
     take_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("takes.id"))
     # The reservation a settlement or release closes (ADR 0003); null on a reservation.
     reservation_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("cost_ledger.id"))
+    # Revision 2 (M3-10): the generation that spent it (foreign key added with `generations`,
+    # L1-01) and who pays: an episode budget, the Creative Lab's daily cap, or the system.
+    generation_id: Mapped[uuid.UUID | None] = mapped_column(UUID)
+    scope: Mapped[str] = mapped_column(Text, nullable=False, server_default="episode")
     provider: Mapped[str] = mapped_column(Text, nullable=False)
     kind: Mapped[str] = mapped_column(Text, nullable=False)
     units: Mapped[Decimal] = mapped_column(Numeric, nullable=False)

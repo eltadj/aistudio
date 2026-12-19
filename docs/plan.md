@@ -662,7 +662,7 @@ create table chat_messages (
 
 ### Révision 2 : Creative Lab et générations unifiées (ADR 0004)
 
-Migration `0004_creative_lab` (ticket L1-01) ; `cost_ledger` est modifié par M3-10. Les tables `takes`, `explorations` et `generations` sont vides au moment de la migration : aucune donnée à déplacer.
+Migration `0005_creative_lab` (ticket L1-01) ; `cost_ledger` est modifié par M3-10 (migration `0004_cost_ledger_scope` : colonnes `generation_id` et `scope`), et sa clé étrangère vers `generations` est posée par L1-01 avec la table. Les tables `takes`, `explorations` et `generations` sont vides au moment de la migration : aucune donnée à déplacer.
 
 ```sql
 -- ===== Brouillons : même table, même identifiant du croquis au canon =====
@@ -783,7 +783,7 @@ alter table episodes add column mode text not null default 'copilot'
   check (mode in ('director','copilot','autopilot'));
 alter table generation_units add column reference_overrides jsonb not null default '[]';  -- ReferenceOverride[]
 
--- ===== Coûts (M3-10) =====
+-- ===== Coûts (M3-10, migration 0004 ; la clé étrangère arrive avec generations, L1-01) =====
 alter table cost_ledger
   add column generation_id uuid references generations(id),
   add column scope text not null default 'episode' check (scope in ('episode','lab','system'));
@@ -1357,8 +1357,9 @@ Une clé inconnue dans `params` est une erreur au démarrage. Une valeur hors bo
 - Le guard est le seul chemin vers `submit` : les adaptateurs ne sont jamais appelés directement par le workflow.
 - **Révision 2 (M3-10) : portée `lab`.**
   - Une génération sans épisode réserve sur le plafond quotidien du Lab (`lab_daily_cap_usd`) et sur le plafond global.
-  - En Autopilot, elle réserve aussi sur l’enveloppe de l’exploration.
-  - `estimate(spec)` renvoie le coût prévu (même formule que la réservation), le budget restant de chaque portée et `requires_confirmation` (au-delà de `ui.confirm_above_usd`).
+  - Un appel sans épisode ni Lab (embeddings, maintenance) est de portée `system` : il ne compte que sur le plafond global.
+  - En Autopilot, elle réserve aussi sur l’enveloppe de l’exploration (L2-09, avec la table `generations`).
+  - `estimate(request)` renvoie le coût prévu, le budget restant de chaque plafond concerné et `requires_confirmation` (au-delà de `ui.confirm_above_usd`). `request` sort de `backend.build(spec, refs)`, qui est pur ; son `estimated_cost_usd` est le montant même que la réservation retient.
   - L’API refuse un lancement dont le `confirm_usd` est inférieur à l’estimation quand une confirmation est requise.
 
 ## 11. Compilateur et planificateur de références
@@ -2582,7 +2583,7 @@ M2-05 est repris par U1-07 : les pages de canon deviennent des onglets de la fic
 
 ### M3 — Fournisseurs (semaines 5 et 6, puis 1,5 semaine après la révision 2)
 
-Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06 ✅, M3-07 ✅, puis M3-10, M3-11, M3-08.
+Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06 ✅, M3-07 ✅, M3-10 ✅, puis M3-11, M3-08.
 
 | ID | Tâche | Critères d’acceptation |
 | --- | --- | --- |
@@ -2594,7 +2595,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | M3-05 ✅ | `FalMuseVideoBackend` | La même suite de tests de contrat passe, paramétrée sur les deux back ends |
 | M3-06 ✅ *(révisé)* | `MetaMuseImageBackend` (+ fal) : generate (1 à 10 sorties), edit, variation, masque si `supports.mask_edit`, sinon repli textuel | Tests de contrat ; tailles multiples de 16 respectées ; N sorties = N fichiers ; repli de zone noté dans la spec |
 | M3-07 ✅ *(révisé)* | ElevenLabs : synthèse vocale + conception de voix (aperçus) ; `AudioBackend` factice | Cassettes ; WAV stocké comme asset ; une conception renvoie N aperçus stockés |
-| M3-10 *(nouveau)* | `BudgetGuard` : portée `lab`, enveloppe d’exploration, `estimate(spec)` ; `cost_ledger.generation_id` et `scope` (migration) ; `GET /budget` | 20 réservations concurrentes ne dépassent jamais le plafond du Lab ; estimation = montant réglé pour les fakes ; une réservation `lab` ne touche jamais un budget d’épisode |
+| M3-10 ✅ *(nouveau)* | `BudgetGuard` : portées `lab` et `system`, `estimate(request)` ; `cost_ledger.generation_id` et `scope` (migration) ; `GET /budget` | 20 réservations concurrentes ne dépassent jamais le plafond du Lab ; estimation = montant réglé pour les fakes ; une réservation `lab` ne touche jamais un budget d’épisode |
 | M3-11 *(nouveau)* | Catalogue des modèles : `params` dans `capabilities.yaml`, `GET /capabilities` (paramètres, limites, coût, disponibilité selon les secrets) | Clé de paramètre inconnue = erreur au démarrage ; valeur hors bornes = 422 ; un back end sans secret n’est pas listé (fakes listés hors production) |
 | M3-08 | Scripts smoke réels (`smoke_muse_video.py`, `smoke_muse_image.py`, `smoke_voice.py`) | Vérification manuelle, coût < 2 $ |
 
@@ -2629,7 +2630,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 
 | ID | Tâche | Critères d’acceptation |
 | --- | --- | --- |
-| L1-01 | DDL de la révision 2 (section 7) : migration `0004_creative_lab`, modèles SQLAlchemy, refonte de `takes` autour de `generations` ; `CLAUDE.md` mis à jour (règle 7) | `upgrade` → `downgrade` → `upgrade` ; tests existants verts ; une entité `draft` n’apparaît ni dans les projections, ni dans le lint, ni dans `GET /entities/{id}/state` (409 `entity_is_draft`) |
+| L1-01 | DDL de la révision 2 (section 7) : migration `0005_creative_lab` (dont la clé étrangère `cost_ledger.generation_id`), modèles SQLAlchemy, refonte de `takes` autour de `generations` ; `CLAUDE.md` mis à jour (règle 7) | `upgrade` → `downgrade` → `upgrade` ; tests existants verts ; une entité `draft` n’apparaît ni dans les projections, ni dans le lint, ni dans `GET /entities/{id}/state` (409 `entity_is_draft`) |
 | L1-02 | Brouillons et chemin vers le canon : `POST /universes/{id}/drafts`, `PATCH /entities/{id}`, profils versionnés. `EntityCreated` sur un brouillon le promeut. Transitions de `lifecycle`. Événement `CapsuleVersionPublished` + réducteur + `EntityState.capsule_version`. | Intégration : brouillon → proposé (`candidate`) → appliqué (`canonical`) ; change set rejeté → `draft` ; appliqué sur `ep-n` → `approved`, puis `canonical` à la publication ; slug libéré par l’archivage |
 | L1-03 | Explorations et générations : routes de la section 16. `LabGenerationWorkflow` : réservation `lab`, `request` + hash avant soumission, copie des sorties, vignettes, signal `cancel`. Fil de la galerie et SSE. | Environnement de test Temporal avec fakes : N sorties → N assets ; `content_policy` → état d’échec lisible, sans nouvelle tentative ; annulation avant soumission → réservation libérée ; un `submit` qui échoue laisse `request_hash` écrit ; `confirm_usd` insuffisant → 409 `confirmation_required` |
 | L1-04 | Mentions et références dans le Lab : `GET /mentions`, rendu `PromptDoc` → balises, `POST /references/plan` (rules-1 version Lab), plateau auto, manuel et temporaire, surcharges | Tests unitaires : planificateur déterministe, au plus le maximum du modèle, jamais deux tenues pour une même entité ; chaque référence de la spec porte `source` et `scope` ; un renommage ne change pas la mention stockée |
@@ -2655,7 +2656,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | L2-06 | Scènes à plusieurs personnages et directions artistiques : planificateur multi-entités (quota par entité), explorations `style` → proposition de mise à jour de `universes.style` (humain seulement) | Unitaire : quota respecté ; Playwright : une image de style approuvée devient ancre de style de l’univers |
 | L2-07 | Studio de voix complet : bibliothèque, conception, comparaison de répliques, dialogue à deux voix | Playwright : un dialogue à deux voix se lit dans l’ordre |
 | L2-08 | Références de mouvement : courtes vidéos (marche, demi-tour) avec le personnage → rôle `motion` | Vidéo ≥ 4 s, format conforme, promue en `motion` |
-| L2-09 | Modes et interruptions : sélecteur, enveloppe, `LabAutopilotWorkflow`, arrêts sur incertitude, `POST /workflows/{id}/signal` (`pause`, `resume`, `cancel`, `amend`, `set_mode`), contrôles du tiroir de jobs | Test de workflow : l’Autopilot s’arrête à la validation des références et à 80 % de l’enveloppe ; `pause` ne soumet plus de job ; `amend` change le prompt de la génération suivante |
+| L2-09 | Modes et interruptions : sélecteur, enveloppe (réservée aussi par `BudgetGuard`), `LabAutopilotWorkflow`, arrêts sur incertitude, `POST /workflows/{id}/signal` (`pause`, `resume`, `cancel`, `amend`, `set_mode`), contrôles du tiroir de jobs | Test de workflow : l’Autopilot s’arrête à la validation des références et à 80 % de l’enveloppe ; `pause` ne soumet plus de job ; `amend` change le prompt de la génération suivante |
 | L2-10 | Démarrage et accueil : création d’univers (format, direction artistique avec images de style), import de l’univers de démo depuis l’interface (`POST /universes/demo`), accueil S1 | Playwright depuis une base vide : créer un univers → l’accueil propose « Nouveau personnage » ; l’import de démo est idempotent |
 | L2-11 | Galerie globale : filtres (entité mentionnée, modèle, état, coût, date), filtres enregistrés, actions groupées, « plus comme celle-ci » (pgvector) | Intégration : la recherche par similarité renvoie d’abord les sorties du même personnage (embedder factice) |
 

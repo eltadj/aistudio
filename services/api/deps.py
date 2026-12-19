@@ -11,12 +11,13 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.assets import AssetService, ObjectStore
-from studio_core.config import AssetsConfig, LintConfig
+from studio_core.config import AssetsConfig, LintConfig, UiConfig
 from studio_core.db.session import Database
 from studio_core.errors import Unauthorized
 from studio_core.ledger.lint import CanonLinter
 from studio_core.ledger.lint.linter import UniverseLinter
 from studio_core.media import MediaTools
+from studio_core.providers.budget import BudgetGuard
 from studio_core.providers.llm import LLMClient
 from studio_core.settings import Settings
 
@@ -109,3 +110,16 @@ def get_asset_service(
 
 
 AssetServiceDep = Annotated[AssetService, Depends(get_asset_service)]
+
+
+def get_budget_guard(request: Request, db: DatabaseDep) -> BudgetGuard:
+    return BudgetGuard(db, request.app.state.budget_config)
+
+
+def get_ui_config(request: Request) -> UiConfig:
+    config: UiConfig = request.app.state.ui_config
+    return config
+
+
+BudgetGuardDep = Annotated[BudgetGuard, Depends(get_budget_guard)]
+UiConfigDep = Annotated[UiConfig, Depends(get_ui_config)]

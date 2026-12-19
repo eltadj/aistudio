@@ -217,6 +217,89 @@
         "title": "AssetUrlOut",
         "type": "object"
       },
+      "BudgetOut": {
+        "properties": {
+          "confirm_above_usd": {
+            "description": "A paid action estimated above this needs an explicit confirmation",
+            "title": "Confirm Above Usd",
+            "type": "number"
+          },
+          "daily": {
+            "$ref": "#/components/schemas/CapUsageOut",
+            "description": "Every paid call today, all scopes together"
+          },
+          "day_start": {
+            "description": "Start of the day the daily caps count from",
+            "format": "date-time",
+            "title": "Day Start",
+            "type": "string"
+          },
+          "episode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapUsageOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The episode's budget, when one is named"
+          },
+          "lab": {
+            "$ref": "#/components/schemas/CapUsageOut",
+            "description": "Creative Lab generations today"
+          }
+        },
+        "required": [
+          "day_start",
+          "lab",
+          "daily",
+          "episode",
+          "confirm_above_usd"
+        ],
+        "title": "BudgetOut",
+        "type": "object"
+      },
+      "CapUsageOut": {
+        "properties": {
+          "cap_usd": {
+            "title": "Cap Usd",
+            "type": "number"
+          },
+          "remaining_usd": {
+            "title": "Remaining Usd",
+            "type": "number"
+          },
+          "reserved_usd": {
+            "description": "Reserved by calls still running",
+            "title": "Reserved Usd",
+            "type": "number"
+          },
+          "scope": {
+            "enum": [
+              "episode",
+              "lab",
+              "daily"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "spent_usd": {
+            "description": "Settled (today, for a daily cap)",
+            "title": "Spent Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "scope",
+          "cap_usd",
+          "spent_usd",
+          "reserved_usd",
+          "remaining_usd"
+        ],
+        "title": "CapUsageOut",
+        "type": "object"
+      },
       "CapsuleApproveIn": {
         "additionalProperties": false,
         "properties": {
@@ -3145,6 +3228,91 @@
         "summary": "Read Url",
         "tags": [
           "assets"
+        ]
+      }
+    },
+    "/api/v1/budget": {
+      "get": {
+        "description": "Spent and reserved today (Creative Lab, all scopes) and, with `episode_id`, that\nepisode's budget. The Lab cap is shared by every universe; `universe_id` only checks\nthat the episode belongs to it.",
+        "operationId": "get_budget_api_v1_budget_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "universe_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Universe Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "episode_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Episode Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Budget",
+        "tags": [
+          "budget"
         ]
       }
     },

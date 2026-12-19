@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
 
@@ -21,6 +22,7 @@ from studio_core.ledger.changesets import ChangeSetService, ValidationReport
 from studio_core.ledger.events import AnyEvent, EntityKind, Slug, StoredEvent
 from studio_core.ledger.lint.rules import AnyRule
 from studio_core.ledger.projections import EntityState
+from studio_core.providers.budget import BudgetView, CapUsage
 
 
 class _In(BaseModel):
@@ -348,4 +350,43 @@ class CapsuleItemOut(BaseModel):
             approved_at=item.approved_at,
             created_at=item.created_at,
             asset=AssetOut.of(asset),
+        )
+
+
+# ------------------------------------------------------------------ budget (M3-10)
+class CapUsageOut(BaseModel):
+    scope: Literal["episode", "lab", "daily"]
+    cap_usd: float
+    spent_usd: float = Field(description="Settled (today, for a daily cap)")
+    reserved_usd: float = Field(description="Reserved by calls still running")
+    remaining_usd: float
+
+    @classmethod
+    def of(cls, cap: CapUsage) -> CapUsageOut:
+        return cls(
+            scope=cap.scope,
+            cap_usd=float(cap.cap_usd),
+            spent_usd=float(cap.spent_usd),
+            reserved_usd=float(cap.reserved_usd),
+            remaining_usd=float(cap.remaining_usd),
+        )
+
+
+class BudgetOut(BaseModel):
+    day_start: datetime = Field(description="Start of the day the daily caps count from")
+    lab: CapUsageOut = Field(description="Creative Lab generations today")
+    daily: CapUsageOut = Field(description="Every paid call today, all scopes together")
+    episode: CapUsageOut | None = Field(description="The episode's budget, when one is named")
+    confirm_above_usd: float = Field(
+        description="A paid action estimated above this needs an explicit confirmation"
+    )
+
+    @classmethod
+    def of(cls, view: BudgetView, confirm_above_usd: Decimal) -> BudgetOut:
+        return cls(
+            day_start=view.day_start,
+            lab=CapUsageOut.of(view.lab),
+            daily=CapUsageOut.of(view.daily),
+            episode=CapUsageOut.of(view.episode) if view.episode is not None else None,
+            confirm_above_usd=float(confirm_above_usd),
         )

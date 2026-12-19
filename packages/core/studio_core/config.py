@@ -94,6 +94,7 @@ class BudgetConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     daily_cap_usd: Decimal = Field(gt=0)
+    lab_daily_cap_usd: Decimal = Field(gt=0)
     day_timezone: str = "UTC"
     llm_tokens_per_episode: int = Field(gt=0)
 
@@ -116,3 +117,16 @@ def load_budget_config(config_dir: Path) -> BudgetConfig:
         return BudgetConfig.model_validate(load_yaml("budgets.yaml", config_dir))
     except ValidationError as exc:
         raise ConfigError(f"invalid {config_dir / 'budgets.yaml'}: {exc}") from exc
+
+
+class UiConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    confirm_above_usd: Decimal = Field(ge=0)
+
+
+def load_ui_config(config_dir: Path) -> UiConfig:
+    try:
+        return UiConfig.model_validate(load_yaml("ui.yaml", config_dir))
+    except ValidationError as exc:
+        raise ConfigError(f"invalid {config_dir / 'ui.yaml'}: {exc}") from exc

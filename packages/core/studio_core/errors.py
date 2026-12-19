@@ -120,6 +120,15 @@ class BudgetExceeded(StudioError):
     title = "Budget exceeded"
 
 
+class ConfirmationRequired(StudioError):
+    """A paid action above the confirmation threshold was launched without confirming at
+    least its estimate (docs/plan.md, section 10, BudgetGuard)."""
+
+    code = "confirmation_required"
+    status = 409
+    title = "Confirm the estimated cost first"
+
+
 class ContentPolicyViolation(StudioError):
     code = "content_policy_violation"
     status = 422

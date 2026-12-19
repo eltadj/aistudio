@@ -12,8 +12,18 @@
         paths = await image_backend.run(request, dest_dir)
         spend.record(usd=0.12)                     # settled on exit, released on error
 
+    request = backend.build(spec, refs)            # pure: no network
+    estimate = await guard.estimate(request, scope="lab", confirm_above_usd=ui.confirm_above_usd)
+    estimate.check_confirmation(confirm_usd)       # ConfirmationRequired (409) if too low
+    async with guard.spend(..., scope="lab", generation_id=...) as spend: ...
+
+Every row has a scope (revision 2, M3-10): `episode` draws on the episode budget, `lab` (a
+Creative Lab generation, no episode) on the Lab's daily cap, `system` (embeddings, upkeep)
+on nothing but the global daily cap, which every scope draws on. A `lab` reservation never
+touches an episode budget.
+
 Each reservation is checked in its own transaction, with the episode row locked
-(`SELECT … FOR UPDATE`) and a transaction-scoped advisory lock for the daily cap, so
+(`SELECT … FOR UPDATE`) and a transaction-scoped advisory lock for the daily caps, so
 concurrent reservations are serialised and can never overshoot. Totals are computed from
 `cost_ledger`; `episodes.spent_usd` / `reserved_usd` are a cached copy rounded to cents.
 """
@@ -35,7 +45,13 @@ from sqlalchemy.orm import aliased
 from studio_core.config import BudgetConfig
 from studio_core.db import models
 from studio_core.db.session import Database
-from studio_core.errors import BudgetExceeded, InvalidInput, InvalidStateTransition, NotFound
+from studio_core.errors import (
+    BudgetExceeded,
+    ConfirmationRequired,
+    InvalidInput,
+    InvalidStateTransition,
+    NotFound,
+)
 from studio_core.logging import get_logger
 from studio_core.providers.base import JobHandle, ProviderRequest, VideoBackend
 
@@ -48,7 +64,9 @@ _ZERO = Decimal(0)
 TOKENS = "tokens"
 
 Number = Decimal | int | float | str
-Scope = Literal["episode", "daily", "tokens"]
+LedgerScope = Literal["episode", "lab", "system"]
+# What a refusal names: a ledger scope's own cap, the global daily cap or the token cap.
+Scope = Literal["episode", "lab", "daily", "tokens"]
 
 
 def _dec(value: Number) -> Decimal:
@@ -59,11 +77,24 @@ def _cents(value: Decimal) -> Decimal:
     return value.quantize(_CENTS, rounding=ROUND_HALF_UP)
 
 
+def _ledger_scope(scope: LedgerScope | None, episode_id: uuid.UUID | None) -> LedgerScope:
+    """An episode id means scope `episode`; without one, `lab` or `system` (the default)."""
+    if episode_id is not None:
+        if scope not in (None, "episode"):
+            raise InvalidInput(f"a {scope} reservation has no episode", field="scope")
+        return "episode"
+    if scope == "episode":
+        raise InvalidInput("an episode reservation needs episode_id", field="episode_id")
+    return scope or "system"
+
+
 @dataclass(frozen=True)
 class Reservation:
     id: uuid.UUID
     episode_id: uuid.UUID | None
     take_id: uuid.UUID | None
+    generation_id: uuid.UUID | None
+    scope: LedgerScope
     provider: str
     usd: Decimal
     units: Decimal
@@ -75,6 +106,8 @@ class Reservation:
             id=row.id,
             episode_id=row.episode_id,
             take_id=row.take_id,
+            generation_id=row.generation_id,
+            scope=row.scope,  # type: ignore[arg-type]  # checked by cost_ledger_scope_check
             provider=row.provider,
             usd=row.usd,
             units=row.units,
@@ -97,6 +130,64 @@ class EpisodeBudget:
     @property
     def remaining_usd(self) -> Decimal:
         return self.budget_usd - self.spent_usd - self.reserved_usd
+
+
+@dataclass(frozen=True)
+class CapUsage:
+    """One cap a reservation draws on: the episode budget, the Lab's or the global daily cap.
+    For a daily cap, `spent_usd` is what was settled today."""
+
+    scope: Literal["episode", "lab", "daily"]
+    cap_usd: Decimal
+    spent_usd: Decimal
+    reserved_usd: Decimal
+
+    @property
+    def remaining_usd(self) -> Decimal:
+        return max(_ZERO, self.cap_usd - self.spent_usd - self.reserved_usd)
+
+
+@dataclass(frozen=True)
+class BudgetView:
+    """What `GET /budget` shows: today's Lab and global caps, and an episode's budget."""
+
+    day_start: datetime
+    lab: CapUsage
+    daily: CapUsage
+    episode: CapUsage | None
+
+
+@dataclass(frozen=True)
+class Estimate:
+    """The cost a reservation for this request would hold, and the caps it would draw on."""
+
+    usd: Decimal
+    scope: LedgerScope
+    caps: tuple[CapUsage, ...]
+    confirm_above_usd: Decimal
+
+    @property
+    def requires_confirmation(self) -> bool:
+        return self.usd > self.confirm_above_usd
+
+    @property
+    def blocking(self) -> CapUsage | None:
+        """The first cap this cost would overshoot (a reservation would then be refused)."""
+        return next((c for c in self.caps if self.usd > c.remaining_usd), None)
+
+    def check_confirmation(self, confirm_usd: Number | None) -> None:
+        """Refuse a launch whose confirmed amount is below an estimate that needs one."""
+        if not self.requires_confirmation:
+            return
+        confirmed = None if confirm_usd is None else _dec(confirm_usd)
+        if confirmed is None or confirmed < self.usd:
+            raise ConfirmationRequired(
+                f"estimated {self.usd} $ is above {self.confirm_above_usd} $: confirm at least "
+                f"the estimate (confirmed {confirmed if confirmed is not None else 'nothing'})",
+                estimated_usd=str(self.usd),
+                confirm_usd=None if confirmed is None else str(confirmed),
+                confirm_above_usd=str(self.confirm_above_usd),
+            )
 
 
 class Spend:
@@ -164,17 +255,27 @@ class BudgetGuard:
         out = _outstanding().where(e.episode_id == episode_id, e.unit == TOKENS).subquery()
         return settled + await self._sum(s, select(func.sum(out.c.units)))
 
-    async def _daily(self, s: AsyncSession) -> Decimal:
-        """Settled today (in the configured zone) plus every outstanding reservation."""
+    async def _today(
+        self, s: AsyncSession, scope: LedgerScope | None = None
+    ) -> tuple[Decimal, Decimal]:
+        """(settled today in the configured zone, every outstanding reservation), for one
+        scope or for all of them."""
         e = models.CostLedgerEntry
-        settled = await self._sum(
-            s,
-            select(func.sum(e.usd)).where(
-                and_(e.kind == "settlement", e.created_at >= self._day_start())
-            ),
+        settled_stmt = select(func.sum(e.usd)).where(
+            and_(e.kind == "settlement", e.created_at >= self._day_start())
         )
-        out = _outstanding().subquery()
-        return settled + await self._sum(s, select(func.sum(out.c.usd)))
+        outstanding = _outstanding()
+        if scope is not None:
+            settled_stmt = settled_stmt.where(e.scope == scope)
+            outstanding = outstanding.where(e.scope == scope)
+        out = outstanding.subquery()
+        return await self._sum(s, settled_stmt), await self._sum(s, select(func.sum(out.c.usd)))
+
+    async def _daily(self, s: AsyncSession) -> Decimal:
+        return sum(await self._today(s), _ZERO)
+
+    async def _lab(self, s: AsyncSession) -> Decimal:
+        return sum(await self._today(s, "lab"), _ZERO)
 
     async def _lock_episode(self, s: AsyncSession, episode_id: uuid.UUID) -> models.Episode:
         episode = await s.scalar(
@@ -204,6 +305,66 @@ class BudgetGuard:
         async with self.db.session() as s:
             return await self._daily(s)
 
+    async def lab_spend(self) -> Decimal:
+        """Lab generations settled today plus outstanding Lab reservations."""
+        async with self.db.session() as s:
+            return await self._lab(s)
+
+    async def _caps(
+        self, s: AsyncSession, scope: LedgerScope, episode_id: uuid.UUID | None
+    ) -> tuple[CapUsage, ...]:
+        caps = []
+        if episode_id is not None:
+            episode = await s.get(models.Episode, episode_id)
+            if episode is None:
+                raise NotFound(f"episode {episode_id} not found")
+            caps.append(
+                CapUsage(
+                    "episode",
+                    episode.budget_usd,
+                    await self._episode_spent(s, episode_id),
+                    await self._episode_reserved(s, episode_id),
+                )
+            )
+        if scope == "lab":
+            lab_cap = self.config.lab_daily_cap_usd
+            caps.append(CapUsage("lab", lab_cap, *await self._today(s, "lab")))
+        caps.append(CapUsage("daily", self.config.daily_cap_usd, *await self._today(s)))
+        return tuple(caps)
+
+    async def view(self, *, episode_id: uuid.UUID | None = None) -> BudgetView:
+        """Today's Lab and global caps, and the episode's budget when one is named."""
+        async with self.db.session() as s:
+            caps = await self._caps(s, "lab", episode_id)
+        return BudgetView(
+            day_start=self._day_start(),
+            episode=caps[0] if episode_id is not None else None,
+            lab=caps[-2],
+            daily=caps[-1],
+        )
+
+    async def estimate(
+        self,
+        request: ProviderRequest,
+        *,
+        confirm_above_usd: Number,
+        episode_id: uuid.UUID | None = None,
+        scope: LedgerScope | None = None,
+    ) -> Estimate:
+        """What reserving `request` would hold: its `estimated_cost_usd`, the very amount
+        `submit` and `spend` reserve, so an estimate and its reservation always agree.
+
+        `request` comes from `backend.build(spec, refs)`, which is pure (no network)."""
+        ledger_scope = _ledger_scope(scope, episode_id)
+        async with self.db.session() as s:
+            caps = await self._caps(s, ledger_scope, episode_id)
+        return Estimate(
+            usd=_dec(request.estimated_cost_usd),
+            scope=ledger_scope,
+            caps=caps,
+            confirm_above_usd=_dec(confirm_above_usd),
+        )
+
     # ------------------------------------------------------------ reservations
     def _refuse(self, scope: Scope, detail: str, **extra: object) -> BudgetExceeded:
         log.warning("budget.refused", scope=scope, detail=detail, **extra)
@@ -218,11 +379,15 @@ class BudgetGuard:
         unit: str,
         episode_id: uuid.UUID | None = None,
         take_id: uuid.UUID | None = None,
+        generation_id: uuid.UUID | None = None,
+        scope: LedgerScope | None = None,
     ) -> Reservation:
-        """Hold `usd` against the episode budget and the daily cap, or raise BudgetExceeded."""
+        """Hold `usd` against the caps of its scope (the episode budget, or the Lab's daily
+        cap) and the global daily cap, or raise BudgetExceeded."""
         amount, quantity = _dec(usd), _dec(units)
         if amount < 0 or quantity < 0:
             raise InvalidInput("a reservation cannot be negative")
+        ledger_scope = _ledger_scope(scope, episode_id)
         async with self.db.session() as s:
             episode = await self._lock_episode(s, episode_id) if episode_id else None
             await s.execute(select(func.pg_advisory_xact_lock(_DAILY_LOCK_KEY)))
@@ -250,6 +415,16 @@ class BudgetGuard:
                         reserved_usd=str(reserved),
                         requested_usd=str(amount),
                     )
+            if ledger_scope == "lab":
+                lab = await self._lab(s)
+                if lab + amount > self.config.lab_daily_cap_usd:
+                    raise self._refuse(
+                        "lab",
+                        f"Lab daily cap: {lab} + {amount} > {self.config.lab_daily_cap_usd}",
+                        lab_usd=str(lab),
+                        lab_daily_cap_usd=str(self.config.lab_daily_cap_usd),
+                        requested_usd=str(amount),
+                    )
             daily = await self._daily(s)
             if daily + amount > self.config.daily_cap_usd:
                 raise self._refuse(
@@ -263,6 +438,8 @@ class BudgetGuard:
             row = models.CostLedgerEntry(
                 episode_id=episode_id,
                 take_id=take_id,
+                generation_id=generation_id,
+                scope=ledger_scope,
                 provider=provider,
                 kind="reservation",
                 units=quantity,
@@ -280,7 +457,9 @@ class BudgetGuard:
             reservation_id=str(reservation.id),
             provider=provider,
             usd=str(amount),
+            scope=ledger_scope,
             episode_id=str(episode_id) if episode_id else None,
+            generation_id=str(generation_id) if generation_id else None,
         )
         return reservation
 
@@ -315,6 +494,8 @@ class BudgetGuard:
             row = entry(
                 episode_id=reservation.episode_id,
                 take_id=reservation.take_id,
+                generation_id=reservation.generation_id,
+                scope=reservation.scope,
                 provider=reservation.provider,
                 kind=kind,
                 units=reservation.units if units is None else units,
@@ -360,6 +541,8 @@ class BudgetGuard:
         unit: str,
         episode_id: uuid.UUID | None = None,
         take_id: uuid.UUID | None = None,
+        generation_id: uuid.UUID | None = None,
+        scope: LedgerScope | None = None,
     ) -> Submitted:
         """Reserve the request's estimated cost, then submit it. A failed submit releases."""
         if request.backend_id != backend.backend_id:
@@ -373,6 +556,8 @@ class BudgetGuard:
             unit=unit,
             episode_id=episode_id,
             take_id=take_id,
+            generation_id=generation_id,
+            scope=scope,
         )
         try:
             handle = await backend.submit(request)
@@ -391,6 +576,8 @@ class BudgetGuard:
         unit: str,
         episode_id: uuid.UUID | None = None,
         take_id: uuid.UUID | None = None,
+        generation_id: uuid.UUID | None = None,
+        scope: LedgerScope | None = None,
     ) -> AsyncIterator[Spend]:
         """Reserve around a synchronous paid call: settled on exit (at the recorded cost, or
         the estimate), released if the block raises."""
@@ -401,6 +588,8 @@ class BudgetGuard:
             unit=unit,
             episode_id=episode_id,
             take_id=take_id,
+            generation_id=generation_id,
+            scope=scope,
         )
         handle = Spend(reservation)
         try:

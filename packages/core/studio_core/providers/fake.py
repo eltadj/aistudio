@@ -372,6 +372,7 @@ class FakeAudioBackend:
         *,
         latency_s: float = 0.0,
         failures: FakeFailures | None = None,
+        cost_usd_per_1k_chars: float | None = None,
         cost_factor: float = 1.0,
         chars_per_s: float = 15.0,
     ) -> None:
@@ -379,6 +380,9 @@ class FakeAudioBackend:
         self.backend_id = caps.backend_id
         self.latency_s = latency_s
         self.failures = failures or _no_failures()
+        self.cost_usd_per_1k_chars = (
+            caps.cost_usd_per_1k_chars if cost_usd_per_1k_chars is None else cost_usd_per_1k_chars
+        )
         self.cost_factor = cost_factor
         self.chars_per_s = chars_per_s
         self.calls: list[ProviderRequest] = []
@@ -401,7 +405,8 @@ class FakeAudioBackend:
         else:
             line = spec.params.get("text")
             body.update(spoken=line if isinstance(line, str) else spec.prompt, n=spec.n_outputs)
-        cost = self.caps.voice_cost(len(body["spoken"]))
+        price = self.cost_usd_per_1k_chars or 0.0
+        cost = round(price * len(body["spoken"]) / 1000, 4)
         return ProviderRequest.of(self.backend_id, body, cost)
 
     async def run(self, req: ProviderRequest, dest_dir: Path) -> list[Path]:

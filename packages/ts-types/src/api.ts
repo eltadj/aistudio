@@ -95,6 +95,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Budget
+         * @description Spent and reserved today (Creative Lab, all scopes) and, with `episode_id`, that
+         *     episode's budget. The Lab cap is shared by every universe; `universe_id` only checks
+         *     that the episode belongs to it.
+         */
+        get: operations["get_budget_api_v1_budget_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/capsule-items/{item_id}": {
         parameters: {
             query?: never;
@@ -522,6 +544,48 @@ export interface components {
             expires_at: string;
             /** Url */
             url: string;
+        };
+        /** BudgetOut */
+        BudgetOut: {
+            /**
+             * Confirm Above Usd
+             * @description A paid action estimated above this needs an explicit confirmation
+             */
+            confirm_above_usd: number;
+            /** @description Every paid call today, all scopes together */
+            daily: components["schemas"]["CapUsageOut"];
+            /**
+             * Day Start
+             * Format: date-time
+             * @description Start of the day the daily caps count from
+             */
+            day_start: string;
+            /** @description The episode's budget, when one is named */
+            episode: components["schemas"]["CapUsageOut"] | null;
+            /** @description Creative Lab generations today */
+            lab: components["schemas"]["CapUsageOut"];
+        };
+        /** CapUsageOut */
+        CapUsageOut: {
+            /** Cap Usd */
+            cap_usd: number;
+            /** Remaining Usd */
+            remaining_usd: number;
+            /**
+             * Reserved Usd
+             * @description Reserved by calls still running
+             */
+            reserved_usd: number;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "episode" | "lab" | "daily";
+            /**
+             * Spent Usd
+             * @description Settled (today, for a daily cap)
+             */
+            spent_usd: number;
         };
         /** CapsuleApproveIn */
         CapsuleApproveIn: {
@@ -1831,6 +1895,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetUrlOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_budget_api_v1_budget_get: {
+        parameters: {
+            query?: {
+                universe_id?: string | null;
+                episode_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetOut"];
                 };
             };
             /** @description Client error */

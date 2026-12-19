@@ -32,7 +32,11 @@ CONFIG = Path(__file__).resolve().parents[2] / "config"
 
 
 def config(**overrides: Any) -> BudgetConfig:
-    values: dict[str, Any] = {"daily_cap_usd": 1000, "llm_tokens_per_episode": 2_000_000}
+    values: dict[str, Any] = {
+        "daily_cap_usd": 1000,
+        "lab_daily_cap_usd": 1000,
+        "llm_tokens_per_episode": 2_000_000,
+    }
     return BudgetConfig.model_validate({**values, **overrides})
 
 
@@ -62,6 +66,7 @@ async def episode_row(db: Database, episode_id: uuid.UUID) -> models.Episode:
 def test_committed_budget_config() -> None:
     cfg = load_budget_config(CONFIG)
     assert cfg.daily_cap_usd == Decimal(150) and cfg.llm_tokens_per_episode == 2_000_000
+    assert cfg.lab_daily_cap_usd == Decimal(30)
     with pytest.raises(ValueError, match="unknown time zone"):
         config(day_timezone="Mars/Olympus")
 

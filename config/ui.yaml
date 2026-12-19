@@ -1,0 +1,2 @@
+# Interface thresholds (docs/plan.md, section 17). Starting values "à calibrer".
+confirm_above_usd: 1 # a paid action estimated above this asks for an explicit confirmation
