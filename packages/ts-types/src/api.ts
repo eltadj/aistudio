@@ -625,6 +625,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/references/camera-presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Camera Presets
+         * @description The camera presets the planner aims at, the default first.
+         */
+        get: operations["list_camera_presets_api_v1_references_camera_presets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/references/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan References
+         * @description References proposed for a prompt (rules-1, Lab version): for each mentioned entity
+         *     its anchor and the view closest to the camera preset, in its outfit; the images of the
+         *     prompt and the exploration's pinned ones; a complement by score; then the overrides.
+         *     Nothing is written.
+         */
+        post: operations["plan_references_api_v1_references_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stream": {
         parameters: {
             query?: never;
@@ -925,6 +968,18 @@ export interface components {
             episode: components["schemas"]["CapUsageOut"] | null;
             /** @description Creative Lab generations today */
             lab: components["schemas"]["CapUsageOut"];
+        };
+        /** CameraPresetOut */
+        CameraPresetOut: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Yaw
+             * @description Same sense as capsule items: 0 = facing the camera
+             */
+            yaw: number;
         };
         /** CapUsageOut */
         CapUsageOut: {
@@ -2609,6 +2664,22 @@ export interface components {
             /** Values */
             values: string[] | null;
         };
+        /** PlannedReferenceOut */
+        PlannedReferenceOut: {
+            asset: components["schemas"]["AssetOut"];
+            /**
+             * Entity Name
+             * @description Current name of the entity it shows
+             */
+            entity_name: string | null;
+            /** @description As it goes into spec_draft.references */
+            reference: components["schemas"]["SpecReference"];
+            /**
+             * Tag
+             * @description @Image1, @Video1… as the prompt names it
+             */
+            tag: string;
+        };
         /** PresignedUploadOut */
         PresignedUploadOut: {
             /**
@@ -2874,6 +2945,122 @@ export interface components {
             role: components["schemas"]["RefRole"];
             /** Sha256 */
             sha256: string;
+        };
+        /** ReferenceLimitsOut */
+        ReferenceLimitsOut: {
+            /** Audios */
+            audios: number;
+            /** Images */
+            images: number;
+            /** Videos */
+            videos: number;
+        };
+        /**
+         * ReferenceOverride
+         * @description Manual change to the package proposed by the reference planner.
+         */
+        ReferenceOverride: {
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            item?: components["schemas"]["ReferenceItem"] | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "add" | "remove" | "replace" | "pin";
+            /** Target Asset Id */
+            target_asset_id?: string | null;
+        };
+        /** ReferencePlanIn */
+        ReferencePlanIn: {
+            /**
+             * Backend Id
+             * @description Its reference limits bound the plan
+             */
+            backend_id: string;
+            /**
+             * Camera Preset
+             * @description Entry of config/lab_presets.yaml (default: default_camera)
+             */
+            camera_preset?: string | null;
+            /**
+             * Exploration Id
+             * @description Its pinned references and imported images join the plan
+             */
+            exploration_id?: string | null;
+            /**
+             * Operator
+             * @description An image edit or variation keeps a place for its source
+             * @default generate
+             * @enum {string}
+             */
+            operator: "generate" | "edit" | "continue" | "variation" | "tts" | "voice_design" | "upscale";
+            /**
+             * Outfits
+             * @description Outfit slug by entity id (the outfit selector)
+             * @default {}
+             */
+            outfits: {
+                [key: string]: string;
+            };
+            /**
+             * Overrides
+             * @description remove, replace, add, pin; applied by kind
+             * @default []
+             */
+            overrides: components["schemas"]["ReferenceOverride"][];
+            prompt_doc: components["schemas"]["PromptDoc"];
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
+        /** ReferencePlanOut */
+        ReferencePlanOut: {
+            /** Camera Preset */
+            camera_preset: string;
+            /** @description What the model accepts for this operator */
+            limits: components["schemas"]["ReferenceLimitsOut"];
+            /** Planner Version */
+            planner_version: string;
+            /** Problems */
+            problems: components["schemas"]["ReferenceProblemOut"][];
+            /**
+             * Prompt
+             * @description The provider's text: mentions with their tags
+             */
+            prompt: string;
+            /** @description The prompt with each mention's current name */
+            prompt_doc: components["schemas"]["PromptDoc"];
+            /** References */
+            references: components["schemas"]["PlannedReferenceOut"][];
+        };
+        /** ReferenceProblemOut */
+        ReferenceProblemOut: {
+            /**
+             * Blocking
+             * @description A launch would be refused until it is fixed
+             */
+            blocking: boolean;
+            /**
+             * Code
+             * @description no_references, no_anchor, archived, dropped, over_limit, two_outfits
+             */
+            code: string;
+            /** Entity Id */
+            entity_id: string | null;
+            /** Message */
+            message: string;
         };
         /**
          * Region
@@ -4916,6 +5103,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PromptResolveOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_camera_presets_api_v1_references_camera_presets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CameraPresetOut"][];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    plan_references_api_v1_references_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferencePlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferencePlanOut"];
                 };
             };
             /** @description Client error */

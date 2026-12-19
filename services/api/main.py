@@ -29,6 +29,7 @@ from services.api.routers import (
     generations,
     health,
     mentions,
+    references,
     stream,
     universes,
 )
@@ -37,6 +38,7 @@ from studio_core.assets import ObjectStore, S3ObjectStore
 from studio_core.config import (
     load_assets_config,
     load_budget_config,
+    load_lab_presets,
     load_lint_config,
     load_ui_config,
     load_workflows_config,
@@ -72,6 +74,7 @@ def create_app(
         app.state.budget_config = load_budget_config(s.config_dir)
         app.state.ui_config = load_ui_config(s.config_dir)
         app.state.workflows_config = load_workflows_config(s.config_dir)
+        app.state.lab_presets = load_lab_presets(s.config_dir)
         app.state.backends = BackendPool(
             app.state.capabilities,
             include_fakes=s.studio_env != "prod",
@@ -150,6 +153,7 @@ def create_app(
     api.include_router(budget.router)
     api.include_router(capabilities.router)
     api.include_router(mentions.router)
+    api.include_router(references.router)
     api.include_router(stream.router)
     api.include_router(dev.router)
     app.include_router(api)

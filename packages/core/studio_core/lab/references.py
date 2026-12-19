@@ -1,0 +1,678 @@
+"""References of a Lab generation (docs/plan.md 11, revision 2; ticket L1-04).
+
+`plan_lab_references` applies the hard constraints of the rules-1 planner to every entity
+the prompt mentions, without story time: the outfit comes from the selector and the camera
+angle from a preset (config/lab_presets.yaml). Then it completes by score, leaving a
+margin, and applies the person's overrides (remove, replace, add, pin). Every reference
+carries its reason, its `source` (auto, manual, pinned) and its `scope` (canonical,
+approved, candidate, temporary). The planning itself is pure and deterministic; loading
+the capsules and the scopes is the only I/O.
+
+`render_prompt` turns a `PromptDoc` into the text the provider reads: a mention becomes
+the entity's current name followed by the tags of its references ("Mira (@Image1
+@Image2)"), an image dropped in the text becomes its tag. The stored `PromptDoc` is never
+rewritten: a rename shows at the next rendering.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Literal, cast
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from studio_core.assets.index import yaw_distance
+from studio_core.config import CameraPreset, LabReferencesConfig
+from studio_core.db import models
+from studio_core.errors import InvalidInput, NotFound
+from studio_core.ir.base import EntityRef
+from studio_core.ir.generation import ReferenceItem, RefRole
+from studio_core.ir.lab import GenerationSpec, ReferenceOverride, SpecReference
+from studio_core.ir.prompt import MentionSegment, PromptDoc, RefSegment, TextSegment
+
+PLANNER_VERSION = "rules-1-lab"
+
+Media = Literal["image", "video", "audio"]
+Scope = Literal["canonical", "approved", "candidate", "temporary"]
+Source = Literal["auto", "manual", "pinned"]
+
+_SCOPE_RANK: dict[str, int] = {"canonical": 0, "approved": 1, "candidate": 2, "temporary": 3}
+_TAG_PREFIX: dict[str, str] = {"image": "Image", "video": "Video", "audio": "Audio"}
+# Capsule roles the complement by score may use (never a negative, a voice or a motion).
+_FILL_ROLES = frozenset({"anchor", "view", "expression", "outfit", "detail", "plate"})
+_PERSON_KINDS = frozenset({"character", "creature"})
+# Role of an image, video or sound the person brings: an image to follow, a movement, a voice.
+_TEMPORARY_ROLES: dict[str, RefRole] = {
+    "image": RefRole.KEYFRAME,
+    "video": RefRole.MOTION,
+    "audio": RefRole.VOICE,
+}
+
+
+# ------------------------------------------------------------------ inputs
+@dataclass(frozen=True, slots=True)
+class Candidate:
+    """An approved capsule item of a mentioned entity."""
+
+    asset_id: UUID
+    sha256: str
+    media: Media
+    capsule_role: str
+    view_yaw: int | None
+    view_pitch: int | None
+    outfit: str | None
+    is_anchor: bool
+    approved_at: datetime | None
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class MentionedEntity:
+    ref: EntityRef
+    kind: str
+    name: str
+    lifecycle: str
+    items: tuple[Candidate, ...] = ()
+
+    @property
+    def scope(self) -> Scope:
+        """An approved item of a canonical entity is canon; of a draft, only approved."""
+        return "canonical" if self.lifecycle == "canonical" else "approved"
+
+
+@dataclass(frozen=True, slots=True)
+class Problem:
+    code: str
+    message: str
+    blocking: bool = False
+    entity_id: UUID | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Limits:
+    images: int
+    videos: int
+    audios: int
+
+
+@dataclass(frozen=True)
+class LabReferencePlan:
+    references: list[SpecReference]
+    problems: list[Problem]
+    limits: Limits
+    planner_version: str = PLANNER_VERSION
+
+    def count(self, media: Media) -> int:
+        return sum(1 for r in self.references if r.item.media == media)
+
+    @property
+    def blocking(self) -> bool:
+        return any(p.blocking for p in self.problems)
+
+
+# ------------------------------------------------------------------ helpers
+def ref_role(entity_kind: str, capsule_role: str) -> RefRole:
+    """The role a capsule item plays in a request."""
+    match capsule_role:
+        case "outfit":
+            return RefRole.OUTFIT
+        case "detail":
+            return RefRole.DETAIL
+        case "style":
+            return RefRole.STYLE
+        case "motion":
+            return RefRole.MOTION
+        case "voice":
+            return RefRole.VOICE
+        case "plate":
+            return RefRole.LOCATION_PLATE
+    match entity_kind:
+        case "location":
+            return RefRole.LOCATION_PLATE
+        case "prop":
+            return RefRole.PROP
+        case "outfit":
+            return RefRole.OUTFIT
+    return RefRole.IDENTITY
+
+
+def _by_outfit(items: Iterable[Candidate], outfit: str | None) -> list[Candidate]:
+    """Same rule as the ReferenceIndex: that outfit, else items with none, never another."""
+    items = list(items)
+    if outfit is None:
+        return items
+    exact = [i for i in items if i.outfit == outfit]
+    return exact or [i for i in items if i.outfit is None]
+
+
+def _front_first(items: Iterable[Candidate]) -> list[Candidate]:
+    return sorted(
+        items,
+        key=lambda i: (
+            abs(i.view_yaw) if i.view_yaw is not None else 999,
+            abs(i.view_pitch or 0),
+            i.created_at,
+            str(i.asset_id),
+        ),
+    )
+
+
+def _nearest(items: Iterable[Candidate], yaw: int) -> list[Candidate]:
+    """Views ranked by their angle to `yaw`; ties to eye level, anchors, then the oldest."""
+    return sorted(
+        (i for i in items if i.view_yaw is not None),
+        key=lambda i: (
+            yaw_distance(i.view_yaw or 0, yaw),
+            abs(i.view_pitch or 0),
+            not i.is_anchor,
+            i.created_at,
+            str(i.asset_id),
+        ),
+    )
+
+
+@dataclass
+class _Picker:
+    """The references chosen so far, with the outfit each entity is shown in."""
+
+    limits: Limits
+    chosen: list[SpecReference] = field(default_factory=list)
+    outfits: dict[UUID, str] = field(default_factory=dict)
+
+    def has(self, asset_id: UUID) -> bool:
+        return any(r.item.asset_id == asset_id for r in self.chosen)
+
+    def count(self, media: str) -> int:
+        return sum(1 for r in self.chosen if r.item.media == media)
+
+    def leaks(self, entity: MentionedEntity, item: Candidate) -> bool:
+        """Never two outfits for the same entity."""
+        worn = self.outfits.get(entity.ref.entity_id)
+        return item.outfit is not None and worn is not None and item.outfit != worn
+
+    def take(
+        self, entity: MentionedEntity, item: Candidate, *, label: str, reason: str
+    ) -> SpecReference | None:
+        if self.has(item.asset_id) or self.leaks(entity, item):
+            return None
+        ref = SpecReference(
+            item=ReferenceItem(
+                asset_id=item.asset_id,
+                sha256=item.sha256,
+                media=item.media,
+                role=ref_role(entity.kind, item.capsule_role),
+                entity=entity.ref,
+                label=label,
+                reason=reason,
+            ),
+            source="auto",
+            scope=entity.scope,
+        )
+        self.chosen.append(ref)
+        if item.outfit is not None:
+            self.outfits.setdefault(entity.ref.entity_id, item.outfit)
+        return ref
+
+
+def _view_phrase(item: Candidate, camera: CameraPreset) -> str:
+    return camera.prompt if item.view_yaw is not None else "reference"
+
+
+# ------------------------------------------------------------------ planning (pure)
+def plan_lab_references(
+    entities: Sequence[MentionedEntity],
+    *,
+    camera_id: str,
+    camera: CameraPreset,
+    limits: Limits,
+    config: LabReferencesConfig,
+    outfits: Mapping[UUID, str] | None = None,
+    temporary: Sequence[SpecReference] = (),
+    overrides: Sequence[ReferenceOverride] = (),
+    scopes: Mapping[UUID, Scope] | None = None,
+) -> LabReferencePlan:
+    """The references of a Lab generation, in the order that fixes @Image1, @Image2…
+
+    1. Hard constraints, per entity in mention order: a person gets its anchor (front first)
+       and the view closest to the camera preset, in its outfit; a prop, an outfit or a
+       location gets its anchor (a location its plate first).
+    2. `temporary` references (images dropped in the prompt, pinned imports) follow; if the
+       model's maximum is reached, automatic references are dropped first.
+    3. Complement by score (angle, approval, recency) while `limits.images - margin` is not
+       reached, never a second outfit for an entity.
+    4. Overrides, by kind: remove, replace, add, pin. They may break the margin, never the
+       model's maximum (a blocking problem), and a second outfit is reported.
+    """
+    outfits = dict(outfits or {})
+    picker = _Picker(limits=limits, outfits=dict(outfits))
+    problems: list[Problem] = []
+
+    for entity in entities:
+        eid = entity.ref.entity_id
+        if entity.lifecycle == "archived":
+            problems.append(
+                Problem("archived", f"{entity.name} est archivé : aucune référence", entity_id=eid)
+            )
+            continue
+        images = [i for i in entity.items if i.media == "image"]
+        wanted = _by_outfit(images, outfits.get(eid))
+        if not images:
+            problems.append(
+                Problem(
+                    "no_references",
+                    f"{entity.name} n’a encore aucune référence approuvée",
+                    entity_id=eid,
+                )
+            )
+            continue
+        if entity.kind == "location":
+            plates = [i for i in wanted if i.capsule_role == "plate"]
+            anchors = _front_first(plates) + _front_first(i for i in wanted if i.is_anchor)
+            reason, phrase = "plaque du lieu", "location plate"
+        else:
+            anchors = _front_first(i for i in wanted if i.is_anchor)
+            reason = "ancre de face" if entity.kind in _PERSON_KINDS else "ancre"
+            phrase = "front anchor" if entity.kind in _PERSON_KINDS else "anchor"
+        if anchors:
+            first = anchors[0]
+            if entity.kind in _PERSON_KINDS and first.view_yaw not in (None, 0):
+                reason, phrase = "ancre", "anchor"
+            picker.take(entity, first, label=f"{entity.name}, {phrase}", reason=reason)
+        else:
+            problems.append(
+                Problem(
+                    "no_anchor",
+                    f"{entity.name} n’a pas encore d’ancre approuvée",
+                    entity_id=eid,
+                )
+            )
+        if entity.kind in _PERSON_KINDS:
+            views = [
+                i
+                for i in _nearest(wanted, camera.yaw)
+                if i.capsule_role in ("anchor", "view", "outfit") and not picker.has(i.asset_id)
+            ]
+            if views:
+                picker.take(
+                    entity,
+                    views[0],
+                    label=f"{entity.name}, {_view_phrase(views[0], camera)}",
+                    reason=f"vue la plus proche du {camera.label}"
+                    if camera.yaw
+                    else "vue la plus proche de face",
+                )
+
+    # 2. Temporary references: the person's own images, kept before automatic ones.
+    for ref in temporary:
+        if not picker.has(ref.item.asset_id):
+            picker.chosen.append(ref)
+    dropped = 0
+    for media, limit in (("image", limits.images), ("video", limits.videos)):
+        while picker.count(media) > limit:
+            autos = [r for r in picker.chosen if r.item.media == media and r.source == "auto"]
+            if not autos:
+                break
+            picker.chosen.remove(autos[-1])
+            dropped += 1
+    if dropped:
+        problems.append(
+            Problem(
+                "dropped",
+                f"{dropped} référence(s) automatique(s) écartée(s) faute de place",
+            )
+        )
+
+    # 3. Complement by score.
+    room = limits.images - config.margin
+    candidates: list[tuple[float, MentionedEntity, Candidate]] = []
+    by_age = sorted(
+        {i.approved_at or i.created_at for e in entities for i in e.items}, reverse=True
+    )
+    for entity in entities:
+        if entity.lifecycle == "archived":
+            continue
+        worn = outfits.get(entity.ref.entity_id)
+        for item in entity.items:
+            if worn is not None and item.outfit not in (None, worn):
+                continue  # an item without outfit shows none; another outfit would leak
+            if item.media != "image" or item.capsule_role not in _FILL_ROLES:
+                continue
+            if picker.has(item.asset_id):
+                continue
+            candidates.append((_score(item, camera, by_age, config), entity, item))
+    candidates.sort(key=lambda c: (-c[0], str(c[2].asset_id)))
+    for _, entity, item in candidates:
+        if picker.count("image") >= room:
+            break
+        label = f"{entity.name}, {item.capsule_role}"
+        picker.take(entity, item, label=label, reason=_fill_reason(item, camera, config))
+
+    references = apply_overrides(picker.chosen, overrides, scopes or {})
+    problems += _check(references, limits, entities)
+    return LabReferencePlan(references=references, problems=problems, limits=limits)
+
+
+def _score(
+    item: Candidate, camera: CameraPreset, by_age: Sequence[datetime], config: LabReferencesConfig
+) -> float:
+    """Angle to the camera preset, approval (every candidate is approved, so 1 until the
+    first passes are labelled) and recency (rank of its approval date)."""
+    angle = 1 - yaw_distance(item.view_yaw, camera.yaw) / 180 if item.view_yaw is not None else 0.5
+    stamp = item.approved_at or item.created_at
+    recency = 1.0 if len(by_age) < 2 else 1 - by_age.index(stamp) / (len(by_age) - 1)
+    w = config.score
+    return w.angle * angle + w.approval * 1.0 + w.recency * recency
+
+
+def _fill_reason(item: Candidate, camera: CameraPreset, config: LabReferencesConfig) -> str:
+    match item.capsule_role:
+        case "expression":
+            return "expression approuvée"
+        case "detail":
+            return "détail approuvé"
+        case "outfit":
+            return f"tenue {item.outfit}" if item.outfit else "tenue"
+    if item.view_yaw is not None:
+        if yaw_distance(item.view_yaw, camera.yaw) > config.near_view_deg:
+            return "autre angle approuvé"
+        return f"vue proche du {camera.label}" if camera.yaw else "vue proche de face"
+    return "référence approuvée"
+
+
+def apply_overrides(
+    references: Sequence[SpecReference],
+    overrides: Sequence[ReferenceOverride],
+    scopes: Mapping[UUID, Scope],
+) -> list[SpecReference]:
+    """Overrides by kind, in the plan's order (remove, replace, add, pin), each group in the
+    order given. An added or replacing reference is `manual`, a pinned one `pinned`; its
+    scope is what the server knows of the asset, never what the client claims."""
+    result = list(references)
+
+    def manual(item: ReferenceItem, source: Source) -> SpecReference:
+        return SpecReference(item=item, source=source, scope=scopes.get(item.asset_id, "temporary"))
+
+    def index_of(asset_id: UUID | None) -> int:
+        for i, ref in enumerate(result):
+            if ref.item.asset_id == asset_id:
+                return i
+        raise InvalidInput(
+            f"override: asset {asset_id} is not among the references", field="overrides"
+        )
+
+    ordered = sorted(
+        enumerate(overrides),
+        key=lambda o: (("remove", "replace", "add", "pin").index(o[1].op), o[0]),
+    )
+    for _, override in ordered:
+        match override.op:
+            case "remove":
+                result.pop(index_of(override.target_asset_id))
+            case "replace":
+                assert override.item is not None
+                result[index_of(override.target_asset_id)] = manual(override.item, "manual")
+            case "add":
+                assert override.item is not None
+                if all(r.item.asset_id != override.item.asset_id for r in result):
+                    result.append(manual(override.item, "manual"))
+            case "pin":
+                assert override.item is not None
+                pinned = manual(override.item, "pinned")
+                at = next(
+                    (i for i, r in enumerate(result) if r.item.asset_id == pinned.item.asset_id),
+                    None,
+                )
+                if at is None:
+                    result.append(pinned)
+                else:
+                    result[at] = SpecReference(
+                        item=result[at].item, source="pinned", scope=result[at].scope
+                    )
+    # One reference per asset, first occurrence kept.
+    seen: set[UUID] = set()
+    unique = []
+    for ref in result:
+        if ref.item.asset_id not in seen:
+            seen.add(ref.item.asset_id)
+            unique.append(ref)
+    return unique
+
+
+def _check(
+    references: Sequence[SpecReference], limits: Limits, entities: Sequence[MentionedEntity]
+) -> list[Problem]:
+    problems = []
+    for media, limit in (
+        ("image", limits.images),
+        ("video", limits.videos),
+        ("audio", limits.audios),
+    ):
+        count = sum(1 for r in references if r.item.media == media)
+        if count > limit:
+            problems.append(
+                Problem(
+                    "over_limit",
+                    f"{count} {media}(s) de référence pour un maximum de {limit} : retirez-en",
+                    blocking=True,
+                )
+            )
+    names = {e.ref.entity_id: e.name for e in entities}
+    worn: dict[UUID, set[str]] = {}
+    outfit_of = {i.asset_id: i.outfit for e in entities for i in e.items}
+    for ref in references:
+        entity = ref.item.entity
+        outfit = outfit_of.get(ref.item.asset_id)
+        if entity is not None and outfit is not None:
+            worn.setdefault(entity.entity_id, set()).add(outfit)
+    for eid, outfits in worn.items():
+        if len(outfits) > 1:
+            problems.append(
+                Problem(
+                    "two_outfits",
+                    f"{names.get(eid, 'Une entité')} porte deux tenues : "
+                    f"{', '.join(sorted(outfits))}",
+                    entity_id=eid,
+                )
+            )
+    return problems
+
+
+# ------------------------------------------------------------------ rendering (pure)
+def tags_by_asset(references: Sequence[SpecReference]) -> dict[UUID, str]:
+    """@Image1, @Video1, @Audio1… numbered per media in the references' order."""
+    counts: dict[str, int] = {}
+    tags: dict[UUID, str] = {}
+    for ref in references:
+        media = ref.item.media
+        counts[media] = counts.get(media, 0) + 1
+        tags.setdefault(ref.item.asset_id, f"@{_TAG_PREFIX[media]}{counts[media]}")
+    return tags
+
+
+def render_prompt(
+    doc: PromptDoc, references: Sequence[SpecReference], names: Mapping[UUID, str]
+) -> str:
+    """The provider's text: a mention becomes the entity's current name (the stored label
+    only if the entity is unknown) and the tags of its image and video references; an image
+    in the text becomes its tag, or disappears if it is no longer a reference."""
+    tags = tags_by_asset(references)
+    parts: list[str] = []
+    for segment in doc.segments:
+        match segment:
+            case TextSegment(text=text):
+                parts.append(text)
+            case MentionSegment(entity=entity, label=label):
+                name = names.get(entity.entity_id, label)
+                shown = [
+                    tags[r.item.asset_id]
+                    for r in references
+                    if r.item.entity is not None
+                    and r.item.entity.entity_id == entity.entity_id
+                    and r.item.media != "audio"
+                ]
+                parts.append(f"{name} ({' '.join(dict.fromkeys(shown))})" if shown else name)
+            case RefSegment(asset_id=asset_id):
+                parts.append(tags.get(asset_id, ""))
+    return " ".join("".join(parts).split())
+
+
+# ------------------------------------------------------------------ loading (I/O)
+async def scopes_of(session: AsyncSession, asset_ids: Iterable[UUID]) -> dict[UUID, Scope]:
+    """What the studio knows of each asset: in an approved capsule item of a canonical
+    entity (canonical) or of another (approved), in a candidate item (candidate), else
+    temporary. The best wins when an asset is in several capsules."""
+    ids = list(dict.fromkeys(asset_ids))
+    found: dict[UUID, Scope] = dict.fromkeys(ids, "temporary")
+    if not ids:
+        return found
+    ci, e = models.CapsuleItem, models.Entity
+    rows = await session.execute(
+        select(ci.asset_id, ci.status, e.lifecycle)
+        .join(e, e.id == ci.entity_id)
+        .where(ci.asset_id.in_(ids), ci.status != "retired")
+    )
+    for asset_id, status, lifecycle in rows:
+        scope: Scope = (
+            ("canonical" if lifecycle == "canonical" else "approved")
+            if status == "approved"
+            else "candidate"
+        )
+        if _SCOPE_RANK[scope] < _SCOPE_RANK[found[asset_id]]:
+            found[asset_id] = scope
+    return found
+
+
+async def rescope(session: AsyncSession, spec: GenerationSpec) -> GenerationSpec:
+    """The spec with each reference's scope as the server knows it."""
+    if not spec.references:
+        return spec
+    scopes = await scopes_of(session, (r.item.asset_id for r in spec.references))
+    refs = [
+        r
+        if r.scope == scopes[r.item.asset_id]
+        else r.model_copy(update={"scope": scopes[r.item.asset_id]})
+        for r in spec.references
+    ]
+    return spec if refs == spec.references else spec.model_copy(update={"references": refs})
+
+
+async def load_mentioned(
+    session: AsyncSession, universe_id: UUID, prompt: PromptDoc
+) -> list[MentionedEntity]:
+    """The mentioned entities of the universe, mention order, with their approved items."""
+    refs = prompt.mentioned()
+    if not refs:
+        return []
+    ids = [r.entity_id for r in refs]
+    e = models.Entity
+    rows = {
+        row.id: row
+        for row in await session.scalars(
+            select(e).where(e.universe_id == universe_id, e.id.in_(ids))
+        )
+    }
+    missing = [str(i) for i in ids if i not in rows]
+    if missing:
+        raise InvalidInput(
+            "the prompt mentions entities that are not in this universe",
+            field="prompt_doc.segments",
+            entity_ids=missing,
+        )
+    ci, a = models.CapsuleItem, models.Asset
+    items: dict[UUID, list[Candidate]] = {i: [] for i in ids}
+    for item, asset in await session.execute(
+        select(ci, a)
+        .join(a, a.id == ci.asset_id)
+        .where(ci.entity_id.in_(ids), ci.status == "approved")
+        .order_by(ci.created_at, ci.id)
+    ):
+        if asset.kind not in _TEMPORARY_ROLES:
+            continue
+        items[item.entity_id].append(
+            Candidate(
+                asset_id=asset.id,
+                sha256=asset.sha256,
+                media=cast(Media, asset.kind),
+                capsule_role=item.role,
+                view_yaw=item.view_yaw,
+                view_pitch=item.view_pitch,
+                outfit=item.outfit_slug,
+                is_anchor=item.is_anchor,
+                approved_at=item.approved_at,
+                created_at=item.created_at,
+            )
+        )
+    return [
+        MentionedEntity(
+            ref=EntityRef(entity_id=i, slug=rows[i].slug),
+            kind=rows[i].kind,
+            name=rows[i].name,
+            lifecycle=rows[i].lifecycle,
+            items=tuple(items[i]),
+        )
+        for i in ids
+    ]
+
+
+async def temporary_references(
+    session: AsyncSession,
+    asset_ids: Sequence[UUID],
+    *,
+    source: Source,
+    reason: str,
+) -> list[SpecReference]:
+    """Media the person brought (dropped in the prompt, imported in the brief), with the
+    scope the studio knows of them (temporary unless they are in a capsule)."""
+    if not asset_ids:
+        return []
+    assets = {
+        row.id: row
+        for row in await session.scalars(select(models.Asset).where(models.Asset.id.in_(asset_ids)))
+    }
+    missing = [str(i) for i in asset_ids if i not in assets]
+    if missing:
+        raise NotFound(f"unknown asset(s): {', '.join(missing)}")
+    scopes = await scopes_of(session, asset_ids)
+    refs = []
+    for number, asset_id in enumerate(dict.fromkeys(asset_ids), start=1):
+        asset = assets[asset_id]
+        if asset.kind not in ("image", "video", "audio"):
+            raise InvalidInput(f"asset {asset_id} cannot be a reference", field="asset_ids")
+        refs.append(
+            SpecReference(
+                item=ReferenceItem(
+                    asset_id=asset.id,
+                    sha256=asset.sha256,
+                    media=asset.kind,
+                    role=_TEMPORARY_ROLES[asset.kind],
+                    label=f"{asset.kind} {number}",
+                    reason=reason,
+                ),
+                source=source,
+                scope=scopes[asset_id],
+            )
+        )
+    return refs
+
+
+__all__ = [
+    "PLANNER_VERSION",
+    "Candidate",
+    "LabReferencePlan",
+    "Limits",
+    "MentionedEntity",
+    "Problem",
+    "apply_overrides",
+    "load_mentioned",
+    "plan_lab_references",
+    "ref_role",
+    "render_prompt",
+    "rescope",
+    "scopes_of",
+    "tags_by_asset",
+    "temporary_references",
+]

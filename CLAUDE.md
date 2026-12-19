@@ -66,6 +66,9 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   row, a take only points at one. Drafts are edited through `studio_core/lab`
   (`EntityDraftService`); the ledger moves an entity's lifecycle with the change set that
   creates it (candidate on proposal, back to draft on reject, approved/canonical on apply).
+- Lab references come from `studio_core/lab/references.py` (`POST /references/plan`, settings in
+  `config/lab_presets.yaml`); the server recomputes every reference's `scope`, and the provider
+  text is rendered from the `PromptDoc` (`render_prompt`), which is stored as written.
 - SQL via SQLAlchemy 2 typed models; no raw SQL outside ledger/projections.py, realtime.py (`LISTEN`) and migrations.
 - Errors: raise domain exceptions from studio_core/errors.py; API maps them to RFC 9457.
 - Logs: structlog with episode_id/unit_id/take_id bound when known.

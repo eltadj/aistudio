@@ -9,7 +9,7 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from studio_core.errors import ConfigError
 
@@ -170,6 +170,53 @@ def load_ui_config(config_dir: Path) -> UiConfig:
         return UiConfig.model_validate(load_yaml("ui.yaml", config_dir))
     except ValidationError as exc:
         raise ConfigError(f"invalid {config_dir / 'ui.yaml'}: {exc}") from exc
+
+
+class CameraPreset(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    label: str = Field(min_length=1)  # shown in the interface and the reasons (French)
+    prompt: str = Field(min_length=1)  # English phrase of the reference labels
+    yaw: int = Field(ge=-180, le=180)  # same sense as capsule_items.view_yaw
+
+
+class ReferenceScoreWeights(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    angle: float = Field(ge=0)
+    approval: float = Field(ge=0)
+    recency: float = Field(ge=0)
+
+
+class LabReferencesConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    margin: int = Field(ge=0, le=10)
+    near_view_deg: int = Field(ge=0, le=180)
+    score: ReferenceScoreWeights
+
+
+class LabPresetsConfig(BaseModel):
+    """Camera presets and reference planner settings of the Lab (lab_presets.yaml)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    camera: dict[str, CameraPreset] = Field(min_length=1)
+    default_camera: str
+    references: LabReferencesConfig
+
+    @model_validator(mode="after")
+    def _known_default(self) -> LabPresetsConfig:
+        if self.default_camera not in self.camera:
+            raise ValueError(f"default_camera {self.default_camera!r} is not a camera preset")
+        return self
+
+
+def load_lab_presets(config_dir: Path) -> LabPresetsConfig:
+    try:
+        return LabPresetsConfig.model_validate(load_yaml("lab_presets.yaml", config_dir))
+    except ValidationError as exc:
+        raise ConfigError(f"invalid {config_dir / 'lab_presets.yaml'}: {exc}") from exc
 
 
 class RetryConfig(BaseModel):

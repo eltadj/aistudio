@@ -280,6 +280,30 @@
         "title": "BudgetOut",
         "type": "object"
       },
+      "CameraPresetOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "yaw": {
+            "description": "Same sense as capsule items: 0 = facing the camera",
+            "title": "Yaw",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "yaw"
+        ],
+        "title": "CameraPresetOut",
+        "type": "object"
+      },
       "CapUsageOut": {
         "properties": {
           "cap_usd": {
@@ -4338,6 +4362,42 @@
         "title": "ParamOut",
         "type": "object"
       },
+      "PlannedReferenceOut": {
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/AssetOut"
+          },
+          "entity_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Current name of the entity it shows",
+            "title": "Entity Name"
+          },
+          "reference": {
+            "$ref": "#/components/schemas/SpecReference",
+            "description": "As it goes into spec_draft.references"
+          },
+          "tag": {
+            "description": "@Image1, @Video1… as the prompt names it",
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "tag",
+          "asset",
+          "entity_name"
+        ],
+        "title": "PlannedReferenceOut",
+        "type": "object"
+      },
       "PresignedUploadOut": {
         "properties": {
           "expires_at": {
@@ -4861,6 +4921,259 @@
           "reason"
         ],
         "title": "ReferenceItem",
+        "type": "object"
+      },
+      "ReferenceLimitsOut": {
+        "properties": {
+          "audios": {
+            "title": "Audios",
+            "type": "integer"
+          },
+          "images": {
+            "title": "Images",
+            "type": "integer"
+          },
+          "videos": {
+            "title": "Videos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "images",
+          "videos",
+          "audios"
+        ],
+        "title": "ReferenceLimitsOut",
+        "type": "object"
+      },
+      "ReferenceOverride": {
+        "additionalProperties": false,
+        "description": "Manual change to the package proposed by the reference planner.",
+        "properties": {
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "add",
+              "remove",
+              "replace",
+              "pin"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "target_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Asset Id"
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "title": "ReferenceOverride",
+        "type": "object"
+      },
+      "ReferencePlanIn": {
+        "additionalProperties": false,
+        "properties": {
+          "backend_id": {
+            "description": "Its reference limits bound the plan",
+            "minLength": 1,
+            "title": "Backend Id",
+            "type": "string"
+          },
+          "camera_preset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Entry of config/lab_presets.yaml (default: default_camera)",
+            "title": "Camera Preset"
+          },
+          "exploration_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its pinned references and imported images join the plan",
+            "title": "Exploration Id"
+          },
+          "operator": {
+            "default": "generate",
+            "description": "An image edit or variation keeps a place for its source",
+            "enum": [
+              "generate",
+              "edit",
+              "continue",
+              "variation",
+              "tts",
+              "voice_design",
+              "upscale"
+            ],
+            "title": "Operator",
+            "type": "string"
+          },
+          "outfits": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "description": "Outfit slug by entity id (the outfit selector)",
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Outfits",
+            "type": "object"
+          },
+          "overrides": {
+            "default": [],
+            "description": "remove, replace, add, pin; applied by kind",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceOverride"
+            },
+            "maxItems": 50,
+            "title": "Overrides",
+            "type": "array"
+          },
+          "prompt_doc": {
+            "$ref": "#/components/schemas/PromptDoc"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "universe_id",
+          "prompt_doc",
+          "backend_id"
+        ],
+        "title": "ReferencePlanIn",
+        "type": "object"
+      },
+      "ReferencePlanOut": {
+        "properties": {
+          "camera_preset": {
+            "title": "Camera Preset",
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/ReferenceLimitsOut",
+            "description": "What the model accepts for this operator"
+          },
+          "planner_version": {
+            "title": "Planner Version",
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceProblemOut"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "prompt": {
+            "description": "The provider's text: mentions with their tags",
+            "title": "Prompt",
+            "type": "string"
+          },
+          "prompt_doc": {
+            "$ref": "#/components/schemas/PromptDoc",
+            "description": "The prompt with each mention's current name"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedReferenceOut"
+            },
+            "title": "References",
+            "type": "array"
+          }
+        },
+        "required": [
+          "prompt",
+          "prompt_doc",
+          "references",
+          "problems",
+          "limits",
+          "camera_preset",
+          "planner_version"
+        ],
+        "title": "ReferencePlanOut",
+        "type": "object"
+      },
+      "ReferenceProblemOut": {
+        "properties": {
+          "blocking": {
+            "description": "A launch would be refused until it is fixed",
+            "title": "Blocking",
+            "type": "boolean"
+          },
+          "code": {
+            "description": "no_references, no_anchor, archived, dropped, over_limit, two_outfits",
+            "title": "Code",
+            "type": "string"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "blocking",
+          "entity_id"
+        ],
+        "title": "ReferenceProblemOut",
         "type": "object"
       },
       "Region": {
@@ -8930,6 +9243,118 @@
         "summary": "Resolve Prompt",
         "tags": [
           "mentions"
+        ]
+      }
+    },
+    "/api/v1/references/camera-presets": {
+      "get": {
+        "description": "The camera presets the planner aims at, the default first.",
+        "operationId": "list_camera_presets_api_v1_references_camera_presets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CameraPresetOut"
+                  },
+                  "title": "Response List Camera Presets Api V1 References Camera Presets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Camera Presets",
+        "tags": [
+          "references"
+        ]
+      }
+    },
+    "/api/v1/references/plan": {
+      "post": {
+        "description": "References proposed for a prompt (rules-1, Lab version): for each mentioned entity\nits anchor and the view closest to the camera preset, in its outfit; the images of the\nprompt and the exploration's pinned ones; a complement by score; then the overrides.\nNothing is written.",
+        "operationId": "plan_references_api_v1_references_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReferencePlanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferencePlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Plan References",
+        "tags": [
+          "references"
         ]
       }
     },

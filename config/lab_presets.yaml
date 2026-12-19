@@ -1,0 +1,22 @@
+# Creative Lab presets (docs/plan.md 11 and 17.7). Starting values "à calibrer".
+#
+# Camera presets: the Lab has no story time, so the reference planner takes the angle it
+# looks for from one of these. `yaw` follows capsule_items.view_yaw: -180..180, 0 = the
+# subject faces the camera, negative = turned toward the left of the picture.
+# `label` is shown in the interface and in the reasons; `prompt` is the English phrase of
+# the reference labels.
+camera:
+  front: { label: face, prompt: front view, yaw: 0 }
+  three_quarter_left: { label: trois-quarts gauche, prompt: three-quarter left view, yaw: -45 }
+  three_quarter_right: { label: trois-quarts droit, prompt: three-quarter right view, yaw: 45 }
+  profile_left: { label: profil gauche, prompt: left profile, yaw: -90 }
+  profile_right: { label: profil droit, prompt: right profile, yaw: 90 }
+  back: { label: dos, prompt: back view, yaw: 180 }
+default_camera: front
+references:
+  margin: 2 # places the automatic choice leaves free for the person (plan, section 11)
+  near_view_deg: 45 # a complement view further from the camera reads "autre angle"
+  score: # weights of the complement by score once the hard constraints are met
+    angle: 0.5
+    approval: 0.3
+    recency: 0.2

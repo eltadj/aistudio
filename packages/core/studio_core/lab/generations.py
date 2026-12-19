@@ -26,6 +26,7 @@ from studio_core.ir.lab import GenerationSpec
 from studio_core.ir.prompt import PromptDoc
 from studio_core.lab.backends import Backend, BackendPool
 from studio_core.lab.drafts import clean_tags
+from studio_core.lab.references import rescope
 from studio_core.lab.resolve import resolve_references
 from studio_core.providers.base import (
     ModelCapabilities,
@@ -131,6 +132,7 @@ class GenerationService:
         """Check the spec against the model and its assets, and build the exact request."""
         caps = self.backends.capabilities(spec.backend_id)
         backend = self.backends.get(spec.backend_id)
+        spec = await rescope(self.session, spec)  # the server says what each reference is
         refs = await resolve_references(self.session, self.store, spec, ttl_s=self.presign_ttl_s)
         request = build_request(backend, spec, refs)
         units, unit = billing_units(caps, spec, refs)

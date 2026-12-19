@@ -1866,6 +1866,7 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | GET, POST | `/universes/{id}/explorations` | Lister, créer une exploration (crée le brouillon d’entité pour `character`, `location`, `prop`, `outfit`) | L1-03 |
 | GET, PATCH | `/explorations/{id}` | Titre, mode, enveloppe, références épinglées, archivage | L1-03 |
 | POST | `/references/plan` | Références proposées pour un `PromptDoc` (+ préréglage caméra, tenue, back end) avec raisons | L1-04 |
+| GET | `/references/camera-presets` | Préréglages caméra du planificateur (`config/lab_presets.yaml`), le défaut d’abord | L1-04 |
 | POST | `/generations/estimate` | `{spec_draft}` → coût, détail, budgets restants, `requires_confirmation` | L1-03 |
 | POST | `/generations` | Lancer `{exploration_id | unit_id, spec_draft, prompt_doc, confirm_usd}` → 202 ; `Idempotency-Key` obligatoire | L1-03 |
 | GET | `/generations?universe_id=&exploration_id=&entity_id=&media=&state=&status=&backend_id=&cursor=` | Fil de la galerie (générations avec sorties ; `state` filtre les sorties, `status` les générations) | L1-03 |
@@ -2520,7 +2521,7 @@ Il produit un rapport HTML (planche contact, prompts, références, scores, coû
 
 Le développement suit des jalons ordonnés par dépendances. Chaque ticket fait de quelques heures à deux jours de travail pour un agent de code supervisé ; les durées indiquées sont des estimations pour un fondateur seul assisté d’un agent.
 
-**Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 à U1-07 ✅) → **L1** (L1-01 à L1-03 ✅) → **L2** → M4 → M5 → M8 → M6 → M7 → M9.
+**Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 à U1-07 ✅) → **L1** (L1-01 à L1-04 ✅) → **L2** → M4 → M5 → M8 → M6 → M7 → M9.
 
 - **U1 — Socle UX.** Cadre, système visuel, médias, temps réel, mentions, bibliothèque.
 - **L1 — Vertical slice « du personnage à la vidéo ».** Testable dans le navigateur avant tout pipeline d’épisode.

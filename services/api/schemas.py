@@ -20,7 +20,7 @@ from studio_core.db import models
 from studio_core.ir import EntityProfile
 from studio_core.ir.base import StoryTime
 from studio_core.ir.generation import ReferenceItem
-from studio_core.ir.lab import GenerationSpec
+from studio_core.ir.lab import GenerationSpec, Operator, ReferenceOverride, SpecReference
 from studio_core.ir.prompt import PromptDoc
 from studio_core.lab.explorations import Brief, Envelope, ExplorationSummary, Mode
 from studio_core.lab.generations import Priced
@@ -855,3 +855,63 @@ class OutputPatch(_In):
     rating: int | None = Field(default=None, ge=1, le=5)
     tags: list[str] | None = Field(default=None, max_length=50)
     note: str | None = Field(default=None, max_length=2000)
+
+
+# ------------------------------------------------------------------ references (L1-04)
+class ReferencePlanIn(_In):
+    universe_id: UUID
+    prompt_doc: PromptDoc
+    backend_id: str = Field(min_length=1, description="Its reference limits bound the plan")
+    operator: Operator = Field(
+        default="generate", description="An image edit or variation keeps a place for its source"
+    )
+    camera_preset: str | None = Field(
+        default=None, description="Entry of config/lab_presets.yaml (default: default_camera)"
+    )
+    outfits: dict[UUID, str] = Field(
+        default={}, description="Outfit slug by entity id (the outfit selector)"
+    )
+    exploration_id: UUID | None = Field(
+        default=None, description="Its pinned references and imported images join the plan"
+    )
+    overrides: list[ReferenceOverride] = Field(
+        default=[], max_length=50, description="remove, replace, add, pin; applied by kind"
+    )
+
+
+class ReferenceProblemOut(BaseModel):
+    code: str = Field(
+        description="no_references, no_anchor, archived, dropped, over_limit, two_outfits"
+    )
+    message: str
+    blocking: bool = Field(description="A launch would be refused until it is fixed")
+    entity_id: UUID | None
+
+
+class PlannedReferenceOut(BaseModel):
+    reference: SpecReference = Field(description="As it goes into spec_draft.references")
+    tag: str = Field(description="@Image1, @Video1… as the prompt names it")
+    asset: AssetOut
+    entity_name: str | None = Field(description="Current name of the entity it shows")
+
+
+class ReferenceLimitsOut(BaseModel):
+    images: int
+    videos: int
+    audios: int
+
+
+class ReferencePlanOut(BaseModel):
+    prompt: str = Field(description="The provider's text: mentions with their tags")
+    prompt_doc: PromptDoc = Field(description="The prompt with each mention's current name")
+    references: list[PlannedReferenceOut]
+    problems: list[ReferenceProblemOut]
+    limits: ReferenceLimitsOut = Field(description="What the model accepts for this operator")
+    camera_preset: str
+    planner_version: str
+
+
+class CameraPresetOut(BaseModel):
+    id: str
+    label: str
+    yaw: int = Field(description="Same sense as capsule items: 0 = facing the camera")
