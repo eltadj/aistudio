@@ -381,3 +381,18 @@ async def test_idempotency_key_replays_and_detects_misuse(
     assert (
         await api.post("/universes", json={"slug": "moon-2", "name": "ok"}, headers=bad_key)
     ).status_code == 201
+
+
+async def test_lookup_by_slug(api: httpx.AsyncClient) -> None:
+    """M2-05: the console addresses universes and entities by slug."""
+    universe = await make_universe(api, slug="moon")
+    await make_universe(api, slug="sun")
+    found = (await api.get("/universes", params={"slug": "moon"})).json()["items"]
+    assert [u["id"] for u in found] == [universe["id"]]
+    assert (await api.get("/universes", params={"slug": "nope"})).json()["items"] == []
+
+    uid = universe["id"]
+    await make_entity(api, uid, "character", "mira", "Mira")
+    await make_entity(api, uid, "character", "gus", "Gus")
+    mira = (await api.get(f"/universes/{uid}/entities", params={"slug": "mira"})).json()["items"]
+    assert [e["slug"] for e in mira] == ["mira"]

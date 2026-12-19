@@ -14,7 +14,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from services.api.deps import AssetServiceDep, SessionDep, require_user
 from services.api.idempotency import IdempotencyDep
@@ -60,3 +60,15 @@ async def read_url(
     """Presigned GET, valid S3_PRESIGN_TTL_S seconds unless `ttl_s` is given."""
     url, expires_at = await assets.read_url(asset_id, ttl_s=ttl_s)
     return AssetUrlOut(url=url, expires_at=expires_at)
+
+
+@router.get(
+    "/{asset_id}/content",
+    response_class=RedirectResponse,
+    status_code=307,
+    responses={307: {"description": "Redirect to a presigned GET of the bytes"}},
+)
+async def read_content(asset_id: UUID, assets: AssetServiceDep) -> RedirectResponse:
+    """For `<img src>` and `<video src>`: redirects to a presigned URL of the bytes."""
+    url, _ = await assets.read_url(asset_id)
+    return RedirectResponse(url, status_code=307, headers={"Cache-Control": "private, max-age=300"})

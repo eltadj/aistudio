@@ -232,6 +232,10 @@ async def test_api_upload_flow(api: httpx.AsyncClient) -> None:
 
     read = await api.get(f"/assets/{asset['id']}")
     assert read.status_code == 200 and read.json() == asset
+    redirect = await api.get(f"/assets/{asset['id']}/content", follow_redirects=False)
+    assert redirect.status_code == 307
+    async with httpx.AsyncClient() as raw:
+        assert (await raw.get(redirect.headers["location"])).content == PNG
     link = await api.get(f"/assets/{asset['id']}/url", params={"ttl_s": 120})
     assert link.status_code == 200
     async with httpx.AsyncClient() as raw:

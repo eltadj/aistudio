@@ -3015,6 +3015,60 @@
         ]
       }
     },
+    "/api/v1/assets/{asset_id}/content": {
+      "get": {
+        "description": "For `<img src>` and `<video src>`: redirects to a presigned URL of the bytes.",
+        "operationId": "read_content_api_v1_assets__asset_id__content_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "307": {
+            "description": "Redirect to a presigned GET of the bytes"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Content",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
     "/api/v1/assets/{asset_id}/url": {
       "get": {
         "description": "Presigned GET, valid S3_PRESIGN_TTL_S seconds unless `ttl_s` is given.",
@@ -4393,8 +4447,25 @@
     },
     "/api/v1/universes": {
       "get": {
+        "description": "Oldest first; `slug` finds one universe by its slug.",
         "operationId": "list_universes_api_v1_universes_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Slug"
+            }
+          },
           {
             "description": "Opaque cursor from the previous page's next_cursor",
             "in": "query",
@@ -4701,6 +4772,7 @@
     },
     "/api/v1/universes/{universe_id}/entities": {
       "get": {
+        "description": "Entities visible on `branch`, by slug; `kind` and `slug` filter.",
         "operationId": "list_entities_api_v1_universes__universe_id__entities_get",
         "parameters": [
           {
@@ -4727,6 +4799,22 @@
                 }
               ],
               "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Slug"
             }
           },
           {

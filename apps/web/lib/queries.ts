@@ -1,0 +1,94 @@
+"use client";
+/** TanStack Query hooks over the generated client (docs/plan.md, section 17). */
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { browserApi, unwrap } from "@/lib/browser-api";
+
+const PAGE = 200; // the API's maximum page size
+
+export function useUniverses() {
+  return useQuery({
+    queryKey: ["universes"],
+    queryFn: async () =>
+      unwrap(await browserApi.GET("/api/v1/universes", { params: { query: { limit: PAGE } } }))
+        .items,
+  });
+}
+
+export function useUniverseBySlug(slug: string) {
+  return useQuery({
+    queryKey: ["universes", "slug", slug],
+    queryFn: async () => {
+      const page = unwrap(
+        await browserApi.GET("/api/v1/universes", { params: { query: { slug } } }),
+      );
+      return page.items[0] ?? null;
+    },
+  });
+}
+
+export function useEntities(universeId: string | undefined) {
+  return useQuery({
+    queryKey: ["universes", universeId, "entities"],
+    enabled: Boolean(universeId),
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/universes/{universe_id}/entities", {
+          params: { path: { universe_id: universeId! }, query: { limit: PAGE } },
+        }),
+      ).items,
+  });
+}
+
+export function useGoldenRecord(entityId: string | undefined) {
+  return useQuery({
+    queryKey: ["entities", entityId],
+    enabled: Boolean(entityId),
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/entities/{entity_id}", {
+          params: { path: { entity_id: entityId! } },
+        }),
+      ),
+  });
+}
+
+/** State at the end of `episode` (omitted levels mean "end of the enclosing level"). */
+export function useEntityState(entityId: string | undefined, episode: number | undefined) {
+  return useQuery({
+    queryKey: ["entities", entityId, "state", episode],
+    enabled: Boolean(entityId) && episode !== undefined,
+    placeholderData: keepPreviousData,
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/entities/{entity_id}/state", {
+          params: { path: { entity_id: entityId! }, query: { episode: episode! } },
+        }),
+      ),
+  });
+}
+
+export function useEntityHistory(entityId: string | undefined) {
+  return useQuery({
+    queryKey: ["entities", entityId, "history"],
+    enabled: Boolean(entityId),
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/entities/{entity_id}/history", {
+          params: { path: { entity_id: entityId! }, query: { limit: PAGE } },
+        }),
+      ).items,
+  });
+}
+
+export function useCapsule(entityId: string | undefined) {
+  return useQuery({
+    queryKey: ["entities", entityId, "capsule"],
+    enabled: Boolean(entityId),
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/entities/{entity_id}/capsule", {
+          params: { path: { entity_id: entityId! }, query: { limit: PAGE } },
+        }),
+      ).items,
+  });
+}

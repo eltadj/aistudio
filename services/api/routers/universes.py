@@ -55,9 +55,15 @@ async def get_universe(session: AsyncSession, universe_id: UUID) -> models.Unive
 # ------------------------------------------------------------------ universes
 @router.get("/universes", response_model=Page[UniverseOut])
 async def list_universes(
-    session: SessionDep, cursor: CursorQuery = None, limit: LimitQuery = DEFAULT_LIMIT
+    session: SessionDep,
+    slug: str | None = None,
+    cursor: CursorQuery = None,
+    limit: LimitQuery = DEFAULT_LIMIT,
 ) -> Page[UniverseOut]:
+    """Oldest first; `slug` finds one universe by its slug."""
     stmt = select(models.Universe).order_by(models.Universe.created_at, models.Universe.id)
+    if slug is not None:
+        stmt = stmt.where(models.Universe.slug == slug)
     if (after := decode_cursor(cursor, 2)) is not None:
         created, uid = datetime.fromisoformat(after[0]), UUID(after[1])
         stmt = stmt.where(
@@ -112,10 +118,12 @@ async def list_entities(
     universe_id: UUID,
     session: SessionDep,
     kind: str | None = None,
+    slug: str | None = None,
     branch: str = MAIN,
     cursor: CursorQuery = None,
     limit: LimitQuery = DEFAULT_LIMIT,
 ) -> Page[EntityOut]:
+    """Entities visible on `branch`, by slug; `kind` and `slug` filter."""
     await get_universe(session, universe_id)
     visible = await EventStore(session).visible_entities_subquery(universe_id, branch)
     stmt = (
@@ -125,6 +133,8 @@ async def list_entities(
     )
     if kind is not None:
         stmt = stmt.where(models.Entity.kind == kind)
+    if slug is not None:
+        stmt = stmt.where(models.Entity.slug == slug)
     if (after := decode_cursor(cursor, 1)) is not None:
         stmt = stmt.where(models.Entity.slug > after[0])
     rows = list((await session.execute(stmt.limit(limit + 1))).scalars())

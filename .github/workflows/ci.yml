@@ -50,8 +50,26 @@ jobs:
   e2e:
     name: Web end-to-end (Playwright)
     runs-on: ubuntu-latest
+    # The suite drives the real API (scripts/e2e_api.py) on a seeded database.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: studio
+          POSTGRES_PASSWORD: studio
+          POSTGRES_DB: studio
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U studio" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgresql+psycopg://studio:studio@localhost:5432/studio_e2e
     steps:
       - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:

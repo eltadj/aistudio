@@ -19,6 +19,8 @@ Full spec: docs/plan.md. Read sections 2, 3, 9 before changing domain code.
 - API client: `pnpm gen:api` after any change in an API route or DTO
 - Lint: `uv run ruff check . && uv run ruff format --check . && uv run mypy packages/core services` ; `pnpm lint`
 
+`pnpm --filter web e2e` starts the API itself (`scripts/e2e_api.py`) on a seeded `studio_e2e` database
+of the compose Postgres; set `E2E_DATABASE_URL` to use another one.
 Integration tests (`tests/integration`) start Postgres+pgvector with testcontainers; set
 `TEST_DATABASE_URL` to reuse an existing database instead (it is wiped by the tests).
 Storage tests start MinIO the same way; set `TEST_S3_ENDPOINT_URL` (and `TEST_S3_ACCESS_KEY_ID`,

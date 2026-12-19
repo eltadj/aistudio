@@ -55,6 +55,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/{asset_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Content
+         * @description For `<img src>` and `<video src>`: redirects to a presigned URL of the bytes.
+         */
+        get: operations["read_content_api_v1_assets__asset_id__content_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/{asset_id}/url": {
         parameters: {
             query?: never;
@@ -309,7 +329,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Universes */
+        /**
+         * List Universes
+         * @description Oldest first; `slug` finds one universe by its slug.
+         */
         get: operations["list_universes_api_v1_universes_get"];
         put?: never;
         /** Create */
@@ -345,7 +368,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Entities */
+        /**
+         * List Entities
+         * @description Entities visible on `branch`, by slug; `kind` and `slug` filter.
+         */
         get: operations["list_entities_api_v1_universes__universe_id__entities_get"];
         put?: never;
         /**
@@ -1745,6 +1771,46 @@ export interface operations {
             };
         };
     };
+    read_content_api_v1_assets__asset_id__content_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to a presigned GET of the bytes */
+            307: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     read_url_api_v1_assets__asset_id__url_get: {
         parameters: {
             query?: {
@@ -2445,6 +2511,7 @@ export interface operations {
     list_universes_api_v1_universes_get: {
         parameters: {
             query?: {
+                slug?: string | null;
                 /** @description Opaque cursor from the previous page's next_cursor */
                 cursor?: string | null;
                 /** @description Page size (≤ 200) */
@@ -2629,6 +2696,7 @@ export interface operations {
         parameters: {
             query?: {
                 kind?: string | null;
+                slug?: string | null;
                 branch?: string;
                 /** @description Opaque cursor from the previous page's next_cursor */
                 cursor?: string | null;

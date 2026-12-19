@@ -1,3 +1,5 @@
+import { UniverseList } from "@/components/canon/universe-list";
+
 export default function Home() {
   return (
     <div className="space-y-6 p-8">
@@ -7,10 +9,7 @@ export default function Home() {
           Dépenses du mois et file de revue en attente apparaîtront ici.
         </p>
       </header>
-      <section className="rounded-xl border border-dashed border-neutral-800 p-6 text-sm text-neutral-500">
-        Aucun univers pour l&apos;instant. Lancez <code>scripts/seed_demo_universe.py</code> pour
-        créer « Moon Laundromat ».
-      </section>
+      <UniverseList />
     </div>
   );
 }

@@ -1,11 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_ALLOWED_EMAIL } from "../playwright.config";
-
-async function login(page: import("@playwright/test").Page, email: string) {
-  await page.goto("/login");
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByRole("button", { name: /Se connecter/ }).click();
-}
+import { login } from "./helpers";
 
 test("unauthenticated visitors are sent to the login page", async ({ page }) => {
   await page.goto("/");
