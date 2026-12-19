@@ -27,6 +27,10 @@ for (const id of SECTIONS) {
 }
 
 test("mention identity card", async ({ page }) => {
-  await page.getByTestId("section-mention-pill").locator('[data-slot="mention-pill"]').first().focus();
+  await page
+    .getByTestId("section-mention-pill")
+    .locator('[data-slot="mention-pill"]')
+    .first()
+    .focus();
   await expect(page.locator('[data-slot="mention-card"]')).toHaveScreenshot("mention-card.png");
 });
