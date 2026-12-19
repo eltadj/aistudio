@@ -1,5 +1,5 @@
 /**
- * Same-origin proxy to the studio API (`/api/v1/*` → `${API_URL}/api/v1/*`).
+ * Same-origin proxy to the studio API (`/api/v1/*` → the private studio API).
  *
  * The browser never holds an API token: this handler checks the Auth.js session and the
  * allowlist, then mints a short-lived JWT server-side (lib/api-token.ts). Redirects are
@@ -8,7 +8,10 @@
 import type { NextRequest } from "next/server";
 import { auth } from "@/auth";
 import { isAllowed, serverAllowlist } from "@/lib/allowlist";
+import { studioApiBaseUrl } from "@/lib/api-base";
 import { mintApiToken } from "@/lib/api-token";
+
+export const runtime = "nodejs";
 
 const REQUEST_HEADERS = ["accept", "content-type", "idempotency-key"];
 const RESPONSE_HEADERS = ["cache-control", "content-type", "idempotency-replayed", "location"];
@@ -30,9 +33,13 @@ async function proxy(
     return problem(401, "Authentication required", "sign in to the console first");
   }
   const { path } = await params;
-  const base = process.env.API_URL ?? "http://localhost:8000";
-  const target = new URL(`/api/v1/${path.map(encodeURIComponent).join("/")}`, base);
-  target.search = request.nextUrl.search;
+  let target: URL;
+  try {
+    target = new URL(`/api/v1/${path.map(encodeURIComponent).join("/")}`, studioApiBaseUrl());
+    target.search = request.nextUrl.search;
+  } catch {
+    return problem(503, "API unavailable", "the studio API connection is not configured");
+  }
 
   const headers = new Headers({ authorization: `Bearer ${await mintApiToken(email)}` });
   for (const name of REQUEST_HEADERS) {
@@ -52,7 +59,7 @@ async function proxy(
       signal: request.signal,
     });
   } catch {
-    return problem(502, "API unreachable", `the studio API at ${base} did not answer`);
+    return problem(502, "API unreachable", "the studio API did not answer");
   }
   const out = new Headers();
   for (const name of RESPONSE_HEADERS) {

@@ -11,6 +11,11 @@ sont des back ends interchangeables, et la continuité est une suite de tests ex
 - Conventions pour les agents de code : [`CLAUDE.md`](CLAUDE.md)
 - Décisions prises pendant le code : [`docs/decisions.md`](docs/decisions.md), ADR dans [`docs/adr/`](docs/adr/)
 
+## Déploiement Vercel (optionnel)
+
+Voir [`docs/deployment-vercel.md`](docs/deployment-vercel.md) pour le projet Services,
+la liaison privée Web → API et le worker Temporal.
+
 ## Démarrage local
 
 Prérequis : Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 22+, pnpm 10, Docker, FFmpeg.
