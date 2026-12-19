@@ -19,7 +19,7 @@ from services.api.problems import PROBLEM_RESPONSES, install_problem_handlers
 from services.api.routers import assets, capsules, change_sets, entities, health, universes
 from studio_core import __version__
 from studio_core.assets import ObjectStore, S3ObjectStore
-from studio_core.config import load_assets_config, load_lint_config
+from studio_core.config import load_assets_config, load_budget_config, load_lint_config
 from studio_core.db.session import Database
 from studio_core.logging import configure_logging, get_logger
 from studio_core.providers.llm import LLMClient
@@ -43,6 +43,7 @@ def create_app(
         app.state.lint_config = load_lint_config(s.config_dir)
         app.state.assets_config = load_assets_config(s.config_dir)
         app.state.capabilities = load_capabilities(s.config_dir)
+        app.state.budget_config = load_budget_config(s.config_dir)
         app.state.llm = llm
         app.state.store = store or S3ObjectStore.from_settings(s)
         app.state.db = db or Database(s.database_url, pool_size=s.database_pool_size)
@@ -67,6 +68,7 @@ def create_app(
         app.state.lint_config = load_lint_config(settings.config_dir)
         app.state.assets_config = load_assets_config(settings.config_dir)
         app.state.capabilities = load_capabilities(settings.config_dir)
+        app.state.budget_config = load_budget_config(settings.config_dir)
         app.state.store = store or S3ObjectStore.from_settings(settings)
     elif store is not None:
         app.state.store = store

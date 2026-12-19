@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from studio_core.errors import ConfigError
 
@@ -86,3 +88,31 @@ def load_embedding_config(config_dir: Path) -> EmbeddingConfig:
         return EmbeddingConfig.model_validate(load_yaml("embeddings.yaml", config_dir))
     except ValidationError as exc:
         raise ConfigError(f"invalid {config_dir / 'embeddings.yaml'}: {exc}") from exc
+
+
+class BudgetConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    daily_cap_usd: Decimal = Field(gt=0)
+    day_timezone: str = "UTC"
+    llm_tokens_per_episode: int = Field(gt=0)
+
+    @field_validator("day_timezone")
+    @classmethod
+    def _known_zone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"unknown time zone {value!r}") from exc
+        return value
+
+    @property
+    def zone(self) -> ZoneInfo:
+        return ZoneInfo(self.day_timezone)
+
+
+def load_budget_config(config_dir: Path) -> BudgetConfig:
+    try:
+        return BudgetConfig.model_validate(load_yaml("budgets.yaml", config_dir))
+    except ValidationError as exc:
+        raise ConfigError(f"invalid {config_dir / 'budgets.yaml'}: {exc}") from exc

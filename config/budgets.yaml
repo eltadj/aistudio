@@ -1,0 +1,5 @@
+# Spending guard-rails (docs/plan.md, section 19). Starting values "à calibrer".
+# The per-episode budget is episodes.budget_usd (default 50 $, set per episode).
+daily_cap_usd: 150 # every provider and episode together, per calendar day
+day_timezone: UTC # where a "day" starts for the daily cap
+llm_tokens_per_episode: 2000000

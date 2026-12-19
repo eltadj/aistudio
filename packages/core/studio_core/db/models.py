@@ -501,11 +501,28 @@ class ArtifactEdge(Base):
 
 class CostLedgerEntry(Base):
     __tablename__ = "cost_ledger"
-    __table_args__ = (CheckConstraint(_in("kind", COST_KINDS), name="cost_ledger_kind_check"),)
+    __table_args__ = (
+        CheckConstraint(_in("kind", COST_KINDS), name="cost_ledger_kind_check"),
+        CheckConstraint(
+            "(kind = 'reservation') = (reservation_id is null)",
+            name="cost_ledger_reservation_link_check",
+        ),
+        CheckConstraint("usd >= 0", name="cost_ledger_usd_check"),
+        Index(
+            "cost_ledger_closing_idx",
+            "reservation_id",
+            unique=True,
+            postgresql_where=text("reservation_id is not null"),
+        ),
+        Index("cost_ledger_episode_idx", "episode_id", "kind"),
+        Index("cost_ledger_created_idx", "created_at"),
+    )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     episode_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("episodes.id"))
     take_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("takes.id"))
+    # The reservation a settlement or release closes (ADR 0003); null on a reservation.
+    reservation_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("cost_ledger.id"))
     provider: Mapped[str] = mapped_column(Text, nullable=False)
     kind: Mapped[str] = mapped_column(Text, nullable=False)
     units: Mapped[Decimal] = mapped_column(Numeric, nullable=False)
