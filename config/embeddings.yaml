@@ -1,0 +1,13 @@
+# Identity embeddings of capsule images (docs/plan.md, sections 4 and 15). Values to calibrate.
+
+# DINOv2 ViT-L/14: 1024 dimensions, the size of capsule_items.embedding.
+model: facebook/dinov2-large
+
+# Deployed with `modal deploy infra/modal/embed.py`.
+modal_app: studio-embed
+modal_class: DinoEmbedder
+batch_size: 16
+timeout_s: 180
+
+# Capsule roles whose images carry identity and are embedded.
+roles: [anchor, view, expression, outfit, detail]

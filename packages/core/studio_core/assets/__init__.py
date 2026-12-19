@@ -7,6 +7,13 @@ from studio_core.assets.capsules import (
     CapsuleService,
     CapsuleStatus,
 )
+from studio_core.assets.embeddings import (
+    EMBEDDING_DIM,
+    FakeEmbedder,
+    ImageEmbedder,
+    ModalEmbedder,
+)
+from studio_core.assets.index import Match, ReferenceIndex, yaw_distance
 from studio_core.assets.service import (
     ASSET_KINDS,
     AssetKind,
@@ -22,19 +29,26 @@ from studio_core.assets.storage import ObjectInfo, ObjectStore, PresignedUpload,
 __all__ = [
     "ASSET_KINDS",
     "CAPSULE_ROLES",
+    "EMBEDDING_DIM",
     "Actor",
     "AssetKind",
     "AssetService",
     "CapsuleRole",
     "CapsuleService",
     "CapsuleStatus",
+    "FakeEmbedder",
+    "ImageEmbedder",
+    "Match",
+    "ModalEmbedder",
     "ObjectInfo",
     "ObjectStore",
     "PresignedUpload",
+    "ReferenceIndex",
     "S3ObjectStore",
     "StoredAsset",
     "UploadTicket",
     "infer_kind",
     "normalize_mime",
     "storage_key",
+    "yaw_distance",
 ]

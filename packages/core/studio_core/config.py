@@ -68,3 +68,21 @@ def load_assets_config(config_dir: Path) -> AssetsConfig:
         return AssetsConfig.model_validate(load_yaml("assets.yaml", config_dir))
     except ValidationError as exc:
         raise ConfigError(f"invalid {config_dir / 'assets.yaml'}: {exc}") from exc
+
+
+class EmbeddingConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", protected_namespaces=())
+
+    model: str = Field(min_length=1)
+    modal_app: str = Field(min_length=1)
+    modal_class: str = Field(min_length=1)
+    batch_size: int = Field(gt=0, le=256)
+    timeout_s: float = Field(gt=0)
+    roles: tuple[str, ...] = Field(min_length=1)
+
+
+def load_embedding_config(config_dir: Path) -> EmbeddingConfig:
+    try:
+        return EmbeddingConfig.model_validate(load_yaml("embeddings.yaml", config_dir))
+    except ValidationError as exc:
+        raise ConfigError(f"invalid {config_dir / 'embeddings.yaml'}: {exc}") from exc

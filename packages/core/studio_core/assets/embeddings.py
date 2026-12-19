@@ -1,0 +1,136 @@
+"""Image embedders for identity (docs/plan.md, sections 4 and 15).
+
+`ModalEmbedder` calls DINOv2 ViT-L/14 deployed on Modal (`infra/modal/embed.py`); it costs
+GPU time, so once BudgetGuard exists (M3) it is only called through it. Tests use
+`FakeEmbedder` (hard rule 1). Every vector is L2-normalised and has `EMBEDDING_DIM` values,
+the size of `capsule_items.embedding`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import math
+import random
+from collections.abc import Mapping, Sequence
+from typing import Any, Protocol
+
+from studio_core.config import EmbeddingConfig
+from studio_core.errors import ProviderError, ProviderUnavailable
+
+EMBEDDING_DIM = 1024  # capsule_items.embedding vector(1024)
+
+
+class ImageEmbedder(Protocol):
+    model: str
+
+    async def embed(self, images: Sequence[bytes]) -> list[list[float]]:
+        """One unit vector per image (PNG, JPEG or WebP bytes), in order."""
+        ...
+
+
+def normalize(vector: Sequence[float]) -> list[float]:
+    norm = math.sqrt(sum(x * x for x in vector))
+    if norm == 0:
+        raise ValueError("cannot normalise a zero vector")
+    return [x / norm for x in vector]
+
+
+def cosine(a: Sequence[float], b: Sequence[float]) -> float:
+    return sum(x * y for x, y in zip(normalize(a), normalize(b), strict=True))
+
+
+def _checked(vectors: Any, expected: int, model: str) -> list[list[float]]:
+    if not isinstance(vectors, list) or len(vectors) != expected:
+        raise ProviderError(f"{model} returned {type(vectors).__name__}, not {expected} vectors")
+    out = []
+    for v in vectors:
+        if len(v) != EMBEDDING_DIM:
+            raise ProviderError(f"{model} returned a {len(v)}-d vector, {EMBEDDING_DIM} expected")
+        out.append(normalize([float(x) for x in v]))
+    return out
+
+
+class FakeEmbedder:
+    """Deterministic vectors: the same bytes always give the same unit vector.
+
+    `vectors` pins the vector of chosen images (by SHA-256 of their bytes) so that tests can
+    control similarities; any other image gets a pseudo-random vector seeded by its hash.
+    """
+
+    def __init__(
+        self, *, model: str = "fake-embedder", vectors: Mapping[str, Sequence[float]] | None = None
+    ) -> None:
+        self.model = model
+        self.vectors = {k: normalize(v) for k, v in (vectors or {}).items()}
+        self.calls: list[int] = []
+
+    def vector_for(self, image: bytes) -> list[float]:
+        sha = hashlib.sha256(image).hexdigest()
+        if sha in self.vectors:
+            return self.vectors[sha]
+        rng = random.Random(sha)
+        return normalize([rng.gauss(0.0, 1.0) for _ in range(EMBEDDING_DIM)])
+
+    async def embed(self, images: Sequence[bytes]) -> list[list[float]]:
+        self.calls.append(len(images))
+        return [self.vector_for(image) for image in images]
+
+
+class ModalEmbedder:
+    """DINOv2 on Modal, called in batches of `batch_size` images."""
+
+    def __init__(
+        self,
+        config: EmbeddingConfig,
+        *,
+        token_id: str | None = None,
+        token_secret: str | None = None,
+    ) -> None:
+        self.config = config
+        self.model = config.model
+        self._credentials = (token_id, token_secret) if token_id and token_secret else None
+        self._remote: Any = None
+
+    def _embedder(self) -> Any:
+        if self._remote is None:
+            import modal
+
+            client = (
+                modal.Client.from_credentials(*self._credentials) if self._credentials else None
+            )
+            cls = modal.Cls.from_name(self.config.modal_app, self.config.modal_class, client=client)
+            self._remote = cls(model_name=self.model)
+        return self._remote
+
+    async def embed(self, images: Sequence[bytes]) -> list[list[float]]:
+        import modal.exception
+
+        out: list[list[float]] = []
+        size = self.config.batch_size
+        for start in range(0, len(images), size):
+            batch = list(images[start : start + size])
+            try:
+                vectors = await asyncio.wait_for(
+                    self._embedder().embed.remote.aio(batch), timeout=self.config.timeout_s
+                )
+            except TimeoutError:
+                raise ProviderUnavailable(
+                    f"embedding timed out after {self.config.timeout_s:.0f}s",
+                    provider="modal",
+                    retryable=True,
+                ) from None
+            except modal.exception.NotFoundError as exc:
+                raise ProviderError(
+                    f"{self.config.modal_app}/{self.config.modal_class} is not deployed "
+                    "(modal deploy infra/modal/embed.py)",
+                    provider="modal",
+                ) from exc
+            except modal.exception.AuthError as exc:
+                raise ProviderError("Modal refused the credentials", provider="modal") from exc
+            except modal.exception.Error as exc:
+                raise ProviderUnavailable(
+                    f"Modal: {exc}", provider="modal", retryable=True
+                ) from exc
+            out.extend(_checked(vectors, len(batch), self.model))
+        return out

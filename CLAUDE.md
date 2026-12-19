@@ -10,6 +10,7 @@ Full spec: docs/plan.md. Read sections 2, 3, 9 before changing domain code.
 - Check local services: `uv run python scripts/check_env.py`
 - Migrate: `uv run alembic upgrade head`
 - Demo universe: `uv run python scripts/seed_demo_universe.py` (idempotent; data in config/demo)
+- GPU embeddings: `modal deploy infra/modal/embed.py`, then `uv run python scripts/smoke_embed.py a.png b.png` (paid; never in tests)
 - API: `uv run uvicorn services.api.main:app --reload`
 - Worker: `uv run python -m services.worker.main`
 - Web: `pnpm --filter web dev`

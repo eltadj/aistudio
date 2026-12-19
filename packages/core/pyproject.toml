@@ -17,6 +17,7 @@ dependencies = [
     "tenacity>=9.0",
     "boto3>=1.35",
     "temporalio>=1.8",
+    "modal>=1.7",
 ]
 
 [build-system]
