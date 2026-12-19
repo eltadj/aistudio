@@ -64,9 +64,18 @@ export function formatBytes(bytes: number | null): string {
   return `${text}\u202f${UNITS[unit]}`;
 }
 
-/** Frame shown at `time` (0-based): the frame whose interval contains it. */
+/**
+ * Containers store frame times in milliseconds (WebM always, MP4 usually), cut short: at
+ * 12 fps the second frame starts at 0.083 s, not 1/12 s.
+ */
+const TIMESTAMP_UNIT_S = 0.001;
+
+/**
+ * Frame shown at `time` (0-based): the frame whose interval contains it. A frame's own start
+ * time, as `requestVideoFrameCallback` reports it, counts as that frame despite the rounding.
+ */
 export function frameAt(time: number, fps: number): number {
-  return Math.max(0, Math.floor(time * fps + 1e-6));
+  return Math.max(0, Math.floor((time + TIMESTAMP_UNIT_S) * fps));
 }
 
 /**

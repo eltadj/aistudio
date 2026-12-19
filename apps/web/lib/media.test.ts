@@ -39,7 +39,13 @@ describe("media helpers", () => {
   it("steps frame by frame to the middle of each frame", () => {
     expect(frameAt(0, 24)).toBe(0);
     expect(frameAt(1 / 24, 24)).toBe(1);
-    expect(frameAt(0.999, 24)).toBe(23);
+    expect(frameAt(0.99, 24)).toBe(23);
+    // Frame start times as the container stores them, in whole milliseconds.
+    expect(frameAt(0.083, 12)).toBe(1);
+    expect(frameAt(0.041, 24)).toBe(1);
+    expect(frameAt(0.016, 60)).toBe(1);
+    expect(frameAt(0.033, 30)).toBe(1);
+    expect(frameAt(0.082, 12)).toBe(0);
     // From frame 0, one step forward lands in the middle of frame 1.
     expect(stepFrame(0, 24, 1, 1)).toBeCloseTo(1.5 / 24);
     expect(frameAt(stepFrame(0, 24, 1, 1), 24)).toBe(1);

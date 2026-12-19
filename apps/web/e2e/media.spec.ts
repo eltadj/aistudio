@@ -111,15 +111,18 @@ test.describe("capsule with fake media", () => {
     expect(await centreColour(image)).toBe("#ff0000");
     await expect(page.getByTestId("viewer-info")).toContainText("768 × 1024");
 
+    // The drawn width follows the zoom (read once painted: the box lags the style).
     const stage = page.getByTestId("viewer-stage");
+    const fitted = await image.evaluate((img) => img.offsetWidth);
+    const drawn = async () => Math.round((await image.boundingBox())!.width);
+    await expect.poll(drawn).toBe(fitted);
     await page.getByRole("button", { name: "Zoomer", exact: true }).click();
     await expect(stage).toHaveAttribute("data-zoom", "1.25");
     await expect(page.getByTestId("viewer-zoom")).toHaveText("125\u00a0%");
-    const fitted = (await image.boundingBox())!;
+    await expect.poll(drawn).toBe(Math.round(fitted * 1.25));
     await page.keyboard.press("+");
     await expect(stage).toHaveAttribute("data-zoom", "1.5625");
-    const zoomed = (await image.boundingBox())!;
-    expect(zoomed.width).toBeGreaterThan(fitted.width);
+    await expect.poll(drawn).toBe(Math.round(fitted * 1.5625));
     await page.keyboard.press("0");
     await expect(stage).toHaveAttribute("data-zoom", "1");
     await stage.hover();
