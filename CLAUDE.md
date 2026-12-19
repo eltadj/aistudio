@@ -60,7 +60,9 @@ Storage tests start MinIO the same way; set `TEST_S3_ENDPOINT_URL` (and `TEST_S3
 - Identifiers in English. Human-readable IDs like ep14.sh04 alongside UUIDs.
 - Canon reads (projections, lint, agent tools, production planner) skip entities whose
   `lifecycle` is in `models.NOT_IN_CANON` (draft, candidate); a provider job is a `generations`
-  row, a take only points at one.
+  row, a take only points at one. Drafts are edited through `studio_core/lab`
+  (`EntityDraftService`); the ledger moves an entity's lifecycle with the change set that
+  creates it (candidate on proposal, back to draft on reject, approved/canonical on apply).
 - SQL via SQLAlchemy 2 typed models; no raw SQL outside ledger/projections.py, realtime.py (`LISTEN`) and migrations.
 - Errors: raise domain exceptions from studio_core/errors.py; API maps them to RFC 9457.
 - Logs: structlog with episode_id/unit_id/take_id bound when known.

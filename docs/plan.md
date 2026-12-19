@@ -791,7 +791,7 @@ alter table cost_ledger
 
 Règles attachées :
 
-- **Lifecycle.** `entities.lifecycle` n’est écrit à `approved` ou `canonical` que par `ChangeSetService.apply()` et `BranchService.publish()`. `draft`, `candidate` et `archived` sont écrits par `lab` (création, proposition, rejet, archivage).
+- **Lifecycle.** `entities.lifecycle` n’est écrit à `approved` ou `canonical` que par `ChangeSetService.apply()` et `BranchService.publish()`. `draft` et `archived` sont écrits par `lab` (création, archivage) ; le ledger fait passer de `draft` à `candidate` et retour avec le statut du change set (proposition, rejet).
 - **Lectures du canon.** Projections, lint, outils d’agent et planificateur de production ignorent les entités `draft` et `candidate`.
 - **Champs écrits avant submit.** `generations.request` et `generations.request_hash` sont écrits avant `submit`. C’est la règle 7 de `CLAUDE.md`, qui s’appliquait avant à `takes.request`.
 - **Sorties et stockage.** Une sortie n’existe qu’après copie dans notre stockage (règle 6) : `generation_outputs.asset_id` n’est jamais nul.
@@ -865,11 +865,11 @@ Le Lab crée des brouillons ; seul le ledger fait entrer au canon.
 | Transition | Déclencheur | Écrit par |
 | --- | --- | --- |
 | ∅ → `draft` | « Nouveau personnage » (ou lieu, accessoire, tenue) | `lab.EntityDraftService` : ligne `entities`, slug provisoire `draft-<6 car.>`, profil révision 1 |
-| `draft` → `candidate` | « Proposer au canon » : change set avec `EntityCreated` (même `subject_id`), attributs de surface, `CapsuleVersionPublished` | `lab` à la proposition |
-| `candidate` → `draft` | Change set `rejected` ou `invalid` abandonné | `lab` |
+| `draft` → `candidate` | « Proposer au canon » : change set avec `EntityCreated` (même `subject_id`), attributs de surface, `CapsuleVersionPublished` | `ChangeSetService`, quand la validation passe (même transaction) |
+| `candidate` → `draft` | Change set `rejected`, ou `conflicted` à l’application ; branche d’épisode abandonnée (`approved` → `draft`) | `ChangeSetService`, `BranchService.abandon()` |
 | `candidate` → `approved` | Change set appliqué sur une branche d’épisode (personnage qui apparaît dans l’épisode en cours) | `ChangeSetService.apply()` |
 | `candidate`/`approved` → `canonical` | Change set appliqué sur `main`, ou fusion de la branche à la publication | `ChangeSetService.apply()`, `BranchService.publish()` |
-| tout état → `archived` | Brouillon abandonné ; une entité canonique n’est jamais archivée | `lab` |
+| `draft` → `archived` | Brouillon abandonné ; un candidat se rejette d’abord, une entité canonique n’est jamais archivée | `lab` |
 
 Les références suivent le même chemin, avec les états de capsule existants :
 
@@ -1857,6 +1857,7 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | GET | `/universes/{id}/entities?lifecycle=&kind=&q=&tag=` | Filtres ajoutés ; chaque entité porte `lifecycle`, vignette, tags | L1-02 |
 | PATCH | `/entities/{id}` | Brouillon seulement : nom, slug, tags, vignette | L1-02 |
 | GET, POST | `/entities/{id}/profile` | Révisions du profil ; ajouter une révision | L1-02 |
+| POST | `/entities/{id}/archive` | Archiver un brouillon (libère son slug) | L1-02 |
 | POST | `/entities/{id}/canonize` | Construire et proposer le change set d’entrée au canon `{story_pos?, branch}` → change set (approbation par la route existante) | L1-10 |
 | POST | `/entities/{id}/capsule/build` | Manifeste proposé : couverture, cohérence, éléments manquants | L1-08 |
 | GET | `/entities/{id}/capsule/versions` | Versions de capsule (manifestes, `story_pos`) | L2-05 |
@@ -2519,7 +2520,7 @@ Il produit un rapport HTML (planche contact, prompts, références, scores, coû
 
 Le développement suit des jalons ordonnés par dépendances. Chaque ticket fait de quelques heures à deux jours de travail pour un agent de code supervisé ; les durées indiquées sont des estimations pour un fondateur seul assisté d’un agent.
 
-**Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 à U1-07 ✅) → **L1** (L1-01 ✅) → **L2** → M4 → M5 → M8 → M6 → M7 → M9.
+**Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 à U1-07 ✅) → **L1** (L1-01 à L1-02 ✅) → **L2** → M4 → M5 → M8 → M6 → M7 → M9.
 
 - **U1 — Socle UX.** Cadre, système visuel, médias, temps réel, mentions, bibliothèque.
 - **L1 — Vertical slice « du personnage à la vidéo ».** Testable dans le navigateur avant tout pipeline d’épisode.

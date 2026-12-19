@@ -264,6 +264,11 @@ async def test_entities_created_in_the_change_set_can_be_referenced_after_creati
             author="showrunner",
             summary="sock",
         )
+        # Canon entry is a human decision in every mode (rule 11, L1-02).
+        report = ChangeSetService.report_of(cs)
+        assert cs.status == "awaiting_approval", report.to_text()
+        assert report.approval_reasons == ["op 0 brings red-sock into the canon"]
+        cs = await ChangeSetService(s).approve(cs.id, reviewer="creator@example.com")
         assert cs.status == "applied", ChangeSetService.report_of(cs).to_text()
 
 

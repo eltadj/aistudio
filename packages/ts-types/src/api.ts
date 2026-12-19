@@ -320,6 +320,30 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /**
+         * Update Draft
+         * @description Name, slug, tags or main image of a draft (409 once it is proposed for the canon).
+         */
+        patch: operations["update_draft_api_v1_entities__entity_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/entities/{entity_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive Draft
+         * @description Abandon a draft; its slug is free again.
+         */
+        post: operations["archive_draft_api_v1_entities__entity_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -361,6 +385,30 @@ export interface paths {
         get: operations["history_api_v1_entities__entity_id__history_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/entities/{entity_id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Profiles
+         * @description Profile revisions, latest first.
+         */
+        get: operations["list_profiles_api_v1_entities__entity_id__profile_get"];
+        put?: never;
+        /**
+         * Add Profile
+         * @description A new profile revision of a draft.
+         */
+        post: operations["add_profile_api_v1_entities__entity_id__profile_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -504,6 +552,26 @@ export interface paths {
         patch: operations["update_api_v1_universes__universe_id__patch"];
         trace?: never;
     };
+    "/api/v1/universes/{universe_id}/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Draft
+         * @description A draft entity: provisional slug, empty profile (revision 1).
+         */
+        post: operations["create_draft_api_v1_universes__universe_id__drafts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/universes/{universe_id}/entities": {
         parameters: {
             query?: never;
@@ -516,7 +584,7 @@ export interface paths {
          * @description Entities visible on `branch` as library cards, best match for `q` first, then by name.
          *
          *     `kind`, `lifecycle` and `tag` take several values (any kind, any lifecycle, every tag);
-         *     archived entities only show when `lifecycle` asks for them. `facets` count what each
+         *     drafts and archived entities only show when `lifecycle` asks for them. `facets` count what each
          *     value would leave, the other filters applied.
          */
         get: operations["list_entities_api_v1_universes__universe_id__entities_get"];
@@ -798,6 +866,28 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /**
+         * CapsuleVersionPublished
+         * @description A new canonical version of the entity's capsule from this story time on (revision 2).
+         *     Earlier story times keep the version they had, so published episodes keep their
+         *     references. The manifest (`CapsuleManifest`) is an asset addressed by its sha256.
+         */
+        CapsuleVersionPublished: {
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /** Manifest Sha256 */
+            manifest_sha256: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "CapsuleVersionPublished";
+            /** Version */
+            version: number;
+        };
         /** ChangeSetIn */
         ChangeSetIn: {
             /** Base Seq */
@@ -979,6 +1069,39 @@ export interface components {
             /** Subject */
             subject?: string | null;
         };
+        /** DraftIn */
+        DraftIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "character" | "location" | "prop" | "outfit" | "voice" | "creature" | "faction";
+            /**
+             * Name
+             * @description Default: by kind (ui.yaml)
+             */
+            name?: string | null;
+        };
+        /** DraftOut */
+        DraftOut: {
+            entity: components["schemas"]["EntityOut"];
+            /** @description Latest profile revision */
+            profile: components["schemas"]["ProfileRevisionOut"];
+        };
+        /**
+         * DraftPatch
+         * @description A draft only. Omitted fields are kept; `thumbnail_asset_id: null` clears the image.
+         */
+        DraftPatch: {
+            /** Name */
+            name?: string | null;
+            /** Slug */
+            slug?: string | null;
+            /** Tags */
+            tags?: string[] | null;
+            /** Thumbnail Asset Id */
+            thumbnail_asset_id?: string | null;
+        };
         /** Emotion */
         Emotion: {
             /** Arousal */
@@ -1079,6 +1202,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Created By
+             * @description E-mail or 'agent:<name>'; 'system' before drafts
+             */
+            created_by: string;
             /** Description Short */
             description_short: string;
             /**
@@ -1088,10 +1216,25 @@ export interface components {
             id: string;
             /** Kind */
             kind: string;
+            /**
+             * Lifecycle
+             * @enum {string}
+             */
+            lifecycle: "draft" | "candidate" | "approved" | "canonical" | "archived";
             /** Name */
             name: string;
             /** Slug */
             slug: string;
+            /**
+             * Tags
+             * @description The entity's own tags
+             */
+            tags: string[];
+            /**
+             * Thumbnail Asset Id
+             * @description Main image chosen for the entity
+             */
+            thumbnail_asset_id: string | null;
             /**
              * Universe Id
              * Format: uuid
@@ -1105,6 +1248,70 @@ export interface components {
             items: components["schemas"]["LibraryEntityOut"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /**
+         * EntityProfile
+         * @description Structured description of a draft; becomes events when it enters the canon.
+         */
+        EntityProfile: {
+            /**
+             * Core
+             * @default {}
+             */
+            core: {
+                [key: string]: string;
+            };
+            /**
+             * Donts
+             * @default []
+             */
+            donts: string[];
+            generation_prompt: components["schemas"]["PromptDoc"];
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "character" | "location" | "prop" | "outfit" | "voice" | "creature" | "faction";
+            /**
+             * Logline
+             * @default
+             */
+            logline: string;
+            /** Name */
+            name: string;
+            /**
+             * Palette
+             * @default []
+             */
+            palette: string[];
+            /**
+             * Personality
+             * @default
+             */
+            personality: string;
+            /**
+             * Surface
+             * @default {}
+             */
+            surface: {
+                [key: string]: string;
+            };
+            /**
+             * Tags
+             * @default []
+             */
+            tags: string[];
+            /**
+             * Voice Brief
+             * @default
+             */
+            voice_brief: string;
         };
         /** EntityRef */
         EntityRef: {
@@ -1124,6 +1331,10 @@ export interface components {
         };
         /** EntityState */
         EntityState: {
+            /** Capsule Manifest Sha256 */
+            capsule_manifest_sha256?: string | null;
+            /** Capsule Version */
+            capsule_version?: number | null;
             /**
              * Conditions
              * @default []
@@ -1220,7 +1431,7 @@ export interface components {
              */
             decided_at: string;
             /** Event */
-            event: components["schemas"]["EntityCreated"] | components["schemas"]["CoreAttributeSet"] | components["schemas"]["SurfaceAttributeSet"] | components["schemas"]["OutfitChanged"] | components["schemas"]["ConditionChanged"] | components["schemas"]["Moved"] | components["schemas"]["PropTransferred"] | components["schemas"]["PropTransformed"] | components["schemas"]["FactDeclared"] | components["schemas"]["KnowledgeGained"] | components["schemas"]["RelationshipChanged"] | components["schemas"]["EmotionSet"] | components["schemas"]["ThreadOpened"] | components["schemas"]["ThreadPaidOff"] | components["schemas"]["AnomalyRecorded"] | components["schemas"]["EpisodePublished"] | components["schemas"]["Retcon"];
+            event: components["schemas"]["EntityCreated"] | components["schemas"]["CoreAttributeSet"] | components["schemas"]["SurfaceAttributeSet"] | components["schemas"]["OutfitChanged"] | components["schemas"]["ConditionChanged"] | components["schemas"]["Moved"] | components["schemas"]["PropTransferred"] | components["schemas"]["PropTransformed"] | components["schemas"]["FactDeclared"] | components["schemas"]["KnowledgeGained"] | components["schemas"]["RelationshipChanged"] | components["schemas"]["EmotionSet"] | components["schemas"]["ThreadOpened"] | components["schemas"]["ThreadPaidOff"] | components["schemas"]["AnomalyRecorded"] | components["schemas"]["EpisodePublished"] | components["schemas"]["Retcon"] | components["schemas"]["CapsuleVersionPublished"];
             /**
              * Id
              * Format: uuid
@@ -1401,6 +1612,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Created By
+             * @description E-mail or 'agent:<name>'; 'system' before drafts
+             */
+            created_by: string;
             /** Description Short */
             description_short: string;
             /**
@@ -1426,12 +1642,12 @@ export interface components {
             slug: string;
             /**
              * Tags
-             * @description Most used first
+             * @description Its own tags, then its references', most used first
              */
             tags: string[];
             /**
              * Thumbnail Asset Id
-             * @description Main image (thumbnail asset)
+             * @description Image the card draws: the main image, else the capsule's first approved one
              */
             thumbnail_asset_id: string | null;
             /** Thumbnail Height */
@@ -1662,6 +1878,13 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** Page[ProfileRevisionOut] */
+        Page_ProfileRevisionOut_: {
+            /** Items */
+            items: components["schemas"]["ProfileRevisionOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** Page[UniverseOut] */
         Page_UniverseOut_: {
             /** Items */
@@ -1739,6 +1962,36 @@ export interface components {
             type: string;
         } & {
             [key: string]: unknown;
+        };
+        /** ProfileIn */
+        ProfileIn: {
+            profile: components["schemas"]["EntityProfile"];
+        };
+        /** ProfileRevisionOut */
+        ProfileRevisionOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            profile: components["schemas"]["EntityProfile"];
+            /** Revision */
+            revision: number;
+            /**
+             * Source
+             * @description 'human:<email>' or 'agent:<name>'
+             */
+            source: string;
         };
         /** PromptDoc */
         PromptDoc: {
@@ -3031,6 +3284,100 @@ export interface operations {
             };
         };
     };
+    update_draft_api_v1_entities__entity_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    archive_draft_api_v1_entities__entity_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     list_capsule_api_v1_entities__entity_id__capsule_get: {
         parameters: {
             query?: {
@@ -3153,6 +3500,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_EventOut_"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_profiles_api_v1_entities__entity_id__profile_get: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the previous page's next_cursor */
+                cursor?: string | null;
+                /** @description Page size (≤ 200) */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ProfileRevisionOut_"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    add_profile_api_v1_entities__entity_id__profile_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileRevisionOut"];
                 };
             };
             /** @description Client error */
@@ -3556,6 +3999,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UniverseOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    create_draft_api_v1_universes__universe_id__drafts_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
                 };
             };
             /** @description Client error */

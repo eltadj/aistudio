@@ -45,6 +45,11 @@ def test_every_event_type_parses_and_round_trips() -> None:
         "AnomalyRecorded": {"rule_id": "laundromat-six-dryers", "description": "Dryer 7"},
         "EpisodePublished": {"episode_id": str(uuid.uuid4()), "branch": "ep-14"},
         "Retcon": {"supersedes": str(uuid.uuid4()), "reason": "continuity fix"},
+        "CapsuleVersionPublished": {
+            "entity_id": str(MIRA),
+            "version": 1,
+            "manifest_sha256": "7c1e" + "0" * 60,
+        },
     }
     assert set(samples) == set(EVENT_TYPES)
     for type_, payload in samples.items():
@@ -65,6 +70,23 @@ def test_unknown_fields_and_bad_values_are_rejected() -> None:
         parse_event("EntityCreated", {"kind": "character", "slug": "Not A Slug", "name": "x"})
     with pytest.raises(ValidationError):
         parse_event("Teleported", {})
+    for bad in (
+        {"version": 0, "manifest_sha256": "a" * 64},
+        {"version": 1, "manifest_sha256": "A"},
+    ):
+        with pytest.raises(ValidationError):
+            parse_event("CapsuleVersionPublished", {"entity_id": str(MIRA), **bad})
+
+
+def test_capsule_version_subject_and_conflicts() -> None:
+    """Revision 2: the entity is the subject; two versions of one capsule conflict."""
+    published = parse_event(
+        "CapsuleVersionPublished",
+        {"entity_id": str(MIRA), "version": 2, "manifest_sha256": "b" * 64},
+    )
+    op = EventOp(story_pos=0, event=published)
+    assert op.subject_id == MIRA
+    assert conflict_keys(MIRA, published) == {(str(MIRA), "capsule_version")}
 
 
 def test_event_op_fills_the_natural_subject_and_story_time() -> None:

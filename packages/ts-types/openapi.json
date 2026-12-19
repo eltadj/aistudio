@@ -551,6 +551,40 @@
         "title": "CapsuleRetireIn",
         "type": "object"
       },
+      "CapsuleVersionPublished": {
+        "additionalProperties": false,
+        "description": "A new canonical version of the entity's capsule from this story time on (revision 2).\nEarlier story times keep the version they had, so published episodes keep their\nreferences. The manifest (`CapsuleManifest`) is an asset addressed by its sha256.",
+        "properties": {
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "manifest_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Manifest Sha256",
+            "type": "string"
+          },
+          "type": {
+            "const": "CapsuleVersionPublished",
+            "default": "CapsuleVersionPublished",
+            "title": "Type",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entity_id",
+          "version",
+          "manifest_sha256"
+        ],
+        "title": "CapsuleVersionPublished",
+        "type": "object"
+      },
       "ChangeSetIn": {
         "additionalProperties": false,
         "properties": {
@@ -911,6 +945,121 @@
         "title": "DerivedRule",
         "type": "object"
       },
+      "DraftIn": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "character",
+              "location",
+              "prop",
+              "outfit",
+              "voice",
+              "creature",
+              "faction"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Default: by kind (ui.yaml)",
+            "title": "Name"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "DraftIn",
+        "type": "object"
+      },
+      "DraftOut": {
+        "properties": {
+          "entity": {
+            "$ref": "#/components/schemas/EntityOut"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ProfileRevisionOut",
+            "description": "Latest profile revision"
+          }
+        },
+        "required": [
+          "entity",
+          "profile"
+        ],
+        "title": "DraftOut",
+        "type": "object"
+      },
+      "DraftPatch": {
+        "additionalProperties": false,
+        "description": "A draft only. Omitted fields are kept; `thumbnail_asset_id: null` clears the image.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "pattern": "^[a-z0-9][a-z0-9-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "thumbnail_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Asset Id"
+          }
+        },
+        "title": "DraftPatch",
+        "type": "object"
+      },
       "Emotion": {
         "additionalProperties": false,
         "properties": {
@@ -1107,6 +1256,11 @@
             "title": "Created At",
             "type": "string"
           },
+          "created_by": {
+            "description": "E-mail or 'agent:<name>'; 'system' before drafts",
+            "title": "Created By",
+            "type": "string"
+          },
           "description_short": {
             "title": "Description Short",
             "type": "string"
@@ -1120,6 +1274,17 @@
             "title": "Kind",
             "type": "string"
           },
+          "lifecycle": {
+            "enum": [
+              "draft",
+              "candidate",
+              "approved",
+              "canonical",
+              "archived"
+            ],
+            "title": "Lifecycle",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1127,6 +1292,27 @@
           "slug": {
             "title": "Slug",
             "type": "string"
+          },
+          "tags": {
+            "description": "The entity's own tags",
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "thumbnail_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Main image chosen for the entity",
+            "title": "Thumbnail Asset Id"
           },
           "universe_id": {
             "format": "uuid",
@@ -1141,6 +1327,10 @@
           "slug",
           "name",
           "description_short",
+          "lifecycle",
+          "created_by",
+          "tags",
+          "thumbnail_asset_id",
           "created_at"
         ],
         "title": "EntityOut",
@@ -1177,6 +1367,101 @@
         "title": "EntityPage",
         "type": "object"
       },
+      "EntityProfile": {
+        "additionalProperties": false,
+        "description": "Structured description of a draft; becomes events when it enters the canon.",
+        "properties": {
+          "core": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Core",
+            "type": "object"
+          },
+          "donts": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Donts",
+            "type": "array"
+          },
+          "generation_prompt": {
+            "$ref": "#/components/schemas/PromptDoc"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "character",
+              "location",
+              "prop",
+              "outfit",
+              "voice",
+              "creature",
+              "faction"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "logline": {
+            "default": "",
+            "title": "Logline",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "palette": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Palette",
+            "type": "array"
+          },
+          "personality": {
+            "default": "",
+            "title": "Personality",
+            "type": "string"
+          },
+          "surface": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Surface",
+            "type": "object"
+          },
+          "tags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "voice_brief": {
+            "default": "",
+            "title": "Voice Brief",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "generation_prompt"
+        ],
+        "title": "EntityProfile",
+        "type": "object"
+      },
       "EntityRef": {
         "additionalProperties": false,
         "properties": {
@@ -1206,6 +1491,28 @@
       "EntityState": {
         "additionalProperties": false,
         "properties": {
+          "capsule_manifest_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capsule Manifest Sha256"
+          },
+          "capsule_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capsule Version"
+          },
           "conditions": {
             "default": [],
             "items": {
@@ -1425,6 +1732,7 @@
             "discriminator": {
               "mapping": {
                 "AnomalyRecorded": "#/components/schemas/AnomalyRecorded",
+                "CapsuleVersionPublished": "#/components/schemas/CapsuleVersionPublished",
                 "ConditionChanged": "#/components/schemas/ConditionChanged",
                 "CoreAttributeSet": "#/components/schemas/CoreAttributeSet",
                 "EmotionSet": "#/components/schemas/EmotionSet",
@@ -1495,6 +1803,9 @@
               },
               {
                 "$ref": "#/components/schemas/Retcon"
+              },
+              {
+                "$ref": "#/components/schemas/CapsuleVersionPublished"
               }
             ],
             "title": "Event"
@@ -1857,6 +2168,11 @@
             "title": "Created At",
             "type": "string"
           },
+          "created_by": {
+            "description": "E-mail or 'agent:<name>'; 'system' before drafts",
+            "title": "Created By",
+            "type": "string"
+          },
           "description_short": {
             "title": "Description Short",
             "type": "string"
@@ -1895,7 +2211,7 @@
             "type": "string"
           },
           "tags": {
-            "description": "Most used first",
+            "description": "Its own tags, then its references', most used first",
             "items": {
               "type": "string"
             },
@@ -1912,7 +2228,7 @@
                 "type": "null"
               }
             ],
-            "description": "Main image (thumbnail asset)",
+            "description": "Image the card draws: the main image, else the capsule's first approved one",
             "title": "Thumbnail Asset Id"
           },
           "thumbnail_height": {
@@ -1951,12 +2267,13 @@
           "slug",
           "name",
           "description_short",
-          "created_at",
           "lifecycle",
+          "created_by",
+          "tags",
           "thumbnail_asset_id",
+          "created_at",
           "thumbnail_width",
           "thumbnail_height",
-          "tags",
           "references",
           "anchors",
           "candidates"
@@ -2482,6 +2799,33 @@
         "title": "Page[EventOut]",
         "type": "object"
       },
+      "Page_ProfileRevisionOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileRevisionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[ProfileRevisionOut]",
+        "type": "object"
+      },
       "Page_UniverseOut_": {
         "properties": {
           "items": {
@@ -2717,6 +3061,60 @@
           "code"
         ],
         "title": "Problem",
+        "type": "object"
+      },
+      "ProfileIn": {
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/EntityProfile"
+          }
+        },
+        "required": [
+          "profile"
+        ],
+        "title": "ProfileIn",
+        "type": "object"
+      },
+      "ProfileRevisionOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/EntityProfile"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source": {
+            "description": "'human:<email>' or 'agent:<name>'",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "entity_id",
+          "revision",
+          "profile",
+          "source",
+          "created_at"
+        ],
+        "title": "ProfileRevisionOut",
         "type": "object"
       },
       "PromptDoc": {
@@ -5174,6 +5572,176 @@
         "tags": [
           "entities"
         ]
+      },
+      "patch": {
+        "description": "Name, slug, tags or main image of a draft (409 once it is proposed for the canon).",
+        "operationId": "update_draft_api_v1_entities__entity_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Draft",
+        "tags": [
+          "drafts"
+        ]
+      }
+    },
+    "/api/v1/entities/{entity_id}/archive": {
+      "post": {
+        "description": "Abandon a draft; its slug is free again.",
+        "operationId": "archive_draft_api_v1_entities__entity_id__archive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Archive Draft",
+        "tags": [
+          "drafts"
+        ]
       }
     },
     "/api/v1/entities/{entity_id}/capsule": {
@@ -5510,6 +6078,188 @@
         "summary": "History",
         "tags": [
           "entities"
+        ]
+      }
+    },
+    "/api/v1/entities/{entity_id}/profile": {
+      "get": {
+        "description": "Profile revisions, latest first.",
+        "operationId": "list_profiles_api_v1_entities__entity_id__profile_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Opaque cursor from the previous page's next_cursor",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous page's next_cursor",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Page size (≤ 200)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size (≤ 200)",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ProfileRevisionOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Profiles",
+        "tags": [
+          "drafts"
+        ]
+      },
+      "post": {
+        "description": "A new profile revision of a draft.",
+        "operationId": "add_profile_api_v1_entities__entity_id__profile_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileRevisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Profile",
+        "tags": [
+          "drafts"
         ]
       }
     },
@@ -6270,9 +7020,100 @@
         ]
       }
     },
+    "/api/v1/universes/{universe_id}/drafts": {
+      "post": {
+        "description": "A draft entity: provisional slug, empty profile (revision 1).",
+        "operationId": "create_draft_api_v1_universes__universe_id__drafts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Draft",
+        "tags": [
+          "drafts"
+        ]
+      }
+    },
     "/api/v1/universes/{universe_id}/entities": {
       "get": {
-        "description": "Entities visible on `branch` as library cards, best match for `q` first, then by name.\n\n`kind`, `lifecycle` and `tag` take several values (any kind, any lifecycle, every tag);\narchived entities only show when `lifecycle` asks for them. `facets` count what each\nvalue would leave, the other filters applied.",
+        "description": "Entities visible on `branch` as library cards, best match for `q` first, then by name.\n\n`kind`, `lifecycle` and `tag` take several values (any kind, any lifecycle, every tag);\ndrafts and archived entities only show when `lifecycle` asks for them. `facets` count what each\nvalue would leave, the other filters applied.",
         "operationId": "list_entities_api_v1_universes__universe_id__entities_get",
         "parameters": [
           {

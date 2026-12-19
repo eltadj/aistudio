@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from studio_core.db import models
 from studio_core.ledger.events import (
     AnomalyRecorded,
+    CapsuleVersionPublished,
     ConditionChanged,
     CoreAttributeSet,
     EmotionSet,
@@ -96,6 +97,9 @@ class EntityState(_Frozen):
     holder_id: UUID | None = None  # props: character or location holding it
     form: PropForm | None = None  # props: current form after a transformation
     emotion: Emotion | None = None
+    # Capsule version in force (revision 2): the references production may use at this time.
+    capsule_version: int | None = None
+    capsule_manifest_sha256: str | None = None
     provenance: dict[str, Provenance] = {}
     last_seq: int = 0
     story_pos: int = 0
@@ -175,6 +179,9 @@ def reduce_entity(state: EntityState, ev: StoredEvent) -> EntityState:
         case EmotionSet():
             upd["emotion"] = Emotion(label=e.label, valence=e.valence, arousal=e.arousal)
             prov["emotion"] = p
+        case CapsuleVersionPublished():
+            upd |= {"capsule_version": e.version, "capsule_manifest_sha256": e.manifest_sha256}
+            prov["capsule_version"] = p
         case _:
             pass  # KnowledgeGained, RelationshipChanged…: world-level projections
     upd["provenance"] = prov

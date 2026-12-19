@@ -133,12 +133,24 @@ class LibraryConfig(BaseModel):
     described_from: int = Field(default=3, ge=1, le=20)
 
 
+class DraftsConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    # Name of a draft created without one, by entity kind (ui.yaml).
+    default_names: dict[str, str] = {}
+    fallback_name: str = Field(default="Sans nom", min_length=1)
+
+    def default_name(self, kind: str) -> str:
+        return self.default_names.get(kind) or self.fallback_name
+
+
 class UiConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     confirm_above_usd: Decimal = Field(ge=0)
     mentions: MentionsConfig = Field(default_factory=MentionsConfig)
     library: LibraryConfig = Field(default_factory=LibraryConfig)
+    drafts: DraftsConfig = Field(default_factory=DraftsConfig)
 
 
 def load_ui_config(config_dir: Path) -> UiConfig:

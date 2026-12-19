@@ -225,6 +225,7 @@ function card(patch: Partial<LibraryEntity> & Pick<LibraryEntity, "id" | "name">
     slug: patch.name.toLowerCase().replace(/\W+/g, "-"),
     description_short: "",
     created_at: "2026-01-01T00:00:00Z",
+    created_by: "system",
     lifecycle: "canonical",
     thumbnail_asset_id: null,
     thumbnail_width: null,

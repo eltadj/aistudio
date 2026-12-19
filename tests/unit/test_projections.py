@@ -12,6 +12,7 @@ from hypothesis import strategies as st
 from studio_core.ir import end_of_episode, story_pos
 from studio_core.ledger.events import (
     AnomalyRecorded,
+    CapsuleVersionPublished,
     ConditionChanged,
     EmotionSet,
     EntityCreated,
@@ -121,6 +122,15 @@ event_specs = st.one_of(
         st.none(),
         st.builds(KnowledgeGained, character_id=characters, fact_id=words, belief=st.booleans()),
     ),
+    st.tuples(
+        st.just(MIRA),
+        st.builds(
+            CapsuleVersionPublished,
+            entity_id=st.just(MIRA),
+            version=st.integers(min_value=1, max_value=3),
+            manifest_sha256=st.sampled_from(["a" * 64, "b" * 64]),
+        ),
+    ),
     st.tuples(st.none(), st.just("retcon")),
 )
 
@@ -216,6 +226,23 @@ def test_bandage_from_episode_12() -> None:
     assert [t.thread_id for t in world.open_threads()] == ["lost-sock"]
     assert world.open_threads()[0].opened_episode == 3
     assert world.by_slug("gus") is not None
+
+
+def test_the_capsule_version_in_force_follows_story_time() -> None:
+    """L1-02: a version applies from its story time on; earlier times keep the previous one."""
+    v1 = CapsuleVersionPublished(entity_id=MIRA, version=1, manifest_sha256="a" * 64)
+    v2 = CapsuleVersionPublished(entity_id=MIRA, version=2, manifest_sha256="b" * 64)
+    events = canonical_order(
+        genesis() + [stored(5, story_pos(0), MIRA, v1), stored(6, story_pos(15, 1), MIRA, v2)]
+    )
+    at = {
+        ep: fold_entity(MIRA, [e for e in events if e.story_pos <= end_of_episode(ep)])
+        for ep in (14, 15)
+    }
+    assert (at[14].capsule_version, at[14].capsule_manifest_sha256) == (1, "a" * 64)
+    assert (at[15].capsule_version, at[15].capsule_manifest_sha256) == (2, "b" * 64)
+    assert at[15].provenance["capsule_version"].seq == 6
+    assert fold_entity(GUS, events).capsule_version is None
 
 
 def test_retcon_hides_the_superseded_event() -> None:

@@ -58,6 +58,15 @@ describe("canon labels", () => {
       core: {},
     };
     expect(describeEvent(created as CanonEvent)).toBe("Création : Mira");
+    const capsule = {
+      type: "CapsuleVersionPublished",
+      entity_id: "ent-mira",
+      version: 2,
+      manifest_sha256: "a".repeat(64),
+    } as CanonEvent;
+    expect(describeEvent(capsule, new Map([["ent-mira", "Mira"]]))).toBe(
+      "Capsule de Mira : version 2",
+    );
   });
 
   it("lists state rows", () => {

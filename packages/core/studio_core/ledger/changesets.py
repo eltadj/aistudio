@@ -7,9 +7,14 @@
 
 Validation runs in order: schema, referenced entities and events, canon lint, conflicts
 with what the branch received since `base_seq`. A change set waits for a human when an op
-touches an identity core, when it writes to `main`, or when it assumes a blocker lint rule
-(an `AnomalyRecorded` op naming the rule). A change set proposed by a human is that human's
-decision and needs no second approval.
+touches an identity core, when it writes to `main`, when it brings an entity into the canon
+or publishes a capsule version, or when it assumes a blocker lint rule (an `AnomalyRecorded`
+op naming the rule). A change set proposed by a human is that human's decision and needs no
+second approval.
+
+An `EntityCreated` may promote a draft of the same kind (revision 2): the draft becomes a
+`candidate` while the change set is pending, a `draft` again if it is rejected or
+conflicted, and `approved` (episode branch) or `canonical` (main) once applied.
 
 `apply()` is the only path that writes canon events. It locks the branch, then compares the
 subjects of the ops with the events appended since `base_seq`: any overlap makes the change
@@ -25,13 +30,14 @@ from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.db import models
 from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound
 from studio_core.ledger.events import (
     AnomalyRecorded,
+    CapsuleVersionPublished,
     EntityCreated,
     EpisodePublished,
     EventOp,
@@ -190,6 +196,18 @@ class ChangeSetService:
         if status not in ("proposed", "awaiting_approval"):
             cs.decided_at = datetime.now(UTC)
 
+    async def _set_lifecycle(self, ops: Sequence[EventOp], before: str, after: str) -> None:
+        """Move the drafts this change set brings into the canon: `draft` → `candidate` while
+        it is pending, back to `draft` when it is rejected or conflicted. Applying it makes
+        them approved or canonical (EventStore)."""
+        ids = [op.subject_id for op in ops if isinstance(op.event, EntityCreated)]
+        if ids:
+            await self.session.execute(
+                update(models.Entity)
+                .where(models.Entity.id.in_(ids), models.Entity.lifecycle == before)
+                .values(lifecycle=after)
+            )
+
     # ------------------------------------------------------------ lifecycle
     async def propose(
         self,
@@ -259,6 +277,8 @@ class ChangeSetService:
                 report.auto_approved_by = cs.author
         cs.validation = report.model_dump(mode="json")
         self._move(cs, status)
+        if status != "invalid":
+            await self._set_lifecycle(ops, "draft", "candidate")
         await self.session.flush()
         log.info(
             "change_set.validated",
@@ -292,6 +312,7 @@ class ChangeSetService:
         cs = await self._lock(change_set_id)
         self._move(cs, "rejected")
         self._review(cs, "reject", reviewer, [reason], None)
+        await self._set_lifecycle(self.ops_of(cs), "candidate", "draft")
         await self.session.flush()
         log.info("change_set.rejected", change_set_id=str(cs.id), reviewer=reviewer)
         return cs
@@ -321,6 +342,7 @@ class ChangeSetService:
                 report.head_seq = head
                 cs.validation = report.model_dump(mode="json")
                 self._move(cs, "conflicted")
+                await self._set_lifecycle(ops, "candidate", "draft")
                 await self.session.flush()
                 log.info(
                     "change_set.conflicted", change_set_id=str(cs.id), conflicts=len(conflicts)
@@ -381,10 +403,16 @@ class ChangeSetService:
                     )
                 )
 
-        # Entities created by this change set must be new, universe-wide.
+        # Entities created by this change set must be new, universe-wide, or drafts of the
+        # same kind that this EntityCreated promotes (revision 2, same id up to the canon).
         if created:
             rows = await self.session.execute(
-                select(models.Entity.id, models.Entity.slug).where(
+                select(
+                    models.Entity.id,
+                    models.Entity.slug,
+                    models.Entity.kind,
+                    models.Entity.lifecycle,
+                ).where(
                     models.Entity.universe_id == cs.universe_id,
                     (models.Entity.id.in_(list(created)))
                     # an archived entity frees its slug
@@ -394,15 +422,27 @@ class ChangeSetService:
                     ),
                 )
             )
-            for entity_id, slug in rows.all():
+            for entity_id, slug, kind, lifecycle in rows.all():
                 if entity_id in created:
-                    report.errors.append(
-                        Issue(
-                            op_index=created[entity_id],
-                            code="entity_exists",
-                            message=f"entity {entity_id} already exists",
+                    index = created[entity_id]
+                    event = ops[index].event
+                    assert isinstance(event, EntityCreated)
+                    if lifecycle != "draft":
+                        report.errors.append(
+                            Issue(
+                                op_index=index,
+                                code="entity_exists",
+                                message=f"entity {entity_id} already exists ({lifecycle})",
+                            )
                         )
-                    )
+                    elif kind != event.kind:
+                        report.errors.append(
+                            Issue(
+                                op_index=index,
+                                code="kind_mismatch",
+                                message=f"entity {entity_id} is a {kind} draft, not a {event.kind}",
+                            )
+                        )
                 elif slug in slugs:
                     report.errors.append(
                         Issue(
@@ -526,6 +566,11 @@ class ChangeSetService:
         for i, op in enumerate(ops):
             if touches_core(op.event):
                 reasons.append(f"op {i} changes an identity core ({op.event.type})")
+            # Canon entry and official references are human decisions in every mode.
+            if isinstance(op.event, EntityCreated):
+                reasons.append(f"op {i} brings {op.event.slug} into the canon")
+            elif isinstance(op.event, CapsuleVersionPublished):
+                reasons.append(f"op {i} publishes capsule version {op.event.version}")
         for rule in report.assumed_rules:
             reasons.append(f"assumes an exception to blocker rule {rule}")
         return reasons

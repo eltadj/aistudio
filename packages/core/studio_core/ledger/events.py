@@ -149,6 +149,17 @@ class Retcon(EventPayload):
     reason: str = Field(min_length=1)
 
 
+class CapsuleVersionPublished(EventPayload):
+    """A new canonical version of the entity's capsule from this story time on (revision 2).
+    Earlier story times keep the version they had, so published episodes keep their
+    references. The manifest (`CapsuleManifest`) is an asset addressed by its sha256."""
+
+    type: Literal["CapsuleVersionPublished"] = "CapsuleVersionPublished"
+    entity_id: UUID
+    version: int = Field(ge=1)
+    manifest_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 AnyEvent = Annotated[
     EntityCreated
     | CoreAttributeSet
@@ -166,7 +177,8 @@ AnyEvent = Annotated[
     | ThreadPaidOff
     | AnomalyRecorded
     | EpisodePublished
-    | Retcon,
+    | Retcon
+    | CapsuleVersionPublished,
     Field(discriminator="type"),
 ]
 EVENT_ADAPTER: TypeAdapter[AnyEvent] = TypeAdapter(AnyEvent)
@@ -188,6 +200,7 @@ EVENT_TYPES: tuple[str, ...] = (
     "AnomalyRecorded",
     "EpisodePublished",
     "Retcon",
+    "CapsuleVersionPublished",
 )
 # Events whose subject is an entity (subject_id required).
 SUBJECT_REQUIRED = frozenset(
@@ -203,6 +216,7 @@ SUBJECT_REQUIRED = frozenset(
         "KnowledgeGained",
         "RelationshipChanged",
         "EmotionSet",
+        "CapsuleVersionPublished",
     }
 )
 
@@ -227,6 +241,8 @@ def natural_subject(event: AnyEvent) -> UUID | None:
             return event.character_id
         case RelationshipChanged():
             return event.a
+        case CapsuleVersionPublished():
+            return event.entity_id
         case _:
             return None
 
@@ -287,6 +303,8 @@ def conflict_keys(subject_id: UUID | None, event: AnyEvent) -> set[tuple[str, st
             return {(f"thread:{event.thread_id}", "status")}
         case Retcon():
             return {(f"event:{event.supersedes}", "retcon")}
+        case CapsuleVersionPublished():
+            return {(s, "capsule_version")}
         case _:  # AnomalyRecorded, EpisodePublished: additive, never conflict
             return set()
 

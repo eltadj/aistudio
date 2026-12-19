@@ -16,8 +16,10 @@ from collections.abc import Sequence
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from studio_core.db import models
 from studio_core.errors import BranchConflict, InvalidInput, InvalidStateTransition
 from studio_core.ir.base import end_of_episode
 from studio_core.ledger.events import EpisodePublished, EventOp, StoredEvent, conflict_keys
@@ -132,6 +134,7 @@ class BranchService:
             source={"kind": "human", "ref": author},
         )
         b.status = "merged"
+        await self._set_lifecycle(own, "approved", "canonical")
         await self.session.flush()
         snapshots = await Projector(self.session).save_snapshots(universe_id, pos)
         log.info("branch.merged", branch=branch, copied=len(copies), snapshots=snapshots)
@@ -143,6 +146,16 @@ class BranchService:
             snapshots=snapshots,
         )
 
+    async def _set_lifecycle(self, events: Sequence[StoredEvent], before: str, after: str) -> None:
+        """Entities created on the branch: canonical once it is published (revision 2)."""
+        ids = [ev.subject_id for ev in events if ev.type == "EntityCreated" and ev.subject_id]
+        if ids:
+            await self.session.execute(
+                update(models.Entity)
+                .where(models.Entity.id.in_(ids), models.Entity.lifecycle == before)
+                .values(lifecycle=after)
+            )
+
     async def abandon(self, universe_id: UUID, branch: str) -> None:
         if branch == MAIN:
             raise InvalidInput("main cannot be abandoned")
@@ -150,4 +163,10 @@ class BranchService:
         if b.status != "open":
             raise InvalidStateTransition(f"branch '{branch}' is {b.status}")
         b.status = "abandoned"
+        # Entities that entered the canon on this branch only go back to the Lab.
+        await self._set_lifecycle(
+            await self.store.read(universe_id, branch, own_only=True, types=["EntityCreated"]),
+            "approved",
+            "draft",
+        )
         await self.session.flush()

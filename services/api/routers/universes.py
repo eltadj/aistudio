@@ -135,7 +135,7 @@ async def list_entities(
     """Entities visible on `branch` as library cards, best match for `q` first, then by name.
 
     `kind`, `lifecycle` and `tag` take several values (any kind, any lifecycle, every tag);
-    archived entities only show when `lifecycle` asks for them. `facets` count what each
+    drafts and archived entities only show when `lifecycle` asks for them. `facets` count what each
     value would leave, the other filters applied.
     """
     await get_universe(session, universe_id)

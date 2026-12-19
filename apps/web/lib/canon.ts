@@ -110,6 +110,8 @@ export function describeEvent(event: CanonEvent, names: Names = new Map()): stri
       return `Fil résolu « ${event.thread_id} » : ${event.payoff}`;
     case "AnomalyRecorded":
       return `Anomalie (${event.rule_id}) : ${event.description}`;
+    case "CapsuleVersionPublished":
+      return `Capsule de ${named(names, event.entity_id)} : version ${event.version}`;
     case "EpisodePublished":
       return `Publication de la branche ${event.branch}`;
     case "Retcon":

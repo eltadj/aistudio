@@ -19,6 +19,7 @@ from sqlalchemy import ColumnElement, Select, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.db import models
+from studio_core.db.models import NOT_IN_CANON
 from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound
 from studio_core.ids import uuid7
 from studio_core.ledger.events import (
@@ -245,7 +246,7 @@ class EventStore:
             event = op.event
             if isinstance(event, EntityCreated):
                 assert op.subject_id is not None
-                await self._register_entity(universe_id, op.subject_id, event)
+                await self._register_entity(universe_id, branch_name, op.subject_id, event)
             op_source = dict(source)
             if op.source_ref:
                 op_source["op_ref"] = op.source_ref
@@ -323,9 +324,19 @@ class EventStore:
             await self.session.refresh(row)
         return [to_stored(r) for r in rows]
 
-    async def _register_entity(self, universe_id: UUID, entity_id: UUID, ev: EntityCreated) -> None:
+    async def _register_entity(
+        self, universe_id: UUID, branch_name: str, entity_id: UUID, ev: EntityCreated
+    ) -> None:
+        """The entity row of an `EntityCreated`: a new one, or the draft it promotes.
+
+        It enters the canon as `canonical` on main, `approved` on an episode branch (it
+        becomes canonical when the branch is published). Only change sets reach this.
+        """
+        lifecycle = "canonical" if branch_name == MAIN else "approved"
         existing = await self.session.get(models.Entity, entity_id)
-        if existing is not None:
+        if existing is not None and (
+            existing.universe_id != universe_id or existing.lifecycle not in NOT_IN_CANON
+        ):
             raise InvalidInput(f"entity {entity_id} already exists")
         clash = (
             await self.session.execute(
@@ -333,21 +344,30 @@ class EventStore:
                     models.Entity.universe_id == universe_id,
                     models.Entity.slug == ev.slug,
                     models.Entity.lifecycle != "archived",
+                    models.Entity.id != entity_id,
                 )
             )
         ).first()
         if clash is not None:
             raise InvalidInput(f"an entity with slug '{ev.slug}' already exists")
-        self.session.add(
-            models.Entity(
-                id=entity_id,
-                universe_id=universe_id,
-                kind=ev.kind,
-                slug=ev.slug,
-                name=ev.name,
-                description_short=ev.description_short,
+        if existing is not None:
+            if existing.kind != ev.kind:
+                raise InvalidInput(f"entity {entity_id} is a {existing.kind}, not a {ev.kind}")
+            existing.slug, existing.name = ev.slug, ev.name
+            existing.description_short = ev.description_short
+            existing.lifecycle = lifecycle
+        else:
+            self.session.add(
+                models.Entity(
+                    id=entity_id,
+                    universe_id=universe_id,
+                    kind=ev.kind,
+                    slug=ev.slug,
+                    name=ev.name,
+                    description_short=ev.description_short,
+                    lifecycle=lifecycle,
+                )
             )
-        )
         await self.session.flush()
 
 

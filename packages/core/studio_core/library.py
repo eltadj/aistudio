@@ -24,6 +24,9 @@ from studio_core.db import models
 from studio_core.text_search import SIMILAR, fold, match_rank
 
 LIFECYCLES = models.LIFECYCLES
+OFF_BRANCH = (*models.NOT_IN_CANON, "archived")
+# Unticked lifecycle filters of S8 (docs/plan.md 17.5): shown only when asked for.
+HIDDEN_BY_DEFAULT = ("draft", "archived")
 # Rank of a search text found in the summary or the tags, after every match on the name.
 DESCRIBED = SIMILAR + 1
 
@@ -130,7 +133,7 @@ class LibraryEntity:
 
 @dataclass(frozen=True, slots=True)
 class LibraryQuery:
-    """Filters of the library; an empty set keeps everything (archived aside)."""
+    """Filters of the library; an empty set keeps everything but `HIDDEN_BY_DEFAULT`."""
 
     kinds: frozenset[str] = frozenset()
     lifecycles: frozenset[str] = frozenset()
@@ -170,12 +173,13 @@ async def library(
     """The universe's entities matching `query`, with the facets of the other filters.
 
     The search text matches names; from `described_from` characters, summaries and tags too.
-    `visible` restricts to the entities created on a branch (EventStore); `tag_facets` caps
-    the tag list, most used first.
+    `visible` restricts the canon to the entities created on a branch (EventStore); drafts
+    and candidates are always listed. `tag_facets` caps the tag list, most used first.
     """
     stmt = select(models.Entity).where(models.Entity.universe_id == universe_id)
     if visible is not None:
-        stmt = stmt.where(models.Entity.id.in_(visible))
+        # Lab entities (drafts, candidates, abandoned drafts) belong to no branch.
+        stmt = stmt.where(models.Entity.id.in_(visible) | models.Entity.lifecycle.in_(OFF_BRANCH))
     entities = list((await session.scalars(stmt)).all())
     capsules = await entity_summaries(session, entities)
     text = fold(query.text.removeprefix("@"))
@@ -194,7 +198,9 @@ async def library(
         if kind and query.kinds and item.entity.kind not in query.kinds:
             return False
         if life and not (
-            item.lifecycle in query.lifecycles if query.lifecycles else item.lifecycle != "archived"
+            item.lifecycle in query.lifecycles
+            if query.lifecycles
+            else item.lifecycle not in HIDDEN_BY_DEFAULT
         ):
             return False
         return not (tag and tags and not tags <= {fold(t) for t in item.capsule.tags})

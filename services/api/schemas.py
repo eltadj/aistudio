@@ -17,6 +17,7 @@ from studio_core.assets import (
     UploadTicket,
 )
 from studio_core.db import models
+from studio_core.ir import EntityProfile
 from studio_core.ir.base import StoryTime
 from studio_core.ledger.changesets import ChangeSetService, ValidationReport
 from studio_core.ledger.events import AnyEvent, EntityKind, Slug, StoredEvent
@@ -80,6 +81,9 @@ class EntityIn(_In):
     )
 
 
+Lifecycle = Literal["draft", "candidate", "approved", "canonical", "archived"]
+
+
 class EntityOut(BaseModel):
     id: UUID
     universe_id: UUID
@@ -87,6 +91,10 @@ class EntityOut(BaseModel):
     slug: str
     name: str
     description_short: str
+    lifecycle: Lifecycle
+    created_by: str = Field(description="E-mail or 'agent:<name>'; 'system' before drafts")
+    tags: list[str] = Field(description="The entity's own tags")
+    thumbnail_asset_id: UUID | None = Field(description="Main image chosen for the entity")
     created_at: datetime
 
     @classmethod
@@ -98,21 +106,69 @@ class EntityOut(BaseModel):
             slug=e.slug,
             name=e.name,
             description_short=e.description_short,
+            lifecycle=cast(Lifecycle, e.lifecycle),
+            created_by=e.created_by,
+            tags=list(e.tags),
+            thumbnail_asset_id=e.thumbnail_asset_id,
             created_at=e.created_at,
         )
 
 
-Lifecycle = Literal["draft", "candidate", "approved", "canonical", "archived"]
+# ------------------------------------------------------------------ drafts (revision 2)
+class DraftIn(_In):
+    kind: EntityKind
+    name: str | None = Field(
+        default=None, min_length=1, max_length=200, description="Default: by kind (ui.yaml)"
+    )
+
+
+class DraftPatch(_In):
+    """A draft only. Omitted fields are kept; `thumbnail_asset_id: null` clears the image."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    slug: Slug | None = None
+    tags: list[str] | None = Field(default=None, max_length=50)
+    thumbnail_asset_id: UUID | None = None
+
+
+class ProfileIn(_In):
+    profile: EntityProfile
+
+
+class ProfileRevisionOut(BaseModel):
+    id: UUID
+    entity_id: UUID
+    revision: int
+    profile: EntityProfile
+    source: str = Field(description="'human:<email>' or 'agent:<name>'")
+    created_at: datetime
+
+    @classmethod
+    def of(cls, row: models.EntityProfile) -> ProfileRevisionOut:
+        return cls(
+            id=row.id,
+            entity_id=row.entity_id,
+            revision=row.revision,
+            profile=EntityProfile.model_validate(row.profile),
+            source=row.source,
+            created_at=row.created_at,
+        )
+
+
+class DraftOut(BaseModel):
+    entity: EntityOut
+    profile: ProfileRevisionOut = Field(description="Latest profile revision")
 
 
 class LibraryEntityOut(EntityOut):
     """An entity as a library card (docs/plan.md 17.5, S8)."""
 
-    lifecycle: Lifecycle
-    thumbnail_asset_id: UUID | None = Field(description="Main image (thumbnail asset)")
+    thumbnail_asset_id: UUID | None = Field(
+        description="Image the card draws: the main image, else the capsule's first approved one"
+    )
     thumbnail_width: int | None = Field(description="Size of the image it shows (its ratio)")
     thumbnail_height: int | None
-    tags: list[str] = Field(description="Most used first")
+    tags: list[str] = Field(description="Its own tags, then its references', most used first")
     references: int = Field(description="Approved references in the capsule")
     anchors: int
     candidates: int = Field(description="References waiting for a decision")
@@ -120,13 +176,15 @@ class LibraryEntityOut(EntityOut):
     @classmethod
     def card(cls, item: LibraryEntity) -> LibraryEntityOut:
         e, c = item.entity, item.capsule
+        base = EntityOut.of(e).model_dump() | {
+            "lifecycle": item.lifecycle,
+            "thumbnail_asset_id": c.thumbnail_asset_id,
+            "tags": list(c.tags),
+        }
         return cls(
-            **EntityOut.of(e).model_dump(),
-            lifecycle=cast(Lifecycle, item.lifecycle),
-            thumbnail_asset_id=c.thumbnail_asset_id,
+            **base,
             thumbnail_width=c.thumbnail_width,
             thumbnail_height=c.thumbnail_height,
-            tags=list(c.tags),
             references=c.references,
             anchors=c.anchors,
             candidates=c.candidates,

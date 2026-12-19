@@ -23,6 +23,7 @@ from services.api.routers import (
     capsules,
     change_sets,
     dev,
+    drafts,
     entities,
     health,
     mentions,
@@ -121,6 +122,7 @@ def create_app(
     api.include_router(health.router)
     api.include_router(universes.router)
     api.include_router(entities.router)
+    api.include_router(drafts.router)
     api.include_router(change_sets.router)
     api.include_router(assets.router)
     api.include_router(capsules.router)

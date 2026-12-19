@@ -6,3 +6,13 @@ mentions: # the @ picker and the ⌘K palette (GET /mentions)
 library: # the library grid (GET /universes/{id}/entities)
   tag_facets: 50 # tags offered in the filter at most, most used first
   described_from: 3 # the search looks into summaries and tags from this many characters
+drafts: # POST /universes/{id}/drafts without a name
+  fallback_name: Sans nom
+  default_names:
+    character: Nouveau personnage
+    location: Nouveau lieu
+    prop: Nouvel accessoire
+    outfit: Nouvelle tenue
+    voice: Nouvelle voix
+    creature: Nouvelle créature
+    faction: Nouvelle faction
