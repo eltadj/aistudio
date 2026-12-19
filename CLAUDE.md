@@ -27,7 +27,10 @@ before any UI work. Milestone order: docs/plan.md section 20 (revision 2, ADR 00
 - Lint: `uv run ruff check . && uv run ruff format --check . && uv run mypy packages/core services` ; `pnpm lint`
 
 `pnpm --filter web e2e` starts the API itself (`scripts/e2e_api.py`) on a seeded `studio_e2e` database
-of the compose Postgres; set `E2E_DATABASE_URL` to use another one.
+of the compose Postgres; set `E2E_DATABASE_URL` to use another one. It also runs the Lab worker in the
+same process (queue `studio-e2e`, fake back ends) on the compose Temporal and stores media in the
+compose MinIO (FFmpeg needed); Mira gets three approved test images there. The database is not
+wiped between runs: drop `studio_e2e` to start clean.
 Integration tests (`tests/integration`) start Postgres+pgvector with testcontainers; set
 `TEST_DATABASE_URL` to reuse an existing database instead (it is wiped by the tests).
 Storage tests start MinIO the same way; set `TEST_S3_ENDPOINT_URL` (and `TEST_S3_ACCESS_KEY_ID`,

@@ -45,6 +45,8 @@ interface FrameContextValue {
   paletteOpen: boolean;
   setPaletteOpen: (open: boolean | ((open: boolean) => boolean)) => void;
   modeContext: ModeContext | null;
+  /** Set by the screen that shows an exploration or an episode; null when it closes. */
+  setModeContext: (context: ModeContext | null) => void;
   /** Jobs of the drawer, newest first; fed by the event stream. */
   jobs: JobView[];
   applyJob: (job: JobView) => void;
@@ -84,6 +86,7 @@ export function FrameProvider({
   const [jobs, setJobs] = useState<JobView[]>([]);
   const [stream, setStream] = useState<StreamState>("connecting");
   const [pendingMention, setPendingMention] = useState<MentionEntity | null>(null);
+  const [modeContext, setModeContext] = useState<ModeContext | null>(null);
   const applyJob = useCallback((job: JobView) => setJobs((all) => upsertJob(all, job)), []);
   const params = useParams<{ universe?: string }>();
   const fromUrl = typeof params.universe === "string" ? decodeURIComponent(params.universe) : null;
@@ -123,7 +126,8 @@ export function FrameProvider({
       chooseUniverse,
       paletteOpen,
       setPaletteOpen,
-      modeContext: null,
+      modeContext,
+      setModeContext,
       jobs,
       applyJob,
       stream,
@@ -142,6 +146,7 @@ export function FrameProvider({
       universeId,
       chooseUniverse,
       paletteOpen,
+      modeContext,
       jobs,
       applyJob,
       stream,

@@ -33,6 +33,12 @@ import { EXPRESSIONS, LIGHTINGS, POSES } from "@/lib/meta";
 import type { SelectedItem } from "@/lib/selection";
 import type { PromptDoc } from "@studio/ts-types/ir";
 import { cn } from "@/lib/utils";
+import {
+  ExplorationCardsDemo,
+  GenerationGroupsDemo,
+  LaunchButtonsDemo,
+  ReferenceTrayDemo,
+} from "./lab-demo";
 
 // Frozen data: fixed ids and values, so every render (and every capture) is identical.
 const MIRA: MentionEntity = {
@@ -644,6 +650,31 @@ export function Gallery() {
             </li>
           ))}
         </ul>
+      </Section>
+
+      <Section
+        id="lab-explorations"
+        title="Lab : ExplorationCard"
+        note="Explorations du Lab : couverture entière dans un cadre 4:3, type, nombre de générations, coût réglé ; sans couverture, initiales ; archivée, atténuée ; en chargement."
+      >
+        <ExplorationCardsDemo />
+      </Section>
+
+      <Section
+        id="lab-composer"
+        title="Lab : plateau de références et lancement"
+        note="Références prévues (auto en violet, import manuel hachuré), import en cours, point d’attention ; bouton payant : prêt, estimation, sans prompt, envoi, confirmation au-delà de 1 $, plafond atteint."
+      >
+        <ReferenceTrayDemo />
+        <LaunchButtonsDemo />
+      </Section>
+
+      <Section
+        id="lab-gallery"
+        title="Lab : galerie par génération"
+        note="Une génération terminée (une sortie gardée, une sélectionnée), une variation en cours, une en file, un échec du fournisseur, un plafond atteint."
+      >
+        <GenerationGroupsDemo />
       </Section>
     </main>
   );

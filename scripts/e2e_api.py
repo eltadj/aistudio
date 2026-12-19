@@ -3,9 +3,13 @@
     uv run python scripts/e2e_api.py [--port 8123]
 
 Creates the database named by E2E_DATABASE_URL if it is missing (default: studio_e2e on the
-compose Postgres), migrates it, seeds the demo universe (idempotent), then runs uvicorn.
-The other settings get harmless defaults so only Postgres has to be running; Playwright
-passes the same API_JWT_SECRET to Next (apps/web/playwright.config.ts).
+compose Postgres), migrates it, seeds the demo universe (idempotent), then serves the API.
+When the object store answers, Mira also gets three approved reference images (synthetic, see
+`seed_reference_images`), so the Lab plans real references for @Mira. When Temporal answers,
+a Lab worker with the fake back ends runs in the same process, on its own task queue, so a
+launch from the interface produces its outputs live. Without them, only those tests fail.
+The other settings get harmless defaults; Playwright passes the same API_JWT_SECRET to Next
+(apps/web/playwright.config.ts).
 """
 
 from __future__ import annotations
@@ -31,9 +35,20 @@ DEFAULTS = {
     "S3_SECRET_ACCESS_KEY": "studio-secret",
     "S3_BUCKET": "studio",
     "TEMPORAL_ADDRESS": "localhost:7233",
+    # Its own queue: a development worker on the same Temporal never takes e2e launches.
+    "TEMPORAL_TASK_QUEUE": "studio-e2e",
     "API_JWT_SECRET": "e2e-api-jwt-secret-not-for-production-0123456789",
     "ALLOWED_EMAILS": "creator@example.com",
 }
+CREATOR = "creator@example.com"
+# Mira's references: (role, view_yaw, colour). Solid colours: what matters is their sha256,
+# which the fake back ends paint into their outputs (docs/plan.md, section 19).
+MIRA_VIEWS = (
+    ("anchor", 0, (196, 72, 48)),
+    ("view", -45, (48, 120, 196)),
+    ("view", 45, (72, 160, 88)),
+)
+TEMPORAL_CONNECT_S = 10
 
 
 def ensure_database(url: str) -> None:
@@ -48,6 +63,99 @@ def ensure_database(url: str) -> None:
             conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(target.database)))
 
 
+def warn(message: str) -> None:
+    print(f"e2e_api: {message}", file=sys.stderr, flush=True)
+
+
+async def seed_reference_images() -> None:
+    """Mira's three approved references (anchor face, three-quarters left and right), once."""
+    from sqlalchemy import func, select
+
+    from studio_core.assets import AssetService, S3ObjectStore
+    from studio_core.assets.capsules import Actor, CapsuleService
+    from studio_core.config import load_assets_config
+    from studio_core.db import models
+    from studio_core.db.session import Database
+    from studio_core.media import MediaTools
+    from studio_core.media.synth import solid_png
+    from studio_core.settings import load_settings
+
+    settings = load_settings()
+    db = Database(settings.database_url, pool_size=2)
+    store = S3ObjectStore.from_settings(settings)
+    config = load_assets_config(settings.config_dir)
+    actor = Actor("human", CREATOR)
+    try:
+        async with db.session() as s:
+            mira = await s.scalar(
+                select(models.Entity)
+                .join(models.Universe, models.Universe.id == models.Entity.universe_id)
+                .where(models.Universe.slug == "moon-laundromat", models.Entity.slug == "mira")
+            )
+            if mira is None:
+                warn("Mira is not in the demo universe: no reference images")
+                return
+            approved = await s.scalar(
+                select(func.count())
+                .select_from(models.CapsuleItem)
+                .where(
+                    models.CapsuleItem.entity_id == mira.id,
+                    models.CapsuleItem.status == "approved",
+                )
+            )
+            if approved:
+                return
+            assets = AssetService(
+                s,
+                store,
+                config,
+                presign_ttl_s=settings.s3_presign_ttl_s,
+                media=MediaTools(config.media),
+            )
+            capsule = CapsuleService(s)
+            for role, yaw, colour in MIRA_VIEWS:
+                stored = await assets.put(solid_png(768, 1024, colour), mime="image/png")
+                item = await capsule.add(
+                    mira.id,
+                    stored.asset.id,
+                    role=role,
+                    actor=actor,
+                    view_yaw=yaw,
+                    outfit_slug="yellow-raincoat",
+                )
+                await capsule.approve(item.id, actor=actor, anchor=role == "anchor")
+    finally:
+        await db.dispose()
+
+
+async def serve(host: str, port: int) -> None:
+    """The API, and the Lab worker beside it when Temporal answers."""
+    import uvicorn
+
+    from services.api.main import app
+    from services.worker.main import build_worker, lab_deps
+    from studio_core.assets import S3ObjectStore
+    from studio_core.db.session import Database
+    from studio_core.lab.launcher import connect_temporal
+    from studio_core.settings import load_settings
+
+    settings = load_settings()
+    server = uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level="info"))
+    try:
+        client = await asyncio.wait_for(connect_temporal(settings), TEMPORAL_CONNECT_S)
+    except Exception as exc:  # unreachable, refused, timed out: the API still serves
+        warn(f"Temporal unreachable at {settings.temporal_address} ({exc!r}): no Lab worker")
+        await server.serve()
+        return
+    db = Database(settings.database_url, pool_size=4)
+    try:
+        deps = lab_deps(settings, db, S3ObjectStore.from_settings(settings))
+        async with build_worker(client, settings.temporal_task_queue, deps):
+            await server.serve()
+    finally:
+        await db.dispose()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--host", default="127.0.0.1")
@@ -58,29 +166,21 @@ def main(argv: list[str] | None = None) -> int:
     env = {**DEFAULTS, **os.environ, "DATABASE_URL": url}
     os.environ.update(env)
     os.chdir(ROOT)
+    sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
     ensure_database(url)
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], check=True, env=env)
 
-    sys.path.insert(0, str(ROOT / "scripts"))
     from seed_demo_universe import DEFAULT_FILE, run
 
     if asyncio.run(run(DEFAULT_FILE, url)) != 0:
         return 1
-    os.execvpe(
-        sys.executable,
-        [
-            sys.executable,
-            "-m",
-            "uvicorn",
-            "services.api.main:app",
-            "--host",
-            args.host,
-            "--port",
-            str(args.port),
-        ],
-        env,
-    )
+    try:
+        asyncio.run(seed_reference_images())
+    except Exception as exc:  # no object store: the Lab tests fail, the others still run
+        warn(f"no reference images for Mira ({exc!r})")
+    asyncio.run(serve(args.host, args.port))
+    return 0
 
 
 if __name__ == "__main__":

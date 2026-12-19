@@ -1,11 +1,12 @@
-import { Placeholder } from "@/components/placeholder";
+import { Suspense } from "react";
+import { Explorations } from "@/components/lab/explorations";
 
-/** S3 Creative Lab (docs/plan.md 17.5). */
-export default function LabPage() {
+/** S3 Creative Lab (docs/plan.md 17.5): the explorations, filtered from the URL's query. */
+export default async function LabPage({ params }: { params: Promise<{ universe: string }> }) {
+  const { universe } = await params;
   return (
-    <Placeholder title="Creative Lab" milestone="le jalon L1 (L1-06)">
-      Explorations récentes et « Nouveau… » : personnage, lieu, accessoire, tenue, voix, scène,
-      style. Tout ce qui s&apos;y crée reste un brouillon jusqu&apos;à l&apos;entrée au canon.
-    </Placeholder>
+    <Suspense>
+      <Explorations universeSlug={universe} />
+    </Suspense>
   );
 }

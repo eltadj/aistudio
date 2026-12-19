@@ -1,0 +1,260 @@
+"use client";
+
+import { Check, CircleAlert, Star, Wallet, X } from "lucide-react";
+import type { PromptDoc } from "@studio/ts-types/ir";
+import { MediaCard } from "@/components/media/media-card";
+import { PromptView } from "@/components/prompt/prompt-view";
+import { CostChip } from "@/components/studio/cost-chip";
+import { SELECTED_OUTLINE } from "@/components/studio/selected-mark";
+import { Button } from "@/components/ui/button";
+import { JOB_STATUS_LABELS } from "@/lib/jobs";
+import {
+  type Generation,
+  type GenerationOutput,
+  formatClock,
+  isActive,
+  outputMedia,
+  pendingOutputs,
+} from "@/lib/lab";
+import { mediaRatio } from "@/lib/media";
+import { cn } from "@/lib/utils";
+
+/** Height of an output in the gallery; its width follows the media's real ratio. */
+export const OUTPUT_HEIGHT = 176;
+
+const OPERATOR_LABELS: Record<string, string> = {
+  generate: "",
+  variation: "Variation",
+  edit: "Modification",
+  continue: "Suite",
+  upscale: "Agrandissement",
+};
+
+/** The mark an output's state shows on its thumbnail (also part of its accessible name). */
+const STATE_MARKS: Record<string, string> = { kept: "Gardée", rejected: "Rejetée" };
+
+/** One output: its thumbnail at its real ratio, its state, keep and reject at hand. */
+export function OutputCard({
+  output,
+  total,
+  selected,
+  onSelect,
+  onOpen,
+  onKeep,
+  onReject,
+  src,
+}: {
+  output: GenerationOutput;
+  total: number;
+  selected: boolean;
+  onSelect: () => void;
+  onOpen: () => void;
+  onKeep: () => void;
+  onReject: () => void;
+  /** The image to show in place of the stored one (the /dev/ui gallery). */
+  src?: string;
+}) {
+  const stored = outputMedia(output, total);
+  const item = src ? { ...stored, src, thumbSrc: null } : stored;
+  const width = Math.round(OUTPUT_HEIGHT * mediaRatio(item));
+  return (
+    <div
+      data-testid="output-card"
+      data-output-id={output.id}
+      data-asset-id={output.asset.id}
+      data-state={output.state}
+      data-index={output.index}
+      className={cn("group relative rounded-chip", selected && SELECTED_OUTLINE)}
+    >
+      <button
+        type="button"
+        aria-label={`${item.label}${STATE_MARKS[output.state] ? ` ${STATE_MARKS[output.state]}` : ""}`}
+        aria-pressed={selected}
+        onClick={onSelect}
+        onDoubleClick={onOpen}
+        data-output-button=""
+        className="block rounded-chip focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      >
+        <MediaCard
+          item={item}
+          width={width}
+          height={OUTPUT_HEIGHT}
+          overlay={
+            output.state === "kept" ? (
+              <span
+                className="absolute top-1 left-1 inline-flex items-center gap-0.5 rounded-chip bg-canvas/85 px-1.5 py-0.5 text-[0.6875rem] text-approved"
+                data-testid="kept-mark"
+              >
+                <Star aria-hidden="true" className="size-3 fill-current" />
+                {STATE_MARKS.kept}
+              </span>
+            ) : output.state === "rejected" ? (
+              <span className="absolute top-1 left-1 inline-flex items-center gap-0.5 rounded-chip bg-canvas/85 px-1.5 py-0.5 text-[0.6875rem] text-danger">
+                <X aria-hidden="true" className="size-3" />
+                {STATE_MARKS.rejected}
+              </span>
+            ) : undefined
+          }
+        />
+      </button>
+      <div
+        className={cn(
+          "absolute top-1 right-1 flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100",
+          selected && "opacity-100",
+        )}
+      >
+        {output.state !== "kept" && (
+          <Button
+            variant="outline"
+            size="icon-xs"
+            className="size-6 bg-canvas/85"
+            aria-label={`Garder ${item.label}`}
+            title="Garder (K)"
+            onClick={onKeep}
+          >
+            <Check aria-hidden="true" />
+          </Button>
+        )}
+        {output.state !== "rejected" && (
+          <Button
+            variant="outline"
+            size="icon-xs"
+            className="size-6 bg-canvas/85"
+            aria-label={`Rejeter ${item.label}`}
+            title="Rejeter (X)"
+            onClick={onReject}
+          >
+            <X aria-hidden="true" />
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function StatusLine({ generation }: { generation: Generation }) {
+  const g = generation;
+  if (g.status === "failed" || g.status === "budget_blocked") {
+    const budget = g.status === "budget_blocked";
+    const Icon = budget ? Wallet : CircleAlert;
+    return (
+      <p
+        role="status"
+        className={cn("flex items-center gap-1.5 text-xs", budget ? "text-cost" : "text-danger")}
+      >
+        <Icon aria-hidden="true" className="size-3.5" />
+        {JOB_STATUS_LABELS[g.status]}
+        {g.error ? ` : ${g.error.message}` : ""}
+      </p>
+    );
+  }
+  if (!isActive(g)) return null;
+  const done = g.outputs.length;
+  return (
+    <p role="status" className="flex items-center gap-2 text-xs text-ink-muted">
+      <span className="relative h-1 w-24 overflow-hidden rounded-full bg-raised">
+        <span
+          className={cn(
+            "absolute inset-y-0 left-0 rounded-full bg-ink-muted",
+            done === 0 && "w-1/3 animate-pulse",
+          )}
+          style={done ? { width: `${(done / g.n_outputs) * 100}%` } : undefined}
+        />
+      </span>
+      {JOB_STATUS_LABELS[g.status]} · {done}/{g.n_outputs}
+    </p>
+  );
+}
+
+/**
+ * A generation in the gallery (docs/plan.md S4): what was asked (prompt with its mentions,
+ * model, cost, time), its state, then its outputs; places still waiting show as skeletons.
+ */
+export function GenerationGroup({
+  generation,
+  selectedOutput,
+  modelName,
+  onSelect,
+  onOpen,
+  onKeep,
+  onReject,
+  mediaSrc,
+}: {
+  generation: Generation;
+  selectedOutput: string | null;
+  modelName: string;
+  onSelect: (output: GenerationOutput) => void;
+  onOpen: (output: GenerationOutput) => void;
+  onKeep: (output: GenerationOutput) => void;
+  onReject: (output: GenerationOutput) => void;
+  /** Images to show in place of the stored ones (the /dev/ui gallery). */
+  mediaSrc?: (output: GenerationOutput) => string;
+}) {
+  const g = generation;
+  const waiting = pendingOutputs(g);
+  const first = g.outputs[0];
+  const ratio = first ? mediaRatio(outputMedia(first, g.n_outputs)) : 3 / 4;
+  const settled = g.status === "completed";
+  const operator = OPERATOR_LABELS[g.operator] ?? g.operator;
+  return (
+    <article
+      aria-label={`Génération de ${formatClock(g.created_at)}`}
+      data-testid="generation-group"
+      data-generation-id={g.id}
+      data-status={g.status}
+      className="flex flex-col gap-2 border-b border-line pb-4"
+    >
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+        {operator && (
+          <span className="rounded-chip border border-line px-1.5 leading-5">{operator}</span>
+        )}
+        <div className="min-w-0 flex-1 truncate" data-slot="generation-prompt">
+          {g.prompt_doc ? (
+            <PromptView
+              prompt={g.prompt_doc as PromptDoc}
+              className="inline truncate text-xs text-ink"
+            />
+          ) : (
+            <span className="text-ink">{g.prompt || "—"}</span>
+          )}
+        </div>
+        <span>{modelName}</span>
+        <CostChip
+          usd={settled ? g.cost_usd : g.estimated_usd}
+          state={settled ? "settled" : "estimate"}
+        />
+        <time dateTime={g.created_at} className="tabular-nums">
+          {formatClock(g.created_at)}
+        </time>
+      </header>
+      <StatusLine generation={g} />
+      {(g.outputs.length > 0 || waiting > 0) && (
+        <ul className="flex flex-wrap gap-3" aria-label="Sorties">
+          {g.outputs.map((o) => (
+            <li key={o.id}>
+              <OutputCard
+                output={o}
+                total={g.n_outputs}
+                selected={selectedOutput === o.id}
+                onSelect={() => onSelect(o)}
+                onOpen={() => onOpen(o)}
+                onKeep={() => onKeep(o)}
+                onReject={() => onReject(o)}
+                src={mediaSrc?.(o)}
+              />
+            </li>
+          ))}
+          {Array.from({ length: waiting }, (_, i) => (
+            <li key={`waiting-${i}`} aria-hidden="true">
+              <div
+                data-testid="output-skeleton"
+                className="animate-pulse rounded-chip bg-raised"
+                style={{ height: OUTPUT_HEIGHT, width: Math.round(OUTPUT_HEIGHT * ratio) }}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+}

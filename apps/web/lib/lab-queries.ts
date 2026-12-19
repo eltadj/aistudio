@@ -1,0 +1,264 @@
+"use client";
+/**
+ * Creative Lab server data (docs/plan.md 16 and 17.5): explorations, the model catalog, the
+ * reference plan, estimates, launches and the gallery feed. Keys start with "explorations",
+ * "generations" or "budget", so the event stream's notices refresh them (lib/stream.ts).
+ */
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { browserApi, unwrap } from "./browser-api";
+import {
+  type ExplorationFilters,
+  type ExplorationKind,
+  type GalleryFilter,
+  type GenerationSpec,
+  type ReferenceOverride,
+  filterStates,
+} from "./lab";
+import type { ApiPromptDoc } from "./prompt-doc";
+
+const EXPLORATIONS_PAGE = 48;
+const FEED_PAGE = 20;
+/** Pause before a changed composition asks for a new plan or estimate. */
+export const COMPOSE_DELAY_MS = 300;
+
+function key(): { "Idempotency-Key": string } {
+  return { "Idempotency-Key": crypto.randomUUID() };
+}
+
+/** `value` once it has stopped changing for `ms` (compared as JSON). */
+export function useDebounced<T>(value: T, ms = COMPOSE_DELAY_MS): T {
+  const json = JSON.stringify(value);
+  const [settled, setSettled] = useState(json);
+  useEffect(() => {
+    if (json === settled) return;
+    const timer = setTimeout(() => setSettled(json), ms);
+    return () => clearTimeout(timer);
+  }, [json, settled, ms]);
+  return (json === settled ? value : JSON.parse(settled)) as T;
+}
+
+// ------------------------------------------------------------------ explorations
+export function useExplorations(universeId: string | undefined, filters: ExplorationFilters) {
+  return useInfiniteQuery({
+    queryKey: ["explorations", universeId, filters],
+    enabled: Boolean(universeId),
+    placeholderData: keepPreviousData,
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }) =>
+      unwrap(
+        await browserApi.GET("/api/v1/universes/{universe_id}/explorations", {
+          params: {
+            path: { universe_id: universeId! },
+            query: {
+              ...(filters.kind ? { kind: [filters.kind] } : {}),
+              status: filters.archived ? "archived" : "active",
+              limit: EXPLORATIONS_PAGE,
+              ...(pageParam ? { cursor: pageParam } : {}),
+            },
+          },
+        }),
+      ),
+    getNextPageParam: (page) => page.next_cursor ?? null,
+  });
+}
+
+export function useExploration(explorationId: string) {
+  return useQuery({
+    queryKey: ["explorations", "one", explorationId],
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/explorations/{exploration_id}", {
+          params: { path: { exploration_id: explorationId } },
+        }),
+      ),
+  });
+}
+
+export function useCreateExploration(universeId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (kind: ExplorationKind) =>
+      unwrap(
+        await browserApi.POST("/api/v1/universes/{universe_id}/explorations", {
+          params: { path: { universe_id: universeId! }, header: key() },
+          body: { kind },
+        }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["explorations"] }),
+  });
+}
+
+export function useUpdateExploration(explorationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (patch: {
+      mode?: "director" | "copilot" | "autopilot";
+      status?: "active" | "archived";
+      title?: string;
+    }) =>
+      unwrap(
+        await browserApi.PATCH("/api/v1/explorations/{exploration_id}", {
+          params: { path: { exploration_id: explorationId }, header: key() },
+          body: patch,
+        }),
+      ),
+    onSuccess: (exploration) => {
+      queryClient.setQueryData(["explorations", "one", explorationId], exploration);
+      return queryClient.invalidateQueries({ queryKey: ["explorations"] });
+    },
+  });
+}
+
+// ------------------------------------------------------------------ composer
+export function useCapabilities() {
+  return useQuery({
+    queryKey: ["capabilities"],
+    staleTime: Infinity,
+    queryFn: async () => unwrap(await browserApi.GET("/api/v1/capabilities")),
+  });
+}
+
+export function useCameraPresets() {
+  return useQuery({
+    queryKey: ["references", "camera-presets"],
+    staleTime: Infinity,
+    queryFn: async () => unwrap(await browserApi.GET("/api/v1/references/camera-presets")),
+  });
+}
+
+export interface PlanBody {
+  universe_id: string;
+  prompt_doc: ApiPromptDoc;
+  backend_id: string;
+  operator: GenerationSpec["operator"];
+  camera_preset: string | null;
+  exploration_id: string;
+  overrides: ReferenceOverride[];
+}
+
+/** The references the planner proposes for the composition (`POST /references/plan`). */
+export function useReferencePlan(body: PlanBody | null) {
+  return useQuery({
+    queryKey: ["references", "plan", body],
+    enabled: body !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+    queryFn: async () =>
+      unwrap(await browserApi.POST("/api/v1/references/plan", { body: { ...body!, outfits: {} } })),
+  });
+}
+
+/** What launching `spec` would cost; refreshed whenever spending changes ("budget"). */
+export function useEstimate(spec: GenerationSpec | null) {
+  return useQuery({
+    queryKey: ["budget", "estimate", spec],
+    enabled: spec !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+    queryFn: async () =>
+      unwrap(
+        await browserApi.POST("/api/v1/generations/estimate", { body: { spec_draft: spec! } }),
+      ),
+  });
+}
+
+export interface LaunchInput {
+  exploration_id: string;
+  spec_draft: GenerationSpec;
+  prompt_doc: ApiPromptDoc | null;
+  confirm_usd: number | null;
+  parent_generation_id?: string | null;
+  source_output_id?: string | null;
+}
+
+export function useLaunch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: LaunchInput) =>
+      unwrap(
+        await browserApi.POST("/api/v1/generations", {
+          params: { header: key() },
+          body: input,
+        }),
+      ),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["generations"] }),
+        queryClient.invalidateQueries({ queryKey: ["budget"] }),
+        queryClient.invalidateQueries({ queryKey: ["explorations"] }),
+      ]),
+  });
+}
+
+// ------------------------------------------------------------------ gallery and inspector
+export function useGenerationFeed(explorationId: string, filter: GalleryFilter) {
+  return useInfiniteQuery({
+    queryKey: ["generations", "feed", explorationId, filter],
+    placeholderData: keepPreviousData,
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }) =>
+      unwrap(
+        await browserApi.GET("/api/v1/generations", {
+          params: {
+            query: {
+              exploration_id: explorationId,
+              ...(filter === "all" ? {} : { state: filterStates(filter) }),
+              limit: FEED_PAGE,
+              ...(pageParam ? { cursor: pageParam } : {}),
+            },
+          },
+        }),
+      ),
+    getNextPageParam: (page) => page.next_cursor ?? null,
+  });
+}
+
+/** Spec, exact request and hash, every output, lineage (`GET /generations/{id}`). */
+export function useGeneration(generationId: string | null) {
+  return useQuery({
+    queryKey: ["generations", "one", generationId],
+    enabled: generationId !== null,
+    placeholderData: keepPreviousData,
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/generations/{generation_id}", {
+          params: { path: { generation_id: generationId! } },
+        }),
+      ),
+  });
+}
+
+/** A generation as `GET /generations/{id}` returns it (the client reads tuples as arrays). */
+export type GenerationDetailData = NonNullable<ReturnType<typeof useGeneration>["data"]>;
+
+export function useUpdateOutput() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      outputId,
+      ...patch
+    }: {
+      outputId: string;
+      state?: "kept" | "rejected";
+      rating?: number | null;
+    }) =>
+      unwrap(
+        await browserApi.PATCH("/api/v1/generation-outputs/{output_id}", {
+          params: { path: { output_id: outputId }, header: key() },
+          body: patch,
+        }),
+      ),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["generations"] }),
+        queryClient.invalidateQueries({ queryKey: ["explorations"] }),
+      ]),
+  });
+}

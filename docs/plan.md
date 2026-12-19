@@ -2522,7 +2522,7 @@ Il produit un rapport HTML (planche contact, prompts, références, scores, coû
 
 Le développement suit des jalons ordonnés par dépendances. Chaque ticket fait de quelques heures à deux jours de travail pour un agent de code supervisé ; les durées indiquées sont des estimations pour un fondateur seul assisté d’un agent.
 
-**Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 à U1-07 ✅) → **L1** (L1-01 à L1-05 ✅) → **L2** → M4 → M5 → M8 → M6 → M7 → M9.
+**Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 à U1-07 ✅) → **L1** (L1-01 à L1-06 ✅) → **L2** → M4 → M5 → M8 → M6 → M7 → M9.
 
 - **U1 — Socle UX.** Cadre, système visuel, médias, temps réel, mentions, bibliothèque.
 - **L1 — Vertical slice « du personnage à la vidéo ».** Testable dans le navigateur avant tout pipeline d’épisode.

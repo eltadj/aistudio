@@ -13,7 +13,7 @@ the right picture reached the right place, with the right references, without pa
 - audio outputs are sine tones whose frequency derives from the same text and the index
   (300 to 2100 Hz), with the same JSON in the WAV comment.
 
-Everything here is pure and mirrored by the browser helpers (`e2e/media.ts`, ticket L1-13).
+Everything here is pure; the browser tests mirror the image part in `apps/web/e2e/media.ts`.
 """
 
 from __future__ import annotations

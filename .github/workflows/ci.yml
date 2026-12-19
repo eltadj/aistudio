@@ -55,7 +55,8 @@ jobs:
   e2e:
     name: Web end-to-end (Playwright)
     runs-on: ubuntu-latest
-    # The suite drives the real API (scripts/e2e_api.py) on a seeded database.
+    # The suite drives the real API (scripts/e2e_api.py) on a seeded database, with a Lab
+    # worker (fake back ends) on the compose Temporal and media in the compose MinIO.
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -71,6 +72,13 @@ jobs:
       E2E_DATABASE_URL: postgresql+psycopg://studio:studio@localhost:5432/studio_e2e
     steps:
       - uses: actions/checkout@v4
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      # Postgres is the job's service; Temporal and MinIO come from the compose file.
+      - name: Start Temporal and MinIO
+        run: |
+          docker compose -f infra/docker-compose.yml up -d --wait temporal minio
+          docker compose -f infra/docker-compose.yml run --rm minio-init
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true

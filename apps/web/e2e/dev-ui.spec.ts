@@ -300,3 +300,77 @@ test.describe("component gallery", () => {
     );
   });
 });
+
+test.describe("component gallery: Creative Lab", () => {
+  test.beforeEach(async ({ page }) => {
+    await openGallery(page);
+  });
+
+  test("exploration cards: whole cover in a 4:3 frame, initials without one, archived said", async ({
+    page,
+  }) => {
+    const section = page.getByTestId("section-lab-explorations");
+    await section.scrollIntoViewIfNeeded();
+    const cards = section.getByTestId("exploration-card");
+    await expect(cards).toHaveCount(4);
+    const cover = cards.first().getByTestId("exploration-cover");
+    expect(await centreColour(cover)).toBe("#8a6fb0");
+    const frame = (await cover.boundingBox())!;
+    expect(frame.width / frame.height).toBeCloseTo(4 / 3, 1);
+    await expect(cards.first()).toContainText("12 générations");
+    await expect(cards.nth(2)).toContainText("Aucune génération");
+    await expect(cards.nth(3)).toContainText("archivée");
+  });
+
+  test("references and the paid button in each state", async ({ page }) => {
+    const section = page.getByTestId("section-lab-composer");
+    const tray = section.getByTestId("reference-tray").first();
+    await expect(tray.getByTestId("planned-reference")).toHaveCount(3);
+    await expect(tray.locator('[data-source="auto"]')).toHaveCount(2);
+    await expect(tray.locator('[data-source="manual"][data-scope="temporary"]')).toHaveCount(1);
+    await expect(section.getByTestId("reference-problems")).toContainText("Gus");
+
+    const launch = section.getByRole("button", { name: "Générer" });
+    await expect(launch).toHaveCount(4);
+    await expect(launch.first()).toBeEnabled();
+    for (const i of [1, 2, 3]) await expect(launch.nth(i)).toBeDisabled();
+    await expect(section.getByRole("button", { name: /Lancement/ })).toBeDisabled();
+    const confirm = section.getByRole("alertdialog", { name: "Confirmer la dépense" });
+    await expect(confirm).toContainText("2,40");
+    await expect(section).toContainText("Plafond du Lab atteint");
+  });
+
+  test("generation groups: outputs at their ratio, skeletons while waiting, failures said", async ({
+    page,
+  }) => {
+    const section = page.getByTestId("section-lab-gallery");
+    await section.scrollIntoViewIfNeeded();
+    const groups = section.getByTestId("generation-group");
+    await expect(groups).toHaveCount(5);
+    const statuses = await groups.evaluateAll((nodes) => nodes.map((n) => n.dataset.status));
+    expect(statuses).toEqual(["completed", "running", "queued", "failed", "budget_blocked"]);
+
+    const done = groups.nth(0).getByTestId("output-card");
+    await expect(done).toHaveCount(4);
+    const first = done.first().locator("img");
+    expect(await centreColour(first)).toBe("#8a6fb0");
+    const box = (await first.boundingBox())!;
+    expect(box.width / box.height).toBeCloseTo(832 / 1216, 1);
+    await expect(done.first().getByTestId("kept-mark")).toBeVisible();
+    await expect(done.nth(1).locator("[data-output-button]")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await done.nth(2).locator("[data-output-button]").click();
+    await expect(done.nth(2).locator("[data-output-button]")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await expect(groups.nth(1).getByTestId("output-card")).toHaveCount(1);
+    await expect(groups.nth(1).getByTestId("output-skeleton")).toHaveCount(3);
+    await expect(groups.nth(2).getByTestId("output-skeleton")).toHaveCount(4);
+    await expect(groups.nth(3)).toContainText("le fournisseur a refusé le prompt");
+    await expect(groups.nth(4)).toContainText("plafond du Lab atteint");
+  });
+});

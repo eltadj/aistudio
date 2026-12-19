@@ -17,6 +17,9 @@ const SECTIONS = [
   "job-progress",
   "stream-status",
   "library",
+  "lab-explorations",
+  "lab-composer",
+  "lab-gallery",
 ] as const;
 
 test.beforeEach(async ({ page }) => {
@@ -37,9 +40,9 @@ for (const id of SECTIONS) {
         page.getByTestId("section-prompt-editor").locator('[data-slot="mention-pill"]'),
       ).toHaveCount(4);
     }
-    if (id === "library") {
+    if (id === "library" || id === "lab-explorations") {
       // Card images load lazily, once on screen.
-      const section = page.getByTestId("section-library");
+      const section = page.getByTestId(`section-${id}`);
       await section.scrollIntoViewIfNeeded();
       await expect
         .poll(() =>
