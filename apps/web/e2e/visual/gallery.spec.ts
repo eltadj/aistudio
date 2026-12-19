@@ -12,6 +12,7 @@ const SECTIONS = [
   "meta-row",
   "ref-chip",
   "selection",
+  "media",
   "job-progress",
 ] as const;
 
@@ -23,6 +24,10 @@ test.beforeEach(async ({ page }) => {
 
 for (const id of SECTIONS) {
   test(`section ${id}`, async ({ page }) => {
+    if (id === "media") {
+      // The waveform is drawn once wavesurfer.js has loaded.
+      await expect(page.getByTestId("waveform")).toHaveAttribute("data-drawn", "true");
+    }
     await expect(page.getByTestId(`section-${id}`)).toHaveScreenshot(`${id}.png`);
   });
 }

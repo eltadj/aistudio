@@ -1,6 +1,6 @@
 "use client";
 /** TanStack Query hooks over the generated client (docs/plan.md, section 17). */
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { browserApi, unwrap } from "@/lib/browser-api";
 
 const PAGE = 200; // the API's maximum page size
@@ -80,16 +80,22 @@ export function useEntityHistory(entityId: string | undefined) {
   });
 }
 
+/** An entity's capsule, page by page (cursor), for its gallery. */
 export function useCapsule(entityId: string | undefined) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ["entities", entityId, "capsule"],
     enabled: Boolean(entityId),
-    queryFn: async () =>
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }) =>
       unwrap(
         await browserApi.GET("/api/v1/entities/{entity_id}/capsule", {
-          params: { path: { entity_id: entityId! }, query: { limit: PAGE } },
+          params: {
+            path: { entity_id: entityId! },
+            query: { limit: PAGE, ...(pageParam ? { cursor: pageParam } : {}) },
+          },
         }),
-      ).items,
+      ),
+    getNextPageParam: (page) => page.next_cursor ?? null,
   });
 }
 

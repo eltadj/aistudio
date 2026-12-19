@@ -1,6 +1,9 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
+import { AudioPlayer } from "@/components/media/audio-player";
+import { Gallery as MediaGallery } from "@/components/media/gallery";
+import { MediaCard } from "@/components/media/media-card";
 import {
   SelectionProvider,
   useSelectableGrid,
@@ -17,6 +20,7 @@ import { SELECTED_OUTLINE, SelectedMark } from "@/components/studio/selected-mar
 import { Thumb } from "@/components/studio/thumb";
 import { SuggestedTagChip, TagChip } from "@/components/studio/tag-chip";
 import { LIFECYCLES } from "@/lib/lifecycle";
+import type { MediaItem } from "@/lib/media";
 import { EXPRESSIONS, LIGHTINGS, POSES } from "@/lib/meta";
 import type { SelectedItem } from "@/lib/selection";
 import { cn } from "@/lib/utils";
@@ -105,6 +109,55 @@ const TILES: SelectedItem[] = [
   { kind: "output", id: "out-night", label: "Laverie nuit", thumbUrl: null, ratio: 9 / 16 },
   { kind: "output", id: "out-wide", label: "Rue large", thumbUrl: null, ratio: 16 / 9 },
 ];
+
+function media(
+  id: string,
+  kind: MediaItem["kind"],
+  label: string,
+  w: number | null,
+  h: number | null,
+  durationMs: number | null = null,
+): MediaItem {
+  return {
+    id,
+    kind,
+    label,
+    src: "",
+    thumbSrc: null,
+    width: w,
+    height: h,
+    durationMs,
+    fps: kind === "video" ? 24 : null,
+    mime: null,
+    bytes: null,
+    sha256: null,
+  };
+}
+
+const CARDS: MediaItem[] = [
+  media("m-face", "image", "Mira face", 768, 1024),
+  media("m-walk", "video", "Mira marche", 720, 1280, 4000),
+  media("m-voice", "audio", "Voix de Mira", null, null, 133_000),
+  media("m-street", "image", "Rue large", 1280, 720),
+  media("m-square", "image", "Carré", 1024, 1024),
+];
+
+const MANY: MediaItem[] = Array.from({ length: 24 }, (_, i) => {
+  const shape = i % 3;
+  return media(
+    `g-${i}`,
+    shape === 1 ? "video" : "image",
+    `Essai ${i + 1}`,
+    shape === 2 ? 1280 : 720,
+    shape === 2 ? 720 : 1280,
+    shape === 1 ? 5000 : null,
+  );
+});
+
+/** A deterministic waveform: two beats over a slow swell. */
+const PEAKS = Array.from({ length: 200 }, (_, i) =>
+  Number((Math.abs(Math.sin(i / 6)) * (0.35 + 0.65 * Math.abs(Math.sin(i / 40)))).toFixed(3)),
+);
 
 const MIXED: SelectedItem[] = [
   { kind: "entity", id: "ent-mira", label: "Mira", thumbUrl: null, ratio: null },
@@ -313,6 +366,41 @@ export function Gallery() {
             onRemove={noop}
           />
         </Row>
+      </Section>
+
+      <Section
+        id="media"
+        title="MediaCard, AudioPlayer, Gallery"
+        note="Média entier à son ratio ; durée sur vidéo et audio ; forme d’onde ; grille virtualisée (double clic ou Espace : visionneuse)."
+      >
+        <div className="flex flex-wrap items-end gap-3">
+          {CARDS.map((item, i) => (
+            <MediaCard
+              key={item.id}
+              item={item}
+              width={144}
+              height={192}
+              overlay={i === 0 ? <SelectedMark /> : undefined}
+              className={i === 0 ? SELECTED_OUTLINE : undefined}
+            />
+          ))}
+        </div>
+        <AudioPlayer
+          src={null}
+          peaks={PEAKS}
+          durationMs={8000}
+          label="Voix de Mira"
+          className="max-w-xl"
+        />
+        <SelectionProvider>
+          <MediaGallery
+            items={MANY}
+            label="Galerie de démonstration"
+            kind="output"
+            minCell={120}
+            className="h-[352px]"
+          />
+        </SelectionProvider>
       </Section>
 
       <Section

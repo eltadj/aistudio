@@ -24,6 +24,7 @@
     "@radix-ui/react-slot": "1.5.4",
     "@studio/ts-types": "workspace:*",
     "@tanstack/react-query": "5.108.9",
+    "@tanstack/react-virtual": "3.15.4",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "cmdk": "1.1.1",
@@ -35,6 +36,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwind-merge": "3.7.3",
+    "wavesurfer.js": "8.1.2",
     "zustand": "5.1.0"
   },
   "devDependencies": {

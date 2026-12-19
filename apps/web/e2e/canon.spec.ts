@@ -59,11 +59,10 @@ test("anchors are flagged in the capsule grid", async ({ page }) => {
   ]);
   await routeSolidImages(page, {});
   await page.goto("/u/moon-laundromat/library/mira");
-  const items = page.getByTestId("capsule-item");
+  const items = page.getByTestId("gallery-item");
   await expect(items).toHaveCount(2);
   // Anchors come first and carry the badge.
-  await expect(items.first()).toHaveAttribute("data-anchor", "true");
   await expect(items.first()).toContainText("Ancre");
-  await expect(items.last()).toHaveAttribute("data-anchor", "false");
+  await expect(items.first()).toContainText("ancre · 0° · yellow-raincoat");
   await expect(items.last()).not.toContainText("Ancre");
 });

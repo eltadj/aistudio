@@ -76,9 +76,7 @@ export function EntityCanon({
 
       <section className="space-y-3">
         <h2 className="text-lg font-medium">Capsule</h2>
-        <QueryState query={capsule} label="références">
-          {(items) => <CapsuleGrid items={items} />}
-        </QueryState>
+        <CapsuleGrid query={capsule} />
       </section>
 
       <section className="space-y-3">
