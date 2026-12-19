@@ -2,9 +2,9 @@
 
     uv run python -m services.worker.main
 
-Runs every long or paid task as idempotent activities: today LabGenerationWorkflow on the
-task queue TEMPORAL_TASK_QUEUE. Back ends are built once per process, real ones with their
-key from the settings, fakes everywhere but production.
+Runs every long or paid task as idempotent activities: today LabGenerationWorkflow and
+CharacterSheetWorkflow on the task queue TEMPORAL_TASK_QUEUE. Back ends are built once per
+process, real ones with their key from the settings, fakes everywhere but production.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from temporalio.client import Client
 from temporalio.worker import Worker
 
 from services.worker.activities.lab import LabActivities
+from services.worker.workflows.character_sheet import CharacterSheetWorkflow
 from services.worker.workflows.lab_generation import LabGenerationWorkflow
 from studio_core import __version__
 from studio_core.assets import ObjectStore, S3ObjectStore
@@ -58,7 +59,7 @@ def build_worker(client: Client, task_queue: str, deps: LabDeps) -> Worker:
     return Worker(
         client,
         task_queue=task_queue,
-        workflows=[LabGenerationWorkflow],
+        workflows=[LabGenerationWorkflow, CharacterSheetWorkflow],
         activities=activities.all(),
     )
 

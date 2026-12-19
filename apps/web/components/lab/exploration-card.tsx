@@ -3,6 +3,7 @@ import { CostChip } from "@/components/studio/cost-chip";
 import { Thumb } from "@/components/studio/thumb";
 import { assetContentUrl } from "@/lib/browser-api";
 import { initials } from "@/lib/entity";
+import { stepLabel } from "@/lib/journey";
 import { EXPLORATION_KIND_LABELS, type Exploration, formatDay, generationCount } from "@/lib/lab";
 import { cn } from "@/lib/utils";
 
@@ -70,6 +71,7 @@ export function ExplorationCard({
         </div>
         <div className="flex min-w-0 items-center justify-between gap-2 text-xs text-ink-muted">
           <span className="truncate" data-slot="exploration-count">
+            {e.kind === "character" && e.step ? `${stepLabel(e.step)} · ` : ""}
             {generationCount(e.generations)} · {formatDay(e.updated_at)}
             {archived && " · archivée"}
           </span>

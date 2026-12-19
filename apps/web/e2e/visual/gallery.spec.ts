@@ -20,6 +20,10 @@ const SECTIONS = [
   "lab-explorations",
   "lab-composer",
   "lab-gallery",
+  "journey-rail",
+  "journey-profile",
+  "journey-compare",
+  "journey-sheet",
 ] as const;
 
 test.beforeEach(async ({ page }) => {
@@ -40,7 +44,7 @@ for (const id of SECTIONS) {
         page.getByTestId("section-prompt-editor").locator('[data-slot="mention-pill"]'),
       ).toHaveCount(4);
     }
-    if (id === "library" || id === "lab-explorations") {
+    if (id === "library" || id === "lab-explorations" || id.startsWith("journey-")) {
       // Card images load lazily, once on screen.
       const section = page.getByTestId(`section-${id}`);
       await section.scrollIntoViewIfNeeded();

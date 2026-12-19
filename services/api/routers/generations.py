@@ -46,6 +46,8 @@ from services.api.schemas import (
     GenerationOutputOut,
     GenerationStatus,
     OutputPatch,
+    OutputsBulkIn,
+    OutputsBulkOut,
     OutputState,
 )
 from studio_core.db import models
@@ -266,7 +268,9 @@ async def update_output(
     service: GenerationServiceDep,
     idem: IdempotencyDep,
 ) -> JSONResponse:
-    """Keep or reject (hidden, never deleted) an output; rate, tag or annotate it."""
+    """Keep or reject (hidden, never deleted) an output; rate, tag, describe (`attrs`,
+    checked by ReferenceAttrs) or annotate it. A suggested tag is accepted by moving it from
+    `suggested_tags` to `tags`, refused by leaving it out of both."""
     if (replay := await idem.replay(session)) is not None:
         return replay
     given = body.model_fields_set
@@ -275,7 +279,31 @@ async def update_output(
         state=body.state,
         rating=body.rating if "rating" in given else UNSET,
         tags=body.tags,
+        suggested_tags=body.suggested_tags,
+        attrs=body.attrs,
         note=body.note if "note" in given else UNSET,
     )
     [out] = await _outputs_out(session, [output])
+    return await idem.respond(session, 200, out)
+
+
+@router.post("/generation-outputs/bulk", response_model=OutputsBulkOut)
+async def update_outputs(
+    body: OutputsBulkIn,
+    session: SessionDep,
+    service: GenerationServiceDep,
+    idem: IdempotencyDep,
+) -> JSONResponse:
+    """Grouped edit of a selection (step 9): add and remove tags, set metadata fields, keep
+    or reject. All or nothing; an added tag leaves the suggestions."""
+    if (replay := await idem.replay(session)) is not None:
+        return replay
+    outputs = await service.update_outputs(
+        body.output_ids,
+        add_tags=body.add_tags,
+        remove_tags=body.remove_tags,
+        attrs=body.attrs,
+        state=body.state,
+    )
+    out = OutputsBulkOut(items=await _outputs_out(session, outputs))
     return await idem.respond(session, 200, out)

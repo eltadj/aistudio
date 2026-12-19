@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from decimal import Decimal
 from pathlib import Path
@@ -196,19 +197,65 @@ class LabReferencesConfig(BaseModel):
     score: ReferenceScoreWeights
 
 
+SheetFramingName = Literal[
+    "extreme_close_up", "close_up", "medium_close_up", "medium", "medium_wide", "wide", "insert"
+]
+_SLUG = r"^[a-z][a-z0-9_]*$"
+
+
+class SheetCellPreset(BaseModel):
+    """One cell of a sheet set: its own words, or a camera preset's."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    camera: str | None = None
+    key: str | None = Field(default=None, pattern=_SLUG)
+    label: str | None = Field(default=None, min_length=1)  # French, shown in the interface
+    prompt: str | None = Field(default=None, min_length=1)  # English phrase for the model
+    expression: str | None = None
+    pose: str | None = None
+
+    @model_validator(mode="after")
+    def _named(self) -> SheetCellPreset:
+        if self.camera is None and not (self.key and self.label and self.prompt):
+            raise ValueError("a cell names a camera preset, or gives key, label and prompt")
+        return self
+
+
+class SheetSetPreset(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    label: str = Field(min_length=1)
+    prompt: str = Field(min_length=1)
+    framing: SheetFramingName | None = None
+    free: Literal["expression", "pose"] | None = None  # the field of cells a person adds
+    cells: list[SheetCellPreset] = Field(min_length=1, max_length=10)
+
+
 class LabPresetsConfig(BaseModel):
-    """Camera presets and reference planner settings of the Lab (lab_presets.yaml)."""
+    """Camera presets, reference planner settings and character sheets of the Lab
+    (lab_presets.yaml)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     camera: dict[str, CameraPreset] = Field(min_length=1)
     default_camera: str
     references: LabReferencesConfig
+    sheets: dict[str, dict[str, SheetSetPreset]] = {}  # by entity kind, then set key
 
     @model_validator(mode="after")
     def _known_default(self) -> LabPresetsConfig:
         if self.default_camera not in self.camera:
             raise ValueError(f"default_camera {self.default_camera!r} is not a camera preset")
+        for kind, sets in self.sheets.items():
+            for key, preset in sets.items():
+                if not re.match(_SLUG, key):
+                    raise ValueError(f"sheet set {kind}.{key}: a key is lowercase snake_case")
+                for cell in preset.cells:
+                    if cell.camera is not None and cell.camera not in self.camera:
+                        raise ValueError(
+                            f"sheet set {kind}.{key}: unknown camera preset {cell.camera!r}"
+                        )
         return self
 
 

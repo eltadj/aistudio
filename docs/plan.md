@@ -698,6 +698,7 @@ create table explorations (
   mode text not null default 'copilot' check (mode in ('director','copilot','autopilot')),
   envelope jsonb,                              -- Autopilot : {budget_usd, max_steps, stop_on[]}
   status text not null default 'active' check (status in ('active','archived')),
+  step smallint check (step between 1 and 14), -- étape du parcours S5 à rouvrir (ADR 0005)
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -728,6 +729,7 @@ create table generations (
   region jsonb,                                           -- Region (section 9)
   instruction text not null default '',
   mode text not null default 'copilot',
+  sheet jsonb,                                            -- planche : {sheet_id, set, cells[]} (ADR 0005)
   created_by text not null,                               -- e-mail ou 'agent:<nom>'
   created_at timestamptz not null default now(),
   submitted_at timestamptz, finished_at timestamptz
@@ -735,6 +737,7 @@ create table generations (
 create index generations_feed_idx on generations (universe_id, created_at desc);
 create index generations_exploration_idx on generations (exploration_id, created_at desc);
 create index generations_status_idx on generations (status);
+create index generations_sheet_idx on generations ((sheet->>'sheet_id')) where sheet is not null;
 
 create table generation_outputs (
   id uuid primary key default gen_random_uuid(),
@@ -1864,7 +1867,7 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | PATCH | `/capsule-items/{id}` | Tags, `attrs`, angle, tenue | L1-08 |
 | GET | `/mentions?universe_id=&q=&kinds=` | Suggestions `@` : id, nom, type, vignette, lifecycle (20 max, préfixe et similarité) | U1-06 |
 | GET, POST | `/universes/{id}/explorations` | Lister, créer une exploration (crée le brouillon d’entité pour `character`, `location`, `prop`, `outfit`) | L1-03 |
-| GET, PATCH | `/explorations/{id}` | Titre, mode, enveloppe, références épinglées, archivage | L1-03 |
+| GET, PATCH | `/explorations/{id}` | Titre, mode, enveloppe, références épinglées, archivage ; `brief` et `step` du parcours (L1-07) | L1-03 |
 | POST | `/references/plan` | Références proposées pour un `PromptDoc` (+ préréglage caméra, tenue, back end) avec raisons | L1-04 |
 | GET | `/references/camera-presets` | Préréglages caméra du planificateur (`config/lab_presets.yaml`), le défaut d’abord | L1-04 |
 | POST | `/generations/estimate` | `{spec_draft}` → coût, détail, budgets restants, `requires_confirmation` | L1-03 |
@@ -1872,9 +1875,13 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | GET | `/generations?universe_id=&exploration_id=&entity_id=&media=&state=&status=&backend_id=&cursor=` | Fil de la galerie (générations avec sorties ; `state` filtre les sorties, `status` les générations) | L1-03 |
 | GET | `/generations/{id}` | Détail : spec, requête exacte, hash, références, coût, lignage | L1-03 |
 | POST | `/generations/{id}/cancel` | Annuler ; libère la réservation si non soumis | L1-03 |
-| PATCH | `/generation-outputs/{id}` | `state` (kept, rejected), `rating`, `tags`, `note` | L1-03 |
+| PATCH | `/generation-outputs/{id}` | `state` (kept, rejected), `rating`, `tags`, `note` ; `suggested_tags`, `attrs` (L1-07) | L1-03 |
 | POST | `/generation-outputs/{id}/promote` | Devenir référence candidate `{entity_id, role, attrs, outfit_slug?}` | L1-08 |
-| POST | `/explorations/{id}/character-sheet` | Lancer une planche `{sets[], backend_id, confirm_usd}` | L1-07 |
+| POST | `/explorations/{id}/character-sheet/estimate` | Ensembles disponibles (cases, case libre), coût par ensemble et total, plafonds ; le concept est requis | L1-07 |
+| POST | `/explorations/{id}/character-sheet` | Lancer une planche `{sets[{key, extra[]}], backend_id, confirm_usd}` → 202, un ensemble après l’autre ; `Idempotency-Key` obligatoire | L1-07 |
+| POST | `/character-sheets/{id}/{pause,resume,cancel}` | Signal au workflow de la planche (la pause vaut entre deux ensembles) | L1-07 |
+| POST | `/explorations/{id}/concept` | Choisir le concept `{output_id}` : vignette du brouillon, référence candidate, `concept_asset_id` | L1-07 |
+| POST | `/generation-outputs/bulk` | Édition groupée `{output_ids, add_tags, remove_tags, attrs, state}` (200 sorties au plus) | L1-07 |
 | POST | `/assist/structure-profile`, `/assist/improve-prompt`, `/assist/suggest-tags`, `/assist/voice-brief` | Actions Claude ponctuelles, réponse typée (FakeLLM en test) | L1-05 |
 | POST | `/assist/estimate` | Coût d’une action Claude avant lancement (un essai, et le pire cas), plafonds, confirmation ; Claude n’est pas appelé | L1-05 |
 | POST | `/workflows/{id}/signal` | `pause`, `resume`, `cancel`, `amend`, `replace_reference`, `regenerate`, `set_mode` | L2-09 |
@@ -2522,7 +2529,7 @@ Il produit un rapport HTML (planche contact, prompts, références, scores, coû
 
 Le développement suit des jalons ordonnés par dépendances. Chaque ticket fait de quelques heures à deux jours de travail pour un agent de code supervisé ; les durées indiquées sont des estimations pour un fondateur seul assisté d’un agent.
 
-**Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 à U1-07 ✅) → **L1** (L1-01 à L1-06 ✅) → **L2** → M4 → M5 → M8 → M6 → M7 → M9.
+**Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 à U1-07 ✅) → **L1** (L1-01 à L1-07 ✅) → **L2** → M4 → M5 → M8 → M6 → M7 → M9.
 
 - **U1 — Socle UX.** Cadre, système visuel, médias, temps réel, mentions, bibliothèque.
 - **L1 — Vertical slice « du personnage à la vidéo ».** Testable dans le navigateur avant tout pipeline d’épisode.

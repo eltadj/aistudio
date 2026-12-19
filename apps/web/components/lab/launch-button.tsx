@@ -4,7 +4,13 @@ import { Sparkles } from "lucide-react";
 import { CostChip } from "@/components/studio/cost-chip";
 import { Button } from "@/components/ui/button";
 import { formatUsd } from "@/lib/format";
-import type { Estimate } from "@/lib/lab";
+import type { Estimate as GenerationEstimate } from "@/lib/lab";
+
+/** What a paid button reads from an estimate (generation, Claude action or sheet). */
+export type Estimate = Pick<
+  GenerationEstimate,
+  "estimated_usd" | "blocking" | "requires_confirmation"
+>;
 
 const CAP_NAMES: Record<NonNullable<Estimate["blocking"]>, string> = {
   lab: "du Lab",

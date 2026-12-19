@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from studio_core.assets import ObjectStore
 from studio_core.db import models
 from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound, ProviderError
-from studio_core.ir.lab import GenerationSpec
+from studio_core.ir.lab import GenerationSpec, ReferenceAttrs
 from studio_core.ir.prompt import PromptDoc
 from studio_core.lab.backends import Backend, BackendPool
 from studio_core.lab.drafts import clean_tags
@@ -39,6 +39,30 @@ UNITS = {"second": "seconds", "image": "images", "1k_chars": "characters"}
 FINISHED = ("completed", "failed", "cancelled", "budget_blocked")
 OutputState = Literal["new", "kept", "rejected"]
 UNSET: Any = object()
+
+
+def split_attrs(attrs: dict[str, Any]) -> tuple[ReferenceAttrs, ReferenceAttrs | None]:
+    """`generation_outputs.attrs`: what is known (preset, person) and, under `detected`, what
+    the archivist saw."""
+    known = {k: v for k, v in attrs.items() if k != "detected"}
+    detected = attrs.get("detected")
+    return ReferenceAttrs.model_validate(known), (
+        ReferenceAttrs.model_validate(detected) if detected else None
+    )
+
+
+def merge_attrs(attrs: dict[str, Any], change: ReferenceAttrs) -> dict[str, Any]:
+    """The known attrs with the fields `change` was given (a null clears one); `detected`
+    is kept as it is."""
+    known, _ = split_attrs(attrs)
+    given = change.model_fields_set - {"ir_version"}
+    merged = {
+        **known.model_dump(mode="json", exclude_none=True, exclude={"ir_version"}),
+        **change.model_dump(mode="json", include=given),
+    }
+    clean = {k: v for k, v in merged.items() if v is not None}
+    ReferenceAttrs.model_validate(clean)
+    return {**clean, **({"detected": attrs["detected"]} if attrs.get("detected") else {})}
 
 
 def billing_units(
@@ -148,8 +172,10 @@ class GenerationService:
         prompt_doc: PromptDoc | None = None,
         parent_generation_id: UUID | None = None,
         source_output_id: UUID | None = None,
+        sheet: dict[str, Any] | None = None,
     ) -> models.Generation:
-        """The `generations` row of a launch (status queued); the workflow takes it on."""
+        """The `generations` row of a launch (status queued); the workflow takes it on. A
+        sheet's generation carries its cells (`sheet`, ADR 0005)."""
         if exploration.status != "active":
             raise InvalidStateTransition(f"exploration {exploration.id} is archived")
         spec = priced.spec
@@ -182,6 +208,7 @@ class GenerationService:
             region=None if spec.region is None else spec.region.model_dump(mode="json"),
             instruction=spec.instruction,
             mode=exploration.mode,
+            sheet=sheet,
             created_by=created_by,
         )
         self.session.add(generation)
@@ -259,9 +286,11 @@ class GenerationService:
         state: OutputState | None = None,
         rating: int | None = UNSET,
         tags: Sequence[str] | None = None,
+        suggested_tags: Sequence[str] | None = None,
+        attrs: ReferenceAttrs | None = None,
         note: str | None = UNSET,
     ) -> models.GenerationOutput:
-        """Keep, reject (hidden, never deleted), rate, tag or annotate an output."""
+        """Keep, reject (hidden, never deleted), rate, tag, describe or annotate an output."""
         output = await self.session.scalar(
             select(models.GenerationOutput)
             .where(models.GenerationOutput.id == output_id)
@@ -269,6 +298,10 @@ class GenerationService:
         )
         if output is None:
             raise NotFound(f"generation output {output_id} not found")
+        if suggested_tags is not None:
+            output.suggested_tags = clean_tags(suggested_tags)
+        if attrs is not None:
+            output.attrs = merge_attrs(output.attrs, attrs)
         if state is not None:
             output.state = state
         if rating is not UNSET:
@@ -281,3 +314,39 @@ class GenerationService:
             output.note = (note or "").strip() or None
         await self.session.flush()
         return output
+
+    async def update_outputs(
+        self,
+        output_ids: Sequence[UUID],
+        *,
+        add_tags: Sequence[str] = (),
+        remove_tags: Sequence[str] = (),
+        attrs: ReferenceAttrs | None = None,
+        state: OutputState | None = None,
+    ) -> list[models.GenerationOutput]:
+        """One change on a selection, all or nothing; in the order of `output_ids`."""
+        o = models.GenerationOutput
+        found = {
+            row.id: row
+            for row in await self.session.scalars(
+                select(o).where(o.id.in_(output_ids)).order_by(o.id).with_for_update()
+            )
+        }
+        if missing := [str(i) for i in output_ids if i not in found]:
+            raise NotFound(f"generation outputs not found: {', '.join(missing)}")
+        added = clean_tags(add_tags)
+        removed = {t.casefold() for t in clean_tags(remove_tags)}
+        taken = {t.casefold() for t in added} | removed
+        for output in found.values():
+            if added or removed:
+                tags = [t for t in [*output.tags, *added] if t.casefold() not in removed]
+                output.tags = clean_tags(tags)
+                output.suggested_tags = [
+                    t for t in output.suggested_tags if t.casefold() not in taken
+                ]
+            if attrs is not None:
+                output.attrs = merge_attrs(output.attrs, attrs)
+            if state is not None:
+                output.state = state
+        await self.session.flush()
+        return [found[i] for i in dict.fromkeys(output_ids)]

@@ -31,6 +31,7 @@ from services.api.routers import (
     health,
     mentions,
     references,
+    sheets,
     stream,
     universes,
 )
@@ -173,6 +174,7 @@ def create_app(
     api.include_router(drafts.router)
     api.include_router(explorations.router)
     api.include_router(generations.router)
+    api.include_router(sheets.router)
     api.include_router(change_sets.router)
     api.include_router(assets.router)
     api.include_router(capsules.router)

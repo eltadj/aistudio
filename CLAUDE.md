@@ -29,7 +29,8 @@ before any UI work. Milestone order: docs/plan.md section 20 (revision 2, ADR 00
 `pnpm --filter web e2e` starts the API itself (`scripts/e2e_api.py`) on a seeded `studio_e2e` database
 of the compose Postgres; set `E2E_DATABASE_URL` to use another one. It also runs the Lab worker in the
 same process (queue `studio-e2e`, fake back ends) on the compose Temporal and stores media in the
-compose MinIO (FFmpeg needed); Mira gets three approved test images there. The database is not
+compose MinIO (FFmpeg needed); Mira gets three approved test images there. Claude actions answer
+from the FakeLLM in `e2e_llm()` of that script (add a purpose there for a new action). The database is not
 wiped between runs: drop `studio_e2e` to start clean.
 Integration tests (`tests/integration`) start Postgres+pgvector with testcontainers; set
 `TEST_DATABASE_URL` to reuse an existing database instead (it is wiped by the tests).
@@ -84,7 +85,9 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   tables. Lifecycle badges and colours follow docs/plan.md section 17.4. Mentions are
   `PromptDoc` segments bound to entity ids, never plain `@Name` text: every prompt input is
   `components/prompt` `PromptEditor` (TipTap), shown back with `PromptView`. An entity in a
-  list is a `components/library` `EntityCard`; list filters and sheet tabs live in the URL.
+  list is a `components/library` `EntityCard`; list filters and sheet tabs live in the URL, and so do
+  the S5 journey step (`?step=`, also saved in `explorations.step`) and its comparison (`?compare=`).
+  Sheet sets and cells come from `sheets` in `config/lab_presets.yaml`.
   Design tokens live in `apps/web/app/globals.css`; reuse `components/studio` (LifecycleBadge,
   CostChip, RefChip…) and `components/ui` (shadcn/ui style) rather than restyling ad hoc. Show every
   new component state in `/dev/ui`.

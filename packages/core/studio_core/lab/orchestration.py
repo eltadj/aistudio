@@ -14,7 +14,11 @@ from uuid import UUID
 from studio_core.config import WorkflowsConfig
 
 LAB_GENERATION_WORKFLOW = "LabGenerationWorkflow"
+CHARACTER_SHEET_WORKFLOW = "CharacterSheetWorkflow"
 CANCEL_SIGNAL = "cancel"
+PAUSE_SIGNAL = "pause"  # CharacterSheetWorkflow: no new set starts until `resume`
+RESUME_SIGNAL = "resume"
+SHEET_SIGNALS = (PAUSE_SIGNAL, RESUME_SIGNAL, CANCEL_SIGNAL)
 
 # Activities of LabGenerationWorkflow, called by name.
 LAB_PREPARE = "lab_prepare"  # resolve the references, build, write request + hash, reserve
@@ -42,6 +46,10 @@ def lab_generation_workflow_id(generation_id: UUID | str) -> str:
     return f"lab-generation-{generation_id}"
 
 
+def character_sheet_workflow_id(sheet_id: UUID | str) -> str:
+    return f"character-sheet-{sheet_id}"
+
+
 @dataclass(frozen=True)
 class RetryInput:
     initial_interval_s: float
@@ -67,6 +75,42 @@ class LabGenerationInput:
             step_timeout_s=lab.step_timeout_s,
             submit_timeout_s=lab.submit_timeout_s,
             collect_timeout_s=lab.collect_timeout_s,
+        )
+
+
+@dataclass(frozen=True)
+class CharacterSheetInput:
+    """A sheet: its generations, one per set, run one after the other as children (each a
+    LabGenerationWorkflow under its usual id, so cancelling one generation still works)."""
+
+    sheet_id: str
+    generation_ids: list[str]
+    retry: RetryInput
+    step_timeout_s: float
+    submit_timeout_s: float
+    collect_timeout_s: float
+
+    @classmethod
+    def of(
+        cls, sheet_id: UUID | str, generation_ids: list[UUID], config: WorkflowsConfig
+    ) -> CharacterSheetInput:
+        lab = config.lab_generation
+        return cls(
+            sheet_id=str(sheet_id),
+            generation_ids=[str(g) for g in generation_ids],
+            retry=RetryInput(**config.retry.model_dump()),
+            step_timeout_s=lab.step_timeout_s,
+            submit_timeout_s=lab.submit_timeout_s,
+            collect_timeout_s=lab.collect_timeout_s,
+        )
+
+    def child(self, generation_id: str) -> LabGenerationInput:
+        return LabGenerationInput(
+            generation_id=generation_id,
+            retry=self.retry,
+            step_timeout_s=self.step_timeout_s,
+            submit_timeout_s=self.submit_timeout_s,
+            collect_timeout_s=self.collect_timeout_s,
         )
 
 

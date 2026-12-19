@@ -374,3 +374,115 @@ test.describe("component gallery: Creative Lab", () => {
     await expect(groups.nth(4)).toContainText("plafond du Lab atteint");
   });
 });
+
+test.describe("component gallery: guided journey", () => {
+  test.beforeEach(async ({ page }) => {
+    await openGallery(page);
+  });
+
+  test("rail: current step, reached steps, steps to come disabled; resume cards", async ({
+    page,
+  }) => {
+    const section = page.getByTestId("section-journey-rail");
+    const rails = section.getByTestId("journey-rail");
+    await expect(rails).toHaveCount(3);
+    await expect(rails.nth(0).locator('[aria-current="step"]')).toHaveAttribute(
+      "data-key",
+      "describe",
+    );
+    await expect(rails.nth(1).locator('[aria-current="step"]')).toHaveAttribute(
+      "data-key",
+      "sheet",
+    );
+    for (const key of ["references", "voice", "capsule", "canon"])
+      await expect(rails.nth(1).locator(`[data-key="${key}"]`)).toBeDisabled();
+    await expect(rails.nth(1).locator('[data-key="tags"]')).toBeEnabled();
+
+    const cards = section.getByTestId("resume-card");
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toHaveAttribute("data-step", "7");
+    await expect(cards.first()).toContainText("étape 7/14");
+    const cover = cards.first().locator("img");
+    await cover.scrollIntoViewIfNeeded();
+    expect(await centreColour(cover)).toBe("#6f9a8a");
+    await expect(cards.nth(1).locator("img")).toHaveCount(0);
+  });
+
+  test("profile card: Claude's proposal in violet, palette swatches, saved profile read-only", async ({
+    page,
+  }) => {
+    const section = page.getByTestId("section-journey-profile");
+    const cards = section.getByTestId("profile-card");
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toHaveAttribute("data-origin", "claude");
+    await expect(
+      cards
+        .first()
+        .getByTestId("profile-palette")
+        .getByRole("button", { name: /^Retirer #/ }),
+    ).toHaveCount(3);
+    await expect(cards.first().getByTestId("profile-apply")).toBeEnabled();
+    await expect(cards.first().getByRole("button", { name: "Régénérer" })).toBeEnabled();
+    await expect(cards.nth(1)).toHaveAttribute("data-origin", "saved");
+    await expect(cards.nth(1).getByTestId("profile-apply")).toBeDisabled();
+  });
+
+  test("comparison: ticks in the gallery, three panes side by side, zoom applied to each", async ({
+    page,
+  }) => {
+    const section = page.getByTestId("section-journey-compare");
+    const ticks = section.getByTestId("compare-toggle");
+    await expect(ticks).toHaveCount(4);
+    await expect(ticks.nth(0)).toBeChecked();
+    await expect(ticks.nth(2)).not.toBeChecked();
+    await ticks.nth(2).click();
+    await expect(ticks.nth(2)).toBeChecked();
+
+    const panes = section.getByTestId("compare-pane");
+    await expect(panes).toHaveCount(3);
+    const images = section.getByTestId("compare-image");
+    await images.first().scrollIntoViewIfNeeded();
+    const colours = [];
+    for (const i of [0, 1, 2]) colours.push(await centreColour(images.nth(i)));
+    expect(colours).toEqual(["#8a6fb0", "#6f9a8a", "#a8a49a"]);
+    const boxes = await Promise.all(
+      [0, 1, 2].map(async (i) => (await panes.nth(i).boundingBox())!),
+    );
+    expect(boxes[1]!.x).toBeGreaterThan(boxes[0]!.x);
+    expect(boxes[2]!.x).toBeGreaterThan(boxes[1]!.x);
+    await expect(panes.nth(1).getByTestId("choose-concept")).toContainText(/choisi/i);
+
+    await section.getByTestId("compare-zoom-in").click();
+    await expect(section.getByTestId("compare-zoom")).toContainText("125");
+    for (const i of [0, 1, 2])
+      await expect(images.nth(i)).toHaveCSS("transform", /matrix\(1\.25, 0, 0, 1\.25/);
+  });
+
+  test("sheet progress: done cells show their image, the rest wait; paused and cancelled said", async ({
+    page,
+  }) => {
+    const section = page.getByTestId("section-journey-sheet");
+    const progress = section.getByTestId("sheet-progress");
+    await expect(progress).toHaveCount(3);
+    const running = progress.first();
+    await expect(running.getByTestId("sheet-count")).toHaveText("4/13");
+    const states = await running
+      .getByTestId("sheet-cell")
+      .evaluateAll((cells) => cells.map((c) => (c as HTMLElement).dataset.state));
+    expect(states).toEqual([
+      ...Array(4).fill("done"),
+      ...Array(2).fill("running"),
+      ...Array(7).fill("waiting"),
+    ]);
+    const yaws = await running
+      .locator('[data-testid="sheet-cell"][data-yaw]')
+      .evaluateAll((cells) => cells.map((c) => Number((c as HTMLElement).dataset.yaw)));
+    expect(yaws).toEqual([0, -45, 45, -90, 90, 180]);
+    const firstImage = running.getByTestId("sheet-cell").first().locator("img");
+    await firstImage.scrollIntoViewIfNeeded();
+    expect(await centreColour(firstImage)).toBe("#8a6fb0");
+    await expect(progress.nth(1).getByRole("button", { name: "Reprendre" })).toBeVisible();
+    await expect(progress.nth(2).locator('[data-state="cancelled"]')).toHaveCount(4);
+    await expect(progress.nth(2).getByRole("alert")).toContainText("orchestrateur");
+  });
+});

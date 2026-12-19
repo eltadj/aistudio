@@ -17,7 +17,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Literal, get_args
+from typing import Any, Literal, get_args
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -138,8 +138,10 @@ class CapsuleService:
         view_yaw: int | None = None,
         view_pitch: int | None = None,
         outfit_slug: str | None = None,
+        source_output_id: uuid.UUID | None = None,
+        attrs: dict[str, Any] | None = None,
     ) -> models.CapsuleItem:
-        """A new `candidate` reference."""
+        """A new `candidate` reference (from a Lab output: `source_output_id`, its `attrs`)."""
         if role not in CAPSULE_ROLES:
             raise InvalidInput(
                 f"unknown capsule role {role!r}", field="role", allowed=CAPSULE_ROLES
@@ -185,6 +187,8 @@ class CapsuleService:
             outfit_slug=outfit_slug,
             is_anchor=False,
             status="candidate",
+            source_output_id=source_output_id,
+            attrs=attrs or {},
         )
         self.session.add(item)
         await self.session.flush()

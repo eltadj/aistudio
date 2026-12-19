@@ -161,8 +161,15 @@ class GenerationRunner:
             gen = await self._load(s, generation_id, lock=True)
             if existing := await self._output_count(s, generation_id):
                 return existing  # an earlier attempt stored them
+            # A sheet's cell i gives its metadata to output i (ADR 0005).
+            cells = (gen.sheet or {}).get("cells", [])
             rows = [
-                models.GenerationOutput(generation_id=gen.id, index=i, asset_id=item.asset.id)
+                models.GenerationOutput(
+                    generation_id=gen.id,
+                    index=i,
+                    asset_id=item.asset.id,
+                    attrs=dict(cells[i].get("attrs", {})) if i < len(cells) else {},
+                )
                 for i, item in enumerate(stored)
             ]
             s.add_all(rows)

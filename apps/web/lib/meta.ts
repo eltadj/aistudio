@@ -30,6 +30,16 @@ export const LIGHTINGS: Choice[] = [
   { value: "neutral", label: "Neutre" },
 ];
 
+export const FRAMINGS: Choice[] = [
+  { value: "extreme_close_up", label: "Très gros plan" },
+  { value: "close_up", label: "Gros plan" },
+  { value: "medium_close_up", label: "Plan rapproché" },
+  { value: "medium", label: "Plan moyen" },
+  { value: "medium_wide", label: "Plan américain" },
+  { value: "wide", label: "Plan large" },
+  { value: "insert", label: "Insert" },
+];
+
 /** Step of the angle control: the eight named views. */
 export const YAW_STEP = 45;
 

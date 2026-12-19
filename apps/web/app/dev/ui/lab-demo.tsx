@@ -20,12 +20,12 @@ import type {
   ReferencePlan,
 } from "@/lib/lab";
 
-const AT = "2026-12-19T09:30:00Z";
+export const AT = "2026-12-19T09:30:00Z";
 const MIRA_ID = "00000000-0000-4000-8000-000000000001";
 const noop = () => {};
 
 /** A fake output as the fakes paint it: a colour, and the band of 8 greys at the bottom. */
-function fingerprint(colour: string, width: number, height: number, band: number[]): string {
+export function fingerprint(colour: string, width: number, height: number, band: number[]): string {
   const h = Math.max(8, Math.floor(height / 10));
   const w = Math.floor(width / 8);
   const cells = band
@@ -43,7 +43,7 @@ function solid(colour: string, width: number, height: number): string {
   return fingerprint(colour, width, height, []);
 }
 
-function asset(id: string, width: number, height: number): Asset {
+export function asset(id: string, width: number, height: number): Asset {
   return {
     id,
     sha256: id.padEnd(64, "0"),
@@ -61,7 +61,9 @@ function asset(id: string, width: number, height: number): Asset {
 }
 
 // ------------------------------------------------------------------ exploration cards
-function exploration(patch: Partial<Exploration> & Pick<Exploration, "id" | "title">): Exploration {
+export function exploration(
+  patch: Partial<Exploration> & Pick<Exploration, "id" | "title">,
+): Exploration {
   return {
     universe_id: "u",
     kind: "free",
@@ -72,6 +74,8 @@ function exploration(patch: Partial<Exploration> & Pick<Exploration, "id" | "tit
     envelope: null,
     pinned_refs: [],
     cover_asset_id: null,
+    concept_asset_id: null,
+    step: null,
     generations: 0,
     cost_usd: 0,
     created_at: AT,
@@ -232,7 +236,7 @@ export function ReferenceTrayDemo() {
 }
 
 // ------------------------------------------------------------------ launch button
-function estimate(usd: number, patch: Partial<Estimate> = {}): Estimate {
+export function estimate(usd: number, patch: Partial<Estimate> = {}): Estimate {
   return {
     backend_id: "meta.muse-image-2",
     unit: "image",
@@ -302,9 +306,9 @@ const PROMPT_DOC: PromptDoc = {
   ],
 };
 
-const OUTPUT_COLOURS = ["#8a6fb0", "#6f9a8a", "#a8a49a", "#4a8a3f"];
+export const OUTPUT_COLOURS = ["#8a6fb0", "#6f9a8a", "#a8a49a", "#4a8a3f"];
 
-function output(generation: string, index: number, state: GenerationOutput["state"]) {
+export function output(generation: string, index: number, state: GenerationOutput["state"]) {
   return {
     id: `${generation}-o${index}`,
     generation_id: generation,
@@ -314,12 +318,14 @@ function output(generation: string, index: number, state: GenerationOutput["stat
     note: null,
     tags: [],
     suggested_tags: [],
+    attrs: { ir_version: "1" },
+    detected_attrs: null,
     created_at: AT,
     asset: asset(`${generation}-a${index}`, 832, 1216),
   } satisfies GenerationOutput;
 }
 
-function generation(
+export function generation(
   id: string,
   status: Generation["status"],
   outputs: GenerationOutput[],

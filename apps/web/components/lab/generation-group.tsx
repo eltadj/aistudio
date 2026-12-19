@@ -33,6 +33,14 @@ const OPERATOR_LABELS: Record<string, string> = {
 /** The mark an output's state shows on its thumbnail (also part of its accessible name). */
 const STATE_MARKS: Record<string, string> = { kept: "Gardée", rejected: "Rejetée" };
 
+/** The comparison checkbox of an output (journey step 4 → 5). */
+export interface CompareToggle {
+  picked: boolean;
+  /** Four are picked already: another one cannot be added. */
+  full: boolean;
+  onToggle: () => void;
+}
+
 /** One output: its thumbnail at its real ratio, its state, keep and reject at hand. */
 export function OutputCard({
   output,
@@ -43,6 +51,7 @@ export function OutputCard({
   onKeep,
   onReject,
   src,
+  compare,
 }: {
   output: GenerationOutput;
   total: number;
@@ -53,6 +62,8 @@ export function OutputCard({
   onReject: () => void;
   /** The image to show in place of the stored one (the /dev/ui gallery). */
   src?: string;
+  /** Offered in the journey: pick 2 to 4 outputs to compare. */
+  compare?: CompareToggle;
 }) {
   const stored = outputMedia(output, total);
   const item = src ? { ...stored, src, thumbSrc: null } : stored;
@@ -97,6 +108,30 @@ export function OutputCard({
           }
         />
       </button>
+      {compare && (
+        <label
+          className={cn(
+            "absolute bottom-1 left-1 inline-flex items-center gap-1 rounded-chip bg-canvas/85 px-1.5 py-0.5 text-[0.6875rem] text-ink",
+            !compare.picked && compare.full && "opacity-60",
+          )}
+          title={
+            !compare.picked && compare.full
+              ? "Quatre sorties au plus"
+              : "Sélectionner pour comparer"
+          }
+        >
+          <input
+            type="checkbox"
+            checked={compare.picked}
+            disabled={!compare.picked && compare.full}
+            onChange={compare.onToggle}
+            aria-label={`Comparer ${item.label}`}
+            data-testid="compare-toggle"
+            className="size-3 accent-current"
+          />
+          Comparer
+        </label>
+      )}
       <div
         className={cn(
           "absolute top-1 right-1 flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100",
@@ -179,6 +214,7 @@ export function GenerationGroup({
   onKeep,
   onReject,
   mediaSrc,
+  compareOf,
 }: {
   generation: Generation;
   selectedOutput: string | null;
@@ -189,6 +225,8 @@ export function GenerationGroup({
   onReject: (output: GenerationOutput) => void;
   /** Images to show in place of the stored ones (the /dev/ui gallery). */
   mediaSrc?: (output: GenerationOutput) => string;
+  /** The comparison checkbox of each output (journey only). */
+  compareOf?: (output: GenerationOutput) => CompareToggle | undefined;
 }) {
   const g = generation;
   const waiting = pendingOutputs(g);
@@ -241,6 +279,7 @@ export function GenerationGroup({
                 onKeep={() => onKeep(o)}
                 onReject={() => onReject(o)}
                 src={mediaSrc?.(o)}
+                compare={compareOf?.(o)}
               />
             </li>
           ))}

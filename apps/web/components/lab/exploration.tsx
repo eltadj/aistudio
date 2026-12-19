@@ -1,14 +1,16 @@
 "use client";
 
-import { Archive, ArchiveRestore, ArrowLeft } from "lucide-react";
+import type { PromptDoc } from "@studio/ts-types/ir";
+import { Archive, ArchiveRestore, ArrowLeft, Columns2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@/components/frame/frame-provider";
 import { Viewer } from "@/components/media/viewer";
 import { Button } from "@/components/ui/button";
 import {
   EXPLORATION_KIND_LABELS,
+  type Exploration,
   GALLERY_FILTERS,
   type GalleryFilter,
   type Generation,
@@ -17,6 +19,7 @@ import {
   galleryParamsToSearch,
   modelLabel,
   neighbourOutput,
+  outputLabel,
   outputMedia,
   parseGalleryParams,
 } from "@/lib/lab";
@@ -27,12 +30,33 @@ import {
   useUpdateExploration,
   useUpdateOutput,
 } from "@/lib/lab-queries";
+import {
+  COMPARE_MAX,
+  canCompare,
+  latestSheetId,
+  parseCompare,
+  parseStep,
+  railEntry,
+  sheetSets,
+  stepLabel,
+  toggleCompare,
+  withCompare,
+  withStep,
+} from "@/lib/journey";
+import { useChooseConcept, useProfiles } from "@/lib/journey-queries";
+import { isEmptyPrompt } from "@/lib/prompt-doc";
 import { useUniverseBySlug } from "@/lib/queries";
 import { isTypingTarget } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { Composer } from "./composer";
 import { GenerationGroup } from "./generation-group";
 import { Inspector } from "./inspector";
+import { CompareStep } from "./journey/compare-step";
+import { DescribeStep } from "./journey/describe-step";
+import { JourneyRail } from "./journey/journey-rail";
+import { ProfileStep } from "./journey/profile-step";
+import { SheetStep } from "./journey/sheet-step";
+import { type TagItem, TagsStep } from "./journey/tags-step";
 
 /** Whether an output in `state` still shows under `filter`. */
 function shownUnder(filter: GalleryFilter, state: OutputState): boolean {
@@ -55,6 +79,11 @@ function Notice({ children }: { children: ReactNode }) {
  * by generation, and the inspector of the selected output. The gallery filter and the selected
  * output are the URL's query; K keeps, X rejects, V opens a variation, Space opens the viewer,
  * ← and → move through the outputs.
+ *
+ * A character exploration is the guided journey (S5, docs/plan.md 17.7): the step rail, then
+ * the step's panel; the composer, gallery and inspector are step 4. The step is `?step=`, else
+ * the one recorded on the exploration, and every change of step is recorded so the journey
+ * reopens where it was left.
  */
 export function ExplorationScreen({
   universeSlug,
@@ -71,11 +100,18 @@ export function ExplorationScreen({
     [search],
   );
   const setGallery = useCallback(
-    (nextFilter: GalleryFilter, nextOutput: string | null) =>
-      router.replace(`${pathname}${galleryParamsToSearch(nextFilter, nextOutput)}`, {
-        scroll: false,
-      }),
-    [router, pathname],
+    (nextFilter: GalleryFilter, nextOutput: string | null) => {
+      // The journey's step and comparison stay in the query.
+      const params = new URLSearchParams(search);
+      params.delete("state");
+      params.delete("output");
+      new URLSearchParams(galleryParamsToSearch(nextFilter, nextOutput)).forEach((v, k) =>
+        params.set(k, v),
+      );
+      const query = params.toString();
+      router.replace(`${pathname}${query ? `?${query}` : ""}`, { scroll: false });
+    },
+    [router, pathname, search],
   );
 
   const universe = useUniverseBySlug(universeSlug);
@@ -83,7 +119,43 @@ export function ExplorationScreen({
   const update = useUpdateExploration(explorationId);
   const capabilities = useCapabilities();
   const models = useMemo(() => capabilities.data ?? [], [capabilities.data]);
-  const feed = useGenerationFeed(explorationId, filter);
+
+  // ----- the guided journey (character explorations)
+  const journey = exploration.data?.kind === "character";
+  const recorded = exploration.data?.step;
+  const step = useMemo(() => parseStep(new URLSearchParams(search), recorded), [search, recorded]);
+  const compareIds = useMemo(() => parseCompare(new URLSearchParams(search)), [search]);
+  const showGallery = !journey || step === 4;
+  const goTo = useCallback(
+    (next: number, drop: readonly string[] = []) =>
+      router.replace(`${pathname}${withStep(search, next, drop)}`, { scroll: false }),
+    [router, pathname, search],
+  );
+  const setCompare = useCallback(
+    (ids: readonly string[]) =>
+      router.replace(`${pathname}${withCompare(search, ids)}`, { scroll: false }),
+    [router, pathname, search],
+  );
+  // Every step shown is recorded (once per step), so the journey reopens there.
+  const recordStep = update.mutate;
+  const asked = useRef<number | null>(null);
+  useEffect(() => {
+    if (!journey || recorded === undefined || recorded === step || asked.current === step) return;
+    asked.current = step;
+    recordStep({ step });
+  }, [journey, recorded, step, recordStep]);
+  const profiles = useProfiles(journey ? exploration.data?.entity_id : null);
+  const latestProfile = profiles.data?.items[0];
+  const profilePrompt =
+    latestProfile &&
+    latestProfile.revision > 1 &&
+    !isEmptyPrompt(latestProfile.profile.generation_prompt as PromptDoc)
+      ? (latestProfile.profile.generation_prompt as PromptDoc)
+      : undefined;
+  const chooseConcept = useChooseConcept(explorationId);
+
+  // Outside step 4 the journey reads every output not rejected (comparison, sheet, tags).
+  const feed = useGenerationFeed(explorationId, showGallery ? filter : "all");
   const setOutput = useUpdateOutput();
 
   const generations = useMemo(() => (feed.data?.pages ?? []).flatMap((p) => p.items), [feed.data]);
@@ -147,7 +219,7 @@ export function ExplorationScreen({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (viewerIndex !== null || !selected) return;
+      if (!showGallery || viewerIndex !== null || !selected) return;
       if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return;
       const target = event.target as HTMLElement | null;
       const onControl =
@@ -171,7 +243,7 @@ export function ExplorationScreen({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [viewerIndex, selected, decide, open, select, ids]);
+  }, [showGallery, viewerIndex, selected, decide, open, select, ids]);
 
   if (universe.isSuccess && universe.data === null) {
     return <p className="p-8 text-sm text-ink-muted">Univers « {universeSlug} » introuvable.</p>;
@@ -194,6 +266,84 @@ export function ExplorationScreen({
   const modelName = (g: Generation) => {
     const m = models.find((x) => x.backend_id === g.backend_id);
     return m ? modelLabel(m) : g.model;
+  };
+
+  const sheetId = latestSheetId(generations);
+  const tagItems: TagItem[] = sheetId
+    ? sheetSets(generations, sheetId).flatMap((set) =>
+        set.cells
+          .filter((c) => c.output)
+          .map((c) => ({ output: c.output!, label: c.label, group: set.label })),
+      )
+    : outputs
+        .filter((o) => o.output.state === "kept")
+        .map((o) => ({
+          output: o.output,
+          label: outputLabel(o.output.index, o.total),
+          group: "Sorties gardées",
+        }));
+  const compared = compareIds.flatMap((id) => outputs.filter((o) => o.output.id === id));
+
+  const stepPanel = (x: Exploration): ReactNode => {
+    const entry = railEntry(step);
+    if (!entry.available) {
+      return (
+        <Notice>
+          L’étape « {entry.label} » arrive prochainement : la planche des références, la voix, la
+          capsule et l’entrée au canon suivent ce parcours.
+        </Notice>
+      );
+    }
+    switch (entry.key) {
+      case "describe":
+        return <DescribeStep exploration={x} disabled={archived} onContinue={() => goTo(3)} />;
+      case "structure":
+        return (
+          <ProfileStep
+            exploration={x}
+            disabled={archived}
+            onEditDescription={() => goTo(2)}
+            onApplied={() => goTo(4)}
+          />
+        );
+      case "compare":
+        return (
+          <CompareStep
+            items={compared}
+            missing={compareIds.length - compared.length}
+            conceptAssetId={x.concept_asset_id}
+            explorationId={explorationId}
+            models={models}
+            disabled={archived}
+            choosing={chooseConcept.isPending ? (chooseConcept.variables ?? null) : null}
+            onKeep={(o) => setOutput.mutate({ outputId: o.id, state: "kept" })}
+            onReject={(o) => {
+              setOutput.mutate({ outputId: o.id, state: "rejected" });
+              setCompare(compareIds.filter((id) => id !== o.id));
+            }}
+            onRemove={(o) => setCompare(compareIds.filter((id) => id !== o.id))}
+            onChoose={(o) => chooseConcept.mutate(o.id, { onSuccess: () => goTo(7) })}
+            onLaunched={launched}
+            onBack={() => goTo(4)}
+          />
+        );
+      case "sheet":
+        return (
+          <SheetStep
+            exploration={x}
+            generations={generations}
+            models={models}
+            disabled={archived}
+            onChooseConcept={() => goTo(compareIds.length ? 5 : 4)}
+          />
+        );
+      case "tags":
+        return (
+          <TagsStep items={tagItems} disabled={archived} source={sheetId ? "sheet" : "kept"} />
+        );
+      default:
+        return null;
+    }
   };
 
   let gallery: ReactNode;
@@ -241,6 +391,15 @@ export function ExplorationScreen({
             onOpen={open}
             onKeep={(o) => decide(o, "kept")}
             onReject={(o) => decide(o, "rejected")}
+            compareOf={
+              journey
+                ? (o) => ({
+                    picked: compareIds.includes(o.id),
+                    full: compareIds.length >= COMPARE_MAX,
+                    onToggle: () => setCompare(toggleCompare(compareIds, o.id)),
+                  })
+                : undefined
+            }
           />
         ))}
         {feed.hasNextPage && (
@@ -277,6 +436,7 @@ export function ExplorationScreen({
             {e && (
               <p className="text-xs text-ink-muted">
                 {EXPLORATION_KIND_LABELS[e.kind]}
+                {journey && ` · ${stepLabel(step)} · ${railEntry(step).label}`}
                 {archived && " · archivée"}
               </p>
             )}
@@ -298,41 +458,79 @@ export function ExplorationScreen({
             {update.error.message}
           </p>
         )}
-        {universe.data && (
-          <Composer
-            universeId={universe.data.id}
-            explorationId={explorationId}
-            disabled={archived}
-            onLaunched={launched}
-          />
+        {journey && e && (
+          <JourneyRail step={step} reached={e.step ?? step} onStep={(next) => goTo(next)} />
         )}
-        <nav aria-label="Filtre de la galerie" className="flex items-center gap-1">
-          {GALLERY_FILTERS.map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              aria-pressed={filter === f.value}
-              data-value={f.value}
-              onClick={() => setGallery(f.value, null)}
-              className={cn(
-                "inline-flex h-7 items-center rounded-chip border px-2.5 text-xs transition-colors",
-                filter === f.value
-                  ? "border-line-strong bg-overlay text-ink"
-                  : "border-transparent text-ink-muted hover:bg-raised hover:text-ink",
-              )}
-            >
-              {f.label}
-            </button>
-          ))}
-        </nav>
-        {setOutput.isError && (
+        {showGallery && (
+          <>
+            {journey && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">4 · Concepts</h2>
+                <span className="flex items-center gap-2 text-xs text-ink-muted">
+                  Cochez « Comparer » sur 2 à 4 concepts
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    data-testid="open-compare"
+                    disabled={!canCompare(compareIds)}
+                    onClick={() => goTo(5)}
+                  >
+                    <Columns2 aria-hidden="true" />
+                    Comparer ({compareIds.length})
+                  </Button>
+                </span>
+              </div>
+            )}
+            {universe.data && (
+              <Composer
+                key={journey ? (latestProfile?.id ?? "none") : "composer"}
+                universeId={universe.data.id}
+                explorationId={explorationId}
+                disabled={archived}
+                onLaunched={launched}
+                initialPrompt={journey ? profilePrompt : undefined}
+              />
+            )}
+            <nav aria-label="Filtre de la galerie" className="flex items-center gap-1">
+              {GALLERY_FILTERS.map((f) => (
+                <button
+                  key={f.value}
+                  type="button"
+                  aria-pressed={filter === f.value}
+                  data-value={f.value}
+                  onClick={() => setGallery(f.value, null)}
+                  className={cn(
+                    "inline-flex h-7 items-center rounded-chip border px-2.5 text-xs transition-colors",
+                    filter === f.value
+                      ? "border-line-strong bg-overlay text-ink"
+                      : "border-transparent text-ink-muted hover:bg-raised hover:text-ink",
+                  )}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </nav>
+            {setOutput.isError && (
+              <p role="alert" className="text-xs text-danger">
+                {setOutput.error.message}
+              </p>
+            )}
+            {gallery}
+          </>
+        )}
+        {journey && e && !showGallery && stepPanel(e)}
+        {chooseConcept.isError && (
           <p role="alert" className="text-xs text-danger">
-            {setOutput.error.message}
+            Le concept n’est pas choisi : {chooseConcept.error.message}
           </p>
         )}
-        {gallery}
       </section>
-      <div className="w-80 shrink-0 overflow-y-auto border-l border-line bg-panel">
+      <div
+        className={cn(
+          "w-80 shrink-0 overflow-y-auto border-l border-line bg-panel",
+          !showGallery && "hidden",
+        )}
+      >
         <Inspector
           output={selected}
           explorationId={explorationId}

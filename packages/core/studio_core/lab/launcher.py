@@ -18,8 +18,11 @@ from studio_core.config import WorkflowsConfig
 from studio_core.errors import OrchestratorUnavailable
 from studio_core.lab.orchestration import (
     CANCEL_SIGNAL,
+    CHARACTER_SHEET_WORKFLOW,
     LAB_GENERATION_WORKFLOW,
+    CharacterSheetInput,
     LabGenerationInput,
+    character_sheet_workflow_id,
     lab_generation_workflow_id,
 )
 from studio_core.logging import get_logger
@@ -33,6 +36,12 @@ class GenerationLauncher(Protocol):
 
     async def cancel(self, generation_id: UUID) -> bool:
         """Signal `cancel`; False when no workflow runs for this generation."""
+        ...
+
+    async def start_sheet(self, sheet_id: UUID, generation_ids: list[UUID]) -> None: ...
+
+    async def signal_sheet(self, sheet_id: UUID, signal: str) -> bool:
+        """`pause`, `resume` or `cancel`; False when the sheet no longer runs."""
         ...
 
 
@@ -92,4 +101,31 @@ class TemporalLauncher:
             if exc.status == RPCStatusCode.NOT_FOUND:
                 return False
             raise OrchestratorUnavailable(f"cannot cancel the generation: {exc.message}") from exc
+        return True
+
+    async def start_sheet(self, sheet_id: UUID, generation_ids: list[UUID]) -> None:
+        client = await self._get_client()
+        try:
+            await client.start_workflow(
+                CHARACTER_SHEET_WORKFLOW,
+                CharacterSheetInput.of(sheet_id, generation_ids, self.config),
+                id=character_sheet_workflow_id(sheet_id),
+                task_queue=self.task_queue,
+            )
+        except WorkflowAlreadyStartedError:
+            log.info("lab.sheet_already_started", sheet_id=str(sheet_id))
+            return
+        except RPCError as exc:
+            raise OrchestratorUnavailable(f"cannot start the sheet: {exc.message}") from exc
+        log.info("lab.sheet_started", sheet_id=str(sheet_id), sets=len(generation_ids))
+
+    async def signal_sheet(self, sheet_id: UUID, signal: str) -> bool:
+        client = await self._get_client()
+        handle = client.get_workflow_handle(character_sheet_workflow_id(sheet_id))
+        try:
+            await handle.signal(signal)
+        except RPCError as exc:
+            if exc.status == RPCStatusCode.NOT_FOUND:
+                return False
+            raise OrchestratorUnavailable(f"cannot {signal} the sheet: {exc.message}") from exc
         return True

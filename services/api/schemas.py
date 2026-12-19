@@ -29,7 +29,8 @@ from studio_core.ir.lab import (
 )
 from studio_core.ir.prompt import PromptDoc
 from studio_core.lab.explorations import Brief, Envelope, ExplorationSummary, Mode
-from studio_core.lab.generations import Priced
+from studio_core.lab.generations import Priced, split_attrs
+from studio_core.lab.sheets import SheetSetRequest
 from studio_core.ledger.changesets import ChangeSetService, ValidationReport
 from studio_core.ledger.events import AnyEvent, EntityKind, Slug, StoredEvent
 from studio_core.ledger.lint.rules import AnyRule
@@ -636,6 +637,9 @@ class ExplorationPatch(_In):
     status: ExplorationStatus | None = Field(
         default=None, description="archived hides it; active brings it back"
     )
+    step: int | None = Field(
+        default=None, ge=1, le=14, description="Guided journey step to reopen (S5, 17.7)"
+    )
 
 
 class ExplorationOut(BaseModel):
@@ -649,10 +653,14 @@ class ExplorationOut(BaseModel):
     mode: Mode
     envelope: Envelope | None
     status: ExplorationStatus
+    step: int | None = Field(description="Guided journey step to reopen (S5); null outside it")
     generations: int = Field(description="Generations launched from it")
     cost_usd: float = Field(description="What they cost, settled")
     cover_asset_id: UUID | None = Field(
         description="Latest kept output, else the latest output not rejected"
+    )
+    concept_asset_id: UUID | None = Field(
+        description="The entity's main image: the concept chosen in the journey (step 6)"
     )
     created_at: datetime
     updated_at: datetime
@@ -671,9 +679,11 @@ class ExplorationOut(BaseModel):
             mode=cast(Mode, e.mode),
             envelope=Envelope.model_validate(e.envelope) if e.envelope else None,
             status=cast(ExplorationStatus, e.status),
+            step=e.step,
             generations=summary.generations,
             cost_usd=float(summary.cost_usd),
             cover_asset_id=summary.cover_asset_id,
+            concept_asset_id=summary.concept_asset_id,
             created_at=e.created_at,
             updated_at=e.updated_at,
         )
@@ -745,12 +755,17 @@ class GenerationOutputOut(BaseModel):
     state: OutputState
     rating: int | None
     tags: list[str]
-    suggested_tags: list[str]
+    suggested_tags: list[str] = Field(description="The archivist's, to accept or refuse")
+    attrs: ReferenceAttrs = Field(
+        description="Known by construction (the sheet's preset), then corrected by a person"
+    )
+    detected_attrs: ReferenceAttrs | None = Field(description="What the archivist saw")
     note: str | None
     created_at: datetime
 
     @classmethod
     def of(cls, o: models.GenerationOutput, asset: models.Asset) -> GenerationOutputOut:
+        known, detected = split_attrs(o.attrs)
         return cls(
             id=o.id,
             generation_id=o.generation_id,
@@ -760,9 +775,24 @@ class GenerationOutputOut(BaseModel):
             rating=o.rating,
             tags=list(o.tags),
             suggested_tags=list(o.suggested_tags),
+            attrs=known,
+            detected_attrs=detected,
             note=o.note,
             created_at=o.created_at,
         )
+
+
+class SheetCellOut(BaseModel):
+    key: str
+    label: str = Field(description="Shown in the interface (French)")
+    attrs: ReferenceAttrs = Field(description="Given to the output of the same rank")
+
+
+class GenerationSheetOut(BaseModel):
+    sheet_id: UUID
+    set: str
+    label: str
+    cells: list[SheetCellOut]
 
 
 class GenerationOut(BaseModel):
@@ -784,6 +814,9 @@ class GenerationOut(BaseModel):
     parent_generation_id: UUID | None
     source_output_id: UUID | None
     mode: Mode
+    sheet: GenerationSheetOut | None = Field(
+        description="The character sheet set it makes: cell i labels output i"
+    )
     created_by: str
     created_at: datetime
     submitted_at: datetime | None
@@ -814,6 +847,7 @@ class GenerationOut(BaseModel):
             "parent_generation_id": g.parent_generation_id,
             "source_output_id": g.source_output_id,
             "mode": g.mode,
+            "sheet": GenerationSheetOut.model_validate(g.sheet) if g.sheet else None,
             "created_by": g.created_by,
             "created_at": g.created_at,
             "submitted_at": g.submitted_at,
@@ -860,7 +894,91 @@ class OutputPatch(_In):
     )
     rating: int | None = Field(default=None, ge=1, le=5)
     tags: list[str] | None = Field(default=None, max_length=50)
+    suggested_tags: list[str] | None = Field(
+        default=None, max_length=50, description="What is left of the suggestions"
+    )
+    attrs: ReferenceAttrs | None = Field(
+        default=None, description="Only the fields given change; a null clears that field"
+    )
     note: str | None = Field(default=None, max_length=2000)
+
+
+class OutputsBulkIn(_In):
+    """One change applied to a selection (step 9): tags added and removed, metadata set."""
+
+    output_ids: list[UUID] = Field(min_length=1, max_length=200)
+    add_tags: list[str] = Field(default=[], max_length=50)
+    remove_tags: list[str] = Field(default=[], max_length=50)
+    attrs: ReferenceAttrs | None = Field(
+        default=None, description="Only the fields given change; a null clears that field"
+    )
+    state: OutputState | None = None
+
+
+class ConceptIn(_In):
+    output_id: UUID = Field(description="An image output of this exploration")
+
+
+class ConceptOut(BaseModel):
+    """Step 6: the draft's main image, and the candidate reference it became (not approved,
+    not an anchor yet: a person decides at step 10)."""
+
+    exploration: ExplorationOut
+    output: GenerationOutputOut
+    capsule_item: CapsuleItemOut
+
+
+class SheetEstimateIn(_In):
+    backend_id: str = Field(min_length=1)
+    sets: list[SheetSetRequest] = Field(
+        default=[], max_length=10, description="Default: every set of the entity's kind"
+    )
+
+
+class SheetIn(_In):
+    backend_id: str = Field(min_length=1)
+    sets: list[SheetSetRequest] = Field(min_length=1, max_length=10)
+    confirm_usd: float | None = Field(
+        default=None, ge=0, description="Required, ≥ the total, above confirm_above_usd"
+    )
+
+
+class SheetSetOut(BaseModel):
+    set: str
+    label: str
+    cells: list[SheetCellOut]
+    free: str | None = Field(
+        description="What an added cell names (expression, pose); null when it takes none"
+    )
+    estimated_usd: float | None = Field(description="Its generation; null when not asked")
+
+
+class SheetEstimateOut(BaseModel):
+    """Step 7: the cost of each set asked and their total, against the caps."""
+
+    concept_asset_id: UUID = Field(description="The identity reference of every set")
+    available: list[SheetSetOut] = Field(description="Every set of the kind (preset cells)")
+    sets: list[SheetSetOut] = Field(description="The sets asked, priced")
+    estimated_usd: float = Field(description="Their total: the amount a launch would reserve")
+    caps: list[CapUsageOut]
+    blocking: Literal["episode", "lab", "daily"] | None
+    requires_confirmation: bool = Field(description="A launch must send confirm_usd ≥ the total")
+    confirm_above_usd: float
+
+
+class SheetOut(BaseModel):
+    sheet_id: UUID
+    generations: list[GenerationOut] = Field(description="One per set, in the order asked")
+
+
+class SheetSignalOut(BaseModel):
+    sheet_id: UUID
+    signal: Literal["pause", "resume", "cancel"]
+    running: bool = Field(description="False: the sheet had already finished")
+
+
+class OutputsBulkOut(BaseModel):
+    items: list[GenerationOutputOut] = Field(description="In the order of output_ids")
 
 
 # ------------------------------------------------------------------ references (L1-04)

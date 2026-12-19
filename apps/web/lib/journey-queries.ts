@@ -1,0 +1,238 @@
+"use client";
+/**
+ * Server data of the guided journey (docs/plan.md 17.7, S5; L1-07): the draft's profile and
+ * Claude's proposal, the chosen concept, the character sheet, tags and metadata. Keys start
+ * with "entities", "explorations", "generations" or "budget", so the event stream's notices
+ * refresh them (lib/stream.ts).
+ */
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiError, browserApi, unwrap } from "./browser-api";
+import { type OutputAttrs, type Profile, type SheetSetRequest, slugify } from "./journey";
+import { key } from "./lab-queries";
+import type { ApiPromptDoc } from "./prompt-doc";
+
+// ------------------------------------------------------------------ profile (step 3)
+/** The draft's profile revisions, latest first. */
+export function useProfiles(entityId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["entities", entityId, "profile"],
+    enabled: Boolean(entityId),
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/entities/{entity_id}/profile", {
+          params: { path: { entity_id: entityId! }, query: { limit: 1 } },
+        }),
+      ),
+  });
+}
+
+export interface StructureBody {
+  action: "structure_profile";
+  entity_id: string;
+  description: ApiPromptDoc;
+  asset_ids: string[];
+  mode: "director" | "copilot" | "autopilot";
+}
+
+/** What a Claude action would reserve (`POST /assist/estimate`); nothing is called. */
+export function useAssistEstimate(
+  body: StructureBody | { action: "suggest_tags"; output_ids: string[] } | null,
+) {
+  return useQuery({
+    queryKey: ["budget", "assist", body],
+    enabled: body !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+    queryFn: async () => unwrap(await browserApi.POST("/api/v1/assist/estimate", { body: body! })),
+  });
+}
+
+/** Claude structures the description into a profile: a proposal, nothing is saved. */
+export function useStructureProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ confirm_usd, ...body }: StructureBody & { confirm_usd: number | null }) =>
+      unwrap(
+        await browserApi.POST("/api/v1/assist/structure-profile", {
+          params: { header: key() },
+          body: { ...body, confirm_usd },
+        }),
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["budget"] }),
+  });
+}
+
+/** Applying a profile: a new revision, the draft renamed (the slug follows when it is free)
+ * and the exploration titled after it. */
+export function useApplyProfile(entityId: string | null | undefined, explorationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (profile: Profile) => {
+      const id = entityId!;
+      const revision = unwrap(
+        await browserApi.POST("/api/v1/entities/{entity_id}/profile", {
+          params: { path: { entity_id: id }, header: key() },
+          body: { profile },
+        }),
+      );
+      const slug = slugify(profile.name);
+      let renamed = await browserApi.PATCH("/api/v1/entities/{entity_id}", {
+        params: { path: { entity_id: id }, header: key() },
+        body: slug ? { name: profile.name, slug } : { name: profile.name },
+      });
+      // The slug is taken in this universe: the name changes, the slug stays provisional.
+      const slugKept = renamed.response.status === 409;
+      if (slugKept) {
+        renamed = await browserApi.PATCH("/api/v1/entities/{entity_id}", {
+          params: { path: { entity_id: id }, header: key() },
+          body: { name: profile.name },
+        });
+      }
+      unwrap(renamed);
+      unwrap(
+        await browserApi.PATCH("/api/v1/explorations/{exploration_id}", {
+          params: { path: { exploration_id: explorationId }, header: key() },
+          body: { title: profile.name },
+        }),
+      );
+      return { revision, slugKept };
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["entities"] }),
+        queryClient.invalidateQueries({ queryKey: ["explorations"] }),
+        queryClient.invalidateQueries({ queryKey: ["universes"] }),
+      ]),
+  });
+}
+
+// ------------------------------------------------------------------ concept (step 6)
+export function useChooseConcept(explorationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (outputId: string) =>
+      unwrap(
+        await browserApi.POST("/api/v1/explorations/{exploration_id}/concept", {
+          params: { path: { exploration_id: explorationId }, header: key() },
+          body: { output_id: outputId },
+        }),
+      ),
+    onSuccess: (result) => {
+      queryClient.setQueryData(["explorations", "one", explorationId], result.exploration);
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["explorations"] }),
+        queryClient.invalidateQueries({ queryKey: ["generations"] }),
+        queryClient.invalidateQueries({ queryKey: ["entities"] }),
+      ]);
+    },
+  });
+}
+
+// ------------------------------------------------------------------ sheet (step 7)
+/** Every set of the kind with its cells, the sets asked priced, and their total. */
+export function useSheetEstimate(
+  explorationId: string,
+  body: { backend_id: string; sets: SheetSetRequest[] } | null,
+) {
+  return useQuery({
+    queryKey: ["budget", "sheet", explorationId, body],
+    enabled: body !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+    queryFn: async () =>
+      unwrap(
+        await browserApi.POST("/api/v1/explorations/{exploration_id}/character-sheet/estimate", {
+          params: { path: { exploration_id: explorationId } },
+          body: body!,
+        }),
+      ),
+  });
+}
+
+export function useLaunchSheet(explorationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: {
+      backend_id: string;
+      sets: SheetSetRequest[];
+      confirm_usd: number | null;
+    }) =>
+      unwrap(
+        await browserApi.POST("/api/v1/explorations/{exploration_id}/character-sheet", {
+          params: { path: { exploration_id: explorationId }, header: key() },
+          body,
+        }),
+      ),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["generations"] }),
+        queryClient.invalidateQueries({ queryKey: ["budget"] }),
+        queryClient.invalidateQueries({ queryKey: ["explorations"] }),
+      ]),
+  });
+}
+
+export type SheetSignal = "pause" | "resume" | "cancel";
+
+export function useSheetSignal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ sheetId, signal }: { sheetId: string; signal: SheetSignal }) =>
+      unwrap(
+        await browserApi.POST("/api/v1/character-sheets/{sheet_id}/{signal}", {
+          params: { path: { sheet_id: sheetId, signal } },
+        }),
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["generations"] }),
+  });
+}
+
+// ------------------------------------------------------------------ tags (steps 8 and 9)
+/** One change applied to a selection: tags added and removed, metadata set. */
+export function useBulkOutputs() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: {
+      output_ids: string[];
+      add_tags?: string[];
+      remove_tags?: string[];
+      attrs?: Partial<OutputAttrs>;
+    }) =>
+      unwrap(
+        await browserApi.POST("/api/v1/generation-outputs/bulk", {
+          params: { header: key() },
+          body: {
+            output_ids: body.output_ids,
+            add_tags: body.add_tags ?? [],
+            remove_tags: body.remove_tags ?? [],
+            attrs: body.attrs ? { ...body.attrs, ir_version: "1" } : undefined,
+          },
+        }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["generations"] }),
+  });
+}
+
+/** The archivist suggests tags and reads the metadata of outputs; stored as suggestions. */
+export function useSuggestTags() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { output_ids: string[]; confirm_usd: number | null }) =>
+      unwrap(
+        await browserApi.POST("/api/v1/assist/suggest-tags", {
+          params: { header: key() },
+          body: { action: "suggest_tags", ...body },
+        }),
+      ),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["generations"] }),
+        queryClient.invalidateQueries({ queryKey: ["budget"] }),
+      ]),
+  });
+}
+
+/** Whether an error is the API refusing because something is missing (409). */
+export function isConflict(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409;
+}

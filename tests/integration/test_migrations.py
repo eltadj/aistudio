@@ -65,6 +65,9 @@ def test_indexes_and_extensions(migrated_url: str) -> None:
     assert "USING hnsw (embedding vector_cosine_ops)" in idx["capsule_embedding_idx"]
     assert "USING gin (payload jsonb_path_ops)" in idx["events_payload_idx"]
     assert "events_subject_idx" in idx and "takes_status_idx" in idx
+    # ADR 0005: a sheet's generations are found by sheet_id
+    assert "((sheet ->> 'sheet_id'::text))" in idx["generations_sheet_idx"]
+    assert "WHERE (sheet IS NOT NULL)" in idx["generations_sheet_idx"]
 
 
 async def test_models_roundtrip(db: Database) -> None:

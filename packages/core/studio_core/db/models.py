@@ -374,6 +374,7 @@ class Exploration(Base):
         CheckConstraint(_in("kind", EXPLORATION_KINDS), name="explorations_kind_check"),
         CheckConstraint(_in("mode", MODES), name="explorations_mode_check"),
         CheckConstraint(_in("status", EXPLORATION_STATUSES), name="explorations_status_check"),
+        CheckConstraint("step between 1 and 14", name="explorations_step_check"),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -390,6 +391,7 @@ class Exploration(Base):
     mode: Mapped[str] = mapped_column(Text, nullable=False, server_default="copilot")
     envelope: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # Autopilot limits
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="active")
+    step: Mapped[int | None] = mapped_column(SmallInteger)  # S5 journey step to reopen (ADR 0005)
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
@@ -408,6 +410,11 @@ class Generation(Base):
         Index("generations_feed_idx", "universe_id", text("created_at DESC")),
         Index("generations_exploration_idx", "exploration_id", text("created_at DESC")),
         Index("generations_status_idx", "status"),
+        Index(
+            "generations_sheet_idx",
+            text("(sheet->>'sheet_id')"),
+            postgresql_where=text("sheet IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -439,6 +446,8 @@ class Generation(Base):
     region: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # Region
     instruction: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
     mode: Mapped[str] = mapped_column(Text, nullable=False, server_default="copilot")
+    # Character sheet: {sheet_id, set, cells: [{key, label, attrs}]}; cell i labels output i.
+    sheet: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_by: Mapped[str] = mapped_column(Text, nullable=False)  # e-mail or 'agent:<name>'
     created_at: Mapped[datetime] = _created_at()
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

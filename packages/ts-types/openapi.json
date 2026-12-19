@@ -857,6 +857,43 @@
         "title": "CheckResult",
         "type": "object"
       },
+      "ConceptIn": {
+        "additionalProperties": false,
+        "properties": {
+          "output_id": {
+            "description": "An image output of this exploration",
+            "format": "uuid",
+            "title": "Output Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "output_id"
+        ],
+        "title": "ConceptIn",
+        "type": "object"
+      },
+      "ConceptOut": {
+        "description": "Step 6: the draft's main image, and the candidate reference it became (not approved,\nnot an anchor yet: a person decides at step 10).",
+        "properties": {
+          "capsule_item": {
+            "$ref": "#/components/schemas/CapsuleItemOut"
+          },
+          "exploration": {
+            "$ref": "#/components/schemas/ExplorationOut"
+          },
+          "output": {
+            "$ref": "#/components/schemas/GenerationOutputOut"
+          }
+        },
+        "required": [
+          "exploration",
+          "output",
+          "capsule_item"
+        ],
+        "title": "ConceptOut",
+        "type": "object"
+      },
       "ConditionChanged": {
         "additionalProperties": false,
         "description": "Injury, bandage, carried object… `active=False` ends the condition.",
@@ -2226,6 +2263,19 @@
           "brief": {
             "$ref": "#/components/schemas/Brief"
           },
+          "concept_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The entity's main image: the concept chosen in the journey (step 6)",
+            "title": "Concept Asset Id"
+          },
           "cost_usd": {
             "description": "What they cost, settled",
             "title": "Cost Usd",
@@ -2320,6 +2370,18 @@
             "title": "Status",
             "type": "string"
           },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Guided journey step to reopen (S5); null outside it",
+            "title": "Step"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -2346,9 +2408,11 @@
           "mode",
           "envelope",
           "status",
+          "step",
           "generations",
           "cost_usd",
           "cover_asset_id",
+          "concept_asset_id",
           "created_at",
           "updated_at"
         ],
@@ -2425,6 +2489,20 @@
             ],
             "description": "archived hides it; active brings it back",
             "title": "Status"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "maximum": 14.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Guided journey step to reopen (S5, 17.7)",
+            "title": "Step"
           },
           "title": {
             "anyOf": [
@@ -2783,6 +2861,17 @@
             "description": "sha256 of the canonical request",
             "title": "Request Hash"
           },
+          "sheet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationSheetOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The character sheet set it makes: cell i labels output i"
+          },
           "source_output_id": {
             "anyOf": [
               {
@@ -2849,6 +2938,7 @@
           "parent_generation_id",
           "source_output_id",
           "mode",
+          "sheet",
           "created_by",
           "created_at",
           "submitted_at",
@@ -3090,6 +3180,17 @@
               }
             ]
           },
+          "sheet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationSheetOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The character sheet set it makes: cell i labels output i"
+          },
           "source_output_id": {
             "anyOf": [
               {
@@ -3152,6 +3253,7 @@
           "parent_generation_id",
           "source_output_id",
           "mode",
+          "sheet",
           "created_by",
           "created_at",
           "submitted_at",
@@ -3166,10 +3268,25 @@
           "asset": {
             "$ref": "#/components/schemas/AssetOut"
           },
+          "attrs": {
+            "$ref": "#/components/schemas/ReferenceAttrs",
+            "description": "Known by construction (the sheet's preset), then corrected by a person"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "detected_attrs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceAttrs"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the archivist saw"
           },
           "generation_id": {
             "format": "uuid",
@@ -3217,6 +3334,7 @@
             "type": "string"
           },
           "suggested_tags": {
+            "description": "The archivist's, to accept or refuse",
             "items": {
               "type": "string"
             },
@@ -3240,10 +3358,44 @@
           "rating",
           "tags",
           "suggested_tags",
+          "attrs",
+          "detected_attrs",
           "note",
           "created_at"
         ],
         "title": "GenerationOutputOut",
+        "type": "object"
+      },
+      "GenerationSheetOut": {
+        "properties": {
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/SheetCellOut"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "set": {
+            "title": "Set",
+            "type": "string"
+          },
+          "sheet_id": {
+            "format": "uuid",
+            "title": "Sheet Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sheet_id",
+          "set",
+          "label",
+          "cells"
+        ],
+        "title": "GenerationSheetOut",
         "type": "object"
       },
       "GenerationSpec": {
@@ -4172,6 +4324,17 @@
         "additionalProperties": false,
         "description": "Omitted fields are kept; `rating: null` or `note: null` clears them.",
         "properties": {
+          "attrs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceAttrs"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only the fields given change; a null clears that field"
+          },
           "note": {
             "anyOf": [
               {
@@ -4214,6 +4377,22 @@
             "description": "kept, or rejected (hidden, never deleted)",
             "title": "State"
           },
+          "suggested_tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What is left of the suggestions",
+            "title": "Suggested Tags"
+          },
           "tags": {
             "anyOf": [
               {
@@ -4231,6 +4410,89 @@
           }
         },
         "title": "OutputPatch",
+        "type": "object"
+      },
+      "OutputsBulkIn": {
+        "additionalProperties": false,
+        "description": "One change applied to a selection (step 9): tags added and removed, metadata set.",
+        "properties": {
+          "add_tags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Add Tags",
+            "type": "array"
+          },
+          "attrs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceAttrs"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only the fields given change; a null clears that field"
+          },
+          "output_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Output Ids",
+            "type": "array"
+          },
+          "remove_tags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Remove Tags",
+            "type": "array"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "kept",
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          }
+        },
+        "required": [
+          "output_ids"
+        ],
+        "title": "OutputsBulkIn",
+        "type": "object"
+      },
+      "OutputsBulkOut": {
+        "properties": {
+          "items": {
+            "description": "In the order of output_ids",
+            "items": {
+              "$ref": "#/components/schemas/GenerationOutputOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "OutputsBulkOut",
         "type": "object"
       },
       "Page_CapsuleItemOut_": {
@@ -5670,6 +5932,300 @@
           "rules"
         ],
         "title": "RulesOut",
+        "type": "object"
+      },
+      "SheetCellOut": {
+        "properties": {
+          "attrs": {
+            "$ref": "#/components/schemas/ReferenceAttrs",
+            "description": "Given to the output of the same rank"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "description": "Shown in the interface (French)",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "attrs"
+        ],
+        "title": "SheetCellOut",
+        "type": "object"
+      },
+      "SheetEstimateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "backend_id": {
+            "minLength": 1,
+            "title": "Backend Id",
+            "type": "string"
+          },
+          "sets": {
+            "default": [],
+            "description": "Default: every set of the entity's kind",
+            "items": {
+              "$ref": "#/components/schemas/SheetSetRequest"
+            },
+            "maxItems": 10,
+            "title": "Sets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "backend_id"
+        ],
+        "title": "SheetEstimateIn",
+        "type": "object"
+      },
+      "SheetEstimateOut": {
+        "description": "Step 7: the cost of each set asked and their total, against the caps.",
+        "properties": {
+          "available": {
+            "description": "Every set of the kind (preset cells)",
+            "items": {
+              "$ref": "#/components/schemas/SheetSetOut"
+            },
+            "title": "Available",
+            "type": "array"
+          },
+          "blocking": {
+            "anyOf": [
+              {
+                "enum": [
+                  "episode",
+                  "lab",
+                  "daily"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocking"
+          },
+          "caps": {
+            "items": {
+              "$ref": "#/components/schemas/CapUsageOut"
+            },
+            "title": "Caps",
+            "type": "array"
+          },
+          "concept_asset_id": {
+            "description": "The identity reference of every set",
+            "format": "uuid",
+            "title": "Concept Asset Id",
+            "type": "string"
+          },
+          "confirm_above_usd": {
+            "title": "Confirm Above Usd",
+            "type": "number"
+          },
+          "estimated_usd": {
+            "description": "Their total: the amount a launch would reserve",
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "requires_confirmation": {
+            "description": "A launch must send confirm_usd ≥ the total",
+            "title": "Requires Confirmation",
+            "type": "boolean"
+          },
+          "sets": {
+            "description": "The sets asked, priced",
+            "items": {
+              "$ref": "#/components/schemas/SheetSetOut"
+            },
+            "title": "Sets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "concept_asset_id",
+          "available",
+          "sets",
+          "estimated_usd",
+          "caps",
+          "blocking",
+          "requires_confirmation",
+          "confirm_above_usd"
+        ],
+        "title": "SheetEstimateOut",
+        "type": "object"
+      },
+      "SheetIn": {
+        "additionalProperties": false,
+        "properties": {
+          "backend_id": {
+            "minLength": 1,
+            "title": "Backend Id",
+            "type": "string"
+          },
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the total, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/SheetSetRequest"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Sets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "backend_id",
+          "sets"
+        ],
+        "title": "SheetIn",
+        "type": "object"
+      },
+      "SheetOut": {
+        "properties": {
+          "generations": {
+            "description": "One per set, in the order asked",
+            "items": {
+              "$ref": "#/components/schemas/GenerationOut"
+            },
+            "title": "Generations",
+            "type": "array"
+          },
+          "sheet_id": {
+            "format": "uuid",
+            "title": "Sheet Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sheet_id",
+          "generations"
+        ],
+        "title": "SheetOut",
+        "type": "object"
+      },
+      "SheetSetOut": {
+        "properties": {
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/SheetCellOut"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "estimated_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its generation; null when not asked",
+            "title": "Estimated Usd"
+          },
+          "free": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What an added cell names (expression, pose); null when it takes none",
+            "title": "Free"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "set": {
+            "title": "Set",
+            "type": "string"
+          }
+        },
+        "required": [
+          "set",
+          "label",
+          "cells",
+          "free",
+          "estimated_usd"
+        ],
+        "title": "SheetSetOut",
+        "type": "object"
+      },
+      "SheetSetRequest": {
+        "additionalProperties": false,
+        "description": "A set to produce, and the cells a person adds to it (an expression, a pose).",
+        "properties": {
+          "extra": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 6,
+            "title": "Extra",
+            "type": "array"
+          },
+          "set": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Set",
+            "type": "string"
+          }
+        },
+        "required": [
+          "set"
+        ],
+        "title": "SheetSetRequest",
+        "type": "object"
+      },
+      "SheetSignalOut": {
+        "properties": {
+          "running": {
+            "description": "False: the sheet had already finished",
+            "title": "Running",
+            "type": "boolean"
+          },
+          "sheet_id": {
+            "format": "uuid",
+            "title": "Sheet Id",
+            "type": "string"
+          },
+          "signal": {
+            "enum": [
+              "pause",
+              "resume",
+              "cancel"
+            ],
+            "title": "Signal",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sheet_id",
+          "signal",
+          "running"
+        ],
+        "title": "SheetSignalOut",
         "type": "object"
       },
       "SpecReference": {
@@ -8283,6 +8839,81 @@
         ]
       }
     },
+    "/api/v1/character-sheets/{sheet_id}/{signal}": {
+      "post": {
+        "description": "Pause (no new set starts), resume, or cancel the sets not yet submitted. A set\nalready submitted is paid for and finishes.",
+        "operationId": "signal_sheet_api_v1_character_sheets__sheet_id___signal__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sheet_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sheet Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "signal",
+            "required": true,
+            "schema": {
+              "enum": [
+                "pause",
+                "resume",
+                "cancel"
+              ],
+              "title": "Signal",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetSignalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Signal Sheet",
+        "tags": [
+          "sheets"
+        ]
+      }
+    },
     "/api/v1/dev/events": {
       "post": {
         "operationId": "publish_event_api_v1_dev_events_post",
@@ -9364,7 +9995,7 @@
         ]
       },
       "patch": {
-        "description": "Title, mode, brief, Autopilot envelope, pinned references, archiving. An archived\nexploration only accepts `status: active`.",
+        "description": "Title, mode, brief, Autopilot envelope, pinned references, archiving, journey step.\nAn archived exploration only accepts `status: active`.",
         "operationId": "update_exploration_api_v1_explorations__exploration_id__patch",
         "parameters": [
           {
@@ -9453,9 +10084,349 @@
         ]
       }
     },
+    "/api/v1/explorations/{exploration_id}/character-sheet": {
+      "post": {
+        "description": "Launch a sheet from the chosen concept (Idempotency-Key required): one generation per\nset, run one after the other by CharacterSheetWorkflow. Above `confirm_above_usd`, the\nbody confirms at least the total (409 `confirmation_required`).",
+        "operationId": "launch_sheet_api_v1_explorations__exploration_id__character_sheet_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exploration_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exploration Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SheetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "confirmation_required, budget_exceeded or no concept yet"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Launch Sheet",
+        "tags": [
+          "sheets"
+        ]
+      }
+    },
+    "/api/v1/explorations/{exploration_id}/character-sheet/estimate": {
+      "post": {
+        "description": "The sets of the entity's kind, the cost of each set asked and their total (nothing is\nwritten). Without `sets`, every set is priced.",
+        "operationId": "estimate_sheet_api_v1_explorations__exploration_id__character_sheet_estimate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exploration_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exploration Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SheetEstimateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetEstimateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "confirmation_required, budget_exceeded or no concept yet"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Estimate Sheet",
+        "tags": [
+          "sheets"
+        ]
+      }
+    },
+    "/api/v1/explorations/{exploration_id}/concept": {
+      "post": {
+        "description": "« Choisir ce concept » (step 6): the output is kept, becomes the draft's main image\nand a candidate reference of role anchor. A concept chosen earlier leaves the capsule.",
+        "operationId": "choose_concept_api_v1_explorations__exploration_id__concept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exploration_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exploration Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConceptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConceptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Choose Concept",
+        "tags": [
+          "explorations"
+        ]
+      }
+    },
+    "/api/v1/generation-outputs/bulk": {
+      "post": {
+        "description": "Grouped edit of a selection (step 9): add and remove tags, set metadata fields, keep\nor reject. All or nothing; an added tag leaves the suggestions.",
+        "operationId": "update_outputs_api_v1_generation_outputs_bulk_post",
+        "parameters": [
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutputsBulkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutputsBulkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Outputs",
+        "tags": [
+          "generations"
+        ]
+      }
+    },
     "/api/v1/generation-outputs/{output_id}": {
       "patch": {
-        "description": "Keep or reject (hidden, never deleted) an output; rate, tag or annotate it.",
+        "description": "Keep or reject (hidden, never deleted) an output; rate, tag, describe (`attrs`,\nchecked by ReferenceAttrs) or annotate it. A suggested tag is accepted by moving it from\n`suggested_tags` to `tags`, refused by leaving it out of both.",
         "operationId": "update_output_api_v1_generation_outputs__output_id__patch",
         "parameters": [
           {

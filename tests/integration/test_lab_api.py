@@ -7,84 +7,24 @@ Temporal, and the runner's steps are called directly when outputs are needed.
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
-from fastapi import FastAPI
 from sqlalchemy import func, select
 
-from services.api.main import create_app
 from studio_core.assets import ObjectStore
 from studio_core.config import load_assets_config, load_budget_config
 from studio_core.db import models
 from studio_core.db.session import Database
-from studio_core.errors import OrchestratorUnavailable
-from studio_core.lab.backends import BackendPool
 from studio_core.lab.runner import GenerationRunner, LabDeps
 from studio_core.media import MediaTools
 from studio_core.providers.budget import BudgetGuard
-from studio_core.providers.fake import FakeImageBackend, FakeVideoBackend
-from studio_core.providers.registry import load_capabilities
-from tests.conftest import TEST_USER, make_settings, make_token
+from tests.conftest import TEST_USER
+from tests.integration.conftest import CONFIG, Lab
 
 pytestmark = pytest.mark.integration
-AUTH = {"Authorization": f"Bearer {make_token()}"}
-CONFIG = Path(__file__).resolve().parents[2] / "config"
-CAPS = load_capabilities(CONFIG)
 ASSETS = load_assets_config(CONFIG)
-
-
-@dataclass
-class RecordingLauncher:
-    """Records the launches; `running=False` answers a cancel as if no workflow existed."""
-
-    running: bool = True
-    down: bool = False
-    started: list[uuid.UUID] = field(default_factory=list)
-    cancelled: list[uuid.UUID] = field(default_factory=list)
-
-    async def start(self, generation_id: uuid.UUID) -> None:
-        if self.down:
-            raise OrchestratorUnavailable("cannot reach Temporal: connection refused")
-        self.started.append(generation_id)
-
-    async def cancel(self, generation_id: uuid.UUID) -> bool:
-        self.cancelled.append(generation_id)
-        return self.running
-
-
-@dataclass
-class Lab:
-    api: httpx.AsyncClient
-    app: FastAPI
-    launcher: RecordingLauncher
-    image: FakeImageBackend
-    video: FakeVideoBackend
-
-    def pool(self) -> BackendPool:
-        pool: BackendPool = self.app.state.backends
-        return pool
-
-
-@pytest.fixture
-async def lab(db: Database, migrated_url: str, object_store: ObjectStore) -> AsyncIterator[Lab]:
-    launcher = RecordingLauncher()
-    app = create_app(
-        settings=make_settings(migrated_url), db=db, store=object_store, launcher=launcher
-    )
-    image = FakeImageBackend(CAPS.get("fake.image"), cost_usd_per_image=0.4)
-    video = FakeVideoBackend(CAPS.get("fake.video"), cost_usd_per_s=0.05)
-    app.state.backends = BackendPool(
-        CAPS, include_fakes=True, adapters={"fake.image": image, "fake.video": video}
-    )
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1", headers=AUTH
-    ) as client:
-        yield Lab(client, app, launcher, image, video)
 
 
 def key() -> dict[str, str]:

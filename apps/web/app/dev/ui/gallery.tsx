@@ -39,6 +39,14 @@ import {
   LaunchButtonsDemo,
   ReferenceTrayDemo,
 } from "./lab-demo";
+import {
+  CompareDemo,
+  CompareTicksDemo,
+  JourneyCardsDemo,
+  JourneyRailDemo,
+  ProfileCardDemo,
+  SheetProgressDemo,
+} from "./journey-demo";
 
 // Frozen data: fixed ids and values, so every render (and every capture) is identical.
 const MIRA: MentionEntity = {
@@ -675,6 +683,40 @@ export function Gallery() {
         note="Une génération terminée (une sortie gardée, une sélectionnée), une variation en cours, une en file, un échec du fournisseur, un plafond atteint."
       >
         <GenerationGroupsDemo />
+      </Section>
+
+      <Section
+        id="journey-rail"
+        title="Parcours : rail d’étapes et reprise"
+        note="Rail du parcours « Nouveau personnage » : Décrire en cours ; Planche en cours avec les étapes franchies cochées ; une étape à venir (désactivée). Cartes « Reprendre » de l’accueil, avec et sans concept."
+      >
+        <JourneyRailDemo />
+        <JourneyCardsDemo />
+      </Section>
+
+      <Section
+        id="journey-profile"
+        title="Parcours : carte de profil"
+        note="Proposition de Claude (violet) : autres noms, logline, noyau, palette en pastilles, surface, interdits, tags, prompt anglais, coût réglé, « Régénérer » chiffré ; profil appliqué, en lecture seule."
+      >
+        <ProfileCardDemo />
+      </Section>
+
+      <Section
+        id="journey-compare"
+        title="Parcours : concepts et comparaison"
+        note="Cases « Comparer » de la galerie (deux cochées) ; trois concepts côte à côte, zoom synchronisé, le deuxième choisi."
+      >
+        <CompareTicksDemo />
+        <CompareDemo />
+      </Section>
+
+      <Section
+        id="journey-sheet"
+        title="Parcours : progression de la planche"
+        note="Vues en cours (4 sur 6) et expressions en attente avec une expression libre ; la même en pause ; des poses annulées après une case, avec une erreur de signal."
+      >
+        <SheetProgressDemo />
       </Section>
     </main>
   );

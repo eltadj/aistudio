@@ -20,13 +20,21 @@ from services.api.pagination import (
     encode_cursor,
 )
 from services.api.schemas import (
+    CapsuleItemOut,
+    ConceptIn,
+    ConceptOut,
     ExplorationIn,
     ExplorationKind,
     ExplorationOut,
     ExplorationPatch,
     ExplorationStatus,
+    GenerationOutputOut,
 )
+from studio_core.assets.capsules import Actor
+from studio_core.db import models
+from studio_core.errors import NotFound
 from studio_core.lab.explorations import UNSET, ExplorationService
+from studio_core.lab.journey import JourneyService
 
 router = APIRouter(tags=["explorations"], dependencies=[Depends(require_user)])
 
@@ -108,8 +116,8 @@ async def update_exploration(
     ui: UiConfigDep,
     idem: IdempotencyDep,
 ) -> JSONResponse:
-    """Title, mode, brief, Autopilot envelope, pinned references, archiving. An archived
-    exploration only accepts `status: active`."""
+    """Title, mode, brief, Autopilot envelope, pinned references, archiving, journey step.
+    An archived exploration only accepts `status: active`."""
     if (replay := await idem.replay(session)) is not None:
         return replay
     given = body.model_fields_set
@@ -122,6 +130,39 @@ async def update_exploration(
         envelope=body.envelope if "envelope" in given else UNSET,
         pinned_refs=body.pinned_refs,
         status=body.status,
+        step=body.step,
     )
     [summary] = await service.summaries([exploration])
     return await idem.respond(session, 200, ExplorationOut.of(summary))
+
+
+@router.post("/explorations/{exploration_id}/concept", response_model=ConceptOut)
+async def choose_concept(
+    exploration_id: UUID,
+    body: ConceptIn,
+    session: SessionDep,
+    ui: UiConfigDep,
+    user: UserDep,
+    idem: IdempotencyDep,
+) -> JSONResponse:
+    """« Choisir ce concept » (step 6): the output is kept, becomes the draft's main image
+    and a candidate reference of role anchor. A concept chosen earlier leaves the capsule."""
+    if (replay := await idem.replay(session)) is not None:
+        return replay
+    service = ExplorationService(session, ui)
+    exploration = await service.get(exploration_id, lock=True)
+    chosen = await JourneyService(session).choose_concept(
+        exploration, body.output_id, actor=Actor("human", user)
+    )
+    await service.touch(exploration)
+    await session.refresh(exploration)
+    asset = await session.get(models.Asset, chosen.output.asset_id)
+    if asset is None:  # pragma: no cover - the output points at it
+        raise NotFound(f"asset {chosen.output.asset_id} not found")
+    [summary] = await service.summaries([exploration])
+    out = ConceptOut(
+        exploration=ExplorationOut.of(summary),
+        output=GenerationOutputOut.of(chosen.output, asset),
+        capsule_item=CapsuleItemOut.of(chosen.item, asset),
+    )
+    return await idem.respond(session, 200, out)

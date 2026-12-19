@@ -17,6 +17,7 @@ import {
   type ExplorationFilters,
   type ExplorationKind,
   type GalleryFilter,
+  type GenerationOutput,
   type GenerationSpec,
   type ReferenceOverride,
   filterStates,
@@ -28,7 +29,7 @@ const FEED_PAGE = 20;
 /** Pause before a changed composition asks for a new plan or estimate. */
 export const COMPOSE_DELAY_MS = 300;
 
-function key(): { "Idempotency-Key": string } {
+export function key(): { "Idempotency-Key": string } {
   return { "Idempotency-Key": crypto.randomUUID() };
 }
 
@@ -102,6 +103,10 @@ export function useUpdateExploration(explorationId: string) {
       mode?: "director" | "copilot" | "autopilot";
       status?: "active" | "archived";
       title?: string;
+      /** The journey step to reopen (S5). */
+      step?: number;
+      /** What the creator wrote and imported (step 2). */
+      brief?: { prompt: ApiPromptDoc; asset_ids: string[] };
     }) =>
       unwrap(
         await browserApi.PATCH("/api/v1/explorations/{exploration_id}", {
@@ -248,11 +253,15 @@ export function useUpdateOutput() {
       outputId: string;
       state?: "kept" | "rejected";
       rating?: number | null;
+      tags?: string[];
+      suggested_tags?: string[];
+      /** Only the fields given change; a null clears that field. */
+      attrs?: Partial<GenerationOutput["attrs"]>;
     }) =>
       unwrap(
         await browserApi.PATCH("/api/v1/generation-outputs/{output_id}", {
           params: { path: { output_id: outputId }, header: key() },
-          body: patch,
+          body: { ...patch, attrs: patch.attrs ? { ...patch.attrs, ir_version: "1" } : undefined },
         }),
       ),
     onSuccess: () =>

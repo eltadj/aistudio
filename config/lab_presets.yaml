@@ -20,3 +20,50 @@ references:
     angle: 0.5
     approval: 0.3
     recency: 0.2
+
+# Character sheets (17.7, step 7), by entity kind. One generation per set: its prompt is the
+# base prompt, the identity reference, the set's `prompt` and its cells in order; cell i gives
+# its metadata to output i (attrs known by construction, `preset` = "<set>.<cell>"). A `camera`
+# cell takes the label, phrase and yaw of that camera preset. `free` names the metadata field
+# of the cells a person adds (an expression, a pose); `framing` applies to every cell.
+sheets:
+  character:
+    views:
+      label: Vues
+      prompt: character turnaround, the same character in every image, full body, plain light background
+      framing: wide
+      cells:
+        - { camera: front }
+        - { camera: three_quarter_left }
+        - { camera: three_quarter_right }
+        - { camera: profile_left }
+        - { camera: profile_right }
+        - { camera: back }
+    expressions:
+      label: Expressions
+      prompt: facial expression sheet, the same character in every image, head and shoulders, front view, plain light background
+      framing: close_up
+      free: expression
+      cells:
+        - { key: neutral, label: neutre, prompt: neutral expression, expression: neutral }
+        - { key: joy, label: joie, prompt: joyful smile, expression: joy }
+        - { key: anger, label: colère, prompt: angry frown, expression: anger }
+        - { key: sadness, label: tristesse, prompt: sad expression, expression: sadness }
+        - {
+            key: surprise,
+            label: surprise,
+            prompt: "surprised, eyes wide open",
+            expression: surprise,
+          }
+        - { key: fear, label: peur, prompt: frightened expression, expression: fear }
+    poses:
+      label: Poses
+      prompt: pose sheet, the same character in every image, full body, plain light background
+      framing: wide
+      free: pose
+      cells:
+        - { key: idle, label: repos, prompt: standing idle, pose: idle }
+        - { key: walk, label: marche, prompt: walking, pose: walk }
+        - { key: run, label: course, prompt: running, pose: run }
+        - { key: sit, label: assis, prompt: sitting, pose: sit }
+        - { key: point, label: désigne, prompt: pointing forward, pose: point }

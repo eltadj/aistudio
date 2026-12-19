@@ -5,7 +5,9 @@
 Creates the database named by E2E_DATABASE_URL if it is missing (default: studio_e2e on the
 compose Postgres), migrates it, seeds the demo universe (idempotent), then serves the API.
 When the object store answers, Mira also gets three approved reference images (synthetic, see
-`seed_reference_images`), so the Lab plans real references for @Mira. When Temporal answers,
+`seed_reference_images`), so the Lab plans real references for @Mira. Claude's actions answer
+from a FakeLLM (`e2e_llm`): a profile for any description, tags for any image. When Temporal
+answers,
 a Lab worker with the fake back ends runs in the same process, on its own task queue, so a
 launch from the interface produces its outputs live. Without them, only those tests fail.
 The other settings get harmless defaults; Playwright passes the same API_JWT_SECRET to Next
@@ -20,10 +22,15 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import psycopg
 from psycopg import sql
 from sqlalchemy.engine import make_url
+
+if TYPE_CHECKING:
+    from studio_core.providers.fake import FakeLLM
+    from studio_core.providers.llm import LLMCall
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DB = "postgresql+psycopg://studio:studio@localhost:5432/studio_e2e"
@@ -128,11 +135,59 @@ async def seed_reference_images() -> None:
         await db.dispose()
 
 
+def e2e_llm() -> FakeLLM:
+    """Claude in the e2e suite (never the real client): the art director structures any
+    description into Arthur's profile, the archivist tags every image it is shown."""
+    from studio_core.providers.fake import FakeLLM
+
+    profile = {
+        "name": "Arthur Penn",
+        "names": ["Arthur", "Penn le veilleur"],
+        "logline": "Veilleur de nuit qui parle aux machines",
+        "core": [
+            {"key": "silhouette", "value": "voûté, 1,68 m"},
+            {"key": "face", "value": "rond, sourcils broussailleux"},
+        ],
+        "surface": [{"key": "outfit", "value": "pull moutarde trop grand, pantoufles"}],
+        "palette": ["#C9A227", "#3B4A5A", "#F2E8D5"],
+        "personality": "Doux, patient, un peu distrait",
+        "voice_brief": "Old, warm, slightly hoarse male voice",
+        "donts": ["jamais de lunettes"],
+        "tags": ["âgé", "doux", "nuit"],
+        "generation_prompt": (
+            "An old night watchman of a laundromat, hunched, round face, bushy eyebrows, "
+            "oversized mustard sweater, slippers"
+        ),
+    }
+
+    def tags(call: LLMCall) -> dict[str, Any]:
+        return {
+            "items": [
+                {
+                    "index": n,
+                    "tags": ["pull-moutarde", "planche"],
+                    "view_yaw": None,
+                    "expression": None,
+                    "pose": None,
+                    "framing": None,
+                    "lighting": "night",
+                }
+                for n in range(1, len(call.images) + 1)
+            ]
+        }
+
+    return (
+        FakeLLM()
+        .on(purpose="assist.structure_profile", respond=profile)
+        .on(purpose="assist.suggest_tags", respond=tags)
+    )
+
+
 async def serve(host: str, port: int) -> None:
     """The API, and the Lab worker beside it when Temporal answers."""
     import uvicorn
 
-    from services.api.main import app
+    from services.api.main import create_app
     from services.worker.main import build_worker, lab_deps
     from studio_core.assets import S3ObjectStore
     from studio_core.db.session import Database
@@ -140,6 +195,7 @@ async def serve(host: str, port: int) -> None:
     from studio_core.settings import load_settings
 
     settings = load_settings()
+    app = create_app(assist_llm=e2e_llm())
     server = uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level="info"))
     try:
         client = await asyncio.wait_for(connect_temporal(settings), TEMPORAL_CONNECT_S)

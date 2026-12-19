@@ -44,14 +44,17 @@ export function Composer({
   explorationId,
   disabled = false,
   onLaunched,
+  initialPrompt,
 }: {
   universeId: string;
   explorationId: string;
+  /** The prompt it opens with (the journey's profile prompt, step 4). */
+  initialPrompt?: PromptDoc;
   /** An archived exploration launches nothing. */
   disabled?: boolean;
   onLaunched?: (generation: Generation) => void;
 }) {
-  const [prompt, setPrompt] = useState<PromptDoc>(() => emptyPromptDoc());
+  const [prompt, setPrompt] = useState<PromptDoc>(() => initialPrompt ?? emptyPromptDoc());
   const [backendId, setBackendId] = useState<string | null>(null);
   const [changed, setChanged] = useState<Record<string, ParamValue>>({});
   const [camera, setCamera] = useState<string | null>(null);
@@ -150,6 +153,7 @@ export function Composer({
       <PromptEditor
         label="Prompt"
         placeholder="Décrivez l’image ; @ pour mentionner un personnage, un lieu, un accessoire…"
+        initial={initialPrompt}
         onChange={setPrompt}
         onSubmit={request}
         disabled={disabled}

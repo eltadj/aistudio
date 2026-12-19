@@ -1,0 +1,333 @@
+"""Character sheets (docs/plan.md 17.7 step 7, section 12; ticket L1-07).
+
+A sheet starts from the concept chosen at step 6 (the draft's main image). Each set (views,
+expressions, poses: `config/lab_presets.yaml`) is one generation: the base prompt, the concept
+as identity reference, the set's phrase and its cells in order. Cell i gives its metadata to
+output i (`generations.sheet`, ADR 0005), so a view arrives with its angle already filled in.
+CharacterSheetWorkflow runs the generations one after the other.
+
+Planning and pricing are pure reads; `create` writes the generations (status queued).
+"""
+
+from __future__ import annotations
+
+import re
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from studio_core.config import LabPresetsConfig, SheetSetPreset
+from studio_core.db import models
+from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound
+from studio_core.ir.base import EntityRef
+from studio_core.ir.generation import ReferenceItem, RefRole
+from studio_core.ir.lab import GenerationSpec, ReferenceAttrs, SpecReference
+from studio_core.ir.prompt import MentionSegment, PromptDoc
+from studio_core.lab.generations import GenerationService, Priced
+from studio_core.lab.references import render_prompt
+from studio_core.providers.params import check_params
+
+FREE_CELL_MAX = 40  # characters of a cell a person adds
+_STALE_TAG = re.compile(r"@(Image|Video|Audio)\d+")
+
+
+class SheetSetRequest(BaseModel):
+    """A set to produce, and the cells a person adds to it (an expression, a pose)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    set: str = Field(min_length=1, max_length=40)
+    extra: list[str] = Field(default=[], max_length=6)
+
+
+@dataclass(frozen=True)
+class SheetCell:
+    key: str
+    label: str  # French, shown in the interface
+    prompt: str  # English phrase for the model
+    attrs: ReferenceAttrs
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "key": self.key,
+            "label": self.label,
+            "attrs": self.attrs.model_dump(mode="json", exclude_none=True, exclude={"ir_version"}),
+        }
+
+
+@dataclass(frozen=True)
+class SheetSet:
+    key: str
+    label: str
+    cells: list[SheetCell]
+
+
+@dataclass(frozen=True)
+class PlannedSet:
+    sheet_set: SheetSet
+    priced: Priced
+
+
+@dataclass(frozen=True)
+class SheetContext:
+    """What every set of a sheet shares."""
+
+    entity: models.Entity
+    concept: models.Asset
+    base: str  # the base prompt, rendered
+
+
+def sheet_sets(presets: LabPresetsConfig, kind: str) -> dict[str, SheetSetPreset]:
+    return presets.sheets.get(kind, {})
+
+
+def expand_set(presets: LabPresetsConfig, kind: str, request: SheetSetRequest) -> SheetSet:
+    """The cells of a set, with their metadata known by construction."""
+    preset = sheet_sets(presets, kind).get(request.set)
+    if preset is None:
+        raise InvalidInput(
+            f"no sheet set {request.set!r} for a {kind}",
+            field="sets",
+            allowed=sorted(sheet_sets(presets, kind)),
+        )
+    cells: list[SheetCell] = []
+    for cell in preset.cells:
+        if cell.camera is not None:
+            camera = presets.camera[cell.camera]
+            key = cell.key or cell.camera
+            cells.append(
+                SheetCell(
+                    key=key,
+                    label=cell.label or camera.label,
+                    prompt=cell.prompt or camera.prompt,
+                    attrs=ReferenceAttrs(
+                        view_yaw=camera.yaw,
+                        expression=cell.expression,
+                        pose=cell.pose,
+                        framing=preset.framing,
+                        preset=f"{request.set}.{key}",
+                    ),
+                )
+            )
+        else:
+            assert cell.key and cell.label and cell.prompt  # checked when the config loads
+            cells.append(
+                SheetCell(
+                    key=cell.key,
+                    label=cell.label,
+                    prompt=cell.prompt,
+                    attrs=ReferenceAttrs(
+                        expression=cell.expression,
+                        pose=cell.pose,
+                        framing=preset.framing,
+                        preset=f"{request.set}.{cell.key}",
+                    ),
+                )
+            )
+    if request.extra and preset.free is None:
+        raise InvalidInput(f"the set {request.set!r} takes no added cell", field="sets")
+    taken = {c.label.casefold() for c in cells}
+    for raw in request.extra:
+        text = " ".join(raw.split())
+        if not text or text.casefold() in taken:
+            continue
+        if len(text) > FREE_CELL_MAX:
+            raise InvalidInput(f"an added cell has at most {FREE_CELL_MAX} characters")
+        taken.add(text.casefold())
+        field = preset.free
+        cells.append(
+            SheetCell(
+                key=f"free_{len(cells) + 1}",
+                label=text,
+                prompt=f"{text} {field}",
+                attrs=ReferenceAttrs(
+                    expression=text if field == "expression" else None,
+                    pose=text if field == "pose" else None,
+                    framing=preset.framing,
+                    preset=f"{request.set}.free",
+                ),
+            )
+        )
+    return SheetSet(key=request.set, label=preset.label, cells=cells)
+
+
+def sheet_prompt(base: str, name: str, preset_prompt: str, cells: Sequence[SheetCell]) -> str:
+    """The provider text of one set: who (@Image1 is the concept), what, and in which order."""
+    order = "; ".join(f"{i}. {c.prompt}" for i, c in enumerate(cells, start=1))
+    parts = [
+        base,
+        f"{name} as in @Image1.",
+        f"{preset_prompt}.",
+        f"{len(cells)} separate images, one per item, in this order: {order}.",
+    ]
+    return " ".join(" ".join(p for p in parts if p).split())
+
+
+class CharacterSheetService:
+    def __init__(
+        self,
+        session: AsyncSession,
+        generations: GenerationService,
+        presets: LabPresetsConfig,
+    ) -> None:
+        self.session = session
+        self.generations = generations
+        self.presets = presets
+
+    async def context(self, exploration: models.Exploration) -> SheetContext:
+        """The draft, its chosen concept and the base prompt every set starts from."""
+        if exploration.status != "active":
+            raise InvalidStateTransition(f"exploration {exploration.id} is archived")
+        if exploration.entity_id is None or not sheet_sets(self.presets, exploration.kind):
+            raise InvalidInput(f"a {exploration.kind} exploration has no sheet", field="sets")
+        entity = await self.session.get(models.Entity, exploration.entity_id)
+        if entity is None:
+            raise NotFound(f"entity {exploration.entity_id} not found")
+        if entity.thumbnail_asset_id is None:
+            raise InvalidStateTransition("choose a concept first: the sheet starts from it")
+        concept = await self.session.get(models.Asset, entity.thumbnail_asset_id)
+        if concept is None or concept.kind != "image":
+            raise InvalidStateTransition("the draft's main image is not an image")
+        return SheetContext(entity=entity, concept=concept, base=await self._base(exploration))
+
+    async def _base(self, exploration: models.Exploration) -> str:
+        """The prompt that made the concept, else the profile's generation prompt."""
+        assert exploration.entity_id is not None
+        entity = await self.session.get(models.Entity, exploration.entity_id)
+        assert entity is not None
+        g, o = models.Generation, models.GenerationOutput
+        made = await self.session.scalar(
+            select(g)
+            .join(o, o.generation_id == g.id)
+            .where(g.exploration_id == exploration.id, o.asset_id == entity.thumbnail_asset_id)
+            .order_by(g.created_at.desc())
+            .limit(1)
+        )
+        doc: PromptDoc | None = None
+        while made is not None and doc is None:
+            if made.prompt_doc and PromptDoc.model_validate(made.prompt_doc).segments:
+                doc = PromptDoc.model_validate(made.prompt_doc)
+            elif (text := _STALE_TAG.sub("", str(made.spec.get("prompt") or ""))).strip():
+                return " ".join(text.split())
+            elif made.parent_generation_id is not None:  # a variation: its parent's words
+                made = await self.session.get(g, made.parent_generation_id)
+            else:
+                made = None
+        if doc is None:
+            profile = await self.session.scalar(
+                select(models.EntityProfile)
+                .where(models.EntityProfile.entity_id == entity.id)
+                .order_by(models.EntityProfile.revision.desc())
+                .limit(1)
+            )
+            prompt = (profile.profile or {}).get("generation_prompt") if profile else None
+            doc = PromptDoc.model_validate(prompt) if prompt else None
+        if doc is None:
+            return ""
+        mentioned = [s.entity.entity_id for s in doc.segments if isinstance(s, MentionSegment)]
+        names = (
+            {
+                row.id: row.name
+                for row in await self.session.execute(
+                    select(models.Entity.id, models.Entity.name).where(
+                        models.Entity.id.in_(mentioned)
+                    )
+                )
+            }
+            if mentioned
+            else {}
+        )
+        return render_prompt(doc, [], names)
+
+    def spec(self, context: SheetContext, sheet_set: SheetSet, backend_id: str) -> GenerationSpec:
+        caps = self.generations.backends.capabilities(backend_id)
+        if caps.kind != "image":
+            raise InvalidInput(f"{backend_id} does not make images", field="backend_id")
+        if len(sheet_set.cells) > caps.max_outputs:
+            raise InvalidInput(
+                f"the set {sheet_set.key} has {len(sheet_set.cells)} cells: "
+                f"{backend_id} makes at most {caps.max_outputs} images per call",
+                field="sets",
+            )
+        params = check_params(caps.params, {}, "generate").params
+        preset = sheet_sets(self.presets, context.entity.kind)[sheet_set.key]
+        concept = SpecReference(
+            item=ReferenceItem(
+                asset_id=context.concept.id,
+                sha256=context.concept.sha256,
+                media="image",
+                role=RefRole.IDENTITY,
+                entity=EntityRef(entity_id=context.entity.id, slug=context.entity.slug),
+                label=f"{context.entity.name}, concept",
+                reason="sheet: the chosen concept is the identity reference",
+            ),
+            source="pinned",
+            scope="temporary",  # rescoped by the server when priced
+        )
+        return GenerationSpec(
+            media="image",
+            operator="generate",
+            backend_id=backend_id,
+            prompt=sheet_prompt(context.base, context.entity.name, preset.prompt, sheet_set.cells),
+            references=[concept],
+            params=params,
+            n_outputs=len(sheet_set.cells),
+            dialect=f"sheet.{sheet_set.key}",
+        )
+
+    async def plan(
+        self,
+        exploration: models.Exploration,
+        requests: Sequence[SheetSetRequest],
+        backend_id: str,
+    ) -> list[PlannedSet]:
+        """Each set built into its exact request and priced (nothing written)."""
+        if not requests:
+            raise InvalidInput("choose at least one set", field="sets")
+        keys = [r.set for r in requests]
+        if len(keys) != len(set(keys)):
+            raise InvalidInput("a set is asked twice", field="sets")
+        context = await self.context(exploration)
+        planned = []
+        for request in requests:
+            sheet_set = expand_set(self.presets, exploration.kind, request)
+            priced = await self.generations.price(self.spec(context, sheet_set, backend_id))
+            planned.append(PlannedSet(sheet_set=sheet_set, priced=priced))
+        return planned
+
+    async def create(
+        self,
+        exploration: models.Exploration,
+        planned: Sequence[PlannedSet],
+        *,
+        created_by: str,
+    ) -> tuple[UUID, list[models.Generation]]:
+        """The sheet's generations (queued), each with its cells; the workflow takes them on."""
+        sheet_id = uuid.uuid4()
+        rows = []
+        for item in planned:
+            rows.append(
+                await self.generations.create(
+                    exploration,
+                    item.priced,
+                    created_by=created_by,
+                    sheet={
+                        "sheet_id": str(sheet_id),
+                        "set": item.sheet_set.key,
+                        "label": item.sheet_set.label,
+                        "cells": [c.to_json() for c in item.sheet_set.cells],
+                    },
+                )
+            )
+        return sheet_id, rows
+
+
+def total_usd(planned: Sequence[PlannedSet]) -> Decimal:
+    return sum((p.priced.usd for p in planned), Decimal(0))

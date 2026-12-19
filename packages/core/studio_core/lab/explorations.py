@@ -27,6 +27,7 @@ from studio_core.lab.drafts import EntityDraftService
 
 # Kinds whose exploration starts from a new draft entity (plan, section 16).
 DRAFT_KINDS = frozenset({"character", "location", "prop", "outfit"})
+JOURNEY_STEPS = 14  # the guided journey of docs/plan.md 17.7
 UNSET: Any = object()
 
 
@@ -60,6 +61,7 @@ class ExplorationSummary:
     generations: int
     cost_usd: Decimal
     cover_asset_id: UUID | None
+    concept_asset_id: UUID | None = None  # the entity's main image: the concept chosen in S5
 
 
 class ExplorationService:
@@ -141,8 +143,10 @@ class ExplorationService:
         envelope: Envelope | None = UNSET,
         pinned_refs: Sequence[ReferenceItem] | None = None,
         status: Literal["active", "archived"] | None = None,
+        step: int | None = None,
     ) -> models.Exploration:
-        """Title, mode, brief, Autopilot envelope, pinned references, archiving."""
+        """Title, mode, brief, Autopilot envelope, pinned references, archiving, and the
+        journey step to reopen (S5)."""
         exploration = await self.get(exploration_id, lock=True)
         if exploration.status == "archived" and status != "active":
             raise InvalidStateTransition(f"exploration {exploration_id} is archived")
@@ -162,6 +166,10 @@ class ExplorationService:
             exploration.pinned_refs = [r.model_dump(mode="json") for r in pinned_refs]
         if status is not None:
             exploration.status = status
+        if step is not None:
+            if not 1 <= step <= JOURNEY_STEPS:
+                raise InvalidInput(f"a journey step goes from 1 to {JOURNEY_STEPS}", field="step")
+            exploration.step = step
         exploration.updated_at = func.now()
         await self.session.flush()
         await self.session.refresh(exploration)
@@ -252,12 +260,26 @@ class ExplorationService:
                 select(ranked.c.exploration_id, ranked.c.asset_id).where(ranked.c.rank == 1)
             )
         }
+        entity_ids = {r.entity_id for r in rows if r.entity_id is not None}
+        thumbnails = (
+            {
+                row.id: row.thumbnail_asset_id
+                for row in await self.session.execute(
+                    select(models.Entity.id, models.Entity.thumbnail_asset_id).where(
+                        models.Entity.id.in_(entity_ids)
+                    )
+                )
+            }
+            if entity_ids
+            else {}
+        )
         return [
             ExplorationSummary(
                 exploration=r,
                 generations=int(totals.get(r.id, (0, 0))[0]),
                 cost_usd=Decimal(totals.get(r.id, (0, 0))[1]),
                 cover_asset_id=covers.get(r.id),
+                concept_asset_id=thumbnails.get(r.entity_id) if r.entity_id else None,
             )
             for r in rows
         ]

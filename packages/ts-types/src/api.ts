@@ -377,6 +377,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/character-sheets/{sheet_id}/{signal}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signal Sheet
+         * @description Pause (no new set starts), resume, or cancel the sets not yet submitted. A set
+         *     already submitted is paid for and finishes.
+         */
+        post: operations["signal_sheet_api_v1_character_sheets__sheet_id___signal__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dev/events": {
         parameters: {
             query?: never;
@@ -553,10 +574,95 @@ export interface paths {
         head?: never;
         /**
          * Update Exploration
-         * @description Title, mode, brief, Autopilot envelope, pinned references, archiving. An archived
-         *     exploration only accepts `status: active`.
+         * @description Title, mode, brief, Autopilot envelope, pinned references, archiving, journey step.
+         *     An archived exploration only accepts `status: active`.
          */
         patch: operations["update_exploration_api_v1_explorations__exploration_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/explorations/{exploration_id}/character-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Launch Sheet
+         * @description Launch a sheet from the chosen concept (Idempotency-Key required): one generation per
+         *     set, run one after the other by CharacterSheetWorkflow. Above `confirm_above_usd`, the
+         *     body confirms at least the total (409 `confirmation_required`).
+         */
+        post: operations["launch_sheet_api_v1_explorations__exploration_id__character_sheet_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/explorations/{exploration_id}/character-sheet/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Sheet
+         * @description The sets of the entity's kind, the cost of each set asked and their total (nothing is
+         *     written). Without `sets`, every set is priced.
+         */
+        post: operations["estimate_sheet_api_v1_explorations__exploration_id__character_sheet_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/explorations/{exploration_id}/concept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose Concept
+         * @description « Choisir ce concept » (step 6): the output is kept, becomes the draft's main image
+         *     and a candidate reference of role anchor. A concept chosen earlier leaves the capsule.
+         */
+        post: operations["choose_concept_api_v1_explorations__exploration_id__concept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generation-outputs/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update Outputs
+         * @description Grouped edit of a selection (step 9): add and remove tags, set metadata fields, keep
+         *     or reject. All or nothing; an added tag leaves the suggestions.
+         */
+        post: operations["update_outputs_api_v1_generation_outputs_bulk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/generation-outputs/{output_id}": {
@@ -574,7 +680,9 @@ export interface paths {
         head?: never;
         /**
          * Update Output
-         * @description Keep or reject (hidden, never deleted) an output; rate, tag or annotate it.
+         * @description Keep or reject (hidden, never deleted) an output; rate, tag, describe (`attrs`,
+         *     checked by ReferenceAttrs) or annotate it. A suggested tag is accepted by moving it from
+         *     `suggested_tags` to `tags`, refused by leaving it out of both.
          */
         patch: operations["update_output_api_v1_generation_outputs__output_id__patch"];
         trace?: never;
@@ -1314,6 +1422,25 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /** ConceptIn */
+        ConceptIn: {
+            /**
+             * Output Id
+             * Format: uuid
+             * @description An image output of this exploration
+             */
+            output_id: string;
+        };
+        /**
+         * ConceptOut
+         * @description Step 6: the draft's main image, and the candidate reference it became (not approved,
+         *     not an anchor yet: a person decides at step 10).
+         */
+        ConceptOut: {
+            capsule_item: components["schemas"]["CapsuleItemOut"];
+            exploration: components["schemas"]["ExplorationOut"];
+            output: components["schemas"]["GenerationOutputOut"];
+        };
         /**
          * ConditionChanged
          * @description Injury, bandage, carried object… `active=False` ends the condition.
@@ -1914,6 +2041,11 @@ export interface components {
         ExplorationOut: {
             brief: components["schemas"]["Brief"];
             /**
+             * Concept Asset Id
+             * @description The entity's main image: the concept chosen in the journey (step 6)
+             */
+            concept_asset_id: string | null;
+            /**
              * Cost Usd
              * @description What they cost, settled
              */
@@ -1961,6 +2093,11 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "archived";
+            /**
+             * Step
+             * @description Guided journey step to reopen (S5); null outside it
+             */
+            step: number | null;
             /** Title */
             title: string;
             /**
@@ -1990,6 +2127,11 @@ export interface components {
              * @description archived hides it; active brings it back
              */
             status?: ("active" | "archived") | null;
+            /**
+             * Step
+             * @description Guided journey step to reopen (S5, 17.7)
+             */
+            step?: number | null;
             /** Title */
             title?: string | null;
         };
@@ -2162,6 +2304,8 @@ export interface components {
              * @description sha256 of the canonical request
              */
             request_hash: string | null;
+            /** @description The character sheet set it makes: cell i labels output i */
+            sheet: components["schemas"]["GenerationSheetOut"] | null;
             /** Source Output Id */
             source_output_id: string | null;
             /** @description The spec as launched (no URL) */
@@ -2280,6 +2424,8 @@ export interface components {
              */
             prompt: string;
             prompt_doc: components["schemas"]["PromptDoc"] | null;
+            /** @description The character sheet set it makes: cell i labels output i */
+            sheet: components["schemas"]["GenerationSheetOut"] | null;
             /** Source Output Id */
             source_output_id: string | null;
             /**
@@ -2298,11 +2444,15 @@ export interface components {
         /** GenerationOutputOut */
         GenerationOutputOut: {
             asset: components["schemas"]["AssetOut"];
+            /** @description Known by construction (the sheet's preset), then corrected by a person */
+            attrs: components["schemas"]["ReferenceAttrs"];
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /** @description What the archivist saw */
+            detected_attrs: components["schemas"]["ReferenceAttrs"] | null;
             /**
              * Generation Id
              * Format: uuid
@@ -2324,10 +2474,27 @@ export interface components {
              * @enum {string}
              */
             state: "new" | "kept" | "rejected";
-            /** Suggested Tags */
+            /**
+             * Suggested Tags
+             * @description The archivist's, to accept or refuse
+             */
             suggested_tags: string[];
             /** Tags */
             tags: string[];
+        };
+        /** GenerationSheetOut */
+        GenerationSheetOut: {
+            /** Cells */
+            cells: components["schemas"]["SheetCellOut"][];
+            /** Label */
+            label: string;
+            /** Set */
+            set: string;
+            /**
+             * Sheet Id
+             * Format: uuid
+             */
+            sheet_id: string;
         };
         /**
          * GenerationSpec
@@ -2772,6 +2939,8 @@ export interface components {
          * @description Omitted fields are kept; `rating: null` or `note: null` clears them.
          */
         OutputPatch: {
+            /** @description Only the fields given change; a null clears that field */
+            attrs?: components["schemas"]["ReferenceAttrs"] | null;
             /** Note */
             note?: string | null;
             /** Rating */
@@ -2781,8 +2950,43 @@ export interface components {
              * @description kept, or rejected (hidden, never deleted)
              */
             state?: ("new" | "kept" | "rejected") | null;
+            /**
+             * Suggested Tags
+             * @description What is left of the suggestions
+             */
+            suggested_tags?: string[] | null;
             /** Tags */
             tags?: string[] | null;
+        };
+        /**
+         * OutputsBulkIn
+         * @description One change applied to a selection (step 9): tags added and removed, metadata set.
+         */
+        OutputsBulkIn: {
+            /**
+             * Add Tags
+             * @default []
+             */
+            add_tags: string[];
+            /** @description Only the fields given change; a null clears that field */
+            attrs?: components["schemas"]["ReferenceAttrs"] | null;
+            /** Output Ids */
+            output_ids: string[];
+            /**
+             * Remove Tags
+             * @default []
+             */
+            remove_tags: string[];
+            /** State */
+            state?: ("new" | "kept" | "rejected") | null;
+        };
+        /** OutputsBulkOut */
+        OutputsBulkOut: {
+            /**
+             * Items
+             * @description In the order of output_ids
+             */
+            items: components["schemas"]["GenerationOutputOut"][];
         };
         /** Page[CapsuleItemOut] */
         Page_CapsuleItemOut_: {
@@ -3368,6 +3572,142 @@ export interface components {
             rules: (components["schemas"]["ForbiddenActionRule"] | components["schemas"]["StageInvariantRule"] | components["schemas"]["ProportionRule"] | components["schemas"]["DerivedRule"])[];
             /** Yaml */
             yaml: string;
+        };
+        /** SheetCellOut */
+        SheetCellOut: {
+            /** @description Given to the output of the same rank */
+            attrs: components["schemas"]["ReferenceAttrs"];
+            /** Key */
+            key: string;
+            /**
+             * Label
+             * @description Shown in the interface (French)
+             */
+            label: string;
+        };
+        /** SheetEstimateIn */
+        SheetEstimateIn: {
+            /** Backend Id */
+            backend_id: string;
+            /**
+             * Sets
+             * @description Default: every set of the entity's kind
+             * @default []
+             */
+            sets: components["schemas"]["SheetSetRequest"][];
+        };
+        /**
+         * SheetEstimateOut
+         * @description Step 7: the cost of each set asked and their total, against the caps.
+         */
+        SheetEstimateOut: {
+            /**
+             * Available
+             * @description Every set of the kind (preset cells)
+             */
+            available: components["schemas"]["SheetSetOut"][];
+            /** Blocking */
+            blocking: ("episode" | "lab" | "daily") | null;
+            /** Caps */
+            caps: components["schemas"]["CapUsageOut"][];
+            /**
+             * Concept Asset Id
+             * Format: uuid
+             * @description The identity reference of every set
+             */
+            concept_asset_id: string;
+            /** Confirm Above Usd */
+            confirm_above_usd: number;
+            /**
+             * Estimated Usd
+             * @description Their total: the amount a launch would reserve
+             */
+            estimated_usd: number;
+            /**
+             * Requires Confirmation
+             * @description A launch must send confirm_usd ≥ the total
+             */
+            requires_confirmation: boolean;
+            /**
+             * Sets
+             * @description The sets asked, priced
+             */
+            sets: components["schemas"]["SheetSetOut"][];
+        };
+        /** SheetIn */
+        SheetIn: {
+            /** Backend Id */
+            backend_id: string;
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the total, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /** Sets */
+            sets: components["schemas"]["SheetSetRequest"][];
+        };
+        /** SheetOut */
+        SheetOut: {
+            /**
+             * Generations
+             * @description One per set, in the order asked
+             */
+            generations: components["schemas"]["GenerationOut"][];
+            /**
+             * Sheet Id
+             * Format: uuid
+             */
+            sheet_id: string;
+        };
+        /** SheetSetOut */
+        SheetSetOut: {
+            /** Cells */
+            cells: components["schemas"]["SheetCellOut"][];
+            /**
+             * Estimated Usd
+             * @description Its generation; null when not asked
+             */
+            estimated_usd: number | null;
+            /**
+             * Free
+             * @description What an added cell names (expression, pose); null when it takes none
+             */
+            free: string | null;
+            /** Label */
+            label: string;
+            /** Set */
+            set: string;
+        };
+        /**
+         * SheetSetRequest
+         * @description A set to produce, and the cells a person adds to it (an expression, a pose).
+         */
+        SheetSetRequest: {
+            /**
+             * Extra
+             * @default []
+             */
+            extra: string[];
+            /** Set */
+            set: string;
+        };
+        /** SheetSignalOut */
+        SheetSignalOut: {
+            /**
+             * Running
+             * @description False: the sheet had already finished
+             */
+            running: boolean;
+            /**
+             * Sheet Id
+             * Format: uuid
+             */
+            sheet_id: string;
+            /**
+             * Signal
+             * @enum {string}
+             */
+            signal: "pause" | "resume" | "cancel";
         };
         /** SpecReference */
         SpecReference: {
@@ -4817,6 +5157,49 @@ export interface operations {
             };
         };
     };
+    signal_sheet_api_v1_character_sheets__sheet_id___signal__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: string;
+                signal: "pause" | "resume" | "cancel";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetSignalOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     publish_event_api_v1_dev_events_post: {
         parameters: {
             query?: never;
@@ -5402,6 +5785,211 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExplorationOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    launch_sheet_api_v1_explorations__exploration_id__character_sheet_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                exploration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetOut"];
+                };
+            };
+            /** @description confirmation_required, budget_exceeded or no concept yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    estimate_sheet_api_v1_explorations__exploration_id__character_sheet_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exploration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetEstimateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetEstimateOut"];
+                };
+            };
+            /** @description confirmation_required, budget_exceeded or no concept yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    choose_concept_api_v1_explorations__exploration_id__concept_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                exploration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConceptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    update_outputs_api_v1_generation_outputs_bulk_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutputsBulkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutputsBulkOut"];
                 };
             };
             /** @description Client error */
