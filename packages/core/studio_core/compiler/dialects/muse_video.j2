@@ -1,0 +1,11 @@
+{#- Muse Video 2 prompt (docs/plan.md, section 10): one block per shot of the unit.
+    Tags come from `refs` and are numbered per media in array order (@Image1, @Video1…). -#}
+{% for t in timeline -%}
+Shot {{ loop.index }}, {{ t.start_s | seconds }}-{{ t.end_s | seconds }}s: {{ t.shot.camera.framing | human }}{% if t.shot.camera.move != "static" %}, {{ t.shot.camera.move | human }}{% endif %}.
+{{ t.shot.description }}
+{% for p in t.shot.placements %}{% set tags = refs.tags_for(p.entity) %}{{ p.entity.slug | name }}{% if tags %} {{ tags }}{% endif %}{% if p.action %} {{ p.action }}{% endif %}. {% endfor %}
+{% set setting = refs.tags_for(t.shot.location) %}Setting: {{ t.shot.location.slug | name }}{% if setting %} {{ setting }}{% endif %}.
+{% for line in t.shot.dialogue %}{% set voice = refs.voice_tag(line.speaker) %}{{ line.speaker.slug | name }}{% if line.delivery %}, {{ line.delivery }}{% endif %}{% if voice %}, voice {{ voice }}{% endif %}: "{{ line.text }}"
+{% endfor %}
+{% endfor -%}
+{% set style = refs.tags_for_role("style") %}{% if style %}Style: {{ style }}. {% endif %}Keep every character exactly as in their reference images.

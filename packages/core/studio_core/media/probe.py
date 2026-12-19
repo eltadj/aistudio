@@ -279,3 +279,38 @@ class MediaTools:
         if not await asyncio.to_thread(_nonempty_file, dst):
             raise MediaError("ffmpeg produced no clip")
         return dst
+
+    async def normalize_video(
+        self, src: Path, dst: Path, *, width: int, height: int, fps: int = 24
+    ) -> Path:
+        """Fit `src` into an exact `width`x`height` frame (scaled, padded), at `fps`, without
+        a rotation flag; H.264 + AAC (docs/plan.md, section 10)."""
+        await _run(
+            [
+                self.config.ffmpeg,
+                "-v",
+                "error",
+                "-nostdin",
+                "-y",
+                "-i",
+                str(src),
+                "-vf",
+                f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,fps={fps},setsar=1",
+                "-metadata:s:v",
+                "rotate=0",
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-movflags",
+                "+faststart",
+                str(dst),
+            ],
+            self.config.thumbnail_timeout_s,
+        )
+        if not await asyncio.to_thread(_nonempty_file, dst):
+            raise MediaError("ffmpeg produced no normalised video")
+        return dst
