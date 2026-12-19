@@ -7,13 +7,18 @@ Every fake takes the same knobs (docs/plan.md, section 10):
   `script` is consumed first (None = success), then `fail_rate` draws from a seeded RNG;
 - a simulated cost: the capability price (or an override) times `cost_factor`.
 
-Media is synthesised to match the request (duration and frame size for video, size for
-images), so probes, QC samplers and assembly can run on the outputs.
+Back ends build from a `GenerationSpec` (ADR 0004). Media is synthesised to match the spec
+(duration and frame for video, size and count for images), so probes, QC samplers and
+assembly can run on the outputs, and it carries the visual fingerprint of section 19
+(`studio_core.media.fingerprint`): background colour from the prompt, the first reference and
+the output index; a band with the index and the spec hash; the received references.
 """
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import random
 import shutil
 import tempfile
@@ -27,11 +32,21 @@ from pydantic import BaseModel
 
 from studio_core.config import MediaConfig
 from studio_core.errors import ProviderError
-from studio_core.ir.generation import GenerationUnitIR
+from studio_core.ir.lab import GenerationSpec
+from studio_core.media.fingerprint import (
+    RGB,
+    TEXT_KEY,
+    band_cells,
+    band_values,
+    fake_metadata,
+    fingerprint_colour,
+    fingerprint_png,
+    fingerprint_text,
+    grey,
+)
 from studio_core.media.probe import MediaTools
-from studio_core.media.synth import color_from, png_size, solid_png, tone_wav
+from studio_core.media.synth import tone_wav
 from studio_core.providers.base import (
-    OUTPUT_SIZES,
     ErrorCode,
     JobHandle,
     JobState,
@@ -39,12 +54,13 @@ from studio_core.providers.base import (
     ModelCapabilities,
     ProviderRequest,
     ResolvedReferences,
-    ResolvedVideo,
-    check_image_request,
-    check_references,
-    check_unit,
+    check_spec,
+    image_params,
     output_size,
+    parse_size,
     provider_exception,
+    spec_hash,
+    video_params,
 )
 from studio_core.providers.llm import LLMCall, LLMResult, LLMUsage
 
@@ -81,6 +97,59 @@ def _no_failures() -> FakeFailures:
 async def _latency(seconds: float) -> None:
     if seconds > 0:
         await asyncio.sleep(seconds)
+
+
+# ---------------------------------------------------------------- request bodies
+def _wire_references(refs: ResolvedReferences) -> list[dict[str, Any]]:
+    return [
+        {
+            "tag": refs.tag(r),
+            "url": r.url,
+            "sha256": r.item.sha256,
+            "role": str(r.item.role),
+            "label": r.item.label,
+        }
+        for r in refs.items
+    ]
+
+
+def _body(spec: GenerationSpec, refs: ResolvedReferences, model: str) -> dict[str, Any]:
+    """What a fake "sends": everything the spec asked for, with the resolved URLs."""
+    body: dict[str, Any] = {
+        "model": model,
+        "operation": spec.operator,
+        "prompt": spec.prompt,
+        "references": _wire_references(refs),
+        "spec_hash": spec_hash(spec),
+    }
+    if spec.instruction:
+        body["instruction"] = spec.instruction
+    if refs.source is not None:
+        body["source"] = {"url": refs.source.url, "sha256": refs.source.sha256}
+    if spec.region is not None:
+        body["region"] = spec.region.model_dump(mode="json", exclude={"ir_version"})
+    if refs.mask is not None:
+        body["mask"] = refs.mask.url
+    return body
+
+
+@dataclass(frozen=True)
+class Paint:
+    """The fingerprint of output `index` of a fake request (docs/plan.md, section 19)."""
+
+    colour: RGB
+    band: list[int]
+    metadata: dict[str, str]
+
+    @classmethod
+    def of(cls, body: Mapping[str, Any], index: int) -> Paint:
+        references = [r["sha256"] for r in body["references"]]
+        text = fingerprint_text(body["prompt"], body.get("instruction", ""))
+        return cls(
+            colour=fingerprint_colour(text, references[0] if references else None, index),
+            band=band_values(index, body["spec_hash"]),
+            metadata=fake_metadata(body["spec_hash"], index, references),
+        )
 
 
 # ---------------------------------------------------------------- video
@@ -126,95 +195,15 @@ class FakeVideoBackend:
     def capabilities(self) -> ModelCapabilities:
         return self.caps
 
-    # ------------------------------------------------------------ pure builders
-    def _request(
-        self, operation: str, unit_body: Mapping[str, Any], refs: ResolvedReferences
-    ) -> ProviderRequest:
-        check_references(self.caps, refs)
-        body: dict[str, Any] = {
-            "model": self.caps.model or self.backend_id,
-            "operation": operation,
-            **unit_body,
-            "references": [
-                {"tag": refs.tag(r), "url": r.url, "role": str(r.item.role), "label": r.item.label}
-                for r in refs.items
-            ],
-        }
+    # ------------------------------------------------------------ pure builder
+    def build(self, spec: GenerationSpec, refs: ResolvedReferences) -> ProviderRequest:
+        """generate, edit or continue, checked against the capabilities."""
+        check_spec(self.caps, spec, refs)
+        duration, ratio = video_params(self.caps, spec, refs)
+        body = _body(spec, refs, self.caps.model or self.backend_id)
+        body.update(duration=duration, ratio=ratio)
         rate = self.cost_usd_per_s or 0.0
-        return ProviderRequest.of(self.backend_id, body, round(rate * body["duration"], 4))
-
-    @staticmethod
-    def _prompt(unit: GenerationUnitIR, refs: ResolvedReferences) -> str:
-        lines, start = [], 0.0
-        for i, shot in enumerate(unit.shots, start=1):
-            end = start + shot.duration_s
-            cast = " ".join(
-                f"{p.entity.slug.title()} {refs.tags_for(p.entity)}".strip()
-                for p in shot.placements
-            )
-            lines.append(
-                f"Shot {i}, {start:g}-{end:g}s: {shot.camera.framing.value}. {shot.description}"
-                + (f" {cast}." if cast else "")
-            )
-            start = end
-        return "\n".join(lines)
-
-    def build_generate(self, unit: GenerationUnitIR, refs: ResolvedReferences) -> ProviderRequest:
-        check_unit(self.caps, unit.duration_s, unit.aspect)
-        return self._request(
-            "generate",
-            {
-                "unit_id": unit.unit_id,
-                "prompt": self._prompt(unit, refs),
-                "duration": unit.duration_s,
-                "ratio": unit.aspect,
-            },
-            refs,
-        )
-
-    def build_edit(
-        self, source: ResolvedVideo, instruction: str, refs: ResolvedReferences
-    ) -> ProviderRequest:
-        if not self.caps.supports.edit:
-            raise provider_exception(ErrorCode.INVALID, f"{self.backend_id} cannot edit")
-        duration = round(source.duration_s)
-        ratio = next(
-            (
-                r
-                for r, size in OUTPUT_SIZES[self.caps.resolution or "720p"].items()
-                if size == (source.width, source.height)
-            ),
-            "9:16",
-        )
-        check_unit(self.caps, duration, ratio)
-        return self._request(
-            "edit",
-            {
-                "prompt": instruction,
-                "source_video": source.url,
-                "duration": duration,
-                "ratio": ratio,
-            },
-            refs,
-        )
-
-    def build_continue(
-        self, previous: ResolvedVideo, unit: GenerationUnitIR, refs: ResolvedReferences
-    ) -> ProviderRequest:
-        if not self.caps.supports.continue_:
-            raise provider_exception(ErrorCode.INVALID, f"{self.backend_id} cannot continue")
-        check_unit(self.caps, unit.duration_s, unit.aspect)
-        return self._request(
-            "continue",
-            {
-                "unit_id": unit.unit_id,
-                "prompt": self._prompt(unit, refs),
-                "previous_video": previous.url,
-                "duration": unit.duration_s,
-                "ratio": unit.aspect,
-            },
-            refs,
-        )
+        return ProviderRequest.of(self.backend_id, body, round(rate * duration, 4))
 
     # ------------------------------------------------------------ network-like calls
     async def submit(self, req: ProviderRequest) -> JobHandle:
@@ -259,22 +248,37 @@ class FakeVideoBackend:
         return JobStatus(state=JobState.COMPLETED, raw={"polls": job.polls})
 
     async def download(self, handle: JobHandle, dest: Path) -> Path:
+        """An MP4 of the requested frame and length, painted with the fingerprint of output 0;
+        the received references go into the `comment` metadata."""
         await _latency(self.latency_s)
         job = self._job(handle)
         if job.state is not JobState.COMPLETED:
             raise ProviderError(f"job {handle.provider_job_id} is {job.state}, not completed")
         body = job.request.body
         width, height = output_size(body["ratio"], self.caps.resolution)
-        rgb = color_from(job.request.request_hash)
         fps = self.caps.fps or 24
-        cached = self.cache_dir / (
-            f"{width}x{height}-{body['duration']}s-{fps}-{''.join(f'{c:02x}' for c in rgb)}.mp4"
-        )
+        paint = Paint.of(body, 0)
+        boxes = [
+            (x, y, w, h, grey(v))
+            for v, (x, y, w, h) in zip(paint.band, band_cells(width, height), strict=True)
+        ]
+        comment = paint.metadata[TEXT_KEY]
+        key = hashlib.sha256(
+            json.dumps([width, height, body["duration"], fps, paint.colour, comment]).encode()
+        ).hexdigest()[:20]
+        cached = self.cache_dir / f"{width}x{height}-{body['duration']}s-{key}.mp4"
         if not cached.exists():
             await asyncio.to_thread(self.cache_dir.mkdir, parents=True, exist_ok=True)
             tmp = cached.with_suffix(f".{handle.provider_job_id}.tmp.mp4")
             await self.media.color_clip(
-                tmp, width=width, height=height, duration_s=body["duration"], fps=fps, rgb=rgb
+                tmp,
+                width=width,
+                height=height,
+                duration_s=body["duration"],
+                fps=fps,
+                rgb=paint.colour,
+                boxes=boxes,
+                comment=comment,
             )
             await asyncio.to_thread(tmp.replace, cached)
         await asyncio.to_thread(dest.parent.mkdir, parents=True, exist_ok=True)
@@ -291,7 +295,7 @@ class FakeVideoBackend:
 
 # ---------------------------------------------------------------- image
 class FakeImageBackend:
-    """Implements ImageBackend. Writes solid-colour PNGs of the requested size."""
+    """Implements ImageBackend. Writes fingerprinted PNGs of the requested size and count."""
 
     def __init__(
         self,
@@ -301,7 +305,6 @@ class FakeImageBackend:
         failures: FakeFailures | None = None,
         cost_usd_per_image: float | None = None,
         cost_factor: float = 1.0,
-        out_dir: Path | None = None,
     ) -> None:
         self.caps = caps
         self.backend_id = caps.backend_id
@@ -311,48 +314,43 @@ class FakeImageBackend:
             caps.cost_usd_per_image if cost_usd_per_image is None else cost_usd_per_image
         )
         self.cost_factor = cost_factor
-        self.out_dir = out_dir or Path(tempfile.mkdtemp(prefix="studio-fake-images-"))
-        self.calls: list[dict[str, Any]] = []
+        self.calls: list[ProviderRequest] = []
         self.spent_usd = 0.0
 
     def capabilities(self) -> ModelCapabilities:
         return self.caps
 
-    def estimate(self, n: int) -> float:
-        return round((self.cost_usd_per_image or 0.0) * n, 4)
+    def build(self, spec: GenerationSpec, refs: ResolvedReferences) -> ProviderRequest:
+        """generate, edit or variation, checked against the capabilities."""
+        check_spec(self.caps, spec, refs)
+        width, height = image_params(self.caps, spec, refs)
+        body = _body(spec, refs, self.caps.model or self.backend_id)
+        body.update(size=f"{width}x{height}", n=spec.n_outputs)
+        price = self.cost_usd_per_image or 0.0
+        return ProviderRequest.of(self.backend_id, body, round(price * spec.n_outputs, 4))
 
-    async def _write(self, seed: str, n: int, width: int, height: int) -> list[Path]:
-        await asyncio.to_thread(self.out_dir.mkdir, parents=True, exist_ok=True)
-        paths = []
-        for i in range(n):
-            index = len(list(self.out_dir.glob("*.png"))) + 1
-            path = self.out_dir / f"fake-{index:04d}.png"
-            data = solid_png(width, height, color_from(f"{seed}:{i}"))
-            await asyncio.to_thread(path.write_bytes, data)
-            paths.append(path)
-        self.spent_usd = round(self.spent_usd + self.estimate(n) * self.cost_factor, 4)
-        return paths
-
-    async def _call(self, kind: str, **details: Any) -> None:
+    async def run(self, req: ProviderRequest, dest_dir: Path) -> list[Path]:
         await _latency(self.latency_s)
-        self.calls.append({"kind": kind, **details})
+        if req.backend_id != self.backend_id:
+            raise provider_exception(ErrorCode.INVALID, f"request built for {req.backend_id}")
+        self.calls.append(req)
         error = self.failures.draw()
         if error is not None:
-            raise self.failures.exception(error, kind)
+            raise self.failures.exception(error, str(req.body["operation"]))
+        width, height = parse_size(req.body["size"])
+        await asyncio.to_thread(dest_dir.mkdir, parents=True, exist_ok=True)
+        paths = []
+        for index in range(req.body["n"]):
+            paint = Paint.of(req.body, index)
+            data = fingerprint_png(width, height, paint.colour, paint.band, paint.metadata)
+            path = dest_dir / f"{req.request_hash[:16]}-{index + 1:02d}.png"
+            await asyncio.to_thread(path.write_bytes, data)
+            paths.append(path)
+        self.spent_usd = round(self.spent_usd + self.cost_of(req), 4)
+        return paths
 
-    async def generate(
-        self, prompt: str, refs: ResolvedReferences, n: int, size: str
-    ) -> list[Path]:
-        width, height = check_image_request(self.caps, refs, n, size)
-        await self._call("generate", prompt=prompt, n=n, size=size, refs=len(refs.items))
-        return await self._write(prompt, n, width, height)
-
-    async def edit(self, image: Path, instruction: str, refs: ResolvedReferences) -> list[Path]:
-        check_references(self.caps, refs)
-        data = await asyncio.to_thread(image.read_bytes)
-        width, height = png_size(data) or (1024, 1024)
-        await self._call("edit", image=str(image), instruction=instruction, refs=len(refs.items))
-        return await self._write(f"{image.name}:{instruction}", 1, width, height)
+    def cost_of(self, req: ProviderRequest) -> float:
+        return round(req.estimated_cost_usd * self.cost_factor, 4)
 
 
 # ---------------------------------------------------------------- audio helper

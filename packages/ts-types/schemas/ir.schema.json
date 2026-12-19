@@ -116,6 +116,73 @@
       "title": "CameraSpec",
       "type": "object"
     },
+    "CapsuleManifest": {
+      "additionalProperties": false,
+      "description": "Content of one capsule version, stored as a content-addressed JSON asset.",
+      "properties": {
+        "anchors": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "embedding_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "entity": {
+          "$ref": "#/$defs/EntityRef"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ReferenceItem"
+          },
+          "type": "array"
+        },
+        "version": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "voice_asset_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "voice_settings": {
+          "additionalProperties": true,
+          "default": {},
+          "type": "object"
+        }
+      },
+      "required": [
+        "entity",
+        "version",
+        "items",
+        "anchors"
+      ],
+      "title": "CapsuleManifest",
+      "type": "object"
+    },
     "Defect": {
       "additionalProperties": false,
       "properties": {
@@ -244,6 +311,90 @@
       "title": "DialogueLine",
       "type": "object"
     },
+    "EntityProfile": {
+      "additionalProperties": false,
+      "description": "Structured description of a draft; becomes events when it enters the canon.",
+      "properties": {
+        "core": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "donts": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "generation_prompt": {
+          "$ref": "#/$defs/PromptDoc"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "character",
+            "location",
+            "prop",
+            "outfit",
+            "voice",
+            "creature",
+            "faction"
+          ],
+          "type": "string"
+        },
+        "logline": {
+          "default": "",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "palette": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "personality": {
+          "default": "",
+          "type": "string"
+        },
+        "surface": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "voice_brief": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "generation_prompt"
+      ],
+      "title": "EntityProfile",
+      "type": "object"
+    },
     "EntityRef": {
       "additionalProperties": false,
       "properties": {
@@ -279,6 +430,119 @@
       ],
       "title": "Framing",
       "type": "string"
+    },
+    "GenerationSpec": {
+      "additionalProperties": false,
+      "description": "Single adapter input. No URL: they are resolved just before build().",
+      "properties": {
+        "backend_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "dialect": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "instruction": {
+          "default": "",
+          "type": "string"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "media": {
+          "enum": [
+            "image",
+            "video",
+            "audio"
+          ],
+          "type": "string"
+        },
+        "n_outputs": {
+          "default": 1,
+          "maximum": 10,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "operator": {
+          "enum": [
+            "generate",
+            "edit",
+            "continue",
+            "variation",
+            "tts",
+            "voice_design",
+            "upscale"
+          ],
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": true,
+          "default": {},
+          "type": "object"
+        },
+        "planner_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "prompt": {
+          "default": "",
+          "type": "string"
+        },
+        "references": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SpecReference"
+          },
+          "type": "array"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Region"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_asset_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "media",
+        "operator",
+        "backend_id"
+      ],
+      "title": "GenerationSpec",
+      "type": "object"
     },
     "GenerationUnitIR": {
       "additionalProperties": false,
@@ -339,6 +603,34 @@
         "shots"
       ],
       "title": "GenerationUnitIR",
+      "type": "object"
+    },
+    "MentionSegment": {
+      "additionalProperties": false,
+      "properties": {
+        "entity": {
+          "$ref": "#/$defs/EntityRef"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "kind": {
+          "const": "mention",
+          "default": "mention",
+          "type": "string"
+        },
+        "label": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity",
+        "label"
+      ],
+      "title": "MentionSegment",
       "type": "object"
     },
     "Placement": {
@@ -437,6 +729,48 @@
       "title": "Predicate",
       "type": "object"
     },
+    "PromptDoc": {
+      "additionalProperties": false,
+      "properties": {
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "language": {
+          "default": "en",
+          "pattern": "^[a-z]{2}(-[A-Z]{2})?$",
+          "type": "string"
+        },
+        "segments": {
+          "default": [],
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "mention": "#/$defs/MentionSegment",
+                "ref": "#/$defs/RefSegment",
+                "text": "#/$defs/TextSegment"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/TextSegment"
+              },
+              {
+                "$ref": "#/$defs/MentionSegment"
+              },
+              {
+                "$ref": "#/$defs/RefSegment"
+              }
+            ]
+          },
+          "type": "array"
+        }
+      },
+      "title": "PromptDoc",
+      "type": "object"
+    },
     "RefRole": {
       "enum": [
         "identity",
@@ -452,6 +786,30 @@
       ],
       "title": "RefRole",
       "type": "string"
+    },
+    "RefSegment": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "kind": {
+          "const": "ref",
+          "default": "ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "asset_id"
+      ],
+      "title": "RefSegment",
+      "type": "object"
     },
     "ReferenceItem": {
       "additionalProperties": false,
@@ -508,6 +866,58 @@
       "title": "ReferenceItem",
       "type": "object"
     },
+    "ReferenceOverride": {
+      "additionalProperties": false,
+      "description": "Manual change to the package proposed by the reference planner.",
+      "properties": {
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "item": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferenceItem"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "note": {
+          "default": "",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "add",
+            "remove",
+            "replace",
+            "pin"
+          ],
+          "type": "string"
+        },
+        "target_asset_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "title": "ReferenceOverride",
+      "type": "object"
+    },
     "ReferencePackage": {
       "additionalProperties": false,
       "properties": {
@@ -538,6 +948,82 @@
         "planner_version"
       ],
       "title": "ReferencePackage",
+      "type": "object"
+    },
+    "Region": {
+      "additionalProperties": false,
+      "description": "Area targeted by an edit: a normalised box or a mask, and a time range for a video.",
+      "properties": {
+        "box": {
+          "anyOf": [
+            {
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "mask_asset_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "t_end_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "t_start_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "Region",
       "type": "object"
     },
     "RepairPlan": {
@@ -752,6 +1238,43 @@
       "title": "ShotIR",
       "type": "object"
     },
+    "SpecReference": {
+      "additionalProperties": false,
+      "properties": {
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "item": {
+          "$ref": "#/$defs/ReferenceItem"
+        },
+        "scope": {
+          "enum": [
+            "canonical",
+            "approved",
+            "candidate",
+            "temporary"
+          ],
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "auto",
+            "manual",
+            "pinned"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "item",
+        "source",
+        "scope"
+      ],
+      "title": "SpecReference",
+      "type": "object"
+    },
     "StoryIR": {
       "additionalProperties": false,
       "properties": {
@@ -851,6 +1374,29 @@
       ],
       "title": "StoryTime",
       "type": "object"
+    },
+    "TextSegment": {
+      "additionalProperties": false,
+      "properties": {
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "kind": {
+          "const": "text",
+          "default": "text",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "TextSegment",
+      "type": "object"
     }
   },
   "$id": "https://aistudio.local/schemas/ir-v1.json",
@@ -858,11 +1404,26 @@
   "additionalProperties": false,
   "description": "AI Animation Studio intermediate representation, ir_version 1",
   "properties": {
+    "CapsuleManifest": {
+      "$ref": "#/$defs/CapsuleManifest"
+    },
     "Defect": {
       "$ref": "#/$defs/Defect"
     },
+    "EntityProfile": {
+      "$ref": "#/$defs/EntityProfile"
+    },
+    "GenerationSpec": {
+      "$ref": "#/$defs/GenerationSpec"
+    },
     "GenerationUnitIR": {
       "$ref": "#/$defs/GenerationUnitIR"
+    },
+    "PromptDoc": {
+      "$ref": "#/$defs/PromptDoc"
+    },
+    "ReferenceOverride": {
+      "$ref": "#/$defs/ReferenceOverride"
     },
     "ReferencePackage": {
       "$ref": "#/$defs/ReferencePackage"

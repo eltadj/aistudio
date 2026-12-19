@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
@@ -237,9 +238,19 @@ class MediaTools:
         fps: int = 24,
         rgb: tuple[int, int, int] = (128, 128, 128),
         tone_hz: float | None = 440.0,
+        boxes: Sequence[tuple[int, int, int, int, tuple[int, int, int]]] = (),
+        comment: str | None = None,
     ) -> Path:
-        """An H.264/AAC MP4 of one colour (and a sine tone): stand-in output for fakes."""
+        """An H.264/AAC MP4 of one colour (and a sine tone): stand-in output for fakes.
+        `boxes` are filled rectangles (x, y, w, h, rgb) drawn on every frame (the fake
+        fingerprint band); `comment` goes into the container's metadata."""
         colour = "0x{:02x}{:02x}{:02x}".format(*rgb)
+        filters = ",".join(
+            "drawbox=x={}:y={}:w={}:h={}:color=0x{:02x}{:02x}{:02x}:t=fill".format(x, y, w, h, *c)
+            for x, y, w, h, c in boxes
+        )
+        video_filter = ["-vf", filters] if filters else []
+        metadata = ["-metadata", f"comment={comment}"] if comment else []
         inputs = [
             "-f",
             "lavfi",
@@ -263,6 +274,7 @@ class MediaTools:
                 "-nostdin",
                 "-y",
                 *inputs,
+                *video_filter,
                 "-c:v",
                 "libx264",
                 "-preset",
@@ -270,6 +282,7 @@ class MediaTools:
                 "-pix_fmt",
                 "yuv420p",
                 *audio,
+                *metadata,
                 "-movflags",
                 "+faststart",
                 str(dst),

@@ -1,6 +1,6 @@
 # 0004 — Creative Lab, expérience utilisateur et modèle de génération unifié
 
-- Statut : proposé (en attente de validation du fondateur)
+- Statut : accepté (validé par le fondateur le 2026-12-19, avec les choix par défaut de la section 22 du plan)
 - Date : 2026-12-19
 - Ticket : PLAN-R2 (révision du plan) ; mis en œuvre par M3-09, M3-10, L1-01, L1-02
 

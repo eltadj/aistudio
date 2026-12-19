@@ -19,6 +19,16 @@ from studio_core.ir.generation import (
     ReferencePackage,
     RefRole,
 )
+from studio_core.ir.lab import (
+    CapsuleManifest,
+    EntityProfile,
+    GenerationSpec,
+    ReferenceAttrs,
+    ReferenceOverride,
+    Region,
+    SpecReference,
+)
+from studio_core.ir.prompt import MentionSegment, PromptDoc, RefSegment, TextSegment
 from studio_core.ir.qc import Defect, DefectCode, RepairPlan, RepairStep
 from studio_core.ir.shot import CameraSpec, Framing, Placement, Predicate, ShotContract, ShotIR
 from studio_core.ir.story import BeatIR, DialogueLine, SceneIR, StoryIR
@@ -31,6 +41,12 @@ EXPORTED_MODELS: tuple[type[IRModel], ...] = (
     ReferencePackage,
     Defect,
     RepairPlan,
+    # Revision 2 (ADR 0004): Creative Lab and generation spec.
+    PromptDoc,
+    EntityProfile,
+    GenerationSpec,
+    ReferenceOverride,
+    CapsuleManifest,
 )
 
 __all__ = [
@@ -38,25 +54,36 @@ __all__ = [
     "IR_VERSION",
     "BeatIR",
     "CameraSpec",
+    "CapsuleManifest",
     "Defect",
     "DefectCode",
     "DialogueLine",
+    "EntityProfile",
     "EntityRef",
     "Framing",
+    "GenerationSpec",
     "GenerationUnitIR",
     "IRModel",
+    "MentionSegment",
     "Placement",
     "Predicate",
+    "PromptDoc",
     "RefRole",
+    "RefSegment",
+    "ReferenceAttrs",
     "ReferenceItem",
+    "ReferenceOverride",
     "ReferencePackage",
+    "Region",
     "RepairPlan",
     "RepairStep",
     "SceneIR",
     "ShotContract",
     "ShotIR",
+    "SpecReference",
     "StoryIR",
     "StoryTime",
+    "TextSegment",
     "end_of_episode",
     "split_story_pos",
     "story_pos",

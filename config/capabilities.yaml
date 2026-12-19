@@ -40,6 +40,7 @@ models:
     max_ref_images: 10
     max_outputs: 10
     image_sizes: { multiple: 16, min_pixels: 262144, max_pixels: 4608000 }
+    supports: { edit: true, mask_edit: false, variations: true, seed: false }
     cost_usd_per_image: 0.04 # à calibrer: no official price yet
     concurrency: 4
     timeout_s: 300
@@ -77,5 +78,6 @@ models:
     max_ref_images: 10
     max_outputs: 10
     image_sizes: { multiple: 16, min_pixels: 262144, max_pixels: 4608000 }
+    supports: { edit: true, mask_edit: true, variations: true, seed: true }
     cost_usd_per_image: 0.0
     concurrency: 8

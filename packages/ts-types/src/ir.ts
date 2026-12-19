@@ -6,6 +6,21 @@
 
 /**
  * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "RefRole".
+ */
+export type RefRole =
+  | "identity"
+  | "outfit"
+  | "detail"
+  | "prop"
+  | "location_plate"
+  | "keyframe"
+  | "style"
+  | "continuity"
+  | "voice"
+  | "motion";
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
  * via the `definition` "DefectCode".
  */
 export type DefectCode =
@@ -36,32 +51,63 @@ export type Framing =
   | "medium_wide"
   | "wide"
   | "insert";
-/**
- * This interface was referenced by `StudioIR`'s JSON-Schema
- * via the `definition` "RefRole".
- */
-export type RefRole =
-  | "identity"
-  | "outfit"
-  | "detail"
-  | "prop"
-  | "location_plate"
-  | "keyframe"
-  | "style"
-  | "continuity"
-  | "voice"
-  | "motion";
 
 /**
  * AI Animation Studio intermediate representation, ir_version 1
  */
 export interface StudioIR {
+  CapsuleManifest?: CapsuleManifest;
   Defect?: Defect;
+  EntityProfile?: EntityProfile;
+  GenerationSpec?: GenerationSpec;
   GenerationUnitIR?: GenerationUnitIR;
+  PromptDoc?: PromptDoc;
+  ReferenceOverride?: ReferenceOverride;
   ReferencePackage?: ReferencePackage;
   RepairPlan?: RepairPlan;
   ShotIR?: ShotIR;
   StoryIR?: StoryIR;
+}
+/**
+ * Content of one capsule version, stored as a content-addressed JSON asset.
+ *
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "CapsuleManifest".
+ */
+export interface CapsuleManifest {
+  anchors: string[];
+  embedding_model?: string | null;
+  entity: EntityRef;
+  ir_version?: "1";
+  items: ReferenceItem[];
+  version: number;
+  voice_asset_id?: string | null;
+  voice_settings?: {
+    [k: string]: unknown | undefined;
+  };
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "EntityRef".
+ */
+export interface EntityRef {
+  entity_id: string;
+  ir_version?: "1";
+  slug: string;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "ReferenceItem".
+ */
+export interface ReferenceItem {
+  asset_id: string;
+  entity?: EntityRef | null;
+  ir_version?: "1";
+  label: string;
+  media: "image" | "video" | "audio";
+  reason: string;
+  role: RefRole;
+  sha256: string;
 }
 /**
  * This interface was referenced by `StudioIR`'s JSON-Schema
@@ -83,13 +129,111 @@ export interface Defect {
   t_start_ms: number;
 }
 /**
+ * Structured description of a draft; becomes events when it enters the canon.
+ *
  * This interface was referenced by `StudioIR`'s JSON-Schema
- * via the `definition` "EntityRef".
+ * via the `definition` "EntityProfile".
  */
-export interface EntityRef {
-  entity_id: string;
+export interface EntityProfile {
+  core?: {
+    [k: string]: string | undefined;
+  };
+  donts?: string[];
+  generation_prompt: PromptDoc;
   ir_version?: "1";
-  slug: string;
+  kind: "character" | "location" | "prop" | "outfit" | "voice" | "creature" | "faction";
+  logline?: string;
+  name: string;
+  palette?: string[];
+  personality?: string;
+  surface?: {
+    [k: string]: string | undefined;
+  };
+  tags?: string[];
+  voice_brief?: string;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "PromptDoc".
+ */
+export interface PromptDoc {
+  ir_version?: "1";
+  language?: string;
+  segments?: (TextSegment | MentionSegment | RefSegment)[];
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "TextSegment".
+ */
+export interface TextSegment {
+  ir_version?: "1";
+  kind?: "text";
+  text: string;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "MentionSegment".
+ */
+export interface MentionSegment {
+  entity: EntityRef;
+  ir_version?: "1";
+  kind?: "mention";
+  label: string;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "RefSegment".
+ */
+export interface RefSegment {
+  asset_id: string;
+  ir_version?: "1";
+  kind?: "ref";
+}
+/**
+ * Single adapter input. No URL: they are resolved just before build().
+ *
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "GenerationSpec".
+ */
+export interface GenerationSpec {
+  backend_id: string;
+  dialect?: string | null;
+  instruction?: string;
+  ir_version?: "1";
+  media: "image" | "video" | "audio";
+  n_outputs?: number;
+  operator: "generate" | "edit" | "continue" | "variation" | "tts" | "voice_design" | "upscale";
+  params?: {
+    [k: string]: unknown | undefined;
+  };
+  planner_version?: string | null;
+  prompt?: string;
+  references?: SpecReference[];
+  region?: Region | null;
+  source_asset_id?: string | null;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "SpecReference".
+ */
+export interface SpecReference {
+  ir_version?: "1";
+  item: ReferenceItem;
+  scope: "canonical" | "approved" | "candidate" | "temporary";
+  source: "auto" | "manual" | "pinned";
+}
+/**
+ * Area targeted by an edit: a normalised box or a mask, and a time range for a video.
+ *
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "Region".
+ */
+export interface Region {
+  box?: [unknown, unknown, unknown, unknown] | null;
+  ir_version?: "1";
+  mask_asset_id?: string | null;
+  t_end_ms?: number | null;
+  t_start_ms?: number | null;
 }
 /**
  * This interface was referenced by `StudioIR`'s JSON-Schema
@@ -211,6 +355,19 @@ export interface StoryTime {
   shot?: number;
 }
 /**
+ * Manual change to the package proposed by the reference planner.
+ *
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "ReferenceOverride".
+ */
+export interface ReferenceOverride {
+  ir_version?: "1";
+  item?: ReferenceItem | null;
+  note?: string;
+  op: "add" | "remove" | "replace" | "pin";
+  target_asset_id?: string | null;
+}
+/**
  * This interface was referenced by `StudioIR`'s JSON-Schema
  * via the `definition` "ReferencePackage".
  */
@@ -219,20 +376,6 @@ export interface ReferencePackage {
   ir_version?: "1";
   items: ReferenceItem[];
   planner_version: string;
-}
-/**
- * This interface was referenced by `StudioIR`'s JSON-Schema
- * via the `definition` "ReferenceItem".
- */
-export interface ReferenceItem {
-  asset_id: string;
-  entity?: EntityRef | null;
-  ir_version?: "1";
-  label: string;
-  media: "image" | "video" | "audio";
-  reason: string;
-  role: RefRole;
-  sha256: string;
 }
 /**
  * This interface was referenced by `StudioIR`'s JSON-Schema

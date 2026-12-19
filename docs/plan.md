@@ -1120,6 +1120,7 @@ class EntityProfile(IRModel):
 
 class ReferenceAttrs(IRModel):
     """Métadonnées structurées d'une référence ; utilisées par le planificateur."""
+    view_yaw: int | None = None          # -180..180, 0 = face caméra (même sens que capsule_items.view_yaw)
     expression: str | None = None        # neutral, joy, anger, sadness, surprise, fear, ou libre
     pose: str | None = None              # idle, walk, run, sit, point, ou libre
     framing: Framing | None = None
@@ -1247,6 +1248,8 @@ class AudioBackend(Protocol):                                                   
 ```
 
 - `build` vérifie la spec contre les capacités : opérateur supporté, nombre de références, durée, ratio, taille, nombre de sorties. Il vérifie aussi que chaque balise `@ImageN` a son média.
+- `ResolvedReferences` porte, en plus des références dans l’ordre de la spec, la source résolue (`source` : `ResolvedVideo` ou `ResolvedImage`, pour `source_asset_id`) et le masque (`mask`). `build` refuse des références résolues qui ne sont pas exactement celles de la spec.
+- Paramètres vidéo : `params.duration` et `params.ratio` ; une édition garde la durée et le cadre de la source, une continuation prend par défaut le cadre du clip qu’elle prolonge. Paramètre image : `params.size`, ou la taille de la source pour une édition ou une variation.
 - Une zone (`Region`) part en masque si `supports.mask_edit` est vrai. Sinon, elle part en consigne textuelle localisée accompagnée du recadrage en référence ; ce repli est noté dans `spec.instruction`.
 
 ### Adaptateur Muse Video 2 (Meta Model API)
@@ -2468,11 +2471,11 @@ Un test d’interface qui vérifie seulement « une image est affichée » ne pr
 
 `FakeImageBackend` et `FakeVideoBackend` produisent des médias dont le contenu encode leur origine :
 
-- couleur de fond = `color_from(sha256(prompt) ⊕ sha256 de la première référence ⊕ index de sortie)` ;
-- bandeau de 8 cases qui code l’index de sortie et les 4 premiers caractères du hash de la spec ;
+- couleur de fond = `color_from(sha256(sha256(texte) ⊕ sha256 de la première référence ‖ index de sortie))`, où le texte est le prompt de la spec (suivi d’un saut de ligne et de la consigne pour une édition) ; sans référence, le second terme vaut zéro ;
+- bandeau de 8 cases grises en bas de l’image (niveau `8 + 16 × valeur`) : index de sortie, les 4 premiers caractères hexadécimaux du hash de la spec, une case de parité (XOR des cinq) et deux cases d’étalonnage (0 et 15) ;
 - dimensions et durée exactement conformes à la spec.
 
-Le fake écrit aussi dans les métadonnées de sortie la liste des SHA-256 de références qu’il a « reçues ».
+Le fake écrit aussi dans les métadonnées de sortie (bloc texte `studio:fake` du PNG, `comment` du MP4) le hash de la spec, l’index et la liste des SHA-256 de références qu’il a « reçues ». Le calcul et la lecture sont dans `studio_core/media/fingerprint.py`, que les helpers navigateur reproduisent.
 
 **2. Contrôles serveur** (intégration).
 
@@ -2579,14 +2582,14 @@ M2-05 est repris par U1-07 : les pages de canon deviennent des onglets de la fic
 
 ### M3 — Fournisseurs (semaines 5 et 6, puis 1,5 semaine après la révision 2)
 
-Ordre dans le jalon : M3-01 à M3-03 ✅, puis M3-09, M3-04, M3-05, M3-06, M3-07, M3-10, M3-11, M3-08.
+Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, puis M3-04, M3-05, M3-06, M3-07, M3-10, M3-11, M3-08.
 
 | ID | Tâche | Critères d’acceptation |
 | --- | --- | --- |
 | M3-01 ✅ | `providers/base.py`, chargement de `capabilities.yaml`, normalisation des erreurs | Clé inconnue dans le YAML = erreur au démarrage |
 | M3-02 ✅ | `BudgetGuard` + `cost_ledger` | 20 réservations concurrentes ne dépassent jamais le budget ; `BudgetExceeded` non retentable |
 | M3-03 ✅ | `FakeVideoBackend`, `FakeImageBackend`, `FakeLLM` | Échecs, latence et coût configurables |
-| M3-09 *(nouveau)* | ADR 0004, partie contrat : `PromptDoc`, `GenerationSpec`, `SpecReference`, `Region`, `ReferenceOverride`, `ReferenceAttrs`, `EntityProfile`, `CapsuleManifest` ; protocoles `build(spec)` / `run` ; fakes adaptés avec empreinte visuelle (section 19) ; schémas et types TS régénérés | Tests des fakes portés et verts ; aller-retour JSON des nouveaux modèles ; spec avec balise sans média refusée par `build` ; la couleur d’une sortie factice change quand la première référence change ; `pnpm gen:api` et `export_schemas` à jour |
+| M3-09 ✅ *(nouveau)* | ADR 0004, partie contrat : `PromptDoc`, `GenerationSpec`, `SpecReference`, `Region`, `ReferenceOverride`, `ReferenceAttrs`, `EntityProfile`, `CapsuleManifest` ; protocoles `build(spec)` / `run` ; fakes adaptés avec empreinte visuelle (section 19) ; schémas et types TS régénérés | Tests des fakes portés et verts ; aller-retour JSON des nouveaux modèles ; spec avec balise sans média refusée par `build` ; la couleur d’une sortie factice change quand la première référence change ; `pnpm gen:api` et `export_schemas` à jour |
 | M3-04 *(révisé)* | `MetaMuseVideoBackend` : `build(spec)` pour generate, edit et continue ; `submit`, `poll`, `download`, normalisation vidéo | Snapshots des corps de requête pour les trois opérateurs ; cassettes pour statuts et erreurs ; balise sans média refusée avant envoi |
 | M3-05 | `FalMuseVideoBackend` | La même suite de tests de contrat passe, paramétrée sur les deux back ends |
 | M3-06 *(révisé)* | `MetaMuseImageBackend` (+ fal) : generate (1 à 10 sorties), edit, variation, masque si `supports.mask_edit`, sinon repli textuel | Tests de contrat ; tailles multiples de 16 respectées ; N sorties = N fichiers ; repli de zone noté dans la spec |
@@ -2808,7 +2811,7 @@ Storage tests start MinIO the same way; set `TEST_S3_ENDPOINT_URL` (and `TEST_S3
 
 ## 22. Décisions ouvertes
 
-Ces points ne bloquent pas le démarrage : l’agent applique le choix par défaut et le fondateur tranche avant le jalon indiqué.
+Ces points ne bloquent pas le démarrage : l’agent applique le choix par défaut et le fondateur tranche avant le jalon indiqué. Les choix par défaut de la révision 2 ont été validés avec le plan révisé le 19 décembre 2026 ; ils restent révisables avant le jalon indiqué.
 
 | Décision | Choix par défaut | À trancher avant |
 | --- | --- | --- |
@@ -2822,7 +2825,7 @@ Ces points ne bloquent pas le démarrage : l’agent applique le choix par défa
 | Langue des épisodes | Anglais, sous-titres FR en option | M8 |
 | Upscaler 720p → 1080p | À évaluer sur 5 plans de référence | M8 |
 | Conditions commerciales et droits sur les sorties de chaque fournisseur | Lecture des conditions + avis juridique | Avant la première monétisation |
-| **Révision 2** — Place du Lab complet (L2) | Avant le compilateur (M4) ; alternative : après M8 pour un premier épisode vers la semaine 12, avec lieux et voix créés plus tard | Validation du plan révisé |
+| **Révision 2** — Place du Lab complet (L2) | Avant le compilateur (M4) ; alternative : après M8 pour un premier épisode vers la semaine 12, avec lieux et voix créés plus tard | ✅ Tranché le 19 décembre 2026 : avant M4 |
 | **Révision 2** — Plafond quotidien du Lab et seuil de confirmation | 30 $ par jour ; confirmation au-delà de 1 $ | L1 |
 | **Révision 2** — Mode par défaut | Copilot | L1 |
 | **Révision 2** — Voix | Item de capsule du personnage ; une entité `voice` partagée seulement si deux personnages partagent une voix | L1-09 |

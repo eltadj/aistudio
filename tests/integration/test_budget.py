@@ -278,15 +278,15 @@ async def test_ledger_constraints(db: Database) -> None:
 async def test_guarded_fake_video_job_settles_at_the_billed_cost(db: Database) -> None:
     from studio_core.providers.fake import FakeVideoBackend
     from studio_core.providers.registry import load_capabilities
-    from tests.factories import generation_unit as unit
-    from tests.factories import resolved_refs as refs
+    from tests.factories import resolve, spec
 
     episode_id = await make_episode(db, budget="5")
     guard = BudgetGuard(db, config())
     backend = load_capabilities(CONFIG).build("fake.video", cost_usd_per_s=0.16, cost_factor=1.25)
     assert isinstance(backend, FakeVideoBackend)
 
-    request = backend.build_generate(unit(duration_s=6), refs())
+    generation = spec(params={"duration": 6, "ratio": "9:16"})
+    request = backend.build(generation, resolve(generation))
     submitted = await guard.submit(backend, request, units=6, unit="seconds", episode_id=episode_id)
     status = await backend.poll(submitted.handle)
     assert status.done

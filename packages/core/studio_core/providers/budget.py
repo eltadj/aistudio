@@ -6,9 +6,10 @@
     ...                                            # poll until the job is done
     await guard.settle(submitted.reservation.id, actual_usd)
 
-    async with guard.spend(provider="meta.muse-image-2", usd=0.12, units=3, unit="images",
-                           episode_id=...) as spend:
-        paths = await image_backend.generate(...)
+    request = image_backend.build(spec, refs)
+    async with guard.spend(provider=request.backend_id, usd=request.estimated_cost_usd,
+                           units=3, unit="images", episode_id=...) as spend:
+        paths = await image_backend.run(request, dest_dir)
         spend.record(usd=0.12)                     # settled on exit, released on error
 
 Each reservation is checked in its own transaction, with the episode row locked

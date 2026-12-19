@@ -1,20 +1,32 @@
-"""M3-03: fake video, image and LLM back ends (failures, latency, cost)."""
+"""M3-03 and M3-09: fake video, image and LLM back ends (failures, latency, cost) and the
+visual fingerprint of their outputs (docs/plan.md, section 19)."""
 
 from __future__ import annotations
 
 import asyncio
+import json
 import shutil
+import subprocess
 import time
 import wave
 from io import BytesIO
 from pathlib import Path
-from uuid import uuid4
 
 import pytest
 from pydantic import BaseModel
 
 from studio_core.config import MediaConfig
 from studio_core.errors import ContentPolicyViolation, ProviderError, ProviderUnavailable
+from studio_core.ir.lab import Region
+from studio_core.media.fingerprint import (
+    TEXT_KEY,
+    Fingerprint,
+    colour_close,
+    decode_png,
+    fingerprint_colour,
+    png_text,
+    read_fingerprint,
+)
 from studio_core.media.probe import MediaTools
 from studio_core.media.synth import png_size, solid_png, tone_wav
 from studio_core.providers.base import (
@@ -22,9 +34,10 @@ from studio_core.providers.base import (
     ErrorCode,
     ImageBackend,
     JobState,
-    ResolvedVideo,
+    ResolvedImage,
     VideoBackend,
     is_retryable,
+    spec_hash,
 )
 from studio_core.providers.fake import (
     FakeFailures,
@@ -35,8 +48,7 @@ from studio_core.providers.fake import (
 )
 from studio_core.providers.llm import LLMCall
 from studio_core.providers.registry import load_capabilities
-from tests.factories import generation_unit as unit
-from tests.factories import resolved_refs as refs
+from tests.factories import asset_uuid, ref_item, resolve, source_image, source_video, spec
 
 CONFIG = Path(__file__).resolve().parents[2] / "config"
 CAPS = load_capabilities(CONFIG)
@@ -47,75 +59,137 @@ def video(**kwargs: object) -> FakeVideoBackend:
     return CAPS.build("fake.video", **kwargs)  # type: ignore[no-any-return]
 
 
+def image(**kwargs: object) -> FakeImageBackend:
+    return CAPS.build("fake.image", **kwargs)  # type: ignore[no-any-return]
+
+
+def built(backend: FakeVideoBackend, **kwargs: object):  # type: ignore[no-untyped-def]
+    s = spec(**kwargs)  # type: ignore[arg-type]
+    return backend.build(s, resolve(s))
+
+
 # ---------------------------------------------------------------- video
 def test_registry_builds_fakes_that_satisfy_the_protocols() -> None:
     v = video()
     assert isinstance(v, FakeVideoBackend) and isinstance(v, VideoBackend)
-    i = CAPS.build("fake.image")
+    i = image()
     assert isinstance(i, FakeImageBackend) and isinstance(i, ImageBackend)
     assert v.capabilities().backend_id == "fake.video"
 
 
-def test_builders_are_pure_and_priced() -> None:
+def test_build_is_pure_and_priced() -> None:
     backend = video(cost_usd_per_s=0.16)
-    a = backend.build_generate(unit(), refs())
-    b = video(cost_usd_per_s=0.16).build_generate(unit(), refs())
+    a = built(backend)
+    b = built(video(cost_usd_per_s=0.16))
     assert a == b and a.estimated_cost_usd == pytest.approx(0.96)
     assert a.body["duration"] == 6 and a.body["ratio"] == "9:16"
+    assert a.body["operation"] == "generate"
     assert [r["tag"] for r in a.body["references"]] == ["@Image1", "@Image2"]
-    assert a.body["prompt"].splitlines()[0].startswith("Shot 1, 0-2s: medium_close_up.")
-    assert "Mira @Image1" in a.body["prompt"]
-    assert video().build_generate(unit(), refs()).estimated_cost_usd == 0.0  # caps price
+    assert a.body["prompt"].startswith("Mira @Image1 raises")
+    assert a.body["spec_hash"] == spec_hash(spec())
+    assert built(video()).estimated_cost_usd == 0.0  # capability price
 
-    source = ResolvedVideo(
-        asset_id=uuid4(),
-        sha256="a" * 64,
-        url="https://cdn.test/v.mp4",
-        duration_s=6.0,
-        width=720,
-        height=1280,
-        fps=24,
-    )
-    edit = backend.build_edit(source, "make the scarf red", refs())
-    assert edit.body["operation"] == "edit" and edit.body["source_video"] == source.url
-    cont = backend.build_continue(source, unit(), refs())
-    assert cont.body["previous_video"] == source.url
+    # An edit keeps the source's length and frame; a continuation defaults to its frame.
+    edit = built(backend, operator="edit", source=True, prompt="", instruction="make it red")
+    assert edit.body["operation"] == "edit" and edit.body["source"]["url"].endswith("source.mp4")
+    assert (edit.body["duration"], edit.body["ratio"]) == (6, "9:16")
+    s = spec(operator="continue", source=True, params={"duration": 4})
+    cont = backend.build(s, resolve(s, source=source_video(width=1280, height=720)))
+    assert (cont.body["duration"], cont.body["ratio"]) == (4, "16:9")
 
 
 NARROW = CAPS.get("fake.video").model_copy(
-    update={"duration_s": DurationRange(min=5, max=10), "ratios": ["9:16"]}
+    update={
+        "duration_s": DurationRange(min=5, max=10),
+        "ratios": ["9:16"],
+        "supports": CAPS.get("fake.video").supports.model_copy(update={"continue_": False}),
+    }
 )
 
 
 @pytest.mark.parametrize(
-    ("make", "message"),
+    ("kwargs", "message"),
     [
-        (lambda b: b.build_generate(unit(duration_s=12), refs()), "duration 12s out of range"),
-        (lambda b: b.build_generate(unit(duration_s=4), refs()), "duration 4s out of range"),
-        (lambda b: b.build_generate(unit(aspect="16:9"), refs()), "ratio 16:9 refused"),
-        (lambda b: b.build_generate(unit(), refs(images=21)), "20 reference image"),
-        (lambda b: b.build_generate(unit(), refs(images=1, videos=6)), "5 reference video"),
+        ({"params": {"duration": 12, "ratio": "9:16"}}, "duration 12s out of range"),
+        ({"params": {"duration": 4, "ratio": "9:16"}}, "duration 4s out of range"),
+        ({"params": {"duration": 6, "ratio": "16:9"}}, "ratio 16:9 refused"),
+        ({"params": {"ratio": "9:16"}}, "params.duration"),
+        ({"params": {"duration": 6}}, "params.ratio"),
+        ({"images": 21}, "20 reference image"),
+        ({"images": 1, "videos": 6, "prompt": "x"}, "5 reference video"),
+        ({"prompt": "Mira @Image3 waves."}, "@Image3 has no media"),
+        ({"prompt": "Gus @Video1 rolls."}, "@Video1 has no media"),
+        ({"operator": "continue", "source": True}, "operator continue not supported"),
+        ({"backend_id": "fake.other"}, "spec is for fake.other"),
+        ({"n_outputs": 2}, "2 outputs"),
     ],
 )
-def test_builders_refuse_what_the_model_cannot_take(make: object, message: str) -> None:
+def test_build_refuses_what_the_model_cannot_take(kwargs: dict[str, object], message: str) -> None:
+    s = spec(**kwargs)  # type: ignore[arg-type]
     with pytest.raises(ProviderError, match=message) as refused:
-        make(FakeVideoBackend(NARROW))  # type: ignore[operator]
+        FakeVideoBackend(NARROW).build(s, resolve(s))
     assert refused.value.extra["provider_code"] == "invalid" and not is_retryable(refused.value)
+
+
+def test_build_refuses_references_that_do_not_match_the_spec() -> None:
+    backend = video()
+    s = spec()
+    other = spec(references=[ref_item("image", 0), ref_item("image", 5)])
+    with pytest.raises(ProviderError, match="differ from the spec"):
+        backend.build(s, resolve(other))
+    with pytest.raises(ProviderError, match="not resolved"):
+        backend.build(spec(operator="edit", source=True, instruction="x"), resolve(s))
+    edit = spec(operator="edit", source=True, instruction="x")
+    with pytest.raises(ProviderError, match="needs a video source"):
+        backend.build(edit, resolve(edit, source=source_image()))
+    with pytest.raises(ProviderError, match="not an output size"):
+        backend.build(edit, resolve(edit, source=source_video(width=700, height=1280)))
+    mask = Region(mask_asset_id=s.references[0].item.asset_id)
+    masked = spec(operator="edit", source=True, instruction="x", region=mask)
+    with pytest.raises(ProviderError, match="mask edits not supported"):
+        backend.build(masked, resolve(masked))
 
 
 async def test_job_lifecycle_and_cost() -> None:
     backend = video(polls_until_done=3, cost_usd_per_s=0.1, cost_factor=1.5)
-    handle = await backend.submit(backend.build_generate(unit(), refs()))
+    handle = await backend.submit(built(backend))
     states = [(await backend.poll(handle)).state for _ in range(4)]
     assert states == [JobState.QUEUED, JobState.RUNNING, JobState.COMPLETED, JobState.COMPLETED]
     assert backend.cost_of(handle) == pytest.approx(0.9)  # 6 s x 0.1 x 1.5
     assert len(backend.submitted) == 1
 
 
+def _run(*argv: str) -> bytes:
+    return subprocess.run(argv, check=True, capture_output=True).stdout
+
+
+def video_fingerprint(path: Path, at_s: float, width: int, height: int) -> Fingerprint:
+    """The fingerprint of one decoded frame (raw rgb24) of a video."""
+    raw = _run(
+        "ffmpeg", "-v", "error", "-ss", str(at_s), "-i", str(path), "-frames:v", "1",
+        "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+    )  # fmt: skip
+
+    def pixel(x: int, y: int) -> tuple[int, int, int]:
+        i = (y * width + x) * 3
+        return raw[i], raw[i + 1], raw[i + 2]
+
+    return read_fingerprint(width, height, pixel)
+
+
+def video_comment(path: Path) -> dict[str, object]:
+    out = _run(
+        "ffprobe", "-v", "error", "-show_entries", "format_tags=comment", "-of", "json", str(path)
+    )
+    return json.loads(json.loads(out)["format"]["tags"]["comment"])  # type: ignore[no-any-return]
+
+
 @needs_ffmpeg
-async def test_download_matches_the_request(tmp_path: Path) -> None:
+async def test_download_matches_the_spec_and_carries_the_fingerprint(tmp_path: Path) -> None:
     backend = video(cache_dir=tmp_path / "cache")
-    handle = await backend.submit(backend.build_generate(unit(duration_s=4, aspect="16:9"), refs()))
+    s = spec(params={"duration": 4, "ratio": "16:9"})
+    request = backend.build(s, resolve(s))
+    handle = await backend.submit(request)
     with pytest.raises(ProviderError, match="not completed"):
         await backend.download(handle, tmp_path / "early.mp4")
     await backend.poll(handle)
@@ -124,6 +198,14 @@ async def test_download_matches_the_request(tmp_path: Path) -> None:
     assert (info.width, info.height) == (1280, 720)
     assert info.duration_ms is not None and abs(info.duration_ms - 4000) < 150
     assert info.fps == 24 and info.has_audio
+
+    seen = await asyncio.to_thread(video_fingerprint, out, 1.0, 1280, 720)
+    expected = fingerprint_colour(s.prompt, s.references[0].item.sha256, 0)
+    assert colour_close(seen.colour, expected), (seen.colour, expected)
+    assert seen.valid and seen.index == 0 and seen.hash_prefix == spec_hash(s)[:4]
+    comment = await asyncio.to_thread(video_comment, out)
+    assert comment["references"] == [r.item.sha256 for r in s.references]
+
     # A second download of the same request comes from the cache.
     again = await backend.download(handle, tmp_path / "again.mp4")
     assert again.read_bytes() == out.read_bytes()
@@ -135,7 +217,7 @@ async def test_scripted_failures_at_poll() -> None:
         script=[ErrorCode.CONTENT_POLICY, None, ErrorCode.OVERLOADED], retryable=True
     )
     backend = video(failures=failures)
-    request = backend.build_generate(unit(), refs())
+    request = built(backend)
     handles = [await backend.submit(request) for _ in range(3)]
     statuses = [await backend.poll(h) for h in handles]
     assert [s.state for s in statuses] == [JobState.FAILED, JobState.COMPLETED, JobState.FAILED]
@@ -153,7 +235,7 @@ async def test_failures_at_submit_and_fail_rate() -> None:
         failures=FakeFailures(fail_rate=1.0, error_code=ErrorCode.RATE_LIMITED), fail_at="submit"
     )
     with pytest.raises(ProviderError) as refused:
-        await backend.submit(backend.build_generate(unit(), refs()))
+        await backend.submit(built(backend))
     assert refused.value.code == "rate_limited" and is_retryable(refused.value)
     assert backend.jobs == {}
 
@@ -171,48 +253,119 @@ async def test_failures_at_submit_and_fail_rate() -> None:
 async def test_latency_is_applied() -> None:
     backend = video(latency_s=0.05)
     start = time.perf_counter()
-    await asyncio.gather(
-        *(backend.submit(backend.build_generate(unit(), refs())) for _ in range(3))
-    )
+    await asyncio.gather(*(backend.submit(built(backend)) for _ in range(3)))
     elapsed = time.perf_counter() - start
     assert 0.05 <= elapsed < 0.5  # concurrent calls overlap
 
 
 # ---------------------------------------------------------------- image
-async def test_image_generate_and_edit(tmp_path: Path) -> None:
-    backend = CAPS.build("fake.image", out_dir=tmp_path, cost_usd_per_image=0.04)
-    paths = await backend.generate("Mira turnaround", refs(images=3), 3, "720x1280")
+def image_spec(**kwargs: object):  # type: ignore[no-untyped-def]
+    return spec(media="image", **kwargs)  # type: ignore[arg-type]
+
+
+async def test_image_generate_edit_and_variation(tmp_path: Path) -> None:
+    backend = image(cost_usd_per_image=0.04)
+    s = image_spec(n_outputs=3)
+    request = backend.build(s, resolve(s))
+    assert request.estimated_cost_usd == pytest.approx(0.12) and request.body["n"] == 3
+    paths = await backend.run(request, tmp_path / "gen")
     assert len(paths) == 3 and len({p.read_bytes() for p in paths}) == 3
     assert all(png_size(p.read_bytes()) == (720, 1280) for p in paths)
-    assert backend.spent_usd == pytest.approx(0.12) and backend.estimate(2) == pytest.approx(0.08)
+    assert backend.spent_usd == pytest.approx(0.12)
+    # Same request, same bytes: outputs are deterministic.
+    again = await backend.run(request, tmp_path / "again")
+    assert [p.read_bytes() for p in again] == [p.read_bytes() for p in paths]
 
-    edited = await backend.edit(paths[0], "add a bandage on the left hand", refs(images=1))
-    assert png_size(edited[0].read_bytes()) == (720, 1280)
-    assert [c["kind"] for c in backend.calls] == ["generate", "edit"]
+    edit = image_spec(
+        operator="edit",
+        source=True,
+        prompt="",
+        instruction="add a bandage on the left hand",
+        images=1,
+        params={},
+        region=Region(box=(0.1, 0.5, 0.3, 0.2)),
+    )
+    req = backend.build(edit, resolve(edit, source=source_image(832, 1216)))
+    assert req.body["size"] == "832x1216" and req.body["region"]["box"] == [0.1, 0.5, 0.3, 0.2]
+    edited = await backend.run(req, tmp_path / "edit")
+    assert png_size(edited[0].read_bytes()) == (832, 1216)
+
+    variation = image_spec(operator="variation", source=True, images=0, prompt="", n_outputs=2)
+    assert len(await backend.run(backend.build(variation, resolve(variation)), tmp_path)) == 2
+    operations = [c.body["operation"] for c in backend.calls]
+    assert operations == ["generate", "generate", "edit", "variation"]
+
+
+def test_image_mask_edit_needs_the_resolved_mask() -> None:
+    backend = image()  # fake.image declares mask_edit
+    mask_id = asset_uuid("mask", 0)
+    s = image_spec(
+        operator="edit", source=True, prompt="", instruction="pointier ears",
+        region=Region(mask_asset_id=mask_id),
+    )  # fmt: skip
+    mask = ResolvedImage(asset_id=mask_id, sha256="f" * 64, url="https://cdn.test/m.png",
+                         width=720, height=1280)  # fmt: skip
+    assert backend.build(s, resolve(s, mask=mask)).body["mask"] == "https://cdn.test/m.png"
+    with pytest.raises(ProviderError, match=r"mask .* is not resolved"):
+        backend.build(s, resolve(s))
+    plain = image_spec()
+    with pytest.raises(ProviderError, match="without a region mask"):
+        backend.build(plain, resolve(plain, mask=mask))
+
+
+async def test_image_outputs_carry_the_fingerprint(tmp_path: Path) -> None:
+    backend = image()
+    s = image_spec(n_outputs=2)
+    paths = await backend.run(backend.build(s, resolve(s)), tmp_path)
+    for index, path in enumerate(paths):
+        data = path.read_bytes()
+        seen = read_fingerprint(*decode_png(data))
+        assert seen.colour == fingerprint_colour(s.prompt, s.references[0].item.sha256, index)
+        assert seen.valid and seen.index == index and seen.hash_prefix == spec_hash(s)[:4]
+        meta = json.loads(png_text(data)[TEXT_KEY])
+        assert meta == {
+            "spec_hash": spec_hash(s),
+            "index": index,
+            "references": [r.item.sha256 for r in s.references],
+        }
+
+    # The colour changes when the first reference changes (and only the reference).
+    swapped = image_spec(references=[ref_item("image", 7), ref_item("image", 1)])
+    other = await backend.run(backend.build(swapped, resolve(swapped)), tmp_path / "b")
+    first = read_fingerprint(*decode_png(paths[0].read_bytes())).colour
+    assert read_fingerprint(*decode_png(other[0].read_bytes())).colour != first
+    later = image_spec(references=[ref_item("image", 0), ref_item("image", 7)])
+    same = await backend.run(backend.build(later, resolve(later)), tmp_path / "c")
+    assert read_fingerprint(*decode_png(same[0].read_bytes())).colour == first
 
 
 @pytest.mark.parametrize(
-    ("n", "size", "images", "message"),
+    ("kwargs", "message"),
     [
-        (1, "1000x1000", 0, "multiples of 16"),
-        (1, "256x256", 0, "pixels"),
-        (11, "1024x1024", 0, "11 outputs"),
-        (1, "1024x1024", 11, "10 reference image"),
-        (1, "big", 0, "WIDTHxHEIGHT"),
+        ({"params": {"size": "1000x1000"}}, "multiples of 16"),
+        ({"params": {"size": "256x256"}}, "pixels"),
+        ({"params": {}}, "params.size"),
+        ({"n_outputs": 11}, "less than or equal to 10"),
+        ({"images": 11}, "10 reference image"),
+        ({"params": {"size": "big"}}, "WIDTHxHEIGHT"),
+        ({"operator": "upscale", "source": True, "prompt": ""}, "upscale not supported"),
     ],
 )
-async def test_image_requests_are_checked(n: int, size: str, images: int, message: str) -> None:
-    backend = CAPS.build("fake.image")
-    with pytest.raises(ProviderError, match=message):
-        await backend.generate("x", refs(images=images), n, size)
+def test_image_specs_are_checked(kwargs: dict[str, object], message: str) -> None:
+    backend = image()
+    with pytest.raises((ProviderError, ValueError), match=message):
+        s = image_spec(**kwargs)
+        backend.build(s, resolve(s))
     assert backend.calls == []  # refused before the "network"
 
 
-async def test_image_failures() -> None:
-    backend = CAPS.build("fake.image", failures=FakeFailures(script=[ErrorCode.CONTENT_POLICY]))
+async def test_image_failures(tmp_path: Path) -> None:
+    backend = image(failures=FakeFailures(script=[ErrorCode.CONTENT_POLICY]))
+    request = backend.build(image_spec(), resolve(image_spec()))
     with pytest.raises(ContentPolicyViolation):
-        await backend.generate("a famous mouse", refs(images=0), 1, "1024x1024")
-    assert len(await backend.generate("Mira", refs(images=0), 1, "1024x1024")) == 1
+        await backend.run(request, tmp_path)
+    assert len(await backend.run(request, tmp_path)) == 1
+    assert backend.spent_usd == 0.0
 
 
 # ---------------------------------------------------------------- LLM

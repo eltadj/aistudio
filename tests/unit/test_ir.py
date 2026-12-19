@@ -166,7 +166,26 @@ def test_committed_schema_and_types_are_up_to_date() -> None:
         "ReferencePackage",
         "Defect",
         "RepairPlan",
+        "PromptDoc",
+        "EntityProfile",
+        "GenerationSpec",
+        "ReferenceOverride",
+        "CapsuleManifest",
     }
     ts = (ROOT / "packages/ts-types/src/ir.ts").read_text()
-    for name in ("StoryIR", "ShotIR", "ShotContract", "Predicate", "ReferencePackage", "Defect"):
+    for name in (
+        "StoryIR",
+        "ShotIR",
+        "ShotContract",
+        "Predicate",
+        "ReferencePackage",
+        "Defect",
+        "PromptDoc",
+        "MentionSegment",
+        "GenerationSpec",
+        "SpecReference",
+        "Region",
+        "ReferenceOverride",
+        "CapsuleManifest",
+    ):
         assert f"export interface {name} " in ts

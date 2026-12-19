@@ -1,19 +1,22 @@
-"""Provider contract (docs/plan.md, section 10).
+"""Provider contract (docs/plan.md, section 10; revision 2, ADR 0004).
 
 Every generator is an adapter behind the same interface: the rest of the code never sees a
-URL, a request format or a provider field name. `build_*` methods are pure (snapshot-tested);
-only `submit`, `poll` and `download` touch the network, and only BudgetGuard calls `submit`.
+URL, a request format or a provider field name. Adapters build from a `GenerationSpec`:
+`build(spec, refs)` is pure (snapshot-tested) and checks the spec against the model's
+capabilities; only `submit`, `poll`, `download` and `run` touch the network, and only
+BudgetGuard calls them.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Mapping
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Literal, Protocol, runtime_checkable
+from typing import Annotated, Any, Literal, Protocol, runtime_checkable
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -26,7 +29,8 @@ from studio_core.errors import (
     StudioError,
 )
 from studio_core.ir.base import EntityRef
-from studio_core.ir.generation import Aspect, GenerationUnitIR, ReferenceItem, RefRole
+from studio_core.ir.generation import Aspect, ReferenceItem, RefRole
+from studio_core.ir.lab import GenerationSpec
 
 
 class _Frozen(BaseModel):
@@ -147,6 +151,10 @@ class Supports(_Frozen):
     last_frame: bool = False
     seed: bool = False
     audio_out: bool = False
+    variations: bool = False
+    mask_edit: bool = False  # a Region mask is sent as such; otherwise textual fallback
+    upscale: bool = False
+    voice_design: bool = False
 
 
 class ImageSizeRules(_Frozen):
@@ -240,11 +248,43 @@ class ResolvedReference(_Frozen):
     url: str = Field(min_length=1)
 
 
+class ResolvedVideo(_Frozen):
+    """A video passed to a provider: the source of an edit or the clip to continue."""
+
+    media: Literal["video"] = "video"
+    asset_id: UUID
+    sha256: str
+    url: str = Field(min_length=1)
+    duration_s: float = Field(gt=0)
+    width: int = Field(gt=0)
+    height: int = Field(gt=0)
+    fps: float = Field(gt=0)
+
+
+class ResolvedImage(_Frozen):
+    """An image passed to a provider: the source of an edit or a variation, or a mask."""
+
+    media: Literal["image"] = "image"
+    asset_id: UUID
+    sha256: str
+    url: str = Field(min_length=1)
+    width: int = Field(gt=0)
+    height: int = Field(gt=0)
+
+
+ResolvedSource = Annotated[ResolvedVideo | ResolvedImage, Field(discriminator="media")]
+
+
 class ResolvedReferences(_Frozen):
-    """References in prompt order. Tags are numbered per media, in array order:
-    the first image is @Image1, the first video @Video1, the first audio @Audio1."""
+    """What a spec points at, with URLs the provider can fetch (presigned or data URLs).
+
+    `items` are the spec's references, same order. Tags are numbered per media, in array
+    order: the first image is @Image1, the first video @Video1, the first audio @Audio1.
+    `source` is the spec's `source_asset_id` resolved, `mask` its region mask."""
 
     items: list[ResolvedReference] = Field(default_factory=list)
+    source: ResolvedSource | None = None
+    mask: ResolvedImage | None = None
 
     def of_media(self, media: Literal["image", "video", "audio"]) -> list[ResolvedReference]:
         return [r for r in self.items if r.item.media == media]
@@ -280,36 +320,16 @@ class ResolvedReferences(_Frozen):
         return ""
 
 
-class ResolvedVideo(_Frozen):
-    """A video passed to a provider: the source of an edit or the clip to continue."""
-
-    asset_id: UUID
-    sha256: str
-    url: str = Field(min_length=1)
-    duration_s: float = Field(gt=0)
-    width: int = Field(gt=0)
-    height: int = Field(gt=0)
-    fps: float = Field(gt=0)
-
-
 # ---------------------------------------------------------------- back ends
 @runtime_checkable
 class VideoBackend(Protocol):
+    """Asynchronous jobs: generate, edit, continue."""
+
     backend_id: str
 
     def capabilities(self) -> ModelCapabilities: ...
 
-    def build_generate(
-        self, unit: GenerationUnitIR, refs: ResolvedReferences
-    ) -> ProviderRequest: ...
-
-    def build_edit(
-        self, source: ResolvedVideo, instruction: str, refs: ResolvedReferences
-    ) -> ProviderRequest: ...
-
-    def build_continue(
-        self, previous: ResolvedVideo, unit: GenerationUnitIR, refs: ResolvedReferences
-    ) -> ProviderRequest: ...
+    def build(self, spec: GenerationSpec, refs: ResolvedReferences) -> ProviderRequest: ...
 
     async def submit(self, req: ProviderRequest) -> JobHandle: ...
 
@@ -320,15 +340,28 @@ class VideoBackend(Protocol):
 
 @runtime_checkable
 class ImageBackend(Protocol):
+    """Synchronous calls: generate (1 to 10 outputs), edit, variation."""
+
     backend_id: str
 
     def capabilities(self) -> ModelCapabilities: ...
 
-    async def generate(
-        self, prompt: str, refs: ResolvedReferences, n: int, size: str
-    ) -> list[Path]: ...
+    def build(self, spec: GenerationSpec, refs: ResolvedReferences) -> ProviderRequest: ...
 
-    async def edit(self, image: Path, instruction: str, refs: ResolvedReferences) -> list[Path]: ...
+    async def run(self, req: ProviderRequest, dest_dir: Path) -> list[Path]: ...
+
+
+@runtime_checkable
+class AudioBackend(Protocol):
+    """Synchronous calls: tts, voice_design (N previews)."""
+
+    backend_id: str
+
+    def capabilities(self) -> ModelCapabilities: ...
+
+    def build(self, spec: GenerationSpec, refs: ResolvedReferences) -> ProviderRequest: ...
+
+    async def run(self, req: ProviderRequest, dest_dir: Path) -> list[Path]: ...
 
 
 # ---------------------------------------------------------------- error normalisation
@@ -439,4 +472,138 @@ def check_image_request(
             ErrorCode.INVALID, f"{caps.backend_id}: {n} outputs, allowed 1-{caps.max_outputs}"
         )
     check_references(caps, refs)
+    return width, height
+
+
+# ---------------------------------------------------------------- spec checks (revision 2)
+TAG_PATTERN = re.compile(r"@(Image|Video|Audio)(\d+)\b")
+_MEDIA_OF_KIND: dict[str, str] = {"video": "video", "image": "image", "voice": "audio"}
+
+
+def spec_hash(spec: GenerationSpec) -> str:
+    """sha256 of the spec's canonical JSON (fakes print its first characters in the media)."""
+    return request_hash(spec.model_dump(mode="json"))
+
+
+def check_tags(text: str, refs: ResolvedReferences) -> None:
+    """Every @ImageN / @VideoN / @AudioN in `text` must have its N-th media."""
+    for kind, number in TAG_PATTERN.findall(text):
+        available = len(refs.of_media(kind.lower()))
+        if not 1 <= int(number) <= available:
+            raise provider_exception(
+                ErrorCode.INVALID,
+                f"prompt tag @{kind}{number} has no media ({available} {kind.lower()}(s) given)",
+            )
+
+
+def _operator_supported(caps: ModelCapabilities, operator: str) -> bool:
+    match operator:
+        case "generate" | "tts":
+            return True
+        case "continue":
+            return caps.supports.continue_
+        case "variation":
+            return caps.supports.variations
+        case "upscale":
+            return caps.supports.upscale
+        case "voice_design":
+            return caps.supports.voice_design
+        case _:
+            return bool(getattr(caps.supports, operator, False))
+
+
+def check_spec(caps: ModelCapabilities, spec: GenerationSpec, refs: ResolvedReferences) -> None:
+    """What every `build` checks before writing a request: the spec is for this model, the
+    model can do it, and `refs` resolve exactly the spec's references, source and mask."""
+
+    def refuse(why: str) -> StudioError:
+        return provider_exception(ErrorCode.INVALID, f"{caps.backend_id}: {why}")
+
+    if spec.backend_id != caps.backend_id:
+        raise refuse(f"spec is for {spec.backend_id}")
+    if spec.media != _MEDIA_OF_KIND[caps.kind]:
+        raise refuse(f"a {caps.kind} model cannot produce {spec.media}")
+    if not _operator_supported(caps, spec.operator):
+        raise refuse(f"operator {spec.operator} not supported")
+    if spec.n_outputs > caps.max_outputs:
+        raise refuse(f"{spec.n_outputs} outputs, allowed 1-{caps.max_outputs}")
+    resolved = [(r.item.asset_id, r.item.sha256) for r in refs.items]
+    wanted = [(r.item.asset_id, r.item.sha256) for r in spec.references]
+    if resolved != wanted:
+        raise refuse("resolved references differ from the spec's references")
+    source = refs.source
+    if spec.source_asset_id is None:
+        if source is not None:
+            raise refuse("a source was resolved for a spec without source_asset_id")
+    else:
+        if source is None or source.asset_id != spec.source_asset_id:
+            raise refuse(f"source {spec.source_asset_id} is not resolved")
+        expected = "image" if spec.media == "image" else "video"
+        if source.media != expected:
+            raise refuse(f"{spec.operator} of {spec.media} needs a {expected} source")
+    mask_id = spec.region.mask_asset_id if spec.region is not None else None
+    if mask_id is not None:
+        if not caps.supports.mask_edit:
+            raise refuse("mask edits not supported: send the textual fallback")
+        if refs.mask is None or refs.mask.asset_id != mask_id:
+            raise refuse(f"mask {mask_id} is not resolved")
+    elif refs.mask is not None:
+        raise refuse("a mask was resolved for a spec without a region mask")
+    check_references(caps, refs)
+    check_tags(spec.prompt, refs)
+    check_tags(spec.instruction, refs)
+
+
+def ratio_of(width: int, height: int, resolution: str | None = "720p") -> str:
+    """The output ratio whose frame is exactly `width`x`height` (input videos must match)."""
+    for ratio, size in OUTPUT_SIZES.get(resolution or "720p", {}).items():
+        if size == (width, height):
+            return ratio
+    raise provider_exception(
+        ErrorCode.INVALID, f"{width}x{height} is not an output size; normalise the video first"
+    )
+
+
+def _int_param(spec: GenerationSpec, name: str) -> int:
+    value = spec.params.get(name)
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise provider_exception(ErrorCode.INVALID, f"params.{name} must be an integer")
+    return value
+
+
+def video_params(
+    caps: ModelCapabilities, spec: GenerationSpec, refs: ResolvedReferences
+) -> tuple[int, str]:
+    """(duration in seconds, ratio) of the clip to produce. An edit keeps the source's
+    length and frame; a generation or a continuation reads `params.duration` and
+    `params.ratio` (a continuation defaults to the frame of the clip it continues)."""
+    source = refs.source
+    ratio: object
+    if spec.operator in ("edit", "upscale"):
+        assert isinstance(source, ResolvedVideo)  # check_spec ran first
+        duration = round(source.duration_s)
+        ratio = ratio_of(source.width, source.height, caps.resolution)
+    else:
+        duration = _int_param(spec, "duration")
+        ratio = spec.params.get("ratio")
+        if ratio is None and isinstance(source, ResolvedVideo):
+            ratio = ratio_of(source.width, source.height, caps.resolution)
+    if not isinstance(ratio, str):
+        raise provider_exception(ErrorCode.INVALID, "params.ratio is required")
+    check_unit(caps, duration, ratio)
+    return duration, ratio
+
+
+def image_params(
+    caps: ModelCapabilities, spec: GenerationSpec, refs: ResolvedReferences
+) -> tuple[int, int]:
+    """(width, height) of the images to produce: `params.size`, or the source's size."""
+    size = spec.params.get("size")
+    if size is None and isinstance(refs.source, ResolvedImage):
+        size = f"{refs.source.width}x{refs.source.height}"
+    if not isinstance(size, str):
+        raise provider_exception(ErrorCode.INVALID, "params.size is required")
+    width, height = parse_size(size)
+    if caps.image_sizes is not None and (why := caps.image_sizes.check(width, height)):
+        raise provider_exception(ErrorCode.INVALID, f"{caps.backend_id}: {why}")
     return width, height
