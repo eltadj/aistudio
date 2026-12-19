@@ -8,7 +8,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from studio_core.assets import AssetKind, PresignedUpload, UploadTicket
+from studio_core.assets import (
+    AssetKind,
+    CapsuleRole,
+    CapsuleStatus,
+    PresignedUpload,
+    UploadTicket,
+)
 from studio_core.db import models
 from studio_core.ir.base import StoryTime
 from studio_core.ledger.changesets import ChangeSetService, ValidationReport
@@ -290,3 +296,56 @@ class UploadCompletedOut(BaseModel):
 class AssetUrlOut(BaseModel):
     url: str
     expires_at: datetime
+
+
+# ------------------------------------------------------------------ capsules
+class CapsuleItemIn(_In):
+    asset_id: UUID
+    role: CapsuleRole
+    tags: list[str] = Field(default_factory=list, max_length=32)
+    view_yaw: int | None = Field(default=None, ge=-360, le=360, description="Degrees")
+    view_pitch: int | None = Field(default=None, ge=-90, le=90, description="Degrees")
+    outfit_slug: Slug | None = None
+
+
+class CapsuleApproveIn(_In):
+    anchor: bool = Field(default=False, description="Also mark it as an anchor (humans only)")
+    note: str | None = None
+
+
+class CapsuleRetireIn(_In):
+    reason: str = Field(min_length=1)
+
+
+class CapsuleItemOut(BaseModel):
+    id: UUID
+    entity_id: UUID
+    role: CapsuleRole
+    status: CapsuleStatus
+    is_anchor: bool
+    tags: list[str]
+    view_yaw: int | None
+    view_pitch: int | None
+    outfit_slug: str | None
+    embedding_model: str | None
+    approved_at: datetime | None
+    created_at: datetime
+    asset: AssetOut
+
+    @classmethod
+    def of(cls, item: models.CapsuleItem, asset: models.Asset) -> CapsuleItemOut:
+        return cls(
+            id=item.id,
+            entity_id=item.entity_id,
+            role=item.role,
+            status=item.status,
+            is_anchor=item.is_anchor,
+            tags=list(item.tags),
+            view_yaw=item.view_yaw,
+            view_pitch=item.view_pitch,
+            outfit_slug=item.outfit_slug,
+            embedding_model=item.embedding_model,
+            approved_at=item.approved_at,
+            created_at=item.created_at,
+            asset=AssetOut.of(asset),
+        )

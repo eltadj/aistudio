@@ -16,7 +16,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from services.api.problems import PROBLEM_RESPONSES, install_problem_handlers
-from services.api.routers import assets, change_sets, entities, health, universes
+from services.api.routers import assets, capsules, change_sets, entities, health, universes
 from studio_core import __version__
 from studio_core.assets import ObjectStore, S3ObjectStore
 from studio_core.config import load_assets_config, load_lint_config
@@ -90,6 +90,7 @@ def create_app(
     api.include_router(entities.router)
     api.include_router(change_sets.router)
     api.include_router(assets.router)
+    api.include_router(capsules.router)
     app.include_router(api)
     return app
 

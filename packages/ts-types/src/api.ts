@@ -75,6 +75,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/capsule-items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Item */
+        get: operations["read_item_api_v1_capsule_items__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/capsule-items/{item_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Item
+         * @description Approve a candidate; `anchor: true` also marks it as an anchor (or an approved item).
+         */
+        post: operations["approve_item_api_v1_capsule_items__item_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/capsule-items/{item_id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire Item
+         * @description Take a reference out of the capsule for good (anchors included: this is a human).
+         */
+        post: operations["retire_item_api_v1_capsule_items__item_id__retire_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/change-sets": {
         parameters: {
             query?: never;
@@ -161,6 +218,30 @@ export interface paths {
         get: operations["golden_record_api_v1_entities__entity_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/entities/{entity_id}/capsule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Capsule
+         * @description Oldest first; candidates and approved items unless `status` says otherwise.
+         */
+        get: operations["list_capsule_api_v1_entities__entity_id__capsule_get"];
+        put?: never;
+        /**
+         * Add Reference
+         * @description Add a reference as `candidate`.
+         */
+        post: operations["add_reference_api_v1_entities__entity_id__capsule_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -415,6 +496,92 @@ export interface components {
             expires_at: string;
             /** Url */
             url: string;
+        };
+        /** CapsuleApproveIn */
+        CapsuleApproveIn: {
+            /**
+             * Anchor
+             * @description Also mark it as an anchor (humans only)
+             * @default false
+             */
+            anchor: boolean;
+            /** Note */
+            note?: string | null;
+        };
+        /** CapsuleItemIn */
+        CapsuleItemIn: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** Outfit Slug */
+            outfit_slug?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "anchor" | "view" | "expression" | "outfit" | "detail" | "motion" | "voice" | "negative" | "style" | "plate";
+            /** Tags */
+            tags?: string[];
+            /**
+             * View Pitch
+             * @description Degrees
+             */
+            view_pitch?: number | null;
+            /**
+             * View Yaw
+             * @description Degrees
+             */
+            view_yaw?: number | null;
+        };
+        /** CapsuleItemOut */
+        CapsuleItemOut: {
+            /** Approved At */
+            approved_at: string | null;
+            asset: components["schemas"]["AssetOut"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Embedding Model */
+            embedding_model: string | null;
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Anchor */
+            is_anchor: boolean;
+            /** Outfit Slug */
+            outfit_slug: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "anchor" | "view" | "expression" | "outfit" | "detail" | "motion" | "voice" | "negative" | "style" | "plate";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "candidate" | "approved" | "retired";
+            /** Tags */
+            tags: string[];
+            /** View Pitch */
+            view_pitch: number | null;
+            /** View Yaw */
+            view_yaw: number | null;
+        };
+        /** CapsuleRetireIn */
+        CapsuleRetireIn: {
+            /** Reason */
+            reason: string;
         };
         /** ChangeSetIn */
         ChangeSetIn: {
@@ -989,6 +1156,13 @@ export interface components {
              * @enum {string}
              */
             type: "OutfitChanged";
+        };
+        /** Page[CapsuleItemOut] */
+        Page_CapsuleItemOut_: {
+            /** Items */
+            items: components["schemas"]["CapsuleItemOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /** Page[ChangeSetOut] */
         Page_ChangeSetOut_: {
@@ -1615,6 +1789,146 @@ export interface operations {
             };
         };
     };
+    read_item_api_v1_capsule_items__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapsuleItemOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    approve_item_api_v1_capsule_items__item_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CapsuleApproveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapsuleItemOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    retire_item_api_v1_capsule_items__item_id__retire_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CapsuleRetireIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapsuleItemOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     list_change_sets_api_v1_change_sets_get: {
         parameters: {
             query: {
@@ -1870,6 +2184,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GoldenRecordOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_capsule_api_v1_entities__entity_id__capsule_get: {
+        parameters: {
+            query?: {
+                status?: ("candidate" | "approved" | "retired")[] | null;
+                role?: ("anchor" | "view" | "expression" | "outfit" | "detail" | "motion" | "voice" | "negative" | "style" | "plate") | null;
+                /** @description Opaque cursor from the previous page's next_cursor */
+                cursor?: string | null;
+                /** @description Page size (≤ 200) */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_CapsuleItemOut_"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    add_reference_api_v1_entities__entity_id__capsule_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CapsuleItemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapsuleItemOut"];
                 };
             };
             /** @description Client error */

@@ -82,6 +82,12 @@ class IdempotencyConflict(StudioError):
     title = "Idempotency key reused with a different request"
 
 
+class AlreadyExists(StudioError):
+    code = "already_exists"
+    status = 409
+    title = "Already exists"
+
+
 class InvalidStateTransition(StudioError):
     code = "invalid_state_transition"
     status = 409

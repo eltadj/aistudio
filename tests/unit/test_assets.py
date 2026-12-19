@@ -69,3 +69,13 @@ def test_storage_key_is_the_content_address() -> None:
 def test_assets_config_is_loaded_from_yaml() -> None:
     config = load_assets_config(ROOT / "config")
     assert 0 < config.max_upload_bytes <= 5 * 1024**3
+
+
+def test_capsule_roles_match_the_ddl_and_all_have_asset_kinds() -> None:
+    from studio_core.assets import CAPSULE_ROLES
+    from studio_core.assets.capsules import ROLE_KINDS, TRANSITIONS
+
+    assert CAPSULE_ROLES == models.CAPSULE_ROLES
+    assert set(ROLE_KINDS) == set(CAPSULE_ROLES)
+    assert all(kinds <= set(ASSET_KINDS) for kinds in ROLE_KINDS.values())
+    assert set(TRANSITIONS) == set(models.CAPSULE_STATUSES)
