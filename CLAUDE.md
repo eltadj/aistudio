@@ -96,6 +96,11 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   and proposes it with `hold=True`, so even a human's proposal waits for an explicit approval.
   Agents read canon through `studio_core/agents/tools.py` (`get_entity_state`, docs/plan.md 14).
   User notices: `toast()` from `apps/web/lib/toast.ts`.
+- Start and home: `/welcome` (`components/start`, S2) creates a universe (`lib/start.ts` builds the
+  body: logline = first paragraph of `bible_md`, `style` = format, episode_s, guide, anchors) or
+  imports the demo (`POST /universes/demo`, idempotent); `/` (`components/home`, S1) works on the
+  frame's current universe and sends an empty studio to `/welcome`. e2e: `chooseUniverse()` in
+  `e2e/helpers.ts` picks the universe from the top bar.
 - SQL via SQLAlchemy 2 typed models; no raw SQL outside ledger/projections.py, realtime.py (`LISTEN`) and migrations.
 - Errors: raise domain exceptions from studio_core/errors.py; API maps them to RFC 9457.
 - Logs: structlog with episode_id/unit_id/take_id bound when known.

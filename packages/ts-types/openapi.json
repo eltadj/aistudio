@@ -2218,6 +2218,24 @@
         "title": "CostFormulaOut",
         "type": "object"
       },
+      "DemoUniverseOut": {
+        "description": "The demo universe after `POST /universes/demo`; `created` is false when it was there.",
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "universe": {
+            "$ref": "#/components/schemas/UniverseOut"
+          }
+        },
+        "required": [
+          "universe",
+          "created"
+        ],
+        "title": "DemoUniverseOut",
+        "type": "object"
+      },
       "DerivedRule": {
         "additionalProperties": false,
         "properties": {
@@ -14406,6 +14424,65 @@
           }
         ],
         "summary": "Create",
+        "tags": [
+          "universes"
+        ]
+      }
+    },
+    "/api/v1/universes/demo": {
+      "post": {
+        "description": "Seed « Moon Laundromat » (config/demo) as `scripts/seed_demo_universe.py` does:\n201 the first time, 200 with the same universe afterwards (idempotent).",
+        "operationId": "import_demo_api_v1_universes_demo_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoUniverseOut"
+                }
+              }
+            },
+            "description": "Already imported"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoUniverseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Demo",
         "tags": [
           "universes"
         ]

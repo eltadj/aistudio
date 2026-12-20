@@ -5,19 +5,19 @@ import { login } from "./helpers";
 
 // The permanent frame (docs/plan.md 17.3, U1-02) on the seeded "Moon Laundromat" universe.
 
-const SPACES: [label: string, key: string, path: RegExp, heading: string][] = [
+const SPACES: [label: string, key: string, path: RegExp, heading: string | RegExp][] = [
   ["Lab", "l", /\/u\/moon-laundromat\/lab$/, "Creative Lab"],
   ["Bibliothèque", "b", /\/u\/moon-laundromat\/library$/, "Bibliothèque"],
   ["Univers", "u", /\/u\/moon-laundromat\/world$/, "Univers"],
   ["Production", "p", /\/u\/moon-laundromat\/production$/, "Production"],
   ["Validation", "v", /\/inbox$/, "Validation"],
   ["Coûts", "c", /\/costs$/, "Coûts"],
-  ["Accueil", "a", /\/$/, "Univers et séries"],
+  ["Accueil", "a", /\/$/, /Où en étions-nous/],
 ];
 
 const rail = (page: Page) => page.getByRole("navigation", { name: "Navigation principale" });
 
-async function expectSpace(page: Page, label: string, path: RegExp, heading: string) {
+async function expectSpace(page: Page, label: string, path: RegExp, heading: string | RegExp) {
   await expect(page).toHaveURL(path);
   await expect(page.getByRole("heading", { name: heading, exact: true, level: 1 })).toBeVisible();
   await expect(rail(page).getByRole("link", { name: label, exact: true })).toHaveAttribute(

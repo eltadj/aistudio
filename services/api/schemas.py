@@ -98,6 +98,13 @@ class EntityIn(_In):
 Lifecycle = Literal["draft", "candidate", "approved", "canonical", "archived"]
 
 
+class DemoUniverseOut(BaseModel):
+    """The demo universe after `POST /universes/demo`; `created` is false when it was there."""
+
+    universe: UniverseOut
+    created: bool
+
+
 class EntityOut(BaseModel):
     id: UUID
     universe_id: UUID

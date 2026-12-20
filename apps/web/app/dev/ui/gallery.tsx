@@ -50,6 +50,7 @@ import {
   ProfileCardDemo,
   SheetProgressDemo,
 } from "./journey-demo";
+import { HomePartsDemo, StartFormDemo } from "./start-demo";
 import { VoiceStepDemo } from "./voice-demo";
 import { CanonStepDemo, ToastDemo } from "./canon-demo";
 import {
@@ -801,6 +802,22 @@ export function Gallery() {
         note="Carte lancée (trois générations), Claude qui réfléchit ; carte hors exploration avec un problème bloquant ; un lancement refusé ; un message refusé."
       >
         <ChatCardStatesDemo />
+      </Section>
+
+      <Section
+        id="start-form"
+        title="Départ : créer un univers"
+        note="Formulaire vide ; rempli avec deux images de style, une durée hors bornes et un refus de l’API ; la carte de démo, au repos et pendant l’import."
+      >
+        <StartFormDemo />
+      </Section>
+
+      <Section
+        id="home"
+        title="Accueil : actions, budget, à valider"
+        note="Actions rapides (Nouvel épisode attend M4), l’une en cours d’ouverture ; budgets à 17 % et 10 %, puis l’un à 87 % et l’autre épuisé ; rien à valider, 50+ références et une entrée au canon, chargement."
+      >
+        <HomePartsDemo />
       </Section>
     </main>
   );

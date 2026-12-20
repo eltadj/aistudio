@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_ALLOWED_EMAIL } from "../playwright.config";
-import { login } from "./helpers";
+import { chooseUniverse, login } from "./helpers";
 import {
   type RGB,
   closeTo,
@@ -86,8 +86,8 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   test.setTimeout(420_000);
 
   // 1 · From home, « Nouveau personnage » opens the journey on Décrire.
-  const region = page.getByRole("region", { name: `Personnages en cours : ${universe.name}` });
-  await region.getByTestId("new-character").click();
+  await chooseUniverse(page, universe.name);
+  await page.getByTestId("home-new-character").click();
   await expect(page).toHaveURL(new RegExp(`/u/${universe.slug}/lab/[0-9a-f-]{36}\\?step=2$`));
   const explorationId = page.url().match(/lab\/([0-9a-f-]{36})/)![1]!;
   await expect(current(page)).toHaveAttribute("data-key", "describe");

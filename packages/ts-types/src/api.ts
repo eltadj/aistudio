@@ -1185,6 +1185,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/universes/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Demo
+         * @description Seed « Moon Laundromat » (config/demo) as `scripts/seed_demo_universe.py` does:
+         *     201 the first time, 200 with the same universe afterwards (idempotent).
+         */
+        post: operations["import_demo_api_v1_universes_demo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/universes/{universe_id}": {
         parameters: {
             query?: never;
@@ -2267,6 +2288,15 @@ export interface components {
             unit: "second" | "image" | "1k_chars";
             /** Usd Per Unit */
             usd_per_unit: number;
+        };
+        /**
+         * DemoUniverseOut
+         * @description The demo universe after `POST /universes/demo`; `created` is false when it was there.
+         */
+        DemoUniverseOut: {
+            /** Created */
+            created: boolean;
+            universe: components["schemas"]["UniverseOut"];
         };
         /** DerivedRule */
         DerivedRule: {
@@ -8243,6 +8273,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UniverseOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    import_demo_api_v1_universes_demo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Already imported */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoUniverseOut"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoUniverseOut"];
                 };
             };
             /** @description Client error */

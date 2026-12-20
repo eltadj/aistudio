@@ -64,6 +64,7 @@ export function activeSpace(pathname: string): SpaceId | null {
  */
 export function switchUniverseHref(pathname: string, universe: string): string {
   const current = activeSpace(pathname);
+  if (current === "home") return "/"; // home shows the chosen universe (S1, L2-10)
   const space =
     current && spaceById(current).scope === "universe" ? spaceById(current) : spaceById("library");
   return spaceHref(space, universe)!;

@@ -32,6 +32,8 @@ const SECTIONS = [
   "capsule-inbox",
   "claude-chat",
   "claude-cards",
+  "start-form",
+  "home",
 ] as const;
 
 test.beforeEach(async ({ page }) => {

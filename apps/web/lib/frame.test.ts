@@ -57,7 +57,7 @@ describe("spaces", () => {
     expect(switchUniverseHref("/u/a/library/mira", "b")).toBe("/u/b/library");
     expect(switchUniverseHref("/u/a/lab", "b")).toBe("/u/b/lab");
     expect(switchUniverseHref("/inbox", "b")).toBe("/u/b/library");
-    expect(switchUniverseHref("/", "b")).toBe("/u/b/library");
+    expect(switchUniverseHref("/", "b")).toBe("/");
   });
 });
 

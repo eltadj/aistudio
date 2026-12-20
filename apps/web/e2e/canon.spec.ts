@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { E2E_ALLOWED_EMAIL } from "../playwright.config";
 import { capsuleItem, routeCapsule, routeSolidImages } from "./fixtures";
-import { login } from "./helpers";
+import { chooseUniverse, login } from "./helpers";
 
 // The API runs on a database seeded with config/demo/moon_laundromat.yaml:
 // Mira hurts her left hand in episode 12, scene 3.
@@ -11,9 +11,12 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("the home page lists the universes and leads to their library", async ({ page }) => {
-  const card = page.getByTestId("universe-card").filter({ hasText: "Moon Laundromat" });
-  await card.getByRole("link").click();
+test("the universe chosen on the home page leads to its library", async ({ page }) => {
+  await chooseUniverse(page, "Moon Laundromat");
+  await page
+    .getByRole("navigation", { name: "Navigation principale" })
+    .getByRole("link", { name: "Bibliothèque", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/u\/moon-laundromat\/library$/);
 
   await expect(page.getByRole("link", { name: /Gus/ })).toBeVisible();

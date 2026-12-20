@@ -97,6 +97,21 @@ async def test_universe_crud_and_pagination(api: httpx.AsyncClient) -> None:
     assert (await api.get("/universes", params={"limit": 201})).status_code == 422
 
 
+async def test_the_demo_universe_imports_once_from_the_api(api: httpx.AsyncClient) -> None:
+    first = await api.post("/universes/demo")
+    assert first.status_code == 201, first.text
+    assert first.json()["created"] is True
+    demo = first.json()["universe"]
+    assert demo["slug"] == "moon-laundromat" and demo["name"] == "Moon Laundromat"
+    library = (await api.get(f"/universes/{demo['id']}/entities")).json()["items"]
+    assert {"mira", "gus"} <= {e["slug"] for e in library}
+
+    again = await api.post("/universes/demo")
+    assert again.status_code == 200 and again.json() == {"universe": demo, "created": False}
+    listed = (await api.get("/universes")).json()["items"]
+    assert [u["id"] for u in listed] == [demo["id"]]
+
+
 async def test_routes_require_a_token(api: httpx.AsyncClient) -> None:
     r = await api.get("/universes", headers={"Authorization": ""})
     assert r.status_code == 401 and r.json()["code"] == "unauthorized"

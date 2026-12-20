@@ -385,7 +385,7 @@ async def create_universe(
         await session.execute(select(models.Universe.id).where(models.Universe.slug == slug))
     ).first()
     if clash is not None:
-        raise InvalidInput(f"a universe with slug '{slug}' already exists")
+        raise InvalidInput(f"a universe with slug '{slug}' already exists", field="slug")
     universe = models.Universe(
         slug=slug, name=name, bible_md=bible_md, style=style or {}, config=config or {}
     )

@@ -13,7 +13,7 @@ test("an allowlisted e-mail signs in and sees the console shell", async ({ page 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("navigation", { name: "Navigation principale" })).toBeVisible();
   await expect(page.getByTestId("chat-panel")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Univers et séries" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Où en étions-nous/ })).toBeVisible();
 
   await page.getByRole("link", { name: "Validation" }).click();
   await expect(page.getByRole("heading", { name: "Validation", level: 1 })).toBeVisible();

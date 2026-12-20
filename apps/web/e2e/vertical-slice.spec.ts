@@ -133,13 +133,7 @@ test.beforeEach(async ({ page }) => {
   await login(page, E2E_ALLOWED_EMAIL);
   await expect(page).toHaveURL(/\/$/);
   const suffix = `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
-  universe = { slug: `slice-${suffix}`, name: `Tranche ${suffix}` };
-  const created = await page.request.post("/api/v1/universes", {
-    data: universe,
-    headers: { "Idempotency-Key": crypto.randomUUID() },
-  });
-  expect(created.status(), await created.text()).toBe(201);
-  await page.reload();
+  universe = { slug: `tranche-${suffix}`, name: `Tranche ${suffix}` };
 });
 
 test("vertical slice: from a description to a 6 s video, every paid step priced first, the budget equal to the ledger", async ({
@@ -149,9 +143,17 @@ test("vertical slice: from a description to a 6 s video, every paid step priced 
   const started = new Date().toISOString();
   const media: { label: string; assetId: string }[] = [];
 
+  // 0 · S2 Start: the universe from the form, then home with it chosen.
+  await page.goto("/welcome");
+  await page.getByTestId("universe-name").fill(universe.name);
+  await expect(page.getByTestId("universe-form")).toContainText(`/u/${universe.slug}`);
+  await page.getByTestId("universe-format-16:9").click();
+  await page.getByTestId("create-universe").click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByTestId("home-universe")).toContainText(universe.name);
+
   // 1 · « Nouveau personnage », then a description.
-  const region = page.getByRole("region", { name: `Personnages en cours : ${universe.name}` });
-  await region.getByTestId("new-character").click();
+  await page.getByTestId("home-new-character").click();
   await expect(page).toHaveURL(new RegExp(`/u/${universe.slug}/lab/[0-9a-f-]{36}\\?step=2$`));
   const explorationId = page.url().match(/lab\/([0-9a-f-]{36})/)![1]!;
   await page.getByRole("textbox", { name: "Description" }).click();
@@ -381,6 +383,8 @@ test("vertical slice: from a description to a 6 s video, every paid step priced 
   );
   expect(Number(today.lab_settled_usd)).toBeCloseTo(budget.lab.spent_usd, 6);
   expect(Number(today.settled_usd)).toBeCloseTo(budget.daily.spent_usd, 6);
+  // The live stream opens once the page is hydrated: the pill answers clicks from then on.
+  await expect(page.locator("#jobs-drawer")).toHaveAttribute("data-stream", "open");
   await page.getByTestId("budget-pill").click();
   const detail = page.getByRole("dialog", { name: "Détail du budget" });
   await expect(detail).toContainText(`Réglé ${money(Number(today.lab_settled_usd))}`);

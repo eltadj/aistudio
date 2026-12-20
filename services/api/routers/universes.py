@@ -12,7 +12,14 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from services.api.deps import LinterDep, SessionDep, UiConfigDep, UserDep, require_user
+from services.api.deps import (
+    LinterDep,
+    SessionDep,
+    SettingsDep,
+    UiConfigDep,
+    UserDep,
+    require_user,
+)
 from services.api.idempotency import IdempotencyDep
 from services.api.pagination import (
     DEFAULT_LIMIT,
@@ -24,6 +31,7 @@ from services.api.pagination import (
 )
 from services.api.schemas import (
     ChangeSetOut,
+    DemoUniverseOut,
     EntityCreatedOut,
     EntityIn,
     EntityOut,
@@ -44,10 +52,13 @@ from studio_core.ids import uuid7
 from studio_core.ledger.changesets import ChangeSetService
 from studio_core.ledger.events import EntityCreated, EventOp
 from studio_core.ledger.lint.rules import parse_rules, rule_refs
+from studio_core.ledger.seed import load_spec, seed_universe
 from studio_core.ledger.store import MAIN, EventStore, create_universe
 from studio_core.library import LibraryQuery, library, sort_key
 
 router = APIRouter(tags=["universes"], dependencies=[Depends(require_user)])
+
+DEMO_FILE = "demo/moon_laundromat.yaml"  # under CONFIG_DIR
 
 
 async def get_universe(session: AsyncSession, universe_id: UUID) -> models.Universe:
@@ -95,6 +106,22 @@ async def create(body: UniverseIn, session: SessionDep, idem: IdempotencyDep) ->
     )
     await session.refresh(universe)
     return await idem.respond(session, 201, UniverseOut.of(universe))
+
+
+@router.post(
+    "/universes/demo",
+    status_code=201,
+    response_model=DemoUniverseOut,
+    responses={200: {"model": DemoUniverseOut, "description": "Already imported"}},
+)
+async def import_demo(session: SessionDep, settings: SettingsDep) -> JSONResponse:
+    """Seed « Moon Laundromat » (config/demo) as `scripts/seed_demo_universe.py` does:
+    201 the first time, 200 with the same universe afterwards (idempotent)."""
+    spec = load_spec(settings.config_dir / DEMO_FILE)
+    result = await seed_universe(session, spec)
+    universe = await get_universe(session, result.universe_id)
+    body = DemoUniverseOut(universe=UniverseOut.of(universe), created=result.created)
+    return JSONResponse(body.model_dump(mode="json"), status_code=201 if result.created else 200)
 
 
 @router.get("/universes/{universe_id}", response_model=UniverseOut)
