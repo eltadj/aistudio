@@ -3,6 +3,7 @@ import {
   type SelectedItem,
   clickIntent,
   createSelectionStore,
+  mediaSelection,
   rangeBetween,
   selectionSummary,
   toChatSelection,
@@ -154,5 +155,26 @@ describe("selection helpers", () => {
     expect(selectionSummary([item("o", "output"), item("e", "entity"), item("p", "output")])).toBe(
       "1 entité, 2 sorties",
     );
+  });
+});
+
+describe("media as a selected item", () => {
+  const media = { id: "o1", label: "Sortie 1/4", width: 1280, height: 720 };
+  it("an image is its own thumbnail, at its real ratio", () => {
+    expect(
+      mediaSelection("output", { ...media, kind: "image", src: "/img", thumbSrc: null }),
+    ).toEqual({
+      kind: "output",
+      id: "o1",
+      label: "Sortie 1/4",
+      thumbUrl: "/img",
+      ratio: 1280 / 720,
+    });
+  });
+  it("a video shows its poster; without one, no thumbnail", () => {
+    const video = { ...media, kind: "video" as const, src: "/mp4" };
+    expect(mediaSelection("output", { ...video, thumbSrc: "/poster" }).thumbUrl).toBe("/poster");
+    expect(mediaSelection("output", { ...video, thumbSrc: null }).thumbUrl).toBeNull();
+    expect(mediaSelection("output", { ...video, thumbSrc: null, width: null }).ratio).toBeNull();
   });
 });

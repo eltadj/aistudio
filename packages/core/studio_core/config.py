@@ -418,6 +418,21 @@ class AssistConfig(BaseModel):
         return self
 
 
+class ChatConfig(BaseModel):
+    """A turn of Claude's panel (POST /chat, L1-12)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    agent: str = Field(min_length=1, description="Field of AgentModels naming the model")
+    max_tokens: int = Field(gt=0)
+    effort: Effort | None = None
+    history_messages: int = Field(ge=0, le=100)
+    history_chars: int = Field(ge=100)
+    max_message_chars: int = Field(ge=100)
+    max_variants: int = Field(ge=1, le=8)
+    outputs_per_variant: int = Field(ge=1, le=10)
+
+
 class LLMConfig(BaseModel):
     """Prices and call limits of the studio's LLM calls (llm.yaml)."""
 
@@ -426,6 +441,7 @@ class LLMConfig(BaseModel):
     pricing: dict[str, LLMPrice]
     estimate: LLMEstimateConfig
     assist: AssistConfig
+    chat: ChatConfig
 
     def price(self, model: str) -> LLMPrice:
         try:

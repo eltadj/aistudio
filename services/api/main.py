@@ -23,6 +23,7 @@ from services.api.routers import (
     capabilities,
     capsules,
     change_sets,
+    chat,
     dev,
     drafts,
     entities,
@@ -205,6 +206,7 @@ def create_app(
     api.include_router(mentions.router)
     api.include_router(references.router)
     api.include_router(assist.router)
+    api.include_router(chat.router)
     api.include_router(stream.router)
     api.include_router(dev.router)
     app.include_router(api)

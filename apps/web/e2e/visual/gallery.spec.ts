@@ -30,6 +30,8 @@ const SECTIONS = [
   "capsule-board",
   "capsule-card",
   "capsule-inbox",
+  "claude-chat",
+  "claude-cards",
 ] as const;
 
 test.beforeEach(async ({ page }) => {

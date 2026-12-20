@@ -29,6 +29,7 @@ from studio_core.ir.lab import (
     SpecReference,
 )
 from studio_core.ir.prompt import PromptDoc
+from studio_core.lab.chat import ComparedImage, ComparisonCard, GenerationCard
 from studio_core.lab.explorations import Brief, Envelope, ExplorationSummary, Mode
 from studio_core.lab.generations import Priced, split_attrs
 from studio_core.lab.sheets import SheetSetRequest
@@ -1308,3 +1309,103 @@ class CanonEntryOut(BaseModel):
     )
     manifest_asset_id: UUID | None
     gaps: list[str] = Field(description="Required checklist lines still missing (accepted)")
+
+
+# ------------------------------------------------------------------ Claude's panel (L1-12)
+ChatWorkspace = Literal["lab", "world", "production"]
+
+
+class ChatSelectedIn(_In):
+    kind: Literal["entity", "output", "reference"] = Field(
+        description="An entity, a generation output, or a capsule reference (its item id)"
+    )
+    id: UUID
+
+
+class ChatIn(_In):
+    """A message to Claude with what is on screen: the workspace decides the agent (the art
+    director in the Lab and the library), the selection is its context."""
+
+    universe_id: UUID
+    workspace: ChatWorkspace
+    exploration_id: UUID | None = Field(
+        default=None, description="The conversation of this exploration; its generations"
+    )
+    episode_id: UUID | None = None
+    mode: Mode = Field(default="copilot", description="Director, Copilot or Autopilot")
+    message: PromptDoc = Field(description="Mentions bound to entities, as in a prompt")
+    selection: list[ChatSelectedIn] = Field(default=[], max_length=50)
+    confirm_usd: float | None = Field(
+        default=None, ge=0, description="Required, ≥ the estimate, above confirm_above_usd"
+    )
+
+
+class ChatEstimateIn(ChatIn):
+    message: PromptDoc = Field(
+        default_factory=PromptDoc, description="May be empty: the selection weighs most"
+    )
+
+
+class ChatCardEstimateOut(BaseModel):
+    """What launching a card's variants would cost now."""
+
+    estimated_usd: float
+    blocking: Literal["episode", "lab", "daily"] | None
+    requires_confirmation: bool
+
+    @classmethod
+    def of(cls, estimate: Estimate) -> ChatCardEstimateOut:
+        blocking = estimate.blocking
+        return cls(
+            estimated_usd=float(estimate.usd),
+            blocking=None if blocking is None else blocking.scope,
+            requires_confirmation=estimate.requires_confirmation,
+        )
+
+
+class ComparedImageOut(ComparedImage):
+    asset: AssetOut = Field(description="The image Claude looked at (a video's poster)")
+
+
+class ComparisonCardOut(ComparisonCard):
+    items: list[ComparedImageOut]  # type: ignore[assignment]
+
+
+class GenerationCardOut(GenerationCard):
+    estimate: ChatCardEstimateOut | None = Field(
+        description="Now, for a card not launched yet; null once launched"
+    )
+    total_usd: float = Field(description="The launchable variants' estimates, added")
+
+
+ChatCardOut = Annotated[ComparisonCardOut | GenerationCardOut, Field(discriminator="kind")]
+
+
+class ChatMessageOut(BaseModel):
+    id: UUID
+    universe_id: UUID
+    workspace: ChatWorkspace
+    exploration_id: UUID | None
+    episode_id: UUID | None
+    role: Literal["user", "assistant"]
+    created_at: datetime
+    text: str
+    prompt_doc: PromptDoc | None = Field(description="The person's message as written")
+    mode: Mode | None = Field(description="The mode the person was in")
+    selection: list[ChatSelectedIn] = Field(description="What was selected when it was sent")
+    cards: list[ChatCardOut] = Field(description="Claude's proposals, applied by a person")
+    model: str | None
+    attempts: int | None
+    cost_usd: float | None
+    trace_id: str | None
+
+
+class ChatLaunchIn(_In):
+    confirm_usd: float | None = Field(
+        default=None, ge=0, description="Required, ≥ the card's total, above confirm_above_usd"
+    )
+
+
+class ChatLaunchOut(BaseModel):
+    message: ChatMessageOut = Field(description="The answer, its card marked launched")
+    generations: list[GenerationOut] = Field(description="One per variant launched")

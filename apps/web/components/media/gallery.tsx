@@ -14,7 +14,7 @@ import {
 import { useSelectableGrid } from "@/components/selection-provider";
 import { SELECTED_OUTLINE, SelectedMark } from "@/components/studio/selected-mark";
 import { type MediaItem, galleryColumns } from "@/lib/media";
-import type { SelectedItem, SelectedKind } from "@/lib/selection";
+import { type SelectedItem, type SelectedKind, mediaSelection } from "@/lib/selection";
 import { cn } from "@/lib/utils";
 import { MediaCard } from "./media-card";
 import { Viewer } from "./viewer";
@@ -100,14 +100,7 @@ export function Gallery({
   }, [hasMore, loadingMore, lastRow, rowCount, onLoadMore]);
 
   const choices = useMemo<SelectedItem[]>(
-    () =>
-      items.map((item) => ({
-        kind,
-        id: item.id,
-        label: item.label,
-        thumbUrl: item.thumbSrc ?? (item.kind === "image" ? item.src : null),
-        ratio: item.width && item.height ? item.width / item.height : null,
-      })),
+    () => items.map((item) => mediaSelection(kind, item)),
     [items, kind],
   );
   const scrollToIndex = useCallback(

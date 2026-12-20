@@ -423,6 +423,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat
+         * @description Send a message to Claude. Events: `message` (a `ChatMessageOut`: the person's, then
+         *     Claude's with its cards), `status` (`{"state": "thinking"}`), `error` (a problem),
+         *     `done`. Above `confirm_above_usd` the body confirms at least the estimate.
+         */
+        post: operations["chat_api_v1_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Chat
+         * @description What a turn would reserve with this selection, the caps it draws on and whether it
+         *     needs a confirmation. Claude is not called; nothing is written.
+         */
+        post: operations["estimate_chat_api_v1_chat_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Messages
+         * @description The conversation of a universe's workspace and exploration (or of none), oldest
+         *     first: its last `limit` messages.
+         */
+        get: operations["list_messages_api_v1_chat_messages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/messages/{message_id}/cards/{card_index}/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Launch Card
+         * @description « Lancer »: one generation per launchable variant of a generation card, in the
+         *     conversation's exploration (Idempotency-Key required). Above `confirm_above_usd`, the
+         *     body confirms at least the card's total; a cap it would overshoot refuses it.
+         */
+        post: operations["launch_card_api_v1_chat_messages__message_id__cards__card_index__launch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dev/events": {
         parameters: {
             query?: never;
@@ -1723,6 +1809,34 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** CardProblem */
+        CardProblem: {
+            /**
+             * Blocking
+             * @default false
+             */
+            blocking: boolean;
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /** CardVariant */
+        CardVariant: {
+            /** Estimated Usd */
+            estimated_usd: number;
+            /** Generation Id */
+            generation_id?: string | null;
+            /** Label */
+            label: string;
+            /**
+             * Problems
+             * @default []
+             */
+            problems: components["schemas"]["CardProblem"][];
+            prompt_doc: components["schemas"]["PromptDoc"];
+            spec: components["schemas"]["GenerationSpec"] | null;
+        };
         /** ChangeSetIn */
         ChangeSetIn: {
             /** Base Seq */
@@ -1787,6 +1901,191 @@ export interface components {
             universe_id: string;
             validation: components["schemas"]["ValidationReport"];
         };
+        /**
+         * ChatCardEstimateOut
+         * @description What launching a card's variants would cost now.
+         */
+        ChatCardEstimateOut: {
+            /** Blocking */
+            blocking: ("episode" | "lab" | "daily") | null;
+            /** Estimated Usd */
+            estimated_usd: number;
+            /** Requires Confirmation */
+            requires_confirmation: boolean;
+        };
+        /** ChatEstimateIn */
+        ChatEstimateIn: {
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /** Episode Id */
+            episode_id?: string | null;
+            /**
+             * Exploration Id
+             * @description The conversation of this exploration; its generations
+             */
+            exploration_id?: string | null;
+            /** @description May be empty: the selection weighs most */
+            message?: components["schemas"]["PromptDoc"];
+            /**
+             * Mode
+             * @description Director, Copilot or Autopilot
+             * @default copilot
+             * @enum {string}
+             */
+            mode: "director" | "copilot" | "autopilot";
+            /**
+             * Selection
+             * @default []
+             */
+            selection: components["schemas"]["ChatSelectedIn"][];
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+            /**
+             * Workspace
+             * @enum {string}
+             */
+            workspace: "lab" | "world" | "production";
+        };
+        /**
+         * ChatIn
+         * @description A message to Claude with what is on screen: the workspace decides the agent (the art
+         *     director in the Lab and the library), the selection is its context.
+         */
+        ChatIn: {
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /** Episode Id */
+            episode_id?: string | null;
+            /**
+             * Exploration Id
+             * @description The conversation of this exploration; its generations
+             */
+            exploration_id?: string | null;
+            /** @description Mentions bound to entities, as in a prompt */
+            message: components["schemas"]["PromptDoc"];
+            /**
+             * Mode
+             * @description Director, Copilot or Autopilot
+             * @default copilot
+             * @enum {string}
+             */
+            mode: "director" | "copilot" | "autopilot";
+            /**
+             * Selection
+             * @default []
+             */
+            selection: components["schemas"]["ChatSelectedIn"][];
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+            /**
+             * Workspace
+             * @enum {string}
+             */
+            workspace: "lab" | "world" | "production";
+        };
+        /** ChatLaunchIn */
+        ChatLaunchIn: {
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the card's total, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+        };
+        /** ChatLaunchOut */
+        ChatLaunchOut: {
+            /**
+             * Generations
+             * @description One per variant launched
+             */
+            generations: components["schemas"]["GenerationOut"][];
+            /** @description The answer, its card marked launched */
+            message: components["schemas"]["ChatMessageOut"];
+        };
+        /** ChatMessageOut */
+        ChatMessageOut: {
+            /** Attempts */
+            attempts: number | null;
+            /**
+             * Cards
+             * @description Claude's proposals, applied by a person
+             */
+            cards: (components["schemas"]["ComparisonCardOut"] | components["schemas"]["GenerationCardOut"])[];
+            /** Cost Usd */
+            cost_usd: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Episode Id */
+            episode_id: string | null;
+            /** Exploration Id */
+            exploration_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Mode
+             * @description The mode the person was in
+             */
+            mode: ("director" | "copilot" | "autopilot") | null;
+            /** Model */
+            model: string | null;
+            /** @description The person's message as written */
+            prompt_doc: components["schemas"]["PromptDoc"] | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /**
+             * Selection
+             * @description What was selected when it was sent
+             */
+            selection: components["schemas"]["ChatSelectedIn"][];
+            /** Text */
+            text: string;
+            /** Trace Id */
+            trace_id: string | null;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+            /**
+             * Workspace
+             * @enum {string}
+             */
+            workspace: "lab" | "world" | "production";
+        };
+        /** ChatSelectedIn */
+        ChatSelectedIn: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @description An entity, a generation output, or a capsule reference (its item id)
+             * @enum {string}
+             */
+            kind: "entity" | "output" | "reference";
+        };
         /** CheckResult */
         CheckResult: {
             /** Detail */
@@ -1809,6 +2108,48 @@ export interface components {
             scores: components["schemas"]["ItemScoreOut"][];
             /** Threshold */
             threshold: number;
+        };
+        /** ComparedImageOut */
+        ComparedImageOut: {
+            /** @description The image Claude looked at (a video's poster) */
+            asset: components["schemas"]["AssetOut"];
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Item Kind
+             * @enum {string}
+             */
+            item_kind: "output" | "reference";
+            /** Label */
+            label: string;
+            /** Strengths */
+            strengths: string;
+            /** Weaknesses */
+            weaknesses: string;
+        };
+        /** ComparisonCardOut */
+        ComparisonCardOut: {
+            /** Criteria */
+            criteria: string[];
+            /** Items */
+            items: components["schemas"]["ComparedImageOut"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "comparison";
+            /** Preferred Asset Id */
+            preferred_asset_id?: string | null;
+            /** Verdict */
+            verdict: string;
         };
         /** ConceptIn */
         ConceptIn: {
@@ -2611,6 +2952,40 @@ export interface components {
          * @enum {string}
          */
         Framing: "extreme_close_up" | "close_up" | "medium_close_up" | "medium" | "medium_wide" | "wide" | "insert";
+        /** GenerationCardOut */
+        GenerationCardOut: {
+            /** Backend Id */
+            backend_id: string;
+            /** @description Now, for a card not launched yet; null once launched */
+            estimate: components["schemas"]["ChatCardEstimateOut"] | null;
+            /** Exploration Id */
+            exploration_id: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "generation";
+            /** Launched At */
+            launched_at?: string | null;
+            /** Launched By */
+            launched_by?: string | null;
+            /**
+             * Media
+             * @enum {string}
+             */
+            media: "image" | "video";
+            /** Model */
+            model: string;
+            /** Rationale */
+            rationale: string;
+            /**
+             * Total Usd
+             * @description The launchable variants' estimates, added
+             */
+            total_usd: number;
+            /** Variants */
+            variants: components["schemas"]["CardVariant"][];
+        };
         /** GenerationDetailOut */
         GenerationDetailOut: {
             /** Attempts */
@@ -5800,6 +6175,218 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SheetSignalOut"];
                 };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    chat_api_v1_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatIn"];
+            };
+        };
+        responses: {
+            /** @description message, status, done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description confirmation_required or budget_exceeded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Claude is not configured or unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    estimate_chat_api_v1_chat_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatEstimateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistEstimateOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_messages_api_v1_chat_messages_get: {
+        parameters: {
+            query: {
+                universe_id: string;
+                workspace: "lab" | "world" | "production";
+                exploration_id?: string | null;
+                episode_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageOut"][];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    launch_card_api_v1_chat_messages__message_id__cards__card_index__launch_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                message_id: string;
+                card_index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatLaunchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatLaunchOut"];
+                };
+            };
+            /** @description confirmation_required or budget_exceeded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Claude is not configured or unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Client error */
             "4XX": {

@@ -1889,6 +1889,10 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | POST | `/generation-outputs/bulk` | Édition groupée `{output_ids, add_tags, remove_tags, attrs, state}` (200 sorties au plus) | L1-07 |
 | POST | `/assist/structure-profile`, `/assist/improve-prompt`, `/assist/suggest-tags`, `/assist/voice-brief` | Actions Claude ponctuelles, réponse typée (FakeLLM en test) | L1-05 |
 | POST | `/assist/estimate` | Coût d’une action Claude avant lancement (un essai, et le pire cas), plafonds, confirmation ; Claude n’est pas appelé | L1-05 |
+| POST | `/chat/estimate` | Coût d’un tour du panneau Claude (images de la sélection comprises), plafonds, confirmation ; Claude n’est pas appelé | L1-12 |
+| POST | `/chat` | Un tour : `{universe_id, workspace, exploration_id?, mode, message: PromptDoc, selection: [{kind, id}], confirm_usd}` ; SSE `message` (celui de la personne), `status`, `message` (la réponse et ses cartes) ou `error` (RFC 9457), puis `done`. Lab seulement en v1 | L1-12 |
+| GET | `/chat/messages?universe_id=&workspace=&exploration_id=&limit=` | Conversation d’une exploration (ou de la bibliothèque), la plus ancienne d’abord ; carte de génération avec son estimation du moment | L1-12 |
+| POST | `/chat/messages/{id}/cards/{index}/launch` | « Lancer » une carte de génération `{confirm_usd}` : une génération par variante, sur les specs affichées ; `Idempotency-Key` obligatoire, 409 si déjà lancée | L1-12 |
 | POST | `/workflows/{id}/signal` | `pause`, `resume`, `cancel`, `amend`, `replace_reference`, `regenerate`, `set_mode` | L2-09 |
 | PUT | `/generation-units/{id}/reference-overrides` | Surcharges manuelles du package de références | M4-04 |
 | POST | `/takes/adopt` | Adopter une génération du Lab comme prise `{unit_id, generation_id}` | M7-03 |
@@ -2534,7 +2538,7 @@ Il produit un rapport HTML (planche contact, prompts, références, scores, coû
 
 Le développement suit des jalons ordonnés par dépendances. Chaque ticket fait de quelques heures à deux jours de travail pour un agent de code supervisé ; les durées indiquées sont des estimations pour un fondateur seul assisté d’un agent.
 
-**Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 à U1-07 ✅) → **L1** (L1-01 à L1-11 ✅) → **L2** → M4 → M5 → M8 → M6 → M7 → M9.
+**Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 à U1-07 ✅) → **L1** (L1-01 à L1-12 ✅) → **L2** → M4 → M5 → M8 → M6 → M7 → M9.
 
 - **U1 — Socle UX.** Cadre, système visuel, médias, temps réel, mentions, bibliothèque.
 - **L1 — Vertical slice « du personnage à la vidéo ».** Testable dans le navigateur avant tout pipeline d’épisode.

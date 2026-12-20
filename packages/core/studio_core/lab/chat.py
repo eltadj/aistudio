@@ -1,0 +1,833 @@
+"""Claude's panel in the Lab and the library (docs/plan.md 14 and 17.3, revision 2; L1-12).
+
+A turn is one structured answer of the art director, through BudgetGuard like every Claude
+action: a reply for the creator and, when asked, cards.
+
+    comparison  the attached images compared, each by number, with a verdict
+    generation  1 to `chat.max_variants` prompts, each planned (`plan_prompt`) and priced
+                as the composer would, waiting for the creator's « Lancer »
+
+What the agent sees is what the creator shows it: the message (mentions bound to entities),
+the selection (entities, outputs and capsule references; their images sent in vision, at
+most `assist.max_images`), the exploration and the conversation so far. Its tools that
+write become cards: nothing is launched, applied or approved by the agent, in any mode.
+The conversation is kept per universe, workspace and exploration (`chat_messages`).
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from studio_core.agents.structured import AgentRun, CheckFailed, estimate_call, run_structured
+from studio_core.assets import AssetService
+from studio_core.config import LabPresetsConfig, LLMConfig, UiConfig
+from studio_core.db import models
+from studio_core.errors import (
+    BudgetExceeded,
+    InvalidInput,
+    InvalidStateTransition,
+    NotFound,
+    ProviderUnavailable,
+    StudioError,
+)
+from studio_core.ir.base import EntityRef
+from studio_core.ir.lab import GenerationSpec
+from studio_core.ir.prompt import MentionSegment, PromptDoc
+from studio_core.lab.assist import AssistService, marked_text, parse_marked
+from studio_core.lab.explorations import Brief, ExplorationService, Mode
+from studio_core.lab.generations import GenerationService
+from studio_core.lab.planning import plan_prompt
+from studio_core.logging import get_logger
+from studio_core.mentions import resolve_prompt
+from studio_core.providers.base import ModelCapabilities
+from studio_core.providers.budget import BudgetGuard, Estimate
+from studio_core.providers.llm import LLMCall
+from studio_core.providers.params import check_params
+
+log = get_logger("lab.chat")
+
+Workspace = Literal["lab", "world", "production"]
+SelectedKind = Literal["entity", "output", "reference"]
+CardMedia = Literal["image", "video"]
+PURPOSE = "chat.lab"
+
+
+# ------------------------------------------------------------------ answer (schema sent)
+class _Answer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class VariantAnswer(_Answer):
+    label: str
+    prompt: str
+
+
+class GenerationAnswer(_Answer):
+    media: CardMedia
+    rationale: str
+    variants: list[VariantAnswer]
+
+
+class ComparisonItemAnswer(_Answer):
+    image: int
+    strengths: str
+    weaknesses: str
+
+
+class ComparisonAnswer(_Answer):
+    criteria: list[str]
+    items: list[ComparisonItemAnswer]
+    verdict: str
+    preferred_image: int | None
+
+
+class ChatAnswer(_Answer):
+    text: str
+    comparison: ComparisonAnswer | None
+    generation: GenerationAnswer | None
+
+
+# ------------------------------------------------------------------ stored content
+class _Stored(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class ComparedImage(_Stored):
+    item_kind: Literal["output", "reference"]
+    item_id: UUID
+    asset_id: UUID
+    label: str
+    strengths: str
+    weaknesses: str
+
+
+class ComparisonCard(_Stored):
+    kind: Literal["comparison"] = "comparison"
+    criteria: list[str]
+    items: list[ComparedImage]
+    verdict: str
+    preferred_asset_id: UUID | None = None
+
+
+class CardProblem(_Stored):
+    code: str
+    message: str
+    blocking: bool = False
+
+
+class CardVariant(_Stored):
+    label: str
+    prompt_doc: PromptDoc
+    spec: GenerationSpec | None  # None: it could not be planned (see problems)
+    estimated_usd: float
+    problems: list[CardProblem] = []
+    generation_id: UUID | None = None  # once launched
+
+    @property
+    def launchable(self) -> bool:
+        return self.spec is not None and not any(p.blocking for p in self.problems)
+
+
+class GenerationCard(_Stored):
+    kind: Literal["generation"] = "generation"
+    rationale: str
+    media: CardMedia
+    backend_id: str
+    model: str
+    exploration_id: UUID | None
+    variants: list[CardVariant]
+    launched_at: datetime | None = None
+    launched_by: str | None = None
+
+    @property
+    def estimated_usd(self) -> Decimal:
+        return sum(
+            (Decimal(str(v.estimated_usd)) for v in self.variants if v.launchable), Decimal(0)
+        )
+
+
+Card = Annotated[ComparisonCard | GenerationCard, Field(discriminator="kind")]
+
+
+class SelectedRef(_Stored):
+    kind: SelectedKind
+    id: UUID
+
+
+class UserContent(_Stored):
+    prompt_doc: PromptDoc
+    text: str
+    mode: Mode
+
+
+class AssistantContent(_Stored):
+    text: str
+    cards: list[Card] = []
+    model: str
+    attempts: int
+    cost_usd: float
+    trace_id: str
+
+
+class Selection(_Stored):
+    items: list[SelectedRef] = []
+
+
+# ------------------------------------------------------------------ turn
+@dataclass(frozen=True)
+class ChatScope:
+    universe_id: UUID
+    workspace: Workspace
+    exploration_id: UUID | None = None
+    episode_id: UUID | None = None
+
+
+@dataclass(frozen=True)
+class SentImage:
+    kind: Literal["output", "reference"]
+    id: UUID
+    asset_id: UUID  # the image sent (a video's poster)
+    label: str
+
+
+@dataclass(frozen=True)
+class PreparedTurn:
+    """A turn ready to price or run; plain data, usable from another session."""
+
+    scope: ChatScope
+    mode: Mode
+    message: PromptDoc
+    selection: Selection
+    call: LLMCall
+    images: list[SentImage]
+    mentions: dict[str, MentionSegment]
+
+
+@dataclass(frozen=True)
+class CheckedVariant:
+    label: str
+    prompt_doc: PromptDoc
+
+
+@dataclass(frozen=True)
+class CheckedAnswer:
+    text: str
+    comparison: ComparisonAnswer | None
+    media: CardMedia | None
+    rationale: str
+    variants: list[CheckedVariant]
+
+
+@dataclass(frozen=True)
+class Launched:
+    message: models.ChatMessage
+    generations: list[models.Generation]
+
+
+def thread_filter(scope: ChatScope) -> list[Any]:
+    """The messages of one conversation."""
+    m = models.ChatMessage
+    return [
+        m.universe_id == scope.universe_id,
+        m.workspace == scope.workspace,
+        m.exploration_id.is_(None)
+        if scope.exploration_id is None
+        else m.exploration_id == scope.exploration_id,
+        m.episode_id.is_(None) if scope.episode_id is None else m.episode_id == scope.episode_id,
+    ]
+
+
+def message_text(message: models.ChatMessage) -> str:
+    """What a stored message says, as the next turns read it back."""
+    if message.role == "user":
+        return UserContent.model_validate(message.content).text
+    content = AssistantContent.model_validate(message.content)
+    parts = [content.text]
+    for card in content.cards:
+        if isinstance(card, ComparisonCard):
+            parts.append(f"[comparison card: {card.verdict}]")
+        else:
+            labels = "; ".join(v.label for v in card.variants)
+            state = "launched" if card.launched_at else "not launched"
+            parts.append(f"[generation card, {card.media}, {state}: {labels}]")
+    return "\n".join(p for p in parts if p)
+
+
+def _clip(text: str, limit: int) -> str:
+    text = text.strip()
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+class ChatService:
+    def __init__(
+        self,
+        session: AsyncSession,
+        *,
+        assist: AssistService,
+        generations: GenerationService,
+        assets: AssetService,
+        budget: BudgetGuard,
+        config: LLMConfig,
+        presets: LabPresetsConfig,
+        ui: UiConfig,
+        models_by_media: Mapping[str, ModelCapabilities],
+    ) -> None:
+        self.session = session
+        self.assist = assist
+        self.generations = generations
+        self.assets = assets
+        self.budget = budget
+        self.config = config
+        self.presets = presets
+        self.ui = ui
+        self.models_by_media = models_by_media
+
+    # -------------------------------------------------------------- history
+    async def history(
+        self, scope: ChatScope, *, limit: int | None = None
+    ) -> list[models.ChatMessage]:
+        """The conversation, oldest first (the last `limit` messages when given)."""
+        stmt = (
+            select(models.ChatMessage)
+            .where(*thread_filter(scope))
+            .order_by(models.ChatMessage.created_at.desc(), models.ChatMessage.id.desc())
+        )
+        if limit is not None:
+            stmt = stmt.limit(limit)
+        return list(reversed((await self.session.scalars(stmt)).all()))
+
+    # -------------------------------------------------------------- prepare
+    async def prepare(
+        self,
+        scope: ChatScope,
+        message: PromptDoc,
+        selection: Sequence[SelectedRef],
+        *,
+        mode: Mode = "copilot",
+        allow_empty: bool = False,
+    ) -> PreparedTurn:
+        """Check and gather everything a turn sends; nothing is written or spent."""
+        if scope.workspace != "lab":
+            raise InvalidInput(
+                "Claude answers in the Lab and the library for now; the showrunner comes "
+                "to production with M5",
+                field="workspace",
+            )
+        universe = await self.assist.universe(scope.universe_id)
+        exploration = None
+        if scope.exploration_id is not None:
+            exploration = await ExplorationService(self.session, self.ui).get(scope.exploration_id)
+            if exploration.universe_id != universe.id:
+                raise NotFound(f"exploration {scope.exploration_id} is not in this universe")
+        resolved = (await resolve_prompt(self.session, universe.id, message)).prompt
+        text = resolved.plain_text().strip()
+        if not text and not allow_empty:
+            raise InvalidInput("the message is empty", field="message")
+        if len(text) > self.config.chat.max_message_chars:
+            raise InvalidInput(
+                f"{len(text)} characters: at most {self.config.chat.max_message_chars}",
+                field="message",
+            )
+        picked = Selection(items=list({(s.kind, s.id): s for s in selection}.values()))
+        entities, images, image_notes = await self._selection(universe.id, picked)
+
+        mentions: dict[str, MentionSegment] = {}
+        for segment in resolved.segments:
+            if isinstance(segment, MentionSegment):
+                mentions.setdefault(segment.entity.slug, segment)
+        mentioned = await self._entities([m.entity.entity_id for m in mentions.values()])
+        for entity in [*mentioned, *entities]:
+            mentions.setdefault(
+                entity.slug,
+                MentionSegment(
+                    entity=EntityRef(entity_id=entity.id, slug=entity.slug), label=entity.name
+                ),
+            )
+        by_id = {e.id: e for e in [*mentioned, *entities]}
+        sent = await self.assist.images([i.asset_id for i in images])
+        history = await self.history(scope, limit=self.config.chat.history_messages)
+        prompt = self.assist.prompts.render(
+            "chat/lab.md",
+            exploration=None
+            if exploration is None
+            else {
+                "title": exploration.title,
+                "brief": Brief.model_validate(exploration.brief).prompt.plain_text().strip(),
+            },
+            entities=[
+                {
+                    "slug": m.entity.slug,
+                    "name": m.label,
+                    "kind": by_id[m.entity.entity_id].kind,
+                    "lifecycle": by_id[m.entity.entity_id].lifecycle,
+                    "description": by_id[m.entity.entity_id].description_short,
+                }
+                for m in mentions.values()
+                if m.entity.entity_id in by_id
+            ],
+            images=image_notes,
+            history=[
+                {"role": h.role, "text": _clip(message_text(h), self.config.chat.history_chars)}
+                for h in history
+            ],
+            message=marked_text(resolved),
+            media=sorted(self.models_by_media),
+            max_variants=self.config.chat.max_variants,
+            mode=mode,
+            language_name=self.config.assist.creator_language,
+        )
+        chat = self.config.chat
+        call = LLMCall(
+            purpose=PURPOSE,
+            model=self.assist.models.for_agent(chat.agent),
+            system=await self.assist.art_director(universe, mode),
+            prompt=prompt,
+            max_tokens=chat.max_tokens,
+            effort=chat.effort,
+            images=tuple(sent),
+            metadata={
+                "trace_id": str(uuid.uuid4()),
+                "trace_name": PURPOSE,
+                "universe_id": str(universe.id),
+                **({"exploration_id": str(exploration.id)} if exploration else {}),
+            },
+        )
+        return PreparedTurn(
+            scope=scope,
+            mode=mode,
+            message=resolved,
+            selection=picked,
+            call=call,
+            images=images,
+            mentions=mentions,
+        )
+
+    async def _entities(self, ids: Sequence[UUID]) -> list[models.Entity]:
+        if not ids:
+            return []
+        rows = {
+            e.id: e
+            for e in await self.session.scalars(
+                select(models.Entity).where(models.Entity.id.in_(ids))
+            )
+        }
+        return [rows[i] for i in ids if i in rows]
+
+    async def _selection(
+        self, universe_id: UUID, selection: Selection
+    ) -> tuple[list[models.Entity], list[SentImage], list[dict[str, Any]]]:
+        """The selected entities, and the images of the selected outputs and references
+        (a video by its poster), each with what the agent reads about it."""
+        ids = {
+            kind: [s.id for s in selection.items if s.kind == kind]
+            for kind in ("entity", "output", "reference")
+        }
+        entities = await self._entities(ids["entity"])
+        if len(entities) != len(ids["entity"]) or any(
+            e.universe_id != universe_id for e in entities
+        ):
+            raise NotFound("a selected entity is not in this universe")
+
+        found: dict[tuple[str, UUID], tuple[UUID, str, str | None]] = {}  # asset, what, prompt
+        if ids["output"]:
+            rows = (
+                await self.session.execute(
+                    select(models.GenerationOutput, models.Generation)
+                    .join(
+                        models.Generation,
+                        models.Generation.id == models.GenerationOutput.generation_id,
+                    )
+                    .where(models.GenerationOutput.id.in_(ids["output"]))
+                )
+            ).all()
+            for output, generation in rows:
+                if generation.universe_id != universe_id:
+                    continue
+                spec = GenerationSpec.model_validate(generation.spec)
+                prompt = (
+                    PromptDoc.model_validate(generation.prompt_doc).plain_text()
+                    if generation.prompt_doc
+                    else spec.prompt
+                )
+                found[("output", output.id)] = (
+                    output.asset_id,
+                    f"output {output.index + 1} of a {generation.media} generation "
+                    f"({generation.model})",
+                    prompt.strip() or None,
+                )
+        if ids["reference"]:
+            items = (
+                await self.session.execute(
+                    select(models.CapsuleItem, models.Entity)
+                    .join(models.Entity, models.Entity.id == models.CapsuleItem.entity_id)
+                    .where(models.CapsuleItem.id.in_(ids["reference"]))
+                )
+            ).all()
+            for item, entity in items:
+                if entity.universe_id != universe_id:
+                    continue
+                anchor = ", anchor" if item.is_anchor else ""
+                found[("reference", item.id)] = (
+                    item.asset_id,
+                    f"{item.role} reference of {entity.name} ({item.status}{anchor})",
+                    None,
+                )
+        missing = [
+            str(s.id) for s in selection.items if s.kind != "entity" and (s.kind, s.id) not in found
+        ]
+        if missing:
+            raise NotFound(f"selected items not found in this universe: {', '.join(missing)}")
+
+        assets = {
+            a.id: a
+            for a in await self.session.scalars(
+                select(models.Asset).where(models.Asset.id.in_([v[0] for v in found.values()]))
+            )
+        }
+        images: list[SentImage] = []
+        notes: list[dict[str, Any]] = []
+        for s in selection.items:
+            if s.kind == "entity":
+                continue
+            asset_id, what, made_from = found[(s.kind, s.id)]
+            asset = assets[asset_id]
+            sent_id: UUID | None = asset.id if asset.kind == "image" else None
+            if sent_id is None and asset.meta.get("thumbnail_asset_id"):
+                sent_id = UUID(str(asset.meta["thumbnail_asset_id"]))
+                what += ", shown by its poster"
+            if sent_id is None:
+                continue  # a sound: nothing to look at
+            kind: Literal["output", "reference"] = "output" if s.kind == "output" else "reference"
+            images.append(SentImage(kind=kind, id=s.id, asset_id=sent_id, label=what))
+            notes.append({"what": what, "prompt": made_from})
+        if len(images) > self.config.assist.max_images:
+            raise InvalidInput(
+                f"{len(images)} images selected: Claude looks at "
+                f"{self.config.assist.max_images} at most",
+                field="selection",
+            )
+        return entities, images, notes
+
+    # -------------------------------------------------------------- price
+    def estimate_usd(self, turn: PreparedTurn) -> Decimal:
+        """What one attempt of the turn reserves."""
+        return estimate_call(turn.call, self.config)
+
+    async def check_budget(self, turn: PreparedTurn, confirm_usd: float | None) -> Estimate:
+        estimate = await self.budget.estimate_usd(
+            self.estimate_usd(turn), confirm_above_usd=self.ui.confirm_above_usd, scope="lab"
+        )
+        estimate.check_confirmation(confirm_usd)
+        if (cap := estimate.blocking) is not None:
+            raise BudgetExceeded(
+                f"{cap.scope} cap: {estimate.usd} $ asked, {cap.remaining_usd} $ left",
+                scope=cap.scope,
+                requested_usd=str(estimate.usd),
+                remaining_usd=str(cap.remaining_usd),
+            )
+        return estimate
+
+    # -------------------------------------------------------------- record and answer
+    def _message(
+        self, scope: ChatScope, role: str, content: _Stored, selection: Selection | None
+    ) -> models.ChatMessage:
+        return models.ChatMessage(
+            universe_id=scope.universe_id,
+            episode_id=scope.episode_id,
+            exploration_id=scope.exploration_id,
+            workspace=scope.workspace,
+            role=role,
+            content=content.model_dump(mode="json"),
+            selection=None if selection is None else selection.model_dump(mode="json"),
+        )
+
+    async def record_user(self, turn: PreparedTurn) -> models.ChatMessage:
+        message = self._message(
+            turn.scope,
+            "user",
+            UserContent(
+                prompt_doc=turn.message, text=turn.message.plain_text().strip(), mode=turn.mode
+            ),
+            turn.selection,
+        )
+        self.session.add(message)
+        await self.session.flush()
+        return message
+
+    def _check(self, turn: PreparedTurn) -> Any:
+        count = len(turn.images)
+        refs = [i.asset_id for i in turn.images]
+        chat = self.config.chat
+
+        def check(answer: ChatAnswer) -> CheckedAnswer:
+            errors: list[str] = []
+            if not answer.text.strip():
+                errors.append("text: must not be empty")
+            if (c := answer.comparison) is not None:
+                indexes = [i.image for i in c.items]
+                if count < 2:
+                    errors.append("comparison: fewer than two images are attached; give null")
+                elif len(c.items) < 2:
+                    errors.append("comparison: compare at least two images")
+                if any(not 1 <= i <= count for i in indexes) or len(set(indexes)) != len(indexes):
+                    errors.append(f"comparison.items: each image once, numbered 1 to {count}")
+                if c.preferred_image is not None and c.preferred_image not in indexes:
+                    errors.append("comparison.preferred_image: one of the images compared, or null")
+            variants: list[CheckedVariant] = []
+            media: CardMedia | None = None
+            rationale = ""
+            if (g := answer.generation) is not None:
+                media, rationale = g.media, g.rationale.strip()
+                if media not in self.models_by_media:
+                    known = ", ".join(sorted(self.models_by_media)) or "none"
+                    errors.append(f"generation.media: no {media} model here (available: {known})")
+                if not 1 <= len(g.variants) <= chat.max_variants:
+                    errors.append(f"generation.variants: 1 to {chat.max_variants} variants")
+                for n, v in enumerate(g.variants, start=1):
+                    if not v.label.strip():
+                        errors.append(f"generation.variants[{n}].label: must not be empty")
+                    try:
+                        doc = parse_marked(
+                            v.prompt.strip(), mentions=turn.mentions, refs=refs, language="en"
+                        )
+                    except CheckFailed as exc:
+                        errors.extend(f"generation.variants[{n}].{e}" for e in exc.errors)
+                        continue
+                    variants.append(CheckedVariant(label=v.label.strip(), prompt_doc=doc))
+            if errors:
+                raise CheckFailed(errors)
+            return CheckedAnswer(
+                text=answer.text.strip(),
+                comparison=answer.comparison,
+                media=media,
+                rationale=rationale,
+                variants=variants,
+            )
+
+        return check
+
+    async def run(self, turn: PreparedTurn) -> AgentRun[CheckedAnswer]:
+        if self.assist.llm is None:
+            raise ProviderUnavailable(
+                "Claude is not configured here (ANTHROPIC_API_KEY is not set)", retryable=False
+            )
+        result: AgentRun[CheckedAnswer] = await run_structured(
+            self.assist.llm,
+            self.budget,
+            self.config,
+            turn.call,
+            ChatAnswer,
+            check=self._check(turn),
+            what="a usable answer",
+            max_attempts=self.config.assist.max_attempts,
+            scope="lab",
+        )
+        return result
+
+    async def answer(self, turn: PreparedTurn) -> models.ChatMessage:
+        """Run the turn, turn its proposals into cards and store the reply."""
+        run = await self.run(turn)
+        checked = run.output
+        cards: list[ComparisonCard | GenerationCard] = []
+        if checked.comparison is not None:
+            cards.append(self._comparison(turn, checked.comparison))
+        if checked.media is not None and checked.variants:
+            cards.append(await self._generation(turn, checked))
+        content = AssistantContent(
+            text=checked.text,
+            cards=cards,
+            model=run.model,
+            attempts=run.attempts,
+            cost_usd=float(run.cost_usd),
+            trace_id=run.trace_id,
+        )
+        message = self._message(turn.scope, "assistant", content, None)
+        self.session.add(message)
+        await self.session.flush()
+        log.info(
+            "chat.answered",
+            universe_id=str(turn.scope.universe_id),
+            exploration_id=str(turn.scope.exploration_id) if turn.scope.exploration_id else None,
+            cards=[c.kind for c in cards],
+            cost_usd=str(run.cost_usd),
+        )
+        return message
+
+    def _comparison(self, turn: PreparedTurn, answer: ComparisonAnswer) -> ComparisonCard:
+        items = []
+        for item in answer.items:
+            image = turn.images[item.image - 1]
+            items.append(
+                ComparedImage(
+                    item_kind=image.kind,
+                    item_id=image.id,
+                    asset_id=image.asset_id,
+                    label=f"Image {item.image}",
+                    strengths=item.strengths.strip(),
+                    weaknesses=item.weaknesses.strip(),
+                )
+            )
+        preferred = (
+            None
+            if answer.preferred_image is None
+            else turn.images[answer.preferred_image - 1].asset_id
+        )
+        return ComparisonCard(
+            criteria=[c.strip() for c in answer.criteria if c.strip()],
+            items=items,
+            verdict=answer.verdict.strip(),
+            preferred_asset_id=preferred,
+        )
+
+    async def _generation(self, turn: PreparedTurn, checked: CheckedAnswer) -> GenerationCard:
+        assert checked.media is not None
+        caps = self.models_by_media[checked.media]
+        defaults = check_params(caps.params, {}, "generate")
+        n_outputs = min(self.config.chat.outputs_per_variant, caps.max_outputs)
+        variants = []
+        for variant in checked.variants:
+            try:
+                planned = await plan_prompt(
+                    self.session,
+                    assets=self.assets,
+                    presets=self.presets,
+                    ui=self.ui,
+                    caps=caps,
+                    universe_id=turn.scope.universe_id,
+                    prompt_doc=variant.prompt_doc,
+                    exploration_id=turn.scope.exploration_id,
+                )
+                spec = GenerationSpec(
+                    media=checked.media,
+                    operator="generate",
+                    backend_id=caps.backend_id,
+                    prompt=planned.prompt,
+                    references=planned.references,
+                    params=defaults.params,
+                    n_outputs=n_outputs,
+                    planner_version=planned.plan.planner_version,
+                )
+                priced = await self.generations.price(spec)
+            except StudioError as exc:
+                variants.append(
+                    CardVariant(
+                        label=variant.label,
+                        prompt_doc=variant.prompt_doc,
+                        spec=None,
+                        estimated_usd=0.0,
+                        problems=[CardProblem(code=exc.code, message=exc.detail, blocking=True)],
+                    )
+                )
+                continue
+            variants.append(
+                CardVariant(
+                    label=variant.label,
+                    prompt_doc=planned.prompt_doc,
+                    spec=priced.spec,
+                    estimated_usd=float(priced.usd),
+                    problems=[
+                        CardProblem(code=p.code, message=p.message, blocking=p.blocking)
+                        for p in planned.plan.problems
+                    ],
+                )
+            )
+        return GenerationCard(
+            rationale=checked.rationale,
+            media=checked.media,
+            backend_id=caps.backend_id,
+            model=caps.model or caps.backend_id,
+            exploration_id=turn.scope.exploration_id,
+            variants=variants,
+        )
+
+    # -------------------------------------------------------------- cards
+    async def card_estimate(self, card: GenerationCard) -> Estimate:
+        """What launching a card would cost now, against the caps."""
+        return await self.budget.estimate_usd(
+            card.estimated_usd, confirm_above_usd=self.ui.confirm_above_usd, scope="lab"
+        )
+
+    async def launch(
+        self, message_id: UUID, card_index: int, *, confirm_usd: float | None, created_by: str
+    ) -> Launched:
+        """Launch the variants of a generation card, as planned when it was shown. Above
+        `confirm_above_usd` (the card's total), the person confirms at least the total."""
+        message = await self.session.scalar(
+            select(models.ChatMessage).where(models.ChatMessage.id == message_id).with_for_update()
+        )
+        if message is None or message.role != "assistant":
+            raise NotFound(f"no answer of Claude {message_id}")
+        content = AssistantContent.model_validate(message.content)
+        if not 0 <= card_index < len(content.cards):
+            raise NotFound(f"answer {message_id} has no card {card_index}")
+        card = content.cards[card_index]
+        if not isinstance(card, GenerationCard):
+            raise InvalidInput(f"card {card_index} is a {card.kind} card: nothing to launch")
+        if card.launched_at is not None:
+            raise InvalidStateTransition(
+                "this card was launched already", launched_by=card.launched_by
+            )
+        if card.exploration_id is None:
+            raise InvalidInput(
+                "open an exploration to launch these generations: they belong to one",
+                field="exploration_id",
+            )
+        ready = [n for n, v in enumerate(card.variants) if v.launchable]
+        if not ready:
+            raise InvalidInput("no variant of this card can be launched (see its problems)")
+        explorations = ExplorationService(self.session, self.ui)
+        exploration = await explorations.get(card.exploration_id, lock=True)
+        priced = {}
+        for n in ready:
+            spec = card.variants[n].spec
+            assert spec is not None
+            priced[n] = await self.generations.price(spec)
+        total = sum((p.usd for p in priced.values()), Decimal(0))
+        estimate = await self.budget.estimate_usd(
+            total, confirm_above_usd=self.ui.confirm_above_usd, scope="lab"
+        )
+        estimate.check_confirmation(confirm_usd)
+        if (cap := estimate.blocking) is not None:
+            raise BudgetExceeded(
+                f"{cap.scope} cap: {estimate.usd} $ asked, {cap.remaining_usd} $ left",
+                scope=cap.scope,
+                requested_usd=str(estimate.usd),
+                remaining_usd=str(cap.remaining_usd),
+            )
+        launched: list[models.Generation] = []
+        variants = list(card.variants)
+        for n in ready:
+            generation = await self.generations.create(
+                exploration, priced[n], created_by=created_by, prompt_doc=variants[n].prompt_doc
+            )
+            variants[n] = variants[n].model_copy(update={"generation_id": generation.id})
+            launched.append(generation)
+        cards = list(content.cards)
+        cards[card_index] = card.model_copy(
+            update={
+                "variants": variants,
+                "launched_at": datetime.now(UTC),
+                "launched_by": created_by,
+            }
+        )
+        message.content = content.model_copy(update={"cards": cards}).model_dump(mode="json")
+        await explorations.touch(exploration)
+        await self.session.flush()
+        log.info(
+            "chat.card_launched",
+            message_id=str(message_id),
+            card=card_index,
+            generations=[str(g.id) for g in launched],
+            usd=str(total),
+        )
+        return Launched(message=message, generations=launched)

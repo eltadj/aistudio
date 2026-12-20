@@ -46,6 +46,9 @@ async function universeId(page: Page): Promise<string> {
 const editor = (page: Page) => page.getByRole("textbox", { name: "Message à Claude" });
 const menu = (page: Page) => page.getByTestId("mention-menu");
 const pillIn = (page: Page) => editor(page).locator('[data-slot="mention-pill"]');
+/** The person's message in the conversation (Claude's answer follows it). */
+const sentMessage = (page: Page) =>
+  page.locator('[data-testid="claude-message"][data-role="user"]').last();
 
 test.beforeEach(async ({ page }) => {
   await login(page, E2E_ALLOWED_EMAIL);
@@ -74,16 +77,18 @@ test("typing @mi lists Mira with her thumbnail, Enter inserts her pill, the requ
   await page.keyboard.type("plie le linge");
 
   const sent = page.waitForRequest(
-    (r) => r.method() === "POST" && r.url().endsWith("/api/v1/prompts/resolve"),
+    (r) => r.method() === "POST" && r.url().endsWith("/api/v1/chat"),
   );
   await page.keyboard.press("ControlOrMeta+Enter");
   const body = (await sent).postDataJSON() as {
     universe_id: string;
-    prompt: { language: string; segments: Record<string, unknown>[] };
+    workspace: string;
+    message: { language: string; segments: Record<string, unknown>[] };
   };
   expect(body.universe_id).toBe(await universeId(page));
-  expect(body.prompt.language).toBe("fr");
-  expect(body.prompt.segments).toEqual([
+  expect(body.workspace).toBe("lab");
+  expect(body.message.language).toBe("fr");
+  expect(body.message.segments).toEqual([
     { ir_version: "1", kind: "text", text: "Le frère de " },
     {
       ir_version: "1",
@@ -94,7 +99,7 @@ test("typing @mi lists Mira with her thumbnail, Enter inserts her pill, the requ
     { ir_version: "1", kind: "text", text: " plie le linge" },
   ]);
   // The message is shown with the pill, and the box is empty again.
-  const message = page.getByTestId("claude-message");
+  const message = sentMessage(page);
   await expect(message).toContainText("Le frère de");
   await expect(message.locator('[data-slot="mention-pill"]')).toHaveAttribute(
     "data-entity-id",
@@ -112,7 +117,9 @@ test("renaming the entity updates the pill's label", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(pillIn(page)).toHaveText(/Mira/);
   await page.keyboard.press("ControlOrMeta+Enter");
-  const message = page.getByTestId("claude-message").locator('[data-slot="mention-label"]');
+  // The box empties once the message is stored: it is then the conversation's last one.
+  await expect(pillIn(page)).toHaveCount(0);
+  const message = sentMessage(page).locator('[data-slot="mention-label"]');
   await expect(message).toHaveText("Mira");
   await page.keyboard.type("@mira");
   await expect(menu(page).getByRole("option", { name: /Mira/ })).toBeVisible();

@@ -33,6 +33,7 @@ import { EXPRESSIONS, LIGHTINGS, POSES } from "@/lib/meta";
 import type { SelectedItem } from "@/lib/selection";
 import type { PromptDoc } from "@studio/ts-types/ir";
 import { cn } from "@/lib/utils";
+import { ChatCardStatesDemo, ChatConversationDemo } from "./chat-demo";
 import {
   ExplorationCardsDemo,
   GenerationGroupsDemo,
@@ -784,6 +785,22 @@ export function Gallery() {
         note="File de la boîte de validation : la candidate d’Arthur jugée contre son ancre, puis une vue de Mira sous le seuil ; la file vide."
       >
         <InboxDemo />
+      </Section>
+
+      <Section
+        id="claude-chat"
+        title="Claude : conversation et cartes"
+        note="Deux sorties sélectionnées comparées (forces, faiblesses, la préférée) ; trois variantes chiffrées au-dessus du seuil, à lancer par « Lancer »."
+      >
+        <ChatConversationDemo />
+      </Section>
+
+      <Section
+        id="claude-cards"
+        title="Claude : états des cartes"
+        note="Carte lancée (trois générations), Claude qui réfléchit ; carte hors exploration avec un problème bloquant ; un lancement refusé ; un message refusé."
+      >
+        <ChatCardStatesDemo />
       </Section>
     </main>
   );

@@ -80,6 +80,11 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   attempt, invalid answers sent back, then `agent_output_invalid`); prices and limits in
   `config/llm.yaml`, models in `AGENT_MODELS`. Tests inject FakeLLM (`create_app(assist_llm=...)`);
   the Claude client is never built when `STUDIO_ENV=test`.
+- Claude's panel: `studio_core/lab/chat.py` (`ChatService`: one structured answer per turn, purpose
+  `chat.lab`, prompt `agents/prompts/chat/lab.md`, settings in `config/llm.yaml` `chat`), routes in
+  `services/api/routers/chat.py` (`POST /chat` as SSE, history, card launch). A generation card is
+  planned with `studio_core/lab/planning.py` (`plan_prompt`, shared with `/references/plan`) and
+  only a person's « Lancer » starts it. In e2e, `e2e_llm()` answers `chat.lab` (compare, N variantes).
 - Capsules: `studio_core/lab/capsule_build.py` (`CapsuleBuilder`: checklist from `config/capsules.yaml`,
   identity against the anchors, manifest; `PromotionService`). The embedder is injected
   (`create_app(embedder=...)`, Modal only outside tests) and paid through BudgetGuard. Only a human

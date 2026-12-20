@@ -1,60 +1,152 @@
 "use client";
 
 import type { PromptDoc } from "@studio/ts-types/ir";
-import { useMutation } from "@tanstack/react-query";
 import { PanelRightClose, SendHorizontal, Sparkles } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  type CardLaunch,
+  ChatError,
+  ChatMessageView,
+  ThinkingMessage,
+} from "@/components/claude/chat-message";
 import { PromptEditor, type PromptEditorHandle } from "@/components/prompt/prompt-editor";
-import { PromptView } from "@/components/prompt/prompt-view";
 import { useSelection } from "@/components/selection-provider";
 import { ContextChip } from "@/components/studio/context-chip";
+import { CostChip } from "@/components/studio/cost-chip";
 import { Button } from "@/components/ui/button";
-import { browserApi, unwrap } from "@/lib/browser-api";
+import {
+  type ChatScope,
+  chatAvailable,
+  selectionRefs,
+  useChatEstimate,
+  useChatHistory,
+  useLaunchCard,
+  useSendChat,
+} from "@/lib/chat";
+import { formatUsd } from "@/lib/format";
 import { CLAUDE_WIDTH } from "@/lib/frame";
+import { useDebounced } from "@/lib/lab-queries";
 import { isEmptyPrompt, toApiPromptDoc } from "@/lib/prompt-doc";
+import { workspaceOf } from "@/lib/selection";
 import { activeSpace, spaceById } from "@/lib/spaces";
 import { useFrame } from "./frame-provider";
 
-interface SentMessage {
-  id: number;
-  prompt: PromptDoc;
-}
-
 /**
- * Claude panel (docs/plan.md 17.3): permanent, resizable, collapsible (⌘J). The selection
- * is its context. The message box is the prompt editor: `@` mentions are bound to entity ids,
- * and a message is checked by `POST /prompts/resolve` before it is shown; Claude's answers
- * (`POST /chat`) arrive with L1-12.
+ * Claude panel (docs/plan.md 14 and 17.3, revision 2): permanent, resizable, collapsible
+ * (⌘J). The selection is its context; the message box is the prompt editor (`@` mentions
+ * bound to entity ids). A message goes to `POST /chat` with the workspace, the exploration
+ * on screen and its mode; the answer arrives on the stream with its cards. The conversation
+ * is the exploration's (or the library's), kept by the API.
  */
 export function ClaudePanel() {
-  const { frame, toggleClaude, setClaudeWidth, universeId, pendingMention, clearPendingMention } =
-    useFrame();
+  const {
+    frame,
+    toggleClaude,
+    setClaudeWidth,
+    universeId,
+    pendingMention,
+    clearPendingMention,
+    modeContext,
+  } = useFrame();
   const selection = useSelection((s) => s.items);
   const clearSelection = useSelection((s) => s.clear);
   const pathname = usePathname();
   const space = activeSpace(pathname);
   const where = space ? spaceById(space).label : "Studio";
+  const workspace = workspaceOf(space);
   const drag = useRef<{ x: number; width: number } | null>(null);
   const editor = useRef<PromptEditorHandle>(null);
-  const [messages, setMessages] = useState<SentMessage[]>([]);
-  const resolve = useMutation({
-    mutationFn: async (prompt: PromptDoc) =>
-      universeId
-        ? unwrap(
-            await browserApi.POST("/api/v1/prompts/resolve", {
-              body: { universe_id: universeId, prompt: toApiPromptDoc(prompt) },
-            }),
-          ).prompt
-        : prompt,
-    onSuccess: (prompt) => {
-      setMessages((all) => [...all, { id: all.length + 1, prompt }]);
-      editor.current?.clear();
+  const bottom = useRef<HTMLDivElement>(null);
+
+  const explorationId = modeContext?.kind === "exploration" ? modeContext.id : null;
+  const mode = modeContext?.mode ?? "copilot";
+  const scope = useMemo<ChatScope | null>(
+    () => (universeId && workspace ? { universeId, workspace, explorationId } : null),
+    [universeId, workspace, explorationId],
+  );
+  const available = chatAvailable(workspace);
+  const history = useChatHistory(scope);
+  const chat = useSendChat(scope);
+  const refs = useMemo(() => selectionRefs(selection), [selection]);
+  const estimateBody =
+    scope && available && frame.claudeOpen
+      ? {
+          universe_id: scope.universeId,
+          workspace: scope.workspace,
+          exploration_id: scope.explorationId,
+          mode,
+          selection: refs,
+        }
+      : null;
+  const estimate = useChatEstimate(useDebounced(estimateBody));
+  const [confirming, setConfirming] = useState<PromptDoc | null>(null);
+
+  const launchCard = useLaunchCard(scope);
+  const [launchErrors, setLaunchErrors] = useState<Record<string, string>>({});
+  const launch: CardLaunch = {
+    pending: launchCard.isPending
+      ? `${launchCard.variables.messageId}:${launchCard.variables.cardIndex}`
+      : null,
+    errors: launchErrors,
+    onLaunch: (messageId, cardIndex, confirmUsd) => {
+      const id = `${messageId}:${cardIndex}`;
+      setLaunchErrors((all) => {
+        const rest = { ...all };
+        delete rest[id];
+        return rest;
+      });
+      launchCard.mutate(
+        { messageId, cardIndex, confirmUsd },
+        { onError: (error) => setLaunchErrors((all) => ({ ...all, [id]: error.message })) },
+      );
     },
-  });
+  };
+
+  const messages = history.data ?? [];
+  const count = messages.length;
+  useEffect(() => {
+    bottom.current?.scrollIntoView?.({ block: "end" });
+  }, [count, chat.thinking]);
+
+  const deliver = useCallback(
+    async (prompt: PromptDoc, confirmUsd: number | null) => {
+      if (!scope || !chatAvailable(scope.workspace)) return;
+      setConfirming(null);
+      await chat.send(
+        {
+          universe_id: scope.universeId,
+          workspace: scope.workspace,
+          exploration_id: scope.explorationId,
+          mode,
+          message: toApiPromptDoc(prompt),
+          selection: refs,
+          confirm_usd: confirmUsd,
+        },
+        // A refused message stays in the box, to be corrected; once stored, the box empties
+        // unless the person has started the next message meanwhile.
+        {
+          onAccepted: () => {
+            const now = editor.current?.getPromptDoc();
+            if (now && JSON.stringify(now) === JSON.stringify(prompt)) editor.current?.clear();
+          },
+        },
+      );
+    },
+    [chat, mode, refs, scope],
+  );
   const send = (prompt: PromptDoc | undefined) => {
-    if (!prompt || isEmptyPrompt(prompt) || resolve.isPending) return;
-    resolve.mutate(prompt);
+    if (!prompt || isEmptyPrompt(prompt) || chat.sending || !available) return;
+    if (estimate.data?.requires_confirmation) setConfirming(prompt);
+    else void deliver(prompt, null);
   };
 
   if (!frame.claudeOpen) {
@@ -152,29 +244,33 @@ export function ClaudePanel() {
       <div className="border-b border-line px-3 py-2">
         <ContextChip items={selection} onClear={clearSelection} />
       </div>
-      <div className="flex-1 space-y-3 overflow-y-auto p-3 text-sm" data-testid="claude-messages">
-        {messages.length === 0 ? (
+      <div
+        className="flex-1 space-y-3 overflow-y-auto p-3 text-sm"
+        data-testid="claude-messages"
+        aria-live="polite"
+      >
+        {!available ? (
           <p className="text-ink-muted">
-            Claude voit ce que vous sélectionnez et propose ici des cartes à appliquer. Tapez @ pour
+            Claude répond dans le Lab et la bibliothèque pour l’instant ; le showrunner arrive en
+            production avec le jalon M5.
+          </p>
+        ) : messages.length === 0 && !chat.sending ? (
+          <p className="text-ink-muted">
+            Claude voit ce que vous sélectionnez et propose ici des cartes à lancer. Tapez @ pour
             mentionner une entité.
           </p>
         ) : (
-          <>
-            {messages.map((message) => (
-              <div
-                key={message.id}
-                data-testid="claude-message"
-                className="ml-6 rounded-card bg-raised px-3 py-2"
-              >
-                <p className="mb-1 text-xs text-ink-muted">Vous</p>
-                <PromptView prompt={message.prompt} />
-              </div>
-            ))}
-            <p className="text-xs text-ink-muted">
-              Claude répondra ici quand la conversation sera branchée (jalon L1).
-            </p>
-          </>
+          messages.map((message) => (
+            <ChatMessageView key={message.id} message={message} launch={launch} />
+          ))
         )}
+        {history.isError && (
+          <p role="alert" className="text-xs text-danger">
+            Impossible de charger la conversation : {history.error.message}
+          </p>
+        )}
+        {chat.thinking && <ThinkingMessage />}
+        <div ref={bottom} />
       </div>
       <form
         className="space-y-2 border-t border-line p-3"
@@ -189,22 +285,57 @@ export function ClaudePanel() {
           placeholder="Message à Claude · @ pour mentionner"
           language="fr"
           onSubmit={send}
+          disabled={!available}
           pendingMention={pendingMention}
           onMentionInserted={clearPendingMention}
           className="max-h-48 overflow-y-auto"
         />
-        {resolve.isError && (
-          <p role="alert" className="text-xs text-danger">
-            Message refusé : {resolve.error.message}
-          </p>
+        {chat.error && <ChatError message={chat.error.message} />}
+        {confirming && estimate.data ? (
+          <div
+            role="alertdialog"
+            aria-label="Confirmer la dépense"
+            className="flex items-center gap-2 rounded-chip border border-cost/50 bg-cost-soft px-2 py-1"
+          >
+            <span className="flex-1 text-xs text-cost">
+              Dépenser jusqu’à {formatUsd(estimate.data.estimated_usd)} ?
+            </span>
+            <Button size="sm" onClick={() => void deliver(confirming, estimate.data.estimated_usd)}>
+              Confirmer
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirming(null)}>
+              Annuler
+            </Button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-ink-muted">Cmd/Ctrl + Entrée pour envoyer</span>
+            <div className="flex items-center gap-2">
+              {available && (
+                <span data-testid="claude-cost">
+                  <CostChip
+                    usd={estimate.data?.estimated_usd}
+                    state={estimate.data && !estimate.isFetching ? "estimate" : "pending"}
+                  />
+                </span>
+              )}
+              <Button
+                type="submit"
+                size="sm"
+                variant="claude"
+                disabled={chat.sending || !available || Boolean(estimate.data?.blocking)}
+                title={
+                  estimate.data?.blocking
+                    ? "Plafond atteint : Claude ne peut pas répondre."
+                    : undefined
+                }
+              >
+                <SendHorizontal aria-hidden="true" />
+                {chat.sending ? "Envoi…" : "Envoyer"}
+              </Button>
+            </div>
+          </div>
         )}
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs text-ink-muted">Cmd/Ctrl + Entrée pour envoyer</span>
-          <Button type="submit" size="sm" variant="claude" disabled={resolve.isPending}>
-            <SendHorizontal aria-hidden="true" />
-            Envoyer
-          </Button>
-        </div>
       </form>
     </aside>
   );

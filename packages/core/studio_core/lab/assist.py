@@ -269,6 +269,17 @@ class AssistService:
             scope="lab",
         )
 
+    async def universe(self, universe_id: UUID) -> models.Universe:
+        return await self._universe(universe_id)
+
+    async def art_director(self, universe: models.Universe, mode: Mode) -> str:
+        """The art director's system prompt for a universe and a mode."""
+        return await self._art_director(universe, mode)
+
+    async def images(self, asset_ids: Sequence[UUID]) -> list[LLMImage]:
+        """Images as Claude receives them (thumbnails when they have one)."""
+        return await self._images(asset_ids)
+
     async def _universe(self, universe_id: UUID) -> models.Universe:
         universe = await self.session.get(models.Universe, universe_id)
         if universe is None:

@@ -4,6 +4,7 @@
  */
 import type { Region } from "@studio/ts-types/ir";
 import { createStore, type StoreApi } from "zustand/vanilla";
+import type { MediaItem } from "./media";
 import type { SpaceId } from "./spaces";
 
 /** Workspace of a chat message (`chat_messages.workspace`). */
@@ -78,6 +79,20 @@ export function workspaceOf(space: SpaceId | null): Workspace | null {
     default:
       return null;
   }
+}
+
+/** A media shown on screen as an item of the selection: a video shows its poster. */
+export function mediaSelection(
+  kind: SelectedKind,
+  item: Pick<MediaItem, "id" | "kind" | "label" | "src" | "thumbSrc" | "width" | "height">,
+): SelectedItem {
+  return {
+    kind,
+    id: item.id,
+    label: item.label,
+    thumbUrl: item.thumbSrc ?? (item.kind === "image" ? item.src : null),
+    ratio: item.width && item.height ? item.width / item.height : null,
+  };
 }
 
 /** What a click does, from its modifier keys. */

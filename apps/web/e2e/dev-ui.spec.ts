@@ -757,3 +757,74 @@ test.describe("component gallery: canon entry", () => {
     ).toBeVisible();
   });
 });
+
+test.describe("component gallery: Claude's panel", () => {
+  test.beforeEach(async ({ page }) => {
+    await openGallery(page);
+  });
+
+  test("comparison: both selected images shown at their ratio, each judged, one preferred", async ({
+    page,
+  }) => {
+    const pane = page.getByTestId("demo-chat-compare");
+    const ask = pane.locator('[data-testid="claude-message"][data-role="user"]');
+    await expect(ask).toContainText("Vous · 2 en contexte");
+    await expect(ask).toContainText("Compare ces deux images");
+    const items = pane.getByTestId("compared-image");
+    await expect(items).toHaveCount(2);
+    await expect(items.nth(0)).toHaveAttribute("data-preferred", "true");
+    await expect(items.nth(0)).toContainText("Préférée");
+    await expect(items.nth(1)).toHaveAttribute("data-preferred", "false");
+    for (const [n, [colour, ratio]] of [
+      ["#8a6fb0", 832 / 1216],
+      ["#6f9a8a", 1216 / 832],
+    ].entries()) {
+      const thumb = items.nth(n).getByRole("img", { name: `Image ${n + 1}` });
+      expect(await centreColour(thumb)).toBe(colour);
+      const box = (await thumb.boundingBox())!;
+      expect(box.width / box.height).toBeCloseTo(ratio as number, 1);
+    }
+    await expect(pane.getByTestId("comparison-verdict")).toContainText("Gardez l’image 1");
+  });
+
+  test("generation card: three priced variants, « Lancer » asks to confirm the total", async ({
+    page,
+  }) => {
+    const proposal = page.getByTestId("demo-chat-propose").getByTestId("chat-card");
+    await expect(proposal).toHaveAttribute("data-kind", "generation");
+    await expect(proposal).toHaveAttribute("data-launched", "false");
+    const variants = proposal.getByTestId("card-variant");
+    await expect(variants).toHaveCount(3);
+    await expect(variants.nth(0)).toContainText("Pluie");
+    await expect(variants.nth(0).locator('[data-slot="mention-pill"]')).toHaveText(/Arthur/);
+    await expect(variants.nth(0).locator('[data-slot="cost-chip"]')).toContainText("0,40");
+    await expect(proposal.getByTestId("card-launch-cost")).toContainText("1,20");
+    await proposal.getByTestId("card-launch").click();
+    await expect(proposal.getByTestId("card-launch-confirm")).toContainText(
+      "Dépenser jusqu’à 1,20",
+    );
+  });
+
+  test("card states: launched, thinking, blocked outside an exploration, refused", async ({
+    page,
+  }) => {
+    const launched = page.getByTestId("demo-chat-launched");
+    await expect(launched.getByTestId("chat-card")).toHaveAttribute("data-launched", "true");
+    await expect(launched.getByTestId("card-launched")).toHaveText("3 générations lancées");
+    await expect(launched.getByTestId("card-launch")).toHaveCount(0);
+    await expect(launched.getByTestId("claude-thinking")).toHaveText("Claude réfléchit…");
+
+    const blocked = page.getByTestId("demo-chat-blocked");
+    const cards = blocked.getByTestId("chat-card");
+    const outside = cards.nth(0);
+    await expect(outside.getByTestId("card-variant").nth(1)).toHaveAttribute(
+      "data-launchable",
+      "false",
+    );
+    await expect(outside).toContainText("Aucun modèle d’image disponible.");
+    await expect(outside.getByTestId("card-launch")).toBeDisabled();
+    await expect(outside).toContainText("Ouvrez une exploration pour lancer ces générations.");
+    await expect(cards.nth(1).getByRole("alert")).toContainText("Plafond Lab du jour atteint");
+    await expect(blocked.getByTestId("claude-error")).toContainText("Message refusé");
+  });
+});

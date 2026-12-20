@@ -28,3 +28,16 @@ assist:
     improve_prompt: { agent: art_director, max_tokens: 4000, effort: low }
     suggest_tags: { agent: archivist, max_tokens: 4000, effort: low }
     voice_brief: { agent: art_director, max_tokens: 4000, effort: low }
+
+# Claude's panel (POST /chat, ticket L1-12): the art director in the Lab and the library.
+# One turn is one structured answer: a reply and its cards. The images of the selection
+# (at most assist.max_images) are sent in vision; the attempts are assist.max_attempts.
+chat:
+  agent: art_director
+  max_tokens: 8000 # thinking and answer
+  effort: medium
+  history_messages: 12 # earlier messages of the conversation put back in the turn
+  history_chars: 1200 # each one cut to this length
+  max_message_chars: 4000 # longest message a person sends
+  max_variants: 4 # prompts of one generation card
+  outputs_per_variant: 1 # images (or videos) each variant launches

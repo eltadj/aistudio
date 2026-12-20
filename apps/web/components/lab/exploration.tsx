@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@/components/frame/frame-provider";
+import { useSelection, useSelectionStore } from "@/components/selection-provider";
 import { Viewer } from "@/components/media/viewer";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +47,7 @@ import {
 import { useChooseConcept, useProfiles } from "@/lib/journey-queries";
 import { isEmptyPrompt } from "@/lib/prompt-doc";
 import { useUniverseBySlug } from "@/lib/queries";
+import { type SelectedItem, clickIntent, mediaSelection } from "@/lib/selection";
 import { isTypingTarget } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { Composer } from "./composer";
@@ -171,6 +173,14 @@ export function ExplorationScreen({
     [generations],
   );
   const ids = useMemo(() => outputs.map((o) => o.output.id), [outputs]);
+  // Outputs as items of the global selection, in the gallery's order (⇧ click ranges).
+  const choices = useMemo<SelectedItem[]>(
+    () => outputs.map((o) => mediaSelection("output", outputMedia(o.output, o.total))),
+    [outputs],
+  );
+  const selectionStore = useSelectionStore();
+  const pickedItems = useSelection((s) => s.items);
+  const pickedIds = useMemo(() => new Set(pickedItems.map((i) => i.id)), [pickedItems]);
   const selected =
     outputs.find((o) => o.output.id === outputParam)?.output ?? outputs[0]?.output ?? null;
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
@@ -185,12 +195,13 @@ export function ExplorationScreen({
     if (title === undefined || mode === undefined) return;
     setModeContext({
       kind: "exploration",
+      id: explorationId,
       name: title,
       mode,
       onChange: (next) => changeMode({ mode: next }),
     });
     return () => setModeContext(null);
-  }, [title, mode, changeMode, setModeContext]);
+  }, [explorationId, title, mode, changeMode, setModeContext]);
 
   const select = useCallback(
     (outputId: string | null) => {
@@ -198,6 +209,38 @@ export function ExplorationScreen({
       setGallery(filter, outputId);
     },
     [filter, setGallery],
+  );
+
+  /**
+   * A click on an output: alone, it becomes the selection Claude receives and the inspector
+   * shows it; ⌘/Ctrl click adds or removes it, ⇧ click takes the range from the last one
+   * clicked. The output in the inspector counts as already picked.
+   */
+  const pick = useCallback(
+    (output: GenerationOutput, event: Pick<MouseEvent, "shiftKey" | "metaKey" | "ctrlKey">) => {
+      const item = choices.find((c) => c.id === output.id);
+      if (!item) return;
+      const actions = selectionStore.getState();
+      const intent = clickIntent(event);
+      if (intent === "select") {
+        actions.select(item);
+        select(output.id);
+        return;
+      }
+      const current = selected && choices.find((c) => c.id === selected.id);
+      if (current && current.id !== item.id && !actions.items.some((i) => i.id === current.id)) {
+        actions.toggle(current);
+      }
+      if (intent === "extend") selectionStore.getState().extend(item, choices);
+      else selectionStore.getState().toggle(item);
+      const now = selectionStore.getState().items;
+      if (now.some((i) => i.id === item.id)) select(output.id);
+      else {
+        const last = now.findLast((i) => i.kind === "output" && ids.includes(i.id));
+        if (last && selected?.id === output.id) select(last.id);
+      }
+    },
+    [choices, ids, select, selected, selectionStore],
   );
 
   const decide = useCallback(
@@ -241,6 +284,8 @@ export function ExplorationScreen({
         const at = ids.indexOf(selected.id);
         const next = ids[at + (key === "arrowright" ? 1 : -1)];
         if (!next) return;
+        const item = choices.find((c) => c.id === next);
+        if (item) selectionStore.getState().select(item);
         select(next);
         document
           .querySelector<HTMLElement>(`[data-output-id="${next}"] [data-output-button]`)
@@ -250,7 +295,7 @@ export function ExplorationScreen({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [showGallery, viewerIndex, selected, decide, open, select, ids]);
+  }, [showGallery, viewerIndex, selected, decide, open, select, ids, choices, selectionStore]);
 
   if (universe.isSuccess && universe.data === null) {
     return <p className="p-8 text-sm text-ink-muted">Univers « {universeSlug} » introuvable.</p>;
@@ -429,8 +474,9 @@ export function ExplorationScreen({
             key={g.id}
             generation={g}
             selectedOutput={selected?.id ?? null}
+            isPicked={(o) => pickedIds.has(o.id)}
             modelName={modelName(g)}
-            onSelect={(o) => select(o.id)}
+            onSelect={pick}
             onOpen={open}
             onKeep={(o) => decide(o, "kept")}
             onReject={(o) => decide(o, "rejected")}

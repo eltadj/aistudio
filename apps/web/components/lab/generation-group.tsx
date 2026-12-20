@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, CircleAlert, Star, Wallet, X } from "lucide-react";
+import type { MouseEvent } from "react";
 import type { PromptDoc } from "@studio/ts-types/ir";
 import { MediaCard } from "@/components/media/media-card";
 import { PromptView } from "@/components/prompt/prompt-view";
@@ -48,6 +49,7 @@ export function OutputCard({
   output,
   total,
   selected,
+  picked = false,
   onSelect,
   onOpen,
   onKeep,
@@ -57,8 +59,12 @@ export function OutputCard({
 }: {
   output: GenerationOutput;
   total: number;
+  /** Shown in the inspector. */
   selected: boolean;
-  onSelect: () => void;
+  /** In the global selection: Claude receives it with the next message. */
+  picked?: boolean;
+  /** ⌘ or Ctrl click adds to the selection, ⇧ click extends it (see `clickIntent`). */
+  onSelect: (event: MouseEvent<HTMLButtonElement>) => void;
   onOpen: () => void;
   onKeep: () => void;
   onReject: () => void;
@@ -82,7 +88,8 @@ export function OutputCard({
       data-asset-id={output.asset.id}
       data-state={output.state}
       data-index={output.index}
-      className={cn("group relative rounded-chip", selected && SELECTED_OUTLINE)}
+      data-picked={picked}
+      className={cn("group relative rounded-chip", (selected || picked) && SELECTED_OUTLINE)}
     >
       <button
         type="button"
@@ -222,6 +229,7 @@ function StatusLine({ generation }: { generation: Generation }) {
 export function GenerationGroup({
   generation,
   selectedOutput,
+  isPicked,
   modelName,
   onSelect,
   onOpen,
@@ -232,8 +240,10 @@ export function GenerationGroup({
 }: {
   generation: Generation;
   selectedOutput: string | null;
+  /** Whether an output is in the global selection. */
+  isPicked?: (output: GenerationOutput) => boolean;
   modelName: string;
-  onSelect: (output: GenerationOutput) => void;
+  onSelect: (output: GenerationOutput, event: MouseEvent<HTMLButtonElement>) => void;
   onOpen: (output: GenerationOutput) => void;
   onKeep: (output: GenerationOutput) => void;
   onReject: (output: GenerationOutput) => void;
@@ -297,7 +307,8 @@ export function GenerationGroup({
                 output={o}
                 total={g.n_outputs}
                 selected={selectedOutput === o.id}
-                onSelect={() => onSelect(o)}
+                picked={isPicked?.(o) ?? false}
+                onSelect={(event) => onSelect(o, event)}
                 onOpen={() => onOpen(o)}
                 onKeep={() => onKeep(o)}
                 onReject={() => onReject(o)}

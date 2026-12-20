@@ -1194,6 +1194,84 @@
         "title": "CapsuleVersionPublished",
         "type": "object"
       },
+      "CardProblem": {
+        "additionalProperties": false,
+        "properties": {
+          "blocking": {
+            "default": false,
+            "title": "Blocking",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "CardProblem",
+        "type": "object"
+      },
+      "CardVariant": {
+        "additionalProperties": false,
+        "properties": {
+          "estimated_usd": {
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "generation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation Id"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "problems": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CardProblem"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "prompt_doc": {
+            "$ref": "#/components/schemas/PromptDoc"
+          },
+          "spec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "label",
+          "prompt_doc",
+          "spec",
+          "estimated_usd"
+        ],
+        "title": "CardVariant",
+        "type": "object"
+      },
       "ChangeSetIn": {
         "additionalProperties": false,
         "properties": {
@@ -1334,6 +1412,472 @@
         "title": "ChangeSetOut",
         "type": "object"
       },
+      "ChatCardEstimateOut": {
+        "description": "What launching a card's variants would cost now.",
+        "properties": {
+          "blocking": {
+            "anyOf": [
+              {
+                "enum": [
+                  "episode",
+                  "lab",
+                  "daily"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocking"
+          },
+          "estimated_usd": {
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "requires_confirmation": {
+            "title": "Requires Confirmation",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "estimated_usd",
+          "blocking",
+          "requires_confirmation"
+        ],
+        "title": "ChatCardEstimateOut",
+        "type": "object"
+      },
+      "ChatEstimateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "episode_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Id"
+          },
+          "exploration_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The conversation of this exploration; its generations",
+            "title": "Exploration Id"
+          },
+          "message": {
+            "$ref": "#/components/schemas/PromptDoc",
+            "description": "May be empty: the selection weighs most"
+          },
+          "mode": {
+            "default": "copilot",
+            "description": "Director, Copilot or Autopilot",
+            "enum": [
+              "director",
+              "copilot",
+              "autopilot"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "selection": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ChatSelectedIn"
+            },
+            "maxItems": 50,
+            "title": "Selection",
+            "type": "array"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          },
+          "workspace": {
+            "enum": [
+              "lab",
+              "world",
+              "production"
+            ],
+            "title": "Workspace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "universe_id",
+          "workspace"
+        ],
+        "title": "ChatEstimateIn",
+        "type": "object"
+      },
+      "ChatIn": {
+        "additionalProperties": false,
+        "description": "A message to Claude with what is on screen: the workspace decides the agent (the art\ndirector in the Lab and the library), the selection is its context.",
+        "properties": {
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "episode_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Id"
+          },
+          "exploration_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The conversation of this exploration; its generations",
+            "title": "Exploration Id"
+          },
+          "message": {
+            "$ref": "#/components/schemas/PromptDoc",
+            "description": "Mentions bound to entities, as in a prompt"
+          },
+          "mode": {
+            "default": "copilot",
+            "description": "Director, Copilot or Autopilot",
+            "enum": [
+              "director",
+              "copilot",
+              "autopilot"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "selection": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ChatSelectedIn"
+            },
+            "maxItems": 50,
+            "title": "Selection",
+            "type": "array"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          },
+          "workspace": {
+            "enum": [
+              "lab",
+              "world",
+              "production"
+            ],
+            "title": "Workspace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "universe_id",
+          "workspace",
+          "message"
+        ],
+        "title": "ChatIn",
+        "type": "object"
+      },
+      "ChatLaunchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the card's total, above confirm_above_usd",
+            "title": "Confirm Usd"
+          }
+        },
+        "title": "ChatLaunchIn",
+        "type": "object"
+      },
+      "ChatLaunchOut": {
+        "properties": {
+          "generations": {
+            "description": "One per variant launched",
+            "items": {
+              "$ref": "#/components/schemas/GenerationOut"
+            },
+            "title": "Generations",
+            "type": "array"
+          },
+          "message": {
+            "$ref": "#/components/schemas/ChatMessageOut",
+            "description": "The answer, its card marked launched"
+          }
+        },
+        "required": [
+          "message",
+          "generations"
+        ],
+        "title": "ChatLaunchOut",
+        "type": "object"
+      },
+      "ChatMessageOut": {
+        "properties": {
+          "attempts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempts"
+          },
+          "cards": {
+            "description": "Claude's proposals, applied by a person",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "comparison": "#/components/schemas/ComparisonCardOut",
+                  "generation": "#/components/schemas/GenerationCardOut"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ComparisonCardOut"
+                },
+                {
+                  "$ref": "#/components/schemas/GenerationCardOut"
+                }
+              ]
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "episode_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Id"
+          },
+          "exploration_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exploration Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "director",
+                  "copilot",
+                  "autopilot"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mode the person was in",
+            "title": "Mode"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "prompt_doc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PromptDoc"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person's message as written"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "selection": {
+            "description": "What was selected when it was sent",
+            "items": {
+              "$ref": "#/components/schemas/ChatSelectedIn"
+            },
+            "title": "Selection",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "trace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trace Id"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          },
+          "workspace": {
+            "enum": [
+              "lab",
+              "world",
+              "production"
+            ],
+            "title": "Workspace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "universe_id",
+          "workspace",
+          "exploration_id",
+          "episode_id",
+          "role",
+          "created_at",
+          "text",
+          "prompt_doc",
+          "mode",
+          "selection",
+          "cards",
+          "model",
+          "attempts",
+          "cost_usd",
+          "trace_id"
+        ],
+        "title": "ChatMessageOut",
+        "type": "object"
+      },
+      "ChatSelectedIn": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "An entity, a generation output, or a capsule reference (its item id)",
+            "enum": [
+              "entity",
+              "output",
+              "reference"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "ChatSelectedIn",
+        "type": "object"
+      },
       "CheckResult": {
         "properties": {
           "detail": {
@@ -1405,6 +1949,104 @@
           "scores"
         ],
         "title": "CoherenceOut",
+        "type": "object"
+      },
+      "ComparedImageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/AssetOut",
+            "description": "The image Claude looked at (a video's poster)"
+          },
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_kind": {
+            "enum": [
+              "output",
+              "reference"
+            ],
+            "title": "Item Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "strengths": {
+            "title": "Strengths",
+            "type": "string"
+          },
+          "weaknesses": {
+            "title": "Weaknesses",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_kind",
+          "item_id",
+          "asset_id",
+          "label",
+          "strengths",
+          "weaknesses",
+          "asset"
+        ],
+        "title": "ComparedImageOut",
+        "type": "object"
+      },
+      "ComparisonCardOut": {
+        "additionalProperties": false,
+        "properties": {
+          "criteria": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ComparedImageOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "const": "comparison",
+            "default": "comparison",
+            "title": "Kind",
+            "type": "string"
+          },
+          "preferred_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Asset Id"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "criteria",
+          "items",
+          "verdict"
+        ],
+        "title": "ComparisonCardOut",
         "type": "object"
       },
       "ConceptIn": {
@@ -3232,6 +3874,107 @@
         ],
         "title": "Framing",
         "type": "string"
+      },
+      "GenerationCardOut": {
+        "additionalProperties": false,
+        "properties": {
+          "backend_id": {
+            "title": "Backend Id",
+            "type": "string"
+          },
+          "estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatCardEstimateOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Now, for a card not launched yet; null once launched"
+          },
+          "exploration_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exploration Id"
+          },
+          "kind": {
+            "const": "generation",
+            "default": "generation",
+            "title": "Kind",
+            "type": "string"
+          },
+          "launched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Launched At"
+          },
+          "launched_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Launched By"
+          },
+          "media": {
+            "enum": [
+              "image",
+              "video"
+            ],
+            "title": "Media",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          },
+          "total_usd": {
+            "description": "The launchable variants' estimates, added",
+            "title": "Total Usd",
+            "type": "number"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/CardVariant"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rationale",
+          "media",
+          "backend_id",
+          "model",
+          "exploration_id",
+          "variants",
+          "estimate",
+          "total_usd"
+        ],
+        "title": "GenerationCardOut",
+        "type": "object"
       },
       "GenerationDetailOut": {
         "properties": {
@@ -9965,6 +10708,357 @@
         "summary": "Signal Sheet",
         "tags": [
           "sheets"
+        ]
+      }
+    },
+    "/api/v1/chat": {
+      "post": {
+        "description": "Send a message to Claude. Events: `message` (a `ChatMessageOut`: the person's, then\nClaude's with its cards), `status` (`{\"state\": \"thinking\"}`), `error` (a problem),\n`done`. Above `confirm_above_usd` the body confirms at least the estimate.",
+        "operationId": "chat_api_v1_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "message, status, done"
+          },
+          "409": {
+            "description": "confirmation_required or budget_exceeded"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "503": {
+            "description": "Claude is not configured or unreachable"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Chat",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/chat/estimate": {
+      "post": {
+        "description": "What a turn would reserve with this selection, the caps it draws on and whether it\nneeds a confirmation. Claude is not called; nothing is written.",
+        "operationId": "estimate_chat_api_v1_chat_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatEstimateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistEstimateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Estimate Chat",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/chat/messages": {
+      "get": {
+        "description": "The conversation of a universe's workspace and exploration (or of none), oldest\nfirst: its last `limit` messages.",
+        "operationId": "list_messages_api_v1_chat_messages_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "enum": [
+                "lab",
+                "world",
+                "production"
+              ],
+              "title": "Workspace",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exploration_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exploration Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "episode_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Episode Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChatMessageOut"
+                  },
+                  "title": "Response List Messages Api V1 Chat Messages Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Messages",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/chat/messages/{message_id}/cards/{card_index}/launch": {
+      "post": {
+        "description": "« Lancer »: one generation per launchable variant of a generation card, in the\nconversation's exploration (Idempotency-Key required). Above `confirm_above_usd`, the\nbody confirms at least the card's total; a cap it would overshoot refuses it.",
+        "operationId": "launch_card_api_v1_chat_messages__message_id__cards__card_index__launch_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "card_index",
+            "required": true,
+            "schema": {
+              "title": "Card Index",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatLaunchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatLaunchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "confirmation_required or budget_exceeded"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "503": {
+            "description": "Claude is not configured or unreachable"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Launch Card",
+        "tags": [
+          "chat"
         ]
       }
     },

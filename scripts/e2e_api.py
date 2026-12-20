@@ -6,7 +6,8 @@ Creates the database named by E2E_DATABASE_URL if it is missing (default: studio
 compose Postgres), migrates it, seeds the demo universe (idempotent), then serves the API.
 When the object store answers, Mira also gets three approved reference images (synthetic, see
 `seed_reference_images`), so the Lab plans real references for @Mira. Claude's actions answer
-from a FakeLLM (`e2e_llm`): a profile for any description, a voice brief, tags for any image.
+from a FakeLLM (`e2e_llm`): a profile for any description, a voice brief, tags for any image,
+and the art director of Claude's panel (comparisons, variants).
 References are scored by the `FingerprintEmbedder` (free; an image made from a reference scores
 high against it, another concept low). When Temporal answers, a Lab worker with the fake back
 ends runs in the same process, on its own task queue, so a launch from the interface produces
@@ -20,6 +21,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -178,8 +180,66 @@ def e2e_llm() -> FakeLLM:
             ]
         }
 
+    def chat(call: LLMCall) -> dict[str, Any]:
+        """The art director in Claude's panel: compares the attached images when asked,
+        proposes N variants (default 3) of the first entity it is shown, else just answers."""
+        message = call.prompt.rsplit("<message>", 1)[-1].split("</message>", 1)[0].strip()
+        lowered = message.lower()
+        count = len(call.images)
+        if "compar" in lowered and count >= 2:
+            return {
+                "text": " ; ".join(
+                    f"l’image {n} est {'plus lisible' if n == 1 else 'plus sombre'}"
+                    for n in range(1, count + 1)
+                ).capitalize()
+                + ".",
+                "comparison": {
+                    "criteria": ["lisibilité", "lumière"],
+                    "items": [
+                        {
+                            "image": n,
+                            "strengths": f"image {n} : silhouette nette",
+                            "weaknesses": f"image {n} : fond chargé",
+                        }
+                        for n in range(1, count + 1)
+                    ],
+                    "verdict": "L’image 1 sert mieux la planche.",
+                    "preferred_image": 1,
+                },
+                "generation": None,
+            }
+        if "variante" in lowered:
+            wanted = re.search(r"(\d+)\s*variante", lowered)
+            n = min(int(wanted.group(1)) if wanted else 3, 4)
+            entity = re.search(r"^- \[\[([^\]]+)\]\]:", call.prompt, re.MULTILINE)
+            subject = f"[[{entity.group(1)}]]" if entity else "A night watchman"
+            scenes = [
+                ("Pluie", "under heavy rain at night"),
+                ("Néon", "lit by a pink neon sign"),
+                ("Aube", "at dawn in the empty laundromat"),
+                ("Vapeur", "in the steam of the dryers"),
+            ]
+            return {
+                "text": f"Voici {n} pistes à lancer quand vous voulez.",
+                "comparison": None,
+                "generation": {
+                    "media": "image",
+                    "rationale": "Trois ambiances de nuit autour de la laverie",
+                    "variants": [
+                        {"label": label, "prompt": f"{subject} {scene}, cinematic light"}
+                        for label, scene in scenes[:n]
+                    ],
+                },
+            }
+        return {
+            "text": f"Je vois {count} image(s) dans votre sélection.",
+            "comparison": None,
+            "generation": None,
+        }
+
     return (
         FakeLLM()
+        .on(purpose="chat.lab", respond=chat)
         .on(purpose="assist.structure_profile", respond=profile)
         .on(purpose="assist.suggest_tags", respond=tags)
         .on(

@@ -26,6 +26,8 @@ import {
 /** Mode of the context on screen (an exploration or an episode), when there is one. */
 export interface ModeContext {
   kind: "exploration" | "episode";
+  /** Id of the exploration or the episode: Claude's conversation belongs to it. */
+  id: string;
   name: string;
   mode: "director" | "copilot" | "autopilot";
   onChange: (mode: ModeContext["mode"]) => void;
