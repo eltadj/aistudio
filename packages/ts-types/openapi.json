@@ -5181,6 +5181,37 @@
         "title": "KnowledgeGained",
         "type": "object"
       },
+      "LedgerTotalOut": {
+        "properties": {
+          "lab_settled_usd": {
+            "description": "Settlements of the `lab` scope since `since`",
+            "title": "Lab Settled Usd",
+            "type": "string"
+          },
+          "settled_usd": {
+            "description": "Every settlement since `since`, all scopes",
+            "title": "Settled Usd",
+            "type": "string"
+          },
+          "settlements": {
+            "title": "Settlements",
+            "type": "integer"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "settled_usd",
+          "lab_settled_usd",
+          "settlements"
+        ],
+        "title": "LedgerTotalOut",
+        "type": "object"
+      },
       "LibraryEntityOut": {
         "description": "An entity as a library card (docs/plan.md 17.5, S8).",
         "properties": {
@@ -11059,6 +11090,67 @@
         "summary": "Launch Card",
         "tags": [
           "chat"
+        ]
+      }
+    },
+    "/api/v1/dev/cost-ledger": {
+      "get": {
+        "description": "Settled spending since `since`, read from `cost_ledger` itself (not BudgetGuard).",
+        "operationId": "ledger_total_api_v1_dev_cost_ledger_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "required": true,
+            "schema": {
+              "format": "date-time",
+              "title": "Since",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerTotalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ledger Total",
+        "tags": [
+          "dev"
         ]
       }
     },

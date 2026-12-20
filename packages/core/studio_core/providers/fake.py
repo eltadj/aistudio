@@ -65,6 +65,9 @@ from studio_core.providers.base import (
 )
 from studio_core.providers.llm import LLMCall, LLMResult, LLMUsage, parse_answer
 
+# Bumped when MediaTools.color_clip encodes differently, so cached fake clips are remade.
+CLIP_FORMAT = "bt709-1"
+
 
 # ---------------------------------------------------------------- shared knobs
 @dataclass
@@ -266,7 +269,9 @@ class FakeVideoBackend:
         ]
         comment = paint.metadata[TEXT_KEY]
         key = hashlib.sha256(
-            json.dumps([width, height, body["duration"], fps, paint.colour, comment]).encode()
+            json.dumps(
+                [CLIP_FORMAT, width, height, body["duration"], fps, paint.colour, comment]
+            ).encode()
         ).hexdigest()[:20]
         cached = self.cache_dir / f"{width}x{height}-{body['duration']}s-{key}.mp4"
         if not cached.exists():

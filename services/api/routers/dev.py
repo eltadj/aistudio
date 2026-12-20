@@ -3,19 +3,24 @@
 `POST /dev/fake-jobs` plays the notices of a fake generation (queued, running, completed)
 so the console's live updates can be exercised before the Creative Lab writes real
 `generations` rows (L1-01). `POST /dev/events` publishes one notice as given.
+`GET /dev/cost-ledger` sums the ledger's settlements straight from `cost_ledger`, so the
+vertical slice (L1-13) can check that the budget shown and the ledger agree.
 """
 
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func, select
 
 from services.api.deps import get_database, get_settings, require_user
+from studio_core.db import models
 from studio_core.db.session import Database
 from studio_core.errors import NotFound
 from studio_core.realtime import JobUpdate, StreamEvent, job_event, publish
@@ -85,3 +90,30 @@ async def publish_event(
     async with db.session() as session:
         await publish(session, event)
     return {"status": "published"}
+
+
+class LedgerTotalOut(BaseModel):
+    since: datetime
+    settled_usd: Decimal = Field(description="Every settlement since `since`, all scopes")
+    lab_settled_usd: Decimal = Field(description="Settlements of the `lab` scope since `since`")
+    settlements: int
+
+
+@router.get("/cost-ledger", response_model=LedgerTotalOut)
+async def ledger_total(
+    since: datetime, db: Annotated[Database, Depends(get_database)]
+) -> LedgerTotalOut:
+    """Settled spending since `since`, read from `cost_ledger` itself (not BudgetGuard)."""
+    entry = models.CostLedgerEntry
+    lab = func.coalesce(func.sum(entry.usd).filter(entry.scope == "lab"), 0)
+    async with db.session() as session:
+        row = (
+            await session.execute(
+                select(func.coalesce(func.sum(entry.usd), 0), lab, func.count()).where(
+                    entry.kind == "settlement", entry.created_at >= since
+                )
+            )
+        ).one()
+    return LedgerTotalOut(
+        since=since, settled_usd=row[0], lab_settled_usd=row[1], settlements=row[2]
+    )

@@ -37,7 +37,9 @@ export function UniverseSwitcher() {
       </DropdownMenuTrigger>
       <DropdownMenuContent>
         <DropdownMenuLabel>Univers</DropdownMenuLabel>
+        {/* The list scrolls; « Nouvel univers » stays in view however many universes. */}
         <DropdownMenuRadioGroup
+          className="max-h-[min(60vh,24rem)] overflow-y-auto"
           value={universe ?? ""}
           onValueChange={(slug) => {
             chooseUniverse(slug);

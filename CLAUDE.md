@@ -15,6 +15,7 @@ before any UI work. Milestone order: docs/plan.md section 20 (revision 2, ADR 00
 - Demo universe: `uv run python scripts/seed_demo_universe.py` (idempotent; data in config/demo)
 - GPU embeddings: `modal deploy infra/modal/embed.py`, then `uv run python scripts/smoke_embed.py a.png b.png` (paid; never in tests)
 - Provider smoke: `uv run python scripts/smoke_muse_video.py` (also `smoke_muse_image.py`, `smoke_voice.py`); paid, by hand, through BudgetGuard; `--dry-run` shows the exact request and estimate without sending
+- Vertical slice smoke: `uv run python scripts/smoke_vertical_slice.py --dry-run` prices the whole journey (concepts, sheet, identity, Claude judge, 6 s video); without `--dry-run` it asks once and writes `docs/smoke/<date>-vertical-slice.html`; `--fake` runs it on fakes (what `tests/integration/test_smoke_vertical_slice.py` does)
 - API: `uv run uvicorn services.api.main:app --reload`
 - Worker: `uv run python -m services.worker.main` (LabGenerationWorkflow on `TEMPORAL_TASK_QUEUE`; the API only starts workflows by name)
 - Web: `pnpm --filter web dev`
@@ -26,6 +27,7 @@ before any UI work. Milestone order: docs/plan.md section 20 (revision 2, ADR 00
   (`/dev/*` routes are 404 when `STUDIO_ENV=prod`)
 - Lint: `uv run ruff check . && uv run ruff format --check . && uv run mypy packages/core services` ; `pnpm lint`
 
+The milestone test is `e2e/vertical-slice.spec.ts` (description → canon → 6 s video, every paid step priced first, budget equal to the ledger through `GET /dev/cost-ledger`); it attaches `contact-sheet.png`, uploaded by CI.
 `pnpm --filter web e2e` starts the API itself (`scripts/e2e_api.py`) on a seeded `studio_e2e` database
 of the compose Postgres; set `E2E_DATABASE_URL` to use another one. It also runs the Lab worker in the
 same process (queue `studio-e2e`, fake back ends) on the compose Temporal and stores media in the

@@ -509,6 +509,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dev/cost-ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ledger Total
+         * @description Settled spending since `since`, read from `cost_ledger` itself (not BudgetGuard).
+         */
+        get: operations["ledger_total_api_v1_dev_cost_ledger_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dev/events": {
         parameters: {
             query?: never;
@@ -3508,6 +3528,26 @@ export interface components {
              */
             type: "KnowledgeGained";
         };
+        /** LedgerTotalOut */
+        LedgerTotalOut: {
+            /**
+             * Lab Settled Usd
+             * @description Settlements of the `lab` scope since `since`
+             */
+            lab_settled_usd: string;
+            /**
+             * Settled Usd
+             * @description Every settlement since `since`, all scopes
+             */
+            settled_usd: string;
+            /** Settlements */
+            settlements: number;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+        };
         /**
          * LibraryEntityOut
          * @description An entity as a library card (docs/plan.md 17.5, S8).
@@ -6387,6 +6427,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    ledger_total_api_v1_dev_cost_ledger_get: {
+        parameters: {
+            query: {
+                since: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerTotalOut"];
+                };
             };
             /** @description Client error */
             "4XX": {

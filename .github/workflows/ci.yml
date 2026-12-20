@@ -98,6 +98,15 @@ jobs:
           name: playwright-results
           path: apps/web/test-results/
           retention-days: 7
+      # Every medium the vertical slice produced, on one page, for a human glance
+      # (docs/plan.md 19.6).
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: contact-sheet
+          path: apps/web/test-results/**/contact-sheet.png
+          if-no-files-found: warn
+          retention-days: 14
 
   visual:
     name: Web visual regression (Playwright image)

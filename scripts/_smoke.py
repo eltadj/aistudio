@@ -64,9 +64,11 @@ class Checks:
     """PASS/FAIL lines; the script exits 1 if any check failed."""
 
     failed: list[str] = field(default_factory=list)
+    lines: list[str] = field(default_factory=list)  # every check, in order
 
     def check(self, ok: bool, what: str) -> None:
         print(f"  {'PASS' if ok else 'FAIL'}  {what}")
+        self.lines.append(what)
         if not ok:
             self.failed.append(what)
 

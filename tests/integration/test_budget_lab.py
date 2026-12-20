@@ -299,3 +299,26 @@ async def test_get_budget(api: httpx.AsyncClient, db: Database) -> None:
     assert unknown.status_code == 404
     assert unknown.headers["content-type"].startswith("application/problem+json")
     assert (await api.get("/budget", headers={"Authorization": ""})).status_code == 401
+
+
+async def test_the_dev_ledger_total_matches_the_budget(
+    api: httpx.AsyncClient, db: Database
+) -> None:
+    """GET /dev/cost-ledger reads the settlements themselves; the budget shows the same sums."""
+    guard = BudgetGuard(db, config())
+    lab = await guard.reserve(provider="fake.image", usd="0.8", units=2, unit="images", scope="lab")
+    await guard.settle(lab.id, "0.75")
+    system = await guard.reserve(
+        provider="claude", usd="0.2", units=1, unit="calls", scope="system"
+    )
+    await guard.settle(system.id, "0.125")
+    await guard.reserve(provider="fake.image", usd="0.4", units=1, unit="images", scope="lab")
+
+    budget = (await api.get("/budget")).json()
+    r = await api.get("/dev/cost-ledger", params={"since": budget["day_start"]})
+    assert r.status_code == 200, r.text
+    total = r.json()
+    assert (float(total["lab_settled_usd"]), float(total["settled_usd"])) == (0.75, 0.875)
+    assert total["settlements"] == 2
+    assert float(total["lab_settled_usd"]) == budget["lab"]["spent_usd"]
+    assert float(total["settled_usd"]) == budget["daily"]["spent_usd"]

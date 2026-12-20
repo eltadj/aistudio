@@ -194,7 +194,8 @@ class MediaTools:
 
     async def thumbnail(self, src: Path, dst: Path, info: MediaInfo) -> None:
         """JPEG of the middle frame (the picture itself for a still), fitted in a square of
-        `thumbnail_max_px` without enlarging."""
+        `thumbnail_max_px` without enlarging. The frame goes through RGB, read with the colour
+        matrix the source is tagged with, so the JPEG keeps its colours."""
         if not info.has_video:
             raise MediaError("no picture to make a thumbnail from")
         side = self.config.thumbnail_max_px
@@ -214,7 +215,8 @@ class MediaTools:
                 "-frames:v",
                 "1",
                 "-vf",
-                f"scale='min(iw,{side})':'min(ih,{side})':force_original_aspect_ratio=decrease",
+                f"scale='min(iw,{side})':'min(ih,{side})':force_original_aspect_ratio=decrease,"
+                "format=rgb24",
                 "-q:v",
                 str(self.config.thumbnail_jpeg_q),
                 "-f",
@@ -243,13 +245,25 @@ class MediaTools:
     ) -> Path:
         """An H.264/AAC MP4 of one colour (and a sine tone): stand-in output for fakes.
         `boxes` are filled rectangles (x, y, w, h, rgb) drawn on every frame (the fake
-        fingerprint band); `comment` goes into the container's metadata."""
+        fingerprint band); `comment` goes into the container's metadata. Painted in RGB, then
+        converted and tagged BT.709 limited range, so a browser decodes the colours that were
+        asked for (an untagged clip is read as BT.709 there but encoded as BT.601 by ffmpeg)."""
         colour = "0x{:02x}{:02x}{:02x}".format(*rgb)
         filters = ",".join(
-            "drawbox=x={}:y={}:w={}:h={}:color=0x{:02x}{:02x}{:02x}:t=fill".format(x, y, w, h, *c)
-            for x, y, w, h, c in boxes
+            [
+                "format=rgb24",
+                *(
+                    "drawbox=x={}:y={}:w={}:h={}:color=0x{:02x}{:02x}{:02x}:t=fill".format(
+                        x, y, w, h, *c
+                    )
+                    for x, y, w, h, c in boxes
+                ),
+                "scale=out_color_matrix=bt709:out_range=tv",
+                "format=yuv420p",
+            ]
         )
-        video_filter = ["-vf", filters] if filters else []
+        video_filter = ["-vf", filters]
+        colour_tags = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
         metadata = ["-metadata", f"comment={comment}"] if comment else []
         inputs = [
             "-f",
@@ -281,6 +295,7 @@ class MediaTools:
                 "ultrafast",
                 "-pix_fmt",
                 "yuv420p",
+                *colour_tags,
                 *audio,
                 *metadata,
                 "-movflags",
