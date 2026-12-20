@@ -81,6 +81,44 @@ export function canonicalJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
+// ---------------------------------------------------------------- audio
+/** `fingerprint_frequency`: the dominant frequency (Hz) of fake audio output `index`. */
+export function fingerprintFrequency(text: string, index: number): number {
+  const suffix = Buffer.alloc(4);
+  suffix.writeUInt32BE(index);
+  const d = createHash("sha256")
+    .update(Buffer.concat([Buffer.from(text, "utf8"), suffix]))
+    .digest();
+  return 300 + (d.readUInt32BE(0) % 37) * 50;
+}
+
+/** What a mono 16-bit WAV holds: rate, duration, and the frequency of its sine (zero
+ * crossings, as `tone_frequency` reads it). */
+export function readWavTone(wav: Buffer): { rate: number; durationS: number; frequency: number } {
+  if (wav.toString("ascii", 0, 4) !== "RIFF" || wav.toString("ascii", 8, 12) !== "WAVE")
+    throw new Error("not a WAV file");
+  let offset = 12;
+  let rate = 0;
+  let data: Buffer | null = null;
+  while (offset + 8 <= wav.length) {
+    const id = wav.toString("ascii", offset, offset + 4);
+    const size = wav.readUInt32LE(offset + 4);
+    const body = wav.subarray(offset + 8, offset + 8 + size);
+    if (id === "fmt ") {
+      if (body.readUInt16LE(2) !== 1 || body.readUInt16LE(14) !== 16)
+        throw new Error("expected a mono 16-bit WAV");
+      rate = body.readUInt32LE(4);
+    } else if (id === "data") data = body;
+    offset += 8 + size + (size % 2);
+  }
+  if (!rate || !data) throw new Error("WAV without fmt or data");
+  const samples = data.length / 2;
+  let crossings = 0;
+  for (let i = 1; i < samples; i++)
+    if (data.readInt16LE((i - 1) * 2) < 0 !== data.readInt16LE(i * 2) < 0) crossings += 1;
+  return { rate, durationS: samples / rate, frequency: (crossings * rate) / (2 * samples) };
+}
+
 // ---------------------------------------------------------------- bytes and pixels
 /** The bytes behind `src` (an asset URL of the page), redirects followed. */
 export async function fetchBytes(page: Page, src: string): Promise<Buffer> {

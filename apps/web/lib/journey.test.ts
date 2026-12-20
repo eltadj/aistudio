@@ -87,6 +87,7 @@ describe("step rail", () => {
       "Planche",
       "Tags",
       "Références",
+      "Voix",
       "Capsule",
     ]);
   });

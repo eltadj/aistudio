@@ -394,9 +394,8 @@ test.describe("component gallery: guided journey", () => {
       "data-key",
       "sheet",
     );
-    for (const key of ["voice", "canon"])
-      await expect(rails.nth(1).locator(`[data-key="${key}"]`)).toBeDisabled();
-    for (const key of ["tags", "references", "capsule"])
+    await expect(rails.nth(1).locator('[data-key="canon"]')).toBeDisabled();
+    for (const key of ["tags", "references", "voice", "capsule"])
       await expect(rails.nth(1).locator(`[data-key="${key}"]`)).toBeEnabled();
 
     const cards = section.getByTestId("resume-card");
@@ -599,7 +598,11 @@ test.describe("component gallery: references and capsule", () => {
       "data-sha",
       /^[0-9a-f]{64}$/,
     );
-    await expect(complete.getByTestId("capsule-manifest")).toContainText("9 références");
+    await expect(complete.getByTestId("capsule-manifest")).toContainText("10 références");
+    await expect(
+      complete.locator('[data-testid="capsule-check"][data-key="voice"]'),
+    ).toHaveAttribute("data-ok", "true");
+    await expect(complete.getByTestId("capsule-voice").getByTestId("audio-toggle")).toBeEnabled();
   });
 
   test("inbox: candidates judged against their anchors, picked from the queue; empty queue", async ({
@@ -613,5 +616,52 @@ test.describe("component gallery: references and capsule", () => {
     await expect(queue.getByTestId("inbox-entity")).toContainText("Mira");
     await expect(queue.getByTestId("identity-gauge")).toHaveAttribute("data-below", "true");
     await expect(section.getByTestId("inbox-empty")).toBeVisible();
+  });
+});
+
+test.describe("component gallery: voice", () => {
+  test.beforeEach(async ({ page }) => {
+    await openGallery(page);
+  });
+
+  test("voice step: empty, three playable previews with the second chosen, a failure said", async ({
+    page,
+  }) => {
+    const steps = page.getByTestId("section-journey-voice").getByTestId("voice-step");
+    await expect(steps).toHaveCount(3);
+
+    const empty = steps.nth(0);
+    await expect(empty.getByTestId("voice-empty")).toBeVisible();
+    await expect(empty.getByTestId("skip-voice")).toBeVisible();
+    await expect(empty.getByTestId("voice-line")).toHaveValue(/^Bonjour, je m’appelle Arthur\. /);
+    await expect(empty.getByTestId("voice-line-count")).toHaveText(/^1\d\d caractères$/);
+    await expect(empty.getByTestId("design-voices")).toBeEnabled();
+
+    const done = steps.nth(1);
+    const designs = done.getByTestId("voice-design");
+    await expect(designs).toHaveCount(2);
+    await expect(designs.nth(0)).toHaveAttribute("data-status", "running");
+    await expect(designs.nth(0).getByTestId("voice-waiting")).toHaveCount(3);
+    const previews = designs.nth(1).getByTestId("voice-preview");
+    await expect(previews).toHaveCount(3);
+    for (let i = 0; i < 3; i++) {
+      await expect(previews.nth(i).getByTestId("audio-toggle")).toBeEnabled();
+      await expect(previews.nth(i).getByTestId("audio-time")).toHaveText("0:00 / 0:02");
+    }
+    await expect(previews.nth(1)).toHaveAttribute("data-chosen", "true");
+    await expect(done.getByTestId("voice-chosen")).toBeVisible();
+    await expect(done.getByTestId("voice-to-capsule")).toBeVisible();
+
+    // Choosing another preview moves the mark.
+    await previews.nth(2).getByTestId("choose-voice").click();
+    await expect(previews.nth(2)).toHaveAttribute("data-chosen", "true");
+    await expect(previews.nth(1)).toHaveAttribute("data-chosen", "false");
+
+    const failed = steps.nth(2);
+    await expect(failed.getByTestId("voice-design")).toHaveAttribute("data-status", "failed");
+    await expect(failed.getByRole("alert").first()).toContainText("Plafond du Lab atteint.");
+    await expect(failed.getByTestId("voice-design").getByRole("alert")).toContainText(
+      "ne répond pas",
+    );
   });
 });

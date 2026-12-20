@@ -15,6 +15,7 @@ import { LaunchButton } from "@/components/lab/launch-button";
 import type { CapsuleBuild, CapsuleCheck, CapsuleItem, InboxReference } from "@/lib/capsule";
 import type { Asset } from "@/lib/lab";
 import { AT, asset, estimate, fingerprint, output } from "./lab-demo";
+import { toneUrl } from "./voice-demo";
 
 const noop = () => {};
 /** Arthur's colour, and a stranger's (another concept promoted by mistake). */
@@ -51,8 +52,10 @@ function ref(
   };
 }
 
-/** Inline pictures: the colour of the reference and a band that tells them apart. */
+/** Inline pictures: the colour of the reference and a band that tells them apart; a voice is
+ * a tone. */
 export const capsuleSrc: AssetSrc = (a: Asset) => {
+  if (a.kind === "audio") return toneUrl(700, (a.duration_ms ?? 2000) / 1000);
   const [colour = ARTHUR, band = "0"] = (COLOURS.get(a.id) ?? "").split("|");
   const b = Number(band);
   return fingerprint(colour, a.width ?? 832, a.height ?? 1216, [b, 3, 12, b ^ 5, 9, 1, 14, b]);
@@ -83,13 +86,28 @@ const ANGRY = ref("angry", {
   attrs: { ir_version: "1", expression: "colère" },
 });
 const ITEMS = [ANCHOR, FRONT, LEFT, RIGHT, PROFILE_LEFT, PROFILE_RIGHT, BACK, SMILE, ANGRY];
-/** The complete capsule: the stranger's profile redrawn as Arthur, everything approved. */
+/** The complete capsule: the stranger's profile redrawn as Arthur, everything approved, and
+ * the voice chosen at step 11. */
 const REDRAWN = ref("profile-right-redrawn", { view_yaw: 90, band: 11 });
-const COMPLETE_ITEMS = ITEMS.map((i) => ({
-  ...i,
-  status: "approved" as const,
-  asset: i.id === PROFILE_RIGHT.id ? REDRAWN.asset : i.asset,
-}));
+const VOICE: CapsuleItem = {
+  ...ref("voice", { role: "voice", status: "approved" }),
+  asset: {
+    ...asset("asset-voice", 0, 0),
+    kind: "audio",
+    mime: "audio/wav",
+    width: null,
+    height: null,
+    duration_ms: 2000,
+  },
+};
+const COMPLETE_ITEMS = [
+  ...ITEMS.map((i) => ({
+    ...i,
+    status: "approved" as const,
+    asset: i.id === PROFILE_RIGHT.id ? REDRAWN.asset : i.asset,
+  })),
+  VOICE,
+];
 
 const slot = (key: string, label: string, covered_by: string | null) => ({
   key,
@@ -146,8 +164,8 @@ function checks(complete: boolean): CapsuleCheck[] {
       label: "Voix",
       required: false,
       needed: 1,
-      covered: 0,
-      ok: false,
+      covered: complete ? 1 : 0,
+      ok: complete,
       sheet_set: null,
       slots: [],
     },
@@ -155,7 +173,7 @@ function checks(complete: boolean): CapsuleCheck[] {
 }
 
 function build(complete: boolean): CapsuleBuild {
-  const approved = complete ? ITEMS : [ANCHOR, FRONT, LEFT, ANGRY];
+  const approved = complete ? [...ITEMS, VOICE] : [ANCHOR, FRONT, LEFT, ANGRY];
   return {
     entity_id: "arthur",
     version: 1,
@@ -182,8 +200,8 @@ function build(complete: boolean): CapsuleBuild {
         ir_version: "1",
         asset_id: i.asset.id,
         sha256: i.asset.sha256,
-        media: "image",
-        role: "identity",
+        media: i.asset.kind === "audio" ? "audio" : "image",
+        role: i.role === "voice" ? "voice" : "identity",
         label: "Arthur Penn",
         reason: "capsule v1",
       })),

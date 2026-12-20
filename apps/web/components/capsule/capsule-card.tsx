@@ -2,6 +2,7 @@
 
 import { AlertTriangle, Check, Circle } from "lucide-react";
 import type { ReactNode } from "react";
+import { AudioPlayer } from "@/components/media/audio-player";
 import {
   type CapsuleBuild,
   type CapsuleCheck,
@@ -16,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { type AssetSrc, RefImage, storedSrc } from "./reference-review";
 
 const SLOT_HEIGHT = 72;
+const VOICE_HEIGHT = 36;
 
 function Slot({
   label,
@@ -83,7 +85,7 @@ function CheckRow({
           {check.required ? "obligatoire" : "facultatif"}
         </span>
         {check.key === "voice" && !check.ok && (
-          <span className="text-xs text-ink-muted">· arrive avec l’étape Voix</span>
+          <span className="text-xs text-ink-muted">· à choisir à l’étape Voix</span>
         )}
       </div>
       {check.slots.length > 0 && (
@@ -100,16 +102,28 @@ function CheckRow({
       )}
       {shown.length > 0 && (
         <ul className="flex flex-wrap gap-2 pl-6">
-          {shown.map((i) => (
-            <li key={i.id}>
-              <RefImage
-                asset={i.asset}
-                alt={referenceLabel(i)}
-                height={SLOT_HEIGHT}
-                srcOf={srcOf}
-              />
-            </li>
-          ))}
+          {shown.map((i) =>
+            i.asset.kind === "audio" ? (
+              <li key={i.id} className="w-full max-w-md" data-testid="capsule-voice">
+                <AudioPlayer
+                  src={srcOf(i.asset, "full")}
+                  durationMs={i.asset.duration_ms}
+                  label="Voix de la capsule"
+                  height={VOICE_HEIGHT}
+                  className="p-2"
+                />
+              </li>
+            ) : (
+              <li key={i.id}>
+                <RefImage
+                  asset={i.asset}
+                  alt={referenceLabel(i)}
+                  height={SLOT_HEIGHT}
+                  srcOf={srcOf}
+                />
+              </li>
+            ),
+          )}
         </ul>
       )}
     </li>

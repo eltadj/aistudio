@@ -6,11 +6,11 @@ Creates the database named by E2E_DATABASE_URL if it is missing (default: studio
 compose Postgres), migrates it, seeds the demo universe (idempotent), then serves the API.
 When the object store answers, Mira also gets three approved reference images (synthetic, see
 `seed_reference_images`), so the Lab plans real references for @Mira. Claude's actions answer
-from a FakeLLM (`e2e_llm`): a profile for any description, tags for any image. References are
-scored by the `FingerprintEmbedder` (free; an image made from a reference scores high against
-it, another concept low). When Temporal answers, a Lab worker with the fake back ends runs in
-the same process, on its own task queue, so a launch from the interface produces its outputs
-live. Without them, only those tests fail.
+from a FakeLLM (`e2e_llm`): a profile for any description, a voice brief, tags for any image.
+References are scored by the `FingerprintEmbedder` (free; an image made from a reference scores
+high against it, another concept low). When Temporal answers, a Lab worker with the fake back
+ends runs in the same process, on its own task queue, so a launch from the interface produces
+its outputs live. Without them, only those tests fail.
 The other settings get harmless defaults; Playwright passes the same API_JWT_SECRET to Next
 (apps/web/playwright.config.ts).
 """
@@ -138,7 +138,8 @@ async def seed_reference_images() -> None:
 
 def e2e_llm() -> FakeLLM:
     """Claude in the e2e suite (never the real client): the art director structures any
-    description into Arthur's profile, the archivist tags every image it is shown."""
+    description into Arthur's profile and writes his voice brief, the archivist tags every
+    image it is shown."""
     from studio_core.providers.fake import FakeLLM
 
     profile = {
@@ -181,6 +182,16 @@ def e2e_llm() -> FakeLLM:
         FakeLLM()
         .on(purpose="assist.structure_profile", respond=profile)
         .on(purpose="assist.suggest_tags", respond=tags)
+        .on(
+            purpose="assist.voice_brief",
+            respond={
+                "description": "An old man's warm, slightly hoarse voice, slow and kind",
+                "sample_text": (
+                    "La laverie ne dort jamais, et moi non plus. Je plie les draps, "
+                    "j'écoute tourner les machines, et j'attends le matin."
+                ),
+            },
+        )
     )
 
 

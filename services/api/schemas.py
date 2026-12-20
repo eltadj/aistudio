@@ -1042,6 +1042,17 @@ class ConceptIn(_In):
     output_id: UUID = Field(description="An image output of this exploration")
 
 
+class VoiceChoiceIn(_In):
+    output_id: UUID = Field(description="An audio output (a voice preview) of this exploration")
+
+
+class VoiceChoiceOut(BaseModel):
+    """Step 11: the voice the person chose, an approved reference of role voice."""
+
+    output: GenerationOutputOut
+    capsule_item: CapsuleItemOut
+
+
 class ConceptOut(BaseModel):
     """Step 6: the draft's main image, and the candidate reference it became (not approved,
     not an anchor yet: a person decides at step 10)."""

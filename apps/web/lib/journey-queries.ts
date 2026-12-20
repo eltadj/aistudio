@@ -34,9 +34,16 @@ export interface StructureBody {
   mode: "director" | "copilot" | "autopilot";
 }
 
+export interface VoiceBriefBody {
+  action: "voice_brief";
+  entity_id: string;
+  notes: string;
+  mode: "director" | "copilot" | "autopilot";
+}
+
 /** What a Claude action would reserve (`POST /assist/estimate`); nothing is called. */
 export function useAssistEstimate(
-  body: StructureBody | { action: "suggest_tags"; output_ids: string[] } | null,
+  body: StructureBody | { action: "suggest_tags"; output_ids: string[] } | VoiceBriefBody | null,
 ) {
   return useQuery({
     queryKey: ["budget", "assist", body],
@@ -228,6 +235,42 @@ export function useSuggestTags() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ["generations"] }),
         queryClient.invalidateQueries({ queryKey: ["budget"] }),
+      ]),
+  });
+}
+
+// ------------------------------------------------------------------ voice (step 11)
+/** Claude writes a voice description and a test line: a proposal, nothing is saved. */
+export function useVoiceBrief() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: VoiceBriefBody & { confirm_usd: number | null }) =>
+      unwrap(
+        await browserApi.POST("/api/v1/assist/voice-brief", {
+          params: { header: key() },
+          body,
+        }),
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["budget"] }),
+  });
+}
+
+/** « Choisir cette voix »: the preview becomes the entity's voice (approved, role voice). */
+export function useChooseVoice(explorationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (outputId: string) =>
+      unwrap(
+        await browserApi.POST("/api/v1/explorations/{exploration_id}/voice", {
+          params: { path: { exploration_id: explorationId }, header: key() },
+          body: { output_id: outputId },
+        }),
+      ),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["entities"] }),
+        queryClient.invalidateQueries({ queryKey: ["generations"] }),
+        queryClient.invalidateQueries({ queryKey: ["explorations"] }),
       ]),
   });
 }

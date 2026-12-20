@@ -57,6 +57,7 @@ import { DescribeStep } from "./journey/describe-step";
 import { JourneyRail } from "./journey/journey-rail";
 import { ProfileStep } from "./journey/profile-step";
 import { ReferencesStep } from "./journey/references-step";
+import { VoiceStep } from "./journey/voice-step";
 import { SheetStep } from "./journey/sheet-step";
 import { type TagItem, TagsStep } from "./journey/tags-step";
 
@@ -291,8 +292,7 @@ export function ExplorationScreen({
     if (!entry.available) {
       return (
         <Notice>
-          L’étape « {entry.label} » arrive prochainement : la voix et l’entrée au canon suivent ce
-          parcours.
+          L’étape « {entry.label} » arrive prochainement : l’entrée au canon termine ce parcours.
         </Notice>
       );
     }
@@ -350,6 +350,16 @@ export function ExplorationScreen({
             generations={generations}
             disabled={archived}
             onSheet={() => goTo(7)}
+            onContinue={() => goTo(12)}
+          />
+        );
+      case "voice":
+        return (
+          <VoiceStep
+            exploration={x}
+            models={models}
+            generations={generations}
+            disabled={archived}
             onContinue={() => goTo(12)}
           />
         );

@@ -1,8 +1,12 @@
-"""The guided journey of a new entity (docs/plan.md 17.7, steps 6 to 9; ticket L1-07).
+"""The guided journey of a new entity (docs/plan.md 17.7, steps 6 and 11; tickets L1-07, L1-09).
 
 Choosing a concept (step 6) makes it the draft's main image and a `candidate` reference of
 role `anchor`: not approved, not an anchor yet (that is a person's decision at step 10,
 hard rule 11). Choosing another concept retires the candidate the previous choice left.
+
+Choosing a voice (step 11) is itself the person's decision: the preview becomes an approved
+reference of role `voice`, and the voice chosen before leaves the capsule. The provider's
+voice id stays in the asset's `meta.voice` (M3-07).
 """
 
 from __future__ import annotations
@@ -15,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.assets.capsules import Actor, CapsuleService
 from studio_core.db import models
-from studio_core.errors import InvalidInput, NotFound
+from studio_core.errors import Forbidden, InvalidInput, NotFound
 from studio_core.lab.drafts import EntityDraftService
 from studio_core.lab.generations import split_attrs
 from studio_core.logging import get_logger
@@ -28,6 +32,13 @@ class ChosenConcept:
     entity: models.Entity
     output: models.GenerationOutput
     item: models.CapsuleItem  # the candidate anchor reference
+
+
+@dataclass(frozen=True)
+class ChosenVoice:
+    output: models.GenerationOutput
+    asset: models.Asset
+    item: models.CapsuleItem  # the approved voice reference
 
 
 class JourneyService:
@@ -100,3 +111,65 @@ class JourneyService:
             output_id=str(output.id),
         )
         return ChosenConcept(entity=entity, output=output, item=item)
+
+    async def choose_voice(
+        self, exploration: models.Exploration, output_id: UUID, *, actor: Actor
+    ) -> ChosenVoice:
+        """Step 11: the preview becomes the entity's voice (approved, role `voice`)."""
+        if not actor.is_human:
+            raise Forbidden("only a person chooses a voice", output_id=str(output_id))
+        if exploration.entity_id is None:
+            raise InvalidInput(
+                "this exploration works on no entity: there is nothing to give a voice to",
+                field="output_id",
+            )
+        o, g = models.GenerationOutput, models.Generation
+        output = await self.session.scalar(
+            select(o)
+            .join(g, g.id == o.generation_id)
+            .where(o.id == output_id, g.exploration_id == exploration.id)
+            .with_for_update(of=o)
+        )
+        if output is None:
+            raise NotFound(f"output {output_id} is not an output of this exploration")
+        if output.state == "rejected":
+            raise InvalidInput("a rejected output cannot become the voice", field="output_id")
+        asset = await self.session.get(models.Asset, output.asset_id)
+        if asset is None or asset.kind != "audio":
+            raise InvalidInput("a voice is an audio output", field="output_id")
+        output.state = "kept"
+        capsule = CapsuleService(self.session)
+        ci = models.CapsuleItem
+        live = list(
+            await self.session.scalars(
+                select(ci).where(
+                    ci.entity_id == exploration.entity_id,
+                    ci.role == "voice",
+                    ci.status != "retired",
+                )
+            )
+        )
+        for previous in live:
+            if previous.asset_id != asset.id:
+                await capsule.retire(previous.id, actor=actor, reason="another voice was chosen")
+        item = next((i for i in live if i.asset_id == asset.id), None)
+        if item is None:
+            item = await capsule.add(
+                exploration.entity_id,
+                asset.id,
+                role="voice",
+                actor=actor,
+                tags=list(output.tags),
+                source_output_id=output.id,
+            )
+        if item.status == "candidate":
+            item = await capsule.approve(item.id, actor=actor, note="voice chosen at step 11")
+        await self.session.flush()
+        log.info(
+            "lab.voice_chosen",
+            exploration_id=str(exploration.id),
+            entity_id=str(exploration.entity_id),
+            output_id=str(output.id),
+            capsule_item_id=str(item.id),
+        )
+        return ChosenVoice(output=output, asset=asset, item=item)

@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 
-from services.api.deps import SessionDep, UiConfigDep, UserDep, require_user
+from services.api.deps import ActorDep, SessionDep, UiConfigDep, UserDep, require_user
 from services.api.idempotency import IdempotencyDep
 from services.api.pagination import (
     DEFAULT_LIMIT,
@@ -29,6 +29,8 @@ from services.api.schemas import (
     ExplorationPatch,
     ExplorationStatus,
     GenerationOutputOut,
+    VoiceChoiceIn,
+    VoiceChoiceOut,
 )
 from studio_core.assets.capsules import Actor
 from studio_core.db import models
@@ -164,5 +166,30 @@ async def choose_concept(
         exploration=ExplorationOut.of(summary),
         output=GenerationOutputOut.of(chosen.output, asset),
         capsule_item=CapsuleItemOut.of(chosen.item, asset),
+    )
+    return await idem.respond(session, 200, out)
+
+
+@router.post("/explorations/{exploration_id}/voice", response_model=VoiceChoiceOut)
+async def choose_voice(
+    exploration_id: UUID,
+    body: VoiceChoiceIn,
+    session: SessionDep,
+    ui: UiConfigDep,
+    actor: ActorDep,
+    idem: IdempotencyDep,
+) -> JSONResponse:
+    """« Choisir cette voix » (step 11): the preview becomes the entity's voice, an approved
+    reference of role voice; the voice chosen before is retired. A person's decision: an agent
+    token gets 403."""
+    if (replay := await idem.replay(session)) is not None:
+        return replay
+    service = ExplorationService(session, ui)
+    exploration = await service.get(exploration_id, lock=True)
+    chosen = await JourneyService(session).choose_voice(exploration, body.output_id, actor=actor)
+    await service.touch(exploration)
+    out = VoiceChoiceOut(
+        output=GenerationOutputOut.of(chosen.output, chosen.asset),
+        capsule_item=CapsuleItemOut.of(chosen.item, chosen.asset),
     )
     return await idem.respond(session, 200, out)

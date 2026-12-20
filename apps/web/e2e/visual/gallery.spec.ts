@@ -24,6 +24,7 @@ const SECTIONS = [
   "journey-profile",
   "journey-compare",
   "journey-sheet",
+  "journey-voice",
   "capsule-review",
   "capsule-board",
   "capsule-card",
@@ -38,9 +39,16 @@ test.beforeEach(async ({ page }) => {
 
 for (const id of SECTIONS) {
   test(`section ${id}`, async ({ page }) => {
-    if (id === "media") {
-      // The waveform is drawn once wavesurfer.js has loaded.
-      await expect(page.getByTestId("waveform")).toHaveAttribute("data-drawn", "true");
+    if (id === "media" || id === "journey-voice" || id === "capsule-card") {
+      // Waveforms are drawn once wavesurfer.js has loaded (and decoded the tones).
+      const waves = page.getByTestId(`section-${id}`).getByTestId("waveform");
+      await expect
+        .poll(() =>
+          waves.evaluateAll(
+            (ws) => ws.length > 0 && ws.every((w) => w.getAttribute("data-drawn") === "true"),
+          ),
+        )
+        .toBe(true);
     }
     if (id === "prompt-editor") {
       // The editors draw their content once mounted.

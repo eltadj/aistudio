@@ -7884,6 +7884,39 @@
         ],
         "title": "VoiceBriefOut",
         "type": "object"
+      },
+      "VoiceChoiceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "output_id": {
+            "description": "An audio output (a voice preview) of this exploration",
+            "format": "uuid",
+            "title": "Output Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "output_id"
+        ],
+        "title": "VoiceChoiceIn",
+        "type": "object"
+      },
+      "VoiceChoiceOut": {
+        "description": "Step 11: the voice the person chose, an approved reference of role voice.",
+        "properties": {
+          "capsule_item": {
+            "$ref": "#/components/schemas/CapsuleItemOut"
+          },
+          "output": {
+            "$ref": "#/components/schemas/GenerationOutputOut"
+          }
+        },
+        "required": [
+          "output",
+          "capsule_item"
+        ],
+        "title": "VoiceChoiceOut",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -11451,6 +11484,97 @@
           }
         ],
         "summary": "Choose Concept",
+        "tags": [
+          "explorations"
+        ]
+      }
+    },
+    "/api/v1/explorations/{exploration_id}/voice": {
+      "post": {
+        "description": "« Choisir cette voix » (step 11): the preview becomes the entity's voice, an approved\nreference of role voice; the voice chosen before is retired. A person's decision: an agent\ntoken gets 403.",
+        "operationId": "choose_voice_api_v1_explorations__exploration_id__voice_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exploration_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exploration Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceChoiceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceChoiceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Choose Voice",
         "tags": [
           "explorations"
         ]

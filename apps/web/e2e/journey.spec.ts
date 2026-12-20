@@ -8,8 +8,10 @@ import {
   displayedSize,
   fetchBytes,
   fingerprintColour,
+  fingerprintFrequency,
   fingerprintText,
   pixels,
+  readWavTone,
   sha256Hex,
   solidPng,
 } from "./media";
@@ -72,7 +74,7 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
 });
 
-test("Nouveau personnage, steps 1 to 12: describe, Claude's profile, concepts, 3 compared side by side, a sheet of 6 views with their angle, tags that persist, resumed from home, 6 views and 1 anchor approved make the checklist green, a view from another concept is flagged, S16 rejects a candidate", async ({
+test("Nouveau personnage, steps 1 to 12: describe, Claude's profile, concepts, 3 compared side by side, a sheet of 6 views with their angle, tags that persist, resumed from home, 6 views and 1 anchor approved make the checklist green, a view from another concept is flagged, S16 rejects a candidate, three voices heard and one chosen into the capsule", async ({
   page,
 }) => {
   test.setTimeout(420_000);
@@ -451,4 +453,63 @@ test("Nouveau personnage, steps 1 to 12: describe, Claude's profile, concepts, 3
   await expect(page.getByTestId("reject-reasons")).toBeVisible();
   await page.keyboard.press("1");
   await expect(page.getByTestId("inbox-empty")).toBeVisible();
+
+  // 11 · Voix: the profile's voice brief, then Claude's (FakeLLM), and three previews to hear.
+  await page.goto(`/u/${universe.slug}/lab/${explorationId}?step=11`);
+  const voiceStep = page.getByTestId("voice-step");
+  await expect(voiceStep.getByRole("textbox", { name: "Description de la voix" })).toHaveText(
+    "Old, warm, slightly hoarse male voice",
+  );
+  await expect(page.getByTestId("voice-line")).toHaveValue(/^Bonjour, je m’appelle Arthur Penn\. /);
+  await expect(page.getByTestId("voice-brief")).toBeEnabled();
+  await page.getByTestId("voice-brief").click();
+  const line =
+    "La laverie ne dort jamais, et moi non plus. Je plie les draps, j'écoute tourner les machines, et j'attends le matin.";
+  await expect(page.getByTestId("voice-line")).toHaveValue(line);
+  await expect(voiceStep.getByRole("textbox", { name: "Description de la voix" })).toContainText(
+    "slow and kind",
+  );
+  await expect(page.getByTestId("design-voices")).toBeEnabled();
+  await page.getByTestId("design-voices").click();
+  const previews = voiceStep.getByTestId("voice-preview");
+  await expect(previews).toHaveCount(3, { timeout: 60_000 });
+  const [design] = (
+    await api<{ items: { prompt: string; params?: unknown; operator: string }[] }>(
+      page,
+      `/api/v1/generations?exploration_id=${explorationId}&media=audio`,
+    )
+  ).items;
+  for (let i = 0; i < 3; i++) {
+    const preview = previews.nth(i);
+    await expect(preview.getByTestId("audio-toggle")).toBeEnabled({ timeout: 20_000 });
+    const wav = await fetchBytes(
+      page,
+      `/api/v1/assets/${await preview.getAttribute("data-asset-id")}/content`,
+    );
+    const tone = readWavTone(wav);
+    // The fake speaks 15 characters a second, at the frequency of its text and index.
+    expect(tone.durationS).toBeCloseTo(line.length / 15, 1);
+    expect(Math.abs(tone.frequency - fingerprintFrequency(design!.prompt, i))).toBeLessThan(2);
+  }
+  // A preview plays.
+  await previews.nth(0).getByTestId("audio-toggle").click();
+  await expect(previews.nth(0).getByTestId("audio-player")).toHaveAttribute("data-playing", "true");
+  await expect(previews.nth(0).getByTestId("audio-time")).not.toHaveText(/^0:00 \//, {
+    timeout: 5000,
+  });
+  await previews.nth(0).getByTestId("audio-toggle").click();
+
+  // The second is chosen: it enters the capsule, and the checklist counts it.
+  await previews.nth(1).getByTestId("choose-voice").click();
+  await expect(previews.nth(1)).toHaveAttribute("data-chosen", "true");
+  await expect(page.getByTestId("voice-chosen")).toBeVisible();
+  await page.getByTestId("voice-to-capsule").click();
+  await expect(page).toHaveURL(/[?&]step=12/);
+  await page.getByTestId("check-capsule").click();
+  await expect(page.locator('[data-testid="capsule-check"][data-key="voice"]')).toHaveAttribute(
+    "data-ok",
+    "true",
+  );
+  await expect(page.getByTestId("capsule-voice").getByTestId("audio-toggle")).toBeEnabled();
+  await expect(manifest).toContainText("Manifeste v1 · 9 références approuvées");
 });

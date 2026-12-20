@@ -730,6 +730,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/explorations/{exploration_id}/voice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose Voice
+         * @description « Choisir cette voix » (step 11): the preview becomes the entity's voice, an approved
+         *     reference of role voice; the voice chosen before is retired. A person's decision: an agent
+         *     token gets 403.
+         */
+        post: operations["choose_voice_api_v1_explorations__exploration_id__voice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/generation-outputs/bulk": {
         parameters: {
             query?: never;
@@ -4552,6 +4574,23 @@ export interface components {
              */
             trace_id: string;
         };
+        /** VoiceChoiceIn */
+        VoiceChoiceIn: {
+            /**
+             * Output Id
+             * Format: uuid
+             * @description An audio output (a voice preview) of this exploration
+             */
+            output_id: string;
+        };
+        /**
+         * VoiceChoiceOut
+         * @description Step 11: the voice the person chose, an approved reference of role voice.
+         */
+        VoiceChoiceOut: {
+            capsule_item: components["schemas"]["CapsuleItemOut"];
+            output: components["schemas"]["GenerationOutputOut"];
+        };
     };
     responses: never;
     parameters: never;
@@ -6570,6 +6609,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConceptOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    choose_voice_api_v1_explorations__exploration_id__voice_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                exploration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceChoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceChoiceOut"];
                 };
             };
             /** @description Client error */

@@ -47,6 +47,7 @@ import {
   ProfileCardDemo,
   SheetProgressDemo,
 } from "./journey-demo";
+import { VoiceStepDemo } from "./voice-demo";
 import {
   CapsuleCardDemo,
   IdentityGaugeDemo,
@@ -746,9 +747,17 @@ export function Gallery() {
       </Section>
 
       <Section
+        id="journey-voice"
+        title="Parcours : voix"
+        note="Étape 11 : rien de conçu ; une conception en cours au-dessus de trois aperçus, le deuxième choisi ; une conception échouée et une erreur de lancement."
+      >
+        <VoiceStepDemo />
+      </Section>
+
+      <Section
         id="capsule-card"
         title="Capsule : liste de contrôle"
-        note="Capsule pas encore vérifiée ; incomplète (vues 3/6, expressions 1/4, voix à venir) avec une vue signalée, « Générer les manquants » et un avertissement de changement ; complète, aucune vue sous le seuil, manifeste v1."
+        note="Capsule pas encore vérifiée ; incomplète (vues 3/6, expressions 1/4, pas de voix) avec une vue signalée, « Générer les manquants » et un avertissement de changement ; complète avec sa voix, aucune vue sous le seuil, manifeste v1."
       >
         <CapsuleCardDemo />
       </Section>
