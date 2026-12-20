@@ -28,8 +28,11 @@ describe("mentions", () => {
       lifecycle: "canonical",
       thumbnailUrl: `/api/v1/assets/${MIRA.thumbnail_asset_id}/content`,
       summary: null,
+      capsuleVersion: null,
     });
     expect(toMentionEntity({ ...MIRA, thumbnail_asset_id: null }).thumbnailUrl).toBeNull();
+    // The seal carries the capsule version in the canon (L1-10).
+    expect(toMentionEntity({ ...MIRA, capsule_version: 2 }).capsuleVersion).toBe(2);
   });
 
   it("keys every query under mentions, searches case-insensitively", () => {
