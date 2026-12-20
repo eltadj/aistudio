@@ -1861,14 +1861,15 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | PATCH | `/entities/{id}` | Brouillon seulement : nom, slug, tags, vignette | L1-02 |
 | GET, POST | `/entities/{id}/profile` | Révisions du profil ; ajouter une révision | L1-02 |
 | POST | `/entities/{id}/archive` | Archiver un brouillon (libère son slug) | L1-02 |
-| POST | `/entities/{id}/canonize` | Construire et proposer le change set d’entrée au canon `{story_pos?, branch}` → change set (approbation par la route existante) | L1-10 |
+| POST | `/entities/{id}/canonize` | Construire et proposer le change set d’entrée au canon `{branch, story_pos? | at?}` (`at` : un `StoryTime`) → `{change_set, manifest, gaps}` (approbation par la route existante ; idempotent tant que la proposition est en attente) | L1-10 |
+| GET | `/entities/{id}/canonize` | Dernière proposition d’entrée au canon de l’entité (change set, manifeste, manques), ou `null` | L1-10 |
 | POST | `/entities/{id}/capsule/build/estimate` | Coût de la vérification (images à mesurer par l’embedder, portée `lab`), plafonds, `requires_confirmation` | L1-08 |
 | POST | `/entities/{id}/capsule/build` | Vérifier la capsule `{confirm_usd}` : liste de contrôle (`config/capsules.yaml`), cohérence de chaque item approuvé face aux ancres, éléments manquants, manifeste (asset JSON, aperçu non canonique) | L1-08 |
 | POST | `/entities/{id}/capsule/promote` | Promouvoir plusieurs sorties de planche `{output_ids}` (50 au plus) en références candidates | L1-08 |
 | GET | `/capsule-items?universe_id=&cursor=` | S16, Références : candidates en attente, avec leur entité, ses ancres et le seuil d’identité | L1-08 |
 | GET | `/entities/{id}/capsule/versions` | Versions de capsule (manifestes, `story_pos`) | L2-05 |
 | PATCH | `/capsule-items/{id}` | Tags, `attrs` (champ par champ), angle, tenue | L1-08 |
-| GET | `/mentions?universe_id=&q=&kinds=` | Suggestions `@` : id, nom, type, vignette, lifecycle (20 max, préfixe et similarité) | U1-06 |
+| GET | `/mentions?universe_id=&q=&kinds=` | Suggestions `@` : id, nom, type, vignette, lifecycle, `capsule_version` (le sceau, L1-10) (20 max, préfixe et similarité) | U1-06 |
 | GET, POST | `/universes/{id}/explorations` | Lister, créer une exploration (crée le brouillon d’entité pour `character`, `location`, `prop`, `outfit`) | L1-03 |
 | GET, PATCH | `/explorations/{id}` | Titre, mode, enveloppe, références épinglées, archivage ; `brief` et `step` du parcours (L1-07) | L1-03 |
 | POST | `/references/plan` | Références proposées pour un `PromptDoc` (+ préréglage caméra, tenue, back end) avec raisons | L1-04 |
@@ -2533,7 +2534,7 @@ Il produit un rapport HTML (planche contact, prompts, références, scores, coû
 
 Le développement suit des jalons ordonnés par dépendances. Chaque ticket fait de quelques heures à deux jours de travail pour un agent de code supervisé ; les durées indiquées sont des estimations pour un fondateur seul assisté d’un agent.
 
-**Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 à U1-07 ✅) → **L1** (L1-01 à L1-09 ✅) → **L2** → M4 → M5 → M8 → M6 → M7 → M9.
+**Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 à U1-07 ✅) → **L1** (L1-01 à L1-10 ✅) → **L2** → M4 → M5 → M8 → M6 → M7 → M9.
 
 - **U1 — Socle UX.** Cadre, système visuel, médias, temps réel, mentions, bibliothèque.
 - **L1 — Vertical slice « du personnage à la vidéo ».** Testable dans le navigateur avant tout pipeline d’épisode.

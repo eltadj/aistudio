@@ -73,7 +73,7 @@ export function EntityCard({
           <span className="truncate text-sm font-semibold" data-slot="entity-name">
             {entity.name}
           </span>
-          <LifecycleBadge lifecycle={entity.lifecycle} />
+          <LifecycleBadge lifecycle={entity.lifecycle} capsuleVersion={entity.capsule_version} />
         </div>
         <p className="truncate text-xs text-ink-muted">
           {kindName(entity.kind)} · <span data-slot="capsule-line">{capsuleLine(entity)}</span>

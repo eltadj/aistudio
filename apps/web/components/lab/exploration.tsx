@@ -51,6 +51,7 @@ import { cn } from "@/lib/utils";
 import { Composer } from "./composer";
 import { GenerationGroup } from "./generation-group";
 import { Inspector } from "./inspector";
+import { CanonStep } from "./journey/canon-step";
 import { CapsuleStep } from "./journey/capsule-step";
 import { CompareStep } from "./journey/compare-step";
 import { DescribeStep } from "./journey/describe-step";
@@ -156,6 +157,9 @@ export function ExplorationScreen({
       ? (latestProfile.profile.generation_prompt as PromptDoc)
       : undefined;
   const chooseConcept = useChooseConcept(explorationId);
+  // Outside the journey the composer opens with the brief (« Expérimenter avec Arthur »).
+  const briefPrompt = exploration.data?.brief.prompt as PromptDoc | undefined;
+  const openingPrompt = briefPrompt && !isEmptyPrompt(briefPrompt) ? briefPrompt : undefined;
 
   // Outside step 4 the journey reads every output not rejected (comparison, sheet, tags).
   const feed = useGenerationFeed(explorationId, showGallery ? filter : "all");
@@ -290,11 +294,7 @@ export function ExplorationScreen({
   const stepPanel = (x: Exploration): ReactNode => {
     const entry = railEntry(step);
     if (!entry.available) {
-      return (
-        <Notice>
-          L’étape « {entry.label} » arrive prochainement : l’entrée au canon termine ce parcours.
-        </Notice>
-      );
+      return <Notice>L’étape « {entry.label} » arrive prochainement.</Notice>;
     }
     switch (entry.key) {
       case "describe":
@@ -371,6 +371,17 @@ export function ExplorationScreen({
             disabled={archived}
             onReview={() => goTo(10)}
             onGenerated={() => goTo(7)}
+            onCanon={() => goTo(13)}
+          />
+        );
+      case "canon":
+        return (
+          <CanonStep
+            exploration={x}
+            universeSlug={universeSlug}
+            disabled={archived}
+            onDone={() => goTo(14)}
+            onBack={() => goTo(12)}
           />
         );
       default:
@@ -513,14 +524,14 @@ export function ExplorationScreen({
                 </span>
               </div>
             )}
-            {universe.data && (
+            {universe.data && e && (
               <Composer
                 key={journey ? (latestProfile?.id ?? "none") : "composer"}
                 universeId={universe.data.id}
                 explorationId={explorationId}
                 disabled={archived}
                 onLaunched={launched}
-                initialPrompt={journey ? profilePrompt : undefined}
+                initialPrompt={journey ? profilePrompt : openingPrompt}
               />
             )}
             <nav aria-label="Filtre de la galerie" className="flex items-center gap-1">

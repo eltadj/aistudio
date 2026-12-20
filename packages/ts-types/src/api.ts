@@ -498,6 +498,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entities/{entity_id}/canonize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Canon Entry
+         * @description The last canon-entry change set of the entity, whatever its status (null if none).
+         */
+        get: operations["canon_entry_api_v1_entities__entity_id__canonize_get"];
+        put?: never;
+        /**
+         * Canonize
+         * @description Step 13: propose the change set that brings the draft into the canon (`EntityCreated`
+         *     on its id, its surface attributes, `CapsuleVersionPublished`). It waits for a person's
+         *     approval (POST /change-sets/{id}/approve) whoever proposes it; the draft becomes a
+         *     candidate. While a proposal is pending, the same one is returned.
+         */
+        post: operations["canonize_api_v1_entities__entity_id__canonize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entities/{entity_id}/capsule": {
         parameters: {
             query?: never;
@@ -1347,6 +1374,49 @@ export interface components {
              * @description Same sense as capsule items: 0 = facing the camera
              */
             yaw: number;
+        };
+        /**
+         * CanonEntryOut
+         * @description Step 13: the change set that brings the entity into the canon, with the capsule version
+         *     it publishes. Approval goes through POST /change-sets/{id}/approve.
+         */
+        CanonEntryOut: {
+            change_set: components["schemas"]["ChangeSetOut"];
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /**
+             * Gaps
+             * @description Required checklist lines still missing (accepted)
+             */
+            gaps: string[];
+            /** @description The capsule version the change set publishes (approved references) */
+            manifest: components["schemas"]["CapsuleManifest"] | null;
+            /** Manifest Asset Id */
+            manifest_asset_id: string | null;
+        };
+        /**
+         * CanonizeIn
+         * @description Step 13: where and when the entity enters the story. Give `story_pos` or `at` (story
+         *     positions pass 2^53 from episode 32 on: browsers send `at`); neither is the start of
+         *     episode 0, the universe's founding facts.
+         */
+        CanonizeIn: {
+            /** @description The same, readable */
+            at?: components["schemas"]["StoryTime"] | null;
+            /**
+             * Branch
+             * @description main or an open episode branch
+             * @default main
+             */
+            branch: string;
+            /**
+             * Story Pos
+             * @description Story time of the entry
+             */
+            story_pos?: number | null;
         };
         /** CapUsageOut */
         CapUsageOut: {
@@ -3062,6 +3132,11 @@ export interface components {
              */
             candidates: number;
             /**
+             * Capsule Version
+             * @description Capsule version on main, for a canonical entity (badge « Canon v1 »)
+             */
+            capsule_version: number | null;
+            /**
              * Created At
              * Format: date-time
              */
@@ -3202,6 +3277,11 @@ export interface components {
         };
         /** MentionOut */
         MentionOut: {
+            /**
+             * Capsule Version
+             * @description Capsule version on main, for a canonical entity (the seal)
+             */
+            capsule_version?: number | null;
             /**
              * Id
              * Format: uuid
@@ -5933,6 +6013,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EntityOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    canon_entry_api_v1_entities__entity_id__canonize_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanonEntryOut"] | null;
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    canonize_api_v1_entities__entity_id__canonize_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CanonizeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanonEntryOut"];
                 };
             };
             /** @description Client error */

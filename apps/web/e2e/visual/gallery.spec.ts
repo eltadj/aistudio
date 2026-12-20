@@ -25,6 +25,7 @@ const SECTIONS = [
   "journey-compare",
   "journey-sheet",
   "journey-voice",
+  "journey-canon",
   "capsule-review",
   "capsule-board",
   "capsule-card",

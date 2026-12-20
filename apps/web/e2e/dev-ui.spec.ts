@@ -260,8 +260,9 @@ test.describe("component gallery", () => {
   }) => {
     const section = page.getByTestId("section-library");
     const cards = section.getByTestId("entity-card");
+    // Mira's capsule entered the canon at version 2: the seal carries it.
     await expect(cards.locator('[data-slot="lifecycle-badge"]')).toHaveText([
-      "Canon",
+      "Canon v2",
       "Approuvé",
       "Candidat",
       "Brouillon",
@@ -380,9 +381,7 @@ test.describe("component gallery: guided journey", () => {
     await openGallery(page);
   });
 
-  test("rail: current step, reached steps, steps to come disabled; resume cards", async ({
-    page,
-  }) => {
+  test("rail: current step, reached steps, every step open; resume cards", async ({ page }) => {
     const section = page.getByTestId("section-journey-rail");
     const rails = section.getByTestId("journey-rail");
     await expect(rails).toHaveCount(3);
@@ -394,8 +393,8 @@ test.describe("component gallery: guided journey", () => {
       "data-key",
       "sheet",
     );
-    await expect(rails.nth(1).locator('[data-key="canon"]')).toBeDisabled();
-    for (const key of ["tags", "references", "voice", "capsule"])
+    // Every step of the journey is built (L1-10): none is disabled any more.
+    for (const key of ["tags", "references", "voice", "capsule", "canon"])
       await expect(rails.nth(1).locator(`[data-key="${key}"]`)).toBeEnabled();
 
     const cards = section.getByTestId("resume-card");
@@ -663,5 +662,69 @@ test.describe("component gallery: voice", () => {
     await expect(failed.getByTestId("voice-design").getByRole("alert")).toContainText(
       "ne répond pas",
     );
+  });
+});
+
+test.describe("component gallery: canon entry", () => {
+  test.beforeEach(async ({ page }) => {
+    await openGallery(page);
+  });
+
+  test("canon step: a provisional name blocks, a taken-back proposal, an agent's change set to approve, the seal", async ({
+    page,
+  }) => {
+    const section = page.getByTestId("section-journey-canon");
+
+    const blocked = section.getByTestId("canon-demo-blocked").getByTestId("canon-step");
+    await expect(blocked).toHaveAttribute("data-phase", "propose");
+    await expect(blocked.getByTestId("canon-blocked")).toContainText("provisoire");
+    await expect(blocked.getByTestId("propose-canon")).toBeDisabled();
+    await expect(blocked.getByTestId("canon-preview")).toContainText("0 référence approuvée");
+
+    const again = section.getByTestId("canon-demo-again").getByTestId("canon-step");
+    await expect(again.getByTestId("canon-rejected")).toBeVisible();
+    await expect(again.getByTestId("propose-canon")).toBeEnabled();
+    await expect(again.getByTestId("canon-preview")).toContainText("9 références approuvées");
+    await again.getByTestId("canon-episode").fill("3");
+    await expect(again).toContainText("épisode 3");
+
+    const review = section.getByTestId("canon-demo-review").getByTestId("canon-step");
+    await expect(review).toHaveAttribute("data-phase", "review");
+    const diff = review.getByTestId("canon-diff");
+    await expect(diff).toHaveAttribute("data-status", "awaiting_approval");
+    await expect(diff).toContainText("agent:art-director");
+    const ops = diff.getByTestId("canon-op");
+    await expect(ops).toHaveCount(3);
+    await expect(ops.nth(0)).toHaveAttribute("data-type", "EntityCreated");
+    await expect(ops.nth(0)).toContainText("arthur-penn · « Arthur Penn »");
+    await expect(ops.nth(1)).toContainText("outfit = pull moutarde");
+    await expect(ops.nth(2)).toContainText("v1 · 9 références · manifeste 7c1e2f9a");
+    const lint = review.getByTestId("canon-lint");
+    await expect(lint).toContainText("Manque accepté : Expressions");
+    await expect(lint).toContainText("Archie");
+    await expect(review.getByTestId("approve-canon")).toBeEnabled();
+    // Rejecting asks for a reason first.
+    await review.getByTestId("reject-canon").click();
+    await expect(review.getByTestId("confirm-reject")).toBeDisabled();
+    await review.getByTestId("reject-reason").fill("pas encore");
+    await expect(review.getByTestId("confirm-reject")).toBeEnabled();
+
+    const done = section.getByTestId("canon-demo-done").getByTestId("canon-step");
+    await expect(done).toHaveAttribute("data-phase", "done");
+    await expect(done.locator('[data-slot="lifecycle-badge"]')).toHaveText("Canon v1");
+    await expect(done.getByTestId("canon-done")).toContainText("Arthur Penn est au canon");
+    await expect(done.getByTestId("experiment-with")).toBeEnabled();
+    await expect(done.getByTestId("open-sheet")).toBeVisible();
+  });
+
+  test("toasts: a success and an information, each with a close button", async ({ page }) => {
+    const toasts = page.getByTestId("toast-demo").getByTestId("toast");
+    await expect(toasts).toHaveCount(2);
+    await expect(toasts.nth(0)).toHaveAttribute("data-tone", "success");
+    await expect(toasts.nth(0)).toContainText("Arthur Penn est au canon");
+    await expect(toasts.nth(1)).toHaveAttribute("data-tone", "info");
+    await expect(
+      toasts.nth(0).getByRole("button", { name: "Fermer la notification" }),
+    ).toBeVisible();
   });
 });

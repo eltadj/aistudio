@@ -352,11 +352,13 @@ class CapsuleBuilder:
         return cells
 
     async def build(
-        self, entity_id: uuid.UUID, *, confirm_usd: float | None = None
+        self, entity_id: uuid.UUID, *, confirm_usd: float | None = None, embed: bool = True
     ) -> CapsuleBuild:
+        """`embed=False` scores with the vectors already stored and spends nothing (step 13
+        reads the manifest this way)."""
         entity = await self._entity(entity_id)
         embedded, cost = (0, Decimal(0))
-        if self.embedder is not None:
+        if self.embedder is not None and embed:
             embedded, cost = await self._embed(entity_id, confirm_usd)
         live = await self._live(entity_id)
         approved = [(i, a) for i, a in live if i.status == "approved"]

@@ -16,6 +16,7 @@ export function toMentionEntity(m: MentionOut): MentionEntity {
     name: m.name,
     kind: m.kind,
     lifecycle: m.lifecycle,
+    capsuleVersion: m.capsule_version ?? null,
     thumbnailUrl: m.thumbnail_asset_id ? assetContentUrl(m.thumbnail_asset_id) : null,
     summary: m.summary || null,
   };

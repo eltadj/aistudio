@@ -114,6 +114,7 @@ async def test_a_suggestion_carries_what_the_picker_shows(
         "lifecycle": "canonical",
         "thumbnail_asset_id": None,
         "summary": "girl, 12, curly black hair, yellow raincoat",
+        "capsule_version": None,  # no capsule version published yet
     }
     # The first approved reference gives the thumbnail; an anchor comes first.
     first = await reference(db, ids["mira"])

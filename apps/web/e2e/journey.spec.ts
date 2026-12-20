@@ -16,8 +16,8 @@ import {
   solidPng,
 } from "./media";
 
-// The guided journey "Nouveau personnage", steps 1 to 12 (docs/plan.md 17.7, S5; L1-07 and
-// L1-08), then the references of S16, in an empty universe made for the run (the e2e database is kept between runs, and other specs
+// The guided journey "Nouveau personnage", steps 1 to 14 (docs/plan.md 17.7, S5; L1-07 to
+// L1-10), with the references of S16, in an empty universe made for the run (the e2e database is kept between runs, and other specs
 // count Moon Laundromat's entities), with the real API, the Lab worker and object storage
 // (scripts/e2e_api.py). Claude answers from a FakeLLM (an Arthur profile, tags for any image);
 // fake.image paints the section 19 fingerprint into every output; the FingerprintEmbedder scores
@@ -74,7 +74,7 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
 });
 
-test("Nouveau personnage, steps 1 to 12: describe, Claude's profile, concepts, 3 compared side by side, a sheet of 6 views with their angle, tags that persist, resumed from home, 6 views and 1 anchor approved make the checklist green, a view from another concept is flagged, S16 rejects a candidate, three voices heard and one chosen into the capsule", async ({
+test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3 compared side by side, a sheet of 6 views with their angle, tags that persist, resumed from home, 6 views and 1 anchor approved make the checklist green, a view from another concept is flagged, S16 rejects a candidate, three voices heard and one chosen into the capsule, the canon entry approved, and the seal in the @ picker and the library", async ({
   page,
 }) => {
   test.setTimeout(420_000);
@@ -512,4 +512,102 @@ test("Nouveau personnage, steps 1 to 12: describe, Claude's profile, concepts, 3
   );
   await expect(page.getByTestId("capsule-voice").getByTestId("audio-toggle")).toBeEnabled();
   await expect(manifest).toContainText("Manifeste v1 · 9 références approuvées");
+  const finalSha = (await manifest.getAttribute("data-sha"))!;
+
+  // 13 · « Proposer au canon »: the change set as a readable diff, then a person approves it.
+  await page.getByTestId("capsule-to-canon").click();
+  await expect(page).toHaveURL(/[?&]step=13/);
+  const canon = page.getByTestId("canon-step");
+  await expect(canon).toHaveAttribute("data-phase", "propose");
+  await expect(canon.getByTestId("canon-preview")).toContainText("9 références approuvées");
+  await page.getByTestId("propose-canon").click();
+  await expect(canon).toHaveAttribute("data-phase", "review");
+  const diff = page.getByTestId("canon-diff");
+  await expect(diff).toHaveAttribute("data-status", "awaiting_approval");
+  const ops = diff.getByTestId("canon-op");
+  await expect(ops.first()).toHaveAttribute("data-type", "EntityCreated");
+  await expect(ops.first()).toContainText("arthur-penn · « Arthur Penn »");
+  await expect(ops.last()).toHaveAttribute("data-type", "CapsuleVersionPublished");
+  // The version it publishes is the manifest checked at step 12: same references, same bytes.
+  await expect(ops.last()).toContainText(`v1 · 9 références · manifeste ${finalSha.slice(0, 8)}`);
+  await expect(page.getByTestId("canon-start")).toHaveText("épisode 0 (fondateur)");
+  await expect(page.getByTestId("canon-lint")).toContainText("Aucun conflit");
+  const entityId = (exploration as unknown as { entity_id: string }).entity_id;
+  type Entry = {
+    change_set: { ops: { event: { type: string; manifest_sha256?: string } }[] };
+    manifest: { items: { asset_id: string }[] };
+  };
+  const entry = await api<Entry>(page, `/api/v1/entities/${entityId}/canonize`);
+  const published = entry.change_set.ops.find((o) => o.event.type === "CapsuleVersionPublished");
+  expect(published!.event.manifest_sha256).toBe(finalSha);
+  const approvedItems = await api<{ items: { asset: { id: string } }[] }>(
+    page,
+    `/api/v1/entities/${entityId}/capsule?status=approved&limit=100`,
+  );
+  expect(entry.manifest.items.map((i) => i.asset_id).sort()).toEqual(
+    approvedItems.items.map((i) => i.asset.id).sort(),
+  );
+  const pending = await api<{ entity: { lifecycle: string } }>(
+    page,
+    `/api/v1/entities/${entityId}`,
+  );
+  expect(pending.entity.lifecycle).toBe("candidate");
+
+  await page.getByTestId("approve-canon").click();
+  await expect(page.getByTestId("toast")).toContainText("Arthur Penn est au canon");
+  await expect(page).toHaveURL(/[?&]step=14/);
+  await expect(canon).toHaveAttribute("data-phase", "done");
+  await expect(canon.locator('header [data-slot="lifecycle-badge"]')).toHaveText("Canon v1");
+  await expect(page.getByTestId("canon-done")).toContainText("Arthur Penn est au canon");
+
+  // 14 · « Expérimenter avec Arthur Penn »: a free exploration whose prompt mentions him; the
+  // mention and the @ picker carry the seal.
+  await page.getByTestId("experiment-with").click();
+  await expect(page).toHaveURL(new RegExp(`/u/${universe.slug}/lab/[0-9a-f-]{36}$`));
+  await expect(page.getByTestId("exploration-title")).toHaveText("Expérimenter avec Arthur Penn");
+  const prompt = page.getByRole("textbox", { name: "Prompt" });
+  const pill = prompt.locator('[data-slot="mention-pill"]');
+  await expect(pill).toContainText("Arthur Penn");
+  await expect(pill.locator('[data-slot="lifecycle-badge"]')).toHaveAttribute(
+    "aria-label",
+    "Canon v1",
+  );
+  await prompt.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("@Arth");
+  const option = page.getByTestId("mention-menu").getByRole("option", { name: /Arthur Penn/ });
+  await expect(option).toBeVisible();
+  await expect(option.locator('[data-slot="lifecycle-badge"]')).toHaveAttribute(
+    "aria-label",
+    "Canon v1",
+  );
+  await page.keyboard.press("Escape");
+
+  // The library card: the badge « Canon v1 » and the entity's main image (the concept chosen
+  // last), as its thumbnail's bytes.
+  await page.goto(`/u/${universe.slug}/library`);
+  const arthurCard = page.locator('[data-testid="entity-card"]', { hasText: "Arthur Penn" });
+  await expect(arthurCard).toHaveAttribute("data-lifecycle", "canonical");
+  await expect(arthurCard.locator('[data-slot="lifecycle-badge"]')).toHaveText("Canon v1");
+  const main = await api<{ meta: { thumbnail_asset_id?: string } }>(
+    page,
+    `/api/v1/assets/${others[0]!.asset.id}`,
+  );
+  const thumb = await api<{ sha256: string }>(
+    page,
+    `/api/v1/assets/${main.meta.thumbnail_asset_id}`,
+  );
+  const cardImage = arthurCard.getByTestId("entity-card-image");
+  await expect(cardImage).toBeVisible();
+  expect(sha256Hex(await fetchBytes(page, (await cardImage.getAttribute("src"))!))).toBe(
+    thumb.sha256,
+  );
+  expect(otherSha).toBe(
+    (await api<{ sha256: string }>(page, `/api/v1/assets/${others[0]!.asset.id}`)).sha256,
+  );
+  await arthurCard.click();
+  await expect(page.getByRole("heading", { name: "Arthur Penn", level: 1 })).toBeVisible();
+  await expect(
+    page.locator('h1 + [data-slot="lifecycle-badge"], h1 ~ [data-slot="lifecycle-badge"]'),
+  ).toHaveText("Canon v1");
 });

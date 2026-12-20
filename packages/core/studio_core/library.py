@@ -17,10 +17,11 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from uuid import UUID
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.db import models
+from studio_core.ledger.store import MAIN
 from studio_core.text_search import SIMILAR, fold, match_rank
 
 LIFECYCLES = models.LIFECYCLES
@@ -43,6 +44,8 @@ class CapsuleSummary:
     references: int = 0  # approved references
     anchors: int = 0
     candidates: int = 0  # references waiting for a decision
+    # Latest capsule version published on main (canonical entities only).
+    capsule_version: int | None = None
 
 
 async def capsule_summaries(
@@ -64,12 +67,35 @@ async def capsule_summaries(
     return {entity_id: _summary(items) for entity_id, items in by_entity.items()}
 
 
+async def capsule_versions(
+    session: AsyncSession, entity_ids: Sequence[UUID], branch: str = MAIN
+) -> dict[UUID, int]:
+    """Latest capsule version published on the branch, by entity (none: left out)."""
+    if not entity_ids:
+        return {}
+    e = models.Event
+    rows = await session.execute(
+        select(e.subject_id, func.max(e.payload["version"].as_integer()))
+        .where(
+            e.type == "CapsuleVersionPublished",
+            e.branch == branch,
+            e.subject_id.in_(entity_ids),
+            e.superseded_by.is_(None),
+        )
+        .group_by(e.subject_id)
+    )
+    return {entity_id: int(v) for entity_id, v in rows.all() if entity_id and v}
+
+
 async def entity_summaries(
     session: AsyncSession, entities: Sequence[models.Entity]
 ) -> dict[UUID, CapsuleSummary]:
     """What a card shows of each entity: its capsule summary, with the entity's own main image
     and tags first. Every entity is in the result."""
     capsules = await capsule_summaries(session, [e.id for e in entities])
+    versions = await capsule_versions(
+        session, [e.id for e in entities if e.lifecycle == "canonical"]
+    )
     chosen = {e.thumbnail_asset_id for e in entities if e.thumbnail_asset_id is not None}
     images: dict[UUID, models.Asset] = {}
     if chosen:
@@ -86,6 +112,8 @@ async def entity_summaries(
                 thumbnail_width=image.width,
                 thumbnail_height=image.height,
             )
+        if entity.id in versions:
+            summary = replace(summary, capsule_version=versions[entity.id])
         if entity.tags:
             own = {fold(t) for t in entity.tags}
             tags = (*dict.fromkeys(entity.tags), *(t for t in summary.tags if fold(t) not in own))

@@ -82,6 +82,11 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   identity against the anchors, manifest; `PromotionService`). The embedder is injected
   (`create_app(embedder=...)`, Modal only outside tests) and paid through BudgetGuard. Only a human
   approves, retires or marks an anchor: an agent token carries the `act` claim (`ActorDep`) and gets 403.
+- Canon entry: `studio_core/lab/canon_entry.py` (`CanonEntryService`) builds the change set
+  (`EntityCreated` on the draft's UUID, surface attributes, `CapsuleVersionPublished` of the manifest)
+  and proposes it with `hold=True`, so even a human's proposal waits for an explicit approval.
+  Agents read canon through `studio_core/agents/tools.py` (`get_entity_state`, docs/plan.md 14).
+  User notices: `toast()` from `apps/web/lib/toast.ts`.
 - SQL via SQLAlchemy 2 typed models; no raw SQL outside ledger/projections.py, realtime.py (`LISTEN`) and migrations.
 - Errors: raise domain exceptions from studio_core/errors.py; API maps them to RFC 9457.
 - Logs: structlog with episode_id/unit_id/take_id bound when known.

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { CapsuleCard } from "@/components/capsule/capsule-card";
 import { MeasureButton } from "@/components/capsule/reference-board";
@@ -88,12 +88,15 @@ export function CapsuleStep({
   disabled,
   onReview,
   onGenerated,
+  onCanon,
 }: {
   exploration: Exploration;
   models: readonly Model[];
   disabled: boolean;
   onReview: () => void;
   onGenerated: () => void;
+  /** Step 13: propose the canon entry. */
+  onCanon: () => void;
 }) {
   const entityId = exploration.entity_id;
   const board = useCapsuleBoard(entityId);
@@ -130,10 +133,14 @@ export function CapsuleStep({
           ) : null
         }
       />
-      <div className="flex justify-start">
+      <div className="flex flex-wrap justify-between gap-2">
         <Button variant="outline" onClick={onReview}>
           <ArrowLeft aria-hidden="true" />
           Revoir les références
+        </Button>
+        <Button data-testid="capsule-to-canon" onClick={onCanon}>
+          Vers l’entrée au canon
+          <ArrowRight aria-hidden="true" />
         </Button>
       </div>
     </div>

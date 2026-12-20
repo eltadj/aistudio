@@ -38,6 +38,7 @@ class Mention:
     lifecycle: str
     thumbnail_asset_id: UUID | None
     summary: str
+    capsule_version: int | None = None  # canonical entities: the capsule version on main
 
 
 async def _mentions(session: AsyncSession, entities: Sequence[models.Entity]) -> list[Mention]:
@@ -52,6 +53,7 @@ async def _mentions(session: AsyncSession, entities: Sequence[models.Entity]) ->
             lifecycle=e.lifecycle,
             thumbnail_asset_id=cards[e.id].thumbnail_asset_id,
             summary=e.description_short,
+            capsule_version=cards[e.id].capsule_version,
         )
         for e in entities
     ]

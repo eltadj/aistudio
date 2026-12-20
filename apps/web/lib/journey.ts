@@ -30,8 +30,7 @@ export interface RailEntry {
   available: boolean;
 }
 
-/** The rail (docs/plan.md S5): ten entries for fourteen steps; the canon (13 and 14) arrives
- * with L1-10. */
+/** The rail (docs/plan.md S5): ten entries for fourteen steps. */
 export const JOURNEY_RAIL: readonly RailEntry[] = [
   { key: "describe", label: "Décrire", step: 2, last: 2, available: true },
   { key: "structure", label: "Structurer", step: 3, last: 3, available: true },
@@ -42,7 +41,7 @@ export const JOURNEY_RAIL: readonly RailEntry[] = [
   { key: "references", label: "Références", step: 10, last: 10, available: true },
   { key: "voice", label: "Voix", step: 11, last: 11, available: true },
   { key: "capsule", label: "Capsule", step: 12, last: 12, available: true },
-  { key: "canon", label: "Canon", step: 13, last: 14, available: false },
+  { key: "canon", label: "Canon", step: 13, last: 14, available: true },
 ];
 
 /** The rail entry that shows `step` (step 1 shows as Décrire). */

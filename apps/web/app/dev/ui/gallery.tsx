@@ -48,6 +48,7 @@ import {
   SheetProgressDemo,
 } from "./journey-demo";
 import { VoiceStepDemo } from "./voice-demo";
+import { CanonStepDemo, ToastDemo } from "./canon-demo";
 import {
   CapsuleCardDemo,
   IdentityGaugeDemo,
@@ -257,6 +258,7 @@ function card(patch: Partial<LibraryEntity> & Pick<LibraryEntity, "id" | "name">
     references: 0,
     anchors: 0,
     candidates: 0,
+    capsule_version: null,
     ...patch,
   };
 }
@@ -272,6 +274,7 @@ const LIBRARY_CARDS: { entity: LibraryEntity; image?: string }[] = [
       tags: ["ciré jaune", "cheveux bouclés", "chaussettes"],
       references: 14,
       anchors: 2,
+      capsule_version: 2,
     }),
     image: solidImage("#e0a020", 768, 1024),
   },
@@ -752,6 +755,15 @@ export function Gallery() {
         note="Étape 11 : rien de conçu ; une conception en cours au-dessus de trois aperçus, le deuxième choisi ; une conception échouée et une erreur de lancement."
       >
         <VoiceStepDemo />
+      </Section>
+
+      <Section
+        id="journey-canon"
+        title="Parcours : entrée au canon"
+        note="Étapes 13 et 14 : un brouillon encore sans nom ; un brouillon prêt après une proposition retirée ; un change set proposé par un agent, en attente d’approbation, avec un manque accepté ; l’entité au canon avec son sceau. Puis les toasts."
+      >
+        <CanonStepDemo />
+        <ToastDemo />
       </Section>
 
       <Section

@@ -50,6 +50,7 @@ from studio_core.ledger.events import (
 from studio_core.ledger.lint.base import CanonLinter, LintFinding, LintSubject, NoLint
 from studio_core.ledger.store import MAIN, EventStore
 from studio_core.logging import get_logger
+from studio_core.realtime import StreamEvent, publish
 
 log = get_logger(__name__)
 
@@ -202,10 +203,32 @@ class ChangeSetService:
         them approved or canonical (EventStore)."""
         ids = [op.subject_id for op in ops if isinstance(op.event, EntityCreated)]
         if ids:
-            await self.session.execute(
+            moved = await self.session.scalars(
                 update(models.Entity)
                 .where(models.Entity.id.in_(ids), models.Entity.lifecycle == before)
                 .values(lifecycle=after)
+                .returning(models.Entity.id)
+            )
+            await self._notify(list(moved.all()))
+
+    async def _notify(self, entity_ids: Sequence[UUID | None]) -> None:
+        """`entity.updated` for entities whose lifecycle moved (sent on commit)."""
+        ids = [i for i in entity_ids if i is not None]
+        if not ids:
+            return
+        rows = await self.session.execute(
+            select(models.Entity.id, models.Entity.universe_id, models.Entity.lifecycle).where(
+                models.Entity.id.in_(ids)
+            )
+        )
+        for entity_id, universe_id, lifecycle in rows.all():
+            await publish(
+                self.session,
+                StreamEvent(
+                    type="entity.updated",
+                    universe_id=universe_id,
+                    data={"entity_id": str(entity_id), "lifecycle": lifecycle},
+                ),
             )
 
     # ------------------------------------------------------------ lifecycle
@@ -220,8 +243,12 @@ class ChangeSetService:
         summary: str,
         base_seq: int | None = None,
         auto_apply: bool = True,
+        hold: bool = False,
     ) -> models.ChangeSet:
-        """Record the proposal, validate it, and apply it at once if no approval is needed."""
+        """Record the proposal, validate it, and apply it at once if no approval is needed.
+
+        A human's proposal approves itself; with `hold` it waits for an explicit approval
+        when it needs one, so the person sees the diff first (canon entry, step 13)."""
         if not ops:
             raise InvalidInput("a change set needs at least one op")
         head = await self.store.head_seq(universe_id, branch)
@@ -242,12 +269,12 @@ class ChangeSetService:
         )
         self.session.add(cs)
         await self.session.flush()
-        await self.validate(cs.id)
+        await self.validate(cs.id, hold=hold)
         if auto_apply and cs.status == "approved":
             await self.apply(cs.id)
         return cs
 
-    async def validate(self, change_set_id: UUID) -> models.ChangeSet:
+    async def validate(self, change_set_id: UUID, *, hold: bool = False) -> models.ChangeSet:
         cs = await self._lock(change_set_id)
         if cs.status != "proposed":
             raise InvalidStateTransition(f"change set {cs.id} is {cs.status}, not proposed")
@@ -269,7 +296,7 @@ class ChangeSetService:
             report.approval_reasons = self._approval_reasons(cs, ops, report)
         if not report.ok:
             status: ChangeSetStatus = "invalid"
-        elif report.approval_reasons and cs.author_kind != "human":
+        elif report.approval_reasons and (cs.author_kind != "human" or hold):
             status = "awaiting_approval"
         else:
             status = "approved"
@@ -357,6 +384,7 @@ class ChangeSetService:
         )
         self._move(cs, "applied")
         await self.session.flush()
+        await self._notify([op.subject_id for op in ops if isinstance(op.event, EntityCreated)])
         log.info("change_set.applied", change_set_id=str(cs.id), events=len(ops))
         return cs
 

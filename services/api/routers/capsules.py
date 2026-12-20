@@ -1,6 +1,6 @@
 """Identity capsules: list and add references, approve, mark anchors, retire (section 16);
-promote Lab outputs, correct a reference, build the capsule (steps 10 and 12, L1-08), and the
-candidates waiting in S16.
+promote Lab outputs, correct a reference, build the capsule (steps 10 and 12, L1-08), the
+candidates waiting in S16, and the canon entry of a draft (step 13, L1-10).
 
 Every decision is recorded in `reviews` with who took it: the person, or an agent acting
 for them (`act` claim of the token), which may never mark or retire an anchor.
@@ -21,6 +21,7 @@ from services.api.deps import (
     ActorDep,
     AssetServiceDep,
     BudgetGuardDep,
+    LinterDep,
     SessionDep,
     UiConfigDep,
     require_user,
@@ -37,6 +38,8 @@ from services.api.pagination import (
 from services.api.routers.entities import get_entity
 from services.api.schemas import (
     AssetOut,
+    CanonEntryOut,
+    CanonizeIn,
     CapsuleApproveIn,
     CapsuleBuildEstimateOut,
     CapsuleBuildIn,
@@ -48,6 +51,7 @@ from services.api.schemas import (
     CapsuleRetireIn,
     CapsuleSlotOut,
     CapUsageOut,
+    ChangeSetOut,
     CoherenceOut,
     InboxEntityOut,
     InboxReferenceOut,
@@ -59,6 +63,7 @@ from services.api.schemas import (
 from studio_core.assets import CapsuleRole, CapsuleService, CapsuleStatus, ImageEmbedder
 from studio_core.config import CapsulesConfig, EmbeddingConfig, LabPresetsConfig
 from studio_core.db import models
+from studio_core.lab.canon_entry import CanonEntry, CanonEntryService
 from studio_core.lab.capsule_build import (
     CapsuleBuild,
     CapsuleBuilder,
@@ -344,6 +349,62 @@ async def build_capsule(
     that have no vector yet (paid, reserved through BudgetGuard in the Lab scope)."""
     builder = _builder(request, session, assets, budget, ui)
     return _build_out(await builder.build(entity_id, confirm_usd=body.confirm_usd))
+
+
+def _entry_out(entity_id: UUID, entry: CanonEntry) -> CanonEntryOut:
+    return CanonEntryOut(
+        entity_id=entity_id,
+        change_set=ChangeSetOut.of(entry.change_set),
+        manifest=entry.manifest,
+        manifest_asset_id=entry.manifest_asset.id if entry.manifest_asset else None,
+        gaps=entry.gaps,
+    )
+
+
+@router.post("/entities/{entity_id}/canonize", response_model=CanonEntryOut)
+async def canonize(
+    entity_id: UUID,
+    body: CanonizeIn,
+    request: Request,
+    session: SessionDep,
+    assets: AssetServiceDep,
+    budget: BudgetGuardDep,
+    ui: UiConfigDep,
+    linter: LinterDep,
+    actor: ActorDep,
+    idem: IdempotencyDep,
+) -> JSONResponse:
+    """Step 13: propose the change set that brings the draft into the canon (`EntityCreated`
+    on its id, its surface attributes, `CapsuleVersionPublished`). It waits for a person's
+    approval (POST /change-sets/{id}/approve) whoever proposes it; the draft becomes a
+    candidate. While a proposal is pending, the same one is returned."""
+    if (replay := await idem.replay(session)) is not None:
+        return replay
+    service = CanonEntryService(
+        session,
+        builder=_builder(request, session, assets, budget, ui),
+        assets=assets,
+        linter=linter,
+    )
+    entry = await service.propose(entity_id, branch=body.branch, story_pos=body.pos, actor=actor)
+    return await idem.respond(session, 200, _entry_out(entity_id, entry))
+
+
+@router.get("/entities/{entity_id}/canonize", response_model=CanonEntryOut | None)
+async def canon_entry(
+    entity_id: UUID,
+    request: Request,
+    session: SessionDep,
+    assets: AssetServiceDep,
+    budget: BudgetGuardDep,
+    ui: UiConfigDep,
+) -> CanonEntryOut | None:
+    """The last canon-entry change set of the entity, whatever its status (null if none)."""
+    service = CanonEntryService(
+        session, builder=_builder(request, session, assets, budget, ui), assets=assets
+    )
+    latest = await service.latest(entity_id)
+    return None if latest is None else _entry_out(entity_id, await service.read(latest))
 
 
 @router.get("/capsule-items", response_model=Page[InboxReferenceOut])

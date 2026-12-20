@@ -74,7 +74,7 @@ function SheetHeader({ entity }: { entity: LibraryEntity }) {
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold">{entity.name}</h1>
-          <LifecycleBadge lifecycle={entity.lifecycle} />
+          <LifecycleBadge lifecycle={entity.lifecycle} capsuleVersion={entity.capsule_version} />
         </div>
         <p className="text-xs text-ink-muted">
           {kindName(entity.kind)} · <span className="font-mono">{entity.slug}</span> ·{" "}

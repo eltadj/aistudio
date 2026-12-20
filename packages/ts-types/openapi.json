@@ -369,6 +369,98 @@
         "title": "CameraPresetOut",
         "type": "object"
       },
+      "CanonEntryOut": {
+        "description": "Step 13: the change set that brings the entity into the canon, with the capsule version\nit publishes. Approval goes through POST /change-sets/{id}/approve.",
+        "properties": {
+          "change_set": {
+            "$ref": "#/components/schemas/ChangeSetOut"
+          },
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "gaps": {
+            "description": "Required checklist lines still missing (accepted)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "manifest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapsuleManifest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The capsule version the change set publishes (approved references)"
+          },
+          "manifest_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manifest Asset Id"
+          }
+        },
+        "required": [
+          "entity_id",
+          "change_set",
+          "manifest",
+          "manifest_asset_id",
+          "gaps"
+        ],
+        "title": "CanonEntryOut",
+        "type": "object"
+      },
+      "CanonizeIn": {
+        "additionalProperties": false,
+        "description": "Step 13: where and when the entity enters the story. Give `story_pos` or `at` (story\npositions pass 2^53 from episode 32 on: browsers send `at`); neither is the start of\nepisode 0, the universe's founding facts.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryTime"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same, readable"
+          },
+          "branch": {
+            "default": "main",
+            "description": "main or an open episode branch",
+            "minLength": 1,
+            "title": "Branch",
+            "type": "string"
+          },
+          "story_pos": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Story time of the entry",
+            "title": "Story Pos"
+          }
+        },
+        "title": "CanonizeIn",
+        "type": "object"
+      },
       "CapUsageOut": {
         "properties": {
           "cap_usd": {
@@ -4344,6 +4436,18 @@
             "title": "Candidates",
             "type": "integer"
           },
+          "capsule_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Capsule version on main, for a canonical entity (badge « Canon v1 »)",
+            "title": "Capsule Version"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -4457,7 +4561,8 @@
           "thumbnail_height",
           "references",
           "anchors",
-          "candidates"
+          "candidates",
+          "capsule_version"
         ],
         "title": "LibraryEntityOut",
         "type": "object"
@@ -4654,6 +4759,18 @@
       },
       "MentionOut": {
         "properties": {
+          "capsule_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Capsule version on main, for a canonical entity (the seal)",
+            "title": "Capsule Version"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -10194,6 +10311,164 @@
         "summary": "Archive Draft",
         "tags": [
           "drafts"
+        ]
+      }
+    },
+    "/api/v1/entities/{entity_id}/canonize": {
+      "get": {
+        "description": "The last canon-entry change set of the entity, whatever its status (null if none).",
+        "operationId": "canon_entry_api_v1_entities__entity_id__canonize_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CanonEntryOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Canon Entry Api V1 Entities  Entity Id  Canonize Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Canon Entry",
+        "tags": [
+          "capsules"
+        ]
+      },
+      "post": {
+        "description": "Step 13: propose the change set that brings the draft into the canon (`EntityCreated`\non its id, its surface attributes, `CapsuleVersionPublished`). It waits for a person's\napproval (POST /change-sets/{id}/approve) whoever proposes it; the draft becomes a\ncandidate. While a proposal is pending, the same one is returned.",
+        "operationId": "canonize_api_v1_entities__entity_id__canonize_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CanonizeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanonEntryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Canonize",
+        "tags": [
+          "capsules"
         ]
       }
     },

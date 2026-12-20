@@ -198,7 +198,7 @@ export function CapsuleCard({
             )}
           >
             {build.complete
-              ? "Capsule complète : elle peut entrer au canon (étape 13, à venir)."
+              ? "Capsule complète : elle peut entrer au canon (étape 13)."
               : `Il manque : ${missing.join(", ")}.`}
           </div>
           <ul className="flex flex-col gap-3" aria-label="Liste de contrôle">

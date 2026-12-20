@@ -30,6 +30,9 @@ class MentionOut(BaseModel):
         description="Thumbnail of the entity's main image, read by GET /assets/{id}/content"
     )
     summary: str = Field(description="One line for the identity card")
+    capsule_version: int | None = Field(
+        default=None, description="Capsule version on main, for a canonical entity (the seal)"
+    )
 
     @classmethod
     def of(cls, m: mentions.Mention) -> MentionOut:

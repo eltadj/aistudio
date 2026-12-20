@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from studio_core.assets import (
     AssetKind,
@@ -185,6 +185,9 @@ class LibraryEntityOut(EntityOut):
     references: int = Field(description="Approved references in the capsule")
     anchors: int
     candidates: int = Field(description="References waiting for a decision")
+    capsule_version: int | None = Field(
+        description="Capsule version on main, for a canonical entity (badge « Canon v1 »)"
+    )
 
     @classmethod
     def card(cls, item: LibraryEntity) -> LibraryEntityOut:
@@ -201,6 +204,7 @@ class LibraryEntityOut(EntityOut):
             references=c.references,
             anchors=c.anchors,
             candidates=c.candidates,
+            capsule_version=c.capsule_version,
         )
 
 
@@ -1263,3 +1267,39 @@ class AssistEstimateOut(BaseModel):
     blocking: Literal["episode", "lab", "daily"] | None
     requires_confirmation: bool
     confirm_above_usd: float
+
+
+# ------------------------------------------------------------------ canon entry (L1-10)
+class CanonizeIn(_In):
+    """Step 13: where and when the entity enters the story. Give `story_pos` or `at` (story
+    positions pass 2^53 from episode 32 on: browsers send `at`); neither is the start of
+    episode 0, the universe's founding facts."""
+
+    branch: str = Field(default="main", min_length=1, description="main or an open episode branch")
+    story_pos: int | None = Field(default=None, ge=0, description="Story time of the entry")
+    at: StoryTime | None = Field(default=None, description="The same, readable")
+
+    @model_validator(mode="after")
+    def _one_time(self) -> CanonizeIn:
+        if self.story_pos is not None and self.at is not None:
+            raise ValueError("give story_pos or at, not both")
+        return self
+
+    @property
+    def pos(self) -> int:
+        if self.at is not None:
+            return self.at.pos
+        return self.story_pos or 0
+
+
+class CanonEntryOut(BaseModel):
+    """Step 13: the change set that brings the entity into the canon, with the capsule version
+    it publishes. Approval goes through POST /change-sets/{id}/approve."""
+
+    entity_id: UUID
+    change_set: ChangeSetOut
+    manifest: CapsuleManifest | None = Field(
+        description="The capsule version the change set publishes (approved references)"
+    )
+    manifest_asset_id: UUID | None
+    gaps: list[str] = Field(description="Required checklist lines still missing (accepted)")
