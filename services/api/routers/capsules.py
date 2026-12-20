@@ -1,6 +1,9 @@
-"""Identity capsules: list and add references, approve, mark anchors, retire (section 16).
+"""Identity capsules: list and add references, approve, mark anchors, retire (section 16);
+promote Lab outputs, correct a reference, build the capsule (steps 10 and 12, L1-08), and the
+candidates waiting in S16.
 
-Every decision taken through the API is a human one, recorded in `reviews`.
+Every decision is recorded in `reviews` with who took it: the person, or an agent acting
+for them (`act` claim of the token), which may never mark or retire an anchor.
 """
 
 from __future__ import annotations
@@ -9,12 +12,19 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from services.api.deps import SessionDep, UserDep, require_user
+from services.api.deps import (
+    ActorDep,
+    AssetServiceDep,
+    BudgetGuardDep,
+    SessionDep,
+    UiConfigDep,
+    require_user,
+)
 from services.api.idempotency import IdempotencyDep
 from services.api.pagination import (
     DEFAULT_LIMIT,
@@ -26,13 +36,36 @@ from services.api.pagination import (
 )
 from services.api.routers.entities import get_entity
 from services.api.schemas import (
+    AssetOut,
     CapsuleApproveIn,
+    CapsuleBuildEstimateOut,
+    CapsuleBuildIn,
+    CapsuleBuildOut,
+    CapsuleCheckOut,
     CapsuleItemIn,
     CapsuleItemOut,
+    CapsuleItemPatch,
     CapsuleRetireIn,
+    CapsuleSlotOut,
+    CapUsageOut,
+    CoherenceOut,
+    InboxEntityOut,
+    InboxReferenceOut,
+    ItemScoreOut,
+    PromoteIn,
+    PromoteManyIn,
+    PromoteManyOut,
 )
-from studio_core.assets import Actor, CapsuleRole, CapsuleService, CapsuleStatus
+from studio_core.assets import CapsuleRole, CapsuleService, CapsuleStatus, ImageEmbedder
+from studio_core.config import CapsulesConfig, EmbeddingConfig, LabPresetsConfig
 from studio_core.db import models
+from studio_core.lab.capsule_build import (
+    CapsuleBuild,
+    CapsuleBuilder,
+    PromotionService,
+    identity_scores,
+)
+from studio_core.lab.generations import merge_attrs
 
 router = APIRouter(tags=["capsules"], dependencies=[Depends(require_user)])
 
@@ -79,7 +112,11 @@ async def list_capsule(
 
 @router.post("/entities/{entity_id}/capsule", status_code=201, response_model=CapsuleItemOut)
 async def add_reference(
-    entity_id: UUID, body: CapsuleItemIn, session: SessionDep, user: UserDep, idem: IdempotencyDep
+    entity_id: UUID,
+    body: CapsuleItemIn,
+    session: SessionDep,
+    actor: ActorDep,
+    idem: IdempotencyDep,
 ) -> JSONResponse:
     """Add a reference as `candidate`."""
     if (replay := await idem.replay(session)) is not None:
@@ -88,7 +125,7 @@ async def add_reference(
         entity_id,
         body.asset_id,
         role=body.role,
-        actor=Actor("human", user),
+        actor=actor,
         tags=body.tags,
         view_yaw=body.view_yaw,
         view_pitch=body.view_pitch,
@@ -107,14 +144,14 @@ async def approve_item(
     item_id: UUID,
     body: CapsuleApproveIn,
     session: SessionDep,
-    user: UserDep,
+    actor: ActorDep,
     idem: IdempotencyDep,
 ) -> JSONResponse:
     """Approve a candidate; `anchor: true` also marks it as an anchor (or an approved item)."""
     if (replay := await idem.replay(session)) is not None:
         return replay
     item = await CapsuleService(session).approve(
-        item_id, actor=Actor("human", user), anchor=body.anchor, note=body.note
+        item_id, actor=actor, anchor=body.anchor, note=body.note
     )
     return await idem.respond(session, 200, await item_out(session, item))
 
@@ -124,13 +161,254 @@ async def retire_item(
     item_id: UUID,
     body: CapsuleRetireIn,
     session: SessionDep,
-    user: UserDep,
+    actor: ActorDep,
     idem: IdempotencyDep,
 ) -> JSONResponse:
-    """Take a reference out of the capsule for good (anchors included: this is a human)."""
+    """Take a reference out of the capsule for good: reject a candidate (with its reason),
+    retire an approved one (an anchor: people only)."""
     if (replay := await idem.replay(session)) is not None:
         return replay
-    item = await CapsuleService(session).retire(
-        item_id, actor=Actor("human", user), reason=body.reason
-    )
+    item = await CapsuleService(session).retire(item_id, actor=actor, reason=body.reason)
     return await idem.respond(session, 200, await item_out(session, item))
+
+
+@router.patch("/capsule-items/{item_id}", response_model=CapsuleItemOut)
+async def update_item(
+    item_id: UUID, body: CapsuleItemPatch, session: SessionDep, actor: ActorDep
+) -> CapsuleItemOut:
+    """Tags, metadata (the angle follows `attrs.view_yaw`), pitch, outfit."""
+    service = CapsuleService(session)
+    current = await service.get(item_id)
+    attrs = merge_attrs(current.attrs or {}, body.attrs) if body.attrs is not None else None
+    item = await service.update(
+        item_id,
+        actor=actor,
+        tags=body.tags,
+        attrs=attrs,
+        view_pitch=body.view_pitch,
+        outfit_slug=body.outfit_slug,
+        clear_outfit=body.clear_outfit,
+    )
+    return await item_out(session, item)
+
+
+def _presets(request: Request) -> LabPresetsConfig:
+    presets: LabPresetsConfig = request.app.state.lab_presets
+    return presets
+
+
+@router.post(
+    "/generation-outputs/{output_id}/promote", status_code=201, response_model=CapsuleItemOut
+)
+async def promote_output(
+    output_id: UUID,
+    body: PromoteIn,
+    request: Request,
+    session: SessionDep,
+    actor: ActorDep,
+    idem: IdempotencyDep,
+) -> JSONResponse:
+    """A Lab output becomes a candidate reference: its tags and metadata come along, its role
+    is its sheet set's unless given. Approving it stays a separate, human decision."""
+    if (replay := await idem.replay(session)) is not None:
+        return replay
+    item = await PromotionService(session, _presets(request)).promote(
+        output_id,
+        actor=actor,
+        entity_id=body.entity_id,
+        role=body.role,
+        attrs=body.attrs,
+        outfit_slug=body.outfit_slug,
+    )
+    return await idem.respond(session, 201, await item_out(session, item))
+
+
+@router.post(
+    "/entities/{entity_id}/capsule/promote", status_code=201, response_model=PromoteManyOut
+)
+async def promote_outputs(
+    entity_id: UUID,
+    body: PromoteManyIn,
+    request: Request,
+    session: SessionDep,
+    actor: ActorDep,
+    idem: IdempotencyDep,
+) -> JSONResponse:
+    """Several sheet outputs at once, each with its set's role; all or nothing."""
+    if (replay := await idem.replay(session)) is not None:
+        return replay
+    await get_entity(session, entity_id)
+    items = await PromotionService(session, _presets(request)).promote_many(
+        entity_id, body.output_ids, actor=actor
+    )
+    out = PromoteManyOut(items=[await item_out(session, i) for i in items])
+    return await idem.respond(session, 201, out)
+
+
+def _build_out(build: CapsuleBuild) -> CapsuleBuildOut:
+    return CapsuleBuildOut(
+        entity_id=build.entity.id,
+        version=build.manifest.version,
+        complete=build.complete,
+        checks=[
+            CapsuleCheckOut(
+                key=c.key,
+                label=c.label,
+                required=c.required,
+                needed=c.needed,
+                covered=c.covered,
+                ok=c.ok,
+                sheet_set=c.sheet_set,
+                slots=[
+                    CapsuleSlotOut(key=s.key, label=s.label, covered_by=s.covered_by)
+                    for s in c.slots
+                ],
+            )
+            for c in build.checks
+        ],
+        coherence=CoherenceOut(
+            model=build.coherence.model,
+            threshold=build.coherence.threshold,
+            reference=build.coherence.reference,
+            scores=[
+                ItemScoreOut(item_id=s.item_id, identity=s.identity, below=s.below)
+                for s in build.coherence.scores
+            ],
+        ),
+        manifest=build.manifest,
+        manifest_asset_id=build.manifest_asset.id,
+        manifest_sha256=build.manifest_asset.sha256,
+        embedded=build.embedded,
+        cost_usd=float(build.cost_usd),
+    )
+
+
+def _builder(
+    request: Request,
+    session: AsyncSession,
+    assets: AssetServiceDep,
+    budget: BudgetGuardDep,
+    ui: UiConfigDep,
+) -> CapsuleBuilder:
+    capsules: CapsulesConfig = request.app.state.capsules_config
+    embedding: EmbeddingConfig = request.app.state.embedding_config
+    embedder: ImageEmbedder | None = request.app.state.embedder
+    return CapsuleBuilder(
+        session,
+        assets=assets,
+        presets=_presets(request),
+        capsules=capsules,
+        embedding=embedding,
+        embedder=embedder,
+        budget=budget,
+        confirm_above_usd=ui.confirm_above_usd,
+    )
+
+
+@router.post("/entities/{entity_id}/capsule/build/estimate", response_model=CapsuleBuildEstimateOut)
+async def estimate_build(
+    entity_id: UUID,
+    request: Request,
+    session: SessionDep,
+    assets: AssetServiceDep,
+    budget: BudgetGuardDep,
+    ui: UiConfigDep,
+) -> CapsuleBuildEstimateOut:
+    """What a build would embed and reserve (nothing is written)."""
+    builder = _builder(request, session, assets, budget, ui)
+    pending, estimate = await builder.estimate(entity_id)
+    blocking = estimate.blocking
+    return CapsuleBuildEstimateOut(
+        model=builder.embedder.model if builder.embedder else None,
+        identity_threshold=builder.capsules.identity_threshold,
+        pending=pending,
+        estimated_usd=float(estimate.usd),
+        caps=[CapUsageOut.of(c) for c in estimate.caps],
+        blocking=None if blocking is None else blocking.scope,
+        requires_confirmation=estimate.requires_confirmation,
+        confirm_above_usd=float(estimate.confirm_above_usd),
+    )
+
+
+@router.post("/entities/{entity_id}/capsule/build", response_model=CapsuleBuildOut)
+async def build_capsule(
+    entity_id: UUID,
+    body: CapsuleBuildIn,
+    request: Request,
+    session: SessionDep,
+    assets: AssetServiceDep,
+    budget: BudgetGuardDep,
+    ui: UiConfigDep,
+) -> CapsuleBuildOut:
+    """Coverage, coherence and the manifest of the next version. Embeds the references
+    that have no vector yet (paid, reserved through BudgetGuard in the Lab scope)."""
+    builder = _builder(request, session, assets, budget, ui)
+    return _build_out(await builder.build(entity_id, confirm_usd=body.confirm_usd))
+
+
+@router.get("/capsule-items", response_model=Page[InboxReferenceOut])
+async def list_candidates(
+    request: Request,
+    session: SessionDep,
+    universe_id: UUID | None = None,
+    cursor: CursorQuery = None,
+    limit: LimitQuery = DEFAULT_LIMIT,
+) -> Page[InboxReferenceOut]:
+    """S16, Références: candidates waiting for a decision, oldest first."""
+    capsules: CapsulesConfig = request.app.state.capsules_config
+    ci, e = models.CapsuleItem, models.Entity
+    stmt = (
+        select(ci, models.Asset, e)
+        .join(models.Asset, models.Asset.id == ci.asset_id)
+        .join(e, e.id == ci.entity_id)
+        .where(ci.status == "candidate", e.lifecycle != "archived")
+        .order_by(ci.created_at, ci.id)
+    )
+    if universe_id is not None:
+        stmt = stmt.where(e.universe_id == universe_id)
+    if (after := decode_cursor(cursor, 2)) is not None:
+        created, last_id = datetime.fromisoformat(after[0]), UUID(after[1])
+        stmt = stmt.where(
+            or_(ci.created_at > created, and_(ci.created_at == created, ci.id > last_id))
+        )
+    rows = (await session.execute(stmt.limit(limit + 1))).tuples().all()
+    anchors: dict[UUID, list[tuple[models.CapsuleItem, models.Asset]]] = {}
+    for _, _, entity in rows[:limit]:
+        if entity.id not in anchors:
+            found = await session.execute(
+                select(ci, models.Asset)
+                .join(models.Asset, models.Asset.id == ci.asset_id)
+                .where(ci.entity_id == entity.id, ci.status == "approved", ci.is_anchor.is_(True))
+                .order_by(ci.created_at, ci.id)
+            )
+            anchors[entity.id] = list(found.tuples())
+    items = []
+    for item, asset, entity in rows[:limit]:
+        refs = [a for a, _ in anchors[entity.id] if a.embedding_model == item.embedding_model]
+        scores = identity_scores([item], refs, capsules.identity_threshold)
+        items.append(
+            InboxReferenceOut(
+                item=CapsuleItemOut.of(item, asset),
+                entity=InboxEntityOut(
+                    id=entity.id,
+                    universe_id=entity.universe_id,
+                    name=entity.name,
+                    slug=entity.slug,
+                    kind=entity.kind,
+                    lifecycle=entity.lifecycle,
+                ),
+                anchors=[AssetOut.of(a) for _, a in anchors[entity.id][:3]],
+                identity=scores[0].identity if scores else None,
+                below=scores[0].below if scores else None,
+                threshold=capsules.identity_threshold,
+            )
+        )
+    more = len(rows) > limit
+    return Page(
+        items=items,
+        next_cursor=(
+            encode_cursor(items[-1].item.created_at.isoformat(), items[-1].item.id)
+            if more
+            else None
+        ),
+    )

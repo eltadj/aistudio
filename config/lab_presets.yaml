@@ -25,11 +25,13 @@ references:
 # base prompt, the identity reference, the set's `prompt` and its cells in order; cell i gives
 # its metadata to output i (attrs known by construction, `preset` = "<set>.<cell>"). A `camera`
 # cell takes the label, phrase and yaw of that camera preset. `free` names the metadata field
-# of the cells a person adds (an expression, a pose); `framing` applies to every cell.
+# of the cells a person adds (an expression, a pose); `framing` applies to every cell; `role`
+# is the capsule role its outputs take when proposed as references (step 10).
 sheets:
   character:
     views:
       label: Vues
+      role: view
       prompt: character turnaround, the same character in every image, full body, plain light background
       framing: wide
       cells:
@@ -41,6 +43,7 @@ sheets:
         - { camera: back }
     expressions:
       label: Expressions
+      role: expression
       prompt: facial expression sheet, the same character in every image, head and shoulders, front view, plain light background
       framing: close_up
       free: expression
@@ -58,6 +61,7 @@ sheets:
         - { key: fear, label: peur, prompt: frightened expression, expression: fear }
     poses:
       label: Poses
+      role: view
       prompt: pose sheet, the same character in every image, full body, plain light background
       framing: wide
       free: pose

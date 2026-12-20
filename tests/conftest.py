@@ -178,14 +178,20 @@ def make_settings(database_url: str = "postgresql+psycopg://u:p@127.0.0.1:1/db",
     return Settings(**values)  # type: ignore[arg-type]
 
 
-def make_token(email: str = TEST_USER, *, ttl_s: int = 300, audience: str = "studio-api") -> str:
+def make_token(
+    email: str = TEST_USER,
+    *,
+    ttl_s: int = 300,
+    audience: str = "studio-api",
+    **claims: object,
+) -> str:
     import time
 
     import jwt
 
     now = int(time.time())
     return jwt.encode(
-        {"sub": email, "email": email, "aud": audience, "iat": now, "exp": now + ttl_s},
+        {"sub": email, "email": email, "aud": audience, "iat": now, "exp": now + ttl_s, **claims},
         TEST_JWT_SECRET,
         algorithm="HS256",
     )

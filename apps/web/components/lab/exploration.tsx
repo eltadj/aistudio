@@ -51,10 +51,12 @@ import { cn } from "@/lib/utils";
 import { Composer } from "./composer";
 import { GenerationGroup } from "./generation-group";
 import { Inspector } from "./inspector";
+import { CapsuleStep } from "./journey/capsule-step";
 import { CompareStep } from "./journey/compare-step";
 import { DescribeStep } from "./journey/describe-step";
 import { JourneyRail } from "./journey/journey-rail";
 import { ProfileStep } from "./journey/profile-step";
+import { ReferencesStep } from "./journey/references-step";
 import { SheetStep } from "./journey/sheet-step";
 import { type TagItem, TagsStep } from "./journey/tags-step";
 
@@ -289,8 +291,8 @@ export function ExplorationScreen({
     if (!entry.available) {
       return (
         <Notice>
-          L’étape « {entry.label} » arrive prochainement : la planche des références, la voix, la
-          capsule et l’entrée au canon suivent ce parcours.
+          L’étape « {entry.label} » arrive prochainement : la voix et l’entrée au canon suivent ce
+          parcours.
         </Notice>
       );
     }
@@ -340,6 +342,26 @@ export function ExplorationScreen({
       case "tags":
         return (
           <TagsStep items={tagItems} disabled={archived} source={sheetId ? "sheet" : "kept"} />
+        );
+      case "references":
+        return (
+          <ReferencesStep
+            exploration={x}
+            generations={generations}
+            disabled={archived}
+            onSheet={() => goTo(7)}
+            onContinue={() => goTo(12)}
+          />
+        );
+      case "capsule":
+        return (
+          <CapsuleStep
+            exploration={x}
+            models={models}
+            disabled={archived}
+            onReview={() => goTo(10)}
+            onGenerated={() => goTo(7)}
+          />
         );
       default:
         return null;

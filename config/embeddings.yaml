@@ -8,6 +8,8 @@ modal_app: studio-embed
 modal_class: DinoEmbedder
 batch_size: 16
 timeout_s: 180
+# GPU time per image, reserved through BudgetGuard (Lab scope) before a capsule is scored.
+usd_per_image: 0.0005
 
 # Capsule roles whose images carry identity and are embedded.
 roles: [anchor, view, expression, outfit, detail]

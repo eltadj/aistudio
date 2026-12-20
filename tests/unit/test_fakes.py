@@ -331,6 +331,7 @@ async def test_image_outputs_carry_the_fingerprint(tmp_path: Path) -> None:
             "spec_hash": spec_hash(s),
             "index": index,
             "references": [r.item.sha256 for r in s.references],
+            "roles": [str(r.item.role) for r in s.references],
         }
 
     # The colour changes when the first reference changes (and only the reference).

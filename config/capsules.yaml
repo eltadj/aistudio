@@ -1,0 +1,23 @@
+# Identity capsules: checklist and coherence of step 12 (docs/plan.md 17.7). Values "à calibrer".
+
+# A reference whose identity score (cosine similarity of its embedding to the centroid of
+# the anchors, config/embeddings.yaml) is below this is flagged in the coherence report.
+identity_threshold: 0.75
+# A view covers a slot of the views sheet when its yaw is this close to the slot's yaw.
+yaw_tolerance_deg: 22
+
+# By entity kind. A `required` line must be met for the checklist to be complete; the
+# others are shown as recommended. Lines with a `sheet_set` count the cells of that set
+# (config/lab_presets.yaml) and say which cells are missing ("Générer les manquants").
+checklists:
+  character:
+    - { key: anchor, label: Ancre, anchor: true, min: 1, required: true }
+    - { key: views, label: Vues, role: view, sheet_set: views, match: view_yaw, required: true }
+    - key: expressions
+      label: Expressions
+      role: expression
+      sheet_set: expressions
+      match: expression
+      min: 4
+      required: false
+    - { key: voice, label: Voix, role: voice, min: 1, required: false }

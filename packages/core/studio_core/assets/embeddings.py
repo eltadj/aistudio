@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import math
 import random
 from collections.abc import Mapping, Sequence
@@ -17,12 +18,14 @@ from typing import Any, Protocol
 
 from studio_core.config import EmbeddingConfig
 from studio_core.errors import ProviderError, ProviderUnavailable
+from studio_core.media.fingerprint import TEXT_KEY, png_text
 
 EMBEDDING_DIM = 1024  # capsule_items.embedding vector(1024)
 
 
 class ImageEmbedder(Protocol):
     model: str
+    usd_per_image: float  # what one image costs, reserved through BudgetGuard
 
     async def embed(self, images: Sequence[bytes]) -> list[list[float]]:
         """One unit vector per image (PNG, JPEG or WebP bytes), in order."""
@@ -59,9 +62,14 @@ class FakeEmbedder:
     """
 
     def __init__(
-        self, *, model: str = "fake-embedder", vectors: Mapping[str, Sequence[float]] | None = None
+        self,
+        *,
+        model: str = "fake-embedder",
+        vectors: Mapping[str, Sequence[float]] | None = None,
+        usd_per_image: float = 0.0,
     ) -> None:
         self.model = model
+        self.usd_per_image = usd_per_image
         self.vectors = {k: normalize(v) for k, v in (vectors or {}).items()}
         self.calls: list[int] = []
 
@@ -71,6 +79,53 @@ class FakeEmbedder:
             return self.vectors[sha]
         rng = random.Random(sha)
         return normalize([rng.gauss(0.0, 1.0) for _ in range(EMBEDDING_DIM)])
+
+    async def embed(self, images: Sequence[bytes]) -> list[list[float]]:
+        self.calls.append(len(images))
+        return [self.vector_for(image) for image in images]
+
+
+class FingerprintEmbedder:
+    """Identity for the fake back ends (docs/plan.md, section 19): a fake image is "of" the
+    first identity reference it was made from (the `studio:fake` metadata of its PNG; a
+    sketch used as keyframe or a style reference does not count), any other image of
+    itself. Images of one identity get its base vector plus a little noise of their own
+    (cosine ≈ 0.9 between them), images of different identities unrelated vectors
+    (cosine ≈ 0): a sheet made from a concept scores high against that concept, another
+    concept low."""
+
+    NOISE = 0.35
+
+    def __init__(self, *, model: str = "fake-fingerprint", usd_per_image: float = 0.0) -> None:
+        self.model = model
+        self.usd_per_image = usd_per_image
+        self.calls: list[int] = []
+
+    @staticmethod
+    def identity(image: bytes) -> str:
+        """sha256 of the image this one is of: its first identity reference, else itself.
+        Metadata without roles counts every reference as identity."""
+        try:
+            meta = json.loads(png_text(image).get(TEXT_KEY, "{}"))
+        except ValueError:
+            meta = {}
+        references = list(meta.get("references") or [])
+        roles = meta.get("roles")
+        if isinstance(roles, list):
+            references = [
+                r for r, role in zip(references, roles, strict=False) if role == "identity"
+            ]
+        return str(references[0]) if references else hashlib.sha256(image).hexdigest()
+
+    @staticmethod
+    def _gauss(seed: str) -> list[float]:
+        rng = random.Random(seed)
+        return normalize([rng.gauss(0.0, 1.0) for _ in range(EMBEDDING_DIM)])
+
+    def vector_for(self, image: bytes) -> list[float]:
+        base = self._gauss(f"identity:{self.identity(image)}")
+        noise = self._gauss(f"image:{hashlib.sha256(image).hexdigest()}")
+        return normalize([b + self.NOISE * n for b, n in zip(base, noise, strict=True)])
 
     async def embed(self, images: Sequence[bytes]) -> list[list[float]]:
         self.calls.append(len(images))
@@ -89,6 +144,7 @@ class ModalEmbedder:
     ) -> None:
         self.config = config
         self.model = config.model
+        self.usd_per_image = config.usd_per_image
         self._credentials = (token_id, token_secret) if token_id and token_secret else None
         self._remote: Any = None
 

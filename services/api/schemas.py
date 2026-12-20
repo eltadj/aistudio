@@ -21,6 +21,7 @@ from studio_core.ir import EntityProfile
 from studio_core.ir.base import StoryTime
 from studio_core.ir.generation import ReferenceItem
 from studio_core.ir.lab import (
+    CapsuleManifest,
     GenerationSpec,
     Operator,
     ReferenceAttrs,
@@ -461,12 +462,15 @@ class CapsuleItemOut(BaseModel):
     view_pitch: int | None
     outfit_slug: str | None
     embedding_model: str | None
+    attrs: ReferenceAttrs = Field(description="Metadata (angle, expression, pose, preset)")
+    source_output_id: UUID | None = Field(description="The Lab output it was promoted from")
     approved_at: datetime | None
     created_at: datetime
     asset: AssetOut
 
     @classmethod
     def of(cls, item: models.CapsuleItem, asset: models.Asset) -> CapsuleItemOut:
+        known, _ = split_attrs(item.attrs or {})
         return cls(
             id=item.id,
             entity_id=item.entity_id,
@@ -478,10 +482,129 @@ class CapsuleItemOut(BaseModel):
             view_pitch=item.view_pitch,
             outfit_slug=item.outfit_slug,
             embedding_model=item.embedding_model,
+            attrs=known,
+            source_output_id=item.source_output_id,
             approved_at=item.approved_at,
             created_at=item.created_at,
             asset=AssetOut.of(asset),
         )
+
+
+class CapsuleItemPatch(_In):
+    """Step 10: correct a reference before or after approving it."""
+
+    tags: list[str] | None = Field(default=None, max_length=32)
+    attrs: ReferenceAttrs | None = Field(
+        default=None, description="Only the fields given change; a null clears that field"
+    )
+    view_pitch: int | None = Field(default=None, ge=-90, le=90)
+    outfit_slug: Slug | None = Field(default=None, description="null with clear_outfit: none")
+    clear_outfit: bool = False
+
+
+class PromoteIn(_In):
+    """A Lab output becomes a candidate reference (step 10)."""
+
+    entity_id: UUID | None = Field(default=None, description="Default: the exploration's entity")
+    role: CapsuleRole | None = Field(default=None, description="Default: its sheet set's role")
+    attrs: ReferenceAttrs | None = Field(default=None, description="Corrections to its attrs")
+    outfit_slug: Slug | None = None
+
+
+class PromoteManyIn(_In):
+    output_ids: list[UUID] = Field(min_length=1, max_length=50)
+
+
+class PromoteManyOut(BaseModel):
+    items: list[CapsuleItemOut]
+
+
+class CapsuleBuildIn(_In):
+    confirm_usd: float | None = Field(
+        default=None, ge=0, description="Required, ≥ the estimate, above confirm_above_usd"
+    )
+
+
+class CapsuleBuildEstimateOut(BaseModel):
+    """What a build would reserve: the references it would embed, against the Lab caps."""
+
+    model: str | None = Field(description="Embedder; null when none is configured")
+    identity_threshold: float = Field(
+        description="Under this identity score, a reference is flagged"
+    )
+    pending: int = Field(description="Image references without a vector of this model")
+    estimated_usd: float
+    caps: list[CapUsageOut]
+    blocking: Literal["episode", "lab", "daily"] | None
+    requires_confirmation: bool = Field(description="A build must send confirm_usd ≥ the cost")
+    confirm_above_usd: float
+
+
+class CapsuleSlotOut(BaseModel):
+    key: str
+    label: str
+    covered_by: UUID | None = Field(description="The approved reference covering the cell")
+
+
+class CapsuleCheckOut(BaseModel):
+    key: str
+    label: str
+    required: bool
+    needed: int
+    covered: int
+    ok: bool
+    sheet_set: str | None = Field(description="Sheet set whose missing cells can be generated")
+    slots: list[CapsuleSlotOut]
+
+
+class ItemScoreOut(BaseModel):
+    item_id: UUID
+    identity: float = Field(description="Cosine similarity to the anchors' centroid")
+    below: bool = Field(description="Under identity_threshold: flagged")
+
+
+class CoherenceOut(BaseModel):
+    model: str | None = Field(description="Embedder; null when none is configured")
+    threshold: float
+    reference: Literal["anchors", "candidate_anchors"] | None
+    scores: list[ItemScoreOut]
+
+
+class CapsuleBuildOut(BaseModel):
+    """Step 12: the checklist, the coherence report, and the manifest of the next version
+    (approved items only; a content-addressed preview, not canon)."""
+
+    entity_id: UUID
+    version: int
+    complete: bool = Field(description="Every required line of the checklist is met")
+    checks: list[CapsuleCheckOut]
+    coherence: CoherenceOut
+    manifest: CapsuleManifest
+    manifest_asset_id: UUID
+    manifest_sha256: str
+    embedded: int = Field(description="References embedded by this call")
+    cost_usd: float = Field(description="What embedding them cost (cost_ledger, Lab scope)")
+
+
+class InboxEntityOut(BaseModel):
+    id: UUID
+    universe_id: UUID
+    name: str
+    slug: str
+    kind: str
+    lifecycle: str
+
+
+class InboxReferenceOut(BaseModel):
+    """S16, Références: a candidate with its entity, the anchors it is judged against, and
+    its identity score when both are embedded (no embedding call here)."""
+
+    item: CapsuleItemOut
+    entity: InboxEntityOut
+    anchors: list[AssetOut]
+    identity: float | None
+    below: bool | None
+    threshold: float = Field(description="identity_threshold (config/capsules.yaml)")
 
 
 # ------------------------------------------------------------------ budget (M3-10)

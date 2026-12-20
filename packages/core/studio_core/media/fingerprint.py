@@ -236,10 +236,19 @@ def colour_close(a: RGB, b: RGB, tolerance: int = 6) -> bool:
     return all(abs(x - y) <= tolerance for x, y in zip(a, b, strict=True))
 
 
-def fake_metadata(spec_hash: str, index: int, references: Sequence[str]) -> dict[str, str]:
-    return {
-        TEXT_KEY: json.dumps(
-            {"spec_hash": spec_hash, "index": index, "references": list(references)},
-            separators=(",", ":"),
-        )
+def fake_metadata(
+    spec_hash: str,
+    index: int,
+    references: Sequence[str],
+    roles: Sequence[str] | None = None,
+) -> dict[str, str]:
+    """The `studio:fake` text of a fake output; `roles` (one per reference: identity,
+    keyframe, style…) when known."""
+    body: dict[str, object] = {
+        "spec_hash": spec_hash,
+        "index": index,
+        "references": list(references),
     }
+    if roles is not None:
+        body["roles"] = list(roles)
+    return {TEXT_KEY: json.dumps(body, separators=(",", ":"))}

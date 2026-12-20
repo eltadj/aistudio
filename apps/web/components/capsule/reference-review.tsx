@@ -1,0 +1,388 @@
+"use client";
+
+import { Anchor, Check, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
+import { LifecycleBadge } from "@/components/studio/lifecycle-badge";
+import { TagChip } from "@/components/studio/tag-chip";
+import { Thumb } from "@/components/studio/thumb";
+import { Button } from "@/components/ui/button";
+import { assetContentUrl } from "@/lib/browser-api";
+import { type CapsuleItem, REJECT_REASONS, referenceLabel, reviewKey } from "@/lib/capsule";
+import type { Asset } from "@/lib/lab";
+import { fitBox, mediaRatio } from "@/lib/media";
+import { isTypingTarget } from "@/lib/shortcuts";
+import { cn } from "@/lib/utils";
+import { IdentityGauge } from "./identity-gauge";
+
+/** Where an image is read from: the stored media, or inline pictures in /dev/ui. */
+export type AssetSrc = (asset: Asset, size: "thumb" | "full") => string;
+
+export const storedSrc: AssetSrc = (asset, size) =>
+  assetContentUrl(size === "thumb" ? (asset.thumbnail_asset_id ?? asset.id) : asset.id);
+
+export function assetRatio(asset: Pick<Asset, "width" | "height">): number {
+  return mediaRatio({ kind: "image", width: asset.width, height: asset.height });
+}
+
+/** A reference's image at its real ratio, `height` pixels high. */
+export function RefImage({
+  asset,
+  alt,
+  height,
+  size = "thumb",
+  srcOf = storedSrc,
+  maxWidth,
+  className,
+}: {
+  asset: Asset;
+  alt: string;
+  height: number;
+  size?: "thumb" | "full";
+  srcOf?: AssetSrc;
+  /** A wide image shrinks to this width (its height follows). */
+  maxWidth?: number;
+  className?: string;
+}) {
+  const ratio = assetRatio(asset);
+  const box = maxWidth ? fitBox(ratio, maxWidth, height) : { width: height * ratio, height };
+  return (
+    <span
+      className="block shrink-0"
+      style={{ height: Math.round(box.height), width: Math.round(box.width) }}
+    >
+      <Thumb
+        src={srcOf(asset, size)}
+        alt={alt}
+        seed={asset.id}
+        ratio={String(ratio)}
+        className={cn("h-full w-full object-contain", className)}
+      />
+    </span>
+  );
+}
+
+function Key({ children }: { children: ReactNode }) {
+  return (
+    <kbd className="rounded border border-line-strong px-1 font-sans text-[0.6875rem] text-ink-muted">
+      {children}
+    </kbd>
+  );
+}
+
+/**
+ * One reference under review (step 10, S9, S16): the anchors it is judged against on the left,
+ * the image with its metadata and identity score, and the decision. A approves, R rejects then
+ * 1 to 9 gives the reason, Maj A marks an anchor after a confirmation (a person's decision),
+ * J and K move through the references. Remount it per reference (`key`) to reset the prompts.
+ */
+export function ReviewPanel({
+  item,
+  anchors,
+  identity,
+  threshold,
+  position,
+  heading,
+  busy,
+  error,
+  keyboard,
+  srcOf = storedSrc,
+  onApprove,
+  onAnchor,
+  onReject,
+  onNext,
+  onPrevious,
+  initial = null,
+}: {
+  item: CapsuleItem;
+  /** The approved anchors' images (S16 shows three at most). */
+  anchors: readonly Asset[];
+  identity: number | null;
+  threshold: number;
+  /** "3/7" among the references walked. */
+  position?: { at: number; total: number };
+  /** Above the image: whose reference this is (S16). */
+  heading?: ReactNode;
+  busy: boolean;
+  error: string | null;
+  /** Keys act on this panel (false when another part of the page has them). */
+  keyboard: boolean;
+  srcOf?: AssetSrc;
+  onApprove: () => void;
+  onAnchor: () => void;
+  onReject: (reason: string) => void;
+  onNext: (() => void) | null;
+  onPrevious: (() => void) | null;
+  /** A prompt open from the start (the /dev/ui gallery shows each one). */
+  initial?: "reject" | "anchor" | null;
+}) {
+  const [rejecting, setRejecting] = useState(initial === "reject");
+  const [anchoring, setAnchoring] = useState(initial === "anchor");
+  const candidate = item.status === "candidate";
+  const canApprove = candidate && !busy;
+  const canAnchor = !item.is_anchor && item.status !== "retired" && !busy;
+  const canReject = item.status !== "retired" && !busy;
+  const asAnchor = candidate && item.role === "anchor";
+  const label = referenceLabel(item);
+
+  useEffect(() => {
+    if (!keyboard) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return;
+      const action = reviewKey(event, rejecting);
+      if (!action) return;
+      switch (action.kind) {
+        case "cancel":
+          if (!rejecting && !anchoring) return;
+          setRejecting(false);
+          setAnchoring(false);
+          break;
+        case "next":
+          if (!onNext) return;
+          onNext();
+          break;
+        case "previous":
+          if (!onPrevious) return;
+          onPrevious();
+          break;
+        case "approve":
+          if (!canApprove || anchoring) return;
+          // A reference proposed as the anchor is approved as one, after the confirmation.
+          if (asAnchor) setAnchoring(true);
+          else onApprove();
+          break;
+        case "anchor":
+          if (!canAnchor) return;
+          setRejecting(false);
+          setAnchoring(true);
+          break;
+        case "reject":
+          if (!canReject || anchoring) return;
+          setRejecting(true);
+          break;
+        case "reason":
+          setRejecting(false);
+          onReject(action.reason);
+          break;
+      }
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [
+    keyboard,
+    rejecting,
+    anchoring,
+    canApprove,
+    asAnchor,
+    canAnchor,
+    canReject,
+    onApprove,
+    onReject,
+    onNext,
+    onPrevious,
+  ]);
+
+  return (
+    <section
+      aria-label="Référence à valider"
+      data-testid="review-panel"
+      data-item-id={item.id}
+      data-status={item.status}
+      data-anchor={String(item.is_anchor)}
+      className="flex flex-wrap gap-4 rounded-card border border-line bg-panel p-4"
+    >
+      <aside aria-label="Ancres approuvées" className="flex w-28 shrink-0 flex-col gap-2">
+        <h3 className="text-xs font-medium text-ink-muted">Ancres</h3>
+        {anchors.length === 0 ? (
+          <p className="text-[0.6875rem] leading-snug text-ink-muted">
+            Aucune ancre approuvée. Marquez la première avec <Key>Maj</Key> <Key>A</Key>.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {anchors.slice(0, 3).map((a) => (
+              <li key={a.id} data-testid="review-anchor">
+                <RefImage asset={a} alt="Ancre" height={112} maxWidth={112} srcOf={srcOf} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        {heading}
+        <div className="flex flex-wrap items-start gap-4">
+          <RefImage
+            asset={item.asset}
+            alt={label}
+            height={288}
+            size="full"
+            srcOf={srcOf}
+            className="bg-canvas"
+          />
+          <div className="flex min-w-48 flex-1 flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-semibold" data-testid="review-label">
+                {label}
+              </h3>
+              <LifecycleBadge
+                lifecycle={
+                  item.status === "approved"
+                    ? "approved"
+                    : item.status === "retired"
+                      ? "archived"
+                      : "candidate"
+                }
+              />
+              {item.is_anchor && (
+                <span className="inline-flex items-center gap-1 rounded-chip bg-candidate px-1.5 py-0.5 text-[0.6875rem] font-semibold text-canvas">
+                  <Anchor aria-hidden="true" className="size-3" />
+                  Ancre
+                </span>
+              )}
+              {position && (
+                <span
+                  className="ml-auto text-xs text-ink-muted tabular-nums"
+                  data-testid="review-position"
+                >
+                  {position.at}/{position.total}
+                </span>
+              )}
+            </div>
+            <IdentityGauge identity={identity} threshold={threshold} />
+            {item.tags.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {item.tags.map((t) => (
+                  <TagChip key={t} label={t} />
+                ))}
+              </div>
+            )}
+            {anchoring ? (
+              <div
+                role="alertdialog"
+                aria-label="Confirmer l’ancre"
+                data-testid="anchor-confirm"
+                className="flex flex-col gap-2 rounded-chip border border-candidate/50 bg-candidate-soft p-3"
+              >
+                <p className="text-xs text-ink">
+                  Une ancre fixe l’identité du personnage : les autres références et les futures
+                  générations seront comparées à elle. Seule une personne peut la marquer.
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    autoFocus
+                    disabled={busy}
+                    onClick={() => {
+                      setAnchoring(false);
+                      onAnchor();
+                    }}
+                  >
+                    <Anchor aria-hidden="true" />
+                    Marquer comme ancre
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setAnchoring(false)}>
+                    Annuler
+                  </Button>
+                </div>
+              </div>
+            ) : rejecting ? (
+              <div
+                role="group"
+                aria-label="Raison du rejet"
+                data-testid="reject-reasons"
+                className="flex flex-col gap-2"
+              >
+                <span className="text-xs text-ink-muted">
+                  Pourquoi ? <Key>1</Key>–<Key>9</Key>, <Key>Échap</Key> pour annuler
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {REJECT_REASONS.map((reason, i) => (
+                    <button
+                      key={reason}
+                      type="button"
+                      data-testid="reject-reason"
+                      disabled={busy}
+                      onClick={() => {
+                        setRejecting(false);
+                        onReject(reason);
+                      }}
+                      className="inline-flex h-7 items-center gap-1.5 rounded-chip border border-line-strong bg-raised px-2 text-xs text-ink hover:bg-overlay"
+                    >
+                      <span className="text-ink-muted tabular-nums">{i + 1}</span>
+                      {reason}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                {candidate && (
+                  <Button
+                    size="sm"
+                    disabled={!canApprove}
+                    onClick={asAnchor ? () => setAnchoring(true) : onApprove}
+                    data-testid="review-approve"
+                  >
+                    <Check aria-hidden="true" />
+                    {asAnchor ? "Approuver comme ancre" : "Approuver"} <Key>A</Key>
+                  </Button>
+                )}
+                {canReject && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setRejecting(true)}
+                    data-testid="review-reject"
+                  >
+                    <X aria-hidden="true" />
+                    {candidate ? "Rejeter" : "Retirer"} <Key>R</Key>
+                  </Button>
+                )}
+                {!item.is_anchor && item.status !== "retired" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!canAnchor}
+                    onClick={() => setAnchoring(true)}
+                    data-testid="review-anchor-button"
+                  >
+                    <Anchor aria-hidden="true" />
+                    Ancre <Key>Maj</Key>
+                    <Key>A</Key>
+                  </Button>
+                )}
+              </div>
+            )}
+            {error && (
+              <p role="alert" className="text-xs text-danger">
+                {error}
+              </p>
+            )}
+            <div className="mt-auto flex items-center gap-2 text-xs text-ink-muted">
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!onPrevious}
+                onClick={() => onPrevious?.()}
+                aria-label="Référence précédente"
+              >
+                <ChevronLeft aria-hidden="true" />
+                <Key>K</Key>
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!onNext}
+                onClick={() => onNext?.()}
+                aria-label="Référence suivante"
+              >
+                <Key>J</Key>
+                <ChevronRight aria-hidden="true" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

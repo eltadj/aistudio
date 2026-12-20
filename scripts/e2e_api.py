@@ -6,10 +6,11 @@ Creates the database named by E2E_DATABASE_URL if it is missing (default: studio
 compose Postgres), migrates it, seeds the demo universe (idempotent), then serves the API.
 When the object store answers, Mira also gets three approved reference images (synthetic, see
 `seed_reference_images`), so the Lab plans real references for @Mira. Claude's actions answer
-from a FakeLLM (`e2e_llm`): a profile for any description, tags for any image. When Temporal
-answers,
-a Lab worker with the fake back ends runs in the same process, on its own task queue, so a
-launch from the interface produces its outputs live. Without them, only those tests fail.
+from a FakeLLM (`e2e_llm`): a profile for any description, tags for any image. References are
+scored by the `FingerprintEmbedder` (free; an image made from a reference scores high against
+it, another concept low). When Temporal answers, a Lab worker with the fake back ends runs in
+the same process, on its own task queue, so a launch from the interface produces its outputs
+live. Without them, only those tests fail.
 The other settings get harmless defaults; Playwright passes the same API_JWT_SECRET to Next
 (apps/web/playwright.config.ts).
 """
@@ -189,13 +190,13 @@ async def serve(host: str, port: int) -> None:
 
     from services.api.main import create_app
     from services.worker.main import build_worker, lab_deps
-    from studio_core.assets import S3ObjectStore
+    from studio_core.assets import FingerprintEmbedder, S3ObjectStore
     from studio_core.db.session import Database
     from studio_core.lab.launcher import connect_temporal
     from studio_core.settings import load_settings
 
     settings = load_settings()
-    app = create_app(assist_llm=e2e_llm())
+    app = create_app(assist_llm=e2e_llm(), embedder=FingerprintEmbedder())
     server = uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level="info"))
     try:
         client = await asyncio.wait_for(connect_temporal(settings), TEMPORAL_CONNECT_S)

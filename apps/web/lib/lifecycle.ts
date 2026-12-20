@@ -3,6 +3,10 @@
 export const LIFECYCLES = ["draft", "candidate", "approved", "canonical", "archived"] as const;
 export type Lifecycle = (typeof LIFECYCLES)[number];
 
+export function isLifecycle(value: string): value is Lifecycle {
+  return (LIFECYCLES as readonly string[]).includes(value);
+}
+
 export const LIFECYCLE_LABELS: Record<Lifecycle, string> = {
   draft: "Brouillon",
   candidate: "Candidat",

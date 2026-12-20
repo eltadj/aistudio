@@ -47,6 +47,14 @@ import {
   ProfileCardDemo,
   SheetProgressDemo,
 } from "./journey-demo";
+import {
+  CapsuleCardDemo,
+  IdentityGaugeDemo,
+  InboxDemo,
+  ProposalTrayDemo,
+  ReferenceBoardDemo,
+  ReviewPanelDemo,
+} from "./capsule-demo";
 
 // Frozen data: fixed ids and values, so every render (and every capture) is identical.
 const MIRA: MentionEntity = {
@@ -717,6 +725,40 @@ export function Gallery() {
         note="Vues en cours (4 sur 6) et expressions en attente avec une expression libre ; la même en pause ; des poses annulées après une case, avec une erreur de signal."
       >
         <SheetProgressDemo />
+      </Section>
+
+      <Section
+        id="capsule-review"
+        title="Références : jauge et revue"
+        note="Jauge d’identité non mesurée, au-dessus et sous le seuil ; une candidate à valider (A, R, Maj A, J, K) ; une vue étrangère sous le seuil avec les raisons du rejet 1 à 9 ; la confirmation d’une ancre, sans ancre approuvée et avec une erreur."
+      >
+        <IdentityGaugeDemo />
+        <ReviewPanelDemo />
+      </Section>
+
+      <Section
+        id="capsule-board"
+        title="Références : planche par rôle"
+        note="Images de la planche à proposer, toutes cochées ; la planche : ancre, vues autour du personnage (candidates en pointillé, approuvées cochées, une vue sous le seuil en rouge), expressions."
+      >
+        <ProposalTrayDemo />
+        <ReferenceBoardDemo />
+      </Section>
+
+      <Section
+        id="capsule-card"
+        title="Capsule : liste de contrôle"
+        note="Capsule pas encore vérifiée ; incomplète (vues 3/6, expressions 1/4, voix à venir) avec une vue signalée, « Générer les manquants » et un avertissement de changement ; complète, aucune vue sous le seuil, manifeste v1."
+      >
+        <CapsuleCardDemo />
+      </Section>
+
+      <Section
+        id="capsule-inbox"
+        title="Validation : références"
+        note="File de la boîte de validation : la candidate d’Arthur jugée contre son ancre, puis une vue de Mira sous le seuil ; la file vide."
+      >
+        <InboxDemo />
       </Section>
     </main>
   );

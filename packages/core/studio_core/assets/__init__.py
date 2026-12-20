@@ -10,6 +10,7 @@ from studio_core.assets.capsules import (
 from studio_core.assets.embeddings import (
     EMBEDDING_DIM,
     FakeEmbedder,
+    FingerprintEmbedder,
     ImageEmbedder,
     ModalEmbedder,
 )
@@ -38,6 +39,7 @@ __all__ = [
     "CapsuleService",
     "CapsuleStatus",
     "FakeEmbedder",
+    "FingerprintEmbedder",
     "ImageEmbedder",
     "Match",
     "ModalEmbedder",

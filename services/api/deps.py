@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from typing import Annotated
+from typing import Annotated, Any
 
 import jwt
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from studio_core.assets import AssetService, ObjectStore
+from studio_core.assets import Actor, AssetService, ObjectStore
 from studio_core.config import AssetsConfig, LintConfig, UiConfig
 from studio_core.db.session import Database
 from studio_core.errors import Unauthorized
@@ -47,13 +47,13 @@ async def get_session(
         yield session
 
 
-def require_user(
+def _claims(
     settings: Annotated[Settings, Depends(get_settings)],
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-) -> str:
-    """E-mail of the caller, from a short-lived HS256 JWT minted by the web console."""
+) -> dict[str, Any]:
+    """Claims of the caller's token: a short-lived HS256 JWT minted by the web console."""
     if settings.auth_disabled:
-        return "dev@localhost"
+        return {"sub": "dev@localhost", "email": "dev@localhost"}
     if settings.api_jwt_secret is None:
         raise Unauthorized("API authentication is not configured (API_JWT_SECRET)")
     if credentials is None or credentials.scheme.lower() != "bearer":
@@ -71,7 +71,24 @@ def require_user(
     email = str(claims.get("email") or claims["sub"]).lower()
     if email not in settings.allowed_emails:
         raise Unauthorized("user is not on the allowlist")
-    return email
+    return {**claims, "email": email}
+
+
+def require_user(claims: Annotated[dict[str, Any], Depends(_claims)]) -> str:
+    """E-mail of the person behind the call (an agent acts on someone's behalf)."""
+    return str(claims["email"])
+
+
+def require_actor(claims: Annotated[dict[str, Any], Depends(_claims)]) -> Actor:
+    """Who acts: the person, or an agent acting for them when the token carries an RFC 8693
+    `act` claim (`{"act": {"sub": "agent:<role>"}}`). Human-only decisions (anchors) check it."""
+    act = claims.get("act")
+    if isinstance(act, dict) and isinstance(act.get("sub"), str):
+        kind, _, name = act["sub"].partition(":")
+        if kind in ("agent", "system") and name:
+            return Actor(kind, name)
+        raise Unauthorized(f"unknown actor {act['sub']!r} in the token")
+    return Actor("human", str(claims["email"]))
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
@@ -80,6 +97,7 @@ DatabaseDep = Annotated[Database, Depends(get_database)]
 # commit becomes an error response instead of a 2xx for a rolled-back write.
 SessionDep = Annotated[AsyncSession, Depends(get_session, scope="function")]
 UserDep = Annotated[str, Depends(require_user)]
+ActorDep = Annotated[Actor, Depends(require_actor)]
 
 
 def get_linter(request: Request, session: SessionDep, settings: SettingsDep) -> CanonLinter:

@@ -30,7 +30,8 @@ before any UI work. Milestone order: docs/plan.md section 20 (revision 2, ADR 00
 of the compose Postgres; set `E2E_DATABASE_URL` to use another one. It also runs the Lab worker in the
 same process (queue `studio-e2e`, fake back ends) on the compose Temporal and stores media in the
 compose MinIO (FFmpeg needed); Mira gets three approved test images there. Claude actions answer
-from the FakeLLM in `e2e_llm()` of that script (add a purpose there for a new action). The database is not
+from the FakeLLM in `e2e_llm()` of that script (add a purpose there for a new action), and capsule
+checks embed with `FingerprintEmbedder` (identity = the fake's first `identity` reference). The database is not
 wiped between runs: drop `studio_e2e` to start clean.
 Integration tests (`tests/integration`) start Postgres+pgvector with testcontainers; set
 `TEST_DATABASE_URL` to reuse an existing database instead (it is wiped by the tests).
@@ -77,6 +78,10 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   attempt, invalid answers sent back, then `agent_output_invalid`); prices and limits in
   `config/llm.yaml`, models in `AGENT_MODELS`. Tests inject FakeLLM (`create_app(assist_llm=...)`);
   the Claude client is never built when `STUDIO_ENV=test`.
+- Capsules: `studio_core/lab/capsule_build.py` (`CapsuleBuilder`: checklist from `config/capsules.yaml`,
+  identity against the anchors, manifest; `PromotionService`). The embedder is injected
+  (`create_app(embedder=...)`, Modal only outside tests) and paid through BudgetGuard. Only a human
+  approves, retires or marks an anchor: an agent token carries the `act` claim (`ActorDep`) and gets 403.
 - SQL via SQLAlchemy 2 typed models; no raw SQL outside ledger/projections.py, realtime.py (`LISTEN`) and migrations.
 - Errors: raise domain exceptions from studio_core/errors.py; API maps them to RFC 9457.
 - Logs: structlog with episode_id/unit_id/take_id bound when known.

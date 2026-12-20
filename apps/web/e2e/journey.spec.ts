@@ -14,11 +14,12 @@ import {
   solidPng,
 } from "./media";
 
-// The guided journey "Nouveau personnage", steps 1 to 9 (docs/plan.md 17.7, S5; L1-07), in an
-// empty universe made for the run (the e2e database is kept between runs, and other specs
+// The guided journey "Nouveau personnage", steps 1 to 12 (docs/plan.md 17.7, S5; L1-07 and
+// L1-08), then the references of S16, in an empty universe made for the run (the e2e database is kept between runs, and other specs
 // count Moon Laundromat's entities), with the real API, the Lab worker and object storage
 // (scripts/e2e_api.py). Claude answers from a FakeLLM (an Arthur profile, tags for any image);
-// fake.image paints the section 19 fingerprint into every output.
+// fake.image paints the section 19 fingerprint into every output; the FingerprintEmbedder scores
+// an image made from the concept close to it, and one made from another concept far from it.
 
 const SKETCH_COLOUR: RGB = [210, 160, 40];
 /** JPEG thumbnails of a solid colour stay within a few levels of it. */
@@ -71,10 +72,10 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
 });
 
-test("Nouveau personnage, steps 1 to 9: describe, Claude's profile, concepts, 3 compared side by side, a sheet of 6 views with their angle, tags that persist, resumed from home", async ({
+test("Nouveau personnage, steps 1 to 12: describe, Claude's profile, concepts, 3 compared side by side, a sheet of 6 views with their angle, tags that persist, resumed from home, 6 views and 1 anchor approved make the checklist green, a view from another concept is flagged, S16 rejects a candidate", async ({
   page,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000);
 
   // 1 · From home, « Nouveau personnage » opens the journey on Décrire.
   const region = page.getByRole("region", { name: `Personnages en cours : ${universe.name}` });
@@ -290,4 +291,164 @@ test("Nouveau personnage, steps 1 to 9: describe, Claude's profile, concepts, 3 
   await expect(page).toHaveURL(new RegExp(`/lab/${explorationId}$`));
   await expect(current(page)).toHaveAttribute("data-key", "tags");
   await expect(page.getByTestId("tag-item")).toHaveCount(6);
+
+  // 10 · Références: the six views are proposed; the concept is already the candidate anchor.
+  await page
+    .getByTestId("journey-rail")
+    .getByRole("button", { name: /Références/ })
+    .click();
+  await expect(page).toHaveURL(/[?&]step=10/);
+  const tray = page.getByTestId("proposal-tray");
+  await expect(tray.getByTestId("proposal-item")).toHaveCount(6);
+  for (const output of sheet.outputs) {
+    const img = tray.locator(`[data-output-id="${output.id}"] img`);
+    const expected = fingerprintColour(text, conceptSha, output.index);
+    expect(closeTo(await shownColour(page, img), expected, THUMB_TOLERANCE)).toBe(true);
+  }
+  await expect(page.getByTestId("propose-references")).toHaveText(/Proposer 6 références/);
+  await page.getByTestId("propose-references").click();
+  await expect(tray).toHaveCount(0);
+  const board = page.getByTestId("reference-board");
+  const panel = page.getByTestId("review-panel");
+  await expect(board).toHaveAttribute("data-candidates", "7");
+  await expect(panel.locator("img").first()).toBeVisible();
+
+  // The candidate anchor comes first: A asks for the confirmation an anchor needs.
+  await expect(panel).toHaveAttribute("data-anchor", "false");
+  await expect(page.getByTestId("review-label")).toHaveText(/^Ancre/);
+  await page.keyboard.press("a");
+  await expect(page.getByTestId("anchor-confirm")).toBeVisible();
+  await page.getByRole("button", { name: "Marquer comme ancre" }).click();
+  await expect(board).toHaveAttribute("data-approved", "1");
+  // Then each view, one by one at the keyboard.
+  for (let left = 6; left > 0; left--) {
+    await expect(board).toHaveAttribute("data-candidates", String(left));
+    await expect(panel).toHaveAttribute("data-status", "candidate");
+    await expect(page.getByTestId("review-approve")).toBeEnabled();
+    await page.keyboard.press("a");
+  }
+  await expect(board).toHaveAttribute("data-candidates", "0");
+  await expect(board).toHaveAttribute("data-approved", "7");
+
+  // 12 · Capsule: the estimate, then the check; the checklist is green.
+  await page.getByTestId("to-capsule").click();
+  await expect(page).toHaveURL(/[?&]step=12/);
+  await expect(page.getByTestId("capsule-unchecked")).toBeVisible();
+  await expect(page.getByTestId("check-capsule-cost")).toContainText("0,00");
+  await page.getByTestId("check-capsule").click();
+  const checklist = page.getByTestId("capsule-checklist");
+  await expect(checklist).toHaveAttribute("data-complete", "true");
+  const check = (key: string) => page.locator(`[data-testid="capsule-check"][data-key="${key}"]`);
+  await expect(check("anchor")).toHaveAttribute("data-ok", "true");
+  await expect(check("views")).toHaveAttribute("data-ok", "true");
+  await expect(check("views").getByTestId("capsule-check-count")).toHaveText("6/6");
+  const slots = check("views").getByTestId("capsule-slot");
+  await expect(slots).toHaveCount(6);
+  await expect(
+    check("views").locator('[data-testid="capsule-slot"][data-covered="true"]'),
+  ).toHaveCount(6);
+  // The back cell shows the back view's pixels.
+  const backSlot = slots.nth(5).locator("img");
+  expect(
+    closeTo(
+      await shownColour(page, backSlot),
+      fingerprintColour(text, conceptSha, 5),
+      THUMB_TOLERANCE,
+    ),
+  ).toBe(true);
+  await expect(page.getByTestId("coherence-ok")).toBeVisible();
+  const manifest = page.getByTestId("capsule-manifest");
+  await expect(manifest).toContainText("Manifeste v1 · 7 références approuvées");
+  const sha = (await manifest.getAttribute("data-sha"))!;
+  expect(sha).toMatch(/^[0-9a-f]{64}$/);
+  // Same approved references, same manifest.
+  await page.getByTestId("check-capsule").click();
+  await expect(page.getByTestId("check-capsule")).toBeEnabled();
+  await expect(manifest).toHaveAttribute("data-sha", sha);
+
+  // Another concept, its sheet, and its front view approved: that view is flagged.
+  const others = (
+    await api<{ items: Detail[] }>(
+      page,
+      `/api/v1/generations?exploration_id=${explorationId}&limit=20`,
+    )
+  ).items
+    .filter((g) => !g.sheet)
+    .flatMap((g) => g.outputs)
+    .filter((o) => o.asset.id !== conceptAsset)
+    .slice(0, 2);
+  await page.goto(
+    `/u/${universe.slug}/lab/${explorationId}?step=5&compare=${others.map((o) => o.id).join(",")}`,
+  );
+  const otherSha = (await panes.nth(0).getByTestId("compare-image").getAttribute("data-sha256"))!;
+  await panes.nth(0).getByTestId("choose-concept").click();
+  await expect(page).toHaveURL(/[?&]step=7/);
+  await expressions.uncheck();
+  // The first sheet shows until the new one starts: wait for the new sheet, then its cells.
+  const progress = page.getByTestId("sheet-progress");
+  const firstSheet = (await progress.getAttribute("data-sheet-id"))!;
+  await expect(page.getByTestId("launch-sheet")).toBeEnabled();
+  await page.getByTestId("launch-sheet").click();
+  await expect(progress).not.toHaveAttribute("data-sheet-id", firstSheet, { timeout: 20_000 });
+  await expect(page.locator('[data-testid="sheet-cell"][data-state="done"]')).toHaveCount(6, {
+    timeout: 60_000,
+  });
+  await page
+    .getByTestId("journey-rail")
+    .getByRole("button", { name: /Références/ })
+    .click();
+  await expect(tray.getByTestId("proposal-item")).toHaveCount(6);
+  for (const box of (await tray.getByRole("checkbox").all()).slice(1)) await box.uncheck();
+  await expect(page.getByTestId("propose-references")).toHaveText(/Proposer 1 référence$/);
+  await page.getByTestId("propose-references").click();
+  // The five others stay on offer.
+  await expect(tray.getByTestId("proposal-item")).toHaveCount(5);
+  // Two candidates: the new concept (a candidate anchor) and its front view.
+  await expect(board).toHaveAttribute("data-candidates", "2");
+  const stranger = board.locator(
+    '[data-testid="board-group"][data-role="view"] [data-testid="board-item"][data-status="candidate"]',
+  );
+  await expect(stranger).toHaveCount(1);
+  const strangerId = (await stranger.getAttribute("data-item-id"))!;
+  await stranger.click();
+  await expect(panel).toHaveAttribute("data-item-id", strangerId);
+  await page.keyboard.press("a");
+  await expect(board).toHaveAttribute("data-candidates", "1");
+
+  // The last check belongs to the page's session: after the reload above, none is shown.
+  await page.getByTestId("to-capsule").click();
+  await expect(page.getByTestId("capsule-unchecked")).toBeVisible();
+  await page.getByTestId("check-capsule").click();
+  await expect(page.getByTestId("capsule-stale")).toHaveCount(0);
+  await expect(checklist).toHaveAttribute("data-complete", "true");
+  const flaggedItem = page.locator(`[data-testid="flagged-item"][data-item-id="${strangerId}"]`);
+  await expect(flaggedItem).toBeVisible();
+  const flaggedImg = flaggedItem.locator("img");
+  expect(
+    closeTo(
+      await shownColour(page, flaggedImg),
+      fingerprintColour(text, otherSha, 0),
+      THUMB_TOLERANCE,
+    ),
+  ).toBe(true);
+  await expect(manifest).toContainText("Manifeste v1 · 8 références approuvées");
+  expect(await manifest.getAttribute("data-sha")).not.toBe(sha);
+  // Back on the board, the view carries its low score.
+  await page.getByRole("button", { name: "Revoir les références" }).click();
+  await expect(
+    board.locator(`[data-testid="board-item"][data-item-id="${strangerId}"]`),
+  ).toHaveAttribute("data-below", "true");
+
+  // S16 · Références: the new concept waits, judged against Arthur's anchor; R then 1 rejects it.
+  await page.goto(`/inbox?universe=${universe.slug}`);
+  const inbox = page.getByTestId("inbox-references");
+  await expect(inbox).toHaveAttribute("data-count", "1");
+  await expect(page.getByTestId("inbox-entity")).toContainText("Arthur Penn");
+  await expect(panel.getByTestId("review-anchor")).toHaveCount(1);
+  await expect(panel.getByTestId("review-anchor").locator("img")).toBeVisible();
+  await expect(panel.getByTestId("identity-gauge")).toHaveAttribute("data-below", "true");
+  await page.keyboard.press("r");
+  await expect(page.getByTestId("reject-reasons")).toBeVisible();
+  await page.keyboard.press("1");
+  await expect(page.getByTestId("inbox-empty")).toBeVisible();
 });

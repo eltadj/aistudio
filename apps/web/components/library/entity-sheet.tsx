@@ -4,6 +4,7 @@ import { AtSign } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
+import { EntityReferences } from "@/components/capsule/reference-board";
 import { CapsuleGrid } from "@/components/canon/capsule-grid";
 import { CoreAttributes } from "@/components/canon/golden-record";
 import { HistoryList } from "@/components/canon/history-list";
@@ -114,8 +115,8 @@ function SheetHeader({ entity }: { entity: LibraryEntity }) {
 
 /**
  * `/u/[universe]/library/[entity]` (docs/plan.md 17.5, S9): the entity's header, then tabs:
- * identity (core attributes and where they come from), references (the capsule), state at a
- * story time, history. The tab is in the URL (`?tab=`).
+ * identity (core attributes and where they come from), references (the candidates to review,
+ * then the capsule), state at a story time, history. The tab is in the URL (`?tab=`).
  */
 export function EntitySheet({
   universeSlug,
@@ -188,7 +189,14 @@ export function EntitySheet({
           </QueryState>
         </TabsContent>
 
-        <TabsContent value="references">
+        <TabsContent value="references" className="space-y-6">
+          {entity && (
+            <EntityReferences
+              entityId={entity.id}
+              keyboard={tab === "references"}
+              onlyWhenCandidates
+            />
+          )}
           <CapsuleGrid query={capsule} />
         </TabsContent>
 

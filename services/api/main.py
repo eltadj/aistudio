@@ -37,11 +37,14 @@ from services.api.routers import (
 )
 from studio_core import __version__
 from studio_core.agents.prompts import PromptLibrary
-from studio_core.assets import ObjectStore, S3ObjectStore
+from studio_core.assets import ImageEmbedder, ModalEmbedder, ObjectStore, S3ObjectStore
 from studio_core.config import (
+    EmbeddingConfig,
     LLMConfig,
     load_assets_config,
     load_budget_config,
+    load_capsules_config,
+    load_embedding_config,
     load_lab_presets,
     load_lint_config,
     load_llm_config,
@@ -76,6 +79,18 @@ def claude_client(s: Settings, config: LLMConfig) -> LLMClient | None:
     return TracedLLM(AnthropicLLM.from_api_key(key.get_secret_value(), config), tracer)
 
 
+def modal_embedder(s: Settings, config: EmbeddingConfig) -> ImageEmbedder | None:
+    """DINOv2 on Modal when its tokens are set; never in tests (rule 1). Without one, a
+    capsule build reports coverage but no coherence."""
+    if s.studio_env == "test" or s.modal_token_id is None or s.modal_token_secret is None:
+        return None
+    return ModalEmbedder(
+        config,
+        token_id=s.modal_token_id.get_secret_value(),
+        token_secret=s.modal_token_secret.get_secret_value(),
+    )
+
+
 def create_app(
     settings: Settings | None = None,
     db: Database | None = None,
@@ -83,9 +98,11 @@ def create_app(
     store: ObjectStore | None = None,
     launcher: GenerationLauncher | None = None,
     assist_llm: LLMClient | None = None,
+    embedder: ImageEmbedder | None = None,
 ) -> FastAPI:
     """`launcher` replaces the Temporal launcher (tests record the launches or point at a
-    test server); `assist_llm` the Claude client of the assist actions (FakeLLM in tests)."""
+    test server); `assist_llm` the Claude client of the assist actions (FakeLLM in tests);
+    `embedder` the identity embedder of capsule builds (a fake one in tests)."""
 
     def configure(app: FastAPI, s: Settings) -> None:
         app.state.settings = s
@@ -97,6 +114,11 @@ def create_app(
         app.state.ui_config = load_ui_config(s.config_dir)
         app.state.workflows_config = load_workflows_config(s.config_dir)
         app.state.lab_presets = load_lab_presets(s.config_dir)
+        app.state.capsules_config = load_capsules_config(s.config_dir, app.state.lab_presets)
+        app.state.embedding_config = load_embedding_config(s.config_dir)
+        app.state.embedder = (
+            embedder if embedder is not None else modal_embedder(s, app.state.embedding_config)
+        )
         app.state.llm_config = load_llm_config(s.config_dir)
         app.state.prompts = PromptLibrary(s.prompts_dir)
         app.state.assist_llm = (

@@ -45,6 +45,9 @@ class SheetSetRequest(BaseModel):
 
     set: str = Field(min_length=1, max_length=40)
     extra: list[str] = Field(default=[], max_length=6)
+    only: list[str] = Field(
+        default=[], max_length=10, description="Keys of the cells to make (default: all)"
+    )
 
 
 @dataclass(frozen=True)
@@ -131,6 +134,15 @@ def expand_set(presets: LabPresetsConfig, kind: str, request: SheetSetRequest) -
                     ),
                 )
             )
+    if request.only:
+        known = {c.key for c in cells}
+        if unknown := sorted(set(request.only) - known):
+            raise InvalidInput(
+                f"no cell {', '.join(unknown)} in the set {request.set!r}",
+                field="sets",
+                allowed=sorted(known),
+            )
+        cells = [c for c in cells if c.key in request.only]
     if request.extra and preset.free is None:
         raise InvalidInput(f"the set {request.set!r} takes no added cell", field="sets")
     taken = {c.label.casefold() for c in cells}

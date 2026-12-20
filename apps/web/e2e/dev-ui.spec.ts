@@ -394,9 +394,10 @@ test.describe("component gallery: guided journey", () => {
       "data-key",
       "sheet",
     );
-    for (const key of ["references", "voice", "capsule", "canon"])
+    for (const key of ["voice", "canon"])
       await expect(rails.nth(1).locator(`[data-key="${key}"]`)).toBeDisabled();
-    await expect(rails.nth(1).locator('[data-key="tags"]')).toBeEnabled();
+    for (const key of ["tags", "references", "capsule"])
+      await expect(rails.nth(1).locator(`[data-key="${key}"]`)).toBeEnabled();
 
     const cards = section.getByTestId("resume-card");
     await expect(cards).toHaveCount(2);
@@ -484,5 +485,133 @@ test.describe("component gallery: guided journey", () => {
     await expect(progress.nth(1).getByRole("button", { name: "Reprendre" })).toBeVisible();
     await expect(progress.nth(2).locator('[data-state="cancelled"]')).toHaveCount(4);
     await expect(progress.nth(2).getByRole("alert")).toContainText("orchestrateur");
+  });
+});
+
+test.describe("component gallery: references and capsule", () => {
+  const ARTHUR = "#8a6fb0";
+  const STRANGER = "#4a8a3f";
+
+  test.beforeEach(async ({ page }) => {
+    await openGallery(page);
+  });
+
+  test("identity gauge and review panel: candidate, reasons 1 to 9, anchor confirmation", async ({
+    page,
+  }) => {
+    const section = page.getByTestId("section-capsule-review");
+    const gauges = section.getByTestId("gauge-demo").getByTestId("identity-gauge");
+    await expect(gauges).toHaveCount(3);
+    await expect(gauges.nth(0)).toContainText("non mesurée");
+    await expect(gauges.nth(1)).toHaveAttribute("data-below", "false");
+    await expect(gauges.nth(2)).toHaveAttribute("data-below", "true");
+    await expect(gauges.nth(2).getByTestId("identity-below")).toBeVisible();
+
+    const panels = section.getByTestId("review-panel");
+    await expect(panels).toHaveCount(3);
+    await expect(panels.nth(0)).toHaveAttribute("data-status", "candidate");
+    await expect(panels.nth(0).getByTestId("review-approve")).toBeEnabled();
+    await expect(panels.nth(0).getByTestId("review-position")).toHaveText("1/5");
+    const image = panels.nth(0).locator("img").nth(1);
+    await image.scrollIntoViewIfNeeded();
+    expect(await centreColour(image)).toBe(ARTHUR);
+    await expect(panels.nth(0).getByTestId("review-anchor")).toHaveCount(1);
+
+    await expect(panels.nth(1).getByTestId("reject-reason")).toHaveCount(9);
+    await expect(panels.nth(1).getByTestId("reject-reason").first()).toContainText(
+      "Identité différente",
+    );
+    const stranger = panels.nth(1).locator("img").nth(1);
+    await stranger.scrollIntoViewIfNeeded();
+    expect(await centreColour(stranger)).toBe(STRANGER);
+
+    await expect(panels.nth(2).getByTestId("anchor-confirm")).toBeVisible();
+    await expect(panels.nth(2).getByRole("alert")).toContainText("seule une personne");
+    await panels.nth(2).getByRole("button", { name: "Annuler" }).click();
+    await expect(panels.nth(2).getByTestId("anchor-confirm")).toHaveCount(0);
+  });
+
+  test("board: proposals ticked, references by role, the flagged view outlined, a decision applied", async ({
+    page,
+  }) => {
+    const section = page.getByTestId("section-capsule-board");
+    const tray = section.getByTestId("proposal-tray");
+    await expect(tray.getByTestId("proposal-item")).toHaveCount(4);
+    await expect(tray.getByTestId("propose-references")).toHaveText(/Proposer 4 références/);
+    await tray.getByRole("checkbox").first().uncheck();
+    await expect(tray.getByTestId("propose-references")).toHaveText(/Proposer 3 références/);
+
+    const board = section.getByTestId("reference-board");
+    await expect(board.getByTestId("board-group")).toHaveCount(3);
+    expect(
+      await board
+        .getByTestId("board-group")
+        .evaluateAll((groups) => groups.map((g) => (g as HTMLElement).dataset.role)),
+    ).toEqual(["anchor", "view", "expression"]);
+    await expect(board).toHaveAttribute("data-candidates", "5");
+    await expect(board).toHaveAttribute("data-approved", "4");
+    const flagged = board.locator('[data-testid="board-item"][data-below="true"]');
+    await expect(flagged).toHaveCount(1);
+    await expect(flagged).toHaveAttribute("data-item-id", "profile-right");
+    const flaggedImage = flagged.locator("img");
+    await flaggedImage.scrollIntoViewIfNeeded();
+    expect(await centreColour(flaggedImage)).toBe(STRANGER);
+
+    // The first candidate is shown; approving it moves the count.
+    await expect(board.getByTestId("review-panel")).toHaveAttribute("data-item-id", "right");
+    await board.getByTestId("review-approve").click();
+    await expect(board).toHaveAttribute("data-candidates", "4");
+    await expect(board).toHaveAttribute("data-approved", "5");
+  });
+
+  test("capsule card: unchecked, incomplete with a flagged view and missing cells, complete", async ({
+    page,
+  }) => {
+    const section = page.getByTestId("section-capsule-card");
+    const cards = section.getByTestId("capsule-card");
+    await expect(cards).toHaveCount(3);
+    await expect(cards.nth(0).getByTestId("capsule-unchecked")).toBeVisible();
+
+    const incomplete = cards.nth(1);
+    await expect(incomplete.getByTestId("capsule-checklist")).toHaveAttribute(
+      "data-complete",
+      "false",
+    );
+    await expect(incomplete.getByTestId("capsule-checklist")).toContainText("Il manque : Vues");
+    await expect(incomplete.getByTestId("capsule-stale")).toBeVisible();
+    const views = incomplete.locator('[data-testid="capsule-check"][data-key="views"]');
+    await expect(views.getByTestId("capsule-check-count")).toHaveText("3/6");
+    await expect(views.locator('[data-testid="capsule-slot"][data-covered="false"]')).toHaveCount(
+      3,
+    );
+    const flagged = incomplete.getByTestId("flagged-item");
+    await expect(flagged).toHaveCount(1);
+    await flagged.locator("img").scrollIntoViewIfNeeded();
+    expect(await centreColour(flagged.locator("img"))).toBe(STRANGER);
+
+    const complete = cards.nth(2);
+    await expect(complete.getByTestId("capsule-checklist")).toHaveAttribute(
+      "data-complete",
+      "true",
+    );
+    await expect(complete.getByTestId("coherence-ok")).toBeVisible();
+    await expect(complete.getByTestId("capsule-manifest")).toHaveAttribute(
+      "data-sha",
+      /^[0-9a-f]{64}$/,
+    );
+    await expect(complete.getByTestId("capsule-manifest")).toContainText("9 références");
+  });
+
+  test("inbox: candidates judged against their anchors, picked from the queue; empty queue", async ({
+    page,
+  }) => {
+    const section = page.getByTestId("section-capsule-inbox");
+    const queue = section.getByTestId("inbox-references");
+    await expect(queue).toHaveAttribute("data-count", "2");
+    await expect(queue.getByTestId("inbox-entity")).toContainText("Arthur Penn");
+    await queue.getByTestId("inbox-item").nth(1).click();
+    await expect(queue.getByTestId("inbox-entity")).toContainText("Mira");
+    await expect(queue.getByTestId("identity-gauge")).toHaveAttribute("data-below", "true");
+    await expect(section.getByTestId("inbox-empty")).toBeVisible();
   });
 });

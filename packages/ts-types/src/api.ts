@@ -245,6 +245,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/capsule-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Candidates
+         * @description S16, Références: candidates waiting for a decision, oldest first.
+         */
+        get: operations["list_candidates_api_v1_capsule_items_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/capsule-items/{item_id}": {
         parameters: {
             query?: never;
@@ -259,7 +279,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Item
+         * @description Tags, metadata (the angle follows `attrs.view_yaw`), pitch, outfit.
+         */
+        patch: operations["update_item_api_v1_capsule_items__item_id__patch"];
         trace?: never;
     };
     "/api/v1/capsule-items/{item_id}/approve": {
@@ -293,7 +317,8 @@ export interface paths {
         put?: never;
         /**
          * Retire Item
-         * @description Take a reference out of the capsule for good (anchors included: this is a human).
+         * @description Take a reference out of the capsule for good: reject a candidate (with its reason),
+         *     retire an approved one (an anchor: people only).
          */
         post: operations["retire_item_api_v1_capsule_items__item_id__retire_post"];
         delete?: never;
@@ -497,6 +522,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entities/{entity_id}/capsule/build": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Build Capsule
+         * @description Coverage, coherence and the manifest of the next version. Embeds the references
+         *     that have no vector yet (paid, reserved through BudgetGuard in the Lab scope).
+         */
+        post: operations["build_capsule_api_v1_entities__entity_id__capsule_build_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/entities/{entity_id}/capsule/build/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Build
+         * @description What a build would embed and reserve (nothing is written).
+         */
+        post: operations["estimate_build_api_v1_entities__entity_id__capsule_build_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/entities/{entity_id}/capsule/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Promote Outputs
+         * @description Several sheet outputs at once, each with its set's role; all or nothing.
+         */
+        post: operations["promote_outputs_api_v1_entities__entity_id__capsule_promote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entities/{entity_id}/history": {
         parameters: {
             query?: never;
@@ -685,6 +771,27 @@ export interface paths {
          *     `suggested_tags` to `tags`, refused by leaving it out of both.
          */
         patch: operations["update_output_api_v1_generation_outputs__output_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/generation-outputs/{output_id}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Promote Output
+         * @description A Lab output becomes a candidate reference: its tags and metadata come along, its role
+         *     is its sheet set's unless given. Approving it stays a separate, human decision.
+         */
+        post: operations["promote_output_api_v1_generation_outputs__output_id__promote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/generations": {
@@ -1252,6 +1359,110 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /**
+         * CapsuleBuildEstimateOut
+         * @description What a build would reserve: the references it would embed, against the Lab caps.
+         */
+        CapsuleBuildEstimateOut: {
+            /** Blocking */
+            blocking: ("episode" | "lab" | "daily") | null;
+            /** Caps */
+            caps: components["schemas"]["CapUsageOut"][];
+            /** Confirm Above Usd */
+            confirm_above_usd: number;
+            /** Estimated Usd */
+            estimated_usd: number;
+            /**
+             * Identity Threshold
+             * @description Under this identity score, a reference is flagged
+             */
+            identity_threshold: number;
+            /**
+             * Model
+             * @description Embedder; null when none is configured
+             */
+            model: string | null;
+            /**
+             * Pending
+             * @description Image references without a vector of this model
+             */
+            pending: number;
+            /**
+             * Requires Confirmation
+             * @description A build must send confirm_usd ≥ the cost
+             */
+            requires_confirmation: boolean;
+        };
+        /** CapsuleBuildIn */
+        CapsuleBuildIn: {
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+        };
+        /**
+         * CapsuleBuildOut
+         * @description Step 12: the checklist, the coherence report, and the manifest of the next version
+         *     (approved items only; a content-addressed preview, not canon).
+         */
+        CapsuleBuildOut: {
+            /** Checks */
+            checks: components["schemas"]["CapsuleCheckOut"][];
+            coherence: components["schemas"]["CoherenceOut"];
+            /**
+             * Complete
+             * @description Every required line of the checklist is met
+             */
+            complete: boolean;
+            /**
+             * Cost Usd
+             * @description What embedding them cost (cost_ledger, Lab scope)
+             */
+            cost_usd: number;
+            /**
+             * Embedded
+             * @description References embedded by this call
+             */
+            embedded: number;
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            manifest: components["schemas"]["CapsuleManifest"];
+            /**
+             * Manifest Asset Id
+             * Format: uuid
+             */
+            manifest_asset_id: string;
+            /** Manifest Sha256 */
+            manifest_sha256: string;
+            /** Version */
+            version: number;
+        };
+        /** CapsuleCheckOut */
+        CapsuleCheckOut: {
+            /** Covered */
+            covered: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Needed */
+            needed: number;
+            /** Ok */
+            ok: boolean;
+            /** Required */
+            required: boolean;
+            /**
+             * Sheet Set
+             * @description Sheet set whose missing cells can be generated
+             */
+            sheet_set: string | null;
+            /** Slots */
+            slots: components["schemas"]["CapsuleSlotOut"][];
+        };
         /** CapsuleItemIn */
         CapsuleItemIn: {
             /**
@@ -1284,6 +1495,8 @@ export interface components {
             /** Approved At */
             approved_at: string | null;
             asset: components["schemas"]["AssetOut"];
+            /** @description Metadata (angle, expression, pose, preset) */
+            attrs: components["schemas"]["ReferenceAttrs"];
             /**
              * Created At
              * Format: date-time
@@ -1311,6 +1524,11 @@ export interface components {
              */
             role: "anchor" | "view" | "expression" | "outfit" | "detail" | "motion" | "voice" | "negative" | "style" | "plate";
             /**
+             * Source Output Id
+             * @description The Lab output it was promoted from
+             */
+            source_output_id: string | null;
+            /**
              * Status
              * @enum {string}
              */
@@ -1322,10 +1540,74 @@ export interface components {
             /** View Yaw */
             view_yaw: number | null;
         };
+        /**
+         * CapsuleItemPatch
+         * @description Step 10: correct a reference before or after approving it.
+         */
+        CapsuleItemPatch: {
+            /** @description Only the fields given change; a null clears that field */
+            attrs?: components["schemas"]["ReferenceAttrs"] | null;
+            /**
+             * Clear Outfit
+             * @default false
+             */
+            clear_outfit: boolean;
+            /**
+             * Outfit Slug
+             * @description null with clear_outfit: none
+             */
+            outfit_slug?: string | null;
+            /** Tags */
+            tags?: string[] | null;
+            /** View Pitch */
+            view_pitch?: number | null;
+        };
+        /**
+         * CapsuleManifest
+         * @description Content of one capsule version, stored as a content-addressed JSON asset.
+         */
+        CapsuleManifest: {
+            /** Anchors */
+            anchors: string[];
+            /** Embedding Model */
+            embedding_model?: string | null;
+            entity: components["schemas"]["EntityRef"];
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /** Items */
+            items: components["schemas"]["ReferenceItem"][];
+            /** Version */
+            version: number;
+            /** Voice Asset Id */
+            voice_asset_id?: string | null;
+            /**
+             * Voice Settings
+             * @default {}
+             */
+            voice_settings: {
+                [key: string]: unknown;
+            };
+        };
         /** CapsuleRetireIn */
         CapsuleRetireIn: {
             /** Reason */
             reason: string;
+        };
+        /** CapsuleSlotOut */
+        CapsuleSlotOut: {
+            /**
+             * Covered By
+             * @description The approved reference covering the cell
+             */
+            covered_by: string | null;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
         };
         /**
          * CapsuleVersionPublished
@@ -1421,6 +1703,20 @@ export interface components {
             latency_ms: number;
             /** Ok */
             ok: boolean;
+        };
+        /** CoherenceOut */
+        CoherenceOut: {
+            /**
+             * Model
+             * @description Embedder; null when none is configured
+             */
+            model: string | null;
+            /** Reference */
+            reference: ("anchors" | "candidate_anchors") | null;
+            /** Scores */
+            scores: components["schemas"]["ItemScoreOut"][];
+            /** Threshold */
+            threshold: number;
         };
         /** ConceptIn */
         ConceptIn: {
@@ -2643,6 +2939,47 @@ export interface components {
              */
             trace_id: string;
         };
+        /** InboxEntityOut */
+        InboxEntityOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Lifecycle */
+            lifecycle: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
+        /**
+         * InboxReferenceOut
+         * @description S16, Références: a candidate with its entity, the anchors it is judged against, and
+         *     its identity score when both are embedded (no embedding call here).
+         */
+        InboxReferenceOut: {
+            /** Anchors */
+            anchors: components["schemas"]["AssetOut"][];
+            /** Below */
+            below: boolean | null;
+            entity: components["schemas"]["InboxEntityOut"];
+            /** Identity */
+            identity: number | null;
+            item: components["schemas"]["CapsuleItemOut"];
+            /**
+             * Threshold
+             * @description identity_threshold (config/capsules.yaml)
+             */
+            threshold: number;
+        };
         /** Issue */
         Issue: {
             /** Code */
@@ -2651,6 +2988,24 @@ export interface components {
             message: string;
             /** Op Index */
             op_index?: number | null;
+        };
+        /** ItemScoreOut */
+        ItemScoreOut: {
+            /**
+             * Below
+             * @description Under identity_threshold: flagged
+             */
+            below: boolean;
+            /**
+             * Identity
+             * @description Cosine similarity to the anchors' centroid
+             */
+            identity: number;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
         };
         /** KnowledgeGained */
         KnowledgeGained: {
@@ -3023,6 +3378,13 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** Page[InboxReferenceOut] */
+        Page_InboxReferenceOut_: {
+            /** Items */
+            items: components["schemas"]["InboxReferenceOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** Page[ProfileRevisionOut] */
         Page_ProfileRevisionOut_: {
             /** Items */
@@ -3153,6 +3515,36 @@ export interface components {
              * @description 'human:<email>' or 'agent:<name>'
              */
             source: string;
+        };
+        /**
+         * PromoteIn
+         * @description A Lab output becomes a candidate reference (step 10).
+         */
+        PromoteIn: {
+            /** @description Corrections to its attrs */
+            attrs?: components["schemas"]["ReferenceAttrs"] | null;
+            /**
+             * Entity Id
+             * @description Default: the exploration's entity
+             */
+            entity_id?: string | null;
+            /** Outfit Slug */
+            outfit_slug?: string | null;
+            /**
+             * Role
+             * @description Default: its sheet set's role
+             */
+            role?: ("anchor" | "view" | "expression" | "outfit" | "detail" | "motion" | "voice" | "negative" | "style" | "plate") | null;
+        };
+        /** PromoteManyIn */
+        PromoteManyIn: {
+            /** Output Ids */
+            output_ids: string[];
+        };
+        /** PromoteManyOut */
+        PromoteManyOut: {
+            /** Items */
+            items: components["schemas"]["CapsuleItemOut"][];
         };
         /** PromptDoc */
         PromptDoc: {
@@ -3688,6 +4080,12 @@ export interface components {
              * @default []
              */
             extra: string[];
+            /**
+             * Only
+             * @description Keys of the cells to make (default: all)
+             * @default []
+             */
+            only: string[];
             /** Set */
             set: string;
         };
@@ -4782,6 +5180,52 @@ export interface operations {
             };
         };
     };
+    list_candidates_api_v1_capsule_items_get: {
+        parameters: {
+            query?: {
+                universe_id?: string | null;
+                /** @description Opaque cursor from the previous page's next_cursor */
+                cursor?: string | null;
+                /** @description Page size (≤ 200) */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_InboxReferenceOut_"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     read_item_api_v1_capsule_items__item_id__get: {
         parameters: {
             query?: never;
@@ -4792,6 +5236,52 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapsuleItemOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    update_item_api_v1_capsule_items__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CapsuleItemPatch"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -5526,6 +6016,143 @@ export interface operations {
             };
         };
     };
+    build_capsule_api_v1_entities__entity_id__capsule_build_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CapsuleBuildIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapsuleBuildOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    estimate_build_api_v1_entities__entity_id__capsule_build_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapsuleBuildEstimateOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    promote_outputs_api_v1_entities__entity_id__capsule_promote_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromoteManyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoteManyOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     history_api_v1_entities__entity_id__history_get: {
         parameters: {
             query?: {
@@ -6039,6 +6666,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GenerationOutputOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    promote_output_api_v1_generation_outputs__output_id__promote_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                output_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapsuleItemOut"];
                 };
             };
             /** @description Client error */

@@ -202,6 +202,41 @@ class CapsuleService:
         )
         return item
 
+    async def update(
+        self,
+        item_id: uuid.UUID,
+        *,
+        actor: Actor,
+        tags: Sequence[str] | None = None,
+        attrs: dict[str, Any] | None = None,
+        view_pitch: int | None = None,
+        outfit_slug: str | None = None,
+        clear_outfit: bool = False,
+    ) -> models.CapsuleItem:
+        """Correct a live reference: tags, metadata (`attrs`, already merged and validated by
+        the caller; its `view_yaw` is the item's angle), pitch, outfit. Not a retired one."""
+        item = await self.get(item_id, lock=True)
+        if item.status == "retired":
+            raise InvalidStateTransition(
+                f"capsule item {item_id} is retired: it cannot change", status=item.status
+            )
+        if tags is not None:
+            item.tags = sorted({t for t in tags if t})
+        if attrs is not None:
+            item.attrs = attrs
+            item.view_yaw = _yaw(attrs.get("view_yaw"))
+        if view_pitch is not None:
+            if not -90 <= view_pitch <= 90:
+                raise InvalidInput(
+                    "view_pitch must be between -90 and 90 degrees", field="view_pitch"
+                )
+            item.view_pitch = view_pitch
+        if outfit_slug is not None or clear_outfit:
+            item.outfit_slug = outfit_slug
+        await self.session.flush()
+        log.info("capsule.item_updated", item_id=str(item.id), actor=actor.reviewer)
+        return item
+
     async def approve(
         self,
         item_id: uuid.UUID,

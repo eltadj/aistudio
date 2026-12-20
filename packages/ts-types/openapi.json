@@ -433,6 +433,225 @@
         "title": "CapsuleApproveIn",
         "type": "object"
       },
+      "CapsuleBuildEstimateOut": {
+        "description": "What a build would reserve: the references it would embed, against the Lab caps.",
+        "properties": {
+          "blocking": {
+            "anyOf": [
+              {
+                "enum": [
+                  "episode",
+                  "lab",
+                  "daily"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocking"
+          },
+          "caps": {
+            "items": {
+              "$ref": "#/components/schemas/CapUsageOut"
+            },
+            "title": "Caps",
+            "type": "array"
+          },
+          "confirm_above_usd": {
+            "title": "Confirm Above Usd",
+            "type": "number"
+          },
+          "estimated_usd": {
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "identity_threshold": {
+            "description": "Under this identity score, a reference is flagged",
+            "title": "Identity Threshold",
+            "type": "number"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Embedder; null when none is configured",
+            "title": "Model"
+          },
+          "pending": {
+            "description": "Image references without a vector of this model",
+            "title": "Pending",
+            "type": "integer"
+          },
+          "requires_confirmation": {
+            "description": "A build must send confirm_usd ≥ the cost",
+            "title": "Requires Confirmation",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "model",
+          "identity_threshold",
+          "pending",
+          "estimated_usd",
+          "caps",
+          "blocking",
+          "requires_confirmation",
+          "confirm_above_usd"
+        ],
+        "title": "CapsuleBuildEstimateOut",
+        "type": "object"
+      },
+      "CapsuleBuildIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          }
+        },
+        "title": "CapsuleBuildIn",
+        "type": "object"
+      },
+      "CapsuleBuildOut": {
+        "description": "Step 12: the checklist, the coherence report, and the manifest of the next version\n(approved items only; a content-addressed preview, not canon).",
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CapsuleCheckOut"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "coherence": {
+            "$ref": "#/components/schemas/CoherenceOut"
+          },
+          "complete": {
+            "description": "Every required line of the checklist is met",
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "cost_usd": {
+            "description": "What embedding them cost (cost_ledger, Lab scope)",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "embedded": {
+            "description": "References embedded by this call",
+            "title": "Embedded",
+            "type": "integer"
+          },
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "manifest": {
+            "$ref": "#/components/schemas/CapsuleManifest"
+          },
+          "manifest_asset_id": {
+            "format": "uuid",
+            "title": "Manifest Asset Id",
+            "type": "string"
+          },
+          "manifest_sha256": {
+            "title": "Manifest Sha256",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entity_id",
+          "version",
+          "complete",
+          "checks",
+          "coherence",
+          "manifest",
+          "manifest_asset_id",
+          "manifest_sha256",
+          "embedded",
+          "cost_usd"
+        ],
+        "title": "CapsuleBuildOut",
+        "type": "object"
+      },
+      "CapsuleCheckOut": {
+        "properties": {
+          "covered": {
+            "title": "Covered",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "needed": {
+            "title": "Needed",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "sheet_set": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sheet set whose missing cells can be generated",
+            "title": "Sheet Set"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/CapsuleSlotOut"
+            },
+            "title": "Slots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "required",
+          "needed",
+          "covered",
+          "ok",
+          "sheet_set",
+          "slots"
+        ],
+        "title": "CapsuleCheckOut",
+        "type": "object"
+      },
       "CapsuleItemIn": {
         "additionalProperties": false,
         "properties": {
@@ -531,6 +750,10 @@
           "asset": {
             "$ref": "#/components/schemas/AssetOut"
           },
+          "attrs": {
+            "$ref": "#/components/schemas/ReferenceAttrs",
+            "description": "Metadata (angle, expression, pose, preset)"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -588,6 +811,19 @@
             "title": "Role",
             "type": "string"
           },
+          "source_output_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Lab output it was promoted from",
+            "title": "Source Output Id"
+          },
           "status": {
             "enum": [
               "candidate",
@@ -638,11 +874,151 @@
           "view_pitch",
           "outfit_slug",
           "embedding_model",
+          "attrs",
+          "source_output_id",
           "approved_at",
           "created_at",
           "asset"
         ],
         "title": "CapsuleItemOut",
+        "type": "object"
+      },
+      "CapsuleItemPatch": {
+        "additionalProperties": false,
+        "description": "Step 10: correct a reference before or after approving it.",
+        "properties": {
+          "attrs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceAttrs"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only the fields given change; a null clears that field"
+          },
+          "clear_outfit": {
+            "default": false,
+            "title": "Clear Outfit",
+            "type": "boolean"
+          },
+          "outfit_slug": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "pattern": "^[a-z0-9][a-z0-9-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null with clear_outfit: none",
+            "title": "Outfit Slug"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 32,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "view_pitch": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": -90.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View Pitch"
+          }
+        },
+        "title": "CapsuleItemPatch",
+        "type": "object"
+      },
+      "CapsuleManifest": {
+        "additionalProperties": false,
+        "description": "Content of one capsule version, stored as a content-addressed JSON asset.",
+        "properties": {
+          "anchors": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Anchors",
+            "type": "array"
+          },
+          "embedding_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Model"
+          },
+          "entity": {
+            "$ref": "#/components/schemas/EntityRef"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          },
+          "voice_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Asset Id"
+          },
+          "voice_settings": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Voice Settings",
+            "type": "object"
+          }
+        },
+        "required": [
+          "entity",
+          "version",
+          "items",
+          "anchors"
+        ],
+        "title": "CapsuleManifest",
         "type": "object"
       },
       "CapsuleRetireIn": {
@@ -658,6 +1034,38 @@
           "reason"
         ],
         "title": "CapsuleRetireIn",
+        "type": "object"
+      },
+      "CapsuleSlotOut": {
+        "properties": {
+          "covered_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The approved reference covering the cell",
+            "title": "Covered By"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "covered_by"
+        ],
+        "title": "CapsuleSlotOut",
         "type": "object"
       },
       "CapsuleVersionPublished": {
@@ -855,6 +1263,56 @@
           "latency_ms"
         ],
         "title": "CheckResult",
+        "type": "object"
+      },
+      "CoherenceOut": {
+        "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Embedder; null when none is configured",
+            "title": "Model"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "enum": [
+                  "anchors",
+                  "candidate_anchors"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/ItemScoreOut"
+            },
+            "title": "Scores",
+            "type": "array"
+          },
+          "threshold": {
+            "title": "Threshold",
+            "type": "number"
+          }
+        },
+        "required": [
+          "model",
+          "threshold",
+          "reference",
+          "scores"
+        ],
+        "title": "CoherenceOut",
         "type": "object"
       },
       "ConceptIn": {
@@ -3691,6 +4149,101 @@
         "title": "ImprovePromptOut",
         "type": "object"
       },
+      "InboxEntityOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "lifecycle": {
+            "title": "Lifecycle",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "universe_id",
+          "name",
+          "slug",
+          "kind",
+          "lifecycle"
+        ],
+        "title": "InboxEntityOut",
+        "type": "object"
+      },
+      "InboxReferenceOut": {
+        "description": "S16, Références: a candidate with its entity, the anchors it is judged against, and\nits identity score when both are embedded (no embedding call here).",
+        "properties": {
+          "anchors": {
+            "items": {
+              "$ref": "#/components/schemas/AssetOut"
+            },
+            "title": "Anchors",
+            "type": "array"
+          },
+          "below": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Below"
+          },
+          "entity": {
+            "$ref": "#/components/schemas/InboxEntityOut"
+          },
+          "identity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identity"
+          },
+          "item": {
+            "$ref": "#/components/schemas/CapsuleItemOut"
+          },
+          "threshold": {
+            "description": "identity_threshold (config/capsules.yaml)",
+            "title": "Threshold",
+            "type": "number"
+          }
+        },
+        "required": [
+          "item",
+          "entity",
+          "anchors",
+          "identity",
+          "below",
+          "threshold"
+        ],
+        "title": "InboxReferenceOut",
+        "type": "object"
+      },
       "Issue": {
         "properties": {
           "code": {
@@ -3718,6 +4271,32 @@
           "message"
         ],
         "title": "Issue",
+        "type": "object"
+      },
+      "ItemScoreOut": {
+        "properties": {
+          "below": {
+            "description": "Under identity_threshold: flagged",
+            "title": "Below",
+            "type": "boolean"
+          },
+          "identity": {
+            "description": "Cosine similarity to the anchors' centroid",
+            "title": "Identity",
+            "type": "number"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "identity",
+          "below"
+        ],
+        "title": "ItemScoreOut",
         "type": "object"
       },
       "KnowledgeGained": {
@@ -4630,6 +5209,33 @@
         "title": "Page[GenerationOut]",
         "type": "object"
       },
+      "Page_InboxReferenceOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InboxReferenceOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[InboxReferenceOut]",
+        "type": "object"
+      },
       "Page_ProfileRevisionOut_": {
         "properties": {
           "items": {
@@ -4982,6 +5588,111 @@
           "created_at"
         ],
         "title": "ProfileRevisionOut",
+        "type": "object"
+      },
+      "PromoteIn": {
+        "additionalProperties": false,
+        "description": "A Lab output becomes a candidate reference (step 10).",
+        "properties": {
+          "attrs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceAttrs"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Corrections to its attrs"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Default: the exploration's entity",
+            "title": "Entity Id"
+          },
+          "outfit_slug": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "pattern": "^[a-z0-9][a-z0-9-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outfit Slug"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "anchor",
+                  "view",
+                  "expression",
+                  "outfit",
+                  "detail",
+                  "motion",
+                  "voice",
+                  "negative",
+                  "style",
+                  "plate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Default: its sheet set's role",
+            "title": "Role"
+          }
+        },
+        "title": "PromoteIn",
+        "type": "object"
+      },
+      "PromoteManyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "output_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Output Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "output_ids"
+        ],
+        "title": "PromoteManyIn",
+        "type": "object"
+      },
+      "PromoteManyOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CapsuleItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PromoteManyOut",
         "type": "object"
       },
       "PromptDoc": {
@@ -6183,6 +6894,16 @@
             },
             "maxItems": 6,
             "title": "Extra",
+            "type": "array"
+          },
+          "only": {
+            "default": [],
+            "description": "Keys of the cells to make (default: all)",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Only",
             "type": "array"
           },
           "set": {
@@ -8134,6 +8855,106 @@
         ]
       }
     },
+    "/api/v1/capsule-items": {
+      "get": {
+        "description": "S16, Références: candidates waiting for a decision, oldest first.",
+        "operationId": "list_candidates_api_v1_capsule_items_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "universe_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Universe Id"
+            }
+          },
+          {
+            "description": "Opaque cursor from the previous page's next_cursor",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous page's next_cursor",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Page size (≤ 200)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size (≤ 200)",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_InboxReferenceOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Candidates",
+        "tags": [
+          "capsules"
+        ]
+      }
+    },
     "/api/v1/capsule-items/{item_id}": {
       "get": {
         "operationId": "read_item_api_v1_capsule_items__item_id__get",
@@ -8189,6 +9010,75 @@
           }
         ],
         "summary": "Read Item",
+        "tags": [
+          "capsules"
+        ]
+      },
+      "patch": {
+        "description": "Tags, metadata (the angle follows `attrs.view_yaw`), pitch, outfit.",
+        "operationId": "update_item_api_v1_capsule_items__item_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapsuleItemPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapsuleItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Item",
         "tags": [
           "capsules"
         ]
@@ -8287,7 +9177,7 @@
     },
     "/api/v1/capsule-items/{item_id}/retire": {
       "post": {
-        "description": "Take a reference out of the capsule for good (anchors included: this is a human).",
+        "description": "Take a reference out of the capsule for good: reject a candidate (with its reason),\nretire an approved one (an anchor: people only).",
         "operationId": "retire_item_api_v1_capsule_items__item_id__retire_post",
         "parameters": [
           {
@@ -9508,6 +10398,229 @@
         ]
       }
     },
+    "/api/v1/entities/{entity_id}/capsule/build": {
+      "post": {
+        "description": "Coverage, coherence and the manifest of the next version. Embeds the references\nthat have no vector yet (paid, reserved through BudgetGuard in the Lab scope).",
+        "operationId": "build_capsule_api_v1_entities__entity_id__capsule_build_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapsuleBuildIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapsuleBuildOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Build Capsule",
+        "tags": [
+          "capsules"
+        ]
+      }
+    },
+    "/api/v1/entities/{entity_id}/capsule/build/estimate": {
+      "post": {
+        "description": "What a build would embed and reserve (nothing is written).",
+        "operationId": "estimate_build_api_v1_entities__entity_id__capsule_build_estimate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapsuleBuildEstimateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Estimate Build",
+        "tags": [
+          "capsules"
+        ]
+      }
+    },
+    "/api/v1/entities/{entity_id}/capsule/promote": {
+      "post": {
+        "description": "Several sheet outputs at once, each with its set's role; all or nothing.",
+        "operationId": "promote_outputs_api_v1_entities__entity_id__capsule_promote_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoteManyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromoteManyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Promote Outputs",
+        "tags": [
+          "capsules"
+        ]
+      }
+    },
     "/api/v1/entities/{entity_id}/history": {
       "get": {
         "description": "Events of the entity, most recent decision first.",
@@ -10512,6 +11625,97 @@
         "summary": "Update Output",
         "tags": [
           "generations"
+        ]
+      }
+    },
+    "/api/v1/generation-outputs/{output_id}/promote": {
+      "post": {
+        "description": "A Lab output becomes a candidate reference: its tags and metadata come along, its role\nis its sheet set's unless given. Approving it stays a separate, human decision.",
+        "operationId": "promote_output_api_v1_generation_outputs__output_id__promote_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "output_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Output Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapsuleItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Promote Output",
+        "tags": [
+          "capsules"
         ]
       }
     },

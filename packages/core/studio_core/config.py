@@ -81,6 +81,7 @@ class EmbeddingConfig(BaseModel):
     modal_class: str = Field(min_length=1)
     batch_size: int = Field(gt=0, le=256)
     timeout_s: float = Field(gt=0)
+    usd_per_image: float = Field(ge=0)
     roles: tuple[str, ...] = Field(min_length=1)
 
 
@@ -229,6 +230,7 @@ class SheetSetPreset(BaseModel):
     prompt: str = Field(min_length=1)
     framing: SheetFramingName | None = None
     free: Literal["expression", "pose"] | None = None  # the field of cells a person adds
+    role: Literal["view", "expression", "outfit", "detail"] = "view"  # capsule role (step 10)
     cells: list[SheetCellPreset] = Field(min_length=1, max_length=10)
 
 
@@ -264,6 +266,75 @@ def load_lab_presets(config_dir: Path) -> LabPresetsConfig:
         return LabPresetsConfig.model_validate(load_yaml("lab_presets.yaml", config_dir))
     except ValidationError as exc:
         raise ConfigError(f"invalid {config_dir / 'lab_presets.yaml'}: {exc}") from exc
+
+
+# ---------------------------------------------------------------- capsules
+class CapsuleCheck(BaseModel):
+    """One line of a capsule's checklist (17.7, step 12), counted on approved items only.
+
+    `anchor`: approved anchors. Otherwise items of `role`; with `sheet_set` and `match`, the
+    cells of that sheet set are the slots to fill (a view covers the cell of the nearest
+    yaw within `yaw_tolerance_deg`; an expression the cell of the same expression) and
+    `min` (default: every cell) of them must be covered; without, `min` items are needed."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    key: str = Field(pattern=_SLUG)
+    label: str = Field(min_length=1)
+    required: bool = True
+    anchor: bool = False
+    role: str | None = None
+    sheet_set: str | None = None
+    match: Literal["view_yaw", "expression", "pose"] | None = None
+    min: int | None = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def _counted(self) -> CapsuleCheck:
+        if self.anchor == (self.role is not None):
+            raise ValueError(f"check {self.key}: either anchor, or a role")
+        if (self.sheet_set is None) != (self.match is None):
+            raise ValueError(f"check {self.key}: sheet_set and match go together")
+        if self.sheet_set is None and self.min is None:
+            raise ValueError(f"check {self.key}: without a sheet set, say how many (min)")
+        return self
+
+
+class CapsulesConfig(BaseModel):
+    """Checklists by entity kind, the yaw tolerance of a view, the identity threshold
+    (capsules.yaml)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    identity_threshold: float = Field(gt=0, lt=1)
+    yaw_tolerance_deg: int = Field(ge=0, le=90)
+    checklists: dict[str, list[CapsuleCheck]] = {}
+
+    @model_validator(mode="after")
+    def _unique_keys(self) -> CapsulesConfig:
+        for kind, checks in self.checklists.items():
+            keys = [c.key for c in checks]
+            if len(keys) != len(set(keys)):
+                raise ValueError(f"checklist {kind}: duplicate keys")
+        return self
+
+
+def load_capsules_config(
+    config_dir: Path, presets: LabPresetsConfig | None = None
+) -> CapsulesConfig:
+    """`presets` given: every `sheet_set` must name a sheet set of that kind."""
+    try:
+        config = CapsulesConfig.model_validate(load_yaml("capsules.yaml", config_dir))
+    except ValidationError as exc:
+        raise ConfigError(f"invalid {config_dir / 'capsules.yaml'}: {exc}") from exc
+    if presets is not None:
+        for kind, checks in config.checklists.items():
+            for check in checks:
+                if check.sheet_set and check.sheet_set not in presets.sheets.get(kind, {}):
+                    raise ConfigError(
+                        f"capsules.yaml: check {kind}.{check.key} names no sheet set "
+                        f"{check.sheet_set!r} of lab_presets.yaml"
+                    )
+    return config
 
 
 class RetryConfig(BaseModel):

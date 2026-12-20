@@ -86,6 +86,8 @@ describe("step rail", () => {
       "Comparer",
       "Planche",
       "Tags",
+      "Références",
+      "Capsule",
     ]);
   });
 
@@ -216,8 +218,8 @@ describe("sheet", () => {
 
   it("builds the request and the total of the sets ticked", () => {
     expect(sheetRequest(["views", "expressions"], { expressions: ["malicieux"] })).toEqual([
-      { set: "views", extra: [] },
-      { set: "expressions", extra: ["malicieux"] },
+      { set: "views", extra: [], only: [] },
+      { set: "expressions", extra: ["malicieux"], only: [] },
     ]);
     const priced = [
       { set: "views", label: "Vues", cells: [], free: null, estimated_usd: 0.24 },

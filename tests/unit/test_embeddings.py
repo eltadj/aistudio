@@ -29,6 +29,7 @@ CONFIG = EmbeddingConfig(
     modal_class="DinoEmbedder",
     batch_size=2,
     timeout_s=5,
+    usd_per_image=0.0005,
     roles=("anchor", "view"),
 )
 

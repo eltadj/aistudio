@@ -38,6 +38,8 @@ export function capsuleItem({
     view_pitch: 0,
     outfit_slug: "yellow-raincoat",
     embedding_model: null,
+    attrs: { ir_version: "1", view_yaw: kind === "image" ? 0 : null },
+    source_output_id: null,
     approved_at: "2026-01-01T00:00:00Z",
     created_at: "2026-01-01T00:00:00Z",
     asset: {

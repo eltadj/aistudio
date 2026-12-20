@@ -145,11 +145,12 @@ class Paint:
     @classmethod
     def of(cls, body: Mapping[str, Any], index: int) -> Paint:
         references = [r["sha256"] for r in body["references"]]
+        roles = [str(r.get("role", "")) for r in body["references"]]
         text = fingerprint_text(body["prompt"], body.get("instruction", ""))
         return cls(
             colour=fingerprint_colour(text, references[0] if references else None, index),
             band=band_values(index, body["spec_hash"]),
-            metadata=fake_metadata(body["spec_hash"], index, references),
+            metadata=fake_metadata(body["spec_hash"], index, references, roles),
         )
 
 

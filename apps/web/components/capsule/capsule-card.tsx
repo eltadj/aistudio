@@ -1,0 +1,273 @@
+"use client";
+
+import { AlertTriangle, Check, Circle } from "lucide-react";
+import type { ReactNode } from "react";
+import {
+  type CapsuleBuild,
+  type CapsuleCheck,
+  type CapsuleItem,
+  coverage,
+  flagged,
+  formatScore,
+  referenceLabel,
+  shortSha,
+} from "@/lib/capsule";
+import { cn } from "@/lib/utils";
+import { type AssetSrc, RefImage, storedSrc } from "./reference-review";
+
+const SLOT_HEIGHT = 72;
+
+function Slot({
+  label,
+  item,
+  srcOf,
+}: {
+  label: string;
+  item: CapsuleItem | undefined;
+  srcOf: AssetSrc;
+}) {
+  return (
+    <li
+      data-testid="capsule-slot"
+      data-covered={String(Boolean(item))}
+      className="flex flex-col items-start gap-1"
+    >
+      {item ? (
+        <RefImage asset={item.asset} alt={label} height={SLOT_HEIGHT} srcOf={srcOf} />
+      ) : (
+        <span
+          className="flex items-end rounded-chip border border-dashed border-line-strong p-1 text-[0.6875rem] text-ink-muted"
+          style={{ height: SLOT_HEIGHT, width: Math.round(SLOT_HEIGHT * 0.75) }}
+        >
+          manque
+        </span>
+      )}
+      <span className="max-w-24 text-[0.6875rem] leading-tight text-ink-muted">{label}</span>
+    </li>
+  );
+}
+
+function CheckRow({
+  check,
+  items,
+  srcOf,
+}: {
+  check: CapsuleCheck;
+  items: ReadonlyMap<string, CapsuleItem>;
+  srcOf: AssetSrc;
+}) {
+  const anchors = [...items.values()].filter((i) => i.status === "approved" && i.is_anchor);
+  const voices = [...items.values()].filter((i) => i.status === "approved" && i.role === "voice");
+  const shown = check.key === "anchor" ? anchors : check.key === "voice" ? voices : [];
+  return (
+    <li
+      data-testid="capsule-check"
+      data-key={check.key}
+      data-ok={String(check.ok)}
+      className="flex flex-col gap-2 border-b border-line pb-3 last:border-b-0"
+    >
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {check.ok ? (
+          <Check aria-hidden="true" className="size-4 text-approved" />
+        ) : (
+          <Circle
+            aria-hidden="true"
+            className={cn("size-4", check.required ? "text-candidate" : "text-ink-faint")}
+          />
+        )}
+        <span className="font-medium">{check.label}</span>
+        <span className="text-ink-muted tabular-nums" data-testid="capsule-check-count">
+          {coverage(check)}
+        </span>
+        <span className="text-xs text-ink-muted">
+          {check.required ? "obligatoire" : "facultatif"}
+        </span>
+        {check.key === "voice" && !check.ok && (
+          <span className="text-xs text-ink-muted">· arrive avec l’étape Voix</span>
+        )}
+      </div>
+      {check.slots.length > 0 && (
+        <ul className="flex flex-wrap gap-2 pl-6">
+          {check.slots.map((s) => (
+            <Slot
+              key={s.key}
+              label={s.label}
+              item={s.covered_by ? items.get(s.covered_by) : undefined}
+              srcOf={srcOf}
+            />
+          ))}
+        </ul>
+      )}
+      {shown.length > 0 && (
+        <ul className="flex flex-wrap gap-2 pl-6">
+          {shown.map((i) => (
+            <li key={i.id}>
+              <RefImage
+                asset={i.asset}
+                alt={referenceLabel(i)}
+                height={SLOT_HEIGHT}
+                srcOf={srcOf}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+const REFERENCE_NAMES = {
+  anchors: "aux ancres approuvées",
+  candidate_anchors: "aux ancres encore candidates",
+} as const;
+
+/**
+ * Step 12, Capsule (docs/plan.md 17.7): the checklist of the character's capsule (anchor,
+ * views, expressions, voice) with what covers each cell, the coherence report (references
+ * under the identity threshold) and the manifest of the next version, content-addressed.
+ */
+export function CapsuleCard({
+  build,
+  items,
+  stale,
+  measure,
+  generate,
+  srcOf = storedSrc,
+}: {
+  build: CapsuleBuild | null;
+  items: readonly CapsuleItem[];
+  /** Approved references changed since this build. */
+  stale: boolean;
+  /** The paid check (its estimate shows first). */
+  measure: ReactNode;
+  /** « Générer les manquants », when the sheet can make them. */
+  generate: ReactNode | null;
+  srcOf?: AssetSrc;
+}) {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const missing = build?.checks.filter((c) => c.required && !c.ok).map((c) => c.label) ?? [];
+  const low = build ? flagged(build) : [];
+  return (
+    <section
+      aria-label="Capsule"
+      data-testid="capsule-card"
+      className="flex flex-col gap-4 rounded-card border border-line bg-panel p-4"
+    >
+      <header className="flex flex-wrap items-center gap-3">
+        <h2 className="mr-auto text-sm font-semibold">
+          12 · Capsule
+          {build && <span className="font-normal text-ink-muted"> · version {build.version}</span>}
+        </h2>
+        {measure}
+      </header>
+
+      {!build ? (
+        <p className="text-sm text-ink-muted" data-testid="capsule-unchecked">
+          Vérifiez la capsule pour voir ce qui la compose, ce qui manque et la cohérence des
+          références.
+        </p>
+      ) : (
+        <>
+          {stale && (
+            <p className="text-xs text-candidate" data-testid="capsule-stale">
+              Des références ont changé depuis la vérification : vérifiez de nouveau.
+            </p>
+          )}
+          <div
+            data-testid="capsule-checklist"
+            data-complete={String(build.complete)}
+            className={cn(
+              "rounded-chip border px-3 py-2 text-sm",
+              build.complete
+                ? "border-approved/40 bg-approved-soft text-approved"
+                : "border-candidate/40 bg-candidate-soft text-candidate",
+            )}
+          >
+            {build.complete
+              ? "Capsule complète : elle peut entrer au canon (étape 13, à venir)."
+              : `Il manque : ${missing.join(", ")}.`}
+          </div>
+          <ul className="flex flex-col gap-3" aria-label="Liste de contrôle">
+            {build.checks.map((c) => (
+              <CheckRow key={c.key} check={c} items={byId} srcOf={srcOf} />
+            ))}
+          </ul>
+          {generate}
+
+          <section
+            aria-label="Cohérence"
+            data-testid="capsule-coherence"
+            className="flex flex-col gap-2"
+          >
+            <h3 className="text-xs font-medium text-ink-muted">Cohérence de l’identité</h3>
+            {build.coherence.model === null ? (
+              <p className="text-xs text-ink-muted">
+                Aucun modèle d’empreinte n’est configuré : la cohérence n’est pas mesurée.
+              </p>
+            ) : build.coherence.reference === null ? (
+              <p className="text-xs text-ink-muted">Marquez une ancre pour mesurer la cohérence.</p>
+            ) : (
+              <>
+                <p className="text-xs text-ink-muted">
+                  Comparée {REFERENCE_NAMES[build.coherence.reference]}, seuil{" "}
+                  {formatScore(build.coherence.threshold)} ({build.coherence.scores.length} mesurée
+                  {build.coherence.scores.length > 1 ? "s" : ""}).
+                </p>
+                {low.length === 0 ? (
+                  <p className="text-xs text-approved" data-testid="coherence-ok">
+                    Aucune référence sous le seuil.
+                  </p>
+                ) : (
+                  <ul className="flex flex-wrap gap-3">
+                    {low.map((s) => {
+                      const item = byId.get(s.item_id);
+                      return (
+                        <li
+                          key={s.item_id}
+                          data-testid="flagged-item"
+                          data-item-id={s.item_id}
+                          className="flex flex-col items-start gap-1"
+                        >
+                          {item && (
+                            <span className="rounded-chip border-2 border-danger">
+                              <RefImage
+                                asset={item.asset}
+                                alt={referenceLabel(item)}
+                                height={SLOT_HEIGHT}
+                                srcOf={srcOf}
+                              />
+                            </span>
+                          )}
+                          <span className="flex items-center gap-1 text-[0.6875rem] text-danger">
+                            <AlertTriangle aria-hidden="true" className="size-3" />
+                            {formatScore(s.identity)}
+                            {item && (
+                              <span className="text-ink-muted">· {referenceLabel(item)}</span>
+                            )}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </>
+            )}
+          </section>
+
+          <footer
+            data-testid="capsule-manifest"
+            data-sha={build.manifest_sha256}
+            className="flex flex-wrap items-center gap-2 border-t border-line pt-3 text-xs text-ink-muted"
+          >
+            Manifeste v{build.version} · {build.manifest.items.length} référence
+            {build.manifest.items.length > 1 ? "s" : ""} approuvée
+            {build.manifest.items.length > 1 ? "s" : ""} ·{" "}
+            <span className="font-mono" title={build.manifest_sha256}>
+              sha256 {shortSha(build.manifest_sha256)}
+            </span>
+          </footer>
+        </>
+      )}
+    </section>
+  );
+}
