@@ -1,48 +1,47 @@
-# Fly.io app of the studio API and the Lab worker (docs/deploy.md, M8-07a).
-#   fly launch --no-deploy --copy-config --name <app>   (once, from the repository root)
-#   fly deploy
-# Secrets (fly secrets set …) are listed in docs/deploy.md; none belong in this file.
-app = "studio-api"
-primary_region = "fra"
+# fly.toml app configuration file generated for aistudio-h2tb3q on 2026-12-20T23:19:33Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'aistudio-h2tb3q'
+primary_region = 'fra'
 
 [build]
-  dockerfile = "infra/deploy/Dockerfile"
+  dockerfile = 'infra/deploy/Dockerfile'
 
 [deploy]
-  # Migrations run once per release, before the new machines start.
-  release_command = "alembic upgrade head"
+  release_command = 'alembic upgrade head'
 
 [env]
-  STUDIO_ENV = "prod"
-  LOG_LEVEL = "INFO"
-  TEMPORAL_TASK_QUEUE = "studio"
+  LOG_LEVEL = 'INFO'
+  STUDIO_ENV = 'prod'
+  TEMPORAL_TASK_QUEUE = 'studio'
 
 [processes]
-  api = "uvicorn services.api.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips *"
-  worker = "python -m services.worker.main"
+  api = 'uvicorn services.api.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips *'
+  worker = 'python -m services.worker.main'
 
 [http_service]
-  processes = ["api"]
   internal_port = 8000
   force_https = true
-  # Live updates are a long SSE request: keep one API machine up, never stopped mid-stream.
-  auto_stop_machines = "off"
+  auto_stop_machines = 'off'
   auto_start_machines = true
   min_machines_running = 1
+  processes = ['api']
 
   [http_service.concurrency]
-    type = "requests"
-    soft_limit = 50
+    type = 'requests'
     hard_limit = 200
+    soft_limit = 50
 
   [[http_service.checks]]
-    grace_period = "20s"
-    interval = "30s"
-    timeout = "5s"
-    method = "GET"
-    path = "/api/v1/health"
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '20s'
+    method = 'GET'
+    path = '/api/v1/health'
 
 [[vm]]
-  processes = ["api", "worker"]
-  size = "shared-cpu-1x"
-  memory = "1gb"
+  size = 'shared-cpu-1x'
+  memory = '1gb'
+  processes = ['api', 'worker']
