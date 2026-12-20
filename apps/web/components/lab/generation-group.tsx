@@ -14,9 +14,11 @@ import {
   formatClock,
   isActive,
   outputMedia,
+  paramsRatio,
   pendingOutputs,
+  videoSummary,
 } from "@/lib/lab";
-import { mediaRatio } from "@/lib/media";
+import { formatDuration, mediaRatio } from "@/lib/media";
 import { cn } from "@/lib/utils";
 
 /** Height of an output in the gallery; its width follows the media's real ratio. */
@@ -60,13 +62,18 @@ export function OutputCard({
   onOpen: () => void;
   onKeep: () => void;
   onReject: () => void;
-  /** The image to show in place of the stored one (the /dev/ui gallery). */
+  /** The image to show in place of the stored one; a video's poster (the /dev/ui gallery). */
   src?: string;
   /** Offered in the journey: pick 2 to 4 outputs to compare. */
   compare?: CompareToggle;
 }) {
   const stored = outputMedia(output, total);
-  const item = src ? { ...stored, src, thumbSrc: null } : stored;
+  const item =
+    src === undefined
+      ? stored
+      : stored.kind === "video"
+        ? { ...stored, src: "", thumbSrc: src }
+        : { ...stored, src, thumbSrc: null };
   const width = Math.round(OUTPUT_HEIGHT * mediaRatio(item));
   return (
     <div
@@ -79,7 +86,14 @@ export function OutputCard({
     >
       <button
         type="button"
-        aria-label={`${item.label}${STATE_MARKS[output.state] ? ` ${STATE_MARKS[output.state]}` : ""}`}
+        aria-label={[
+          item.label,
+          // The duration a video or a sound shows on its card is part of its name.
+          item.kind === "image" ? null : formatDuration(item.durationMs),
+          STATE_MARKS[output.state] ?? null,
+        ]
+          .filter(Boolean)
+          .join(" ")}
         aria-pressed={selected}
         onClick={onSelect}
         onDoubleClick={onOpen}
@@ -231,7 +245,11 @@ export function GenerationGroup({
   const g = generation;
   const waiting = pendingOutputs(g);
   const first = g.outputs[0];
-  const ratio = first ? mediaRatio(outputMedia(first, g.n_outputs)) : 3 / 4;
+  // Outputs still awaited take the ratio the parameters announce (a 16:9 video, a portrait).
+  const ratio = first
+    ? mediaRatio(outputMedia(first, g.n_outputs))
+    : (paramsRatio(g.params ?? {}) ?? 3 / 4);
+  const video = g.media === "video" ? videoSummary(g.params ?? {}) : null;
   const settled = g.status === "completed";
   const operator = OPERATOR_LABELS[g.operator] ?? g.operator;
   return (
@@ -256,6 +274,11 @@ export function GenerationGroup({
             <span className="text-ink">{g.prompt || "—"}</span>
           )}
         </div>
+        {video && (
+          <span className="tabular-nums" data-testid="generation-video">
+            {video}
+          </span>
+        )}
         <span>{modelName}</span>
         <CostChip
           usd={settled ? g.cost_usd : g.estimated_usd}

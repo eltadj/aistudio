@@ -17,7 +17,6 @@ person sees them and may accept them (step 12).
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -31,6 +30,7 @@ from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound
 from studio_core.ir import CapsuleManifest, EntityProfile
 from studio_core.lab.capsule_build import CapsuleBuilder
 from studio_core.lab.drafts import DRAFT_SLUG_PREFIX
+from studio_core.lab.manifests import read_manifest
 from studio_core.ledger.changesets import ChangeSetService
 from studio_core.ledger.events import (
     CapsuleVersionPublished,
@@ -152,9 +152,7 @@ class CanonEntryService:
         asset: models.Asset | None = None
         if published is not None:
             asset = await self.assets.by_sha256(published.manifest_sha256)
-            if asset is not None:
-                raw = await self.assets.store.get_bytes(asset.storage_key)
-                manifest = CapsuleManifest.model_validate(json.loads(raw))
+            manifest = await read_manifest(self.assets, published.manifest_sha256)
         report = ChangeSetService.report_of(change_set)
         gaps = [f.evidence for f in report.lint if f.rule_id == CAPSULE_COVERAGE]
         return CanonEntry(change_set=change_set, manifest=manifest, manifest_asset=asset, gaps=gaps)

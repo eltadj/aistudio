@@ -1026,9 +1026,9 @@ export interface paths {
         /**
          * Plan References
          * @description References proposed for a prompt (rules-1, Lab version): for each mentioned entity
-         *     its anchor and the view closest to the camera preset, in its outfit; the images of the
-         *     prompt and the exploration's pinned ones; a complement by score; then the overrides.
-         *     Nothing is written.
+         *     its anchor and the view closest to the camera preset, in its outfit (a canonical entity
+         *     from the capsule version in force); the images of the prompt and the exploration's
+         *     pinned ones; a complement by score; then the overrides. Nothing is written.
          */
         post: operations["plan_references_api_v1_references_plan_post"];
         delete?: never;
@@ -2670,6 +2670,13 @@ export interface components {
              * @description Outputs copied to our store, by index (rejected ones hidden by default)
              */
             outputs: components["schemas"]["GenerationOutputOut"][];
+            /**
+             * Params
+             * @description The model's parameters of the spec (size of an image, duration and ratio of a video…), to draw the outputs still awaited at their ratio
+             */
+            params: {
+                [key: string]: unknown;
+            };
             /** Parent Generation Id */
             parent_generation_id: string | null;
             /**
@@ -2804,6 +2811,13 @@ export interface components {
              * @description Outputs copied to our store, by index (rejected ones hidden by default)
              */
             outputs: components["schemas"]["GenerationOutputOut"][];
+            /**
+             * Params
+             * @description The model's parameters of the spec (size of an image, duration and ratio of a video…), to draw the outputs still awaited at their ratio
+             */
+            params: {
+                [key: string]: unknown;
+            };
             /** Parent Generation Id */
             parent_generation_id: string | null;
             /**

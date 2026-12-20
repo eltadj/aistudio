@@ -3348,6 +3348,12 @@
             "title": "Outputs",
             "type": "array"
           },
+          "params": {
+            "additionalProperties": true,
+            "description": "The model's parameters of the spec (size of an image, duration and ratio of a video…), to draw the outputs still awaited at their ratio",
+            "title": "Params",
+            "type": "object"
+          },
           "parent_generation_id": {
             "anyOf": [
               {
@@ -3482,6 +3488,7 @@
           "prompt",
           "prompt_doc",
           "n_outputs",
+          "params",
           "estimated_usd",
           "cost_usd",
           "error",
@@ -3703,6 +3710,12 @@
             "title": "Outputs",
             "type": "array"
           },
+          "params": {
+            "additionalProperties": true,
+            "description": "The model's parameters of the spec (size of an image, duration and ratio of a video…), to draw the outputs still awaited at their ratio",
+            "title": "Params",
+            "type": "object"
+          },
           "parent_generation_id": {
             "anyOf": [
               {
@@ -3797,6 +3810,7 @@
           "prompt",
           "prompt_doc",
           "n_outputs",
+          "params",
           "estimated_usd",
           "cost_usd",
           "error",
@@ -12913,7 +12927,7 @@
     },
     "/api/v1/references/plan": {
       "post": {
-        "description": "References proposed for a prompt (rules-1, Lab version): for each mentioned entity\nits anchor and the view closest to the camera preset, in its outfit; the images of the\nprompt and the exploration's pinned ones; a complement by score; then the overrides.\nNothing is written.",
+        "description": "References proposed for a prompt (rules-1, Lab version): for each mentioned entity\nits anchor and the view closest to the camera preset, in its outfit (a canonical entity\nfrom the capsule version in force); the images of the prompt and the exploration's\npinned ones; a complement by score; then the overrides. Nothing is written.",
         "operationId": "plan_references_api_v1_references_plan_post",
         "requestBody": {
           "content": {

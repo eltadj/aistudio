@@ -14,20 +14,26 @@ import {
   readWavTone,
   sha256Hex,
   solidPng,
+  videoFrame,
 } from "./media";
 
 // The guided journey "Nouveau personnage", steps 1 to 14 (docs/plan.md 17.7, S5; L1-07 to
-// L1-10), with the references of S16, in an empty universe made for the run (the e2e database is kept between runs, and other specs
-// count Moon Laundromat's entities), with the real API, the Lab worker and object storage
-// (scripts/e2e_api.py). Claude answers from a FakeLLM (an Arthur profile, tags for any image);
-// fake.image paints the section 19 fingerprint into every output; the FingerprintEmbedder scores
-// an image made from the concept close to it, and one made from another concept far from it.
+// L1-10), with the references of S16, then a video shot with the new canonical character
+// (L1-11). In an empty universe made for the run (the e2e database is kept between runs, and
+// other specs count Moon Laundromat's entities), with the real API, the Lab worker and object
+// storage (scripts/e2e_api.py). Claude answers from a FakeLLM (an Arthur profile, tags for any
+// image); fake.image and fake.video paint the section 19 fingerprint into every output; the
+// FingerprintEmbedder scores an image made from the concept close to it, and one made from
+// another concept far from it.
 
 const SKETCH_COLOUR: RGB = [210, 160, 40];
 /** JPEG thumbnails of a solid colour stay within a few levels of it. */
 const THUMB_TOLERANCE = 8;
 /** The views set of config/lab_presets.yaml: front, ¾ left and right, profiles, back. */
 const VIEW_YAWS = [0, -45, 45, -90, 90, 180];
+/** The video shot of L1-11, in seconds; its colour survives H.264 within a few levels. */
+const VIDEO_S = 4;
+const VIDEO_TOLERANCE = 8;
 
 interface Output {
   id: string;
@@ -74,7 +80,7 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
 });
 
-test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3 compared side by side, a sheet of 6 views with their angle, tags that persist, resumed from home, 6 views and 1 anchor approved make the checklist green, a view from another concept is flagged, S16 rejects a candidate, three voices heard and one chosen into the capsule, the canon entry approved, and the seal in the @ picker and the library", async ({
+test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3 compared side by side, a sheet of 6 views with their angle, tags that persist, resumed from home, 6 views and 1 anchor approved make the checklist green, a view from another concept is flagged, S16 rejects a candidate, three voices heard and one chosen into the capsule, the canon entry approved, the seal in the @ picker, a video with him from capsule v1, and the library", async ({
   page,
 }) => {
   test.setTimeout(420_000);
@@ -581,6 +587,86 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
     "aria-label",
     "Canon v1",
   );
+  await page.keyboard.press("Escape");
+  for (let i = 0; i < "@Arth".length; i++) await page.keyboard.press("Backspace");
+  await page.keyboard.type("walks through the rain at night");
+
+  // L1-11: a video with him. The composer switches to video, whose duration and ratio the
+  // picker offers; his references are those of capsule v1, his anchor first.
+  const switcher = page.getByTestId("media-switch");
+  await switcher.locator('[data-media="video"]').click();
+  await expect(switcher.locator('[data-media="video"]')).toHaveAttribute("aria-pressed", "true");
+  const picker = page.getByTestId("model-picker");
+  await picker.locator('[data-param="duration"]').fill(String(VIDEO_S));
+  await picker.locator('[data-param="ratio"]').selectOption("16:9");
+  const canonEntry = await api<{
+    manifest: { items: { asset_id: string; sha256: string; media: string }[]; anchors: string[] };
+  }>(page, `/api/v1/entities/${entityId}/canonize`);
+  const images = canonEntry.manifest.items.filter((i) => i.media === "image");
+  const anchorSha = images.find((i) => i.asset_id === canonEntry.manifest.anchors[0])!.sha256;
+  const auto = page.locator('[data-testid="planned-reference"][data-source="auto"]');
+  await expect(auto).toHaveCount(images.length);
+  expect((await auto.evaluateAll((n) => n.map((e) => e.dataset.assetId!))).sort()).toEqual(
+    images.map((i) => i.asset_id).sort(),
+  );
+  // Each reason (the chip's tooltip) names the capsule version it comes from.
+  await expect(auto.locator('[title$="· capsule v1"]')).toHaveCount(images.length);
+  await expect(page.getByTestId("launch")).toHaveText(/Générer la vidéo/);
+  await expect(page.getByTestId("launch")).toBeEnabled();
+  await page.getByTestId("launch").click();
+
+  const videoGroup = page.getByTestId("generation-group").first();
+  await expect(videoGroup.getByTestId("generation-video")).toHaveText(`${VIDEO_S} s · 16:9`);
+  await expect(videoGroup).toHaveAttribute("data-status", "completed", { timeout: 90_000 });
+  const videoDetail = await api<{
+    request: {
+      prompt: string;
+      instruction?: string;
+      duration: number;
+      ratio: string;
+      references: { sha256: string }[];
+    };
+    outputs: { asset: { id: string; sha256: string; duration_ms: number; fps: number } }[];
+  }>(page, `/api/v1/generations/${(await videoGroup.getAttribute("data-generation-id"))!}`);
+  const sent = videoDetail.request;
+  expect([sent.duration, sent.ratio]).toEqual([VIDEO_S, "16:9"]);
+  expect(sent.references.map((r) => r.sha256).sort()).toEqual(images.map((i) => i.sha256).sort());
+  expect(sent.references[0]!.sha256).toBe(anchorSha);
+
+  // The card plays its own bytes, for the duration asked (± 1 frame), in the expected colour.
+  const [clip] = videoDetail.outputs;
+  const frame = 1 / clip!.asset.fps;
+  expect(Math.abs(clip!.asset.duration_ms / 1000 - VIDEO_S)).toBeLessThanOrEqual(frame);
+  const cardVideo = videoGroup.getByTestId("card-video");
+  await expect(cardVideo).toHaveAttribute("src", `/api/v1/assets/${clip!.asset.id}/content`);
+  const clipBytes = await fetchBytes(page, (await cardVideo.getAttribute("src"))!);
+  expect(sha256Hex(clipBytes)).toBe(clip!.asset.sha256);
+  await expect
+    .poll(() => cardVideo.evaluate((v: HTMLVideoElement) => v.readyState))
+    .toBeGreaterThanOrEqual(1);
+  const shownS = await cardVideo.evaluate((v: HTMLVideoElement) => v.duration);
+  expect(Math.abs(shownS - VIDEO_S)).toBeLessThanOrEqual(frame);
+  // Its frames are painted with the fingerprint of output 0 (prompt and first reference).
+  const decoded = await videoFrame(page, clipBytes, VIDEO_S / 2);
+  expect(decoded.width / decoded.height).toBeCloseTo(16 / 9, 2);
+  const expectedColour = fingerprintColour(
+    fingerprintText(sent.prompt, sent.instruction ?? ""),
+    anchorSha,
+    0,
+  );
+  expect(closeTo(decoded.centre, expectedColour, VIDEO_TOLERANCE)).toBe(true);
+  await videoGroup.getByTestId("output-card").hover();
+  await expect
+    .poll(() => cardVideo.evaluate((v: HTMLVideoElement) => v.currentTime))
+    .toBeGreaterThan(0);
+  // The viewer plays it too.
+  await videoGroup.getByTestId("output-card").locator("[data-output-button]").dblclick();
+  const viewerVideo = page.getByTestId("viewer-video");
+  await expect(viewerVideo).toHaveAttribute("src", `/api/v1/assets/${clip!.asset.id}/content`);
+  await page.getByRole("button", { name: "Lecture" }).click();
+  await expect
+    .poll(() => viewerVideo.evaluate((v: HTMLVideoElement) => v.currentTime))
+    .toBeGreaterThan(0.2);
   await page.keyboard.press("Escape");
 
   // The library card: the badge « Canon v1 » and the entity's main image (the concept chosen

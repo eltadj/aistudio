@@ -85,6 +85,7 @@ interface Live {
   onChange?: (prompt: PromptDoc) => void;
   onSubmit?: (prompt: PromptDoc) => void;
   language: string;
+  placeholder: string;
   menu: MentionMenuState | null;
   active: number;
   setMenu: (menu: MentionMenuState | null) => void;
@@ -147,7 +148,10 @@ const EXTENSIONS = (placeholder: string) => [
   Paragraph,
   Text,
   UndoRedo,
-  Placeholder.configure({ placeholder }),
+  // Read at each rendering: the composer changes it with the medium (L1-11).
+  Placeholder.configure({
+    placeholder: ({ editor }) => storage(editor).live?.placeholder ?? placeholder,
+  }),
   PromptRef,
   PromptBridge,
   Mention.extend({
@@ -271,17 +275,22 @@ export function PromptEditor({
   // The editor is built once: its callbacks read the latest values from its own storage.
   useEffect(() => {
     if (!editor) return;
+    const before = storage(editor).live?.placeholder;
     storage(editor).live = {
       source,
       onChange,
       onSubmit,
       language,
+      placeholder: placeholder ?? "",
       menu,
       active,
       setMenu,
       setActive,
     };
-  }, [editor, source, onChange, onSubmit, language, menu, active]);
+    // A new placeholder shows at the next rendering of the view: ask for one.
+    if (before !== undefined && before !== placeholder && !editor.isDestroyed)
+      editor.view.dispatch(editor.state.tr);
+  }, [editor, source, onChange, onSubmit, language, placeholder, menu, active]);
 
   // The universe may become known after `@` was typed: search again with it.
   const query = menu?.query;

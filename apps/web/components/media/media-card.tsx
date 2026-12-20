@@ -71,7 +71,7 @@ export function MediaCard({
     visual = (
       <video
         ref={video}
-        src={item.src}
+        src={item.src || undefined}
         poster={item.thumbSrc ?? undefined}
         muted
         loop

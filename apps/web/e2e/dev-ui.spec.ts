@@ -325,6 +325,16 @@ test.describe("component gallery: Creative Lab", () => {
 
   test("references and the paid button in each state", async ({ page }) => {
     const section = page.getByTestId("section-lab-composer");
+    // The medium: video chosen, then image; a medium without a model stays disabled.
+    const [both, imageOnly] = await section.getByTestId("media-switch").all();
+    await expect(both!.locator('[aria-pressed="true"]')).toHaveText("Vidéo");
+    await both!.getByRole("button", { name: "Image" }).click();
+    await expect(both!.locator('[aria-pressed="true"]')).toHaveText("Image");
+    await expect(imageOnly!.getByRole("button", { name: "Vidéo" })).toBeDisabled();
+    await expect(imageOnly!.getByRole("button", { name: "Vidéo" })).toHaveAttribute(
+      "title",
+      "Aucun modèle de vidéo n’est disponible ici.",
+    );
     const tray = section.getByTestId("reference-tray").first();
     await expect(tray.getByTestId("planned-reference")).toHaveCount(3);
     await expect(tray.locator('[data-source="auto"]')).toHaveCount(2);
@@ -347,9 +357,17 @@ test.describe("component gallery: Creative Lab", () => {
     const section = page.getByTestId("section-lab-gallery");
     await section.scrollIntoViewIfNeeded();
     const groups = section.getByTestId("generation-group");
-    await expect(groups).toHaveCount(5);
+    await expect(groups).toHaveCount(7);
     const statuses = await groups.evaluateAll((nodes) => nodes.map((n) => n.dataset.status));
-    expect(statuses).toEqual(["completed", "running", "queued", "failed", "budget_blocked"]);
+    expect(statuses).toEqual([
+      "completed",
+      "running",
+      "queued",
+      "failed",
+      "budget_blocked",
+      "running",
+      "completed",
+    ]);
 
     const done = groups.nth(0).getByTestId("output-card");
     await expect(done).toHaveCount(4);
@@ -373,6 +391,17 @@ test.describe("component gallery: Creative Lab", () => {
     await expect(groups.nth(2).getByTestId("output-skeleton")).toHaveCount(4);
     await expect(groups.nth(3)).toContainText("le fournisseur a refusé le prompt");
     await expect(groups.nth(4)).toContainText("plafond du Lab atteint");
+
+    // A video shot (L1-11): awaited at its 16:9 ratio, then a card with its duration.
+    const rendering = groups.nth(5);
+    await expect(rendering.getByTestId("generation-video")).toHaveText("6 s · 16:9");
+    const skeleton = (await rendering.getByTestId("output-skeleton").boundingBox())!;
+    expect(skeleton.width / skeleton.height).toBeCloseTo(16 / 9, 1);
+    const clip = groups.nth(6).getByTestId("media-card");
+    await expect(clip).toHaveAttribute("data-kind", "video");
+    await expect(clip).toContainText("0:06");
+    const shown = (await clip.boundingBox())!;
+    expect(shown.width / shown.height).toBeCloseTo(16 / 9, 1);
   });
 });
 

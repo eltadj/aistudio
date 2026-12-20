@@ -7,11 +7,13 @@
 import type { PromptDoc } from "@studio/ts-types/ir";
 import { useState } from "react";
 import { ExplorationCard, ExplorationCardSkeleton } from "@/components/lab/exploration-card";
+import { MediaSwitch } from "@/components/lab/composer";
 import { GenerationGroup } from "@/components/lab/generation-group";
 import { LaunchButton } from "@/components/lab/launch-button";
 import { ReferenceTray } from "@/components/lab/reference-tray";
 import type {
   Asset,
+  ComposerMedia,
   Estimate,
   Exploration,
   Generation,
@@ -381,6 +383,69 @@ const GROUPS: Generation[] = [
     error: { code: "budget_exceeded", message: "plafond du Lab atteint", retryable: false },
   }),
 ];
+
+/** A video shot of 6 s in 16:9 (L1-11): one rendering, one done (its poster shown). */
+function videoOutput(generationId: string): GenerationOutput {
+  const o = output(generationId, 0, "new");
+  return {
+    ...o,
+    asset: {
+      ...asset(`${generationId}-a0`, 1280, 720),
+      kind: "video",
+      mime: "video/mp4",
+      duration_ms: 6000,
+      fps: 24,
+    },
+  };
+}
+
+const VIDEO = {
+  media: "video",
+  backend_id: "meta.muse-video-2",
+  model: "muse-video-2.0",
+  prompt: "Mira (@Image1 @Image2) traverse la laverie sous la pluie",
+  n_outputs: 1,
+  params: { duration: 6, ratio: "16:9" },
+  estimated_usd: 0.96,
+} as const satisfies Partial<Generation>;
+
+const VIDEO_GROUPS: Generation[] = [
+  generation("g-video-running", "running", [], VIDEO),
+  generation("g-video-done", "completed", [videoOutput("g-video-done")], {
+    ...VIDEO,
+    cost_usd: 0.96,
+  }),
+];
+
+export function VideoGroupsDemo() {
+  return (
+    <div className="flex flex-col gap-4">
+      {VIDEO_GROUPS.map((g) => (
+        <GenerationGroup
+          key={g.id}
+          generation={g}
+          selectedOutput={null}
+          modelName="muse-video-2.0"
+          onSelect={noop}
+          onOpen={noop}
+          onKeep={noop}
+          onReject={noop}
+          mediaSrc={() => fingerprint("#3f6f8f", 1280, 720, [0, 5, 12, 3, 9, 3, 0, 15])}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function MediaSwitchDemo() {
+  const [media, setMedia] = useState<ComposerMedia>("video");
+  return (
+    <div className="flex flex-wrap items-center gap-6" data-testid="media-switch-demo">
+      <MediaSwitch media={media} available={{ image: true, video: true }} onChange={setMedia} />
+      <MediaSwitch media="image" available={{ image: true, video: false }} onChange={noop} />
+    </div>
+  );
+}
 
 export function GenerationGroupsDemo() {
   const [selected, setSelected] = useState<string | null>("g-done-o1");

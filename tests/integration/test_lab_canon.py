@@ -43,6 +43,14 @@ PROFILE = {
 
 async def ready(lab: Lab, db: Database, store: ObjectStore) -> tuple[str, str, int]:
     """A named draft with a profile, an approved anchor and two approved views."""
+    uid, eid, approved, _ = await ready_with_views(lab, db, store)
+    return uid, eid, approved
+
+
+async def ready_with_views(
+    lab: Lab, db: Database, store: ObjectStore
+) -> tuple[str, str, int, list[dict[str, Any]]]:
+    """`ready`, with the sheet's six views (the first two approved)."""
     uid, arthur, _, views = await with_views(lab, db, store)
     eid = arthur["entity_id"]
     [anchor] = await capsule(lab, eid, role="anchor")
@@ -65,7 +73,7 @@ async def ready(lab: Lab, db: Database, store: ObjectStore) -> tuple[str, str, i
     assert r.status_code == 200, r.text
     r = await lab.api.post(f"/entities/{eid}/profile", json={"profile": PROFILE}, headers=key())
     assert r.status_code == 201, r.text
-    return uid, eid, 3
+    return uid, eid, 3, views
 
 
 async def canonize(lab: Lab, eid: str, **body: Any) -> Any:
@@ -232,3 +240,48 @@ async def test_on_an_episode_branch_the_entity_is_approved_and_seen_there_only(
         assert state.capsule_version == 1
         with pytest.raises(NotFound):
             await get_entity_state(s, uuid.UUID(uid), SLUG)
+
+
+async def test_a_canonical_character_brings_the_references_of_its_capsule_in_force(
+    lab: Lab, db: Database, object_store: ObjectStore
+) -> None:
+    """L1-11: the Lab's planner reads a canonical entity from its published manifest."""
+    uid, eid, _, views = await ready_with_views(lab, db, object_store)
+    entry = (await canonize(lab, eid)).json()
+    r = await lab.api.post(
+        f"/change-sets/{entry['change_set']['id']}/approve", json={}, headers=key()
+    )
+    assert r.json()["status"] == "applied", r.text
+    manifest = entry["manifest"]
+    listed = {i["asset_id"]: i["sha256"] for i in manifest["items"]}
+    [anchor] = manifest["anchors"]
+
+    # A view approved after v1 is not canon yet: the planner leaves it out.
+    r = await lab.api.post(
+        f"/entities/{eid}/capsule/promote", json={"output_ids": [views[2]["id"]]}, headers=key()
+    )
+    assert r.status_code == 201, r.text
+    [late] = r.json()["items"]
+    r = await lab.api.post(f"/capsule-items/{late['id']}/approve", json={}, headers=key())
+    assert r.status_code == 200, r.text
+
+    doc = {
+        "segments": [
+            {"kind": "mention", "entity": {"entity_id": eid, "slug": SLUG}, "label": "Arthur"},
+            {"kind": "text", "text": " walks through the rain"},
+        ]
+    }
+    r = await lab.api.post(
+        "/references/plan",
+        json={"universe_id": uid, "prompt_doc": doc, "backend_id": "fake.video"},
+    )
+    assert r.status_code == 200, r.text
+    plan = r.json()
+    refs = [x["reference"] for x in plan["references"]]
+    assert {x["item"]["asset_id"]: x["item"]["sha256"] for x in refs} == listed
+    assert late["asset"]["id"] not in {x["item"]["asset_id"] for x in refs}
+    assert refs[0]["item"]["asset_id"] == anchor
+    assert {(x["source"], x["scope"]) for x in refs} == {("auto", "canonical")}
+    assert all(x["item"]["reason"].endswith("· capsule v1") for x in refs)
+    assert plan["prompt"].startswith("Arthur Penn (@Image1 @Image2 @Image3)")
+    assert plan["limits"]["images"] == 20 and plan["problems"] == []

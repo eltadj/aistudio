@@ -10,7 +10,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 
-from services.api.deps import BackendsDep, SessionDep, UiConfigDep, require_user
+from services.api.deps import AssetServiceDep, BackendsDep, SessionDep, UiConfigDep, require_user
 from services.api.routers.universes import get_universe
 from services.api.schemas import (
     AssetOut,
@@ -67,11 +67,12 @@ async def plan_references(
     session: SessionDep,
     backends: BackendsDep,
     ui: UiConfigDep,
+    asset_service: AssetServiceDep,
 ) -> ReferencePlanOut:
     """References proposed for a prompt (rules-1, Lab version): for each mentioned entity
-    its anchor and the view closest to the camera preset, in its outfit; the images of the
-    prompt and the exploration's pinned ones; a complement by score; then the overrides.
-    Nothing is written."""
+    its anchor and the view closest to the camera preset, in its outfit (a canonical entity
+    from the capsule version in force); the images of the prompt and the exploration's
+    pinned ones; a complement by score; then the overrides. Nothing is written."""
     presets = lab_presets(request)
     await get_universe(session, body.universe_id)
     caps = backends.capabilities(body.backend_id)
@@ -79,7 +80,9 @@ async def plan_references(
     if camera_id not in presets.camera:
         raise InvalidInput(f"unknown camera preset {camera_id!r}", field="camera_preset")
     resolved = await resolve_prompt(session, body.universe_id, body.prompt_doc)
-    entities = await load_mentioned(session, body.universe_id, resolved.prompt)
+    entities = await load_mentioned(
+        session, body.universe_id, resolved.prompt, assets=asset_service
+    )
 
     temporary = await temporary_references(
         session, resolved.prompt.ref_asset_ids(), source="manual", reason="déposée dans le prompt"

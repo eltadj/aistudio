@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_EXPLORATION_FILTERS,
   type GenerationSpec,
+  aspectRatio,
   type Model,
   type Param,
   explorationFiltersToSearch,
@@ -14,6 +15,7 @@ import {
   outputLabel,
   paramError,
   parseExplorationFilters,
+  paramsRatio,
   parseGalleryParams,
   pendingOutputs,
   removeOverride,
@@ -22,6 +24,7 @@ import {
   splitValues,
   uploadOverride,
   variationSpec,
+  videoSummary,
   withoutReference,
 } from "./lab";
 
@@ -126,6 +129,16 @@ describe("models and parameters", () => {
   it("reads a size's ratio", () => {
     expect(sizeRatio("832x1216")).toBeCloseTo(832 / 1216);
     expect(sizeRatio("auto")).toBeNull();
+  });
+
+  it("reads the ratio of awaited outputs from an image size or a video ratio (L1-11)", () => {
+    expect(aspectRatio("16:9")).toBeCloseTo(16 / 9);
+    expect(aspectRatio("16x9")).toBeNull();
+    expect(paramsRatio({ size: "1280x720" })).toBeCloseTo(16 / 9);
+    expect(paramsRatio({ duration: 6, ratio: "9:16" })).toBeCloseTo(9 / 16);
+    expect(paramsRatio({})).toBeNull();
+    expect(videoSummary({ duration: 6, ratio: "9:16" })).toBe("6 s · 9:16");
+    expect(videoSummary({ size: "1024x1024" })).toBeNull();
   });
 });
 

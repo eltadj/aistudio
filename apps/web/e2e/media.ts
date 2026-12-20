@@ -152,6 +152,53 @@ export async function pixels(
   );
 }
 
+/** Decodes a video's `bytes` in the page (a blob of its own origin, so its pixels can be
+ * read), seeks to `atS` and returns its size, duration and the colour at its centre. */
+export async function videoFrame(
+  page: Page,
+  bytes: Buffer,
+  atS: number,
+): Promise<{ width: number; height: number; durationS: number; centre: RGB }> {
+  return page.evaluate(
+    async ({ base64, atS }) => {
+      const data = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([data]));
+      const video = document.createElement("video");
+      video.muted = true;
+      video.preload = "auto";
+      try {
+        await new Promise<void>((resolve, reject) => {
+          video.onloadeddata = () => resolve();
+          video.onerror = () => reject(new Error("the video does not decode"));
+          video.src = url;
+        });
+        await new Promise<void>((resolve) => {
+          video.onseeked = () => resolve();
+          video.currentTime = atS;
+        });
+        const canvas = new OffscreenCanvas(video.videoWidth, video.videoHeight);
+        const context = canvas.getContext("2d")!;
+        context.drawImage(video, 0, 0);
+        const [r, g, b] = context.getImageData(
+          video.videoWidth >> 1,
+          video.videoHeight >> 1,
+          1,
+          1,
+        ).data;
+        return {
+          width: video.videoWidth,
+          height: video.videoHeight,
+          durationS: video.duration,
+          centre: [r!, g!, b!] as [number, number, number],
+        };
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    },
+    { base64: bytes.toString("base64"), atS },
+  );
+}
+
 /** Size of the image an `<img>` shows, once decoded. */
 export async function displayedSize(img: Locator): Promise<{ width: number; height: number }> {
   return img.evaluate(async (node: HTMLImageElement) => {

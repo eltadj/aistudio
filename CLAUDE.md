@@ -73,7 +73,9 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   creates it (candidate on proposal, back to draft on reject, approved/canonical on apply).
 - Lab references come from `studio_core/lab/references.py` (`POST /references/plan`, settings in
   `config/lab_presets.yaml`); the server recomputes every reference's `scope`, and the provider
-  text is rendered from the `PromptDoc` (`render_prompt`), which is stored as written.
+  text is rendered from the `PromptDoc` (`render_prompt`), which is stored as written. A canonical
+  entity offers only the items of its capsule version in force (`studio_core/lab/manifests.py`).
+  Video tests decode the bytes in the page (`e2e/media.ts`, `videoFrame`): storage is another origin.
 - LLM calls go through `studio_core/agents/structured.run_structured` (BudgetGuard reservation per
   attempt, invalid answers sent back, then `agent_output_invalid`); prices and limits in
   `config/llm.yaml`, models in `AGENT_MODELS`. Tests inject FakeLLM (`create_app(assist_llm=...)`);

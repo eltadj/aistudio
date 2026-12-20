@@ -114,6 +114,29 @@ export function modelsOf(models: readonly Model[], media: "image" | "video" | "v
   return models.filter((m) => m.kind === media);
 }
 
+/** What the composer makes (L1-11): images, or a video shot. */
+export type ComposerMedia = "image" | "video";
+
+export const COMPOSER_MEDIA: {
+  value: ComposerMedia;
+  label: string;
+  placeholder: string;
+  noModel: string;
+}[] = [
+  {
+    value: "image",
+    label: "Image",
+    placeholder: "Décrivez l’image ; @ pour mentionner un personnage, un lieu, un accessoire…",
+    noModel: "Aucun modèle d’image n’est disponible ici.",
+  },
+  {
+    value: "video",
+    label: "Vidéo",
+    placeholder: "Décrivez le plan : l’action, le mouvement, la caméra ; @ pour mentionner…",
+    noModel: "Aucun modèle de vidéo n’est disponible ici.",
+  },
+];
+
 export function modelLabel(model: Pick<Model, "backend_id" | "model" | "fake">): string {
   const name = model.model ?? model.backend_id;
   return model.fake ? `${model.backend_id} (test)` : name;
@@ -182,6 +205,28 @@ export function sizeRatio(size: unknown): number | null {
   if (typeof size !== "string") return null;
   const [w, h] = size.split("x").map(Number);
   return w && h ? w / h : null;
+}
+
+/** Width / height of a ratio like "16:9", else null. */
+export function aspectRatio(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+  const [w, h] = value.split(":").map(Number);
+  return w && h ? w / h : null;
+}
+
+/** The ratio the outputs of a generation will have, from its parameters: an image's size or
+ * a video's ratio (the outputs still awaited are drawn at it). */
+export function paramsRatio(params: Readonly<Record<string, unknown>>): number | null {
+  return sizeRatio(params.size) ?? aspectRatio(params.ratio);
+}
+
+/** "6 s · 9:16" for a video's parameters, else null. */
+export function videoSummary(params: Readonly<Record<string, unknown>>): string | null {
+  const parts = [
+    typeof params.duration === "number" ? `${params.duration} s` : null,
+    typeof params.ratio === "string" ? params.ratio : null,
+  ].filter((p) => p !== null);
+  return parts.length ? parts.join(" · ") : null;
 }
 
 // ------------------------------------------------------------------ spec draft

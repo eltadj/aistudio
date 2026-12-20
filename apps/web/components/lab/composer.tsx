@@ -5,6 +5,8 @@ import type { PromptDoc } from "@studio/ts-types/ir";
 import { useCallback, useMemo, useState } from "react";
 import { PromptEditor } from "@/components/prompt/prompt-editor";
 import {
+  COMPOSER_MEDIA,
+  type ComposerMedia,
   type Generation,
   type ParamValue,
   type ReferenceOverride,
@@ -26,18 +28,61 @@ import {
 } from "@/lib/lab-queries";
 import { emptyPromptDoc, isEmptyPrompt, toApiPromptDoc } from "@/lib/prompt-doc";
 import { uploadFile } from "@/lib/upload";
+import { cn } from "@/lib/utils";
 import { LaunchButton } from "./launch-button";
 import { ModelPicker } from "./model-picker";
 import { ReferenceTray } from "./reference-tray";
 
 const OPERATOR = "generate" as const;
 
+/** Image or video: switching changes the models offered, and their parameters. */
+export function MediaSwitch({
+  media,
+  available,
+  disabled,
+  onChange,
+}: {
+  media: ComposerMedia;
+  available: Readonly<Record<ComposerMedia, boolean>>;
+  disabled?: boolean;
+  onChange: (media: ComposerMedia) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Média"
+      data-testid="media-switch"
+      className="flex w-fit rounded-chip border border-line p-0.5"
+    >
+      {COMPOSER_MEDIA.map((m) => (
+        <button
+          key={m.value}
+          type="button"
+          aria-pressed={media === m.value}
+          data-media={m.value}
+          disabled={disabled || !available[m.value]}
+          title={available[m.value] ? undefined : m.noModel}
+          onClick={() => onChange(m.value)}
+          className={cn(
+            "h-7 rounded-[calc(var(--radius-chip)-2px)] px-3 text-xs transition-colors disabled:opacity-50",
+            media === m.value
+              ? "bg-overlay text-ink"
+              : "text-ink-muted hover:bg-raised hover:text-ink",
+          )}
+        >
+          {m.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The composer of an exploration (docs/plan.md 17.5, S4): the prompt with its mentions, the
- * references the planner proposes for it (`POST /references/plan`), the model and its
- * parameters, the estimate and the launch. The spec launched is the plan's provider text and
- * references with the picker's values; nothing leaves before the plan and the estimate match
- * the composition on screen.
+ * references the planner proposes for it (`POST /references/plan`), the medium, the model and
+ * its parameters (a video's duration and ratio), the estimate and the launch. The spec
+ * launched is the plan's provider text and references with the picker's values; nothing
+ * leaves before the plan and the estimate match the composition on screen.
  */
 export function Composer({
   universeId,
@@ -55,6 +100,7 @@ export function Composer({
   onLaunched?: (generation: Generation) => void;
 }) {
   const [prompt, setPrompt] = useState<PromptDoc>(() => initialPrompt ?? emptyPromptDoc());
+  const [media, setMedia] = useState<ComposerMedia>("image");
   const [backendId, setBackendId] = useState<string | null>(null);
   const [changed, setChanged] = useState<Record<string, ParamValue>>({});
   const [camera, setCamera] = useState<string | null>(null);
@@ -63,7 +109,18 @@ export function Composer({
 
   const capabilities = useCapabilities();
   const presets = useCameraPresets();
-  const models = useMemo(() => modelsOf(capabilities.data ?? [], "image"), [capabilities.data]);
+  const models = useMemo(
+    () => modelsOf(capabilities.data ?? [], media),
+    [capabilities.data, media],
+  );
+  const available = useMemo(
+    () => ({
+      image: modelsOf(capabilities.data ?? [], "image").length > 0,
+      video: modelsOf(capabilities.data ?? [], "video").length > 0,
+    }),
+    [capabilities.data],
+  );
+  const wording = COMPOSER_MEDIA.find((m) => m.value === media)!;
   const model = models.find((m) => m.backend_id === backendId) ?? models[0] ?? null;
   const values = useMemo(
     () => (model ? { ...defaultValues(model, OPERATOR), ...changed } : {}),
@@ -116,8 +173,7 @@ export function Composer({
   const blocking = planData?.problems.find((p) => p.blocking);
   let disabledReason: string | null = null;
   if (disabled) disabledReason = "Exploration archivée : restaurez-la pour générer.";
-  else if (capabilities.isSuccess && !model)
-    disabledReason = "Aucun modèle d’image n’est disponible ici.";
+  else if (capabilities.isSuccess && !model) disabledReason = wording.noModel;
   else if (empty) disabledReason = "Écrivez un prompt ; @ mentionne une entité.";
   else if (plan.isError) disabledReason = plan.error.message;
   else if (blocking) disabledReason = blocking.message;
@@ -150,9 +206,19 @@ export function Composer({
       data-testid="composer"
       className="flex flex-col gap-3 rounded-card border border-line bg-panel p-4"
     >
+      <MediaSwitch
+        media={media}
+        available={available}
+        disabled={disabled}
+        onChange={(m) => {
+          setMedia(m);
+          setBackendId(null);
+          setChanged({});
+        }}
+      />
       <PromptEditor
         label="Prompt"
-        placeholder="Décrivez l’image ; @ pour mentionner un personnage, un lieu, un accessoire…"
+        placeholder={wording.placeholder}
         initial={initialPrompt}
         onChange={setPrompt}
         onSubmit={request}
@@ -186,7 +252,7 @@ export function Composer({
           onCameraPreset={setCamera}
         />
         <LaunchButton
-          label="Générer"
+          label={media === "video" ? "Générer la vidéo" : "Générer"}
           testId="launch"
           estimate={body ? estimate.data : undefined}
           estimating={body !== null && !estimateCurrent && !estimate.isError}

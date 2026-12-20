@@ -935,6 +935,10 @@ class GenerationOut(BaseModel):
     prompt: str = Field(description="Final prompt sent, @ImageN tags placed")
     prompt_doc: PromptDoc | None
     n_outputs: int = Field(description="Outputs asked for")
+    params: dict[str, Any] = Field(
+        description="The model's parameters of the spec (size of an image, duration and ratio "
+        "of a video…), to draw the outputs still awaited at their ratio"
+    )
     estimated_usd: float
     cost_usd: float = Field(description="Settled; 0 until completed")
     error: GenerationErrorOut | None
@@ -968,6 +972,7 @@ class GenerationOut(BaseModel):
             "prompt": spec.prompt,
             "prompt_doc": PromptDoc.model_validate(g.prompt_doc) if g.prompt_doc else None,
             "n_outputs": spec.n_outputs,
+            "params": dict(spec.params),
             "estimated_usd": float(g.estimated_usd),
             "cost_usd": float(g.cost_usd),
             "error": GenerationErrorOut.model_validate(g.error) if g.error else None,

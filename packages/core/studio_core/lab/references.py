@@ -17,7 +17,7 @@ rewritten: a rename shows at the next rendering.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Literal, cast
 from uuid import UUID
@@ -25,6 +25,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from studio_core.assets import AssetService
 from studio_core.assets.index import yaw_distance
 from studio_core.config import CameraPreset, LabReferencesConfig
 from studio_core.db import models
@@ -33,6 +34,7 @@ from studio_core.ir.base import EntityRef
 from studio_core.ir.generation import ReferenceItem, RefRole
 from studio_core.ir.lab import GenerationSpec, ReferenceOverride, SpecReference
 from studio_core.ir.prompt import MentionSegment, PromptDoc, RefSegment, TextSegment
+from studio_core.lab.manifests import published_capsules
 
 PLANNER_VERSION = "rules-1-lab"
 
@@ -77,6 +79,8 @@ class MentionedEntity:
     name: str
     lifecycle: str
     items: tuple[Candidate, ...] = ()
+    # The capsule version in force when `items` are those of its manifest (canonical entity).
+    capsule_version: int | None = None
 
     @property
     def scope(self) -> Scope:
@@ -199,6 +203,8 @@ class _Picker:
     ) -> SpecReference | None:
         if self.has(item.asset_id) or self.leaks(entity, item):
             return None
+        if entity.capsule_version is not None:
+            reason = f"{reason} · capsule v{entity.capsule_version}"
         ref = SpecReference(
             item=ReferenceItem(
                 asset_id=item.asset_id,
@@ -561,9 +567,17 @@ async def rescope(session: AsyncSession, spec: GenerationSpec) -> GenerationSpec
 
 
 async def load_mentioned(
-    session: AsyncSession, universe_id: UUID, prompt: PromptDoc
+    session: AsyncSession,
+    universe_id: UUID,
+    prompt: PromptDoc,
+    *,
+    assets: AssetService | None = None,
 ) -> list[MentionedEntity]:
-    """The mentioned entities of the universe, mention order, with their approved items."""
+    """The mentioned entities of the universe, mention order, with their approved items.
+
+    With `assets`, a canonical entity whose capsule is published on `main` offers the items
+    of the manifest in force only, its anchors being the manifest's (L1-11): an item approved
+    since is not canon yet. Without a readable manifest, its approved items stay."""
     refs = prompt.mentioned()
     if not refs:
         return []
@@ -606,6 +620,22 @@ async def load_mentioned(
                 created_at=item.created_at,
             )
         )
+    versions: dict[UUID, int] = {}
+    if assets is not None:
+        canonical = [i for i in ids if rows[i].lifecycle == "canonical"]
+        capsules = await published_capsules(session, assets, canonical)
+        for entity_id, published in capsules.items():
+            manifest = published.manifest
+            if manifest is None:
+                continue
+            listed = {item.asset_id for item in manifest.items}
+            anchors = set(manifest.anchors)
+            items[entity_id] = [
+                replace(c, is_anchor=c.asset_id in anchors)
+                for c in items[entity_id]
+                if c.asset_id in listed
+            ]
+            versions[entity_id] = published.version
     return [
         MentionedEntity(
             ref=EntityRef(entity_id=i, slug=rows[i].slug),
@@ -613,6 +643,7 @@ async def load_mentioned(
             name=rows[i].name,
             lifecycle=rows[i].lifecycle,
             items=tuple(items[i]),
+            capsule_version=versions.get(i),
         )
         for i in ids
     ]

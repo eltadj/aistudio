@@ -37,7 +37,9 @@ import {
   ExplorationCardsDemo,
   GenerationGroupsDemo,
   LaunchButtonsDemo,
+  MediaSwitchDemo,
   ReferenceTrayDemo,
+  VideoGroupsDemo,
 } from "./lab-demo";
 import {
   CompareDemo,
@@ -683,8 +685,9 @@ export function Gallery() {
       <Section
         id="lab-composer"
         title="Lab : plateau de références et lancement"
-        note="Références prévues (auto en violet, import manuel hachuré), import en cours, point d’attention ; bouton payant : prêt, estimation, sans prompt, envoi, confirmation au-delà de 1 $, plafond atteint."
+        note="Choix du média : vidéo choisie ; image seule disponible (vidéo désactivée). Références prévues (auto en violet, import manuel hachuré), import en cours, point d’attention ; bouton payant : prêt, estimation, sans prompt, envoi, confirmation au-delà de 1 $, plafond atteint."
       >
+        <MediaSwitchDemo />
         <ReferenceTrayDemo />
         <LaunchButtonsDemo />
       </Section>
@@ -692,9 +695,10 @@ export function Gallery() {
       <Section
         id="lab-gallery"
         title="Lab : galerie par génération"
-        note="Une génération terminée (une sortie gardée, une sélectionnée), une variation en cours, une en file, un échec du fournisseur, un plafond atteint."
+        note="Une génération terminée (une sortie gardée, une sélectionnée), une variation en cours, une en file, un échec du fournisseur, un plafond atteint. Vidéo de 6 s en 16:9 : en cours (attente au format), terminée."
       >
         <GenerationGroupsDemo />
+        <VideoGroupsDemo />
       </Section>
 
       <Section
