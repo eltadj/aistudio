@@ -26,6 +26,10 @@ before any UI work. Milestone order: docs/plan.md section 20 (revision 2, ADR 00
 - Live updates without a provider: `POST /api/v1/dev/fake-jobs` plays a fake generation on the SSE stream
   (`/dev/*` routes are 404 when `STUDIO_ENV=prod`)
 - Lint: `uv run ruff check . && uv run ruff format --check . && uv run mypy packages/core services` ; `pnpm lint`
+- Deploy (docs/deploy.md): Vercel for `apps/web` (root directory, `vercel.json`), Fly.io for the API and the
+  worker (`fly.toml` at the root, image `infra/deploy/Dockerfile`, release command `alembic upgrade head`),
+  Neon (direct connection), R2 (`infra/deploy/r2-cors.json`), Temporal Cloud. Before a first real test:
+  `python scripts/preflight.py` (no paid call; `--env-file` from a laptop)
 
 The milestone test is `e2e/vertical-slice.spec.ts` (description → canon → 6 s video, every paid step priced first, budget equal to the ledger through `GET /dev/cost-ledger`); it attaches `contact-sheet.png`, uploaded by CI.
 `pnpm --filter web e2e` starts the API itself (`scripts/e2e_api.py`) on a seeded `studio_e2e` database

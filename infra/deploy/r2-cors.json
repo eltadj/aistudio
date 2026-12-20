@@ -1,0 +1,15 @@
+[
+  {
+    "AllowedOrigins": ["https://YOUR-CONSOLE.vercel.app"],
+    "AllowedMethods": ["GET", "HEAD", "PUT"],
+    "AllowedHeaders": [
+      "content-type",
+      "x-amz-meta-sha256",
+      "x-amz-meta-kind",
+      "x-amz-meta-bytes",
+      "range"
+    ],
+    "ExposeHeaders": ["ETag", "Content-Length", "Content-Range"],
+    "MaxAgeSeconds": 3600
+  }
+]

@@ -10,6 +10,11 @@ import { auth } from "@/auth";
 import { isAllowed, serverAllowlist } from "@/lib/allowlist";
 import { mintApiToken } from "@/lib/api-token";
 
+// On Vercel a function stops at its limit: live updates (SSE) and Claude's answers stream
+// through here, and an EventSource reconnects by itself when its request ends.
+export const maxDuration = 300;
+export const dynamic = "force-dynamic";
+
 const REQUEST_HEADERS = ["accept", "content-type", "idempotency-key"];
 const RESPONSE_HEADERS = ["cache-control", "content-type", "idempotency-replayed", "location"];
 

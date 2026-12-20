@@ -1,0 +1,19 @@
+# Build context of infra/deploy/Dockerfile: the Python services only, never secrets.
+.env
+.env.*
+!.env.example
+.git
+.github
+.data
+.venv
+.hypothesis
+.mypy_cache
+.pytest_cache
+.ruff_cache
+**/__pycache__
+node_modules
+apps
+packages/ts-types
+docs
+tests
+infra/postgres-init
