@@ -64,7 +64,8 @@ export interface paths {
         };
         /**
          * Read Content
-         * @description For `<img src>` and `<video src>`: redirects to a presigned URL of the bytes.
+         * @description For `<img src>` and `<video src>`: redirects to a presigned URL of the bytes;
+         *     `download=true` makes the browser save it, named after its kind and hash.
          */
         get: operations["read_content_api_v1_assets__asset_id__content_get"];
         put?: never;
@@ -6036,7 +6037,10 @@ export interface operations {
     };
     read_content_api_v1_assets__asset_id__content_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Saved as a file, not shown (ST-18) */
+                download?: boolean;
+            };
             header?: never;
             path: {
                 asset_id: string;

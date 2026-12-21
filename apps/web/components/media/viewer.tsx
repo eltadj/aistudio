@@ -4,11 +4,16 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   ChevronLeft,
   ChevronRight,
+  Columns2,
+  Download,
+  Expand,
   Info,
+  LayoutGrid,
   Maximize,
   Pause,
   Play,
   SkipBack,
+  Shrink,
   SkipForward,
   X,
   ZoomIn,
@@ -37,6 +42,7 @@ import {
 } from "@/lib/media";
 import { Thumb } from "@/components/studio/thumb";
 import { cn } from "@/lib/utils";
+import { downloadUrl } from "@/lib/viewer";
 import { AudioPlayer } from "./audio-player";
 
 const KIND_LABELS: Record<MediaItem["kind"], string> = {
@@ -46,8 +52,10 @@ const KIND_LABELS: Record<MediaItem["kind"], string> = {
 };
 
 /**
- * Full-screen viewer (docs/plan.md S6): zoom and pan for images, frame by frame for videos,
- * waveform for audio, an information panel, and ← → through the gallery's items.
+ * Full-screen viewer (docs/plan.md S6, ST-18): zoom and pan for images, frame by frame for
+ * videos, waveform for audio, an information panel, ← → through the items, F for the whole
+ * screen, C to pin an item and compare it side by side with the next ones, G for all the
+ * items at once (a whole sheet, then one cell), and the download of the stored file.
  */
 export function Viewer({
   items,
@@ -71,7 +79,30 @@ export function Viewer({
 }) {
   const item = index !== null ? items[index] : undefined;
   const [info, setInfo] = useState(true);
+  const [pinned, setPinned] = useState<string | null>(null);
+  const [grid, setGrid] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const content = useRef<HTMLDivElement>(null);
   const atEnd = index !== null && index >= items.length - 1;
+  const pinnedItem = pinned ? items.find((i) => i.id === pinned) : undefined;
+  const comparing = pinnedItem && item && pinnedItem.id !== item.id ? pinnedItem : undefined;
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement !== null);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    else void content.current?.requestFullscreen?.().catch(() => {});
+  };
+  const togglePin = () => setPinned((p) => (p === null && item ? item.id : null));
+  const close = () => {
+    setPinned(null);
+    setGrid(false);
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    onClose();
+  };
 
   // Reaching the last loaded item asks for the next page.
   useEffect(() => {
@@ -90,16 +121,22 @@ export function Viewer({
     if (event.key === "ArrowLeft") go(-1);
     else if (event.key === "ArrowRight") go(1);
     else if (event.key === "i") setInfo((v) => !v);
+    else if (event.key === "f") toggleFullscreen();
+    else if (event.key === "c" && items.length > 1) togglePin();
+    else if (event.key === "g" && items.length > 1) setGrid((v) => !v);
     else return;
     event.preventDefault();
   };
 
   return (
-    <DialogPrimitive.Root open={item !== undefined} onOpenChange={(open) => !open && onClose()}>
+    <DialogPrimitive.Root open={item !== undefined} onOpenChange={(open) => !open && close()}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-canvas/95" />
         <DialogPrimitive.Content
+          ref={content}
           data-testid="viewer"
+          data-fullscreen={String(fullscreen)}
+          data-item-id={item?.id}
           aria-describedby={undefined}
           onKeyDown={onKeyDown}
           onCloseAutoFocus={onCloseAutoFocus}
@@ -115,6 +152,27 @@ export function Viewer({
               previous={index > 0 ? () => go(-1) : null}
               next={index < items.length - 1 ? () => go(1) : null}
               actions={actions?.(item)}
+              fullscreen={fullscreen}
+              onToggleFullscreen={toggleFullscreen}
+              several={items.length > 1}
+              pinned={pinnedItem ?? null}
+              onTogglePin={togglePin}
+              grid={grid}
+              onToggleGrid={() => setGrid((v) => !v)}
+              stage={
+                grid ? (
+                  <ViewerGrid
+                    items={items}
+                    index={index}
+                    onPick={(i) => {
+                      setGrid(false);
+                      onIndexChange(i);
+                    }}
+                  />
+                ) : comparing ? (
+                  <CompareStage a={comparing} b={item} />
+                ) : null
+              }
             />
           )}
         </DialogPrimitive.Content>
@@ -131,6 +189,14 @@ function ViewerBody({
   previous,
   next,
   actions,
+  fullscreen,
+  onToggleFullscreen,
+  several,
+  pinned,
+  onTogglePin,
+  grid,
+  onToggleGrid,
+  stage,
 }: {
   item: MediaItem;
   position: string;
@@ -139,6 +205,17 @@ function ViewerBody({
   previous: (() => void) | null;
   next: (() => void) | null;
   actions?: ReactNode;
+  fullscreen: boolean;
+  onToggleFullscreen: () => void;
+  /** More than one item: comparison and the overview make sense. */
+  several: boolean;
+  /** The item pinned for the comparison (shown on the left of the next ones). */
+  pinned: MediaItem | null;
+  onTogglePin: () => void;
+  grid: boolean;
+  onToggleGrid: () => void;
+  /** Replaces the single item: the overview, or two items side by side. */
+  stage: ReactNode;
 }) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -148,7 +225,7 @@ function ViewerBody({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (item.kind !== "image") return;
+    if (item.kind !== "image" || stage) return;
     if (event.key === "+" || event.key === "=") setZoomAndRecentre(nextZoom(zoom, 1));
     else if (event.key === "-") setZoomAndRecentre(nextZoom(zoom, -1));
     else if (event.key === "0") setZoomAndRecentre(1);
@@ -166,7 +243,7 @@ function ViewerBody({
           {position}
         </span>
         <span className="flex-1" />
-        {item.kind === "image" && (
+        {item.kind === "image" && !stage && (
           <div className="flex items-center gap-1" role="group" aria-label="Zoom">
             <IconButton
               label="Dézoomer"
@@ -193,6 +270,49 @@ function ViewerBody({
           </div>
         )}
         {actions}
+        {several && (
+          <>
+            <IconButton
+              label={pinned ? "Arrêter la comparaison" : "Comparer avec les suivants"}
+              shortcut="c"
+              onClick={onTogglePin}
+              pressed={pinned !== null}
+              data-testid="viewer-compare-toggle"
+            >
+              <Columns2 className="size-4" />
+            </IconButton>
+            <IconButton
+              label="Tout voir"
+              shortcut="g"
+              onClick={onToggleGrid}
+              pressed={grid}
+              data-testid="viewer-grid-toggle"
+            >
+              <LayoutGrid className="size-4" />
+            </IconButton>
+          </>
+        )}
+        {item.assetId && (
+          <a
+            href={downloadUrl(item.assetId)}
+            download
+            aria-label="Télécharger"
+            title="Télécharger"
+            data-testid="viewer-download"
+            className="flex size-8 items-center justify-center rounded-chip text-ink-muted hover:bg-raised hover:text-ink"
+          >
+            <Download className="size-4" />
+          </a>
+        )}
+        <IconButton
+          label={fullscreen ? "Quitter le plein écran" : "Plein écran"}
+          shortcut="f"
+          onClick={onToggleFullscreen}
+          pressed={fullscreen}
+          data-testid="viewer-fullscreen"
+        >
+          {fullscreen ? <Shrink className="size-4" /> : <Expand className="size-4" />}
+        </IconButton>
         <IconButton label="Informations" shortcut="i" onClick={onToggleInfo} pressed={info}>
           <Info className="size-4" />
         </IconButton>
@@ -207,7 +327,8 @@ function ViewerBody({
           <ChevronLeft className="size-6" />
         </NavButton>
         <div className="relative flex min-w-0 flex-1 items-center justify-center p-4">
-          {item.kind === "image" && (
+          {stage}
+          {!stage && item.kind === "image" && (
             <ImageStage
               item={item}
               zoom={zoom}
@@ -216,8 +337,8 @@ function ViewerBody({
               setZoom={setZoomAndRecentre}
             />
           )}
-          {item.kind === "video" && <VideoStage item={item} />}
-          {item.kind === "audio" && (
+          {!stage && item.kind === "video" && <VideoStage item={item} />}
+          {!stage && item.kind === "audio" && (
             <AudioPlayer
               src={item.src || null}
               durationMs={item.durationMs}
@@ -434,6 +555,107 @@ function VideoStage({ item }: { item: MediaItem }) {
   );
 }
 
+/** One item fitted in its box, without zoom: a pane of the comparison. */
+function Pane({ item, tag }: { item: MediaItem; tag: string }) {
+  const [ref, size] = useSize<HTMLDivElement>();
+  const box = fitBox(mediaRatio(item), size.width, Math.max(0, size.height - 24));
+  return (
+    <figure
+      data-testid="viewer-compare-pane"
+      data-item-id={item.id}
+      className="flex min-w-0 flex-1 flex-col items-center gap-1"
+    >
+      <div ref={ref} className="flex min-h-0 w-full flex-1 items-center justify-center">
+        {size.width > 0 &&
+          (item.kind === "video" ? (
+            <video
+              src={item.src}
+              poster={item.thumbSrc ?? undefined}
+              controls
+              playsInline
+              preload="auto"
+              style={{ width: box.width, height: box.height }}
+              className="block bg-black object-contain"
+            />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element -- presigned media URLs, sized by ratio
+            <img
+              src={item.src}
+              alt={item.label}
+              draggable={false}
+              style={{ width: box.width, height: box.height }}
+              className="block object-contain select-none"
+            />
+          ))}
+      </div>
+      <figcaption className="h-5 truncate text-xs text-ink-muted">
+        <span className="font-semibold text-ink">{tag}</span> · {item.label}
+      </figcaption>
+    </figure>
+  );
+}
+
+/** The pinned item on the left, the one navigated to on the right (C to stop). */
+function CompareStage({ a, b }: { a: MediaItem; b: MediaItem }) {
+  return (
+    <div data-testid="viewer-compare" className="flex h-full w-full gap-4">
+      <Pane item={a} tag="A" />
+      <Pane item={b} tag="B" />
+    </div>
+  );
+}
+
+/** Every item at once (a whole sheet): a click shows one alone. */
+function ViewerGrid({
+  items,
+  index,
+  onPick,
+}: {
+  items: readonly MediaItem[];
+  index: number;
+  onPick: (index: number) => void;
+}) {
+  const height = 200;
+  return (
+    <ul
+      data-testid="viewer-grid"
+      aria-label="Tous les médias"
+      className="flex h-full w-full flex-wrap content-start justify-center gap-3 overflow-y-auto"
+    >
+      {items.map((item, i) => {
+        const ratio = mediaRatio(item);
+        return (
+          <li key={item.id}>
+            <button
+              type="button"
+              data-testid="viewer-grid-item"
+              data-index={i}
+              aria-current={i === index ? "true" : undefined}
+              aria-label={`Voir ${item.label}`}
+              onClick={() => onPick(i)}
+              className={cn(
+                "flex flex-col items-center gap-1 rounded-chip p-1 outline-offset-2 hover:bg-raised",
+                i === index && "ring-2 ring-ink",
+              )}
+            >
+              <span className="block" style={{ width: height * ratio, height }}>
+                <Thumb
+                  src={item.thumbSrc ?? (item.kind === "image" ? item.src : undefined)}
+                  alt=""
+                  seed={item.id}
+                  ratio={String(ratio)}
+                  className="h-full w-full object-contain"
+                />
+              </span>
+              <span className="max-w-48 truncate text-xs text-ink-muted">{item.label}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function InfoPanel({ item }: { item: MediaItem }) {
   const rows: [string, string][] = [
     ["Type", KIND_LABELS[item.kind]],
@@ -477,6 +699,7 @@ function IconButton({
   disabled?: boolean;
   pressed?: boolean;
   children: ReactNode;
+  "data-testid"?: string;
 }) {
   return (
     <button

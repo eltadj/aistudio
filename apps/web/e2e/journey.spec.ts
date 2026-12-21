@@ -254,10 +254,33 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   // ST-14 · A cell is kept; another is regenerated alone, at its price; a third is replaced by
   // another image of the exploration. Then the keeps are undone for the steps that follow.
   const cell = (key: string) => page.locator(`[data-testid="sheet-cell"][data-key="${key}"]`);
-  await cell("three_quarter_left")
-    .getByRole("button", { name: /^Garder cette image/ })
-    .click();
+  // ST-18 · A click opens the cell at full size in the viewer, among the sheet's cells: its own
+  // picture, its download, the whole sheet (G), and the keep made from there.
+  const opened = views.find((v) => v.key === "three_quarter_left")!;
+  await cell("three_quarter_left").getByTestId("media-open").click();
+  const viewer = page.getByTestId("viewer");
+  await expect(viewer).toHaveAttribute("data-item-id", opened.output.id);
+  const large = page.getByTestId("viewer-image");
+  await expect(large).toHaveAttribute("src", `/api/v1/assets/${opened.output.asset.id}/content`);
+  expect(
+    closeTo(
+      await shownColour(page, large),
+      fingerprintColour(opened.text, conceptSha, 0),
+      THUMB_TOLERANCE,
+    ),
+  ).toBe(true);
+  await expect(page.getByTestId("viewer-download")).toHaveAttribute(
+    "href",
+    `/api/v1/assets/${opened.output.asset.id}/content?download=true`,
+  );
+  await page.keyboard.press("g");
+  await expect(page.getByTestId("viewer-grid-item")).toHaveCount(6);
+  await page.keyboard.press("g");
+  await page.getByTestId("viewer-keep").click();
   await expect(cell("three_quarter_left")).toHaveAttribute("data-chosen", "true");
+  await expect(page.getByTestId("viewer-keep")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(viewer).toBeHidden();
   await expect(page.getByTestId("sheet-kept")).toHaveText("1");
   const right = cell("three_quarter_right");
   const before = (await right.getAttribute("data-output-id"))!;

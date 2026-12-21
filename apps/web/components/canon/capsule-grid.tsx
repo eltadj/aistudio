@@ -24,6 +24,7 @@ function media(item: CapsuleItem): MediaItem {
   const { asset } = item;
   return {
     id: item.id,
+    assetId: asset.id,
     kind: asset.kind === "video" || asset.kind === "audio" ? asset.kind : "image",
     label: label(item),
     src: assetContentUrl(asset.id),

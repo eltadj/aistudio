@@ -8,6 +8,7 @@ import { useUniverses } from "@/lib/queries";
 import { ClaudePanel } from "./claude-panel";
 import { CommandPalette } from "./command-palette";
 import { FrameProvider, useFrame } from "./frame-provider";
+import { GlobalViewer } from "@/components/media/global-viewer";
 import { JobsDrawer } from "./jobs-drawer";
 import { LiveUpdates } from "./live-updates";
 import { ReleaseNotice } from "./release-notice";
@@ -84,6 +85,7 @@ function Grid({
       </main>
       <ClaudePanel />
       <JobsDrawer />
+      <GlobalViewer />
     </div>
   );
 }

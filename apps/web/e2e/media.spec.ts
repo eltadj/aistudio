@@ -148,6 +148,48 @@ test.describe("capsule with fake media", () => {
     await expect(cards(page).nth(2)).toBeFocused();
   });
 
+  test("the viewer compares side by side, shows the whole set and downloads (ST-18)", async ({
+    page,
+  }) => {
+    await cards(page).nth(0).dblclick();
+    await expect(viewer(page)).toBeVisible();
+
+    // The stored file is downloaded under the server's name (kind and hash), not the page's.
+    const download = page.getByTestId("viewer-download");
+    await expect(download).toHaveAttribute("href", `/api/v1/assets/${RED}/content?download=true`);
+
+    // C pins the red image; moving on shows it beside the green one.
+    await page.keyboard.press("c");
+    await expect(page.getByTestId("viewer-compare-toggle")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("viewer-position")).toHaveText("4 / 4");
+    const panes = page.getByTestId("viewer-compare-pane");
+    await expect(panes).toHaveCount(2);
+    expect(await centreColour(panes.nth(0).locator("img"))).toBe("#ff0000");
+    expect(await centreColour(panes.nth(1).locator("img"))).toBe("#00ff00");
+    await page.keyboard.press("c");
+    await expect(page.getByTestId("viewer-compare")).toBeHidden();
+    expect(await centreColour(page.getByTestId("viewer-image"))).toBe("#00ff00");
+
+    // G shows every item; a click shows that one alone.
+    await page.keyboard.press("g");
+    const tiles = page.getByTestId("viewer-grid-item");
+    await expect(tiles).toHaveCount(4);
+    await expect(tiles.nth(3)).toHaveAttribute("aria-current", "true");
+    await tiles.nth(0).click();
+    await expect(page.getByTestId("viewer-grid")).toBeHidden();
+    await expect(page.getByTestId("viewer-position")).toHaveText("1 / 4");
+    expect(await centreColour(page.getByTestId("viewer-image"))).toBe("#ff0000");
+
+    // F asks for the whole screen (headless Chromium grants it).
+    await page.keyboard.press("f");
+    await expect(viewer(page)).toHaveAttribute("data-fullscreen", "true");
+    await page.keyboard.press("f");
+    await expect(viewer(page)).toHaveAttribute("data-fullscreen", "false");
+  });
+
   test("the video plays and steps frame by frame", async ({ page }) => {
     await cards(page).nth(1).focus();
     await page.keyboard.press(" ");

@@ -547,6 +547,33 @@ test.describe("component gallery: guided journey", () => {
     const firstImage = cell("front").locator("img");
     await firstImage.scrollIntoViewIfNeeded();
     expect(await centreColour(firstImage)).toBe("#8a6fb0");
+
+    // ST-18 · A click opens the cell large, among the sheet's images, with the cell's actions;
+    // C sets it beside another, G shows the whole sheet.
+    const left = cell("three_quarter_left");
+    const leftColour = await centreColour(left.locator("img").first());
+    await left.getByTestId("media-open").click();
+    const viewer = page.getByTestId("viewer");
+    await expect(viewer).toHaveAttribute(
+      "data-item-id",
+      (await left.getAttribute("data-output-id"))!,
+    );
+    expect(await centreColour(page.getByTestId("viewer-image"))).toBe(leftColour);
+    await expect(viewer.getByTestId("viewer-approve")).toBeVisible();
+    await expect(viewer.getByTestId("viewer-keep")).toBeVisible();
+    await expect(viewer.getByTestId("viewer-regenerate")).toContainText("0,04");
+    await page.keyboard.press("c");
+    await page.keyboard.press("ArrowLeft");
+    const panes = viewer.getByTestId("viewer-compare-pane");
+    await expect(panes).toHaveCount(2);
+    expect(await centreColour(panes.nth(0).locator("img"))).toBe(leftColour);
+    expect(await centreColour(panes.nth(1).locator("img"))).toBe("#8a6fb0");
+    await page.keyboard.press("c");
+    await page.keyboard.press("g");
+    const withImage = await running.locator('[data-testid="sheet-cell"][data-output-id]').count();
+    await expect(viewer.getByTestId("viewer-grid-item")).toHaveCount(withImage);
+    await page.keyboard.press("Escape");
+    await expect(viewer).toBeHidden();
     await expect(progress.nth(1).getByTestId("relaunch-unkept")).toContainText(
       "Refaire les 11 cases non gardées",
     );

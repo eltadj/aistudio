@@ -6,6 +6,7 @@ import { useState } from "react";
 import { LaunchButton } from "@/components/lab/launch-button";
 import { PromptView } from "@/components/prompt/prompt-view";
 import { CostChip } from "@/components/studio/cost-chip";
+import { Zoomable } from "@/components/media/zoomable";
 import { Thumb } from "@/components/studio/thumb";
 import { assetContentUrl } from "@/lib/browser-api";
 import {
@@ -15,7 +16,9 @@ import {
   cardBlockedReason,
   launchable,
 } from "@/lib/chat";
+import { assetMedia } from "@/lib/lab";
 import { cn } from "@/lib/utils";
+import { useViewer } from "@/lib/viewer";
 
 /** URL of an image shown in a card; the /dev/ui gallery draws placeholders instead. */
 export type SrcFor = (assetId: string) => string | null;
@@ -33,6 +36,18 @@ export function ComparisonCardView({
   card: ComparisonCard;
   srcFor?: SrcFor;
 }) {
+  // Claude's comparison opens in the viewer, image by image or side by side (C).
+  const openViewer = useViewer(
+    card.items.map((i) => {
+      const media = assetMedia(i.asset, i.label);
+      const own = srcFor(i.asset.id);
+      return own
+        ? { ...media, src: own, thumbSrc: srcFor(i.asset.thumbnail_asset_id ?? i.asset.id) }
+        : media;
+    }),
+  );
+  const open = (assetId: string) => openViewer(card.items.findIndex((i) => i.asset_id === assetId));
+
   return (
     <section
       aria-label="Comparaison"
@@ -59,13 +74,19 @@ export function ComparisonCardView({
                 preferred && "outline-1 outline-approved/60 outline",
               )}
             >
-              <Thumb
-                src={srcFor(thumb)}
-                alt={item.label}
-                seed={item.asset_id}
-                ratio={ratioOf(item.asset.width, item.asset.height)}
-                className="w-14 shrink-0 self-start"
-              />
+              <Zoomable
+                label={item.label}
+                onOpen={() => open(item.asset_id)}
+                className="self-start"
+              >
+                <Thumb
+                  src={srcFor(thumb)}
+                  alt={item.label}
+                  seed={item.asset_id}
+                  ratio={ratioOf(item.asset.width, item.asset.height)}
+                  className="w-14 shrink-0"
+                />
+              </Zoomable>
               <div className="min-w-0 flex-1 space-y-0.5 text-xs">
                 <p className="flex items-center gap-1 font-medium text-ink">
                   {item.label}

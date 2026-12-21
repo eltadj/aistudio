@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Check,
   Crown,
+  Maximize2,
   Minus,
   Pencil,
   Plus,
@@ -13,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { type PointerEvent, useRef, useState } from "react";
+import { Zoomable } from "@/components/media/zoomable";
 import { Button } from "@/components/ui/button";
 import { assetContentUrl } from "@/lib/browser-api";
 import { COMPARE_MIN, editSpec } from "@/lib/journey";
@@ -22,6 +24,7 @@ import {
   type GenerationSpec,
   type Model,
   outputLabel,
+  outputMedia,
   variationSpec,
 } from "@/lib/lab";
 import {
@@ -32,6 +35,7 @@ import {
 } from "@/lib/lab-queries";
 import { clampZoom, nextZoom } from "@/lib/media";
 import { cn } from "@/lib/utils";
+import { useViewer } from "@/lib/viewer";
 import { LaunchButton } from "../launch-button";
 
 export interface CompareItem {
@@ -252,6 +256,59 @@ export function CompareStep({
   /** Images to show in place of the stored ones (the /dev/ui gallery). */
   srcOf?: (output: GenerationOutput) => string;
 }) {
+  // The viewer walks the concepts compared, with the same decisions (ST-18).
+  const openViewer = useViewer(
+    items.map((i) => {
+      const media = outputMedia(i.output, i.total);
+      const own = srcOf?.(i.output);
+      return own ? { ...media, src: own, thumbSrc: own } : media;
+    }),
+    (shown, close) => {
+      const found = items.find((i) => i.output.id === shown.id)?.output;
+      if (!found) return null;
+      const chosen = conceptAssetId === found.asset.id;
+      return (
+        <div className="flex items-center gap-1" role="group" aria-label="Décision">
+          <Button
+            size="sm"
+            data-testid="viewer-choose"
+            disabled={disabled || chosen || choosing !== null}
+            onClick={() => {
+              close();
+              onChoose(found);
+            }}
+          >
+            <Crown aria-hidden="true" />
+            {chosen ? "Choisi" : "Choisir ce concept"}
+          </Button>
+          {found.state !== "kept" && (
+            <Button
+              size="sm"
+              variant="outline"
+              data-testid="viewer-keep"
+              onClick={() => onKeep(found)}
+            >
+              <Check aria-hidden="true" />
+              Garder
+            </Button>
+          )}
+          {found.state !== "rejected" && (
+            <Button
+              size="sm"
+              variant="outline"
+              data-testid="viewer-reject"
+              onClick={() => onReject(found)}
+            >
+              <X aria-hidden="true" />
+              Rejeter
+            </Button>
+          )}
+        </div>
+      );
+    },
+  );
+  const openAll = (item: CompareItem) => openViewer(items.indexOf(item));
+
   const [view, setView] = useState<View>(RESET);
   const [wipe, setWipe] = useState(false);
   const [split, setSplit] = useState(50);
@@ -406,6 +463,13 @@ export function CompareStep({
                     Concept choisi
                   </span>
                 )}
+                <Zoomable
+                  label={outputLabel(o.index, item.total)}
+                  onOpen={() => openAll(item)}
+                  className="absolute right-1 bottom-1 rounded-chip bg-canvas/85 p-1 text-ink-muted hover:text-ink"
+                >
+                  <Maximize2 aria-hidden="true" className="size-4" />
+                </Zoomable>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 <Button

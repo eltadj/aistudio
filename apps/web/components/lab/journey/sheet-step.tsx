@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Zoomable } from "@/components/media/zoomable";
 import { CostChip } from "@/components/studio/cost-chip";
 import { TagChip } from "@/components/studio/tag-chip";
 import { Thumb } from "@/components/studio/thumb";
@@ -54,10 +55,12 @@ import {
   type Generation,
   type GenerationOutput,
   type Model,
+  assetMedia,
   modelLabel,
 } from "@/lib/lab";
 import { mediaRatio } from "@/lib/media";
 import { cn } from "@/lib/utils";
+import { useViewer } from "@/lib/viewer";
 import { LaunchButton } from "../launch-button";
 
 /** Sets ticked when the step opens, if the kind has them (docs/plan.md S5 wireframe). */
@@ -113,10 +116,13 @@ function Cell({
   cell,
   src,
   actions,
+  onOpen,
 }: {
   cell: SheetCellView;
   src?: string;
   actions?: CellActions;
+  /** Opens the viewer on this cell, among the sheet's (ST-18). */
+  onOpen?: () => void;
 }) {
   const [versions, setVersions] = useState(false);
   const o = cell.output;
@@ -154,14 +160,16 @@ function Cell({
         style={{ height: CELL_HEIGHT, width }}
       >
         {o && (
-          <Thumb
-            src={src ?? assetContentUrl(o.asset.thumbnail_asset_id ?? o.asset.id)}
-            alt={cell.label}
-            seed={o.id}
-            ratio={String(ratio)}
-            rounded="rounded-none"
-            className="h-full w-full object-contain"
-          />
+          <Zoomable label={cell.label} onOpen={() => onOpen?.()} className="h-full w-full">
+            <Thumb
+              src={src ?? assetContentUrl(o.asset.thumbnail_asset_id ?? o.asset.id)}
+              alt={cell.label}
+              seed={o.id}
+              ratio={String(ratio)}
+              rounded="rounded-none"
+              className="h-full w-full object-contain"
+            />
+          </Zoomable>
         )}
         {(!o || making) && (
           <span className="absolute inset-x-1 bottom-1 rounded bg-canvas/70 px-1 text-[0.6875rem] text-ink-muted">
@@ -795,6 +803,27 @@ export function SheetProgress({
   const running = board.running;
   const progress = sheetProgress(board.sets);
   const kept = board.sets.flatMap((s) => s.cells).filter((c) => c.chosen).length;
+  // The viewer walks every cell with an image, set after set: the whole sheet, or one cell.
+  const shown = board.sets.flatMap((s) =>
+    s.cells.flatMap((c) => (c.output ? [{ cell: c, setLabel: s.label, output: c.output }] : [])),
+  );
+  const media = shown.map(({ cell, setLabel, output }) => {
+    const item = assetMedia(output.asset, `${setLabel} · ${cell.label}`, output.id);
+    const own = srcOf?.(cell);
+    return own ? { ...item, src: own, thumbSrc: own } : item;
+  });
+  const openViewer = useViewer(
+    media,
+    actions
+      ? (item, close) => {
+          const found = shown.find((s) => s.output.id === item.id);
+          return found ? (
+            <CellViewerActions cell={found.cell} actions={actions} close={close} />
+          ) : null;
+        }
+      : undefined,
+  );
+  const open = (cell: SheetCellView) => openViewer(shown.findIndex((s) => s.cell === cell));
   return (
     <section
       aria-label="Progression de la planche"
@@ -873,12 +902,79 @@ export function SheetProgress({
           <span className="text-xs font-medium text-ink">{s.label}</span>
           <ul className="flex flex-wrap gap-3" aria-label={s.label}>
             {s.cells.map((c) => (
-              <Cell key={c.key} cell={c} src={srcOf?.(c)} actions={actions} />
+              <Cell
+                key={c.key}
+                cell={c}
+                src={srcOf?.(c)}
+                actions={actions}
+                onOpen={() => open(c)}
+              />
             ))}
           </ul>
         </div>
       ))}
     </section>
+  );
+}
+
+/** A cell's actions in the viewer: keep, approve as a reference, regenerate (ST-18). */
+function CellViewerActions({
+  cell,
+  actions,
+  close,
+}: {
+  cell: SheetCellView;
+  actions: CellActions;
+  close: () => void;
+}) {
+  const o = cell.output;
+  if (!o) return null;
+  const target = { set: cell.set, cell: cell.key };
+  const making = cell.state === "waiting" || cell.state === "running";
+  const price = actions.cellUsd[cell.set];
+  return (
+    <div className="flex items-center gap-1" role="group" aria-label="Actions de la case">
+      {actions.approve && cell.reference !== "approved" && (
+        <Button
+          size="sm"
+          variant="outline"
+          data-testid="viewer-approve"
+          disabled={actions.busy || making}
+          onClick={() => actions.approve?.(target, o, cell.generation)}
+        >
+          <BadgeCheck aria-hidden="true" />
+          Approuver comme référence
+        </Button>
+      )}
+      {!cell.chosen && (
+        <Button
+          size="sm"
+          variant="outline"
+          data-testid="viewer-keep"
+          disabled={actions.busy}
+          onClick={() => actions.keep(target, o, cell.generation)}
+        >
+          <Check aria-hidden="true" />
+          Garder
+        </Button>
+      )}
+      {actions.regenerate && !cell.key.startsWith("free_") && (
+        <Button
+          size="sm"
+          variant="outline"
+          data-testid="viewer-regenerate"
+          disabled={actions.busy || making || price === undefined}
+          onClick={() => {
+            close();
+            actions.regenerate?.(cell);
+          }}
+        >
+          <RefreshCw aria-hidden="true" />
+          Régénérer
+          {price !== undefined && <CostChip usd={price} state="estimate" />}
+        </Button>
+      )}
+    </div>
   );
 }
 

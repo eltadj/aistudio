@@ -10304,7 +10304,7 @@
     },
     "/api/v1/assets/{asset_id}/content": {
       "get": {
-        "description": "For `<img src>` and `<video src>`: redirects to a presigned URL of the bytes.",
+        "description": "For `<img src>` and `<video src>`: redirects to a presigned URL of the bytes;\n`download=true` makes the browser save it, named after its kind and hash.",
         "operationId": "read_content_api_v1_assets__asset_id__content_get",
         "parameters": [
           {
@@ -10315,6 +10315,18 @@
               "format": "uuid",
               "title": "Asset Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "Saved as a file, not shown (ST-18)",
+            "in": "query",
+            "name": "download",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Saved as a file, not shown (ST-18)",
+              "title": "Download",
+              "type": "boolean"
             }
           }
         ],

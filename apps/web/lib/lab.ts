@@ -386,11 +386,16 @@ export function galleryParamsToSearch(filter: GalleryFilter, output: string | nu
 
 /** An output as the media components show it; the grid draws its thumbnail. */
 export function outputMedia(output: GenerationOutput, total: number): MediaItem {
-  const a = output.asset;
+  return assetMedia(output.asset, outputLabel(output.index, total), output.id);
+}
+
+/** Any stored image, video or sound as the viewer shows it; `id` defaults to the asset's. */
+export function assetMedia(a: Asset, label: string, id: string = a.id): MediaItem {
   return {
-    id: output.id,
+    id,
+    assetId: a.id,
     kind: a.kind === "video" ? "video" : a.kind === "audio" ? "audio" : "image",
-    label: outputLabel(output.index, total),
+    label,
     src: assetContentUrl(a.id),
     thumbSrc: a.thumbnail_asset_id ? assetContentUrl(a.thumbnail_asset_id) : null,
     width: a.width,

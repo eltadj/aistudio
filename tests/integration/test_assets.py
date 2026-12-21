@@ -235,7 +235,19 @@ async def test_api_upload_flow(api: httpx.AsyncClient) -> None:
     redirect = await api.get(f"/assets/{asset['id']}/content", follow_redirects=False)
     assert redirect.status_code == 307
     async with httpx.AsyncClient() as raw:
-        assert (await raw.get(redirect.headers["location"])).content == PNG
+        shown = await raw.get(redirect.headers["location"])
+        assert shown.content == PNG and "content-disposition" not in shown.headers
+    # A download (ST-18): the same bytes, saved under the kind and the start of the hash.
+    saved = await api.get(
+        f"/assets/{asset['id']}/content", params={"download": "true"}, follow_redirects=False
+    )
+    assert saved.status_code == 307
+    async with httpx.AsyncClient() as raw:
+        file = await raw.get(saved.headers["location"])
+    assert file.content == PNG
+    assert file.headers["content-disposition"] == (
+        f'attachment; filename="image-{sha(PNG)[:12]}.png"'
+    )
     link = await api.get(f"/assets/{asset['id']}/url", params={"ttl_s": 120})
     assert link.status_code == 200
     async with httpx.AsyncClient() as raw:

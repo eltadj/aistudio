@@ -5,6 +5,7 @@ import { EntityCard } from "@/components/library/entity-card";
 import { LibraryFilterBar } from "@/components/library/library-filters";
 import { AudioPlayer } from "@/components/media/audio-player";
 import { Gallery as MediaGallery } from "@/components/media/gallery";
+import { GlobalViewer } from "@/components/media/global-viewer";
 import { MediaCard } from "@/components/media/media-card";
 import {
   SelectionProvider,
@@ -347,6 +348,7 @@ export function Gallery() {
 
   return (
     <main className="mx-auto max-w-5xl space-y-10 p-8">
+      <GlobalViewer />
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold">Galerie de composants</h1>
         <p className="text-sm text-ink-muted">

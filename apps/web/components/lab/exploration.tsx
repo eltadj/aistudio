@@ -1,7 +1,16 @@
 "use client";
 
 import type { PromptDoc } from "@studio/ts-types/ir";
-import { Archive, ArchiveRestore, ArrowLeft, Clapperboard, Columns2 } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowLeft,
+  Check,
+  Clapperboard,
+  Columns2,
+  Shuffle,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { animatePrompt, parseAnimate, withAnimate } from "@/lib/animate";
@@ -677,20 +686,61 @@ export function ExplorationScreen({
         onClose={() => setViewerIndex(null)}
         actions={(item) => {
           const found = outputs.find((o) => o.output.id === item.id)?.output;
-          if (!found || found.asset.kind !== "image") return null;
+          if (!found) return null;
           return (
-            <Button
-              size="sm"
-              variant="outline"
-              data-testid="viewer-animate"
-              onClick={() => {
-                setViewerIndex(null);
-                animateImage(found.asset.id);
-              }}
-            >
-              <Clapperboard aria-hidden="true" />
-              Animer cette image
-            </Button>
+            <div className="flex items-center gap-1" role="group" aria-label="Décision">
+              {found.state !== "kept" && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  data-testid="viewer-keep"
+                  onClick={() => decide(found, "kept")}
+                >
+                  <Check aria-hidden="true" />
+                  Garder
+                </Button>
+              )}
+              {found.state !== "rejected" && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  data-testid="viewer-reject"
+                  onClick={() => decide(found, "rejected")}
+                >
+                  <X aria-hidden="true" />
+                  Rejeter
+                </Button>
+              )}
+              {found.asset.kind === "image" && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    data-testid="viewer-variation"
+                    onClick={() => {
+                      setViewerIndex(null);
+                      select(found.id);
+                      setVariationOpen(true);
+                    }}
+                  >
+                    <Shuffle aria-hidden="true" />
+                    Variation
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    data-testid="viewer-animate"
+                    onClick={() => {
+                      setViewerIndex(null);
+                      animateImage(found.asset.id);
+                    }}
+                  >
+                    <Clapperboard aria-hidden="true" />
+                    Animer cette image
+                  </Button>
+                </>
+              )}
+            </div>
           );
         }}
         hasMore={feed.hasNextPage}

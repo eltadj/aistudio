@@ -182,11 +182,14 @@ class AssetService:
         return (await self.session.execute(stmt)).scalar_one_or_none()
 
     async def read_url(
-        self, asset_id: uuid.UUID, *, ttl_s: int | None = None
+        self, asset_id: uuid.UUID, *, ttl_s: int | None = None, download: bool = False
     ) -> tuple[str, datetime]:
+        """`download`: the browser saves the file (named after its kind and hash) instead
+        of showing it."""
         asset = await self.get(asset_id)
         ttl = ttl_s or self.presign_ttl_s
-        url = await self.store.presign_get(asset.storage_key, ttl_s=ttl)
+        filename = download_name(asset) if download else None
+        url = await self.store.presign_get(asset.storage_key, ttl_s=ttl, filename=filename)
         return url, datetime.now(UTC) + timedelta(seconds=ttl)
 
     # ------------------------------------------------------------------ presigned upload
@@ -381,3 +384,23 @@ class AssetService:
         asset = await self.get(new_id)
         log.info("asset.stored", asset_id=str(asset.id), sha256=sha256, kind=kind, bytes=size)
         return StoredAsset(asset, created=True)
+
+
+_EXTENSIONS = {
+    "image/png": "png",
+    "image/jpeg": "jpg",
+    "image/webp": "webp",
+    "image/gif": "gif",
+    "video/mp4": "mp4",
+    "video/webm": "webm",
+    "audio/mpeg": "mp3",
+    "audio/wav": "wav",
+    "audio/x-wav": "wav",
+    "application/json": "json",
+}
+
+
+def download_name(asset: models.Asset) -> str:
+    """ "image-3f2a7c19e0d8.png": the kind and the start of the hash, ASCII only."""
+    extension = _EXTENSIONS.get(asset.mime, "bin")
+    return f"{asset.kind}-{asset.sha256[:12]}.{extension}"

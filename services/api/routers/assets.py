@@ -68,7 +68,12 @@ async def read_url(
     status_code=307,
     responses={307: {"description": "Redirect to a presigned GET of the bytes"}},
 )
-async def read_content(asset_id: UUID, assets: AssetServiceDep) -> RedirectResponse:
-    """For `<img src>` and `<video src>`: redirects to a presigned URL of the bytes."""
-    url, _ = await assets.read_url(asset_id)
+async def read_content(
+    asset_id: UUID,
+    assets: AssetServiceDep,
+    download: Annotated[bool, Query(description="Saved as a file, not shown (ST-18)")] = False,
+) -> RedirectResponse:
+    """For `<img src>` and `<video src>`: redirects to a presigned URL of the bytes;
+    `download=true` makes the browser save it, named after its kind and hash."""
+    url, _ = await assets.read_url(asset_id, download=download)
     return RedirectResponse(url, status_code=307, headers={"Cache-Control": "private, max-age=300"})

@@ -141,6 +141,9 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   Identity without an embedder shows no score (ST-17): `coherence.compared_with` names the images
   it would use, and `assist.compare_identity` (`POST /assist/compare-identity`) has Claude describe
   face, silhouette, hair, clothes and style against the approved references, never a score.
+  Any image or video opens the one viewer (ST-18): `useViewer(items, actions)` from `lib/viewer.ts`
+  (`GlobalViewer` is mounted in the frame and in `/dev/ui`), wrapped in `components/media/zoomable.tsx`;
+  F full screen, C side by side, G whole set, download through `?download=true`.
   Design tokens live in `apps/web/app/globals.css`; reuse `components/studio` (LifecycleBadge,
   CostChip, RefChip…) and `components/ui` (shadcn/ui style) rather than restyling ad hoc. Show every
   new component state in `/dev/ui`.

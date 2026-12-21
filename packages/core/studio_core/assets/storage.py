@@ -54,7 +54,9 @@ class ObjectStore(Protocol):
         self, key: str, *, content_type: str, metadata: dict[str, str], ttl_s: int
     ) -> PresignedUpload: ...
 
-    async def presign_get(self, key: str, *, ttl_s: int) -> str: ...
+    async def presign_get(self, key: str, *, ttl_s: int, filename: str | None = None) -> str:
+        """`filename`: served as an attachment under that name (a download, ST-18)."""
+        ...
 
     async def head(self, key: str) -> ObjectInfo | None: ...
 
@@ -151,10 +153,11 @@ class S3ObjectStore:
             expires_at=datetime.now(UTC) + timedelta(seconds=ttl_s),
         )
 
-    async def presign_get(self, key: str, *, ttl_s: int) -> str:
-        return self._client.generate_presigned_url(
-            "get_object", Params={"Bucket": self.bucket, "Key": key}, ExpiresIn=ttl_s
-        )
+    async def presign_get(self, key: str, *, ttl_s: int, filename: str | None = None) -> str:
+        params = {"Bucket": self.bucket, "Key": key}
+        if filename is not None:
+            params["ResponseContentDisposition"] = f'attachment; filename="{filename}"'
+        return self._client.generate_presigned_url("get_object", Params=params, ExpiresIn=ttl_s)
 
     async def head(self, key: str) -> ObjectInfo | None:
         def run() -> ObjectInfo | None:

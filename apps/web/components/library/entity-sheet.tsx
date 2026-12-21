@@ -12,6 +12,7 @@ import { QueryState } from "@/components/canon/query-state";
 import { StatePanel } from "@/components/canon/state-panel";
 import { WorldTimeScrubber } from "@/components/canon/world-time-scrubber";
 import { useFrame } from "@/components/frame/frame-provider";
+import { Zoomable } from "@/components/media/zoomable";
 import { LifecycleBadge } from "@/components/studio/lifecycle-badge";
 import { TagChip } from "@/components/studio/tag-chip";
 import { Thumb } from "@/components/studio/thumb";
@@ -19,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { episodeRange, episodeStops, type Names } from "@/lib/canon";
 import { initials, isEntityKind, kindName } from "@/lib/entity";
+import { useViewer } from "@/lib/viewer";
 import { type LibraryEntity, capsuleLine, thumbnailRatio, thumbnailUrl } from "@/lib/library";
 import {
   useCapsule,
@@ -48,18 +50,45 @@ function SheetHeader({ entity }: { entity: LibraryEntity }) {
   const { mentionInClaude } = useFrame();
   const src = thumbnailUrl(entity);
   const ratio = thumbnailRatio(entity);
+  const openViewer = useViewer(
+    src && entity.thumbnail_asset_id
+      ? [
+          {
+            id: entity.thumbnail_asset_id,
+            assetId: entity.thumbnail_asset_id,
+            kind: "image",
+            label: entity.name,
+            src,
+            thumbSrc: src,
+            width: entity.thumbnail_width ?? null,
+            height: entity.thumbnail_height ?? null,
+            durationMs: null,
+            fps: null,
+            mime: null,
+            bytes: null,
+            sha256: null,
+          },
+        ]
+      : [],
+  );
   return (
     <header className="flex gap-5" data-testid="entity-sheet-header">
       <div className="flex h-36 w-28 shrink-0 items-center justify-center overflow-hidden rounded-card border border-line bg-canvas">
         {src ? (
-          // eslint-disable-next-line @next/next/no-img-element -- presigned media URLs, sized by ratio
-          <img
-            src={src}
-            alt={`Image principale de ${entity.name}`}
-            data-testid="entity-sheet-image"
-            style={{ aspectRatio: String(ratio) }}
-            className={ratio < 28 / 36 ? "h-full object-contain" : "w-full object-contain"}
-          />
+          <Zoomable
+            label={`l’image principale de ${entity.name}`}
+            onOpen={() => openViewer(0)}
+            className="flex h-full w-full items-center justify-center"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- presigned media URLs, sized by ratio */}
+            <img
+              src={src}
+              alt={`Image principale de ${entity.name}`}
+              data-testid="entity-sheet-image"
+              style={{ aspectRatio: String(ratio) }}
+              className={ratio < 28 / 36 ? "h-full object-contain" : "w-full object-contain"}
+            />
+          </Zoomable>
         ) : (
           <Thumb
             alt=""

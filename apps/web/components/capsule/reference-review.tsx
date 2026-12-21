@@ -6,12 +6,14 @@ import { LifecycleBadge } from "@/components/studio/lifecycle-badge";
 import { TagChip } from "@/components/studio/tag-chip";
 import { Thumb } from "@/components/studio/thumb";
 import { Button } from "@/components/ui/button";
+import { Zoomable } from "@/components/media/zoomable";
 import { assetContentUrl } from "@/lib/browser-api";
 import { type CapsuleItem, REJECT_REASONS, referenceLabel, reviewKey } from "@/lib/capsule";
-import type { Asset } from "@/lib/lab";
+import { type Asset, assetMedia } from "@/lib/lab";
 import { fitBox, mediaRatio } from "@/lib/media";
 import { isTypingTarget } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
+import { type ViewerActions, useViewer } from "@/lib/viewer";
 import { IdentityGauge } from "./identity-gauge";
 
 /** Where an image is read from: the stored media, or inline pictures in /dev/ui. */
@@ -33,6 +35,7 @@ export function RefImage({
   srcOf = storedSrc,
   maxWidth,
   className,
+  onOpen,
 }: {
   asset: Asset;
   alt: string;
@@ -42,10 +45,12 @@ export function RefImage({
   /** A wide image shrinks to this width (its height follows). */
   maxWidth?: number;
   className?: string;
+  /** A click opens the viewer (ST-18). */
+  onOpen?: () => void;
 }) {
   const ratio = assetRatio(asset);
   const box = maxWidth ? fitBox(ratio, maxWidth, height) : { width: height * ratio, height };
-  return (
+  const picture = (
     <span
       className="block shrink-0"
       style={{ height: Math.round(box.height), width: Math.round(box.width) }}
@@ -59,6 +64,38 @@ export function RefImage({
       />
     </span>
   );
+  return onOpen ? (
+    <Zoomable label={alt} onOpen={onOpen}>
+      {picture}
+    </Zoomable>
+  ) : (
+    picture
+  );
+}
+
+/** Opens the viewer on a reference among `items` (their images, in order), with the
+ * actions that apply to the one shown. */
+export function useOpenReferences(
+  items: readonly CapsuleItem[],
+  srcOf: AssetSrc = storedSrc,
+  actions?: ViewerActions,
+) {
+  const images = items.filter((i) => i.asset.kind === "image");
+  const openViewer = useViewer(
+    images.map((i) => ({
+      ...assetMedia(i.asset, referenceLabel(i), i.id),
+      src: srcOf(i.asset, "full"),
+      thumbSrc: srcOf(i.asset, "thumb"),
+    })),
+    actions,
+  );
+  return (item: CapsuleItem) =>
+    openViewer(
+      Math.max(
+        0,
+        images.findIndex((i) => i.id === item.id),
+      ),
+    );
 }
 
 function Key({ children }: { children: ReactNode }) {
@@ -129,6 +166,25 @@ export function ReviewPanel({
   const canReject = item.status !== "retired" && !busy;
   const asAnchor = candidate && item.role === "anchor";
   const label = referenceLabel(item);
+  // The reference first, then the anchors it is judged against: C pins it beside each one.
+  const openViewer = useViewer(
+    [
+      { ...assetMedia(item.asset, label, item.id), src: srcOf(item.asset, "full") },
+      ...anchors.map((a, n) => ({
+        ...assetMedia(a, `Ancre ${n + 1}`),
+        src: srcOf(a, "full"),
+        thumbSrc: srcOf(a, "thumb"),
+      })),
+    ],
+    (shown) =>
+      shown.id === item.id && canApprove && !asAnchor ? (
+        <Button size="sm" variant="outline" data-testid="viewer-approve" onClick={onApprove}>
+          <Check aria-hidden="true" />
+          Approuver
+        </Button>
+      ) : null,
+  );
+  const openLarge = () => openViewer(0);
 
   useEffect(() => {
     if (!keyboard) return;
@@ -224,6 +280,7 @@ export function ReviewPanel({
             size="full"
             srcOf={srcOf}
             className="bg-canvas"
+            onOpen={openLarge}
           />
           <div className="flex min-w-48 flex-1 flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
