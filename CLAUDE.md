@@ -4,6 +4,8 @@
 The development plan is suspended (2026-12-21): only milestone ST (docs/plan.md section 20,
 stabilisation and UX redesign) moves. Do not start L2/M4 tickets until the creator explicitly
 validates the ST corrections in the live studio. Live deployment state: docs/deployment-status.md.
+The creator's feedback of 2026-12-21 and its causes: docs/audit/2026-12-21-retour-createur.md (tickets ST-10 to
+ST-23, by priority). fal endpoint schemas (contract of the adapters): packages/core/studio_core/providers/schemas/fal.
 
 ## What this is
 An AI-native animation studio with two connected workspaces: a Creative Lab for free

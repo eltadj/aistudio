@@ -1,0 +1,473 @@
+{
+ "components": {
+  "schemas": {
+   "File": {
+    "properties": {
+     "content_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The mime type of the file.",
+      "examples": [
+       "image/png"
+      ],
+      "title": "Content Type"
+     },
+     "file_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The name of the file. It will be auto-generated if not provided.",
+      "examples": [
+       "z9RV14K95DvU.png"
+      ],
+      "title": "File Name"
+     },
+     "file_size": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The size of the file in bytes.",
+      "examples": [
+       4404019
+      ],
+      "title": "File Size"
+     },
+     "url": {
+      "description": "The URL where the file can be downloaded from.",
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "title": "File",
+    "type": "object",
+    "x-fal-order-properties": [
+     "url",
+     "content_type",
+     "file_name",
+     "file_size"
+    ]
+   },
+   "MuseVideo2ContinueVideoInput": {
+    "properties": {
+     "aspect_ratio": {
+      "anyOf": [
+       {
+        "enum": [
+         "16:9",
+         "9:16",
+         "1:1",
+         "4:3",
+         "3:4",
+         "21:9"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Aspect ratio of the generated video. If omitted, the supported ratio closest to the input video is used.",
+      "title": "Aspect Ratio"
+     },
+     "duration": {
+      "default": 5,
+      "description": "Video duration in seconds.",
+      "maximum": 30,
+      "minimum": 4,
+      "title": "Duration",
+      "type": "integer"
+     },
+     "prompt": {
+      "description": "Only what happens next; the new clip picks up from the last frame of the video. Say \"Hard cut to\" and a new place for a clean break. Refer to inputs as @Image1, @Image2, ... (reference_image_urls), @Video1, ... (video_urls) and @Audio1, ... (reference_audio_urls), in the order you send them. Put dialogue in quotes with the speaker.",
+      "examples": [
+       "The red panda climbs down the branch and sniffs a falling leaf."
+      ],
+      "maxLength": 32000,
+      "minLength": 1,
+      "title": "Prompt",
+      "type": "string"
+     },
+     "reference_audio_urls": {
+      "description": "Up to 5 voice or music clips, named @Audio1, @Audio2, ... in the prompt. Converted to WAV; only the first 30 seconds of each are used.",
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 5,
+      "title": "Reference Audio Urls",
+      "type": "array"
+     },
+     "reference_image_urls": {
+      "description": "Up to 20 reference images (characters, products, places, first frames), named @Image1, @Image2, ... in the prompt.",
+      "examples": [
+       [
+        "https://storage.googleapis.com/falserverless/example_inputs/dog.png",
+        "https://storage.googleapis.com/falserverless/example_inputs/kontext_example_input.webp"
+       ]
+      ],
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Reference Image Urls",
+      "type": "array"
+     },
+     "resolution": {
+      "const": "720p",
+      "default": "720p",
+      "description": "Resolution of the generated video.",
+      "enum": [
+       "720p"
+      ],
+      "title": "Resolution",
+      "type": "string"
+     },
+     "video_url": {
+      "description": "The clip to continue, at least 4 seconds long. Only its last 30 seconds are sent. The output contains only the new clip.",
+      "examples": [
+       "https://storage.googleapis.com/falserverless/example_inputs/flux-3-red-panda.mp4"
+      ],
+      "title": "Video Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "prompt",
+     "video_url"
+    ],
+    "title": "MarbleDuneContinueVideoInput",
+    "type": "object",
+    "x-fal-order-properties": [
+     "prompt",
+     "duration",
+     "resolution",
+     "reference_image_urls",
+     "reference_audio_urls",
+     "video_url",
+     "aspect_ratio"
+    ]
+   },
+   "MuseVideo2ContinueVideoOutput": {
+    "properties": {
+     "video": {
+      "$ref": "#/components/schemas/File",
+      "description": "The generated video."
+     }
+    },
+    "required": [
+     "video"
+    ],
+    "title": "MarbleDuneOutput",
+    "type": "object",
+    "x-fal-order-properties": [
+     "video"
+    ]
+   },
+   "QueueStatus": {
+    "properties": {
+     "cancel_url": {
+      "description": "The cancel url.",
+      "type": "string"
+     },
+     "logs": {
+      "additionalProperties": true,
+      "description": "The logs.",
+      "type": "object"
+     },
+     "metrics": {
+      "additionalProperties": true,
+      "description": "The metrics.",
+      "type": "object"
+     },
+     "queue_position": {
+      "description": "The queue position.",
+      "type": "integer"
+     },
+     "request_id": {
+      "description": "The request id.",
+      "type": "string"
+     },
+     "response_url": {
+      "description": "The response url.",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "IN_QUEUE",
+       "IN_PROGRESS",
+       "COMPLETED"
+      ],
+      "type": "string"
+     },
+     "status_url": {
+      "description": "The status url.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "request_id"
+    ],
+    "type": "object"
+   }
+  },
+  "securitySchemes": {
+   "apiKeyAuth": {
+    "description": "Fal Key",
+    "in": "header",
+    "name": "Authorization",
+    "type": "apiKey"
+   }
+  }
+ },
+ "info": {
+  "description": "The OpenAPI schema for the meta/muse-video-2/continue-video queue.",
+  "title": "Queue OpenAPI for meta/muse-video-2/continue-video",
+  "version": "1.0.0",
+  "x-fal-metadata": {
+   "about": "Continue Video",
+   "category": "video-to-video",
+   "documentationUrl": "https://fal.ai/models/meta/muse-video-2/continue-video/api",
+   "endpointId": "meta/muse-video-2/continue-video",
+   "playgroundUrl": "https://fal.ai/models/meta/muse-video-2/continue-video",
+   "thumbnailUrl": "https://v3b.fal.media/files/b/0ab69649/BGR7hKeGQJLC9OovYxEaP.jpg"
+  }
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/meta/muse-video-2/continue-video": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MuseVideo2ContinueVideoInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueStatus"
+        }
+       }
+      },
+      "description": "The request status."
+     }
+    }
+   }
+  },
+  "/meta/muse-video-2/continue-video/requests/{request_id}": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "description": "Request ID",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MuseVideo2ContinueVideoOutput"
+        }
+       }
+      },
+      "description": "Result of the request."
+     }
+    }
+   }
+  },
+  "/meta/muse-video-2/continue-video/requests/{request_id}/cancel": {
+   "put": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "description": "Request ID",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "example": {
+         "status": "OK"
+        },
+        "schema": {
+         "properties": {
+          "status": {
+           "description": "The result of the cancel request.",
+           "enum": [
+            "OK"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "status"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request was in the queue. fal removed it from the queue."
+     },
+     "202": {
+      "content": {
+       "application/json": {
+        "example": {
+         "status": "CANCELLATION_REQUESTED"
+        },
+        "schema": {
+         "properties": {
+          "status": {
+           "description": "The result of the cancel request.",
+           "enum": [
+            "CANCELLATION_REQUESTED"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "status"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request is in progress. fal sent a cancellation signal to the runner."
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "example": {
+         "status": "ALREADY_COMPLETED"
+        },
+        "schema": {
+         "properties": {
+          "status": {
+           "description": "The result of the cancel request.",
+           "enum": [
+            "ALREADY_COMPLETED"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "status"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request is already complete."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "example": {
+         "status": "NOT_FOUND"
+        },
+        "schema": {
+         "properties": {
+          "status": {
+           "description": "The result of the cancel request.",
+           "enum": [
+            "NOT_FOUND"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "status"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request was not found, or you do not have access to it."
+     }
+    }
+   }
+  },
+  "/meta/muse-video-2/continue-video/requests/{request_id}/status": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "description": "Request ID",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "logs",
+      "required": false,
+      "schema": {
+       "description": "Whether to include logs (`1`) in the response or not (`0`).",
+       "type": "number"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueStatus"
+        }
+       }
+      },
+      "description": "The request status."
+     }
+    }
+   }
+  }
+ },
+ "security": [
+  {
+   "apiKeyAuth": []
+  }
+ ],
+ "servers": [
+  {
+   "url": "https://queue.fal.run"
+  }
+ ]
+}
