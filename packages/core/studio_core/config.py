@@ -57,6 +57,10 @@ class MediaConfig(BaseModel):
     thumbnail_timeout_s: float = Field(default=60, gt=0)
     thumbnail_max_px: int = Field(default=480, ge=16, le=4096)
     thumbnail_jpeg_q: int = Field(default=4, ge=2, le=31)
+    # Pre-flight run of the pipeline (health.check_ffmpeg): whole budget, and the time above
+    # which it is reported as slow (a cold, shared CPU loads ffmpeg's libraries slowly).
+    selfcheck_timeout_s: float = Field(default=60, gt=0)
+    selfcheck_slow_s: float = Field(default=15, gt=0)
 
 
 class AssetsConfig(BaseModel):

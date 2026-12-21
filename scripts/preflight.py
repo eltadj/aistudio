@@ -26,6 +26,7 @@ from typing import Any, Literal
 import httpx
 
 from studio_core import health
+from studio_core.config import load_assets_config
 from studio_core.errors import ConfigError
 from studio_core.settings import Settings, load_settings
 
@@ -319,8 +320,21 @@ def provider_checks(s: Settings) -> list[Check]:
 
 
 # ---------------------------------------------------------------- report
+def media_check(result: health.ServiceCheck, slow_s: float) -> Check:
+    """The pipeline run of health.check_ffmpeg: a failure fails, a slow success warns."""
+    if not result.ok:
+        return fail(result.name, result.detail)
+    if result.latency_ms > slow_s * 1000:
+        return warn(
+            result.name,
+            f"{result.detail} — slow: {result.latency_ms / 1000:.1f}s (above {slow_s:.0f}s)",
+        )
+    return ok(result.name, f"{result.detail} — {result.latency_ms / 1000:.1f}s")
+
+
 async def run(s: Settings) -> list[Check]:
-    basics = await asyncio.gather(health.check_ffmpeg())
+    media = load_assets_config(s.config_dir).media
+    basics = await asyncio.gather(health.check_ffmpeg(media))
     groups = await asyncio.gather(
         guarded("database", lambda: database_checks(s.database_url)),
         guarded("storage", lambda: storage_checks(s)),
@@ -329,7 +343,7 @@ async def run(s: Settings) -> list[Check]:
     checks = settings_checks(s)
     for group in groups:
         checks.extend(group)
-    checks.extend(ok(b.name, b.detail) if b.ok else fail(b.name, b.detail) for b in basics)
+    checks.extend(media_check(b, media.selfcheck_slow_s) for b in basics)
     checks.extend(provider_checks(s))
     return checks
 

@@ -127,6 +127,13 @@ et la lecture présignée dans R2 et sa règle CORS pour `CORS_ORIGINS`, Tempora
 d’un worker sur la file, FFmpeg, puis les modèles réels que le Lab proposera avec les clés
 présentes. Une ligne `FAIL` bloque le test ; un `WARN` le limite (voix, identité).
 
+Pour FFmpeg, le pré-vol fait tourner la vraie chaîne une fois : un clip H.264/AAC d’une
+seconde, sa sonde, une normalisation et une vignette, avec les binaires et les délais de
+`config/assets.yaml`. La ligne donne le temps de chaque étape. Elle échoue sur une vraie
+erreur (l’étape et le message de FFmpeg) ou après `media.selfcheck_timeout_s` (60 s), et
+avertit au-delà de `media.selfcheck_slow_s` (15 s) : au premier lancement sur une petite
+machine, le chargement des bibliothèques de FFmpeg peut prendre plusieurs secondes.
+
 Modal (facultatif, une fois, depuis votre machine) :
 
 ```bash

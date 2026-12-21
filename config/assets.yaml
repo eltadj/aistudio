@@ -14,3 +14,7 @@ media:
   thumbnail_max_px: 480
   # JPEG quality as ffmpeg -q:v: 2 (best) to 31 (worst).
   thumbnail_jpeg_q: 4
+  # scripts/preflight.py runs the pipeline once (a 1 s clip, probe, normalisation, frame):
+  # it fails past this budget and warns past selfcheck_slow_s. "à calibrer"
+  selfcheck_timeout_s: 60
+  selfcheck_slow_s: 15

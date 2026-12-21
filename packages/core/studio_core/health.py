@@ -8,11 +8,17 @@ from __future__ import annotations
 
 import asyncio
 import shutil
+import tempfile
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 import httpx
+
+from studio_core.config import MediaConfig
+from studio_core.errors import MediaError
+from studio_core.media import MediaInfo, MediaTools
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,7 +35,7 @@ async def _timed(name: str, fn: Callable[[], Awaitable[str]], timeout_s: float) 
         detail = await asyncio.wait_for(fn(), timeout=timeout_s)
         ok = True
     except TimeoutError:
-        detail, ok = f"timeout after {timeout_s:.0f}s", False
+        detail, ok = f"timeout after {timeout_s:g}s", False
     except Exception as exc:
         detail, ok = f"{type(exc).__name__}: {exc}".strip(), False
     latency = int((time.perf_counter() - start) * 1000)
@@ -119,15 +125,42 @@ async def check_langfuse(host: str, timeout_s: float = 5.0) -> ServiceCheck:
     return await _timed("langfuse", run, timeout_s + 1)
 
 
-async def check_ffmpeg() -> ServiceCheck:
+async def check_ffmpeg(media: MediaConfig | None = None) -> ServiceCheck:
+    """A real, tiny run of the media pipeline (ST-03): a one-second H.264/AAC clip, its probe,
+    a normalisation and a thumbnail, with the binaries and timeouts of config/assets.yaml.
+    A version string alone said nothing about encoding on a small machine; the detail gives
+    each step's time, and the first error as ffmpeg printed it."""
+    config = media or MediaConfig()
+
     async def run() -> str:
-        missing = [b for b in ("ffmpeg", "ffprobe") if shutil.which(b) is None]
+        missing = [b for b in (config.ffmpeg, config.ffprobe) if shutil.which(b) is None]
         if missing:
             raise RuntimeError(f"not on PATH: {', '.join(missing)}")
-        proc = await asyncio.create_subprocess_exec(
-            "ffmpeg", "-version", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
-        )
-        out, _ = await proc.communicate()
-        return out.decode(errors="replace").splitlines()[0] if out else "ffmpeg"
+        tools = MediaTools(config)
+        steps: list[str] = []
+        with tempfile.TemporaryDirectory(prefix="studio-ffmpeg-") as tmp:
+            root = Path(tmp)
 
-    return await _timed("ffmpeg", run, 5.0)
+            async def step(label: str, action: Awaitable[object]) -> None:
+                started = time.perf_counter()
+                try:
+                    await action
+                except MediaError as exc:
+                    raise RuntimeError(f"{label}: {exc}") from None
+                steps.append(f"{label} {time.perf_counter() - started:.1f}s")
+
+            clip = root / "clip.mp4"
+            await step("clip", tools.color_clip(clip, width=320, height=240, duration_s=1))
+            info_box: list[MediaInfo] = []
+
+            async def probe() -> None:
+                info_box.append(await tools.probe(clip))
+
+            await step("probe", probe())
+            await step(
+                "normalise", tools.normalize_video(clip, root / "norm.mp4", width=256, height=144)
+            )
+            await step("frame", tools.thumbnail(clip, root / "thumb.jpg", info_box[0]))
+        return "ffmpeg ok · " + ", ".join(steps)
+
+    return await _timed("ffmpeg", run, config.selfcheck_timeout_s)

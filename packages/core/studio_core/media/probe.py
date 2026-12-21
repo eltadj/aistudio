@@ -160,6 +160,11 @@ async def _run(argv: list[str], timeout_s: float) -> bytes:
         proc.kill()
         await proc.wait()
         raise MediaError(f"{Path(argv[0]).name} timed out after {timeout_s:.0f}s") from None
+    except asyncio.CancelledError:
+        # A caller's own deadline: never leave the process running.
+        proc.kill()
+        await proc.wait()
+        raise
     if proc.returncode != 0:
         message = err.decode("utf-8", "replace").strip().splitlines()
         raise MediaError(
