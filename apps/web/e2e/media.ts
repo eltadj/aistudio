@@ -120,11 +120,21 @@ export function readWavTone(wav: Buffer): { rate: number; durationS: number; fre
 }
 
 // ---------------------------------------------------------------- bytes and pixels
-/** The bytes behind `src` (an asset URL of the page), redirects followed. */
+/** The bytes behind `src` (an asset URL of the page), redirects followed. A connection reset
+ * by the dev server (seen once in CI, on a busy runner) is retried; an HTTP error is not. */
 export async function fetchBytes(page: Page, src: string): Promise<Buffer> {
-  const response = await page.request.get(new URL(src, page.url()).toString());
-  if (!response.ok()) throw new Error(`GET ${src}: ${response.status()}`);
-  return response.body();
+  const url = new URL(src, page.url()).toString();
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await page.request.get(url);
+      if (!response.ok()) throw new Error(`GET ${src}: ${response.status()}`);
+      return await response.body();
+    } catch (error) {
+      const reset = error instanceof Error && /ECONNRESET|socket hang up/.test(error.message);
+      if (!reset || attempt >= 3) throw error;
+      await page.waitForTimeout(250 * attempt);
+    }
+  }
 }
 
 /** Decodes `bytes` in the page; returns the size and the colour at each point. */
