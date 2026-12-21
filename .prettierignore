@@ -4,6 +4,8 @@ uv.lock
 packages/ts-types/src/
 packages/ts-types/schemas/
 packages/ts-types/openapi.json
+# fal's OpenAPI documents, kept as fal published them (ST-10)
+packages/core/studio_core/providers/schemas/
 .next/
 .next-visual/
 node_modules/
