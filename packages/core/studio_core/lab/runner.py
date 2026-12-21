@@ -37,7 +37,12 @@ from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound
 from studio_core.ir.lab import GenerationSpec
 from studio_core.lab.backends import Backend, BackendPool
 from studio_core.lab.generations import billing_units, build_request, stored_request
-from studio_core.lab.jobs import exploration_title, first_output_thumbnail, job_update
+from studio_core.lab.jobs import (
+    exploration_title,
+    failure_reason,
+    first_output_thumbnail,
+    job_update,
+)
 from studio_core.lab.orchestration import GenerationFailure, PreparedGeneration
 from studio_core.lab.resolve import resolve_references
 from studio_core.logging import get_logger
@@ -382,7 +387,7 @@ class GenerationRunner:
             gen.finished_at = func.now()
             await s.flush()
             await s.refresh(gen)
-            await self._publish(s, gen, status, reason=None if failure is None else failure.message)
+            await self._publish(s, gen, status, reason=failure_reason(gen.error))
         log.info(
             "lab.finished",
             generation_id=str(generation_id),

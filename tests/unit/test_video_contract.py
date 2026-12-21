@@ -109,20 +109,14 @@ class FalWire(Wire):
     def payload(self, request: ProviderRequest) -> dict[str, Any]:
         return dict(request.body["input"])
 
-    @staticmethod
-    def _edit(request: ProviderRequest) -> bool:
-        return str(request.body["endpoint"]).endswith("/video-to-video")
-
     def images(self, request: ProviderRequest) -> list[str]:
-        return list(request.body["input"].get("image_urls", []))
+        return list(request.body["input"].get("reference_image_urls", []))
 
     def videos(self, request: ProviderRequest) -> list[str]:
-        payload = request.body["input"]
-        lead = [payload["video_url"]] if self._edit(request) else []
-        return lead + list(payload.get("video_urls", []))
+        return list(request.body["input"].get("video_urls", []))  # the source first on edits
 
     def previous(self, request: ProviderRequest) -> str | None:
-        return None if self._edit(request) else request.body["input"].get("video_url")
+        return request.body["input"].get("video_url")
 
     def shape(self, request: ProviderRequest) -> tuple[int, str]:
         payload = request.body["input"]
@@ -131,7 +125,7 @@ class FalWire(Wire):
     def forged(self, prompt: str) -> ProviderRequest:
         body = {
             "endpoint": "meta/muse-video-2/reference-to-video",
-            "input": {"prompt": prompt, "image_urls": ["https://cdn.test/a.png"]},
+            "input": {"prompt": prompt, "reference_image_urls": ["https://cdn.test/a.png"]},
         }
         return ProviderRequest.of(self.backend_id, body, 0.96)
 

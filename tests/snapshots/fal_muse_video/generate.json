@@ -4,18 +4,18 @@
     "endpoint": "meta/muse-video-2/reference-to-video",
     "input": {
       "aspect_ratio": "9:16",
-      "audio_urls": [
+      "duration": 6,
+      "prompt": "Shot 1, 0-2s: medium close-up, slow push-in.\nMira @Image1 raises the red scarf. Gus @Image2 watches.\nMira, whispered, voice @Audio1: \"That's the sock!\"",
+      "reference_audio_urls": [
         "https://cdn.test/00000000-0000-4000-9003-000000000000"
       ],
-      "duration": 6,
-      "image_urls": [
+      "reference_image_urls": [
         "https://cdn.test/00000000-0000-4000-9001-000000000000",
         "https://cdn.test/00000000-0000-4000-9001-000000000001"
       ],
-      "prompt": "Shot 1, 0-2s: medium close-up, slow push-in.\nMira @Image1 raises the red scarf. Gus @Image2 watches.\nMira, whispered, voice @Audio1: \"That's the sock!\"",
       "resolution": "720p"
     }
   },
   "estimated_cost_usd": 0.96,
-  "request_hash": "3682214e64cfc7e23f9ed6aa2a4fcd2f764753903a2ff726a2cec0ff22e7dc63"
+  "request_hash": "630a3ac101e15e77fb387a36214134bcb88d6383b5c3cdba46c2fd44f05bb146"
 }

@@ -18,11 +18,10 @@ export class ApiError extends Error {
     readonly status: number,
     readonly problem: unknown,
   ) {
-    const detail =
-      problem && typeof problem === "object" && "detail" in problem
-        ? String((problem as { detail: unknown }).detail)
-        : `HTTP ${status}`;
-    super(detail);
+    const body = problem && typeof problem === "object" ? (problem as Record<string, unknown>) : {};
+    const detail = "detail" in body ? String(body.detail) : `HTTP ${status}`;
+    // A provider refusal explained by the API (ST-10): its words, then the fix to try.
+    super(typeof body.hint === "string" && body.hint ? `${detail} ${body.hint}` : detail);
   }
 }
 

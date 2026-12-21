@@ -12,6 +12,7 @@ from typing import Any
 from uuid import UUID
 
 from studio_core.config import WorkflowsConfig
+from studio_core.providers.explain import explain
 
 LAB_GENERATION_WORKFLOW = "LabGenerationWorkflow"
 CHARACTER_SHEET_WORKFLOW = "CharacterSheetWorkflow"
@@ -132,7 +133,15 @@ class GenerationFailure:
     retryable: bool = False
 
     def to_json(self) -> dict[str, Any]:
-        return {"code": self.code, "message": self.message, "retryable": self.retryable}
+        """With the creator's words and the fix to try when the message is known (ST-10)."""
+        data: dict[str, Any] = {
+            "code": self.code,
+            "message": self.message,
+            "retryable": self.retryable,
+        }
+        if explained := explain(self.message):
+            data.update(explained.to_json())
+        return data
 
     @classmethod
     def of(cls, data: Any, fallback: str) -> GenerationFailure:

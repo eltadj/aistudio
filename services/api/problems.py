@@ -11,7 +11,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from studio_core.errors import StudioError
+from studio_core.errors import ProviderError, StudioError
+from studio_core.providers.explain import explain
 
 PROBLEM_JSON = "application/problem+json"
 log = structlog.stdlib.get_logger("api")
@@ -63,7 +64,11 @@ def install_problem_handlers(app: FastAPI) -> None:
         if exc.status >= 500:
             log.error("request.failed", code=exc.code, detail=exc.detail, path=request.url.path)
         headers = {"WWW-Authenticate": "Bearer"} if exc.status == 401 else None
-        return problem_response(exc.to_problem(instance=request.url.path), headers)
+        problem = exc.to_problem(instance=request.url.path)
+        if isinstance(exc, ProviderError) and (explained := explain(exc.detail)):
+            # Words the creator understands first; the technical message stays (ST-10).
+            problem.update(detail=explained.title, hint=explained.hint, technical=exc.detail)
+        return problem_response(problem, headers)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:

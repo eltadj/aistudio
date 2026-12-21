@@ -10,19 +10,26 @@ Video, through the queue:
 Images, synchronous: POST {run}/{model}[/edit] -> {"images": [{"url": ...}, ...]}; `/edit`
 as soon as there is an input image (source first, @Image1), as with Meta.
 
-Endpoints by operator: generate -> reference-to-video, edit -> video-to-video,
-continue -> continue-video. `ProviderRequest.body` is {"endpoint", "input"}: the endpoint is
-part of the exact request (and of its sha256); only `input` goes over the wire.
+Each video endpoint has its own schema (versioned in `schemas/fal`, ST-10), so a generation
+is routed by what it carries:
 
-Edits: the source clip is `video_url` and counts as @Video1 (the spec's video tags shift by
-one, as with Meta); continuations: `video_url` is the previous clip, not a tagged reference.
-The field names follow fal's usual schema (image_urls, video_urls, audio_urls, aspect_ratio,
-num_images, image_size, mask_url): the real-API smoke script (M3-08) checks them, see
-docs/decisions.md.
+- `text-to-video`: no reference;
+- `image-to-video`: a single image of role `keyframe` and nothing else (« Animer cette
+  image »), sent as `image_url`, the first frame;
+- `reference-to-video`: images and voices as `reference_image_urls` and
+  `reference_audio_urls` (@Image1…, @Audio1… in the order sent). Video references are not
+  accepted there.
+- an edit goes to `video-to-video`: `video_urls`, the source clip first (@Video1), then the
+  reference videos;
+- a continuation goes to `continue-video`: `video_url` is the clip to extend, untagged.
+
+`ProviderRequest.body` is {"endpoint", "input"}: the endpoint is part of the exact request
+(and of its sha256); only `input` goes over the wire.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -32,6 +39,7 @@ import httpx
 from pydantic import SecretStr
 
 from studio_core.errors import ConfigError, ProviderError
+from studio_core.ir.generation import RefRole
 from studio_core.ir.lab import GenerationSpec
 from studio_core.logging import get_logger
 from studio_core.providers.base import (
@@ -49,6 +57,7 @@ from studio_core.providers.base import (
     region_fallback,
     video_params,
 )
+from studio_core.providers.fal_schema import input_problems
 from studio_core.providers.muse_common import (
     ErrorInfo,
     HttpBackend,
@@ -61,12 +70,12 @@ from studio_core.providers.muse_common import (
 
 DEFAULT_QUEUE_URL = "https://queue.fal.run"
 DEFAULT_RUN_URL = "https://fal.run"
-VIDEO_ENDPOINTS = {
-    "generate": "reference-to-video",
-    "edit": "video-to-video",
-    "continue": "continue-video",
-}
-_TAGGED_SOURCE = "/video-to-video"  # the endpoint whose `video_url` is @Video1
+TEXT_TO_VIDEO = "text-to-video"
+IMAGE_TO_VIDEO = "image-to-video"
+REFERENCE_TO_VIDEO = "reference-to-video"
+VIDEO_TO_VIDEO = "video-to-video"
+CONTINUE_VIDEO = "continue-video"
+_FIRST_FRAME_TAG = re.compile(r"@Image1\b")
 
 _STATES = {
     "IN_QUEUE": JobState.QUEUED,
@@ -79,19 +88,15 @@ log = get_logger("providers.fal_muse")
 
 
 def check_input_tags(body: Mapping[str, Any]) -> None:
-    """Every tag of the input's prompt must have its media in the input (`video_url` counts
-    as @Video1 on video-to-video only)."""
+    """Every tag of the input's prompt must have its media in the input. On video-to-video
+    the source clip is `video_urls[0]`, @Video1; image-to-video takes no tag."""
     payload = body.get("input") or {}
-    source_tagged = str(body.get("endpoint", "")).endswith(_TAGGED_SOURCE)
-    videos = len(payload.get("video_urls") or []) + int(
-        source_tagged and bool(payload.get("video_url"))
-    )
     check_tag_counts(
         str(payload.get("prompt", "")),
         {
-            "Image": len(payload.get("image_urls") or []),
-            "Video": videos,
-            "Audio": len(payload.get("audio_urls") or []),
+            "Image": len(payload.get("reference_image_urls") or payload.get("image_urls") or []),
+            "Video": len(payload.get("video_urls") or []),
+            "Audio": len(payload.get("reference_audio_urls") or []),
         },
     )
 
@@ -157,6 +162,16 @@ class FalBackend(HttpBackend):
             message = "; ".join(str(d.get("msg", "")) for d in detail if d.get("msg"))
             return (kind if isinstance(kind, str) else None), message or None, None
         return None, None, None
+
+    def check_schema(self, body: Mapping[str, Any]) -> None:
+        """Refuse what the endpoint's published schema would ignore or reject (ST-10)."""
+        problems = input_problems(str(body["endpoint"]), body["input"])
+        if problems:
+            raise provider_exception(
+                ErrorCode.INVALID,
+                f"{self.backend_id}: {body['endpoint']} would refuse the request: "
+                + "; ".join(problems),
+            )
 
     def _requests_url(self, request_id: str) -> str:
         return f"{self.queue_url}/{self.model}/requests/{request_id}"
@@ -224,68 +239,68 @@ class FalMuseVideoBackend(FalBackend):
     """Implements VideoBackend for `fal.muse-video-2`."""
 
     def build(self, spec: GenerationSpec, refs: ResolvedReferences) -> ProviderRequest:
-        """generate, edit or continue, as with the Meta adapter (docs/plan.md, section 10)."""
+        """generate, edit or continue, routed to the endpoint whose schema fits (ST-10)."""
         spec = region_fallback(self.caps, spec)  # a region becomes words (no mask)
         check_spec(self.caps, spec, refs)
         duration, ratio = video_params(self.caps, spec, refs)
-        endpoint = VIDEO_ENDPOINTS.get(spec.operator)
-        if endpoint is None:
-            raise provider_exception(
-                ErrorCode.INVALID, f"{self.backend_id}: operator {spec.operator} not supported"
-            )
-        prompt, source = spec.prompt, None
-        if spec.operator != "generate":
-            assert isinstance(refs.source, ResolvedVideo)  # check_spec: edit and continue
-            check_input_video(self.caps, refs.source)
-            source = refs.source.url
-            if spec.operator == "edit":
-                prompt = edit_prompt(spec)
-        return self._request(
-            f"{self.model}/{endpoint}",
-            prompt,
-            refs,
-            duration=duration,
-            ratio=ratio,
-            source=source,
-            source_tagged=spec.operator == "edit",
-        )
-
-    def _request(
-        self,
-        endpoint: str,
-        prompt: str,
-        refs: ResolvedReferences,
-        *,
-        duration: int,
-        ratio: str,
-        source: str | None,
-        source_tagged: bool,
-    ) -> ProviderRequest:
         check_references(self.caps, refs)
         images = [r.url for r in refs.of_media("image")]
         videos = [r.url for r in refs.of_media("video")]
         audios = [r.url for r in refs.of_media("audio")]
-        if len(videos) + int(source_tagged) > self.caps.max_ref_videos:
+        payload: dict[str, Any] = {"prompt": spec.prompt}
+        if spec.operator == "edit":
+            assert isinstance(refs.source, ResolvedVideo)  # check_spec: edit has a source
+            check_input_video(self.caps, refs.source)
+            if len(videos) + 1 > self.caps.max_ref_videos:
+                raise provider_exception(
+                    ErrorCode.INVALID,
+                    f"{self.backend_id} accepts {self.caps.max_ref_videos} reference video(s) "
+                    "with the clip to edit",
+                )
+            endpoint = VIDEO_TO_VIDEO
+            payload["prompt"] = edit_prompt(spec)
+            payload["video_urls"] = [refs.source.url, *videos]
+        elif spec.operator == "continue":
+            assert isinstance(refs.source, ResolvedVideo)
+            check_input_video(self.caps, refs.source)
+            self._no_video_references(videos, "a continuation")
+            endpoint = CONTINUE_VIDEO
+            payload["video_url"] = refs.source.url
+        elif spec.operator == "generate":
+            self._no_video_references(videos, "a new video")
+            if not images and not audios:
+                endpoint = TEXT_TO_VIDEO
+            elif len(refs.items) == 1 and refs.items[0].item.role is RefRole.KEYFRAME:
+                endpoint = IMAGE_TO_VIDEO
+                payload["prompt"] = _FIRST_FRAME_TAG.sub("the image", spec.prompt)
+                payload["image_url"] = images[0]
+                images = []
+            else:
+                endpoint = REFERENCE_TO_VIDEO
+        else:
             raise provider_exception(
-                ErrorCode.INVALID,
-                f"{self.backend_id} accepts {self.caps.max_ref_videos} reference video(s)",
+                ErrorCode.INVALID, f"{self.backend_id}: operator {spec.operator} not supported"
             )
-        payload: dict[str, Any] = {"prompt": prompt}
-        if source is not None:
-            payload["video_url"] = source
         if images:
-            payload["image_urls"] = images
-        if videos:
-            payload["video_urls"] = videos
+            payload["reference_image_urls"] = images
         if audios:
-            payload["audio_urls"] = audios
+            payload["reference_audio_urls"] = audios
         payload["duration"] = duration
         payload["aspect_ratio"] = ratio
         if self.caps.resolution:
             payload["resolution"] = self.caps.resolution
-        body = {"endpoint": endpoint, "input": payload}
+        body = {"endpoint": f"{self.model}/{endpoint}", "input": payload}
         check_input_tags(body)
+        self.check_schema(body)
         return ProviderRequest.of(self.backend_id, body, self.caps.video_cost(duration))
+
+    def _no_video_references(self, videos: list[str], what: str) -> None:
+        if videos:
+            raise provider_exception(
+                ErrorCode.INVALID,
+                f"{self.backend_id} takes no reference video for {what}: "
+                "edit the clip instead, or reference a frame of it as an image",
+            )
 
     async def submit(self, req: ProviderRequest) -> JobHandle:
         check_input_tags(req.body)
@@ -318,6 +333,7 @@ class FalMuseImageBackend(FalBackend):
         endpoint = f"{self.model}/edit" if call.images else self.model
         body = {"endpoint": endpoint, "input": payload}
         check_input_tags(body)
+        self.check_schema(body)
         return ProviderRequest.of(self.backend_id, body, call.cost_usd)
 
     async def run(self, req: ProviderRequest, dest_dir: Path) -> list[Path]:

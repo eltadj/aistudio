@@ -374,9 +374,12 @@ const GROUPS: Generation[] = [
   generation("g-queued", "queued", []),
   generation("g-failed", "failed", [], {
     error: {
-      code: "content_policy",
-      message: "le fournisseur a refusé le prompt",
+      code: "provider_error",
+      message:
+        "fal.muse-video-2: GET /meta/muse-video-2/requests/01a2 -> 422: Value error, At least one reference image or audio clip is required",
       retryable: false,
+      title: "Le modèle n’a reçu aucune image ni aucun son de référence.",
+      hint: "Mentionnez un personnage ou un lieu avec @, ajoutez une image de référence, ou retirez les mentions pour une vidéo à partir du texte seul.",
     },
   }),
   generation("g-budget", "budget_blocked", [], {

@@ -5,17 +5,17 @@
     "input": {
       "aspect_ratio": "9:16",
       "duration": 6,
-      "image_urls": [
+      "prompt": "Edit @Video1. Make the scarf red and match the motion of @Video2. Change only the area 25% from the left and 50% from the top, 50% wide and 25% high. Change only 2-3.5s. Keep everything else identical.",
+      "reference_image_urls": [
         "https://cdn.test/00000000-0000-4000-9001-000000000000"
       ],
-      "prompt": "Edit @Video1. Make the scarf red and match the motion of @Video2. Change only the area 25% from the left and 50% from the top, 50% wide and 25% high. Change only 2-3.5s. Keep everything else identical.",
       "resolution": "720p",
-      "video_url": "https://cdn.test/source.mp4",
       "video_urls": [
+        "https://cdn.test/source.mp4",
         "https://cdn.test/00000000-0000-4000-9002-000000000000"
       ]
     }
   },
   "estimated_cost_usd": 0.96,
-  "request_hash": "92a936107515e3dd6fe06ad6137b67fb4572408dcccad4d6d82e0c2126885b33"
+  "request_hash": "32ed2a3d28ddd58f5b70f7802caaed0eb152f1d2336094ab8ad746028ca9de81"
 }

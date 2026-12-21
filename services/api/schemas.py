@@ -40,6 +40,7 @@ from studio_core.ledger.projections import EntityState
 from studio_core.library import Facets, LibraryEntity
 from studio_core.providers.base import ModelCapabilities
 from studio_core.providers.budget import BudgetView, CapUsage, Estimate
+from studio_core.providers.explain import explain
 from studio_core.providers.params import ParamSpec
 
 
@@ -878,8 +879,17 @@ class GenerationIn(_In):
 
 class GenerationErrorOut(BaseModel):
     code: str = Field(description="content_policy, timeout, budget_exceeded, invalid…")
-    message: str
+    message: str = Field(description="The technical message, as the provider or the check said it")
     retryable: bool
+    title: str | None = Field(default=None, description="What went wrong, in French (ST-10)")
+    hint: str | None = Field(default=None, description="What to try, in French")
+
+    @model_validator(mode="after")
+    def _explained(self) -> GenerationErrorOut:
+        """Failures stored before ST-10 are explained when read."""
+        if self.title is None and (explained := explain(self.message)):
+            self.title, self.hint = explained.title, explained.hint
+        return self
 
 
 class GenerationOutputOut(BaseModel):

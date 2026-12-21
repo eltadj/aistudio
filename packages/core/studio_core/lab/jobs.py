@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import func, or_, select
@@ -20,6 +21,17 @@ from studio_core.realtime import JobStatus, JobUpdate
 
 MEDIA_LABELS = {"image": "Image", "video": "Vidéo", "audio": "Audio"}
 ACTIVE_STATUSES: tuple[JobStatus, ...] = ("queued", "submitted", "running")
+
+
+def failure_reason(error: dict[str, Any] | None) -> str | None:
+    """What the jobs drawer says of a failure: the creator's words and the fix when the
+    message is known (ST-10), else the technical message."""
+    if not error:
+        return None
+    if error.get("title"):
+        return f"{error['title']} {error.get('hint', '')}".strip()
+    message = error.get("message")
+    return str(message) if message else None
 
 
 def job_label(gen: models.Generation, exploration_title: str | None) -> str:
@@ -131,7 +143,7 @@ async def recent_jobs(
                 gen,
                 status,
                 exploration_title=titles.get(gen.exploration_id) if gen.exploration_id else None,
-                reason=(gen.error or {}).get("message") if gen.error else None,
+                reason=failure_reason(gen.error),
                 done=counts.get(gen.id, 0),
                 thumbnail_asset_id=thumbs.get(gen.id),
             )

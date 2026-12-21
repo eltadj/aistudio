@@ -5,14 +5,14 @@
     "input": {
       "aspect_ratio": "16:9",
       "duration": 5,
-      "image_urls": [
+      "prompt": "Gus @Image1 rolls out of frame, the neon flickers.",
+      "reference_image_urls": [
         "https://cdn.test/00000000-0000-4000-9001-000000000000"
       ],
-      "prompt": "Gus @Image1 rolls out of frame, the neon flickers.",
       "resolution": "720p",
       "video_url": "https://cdn.test/source.mp4"
     }
   },
   "estimated_cost_usd": 0.8,
-  "request_hash": "fb8b4ffd2abfb370ef36ff5428cd14356e2c738079ff364142bfa572e8d05563"
+  "request_hash": "3c10cfd9c2313a611efd349a5916fd8ef0dbaae57a4dbacb5a22877709179f6e"
 }

@@ -48,6 +48,7 @@ from studio_core.media import MediaTools
 from studio_core.media.fingerprint import band_values, fingerprint_png
 from studio_core.providers.base import ErrorCode, request_hash
 from studio_core.providers.budget import BudgetGuard
+from studio_core.providers.explain import explain
 from studio_core.providers.fake import FakeFailures, FakeImageBackend, FakeVideoBackend
 from studio_core.providers.registry import load_capabilities
 from studio_core.realtime import RealtimeHub, StreamEvent
@@ -329,6 +330,8 @@ async def test_a_content_policy_refusal_fails_readably_and_is_never_retried(
             "code": "content_policy",
             "message": "fake failure: generate (content_policy)",
             "retryable": False,
+            "title": "Le fournisseur a refusé le contenu demandé.",  # explained (ST-10)
+            "hint": explain("content_policy").hint,  # type: ignore[union-attr]
         }
         assert gen.request_hash is not None and gen.cost_usd == 0
         assert await lab.outputs(gid) == []
@@ -347,7 +350,7 @@ async def test_a_content_policy_refusal_fails_readably_and_is_never_retried(
             for e in lab.drain()
             if e.type == "generation.updated" and e.data["status"] == "failed"
         ]
-        assert failed and failed[0].data["reason"] == "fake failure: generate (content_policy)"
+        assert failed and failed[0].data["reason"].startswith("Le fournisseur a refusé le contenu")
 
 
 async def test_a_cancel_before_submission_releases_the_reservation(

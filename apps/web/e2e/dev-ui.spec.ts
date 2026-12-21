@@ -389,7 +389,14 @@ test.describe("component gallery: Creative Lab", () => {
     await expect(groups.nth(1).getByTestId("output-card")).toHaveCount(1);
     await expect(groups.nth(1).getByTestId("output-skeleton")).toHaveCount(3);
     await expect(groups.nth(2).getByTestId("output-skeleton")).toHaveCount(4);
-    await expect(groups.nth(3)).toContainText("le fournisseur a refusé le prompt");
+    // A provider refusal is explained, with the fix to try; the technical text stays folded.
+    await expect(groups.nth(3)).toContainText("aucune image ni aucun son de référence");
+    await expect(groups.nth(3).getByTestId("generation-failure-hint")).toContainText(
+      "Mentionnez un personnage",
+    );
+    await expect(groups.nth(3).getByText("At least one reference image")).toBeHidden();
+    await groups.nth(3).getByText("Détail technique").click();
+    await expect(groups.nth(3).getByText(/At least one reference image/)).toBeVisible();
     await expect(groups.nth(4)).toContainText("plafond du Lab atteint");
 
     // A video shot (L1-11): awaited at its 16:9 ratio, then a card with its duration.

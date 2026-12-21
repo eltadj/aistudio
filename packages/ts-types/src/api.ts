@@ -3192,10 +3192,23 @@ export interface components {
              * @description content_policy, timeout, budget_exceeded, invalid…
              */
             code: string;
-            /** Message */
+            /**
+             * Hint
+             * @description What to try, in French
+             */
+            hint?: string | null;
+            /**
+             * Message
+             * @description The technical message, as the provider or the check said it
+             */
             message: string;
             /** Retryable */
             retryable: boolean;
+            /**
+             * Title
+             * @description What went wrong, in French (ST-10)
+             */
+            title?: string | null;
         };
         /** GenerationIn */
         GenerationIn: {

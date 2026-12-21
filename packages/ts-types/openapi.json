@@ -4278,13 +4278,38 @@
             "title": "Code",
             "type": "string"
           },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to try, in French",
+            "title": "Hint"
+          },
           "message": {
+            "description": "The technical message, as the provider or the check said it",
             "title": "Message",
             "type": "string"
           },
           "retryable": {
             "title": "Retryable",
             "type": "boolean"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What went wrong, in French (ST-10)",
+            "title": "Title"
           }
         },
         "required": [

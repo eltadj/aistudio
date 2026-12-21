@@ -270,6 +270,10 @@ def test_a_mask_goes_as_such_when_the_model_supports_it(wire: Wire) -> None:
         images=0,
         region=Region(mask_asset_id=asset_uuid("mask", 0)),
     )
+    if wire.backend_id.startswith("fal."):  # fal publishes no mask field for Muse Image 2
+        with pytest.raises(ProviderError, match="unknown field 'mask_url'"):
+            backend(wire, mask_edit=True).build(s, resolve(s, mask=mask_image()))
+        return
     request = backend(wire, mask_edit=True).build(s, resolve(s, mask=mask_image()))
     assert wire.mask(request) == "https://cdn.test/mask.png"
     assert "Change only" not in wire.payload(request)["prompt"]

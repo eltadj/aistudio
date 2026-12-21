@@ -193,15 +193,26 @@ function StatusLine({ generation }: { generation: Generation }) {
   if (g.status === "failed" || g.status === "budget_blocked") {
     const budget = g.status === "budget_blocked";
     const Icon = budget ? Wallet : CircleAlert;
+    const explained = g.error?.title ?? null;
     return (
-      <p
-        role="status"
-        className={cn("flex items-center gap-1.5 text-xs", budget ? "text-cost" : "text-danger")}
-      >
-        <Icon aria-hidden="true" className="size-3.5" />
-        {JOB_STATUS_LABELS[g.status]}
-        {g.error ? ` : ${g.error.message}` : ""}
-      </p>
+      <div role="status" data-testid="generation-failure" className="flex flex-col gap-1 text-xs">
+        <p className={cn("flex items-center gap-1.5", budget ? "text-cost" : "text-danger")}>
+          <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+          {JOB_STATUS_LABELS[g.status]}
+          {g.error ? ` : ${explained ?? g.error.message}` : ""}
+        </p>
+        {g.error?.hint && (
+          <p data-testid="generation-failure-hint" className="pl-5 text-ink">
+            {g.error.hint}
+          </p>
+        )}
+        {explained && g.error && (
+          <details className="pl-5 text-ink-muted">
+            <summary className="cursor-pointer select-none">Détail technique</summary>
+            <p className="mt-1 break-words font-mono text-[0.6875rem]">{g.error.message}</p>
+          </details>
+        )}
+      </div>
     );
   }
   if (!isActive(g)) return null;
