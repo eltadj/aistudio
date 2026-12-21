@@ -194,6 +194,74 @@ export function useSheetSignal() {
   });
 }
 
+/** The image kept for each cell of the exploration's sheets (ADR 0008). */
+export function useSheetChoices(explorationId: string) {
+  return useQuery({
+    queryKey: ["explorations", explorationId, "sheet-cells"],
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/explorations/{exploration_id}/character-sheet/cells", {
+          params: { path: { exploration_id: explorationId } },
+        }),
+      ).items,
+  });
+}
+
+export interface CellTarget {
+  set: string;
+  cell: string;
+}
+
+/** Keep an image for a cell; a suspicious one answers 409 `cell_check_required` unless
+ * `confirm` (the person saw the warnings). */
+export function useChooseCell(explorationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      set,
+      cell,
+      outputId,
+      confirm,
+    }: CellTarget & { outputId: string; confirm: boolean }) =>
+      unwrap(
+        await browserApi.PUT(
+          "/api/v1/explorations/{exploration_id}/character-sheet/cells/{set_key}/{cell_key}",
+          {
+            params: { path: { exploration_id: explorationId, set_key: set, cell_key: cell } },
+            body: { output_id: outputId, confirm },
+          },
+        ),
+      ),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["explorations", explorationId, "sheet-cells"] }),
+        queryClient.invalidateQueries({ queryKey: ["generations"] }),
+      ]),
+  });
+}
+
+export function useClearCell(explorationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ set, cell }: CellTarget) => {
+      const result = await browserApi.DELETE(
+        "/api/v1/explorations/{exploration_id}/character-sheet/cells/{set_key}/{cell_key}",
+        { params: { path: { exploration_id: explorationId, set_key: set, cell_key: cell } } },
+      );
+      if (result.error !== undefined) throw new ApiError(result.response.status, result.error);
+    },
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: ["explorations", explorationId, "sheet-cells"] }),
+  });
+}
+
+/** The warnings a 409 `cell_check_required` carries. */
+export function cellCheckIssues(error: unknown): string[] | null {
+  if (!(error instanceof ApiError) || error.status !== 409) return null;
+  const body = (error.problem ?? {}) as { code?: string; issues?: { message: string }[] };
+  return body.code === "cell_check_required" ? (body.issues ?? []).map((i) => i.message) : null;
+}
+
 // ------------------------------------------------------------------ tags (steps 8 and 9)
 /** One change applied to a selection: tags added and removed, metadata set. */
 export function useBulkOutputs() {

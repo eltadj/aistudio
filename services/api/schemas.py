@@ -938,6 +938,15 @@ class GenerationErrorOut(BaseModel):
         return self
 
 
+class CompositionOut(BaseModel):
+    """What the studio read in a sheet image before a person gives it a cell (ADR 0008)."""
+
+    columns: int = Field(description="Separate subjects across")
+    rows: int = Field(description="Separate subjects down")
+    suspect: Literal["grid", "several"] | None
+    duplicate_of: UUID | None = Field(description="An earlier image of the sheet it nearly copies")
+
+
 class GenerationOutputOut(BaseModel):
     id: UUID
     generation_id: UUID
@@ -951,12 +960,14 @@ class GenerationOutputOut(BaseModel):
         description="Known by construction (the sheet's preset), then corrected by a person"
     )
     detected_attrs: ReferenceAttrs | None = Field(description="What the archivist saw")
+    composition: CompositionOut | None = Field(description="Sheet images only, once read")
     note: str | None
     created_at: datetime
 
     @classmethod
     def of(cls, o: models.GenerationOutput, asset: models.Asset) -> GenerationOutputOut:
         known, detected = split_attrs(o.attrs)
+        found = (o.scores or {}).get("composition")
         return cls(
             id=o.id,
             generation_id=o.generation_id,
@@ -968,6 +979,7 @@ class GenerationOutputOut(BaseModel):
             suggested_tags=list(o.suggested_tags),
             attrs=known,
             detected_attrs=detected,
+            composition=CompositionOut.model_validate(found) if found else None,
             note=o.note,
             created_at=o.created_at,
         )
@@ -984,6 +996,7 @@ class GenerationSheetOut(BaseModel):
     set: str
     label: str
     cells: list[SheetCellOut]
+    rank: int = Field(default=0, description="Order of the generation within its launch")
 
 
 class GenerationOut(BaseModel):
@@ -1157,7 +1170,9 @@ class SheetSetOut(BaseModel):
     free: str | None = Field(
         description="What an added cell names (expression, pose); null when it takes none"
     )
-    estimated_usd: float | None = Field(description="Its generation; null when not asked")
+    estimated_usd: float | None = Field(
+        description="Its generations, one per cell; null when not asked"
+    )
 
 
 class SheetEstimateOut(BaseModel):
@@ -1175,7 +1190,41 @@ class SheetEstimateOut(BaseModel):
 
 class SheetOut(BaseModel):
     sheet_id: UUID
-    generations: list[GenerationOut] = Field(description="One per set, in the order asked")
+    generations: list[GenerationOut] = Field(
+        description="One per cell, set by set in the order asked"
+    )
+
+
+class SheetChoiceIn(_In):
+    output_id: UUID
+    confirm: bool = Field(
+        default=False,
+        description="Required when the image's checks warn (409 cell_check_required otherwise)",
+    )
+
+
+class SheetChoiceOut(BaseModel):
+    """The image a person keeps for a cell (ADR 0008)."""
+
+    set: str
+    cell: str
+    output_id: UUID
+    chosen_by: str
+    chosen_at: datetime
+
+    @classmethod
+    def of(cls, c: models.SheetChoice) -> SheetChoiceOut:
+        return cls(
+            set=c.set_key,
+            cell=c.cell_key,
+            output_id=c.output_id,
+            chosen_by=c.chosen_by,
+            chosen_at=c.chosen_at,
+        )
+
+
+class SheetChoicesOut(BaseModel):
+    items: list[SheetChoiceOut]
 
 
 class SheetSignalOut(BaseModel):

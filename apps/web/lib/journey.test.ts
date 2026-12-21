@@ -12,7 +12,6 @@ import {
   commonTags,
   compactFields,
   editSpec,
-  latestSheetId,
   parseCompare,
   parseStep,
   profileRows,
@@ -21,8 +20,10 @@ import {
   removeTag,
   sheetProgress,
   sheetRequest,
-  sheetRunning,
-  sheetSets,
+  sheetBoard,
+  unkeptRequest,
+  outputIssues,
+  isOldSheet,
   slugify,
   splitList,
   stepLabel,
@@ -55,6 +56,7 @@ function output(over: Partial<GenerationOutput> = {}): GenerationOutput {
     suggested_tags: [],
     attrs: ATTRS,
     detected_attrs: null,
+    composition: null,
     note: null,
     created_at: "2026-12-19T10:00:00Z",
     ...over,
@@ -175,47 +177,129 @@ describe("tags", () => {
 });
 
 describe("sheet", () => {
-  const cells = [
-    { key: "front", label: "Face", attrs: { ...ATTRS, view_yaw: 0 } },
-    { key: "back", label: "Dos", attrs: { ...ATTRS, view_yaw: 180 } },
+  const cell = (key: string, label: string, yaw: number) => ({
+    key,
+    label,
+    attrs: { ...ATTRS, view_yaw: yaw, preset: `views.${key}` },
+  });
+  const one = (
+    id: string,
+    at: string,
+    key: string,
+    label: string,
+    yaw: number,
+    status: Generation["status"],
+    outputs: GenerationOutput[] = [],
+    sheetId = "s1",
+  ) =>
+    generation({
+      id,
+      created_at: at,
+      status,
+      n_outputs: 1,
+      outputs,
+      sheet: {
+        sheet_id: sheetId,
+        set: "views",
+        label: "Vues",
+        cells: [cell(key, label, yaw)],
+        rank: 0,
+      },
+    });
+  const order = [
+    {
+      set: "views",
+      label: "Vues",
+      free: null,
+      estimated_usd: null,
+      cells: [cell("front", "Face", 0), cell("back", "Dos", 180)],
+    },
   ];
-  const views = generation({
-    id: "g-views",
-    created_at: "2026-12-19T10:00:00Z",
-    status: "completed",
-    n_outputs: 2,
-    outputs: [output({ id: "front", index: 0 }), output({ id: "back", index: 1 })],
-    sheet: { sheet_id: "s1", set: "views", label: "Vues", cells },
-  });
-  const poses = generation({
-    id: "g-poses",
-    created_at: "2026-12-19T10:00:01Z",
-    status: "queued",
-    n_outputs: 2,
-    sheet: { sheet_id: "s1", set: "poses", label: "Poses", cells },
-  });
+  const front1 = output({ id: "front-1", generation_id: "g-front-1" });
+  const front2 = output({ id: "front-2", generation_id: "g-front-2" });
+  const back = output({ id: "back-1", generation_id: "g-back" });
+  const feed = [
+    one("g-back", "2026-12-19T10:00:01Z", "back", "Dos", 180, "completed", [back]),
+    one("g-front-1", "2026-12-19T10:00:00Z", "front", "Face", 0, "completed", [front1]),
+    one("g-front-2", "2026-12-19T11:00:00Z", "front", "Face", 0, "completed", [front2], "s2"),
+    generation({ id: "free" }),
+  ];
 
-  it("finds the latest sheet and orders its sets as launched", () => {
-    const feed = [generation({ id: "free" }), poses, views];
-    expect(latestSheetId(feed)).toBe("s1");
-    expect(latestSheetId([generation()])).toBeNull();
-    const sets = sheetSets(feed, "s1");
-    expect(sets.map((s) => s.set)).toEqual(["views", "poses"]);
-    expect(sets[0]!.cells.map((c) => [c.label, c.state, c.output?.id])).toEqual([
-      ["Face", "done", "front"],
-      ["Dos", "done", "back"],
+  it("gathers the images made for each cell, newest first, in the presets' order", () => {
+    const board = sheetBoard(feed, [], order);
+    expect(board.latestSheetId).toBe("s2");
+    expect(board.running).toBe(false);
+    const [views] = board.sets;
+    expect(views!.cells.map((c) => [c.key, c.output?.id, c.versions.length, c.chosen])).toEqual([
+      ["front", "front-2", 2, false],
+      ["back", "back-1", 1, false],
     ]);
-    expect(sets[1]!.cells.map((c) => c.state)).toEqual(["waiting", "waiting"]);
-    expect(sheetProgress(sets)).toEqual({ done: 2, total: 4 });
-    expect(sheetRunning(sets)).toBe(true);
+    expect(sheetProgress(board.sets)).toEqual({ done: 2, total: 2 });
+    expect(unkeptRequest(board.sets)).toEqual([
+      { set: "views", extra: [], only: ["front", "back"] },
+    ]);
   });
 
-  it("marks the cells of a cancelled or failed set", () => {
-    const cancelled = sheetSets([{ ...poses, status: "cancelled" }], "s1");
-    expect(cancelled[0]!.cells[0]!.state).toBe("cancelled");
-    const failed = sheetSets([{ ...poses, status: "failed" }], "s1");
-    expect(failed[0]!.cells[0]!.state).toBe("failed");
-    expect(sheetRunning(failed)).toBe(false);
+  it("shows the image a person kept, even another one, and relaunches only the others", () => {
+    const spare = output({ id: "spare", generation_id: "free" });
+    const withSpare = [...feed.slice(0, 3), generation({ id: "free", outputs: [spare] })];
+    const choices = [
+      { set: "views", cell: "front", output_id: "front-1", chosen_by: "a", chosen_at: "" },
+      { set: "views", cell: "back", output_id: "spare", chosen_by: "a", chosen_at: "" },
+    ];
+    const board = sheetBoard(withSpare, choices, order);
+    expect(board.sets[0]!.cells.map((c) => [c.output?.id, c.chosen])).toEqual([
+      ["front-1", true],
+      ["spare", true],
+    ]);
+    expect(unkeptRequest(board.sets)).toEqual([]);
+  });
+
+  it("keeps the image while a cell regenerates and marks failures", () => {
+    const again = one("g-front-3", "2026-12-19T12:00:00Z", "front", "Face", 0, "running");
+    const board = sheetBoard([again, ...feed], [], order);
+    const front = board.sets[0]!.cells[0]!;
+    expect([front.state, front.output?.id]).toEqual(["running", "front-2"]);
+    expect(board.running).toBe(true);
+    const failed = one("g-back-2", "2026-12-19T12:00:00Z", "back", "Dos", 180, "failed");
+    expect(sheetBoard([failed], [], order).sets[0]!.cells[0]!.state).toBe("failed");
+  });
+
+  it("warns about a suspicious image and lists old sheets apart until kept", () => {
+    const grid = output({
+      id: "grid",
+      composition: { columns: 3, rows: 2, suspect: "grid", duplicate_of: "back-1" },
+    });
+    expect(outputIssues(grid, null)).toEqual(["grid", "duplicate"]);
+    const old = generation({
+      id: "g-old",
+      status: "completed",
+      n_outputs: 2,
+      outputs: [output({ id: "old-0", index: 0 }), output({ id: "old-1", index: 1 })],
+      sheet: {
+        sheet_id: "s0",
+        set: "views",
+        label: "Vues",
+        cells: [cell("front", "Face", 0), cell("back", "Dos", 180)],
+        rank: 0,
+      },
+    });
+    expect(isOldSheet(old)).toBe(true);
+    const board = sheetBoard([old], [], order);
+    expect(board.sets).toEqual([]);
+    expect(board.old.map((o) => [o.output.id, o.label])).toEqual([
+      ["old-0", "Face"],
+      ["old-1", "Dos"],
+    ]);
+    const kept = sheetBoard(
+      [old],
+      [{ set: "views", cell: "front", output_id: "old-0", chosen_by: "a", chosen_at: "" }],
+      order,
+    );
+    expect(kept.old.map((o) => o.output.id)).toEqual(["old-1"]);
+    expect(kept.sets[0]!.cells.map((c) => [c.key, c.output?.id, c.issues])).toEqual([
+      ["front", "old-0", []],
+    ]);
   });
 
   it("builds the request and the total of the sets ticked", () => {

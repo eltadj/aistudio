@@ -2049,6 +2049,57 @@
         "title": "ComparisonCardOut",
         "type": "object"
       },
+      "CompositionOut": {
+        "description": "What the studio read in a sheet image before a person gives it a cell (ADR 0008).",
+        "properties": {
+          "columns": {
+            "description": "Separate subjects across",
+            "title": "Columns",
+            "type": "integer"
+          },
+          "duplicate_of": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An earlier image of the sheet it nearly copies",
+            "title": "Duplicate Of"
+          },
+          "rows": {
+            "description": "Separate subjects down",
+            "title": "Rows",
+            "type": "integer"
+          },
+          "suspect": {
+            "anyOf": [
+              {
+                "enum": [
+                  "grid",
+                  "several"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspect"
+          }
+        },
+        "required": [
+          "columns",
+          "rows",
+          "suspect",
+          "duplicate_of"
+        ],
+        "title": "CompositionOut",
+        "type": "object"
+      },
       "ConceptIn": {
         "additionalProperties": false,
         "properties": {
@@ -4956,6 +5007,17 @@
             "$ref": "#/components/schemas/ReferenceAttrs",
             "description": "Known by construction (the sheet's preset), then corrected by a person"
           },
+          "composition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompositionOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sheet images only, once read"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -5044,6 +5106,7 @@
           "suggested_tags",
           "attrs",
           "detected_attrs",
+          "composition",
           "note",
           "created_at"
         ],
@@ -5062,6 +5125,12 @@
           "label": {
             "title": "Label",
             "type": "string"
+          },
+          "rank": {
+            "default": 0,
+            "description": "Order of the generation within its launch",
+            "title": "Rank",
+            "type": "integer"
           },
           "set": {
             "title": "Set",
@@ -8384,6 +8453,79 @@
         "title": "SheetCellOut",
         "type": "object"
       },
+      "SheetChoiceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "default": false,
+            "description": "Required when the image's checks warn (409 cell_check_required otherwise)",
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "output_id": {
+            "format": "uuid",
+            "title": "Output Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "output_id"
+        ],
+        "title": "SheetChoiceIn",
+        "type": "object"
+      },
+      "SheetChoiceOut": {
+        "description": "The image a person keeps for a cell (ADR 0008).",
+        "properties": {
+          "cell": {
+            "title": "Cell",
+            "type": "string"
+          },
+          "chosen_at": {
+            "format": "date-time",
+            "title": "Chosen At",
+            "type": "string"
+          },
+          "chosen_by": {
+            "title": "Chosen By",
+            "type": "string"
+          },
+          "output_id": {
+            "format": "uuid",
+            "title": "Output Id",
+            "type": "string"
+          },
+          "set": {
+            "title": "Set",
+            "type": "string"
+          }
+        },
+        "required": [
+          "set",
+          "cell",
+          "output_id",
+          "chosen_by",
+          "chosen_at"
+        ],
+        "title": "SheetChoiceOut",
+        "type": "object"
+      },
+      "SheetChoicesOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SheetChoiceOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SheetChoicesOut",
+        "type": "object"
+      },
       "SheetEstimateIn": {
         "additionalProperties": false,
         "properties": {
@@ -8526,7 +8668,7 @@
       "SheetOut": {
         "properties": {
           "generations": {
-            "description": "One per set, in the order asked",
+            "description": "One per cell, set by set in the order asked",
             "items": {
               "$ref": "#/components/schemas/GenerationOut"
             },
@@ -8564,7 +8706,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its generation; null when not asked",
+            "description": "Its generations, one per cell; null when not asked",
             "title": "Estimated Usd"
           },
           "free": {
@@ -11503,7 +11645,7 @@
     },
     "/api/v1/character-sheets/{sheet_id}/{signal}": {
       "post": {
-        "description": "Pause (no new set starts), resume, or cancel the sets not yet submitted. A set\nalready submitted is paid for and finishes.",
+        "description": "Pause (no new cell starts), resume, or cancel the cells not yet submitted. A cell\nalready submitted is paid for and finishes.",
         "operationId": "signal_sheet_api_v1_character_sheets__sheet_id___signal__post",
         "parameters": [
           {
@@ -13842,7 +13984,7 @@
     },
     "/api/v1/explorations/{exploration_id}/character-sheet": {
       "post": {
-        "description": "Launch a sheet from the chosen concept (Idempotency-Key required): one generation per\nset, run one after the other by CharacterSheetWorkflow. Above `confirm_above_usd`, the\nbody confirms at least the total (409 `confirmation_required`).",
+        "description": "Launch a sheet from the chosen concept (Idempotency-Key required): one generation per\ncell, run one after the other by CharacterSheetWorkflow. To regenerate some cells, ask\ntheir set with `only`. Above `confirm_above_usd`, the\nbody confirms at least the total (409 `confirmation_required`).",
         "operationId": "launch_sheet_api_v1_explorations__exploration_id__character_sheet_post",
         "parameters": [
           {
@@ -13929,6 +14071,229 @@
           }
         ],
         "summary": "Launch Sheet",
+        "tags": [
+          "sheets"
+        ]
+      }
+    },
+    "/api/v1/explorations/{exploration_id}/character-sheet/cells": {
+      "get": {
+        "description": "The image kept for each cell of the exploration's sheets.",
+        "operationId": "list_cells_api_v1_explorations__exploration_id__character_sheet_cells_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exploration_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exploration Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetChoicesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Cells",
+        "tags": [
+          "sheets"
+        ]
+      }
+    },
+    "/api/v1/explorations/{exploration_id}/character-sheet/cells/{set_key}/{cell_key}": {
+      "delete": {
+        "description": "The cell keeps no image any more (its images stay in the exploration).",
+        "operationId": "clear_cell_api_v1_explorations__exploration_id__character_sheet_cells__set_key___cell_key__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exploration_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exploration Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "set_key",
+            "required": true,
+            "schema": {
+              "title": "Set Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "cell_key",
+            "required": true,
+            "schema": {
+              "title": "Cell Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Clear Cell",
+        "tags": [
+          "sheets"
+        ]
+      },
+      "put": {
+        "description": "Keep an image of the exploration for a cell (the one made for it, or any other): it\ntakes the cell's metadata and is kept. Several silhouettes, a grid, a near copy or an old\nsheet need `confirm`.",
+        "operationId": "choose_cell_api_v1_explorations__exploration_id__character_sheet_cells__set_key___cell_key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exploration_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exploration Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "set_key",
+            "required": true,
+            "schema": {
+              "title": "Set Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "cell_key",
+            "required": true,
+            "schema": {
+              "title": "Cell Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SheetChoiceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetChoiceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "cell_check_required: the image needs a confirmation"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Choose Cell",
         "tags": [
           "sheets"
         ]

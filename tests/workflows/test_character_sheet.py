@@ -1,8 +1,9 @@
 """L1-07: a character sheet from the API to Temporal (docs/plan.md 12 and 17.7 step 7).
 
-A concept is chosen; the sheet makes one generation per set from it, run one after the
-other by CharacterSheetWorkflow; each output arrives with the metadata of its cell (a view
-with its angle). A paused sheet starts no new set; a cancelled one ends the sets not started.
+A concept is chosen; the sheet makes one generation of one image per cell from it (ADR 0008),
+run one after the other by CharacterSheetWorkflow; each image arrives with the metadata of its
+cell (a view with its angle). A paused sheet starts no new cell; a cancelled one ends the cells
+not started.
 """
 
 from __future__ import annotations
@@ -144,34 +145,41 @@ async def test_a_sheet_makes_views_with_their_angle_and_expressions(
         )
         assert r.status_code == 202, r.text
         sheet = r.json()
-        views_id, expressions_id = (g["id"] for g in sheet["generations"])
-        views = await finished(api, views_id)
-        expressions = await finished(api, expressions_id)
-        assert (views["status"], expressions["status"]) == ("completed", "completed")
+        made = [await finished(api, g["id"]) for g in sheet["generations"]]
+        assert {g["status"] for g in made} == {"completed"}
+        views = [g for g in made if g["sheet"]["set"] == "views"]
+        expressions = [g for g in made if g["sheet"]["set"] == "expressions"]
+        assert (len(views), len(expressions)) == (6, 7)
 
-        # Six views, each with the angle of its cell, from the concept as identity reference.
-        assert views["sheet"]["sheet_id"] == sheet["sheet_id"]
-        assert [c["label"] for c in views["sheet"]["cells"]][:2] == ["face", "trois-quarts gauche"]
-        assert [o["attrs"]["view_yaw"] for o in views["outputs"]] == VIEW_YAWS
-        assert views["outputs"][1]["attrs"]["preset"] == "views.three_quarter_left"
-        assert {o["attrs"]["framing"] for o in views["outputs"]} == {"wide"}
-        [ref] = views["spec"]["references"]
-        assert ref["item"]["asset_id"] == arthur["concept_asset_id"]
-        assert (ref["item"]["role"], ref["scope"]) == ("identity", "candidate")
-        prompt = views["request"]["prompt"]
+        # Six views, one image each with the angle of its cell, from the concept as identity.
+        assert {g["sheet"]["sheet_id"] for g in made} == {sheet["sheet_id"]}
+        assert [g["sheet"]["cells"][0]["label"] for g in views][:2] == [
+            "face",
+            "trois-quarts gauche",
+        ]
+        outputs = [o for g in views for o in g["outputs"]]
+        assert [o["attrs"]["view_yaw"] for o in outputs] == VIEW_YAWS
+        assert outputs[1]["attrs"]["preset"] == "views.three_quarter_left"
+        assert {o["attrs"]["framing"] for o in outputs} == {"wide"}
+        assert len({o["asset"]["sha256"] for o in outputs}) == 6  # six different pictures
+        assert all(o["composition"]["suspect"] is None for o in outputs)
+        for g in views:
+            [ref] = g["spec"]["references"]
+            assert ref["item"]["asset_id"] == arthur["concept_asset_id"]
+            assert (ref["item"]["role"], ref["scope"]) == ("identity", "candidate")
+            assert g["request"]["n"] == 1
+        prompt = views[1]["request"]["prompt"]
         assert prompt.startswith("an old night watchman, mustard sweater Arthur as in @Image1.")
-        assert "1. front view; 2. three-quarter left view;" in prompt
-        assert views["request"]["n"] == 6
+        assert "three-quarter left view" in prompt and "front view" not in prompt
 
         # Seven expressions: the six of the preset and the one added.
-        labels = [c["label"] for c in expressions["sheet"]["cells"]]
-        assert labels[-1] == "malicieux" and len(expressions["outputs"]) == 7
-        assert [o["attrs"]["expression"] for o in expressions["outputs"]][-2:] == [
+        assert expressions[-1]["sheet"]["cells"][0]["label"] == "malicieux"
+        assert [g["outputs"][0]["attrs"]["expression"] for g in expressions][-2:] == [
             "fear",
             "malicieux",
         ]
         feed = (await api.get("/generations", params={"exploration_id": arthur["id"]})).json()
-        assert sum(1 for g in feed["items"] if g["sheet"]) == 2
+        assert sum(1 for g in feed["items"] if g["sheet"]) == 13
 
 
 async def test_a_sheet_is_paused_then_cancelled(
@@ -179,7 +187,10 @@ async def test_a_sheet_is_paused_then_cancelled(
 ) -> None:
     async with studio(db, object_store, temporal_client, migrated_url, latency_s=1.0) as api:
         arthur = await with_concept(api)
-        sets = [{"set": "views"}, {"set": "expressions"}, {"set": "poses"}]
+        sets = [
+            {"set": "views", "only": ["front", "back"]},
+            {"set": "expressions", "only": ["joy"]},
+        ]
         r = await api.post(
             f"/explorations/{arthur['id']}/character-sheet",
             json={"backend_id": "fake.image", "sets": sets},
@@ -191,10 +202,10 @@ async def test_a_sheet_is_paused_then_cancelled(
         paused = await api.post(f"/character-sheets/{sheet_id}/pause")
         assert paused.status_code == 202 and paused.json()["running"] is True
 
-        assert (await finished(api, first))["status"] == "completed"  # the running set ends
+        assert (await finished(api, first))["status"] == "completed"  # the running cell ends
         await asyncio.sleep(1.0)
         waiting = (await api.get(f"/generations/{second}")).json()
-        assert waiting["status"] == "queued"  # no new set while paused
+        assert waiting["status"] == "queued"  # no new cell while paused
 
         assert (await api.post(f"/character-sheets/{sheet_id}/cancel")).status_code == 202
         for gid in (second, third):

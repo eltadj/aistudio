@@ -20,20 +20,20 @@ from __future__ import annotations
 
 import tempfile
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.assets import AssetService, ObjectStore, store_outputs
-from studio_core.config import AssetsConfig
+from studio_core.config import AssetsConfig, SheetChecksConfig
 from studio_core.db import models
 from studio_core.db.session import Database
-from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound
+from studio_core.errors import InvalidInput, InvalidStateTransition, MediaError, NotFound
 from studio_core.ir.lab import GenerationSpec
 from studio_core.lab.backends import Backend, BackendPool
 from studio_core.lab.generations import billing_units, build_request, stored_request
@@ -45,6 +45,7 @@ from studio_core.lab.jobs import (
 )
 from studio_core.lab.orchestration import GenerationFailure, PreparedGeneration
 from studio_core.lab.resolve import resolve_references
+from studio_core.lab.sheet_checks import Raster, analyse, duplicates, fit
 from studio_core.logging import get_logger
 from studio_core.media import MediaTools
 from studio_core.providers.base import (
@@ -82,6 +83,7 @@ class LabDeps:
     backends: BackendPool
     presign_ttl_s: int
     media: MediaTools | None = None  # probes outputs and makes their thumbnails
+    sheet_checks: SheetChecksConfig = field(default_factory=SheetChecksConfig)
 
 
 class GenerationRunner:
@@ -171,7 +173,8 @@ class GenerationRunner:
             gen = await self._load(s, generation_id, lock=True)
             if existing := await self._output_count(s, generation_id):
                 return existing  # an earlier attempt stored them
-            # A sheet's cell i gives its metadata to output i (ADR 0005).
+            # A sheet's cell i gives its metadata to output i (ADR 0005); its composition is
+            # read before a person gives it a cell (ADR 0008).
             cells = (gen.sheet or {}).get("cells", [])
             rows = [
                 models.GenerationOutput(
@@ -179,8 +182,11 @@ class GenerationRunner:
                     index=i,
                     asset_id=item.asset.id,
                     attrs=dict(cells[i].get("attrs", {})) if i < len(cells) else {},
+                    scores=await self._composition(s, gen, item.asset, path)
+                    if gen.sheet and gen.media == "image"
+                    else {},
                 )
-                for i, item in enumerate(stored)
+                for i, (item, path) in enumerate(zip(stored, paths, strict=True))
             ]
             s.add_all(rows)
             await s.flush()
@@ -205,6 +211,43 @@ class GenerationRunner:
             await self._publish(s, gen, "running", done=len(rows))
         log.info("lab.outputs_stored", generation_id=str(generation_id), outputs=len(rows))
         return len(rows)
+
+    async def _composition(
+        self, s: AsyncSession, gen: models.Generation, asset: models.Asset, path: Path
+    ) -> dict[str, Any]:
+        """`scores["composition"]` of a sheet image: subjects across and down, and the
+        earlier image of the exploration it nearly copies. Empty when it cannot be read: a
+        check never fails a generation."""
+        media, config = self.deps.media, self.deps.sheet_checks
+        if media is None or not asset.width or not asset.height:
+            return {}
+        width, height = fit(asset.width, asset.height, config.side_px)
+        try:
+            raster = Raster(width, height, await media.raster(path, width, height))
+        except (MediaError, ValueError) as exc:
+            log.warning("lab.composition_unread", generation_id=str(gen.id), error=str(exc))
+            return {}
+        found = analyse(raster, config).to_json()
+        g, o = models.Generation, models.GenerationOutput
+        earlier = await s.execute(
+            select(o.id, o.scores)
+            .join(g, g.id == o.generation_id)
+            .where(
+                g.exploration_id == gen.exploration_id,
+                g.sheet.is_not(None),
+                o.scores.has_key("composition"),
+            )
+            .order_by(o.created_at)
+        )
+        found["duplicate_of"] = next(
+            (
+                str(row.id)
+                for row in earlier
+                if duplicates(found, row.scores["composition"], config)
+            ),
+            None,
+        )
+        return {"composition": found}
 
     # ------------------------------------------------------------------ steps
     async def prepare(self, generation_id: UUID) -> PreparedGeneration:

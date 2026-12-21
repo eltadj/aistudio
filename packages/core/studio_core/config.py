@@ -247,6 +247,21 @@ class SheetCellPreset(BaseModel):
         return self
 
 
+class SheetChecksConfig(BaseModel):
+    """Composition checks of a sheet image (ADR 0008), on a small grey copy of it."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    side_px: int = Field(default=96, ge=24, le=512)  # the copy fits in this square
+    background_delta: int = Field(default=28, ge=1, le=255)  # grey levels from the border
+    occupied_min: float = Field(default=0.03, gt=0, lt=1)  # share of a column that is drawn
+    gap_min: float = Field(default=0.04, gt=0, lt=1)  # empty band between two subjects
+    run_min: float = Field(default=0.08, gt=0, lt=1)  # a subject is at least this wide
+    extent_min: float = Field(default=0.15, gt=0, le=1)  # and spans this much of the other axis
+    duplicate_dhash_max: int = Field(default=6, ge=0, le=64)  # bits of a 64-bit dHash
+    duplicate_colour_max: float = Field(default=8.0, ge=0)  # mean RGB gap on an 8x8 copy
+
+
 class SheetSetPreset(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -268,6 +283,13 @@ class LabPresetsConfig(BaseModel):
     default_camera: str
     references: LabReferencesConfig
     sheets: dict[str, dict[str, SheetSetPreset]] = {}  # by entity kind, then set key
+    # Closes every cell's prompt: one image of one subject (ADR 0008).
+    sheet_single_image: str = Field(
+        default="One single image of one character only: no grid, no collage, no turnaround, "
+        "no split panels, no text.",
+        min_length=1,
+    )
+    sheet_checks: SheetChecksConfig = SheetChecksConfig()
 
     @model_validator(mode="after")
     def _known_default(self) -> LabPresetsConfig:

@@ -1,13 +1,13 @@
-"""CharacterSheetWorkflow: the sets of a character sheet, one after the other (docs/plan.md,
-section 12 and 17.7 step 7).
+"""CharacterSheetWorkflow: the cells of a character sheet, one after the other (docs/plan.md,
+section 12 and 17.7 step 7; one generation per cell since ADR 0008).
 
-    for each set: wait while paused → cancelled? finish it as cancelled
-                                     → LabGenerationWorkflow child (id lab-generation-<id>)
+    for each cell: wait while paused → cancelled? finish it as cancelled
+                                      → LabGenerationWorkflow child (id lab-generation-<id>)
 
-Each set is an ordinary Lab generation run by its own child workflow, under the id the
-generation's cancel route signals. `pause` lets the running set finish and starts no other
-until `resume`; `cancel` is passed on to the running set (it stops if not yet submitted) and
-ends the sets not started. Deterministic code only (hard rule 5).
+Each cell is an ordinary Lab generation run by its own child workflow, under the id the
+generation's cancel route signals. `pause` lets the running cell finish and starts no other
+until `resume`; `cancel` is passed on to the running cell (it stops if not yet submitted) and
+ends the cells not started. Deterministic code only (hard rule 5).
 """
 
 from __future__ import annotations

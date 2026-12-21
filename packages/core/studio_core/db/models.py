@@ -490,6 +490,29 @@ class GenerationOutput(Base):
     created_at: Mapped[datetime] = _created_at()
 
 
+class SheetChoice(Base):
+    """The image a person keeps for a cell of a sheet (ADR 0008)."""
+
+    __tablename__ = "sheet_choices"
+    __table_args__ = (
+        UniqueConstraint("exploration_id", "set_key", "cell_key", name="sheet_choices_cell_key"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    exploration_id: Mapped[uuid.UUID] = mapped_column(
+        UUID, _fk("explorations.id", ondelete="CASCADE"), nullable=False
+    )
+    set_key: Mapped[str] = mapped_column(Text, nullable=False)
+    cell_key: Mapped[str] = mapped_column(Text, nullable=False)
+    output_id: Mapped[uuid.UUID] = mapped_column(
+        UUID, _fk("generation_outputs.id", ondelete="CASCADE"), nullable=False
+    )
+    chosen_by: Mapped[str] = mapped_column(Text, nullable=False)
+    chosen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
 # =================================================================== Production
 class Series(Base):
     __tablename__ = "series"

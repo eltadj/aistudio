@@ -51,10 +51,12 @@ async def with_views(
         headers=key(),
     )
     assert r.status_code == 202, r.text
-    [generation] = r.json()["generations"]
-    await run(lab, db, store, generation["id"])
-    views = (await lab.api.get(f"/generations/{generation['id']}")).json()["outputs"]
-    return uid, arthur, concepts, sorted(views, key=lambda o: o["index"])
+    views = []
+    for generation in r.json()["generations"]:  # one per view, in order (ADR 0008)
+        await run(lab, db, store, generation["id"])
+        [view] = (await lab.api.get(f"/generations/{generation['id']}")).json()["outputs"]
+        views.append(view)
+    return uid, arthur, concepts, views
 
 
 async def capsule(lab: Lab, entity_id: str, **query: Any) -> list[dict[str, Any]]:

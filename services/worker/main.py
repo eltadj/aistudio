@@ -20,7 +20,7 @@ from services.worker.workflows.character_sheet import CharacterSheetWorkflow
 from services.worker.workflows.lab_generation import LabGenerationWorkflow
 from studio_core import __version__
 from studio_core.assets import ObjectStore, S3ObjectStore
-from studio_core.config import load_assets_config, load_budget_config
+from studio_core.config import load_assets_config, load_budget_config, load_lab_presets
 from studio_core.db.session import Database
 from studio_core.lab.backends import BackendPool
 from studio_core.lab.launcher import connect_temporal
@@ -51,6 +51,7 @@ def lab_deps(settings: Settings, db: Database, store: ObjectStore) -> LabDeps:
         backends=backends,
         presign_ttl_s=settings.s3_presign_ttl_s,
         media=media,
+        sheet_checks=load_lab_presets(settings.config_dir).sheet_checks,
     )
 
 

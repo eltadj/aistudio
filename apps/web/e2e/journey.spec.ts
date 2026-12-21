@@ -48,7 +48,30 @@ interface Detail {
   status: string;
   request: { prompt: string; instruction?: string; references: { sha256: string }[] };
   outputs: Output[];
-  sheet: { sheet_id: string; set: string } | null;
+  sheet: { sheet_id: string; set: string; cells: { key: string }[] } | null;
+}
+
+/** The image each views cell shows (the newest made for it), with its generation's words. */
+async function sheetViews(page: Page, explorationId: string) {
+  const { items } = await api<{ items: Detail[] }>(
+    page,
+    `/api/v1/generations?exploration_id=${explorationId}&limit=50`,
+  );
+  const byKey = new Map<string, { key: string; output: Output; generation: Detail }>();
+  for (const g of items) {
+    // Newest first: the first generation of a cell is its newest (ADR 0008: one per cell).
+    if (g.sheet?.set !== "views" || g.sheet.cells.length !== 1 || !g.outputs[0]) continue;
+    const key = g.sheet.cells[0]!.key;
+    if (!byKey.has(key)) byKey.set(key, { key, output: g.outputs[0], generation: g });
+  }
+  return Promise.all(
+    [...byKey.values()].map(async (v) => {
+      // The feed leaves the request out: read it from the generation itself.
+      const generation = await api<Detail>(page, `/api/v1/generations/${v.generation.id}`);
+      const { prompt, instruction } = generation.request;
+      return { ...v, generation, text: fingerprintText(prompt, instruction ?? "") };
+    }),
+  );
 }
 
 async function api<T>(page: Page, path: string): Promise<T> {
@@ -209,24 +232,95 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   );
   await expect(page.getByTestId("sheet-count")).toHaveText("6/6");
 
-  // The outputs carry the angle by construction, and show their fingerprint.
-  const sheetGenerationId = await page.evaluate(async (id) => {
-    const r = await fetch(`/api/v1/generations?exploration_id=${id}&limit=5`);
-    const page = (await r.json()) as { items: { id: string; sheet: unknown }[] };
-    return page.items.find((g) => g.sheet)!.id;
-  }, explorationId);
-  const sheet = await api<Detail>(page, `/api/v1/generations/${sheetGenerationId}`);
-  expect(sheet.sheet?.set).toBe("views");
-  expect(sheet.request.references[0]!.sha256).toBe(conceptSha);
-  const text = fingerprintText(sheet.request.prompt, sheet.request.instruction ?? "");
-  for (const output of sheet.outputs) {
-    expect(output.attrs.view_yaw).toBe(VIEW_YAWS[output.index]);
+  // One generation of one image per cell (ADR 0008): each from the concept, with the angle of
+  // its cell by construction, and showing its own fingerprint.
+  let views = await sheetViews(page, explorationId);
+  expect(views.map((v) => v.output.attrs.view_yaw).sort((a, b) => a! - b!)).toEqual(
+    [...VIEW_YAWS].sort((a, b) => a - b),
+  );
+  for (const { output, generation, text } of views) {
+    expect(generation.request.references[0]!.sha256).toBe(conceptSha);
+    expect(generation.outputs).toHaveLength(1);
     expect(output.attrs.preset).toMatch(/^views\./);
     const img = page.locator(`[data-testid="sheet-cell"][data-output-id="${output.id}"] img`);
     await expect(img).toBeVisible();
-    const expected = fingerprintColour(text, conceptSha, output.index);
+    const expected = fingerprintColour(text, conceptSha, 0);
     expect(closeTo(await shownColour(page, img), expected, THUMB_TOLERANCE)).toBe(true);
   }
+  const shas = new Set(views.map((v) => v.output.asset.sha256));
+  expect(shas.size).toBe(6); // six different pictures, not one sheet six times
+
+  // ST-14 · A cell is kept; another is regenerated alone, at its price; a third is replaced by
+  // another image of the exploration. Then the keeps are undone for the steps that follow.
+  const cell = (key: string) => page.locator(`[data-testid="sheet-cell"][data-key="${key}"]`);
+  await cell("three_quarter_left")
+    .getByRole("button", { name: /^Garder cette image/ })
+    .click();
+  await expect(cell("three_quarter_left")).toHaveAttribute("data-chosen", "true");
+  await expect(page.getByTestId("sheet-kept")).toHaveText("1");
+  const right = cell("three_quarter_right");
+  const before = (await right.getAttribute("data-output-id"))!;
+  const regenerate = right.getByRole("button", { name: /^Régénérer/ });
+  await expect(regenerate).toHaveAttribute("title", /environ 0,00/);
+  await regenerate.click();
+  await expect(right).toHaveAttribute("data-versions", "2", { timeout: 60_000 });
+  await expect(right).toHaveAttribute("data-state", "done", { timeout: 60_000 });
+  await expect(right).not.toHaveAttribute("data-output-id", before);
+  const fresh = (await sheetViews(page, explorationId)).find(
+    (v) => v.key === "three_quarter_right",
+  )!;
+  expect(fresh.output.id).toBe(await right.getAttribute("data-output-id"));
+  expect(fresh.generation.request.prompt).toContain("three-quarter right view");
+  expect(fresh.generation.request.prompt).not.toContain("left profile");
+  expect(fresh.generation.request.references[0]!.sha256).toBe(conceptSha);
+  expect(
+    closeTo(
+      await shownColour(page, right.locator("img").first()),
+      fingerprintColour(fresh.text, conceptSha, 0),
+      THUMB_TOLERANCE,
+    ),
+  ).toBe(true);
+  // Replaced: the last concept not chosen takes the cell (the next steps use the first two).
+  const spare = (
+    await api<{ items: Detail[] }>(
+      page,
+      `/api/v1/generations?exploration_id=${explorationId}&limit=50`,
+    )
+  ).items
+    .filter((g) => !g.sheet)
+    .flatMap((g) => g.outputs)
+    .filter((o) => o.asset.id !== conceptAsset)
+    .at(-1)!;
+  await cell("profile_left")
+    .getByRole("button", { name: /^Remplacer/ })
+    .click();
+  await page
+    .getByTestId("cell-replace")
+    .locator(`[data-testid="replace-candidate"][data-output-id="${spare.id}"]`)
+    .click();
+  await expect(cell("profile_left")).toHaveAttribute("data-output-id", spare.id);
+  await expect(cell("profile_left")).toHaveAttribute("data-chosen", "true");
+  await expect(page.getByTestId("sheet-kept")).toHaveText("2");
+  const kept = await api<{ items: { cell: string; output_id: string }[] }>(
+    page,
+    `/api/v1/explorations/${explorationId}/character-sheet/cells`,
+  );
+  expect(kept.items.map((c) => [c.cell, c.output_id]).sort()).toEqual(
+    [
+      ["profile_left", spare.id],
+      ["three_quarter_left", views.find((v) => v.key === "three_quarter_left")!.output.id],
+    ].sort(),
+  );
+  // « Refaire les cases non gardées » offers the four others, priced.
+  await expect(page.getByTestId("relaunch-unkept")).toContainText("4 cases non gardées");
+  for (const key of ["three_quarter_left", "profile_left"])
+    await cell(key)
+      .getByRole("button", { name: /^Ne plus garder/ })
+      .click();
+  await expect(page.getByTestId("sheet-kept")).toHaveText("0");
+  await expect(cell("profile_left")).not.toHaveAttribute("data-output-id", spare.id);
+  views = await sheetViews(page, explorationId);
+  const viewOf = (key: string) => views.find((v) => v.key === key)!.output;
 
   // 8 · Tags: the six views with their angle; Claude suggests, a person decides.
   await page.getByTestId("journey-rail").getByRole("button", { name: /Tags/ }).click();
@@ -236,8 +330,8 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   expect(await items.evaluateAll((nodes) => nodes.map((n) => Number(n.dataset.yaw)))).toEqual(
     VIEW_YAWS,
   );
-  const front = sheet.outputs.find((o) => o.index === 0)!;
-  const back = sheet.outputs.find((o) => o.index === 5)!;
+  const front = viewOf("front");
+  const back = viewOf("back");
   const item = (id: string) => page.locator(`[data-testid="tag-item"][data-output-id="${id}"]`);
   await item(front.id).getByRole("button").first().click();
   const editor = page.getByTestId("tag-editor");
@@ -281,12 +375,16 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   await expect(editor.getByTestId("tag-list")).toContainText("souriant");
   await expect(editor.getByTestId("tag-list")).toContainText("turnaround");
   await expect(editor.getByRole("combobox", { name: "Expression" })).toHaveValue("joy");
-  const stored = await api<Detail>(page, `/api/v1/generations/${sheetGenerationId}`);
-  const storedFront = stored.outputs.find((o) => o.id === front.id)!;
-  expect(storedFront.tags).toEqual(["pull-moutarde", "souriant", "turnaround"]);
-  expect(storedFront.suggested_tags).toEqual([]);
-  expect(storedFront.attrs).toMatchObject({ view_yaw: 0, expression: "joy" });
-  expect(stored.outputs.find((o) => o.id === back.id)!.tags).toContain("turnaround");
+  const generationOf = (key: string) => views.find((v) => v.key === key)!.generation.id;
+  const [storedFront] = (await api<Detail>(page, `/api/v1/generations/${generationOf("front")}`))
+    .outputs;
+  expect(storedFront!.id).toBe(front.id);
+  expect(storedFront!.tags).toEqual(["pull-moutarde", "souriant", "turnaround"]);
+  expect(storedFront!.suggested_tags).toEqual([]);
+  expect(storedFront!.attrs).toMatchObject({ view_yaw: 0, expression: "joy" });
+  const [storedBack] = (await api<Detail>(page, `/api/v1/generations/${generationOf("back")}`))
+    .outputs;
+  expect(storedBack!.tags).toContain("turnaround");
 
   // Leave, then resume from home: the journey reopens on the step it was left at.
   await page.goto("/");
@@ -308,9 +406,9 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   await expect(page).toHaveURL(/[?&]step=10/);
   const tray = page.getByTestId("proposal-tray");
   await expect(tray.getByTestId("proposal-item")).toHaveCount(6);
-  for (const output of sheet.outputs) {
+  for (const { output, text } of views) {
     const img = tray.locator(`[data-output-id="${output.id}"] img`);
-    const expected = fingerprintColour(text, conceptSha, output.index);
+    const expected = fingerprintColour(text, conceptSha, 0);
     expect(closeTo(await shownColour(page, img), expected, THUMB_TOLERANCE)).toBe(true);
   }
   await expect(page.getByTestId("propose-references")).toHaveText(/Proposer 6 références/);
@@ -360,7 +458,7 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   expect(
     closeTo(
       await shownColour(page, backSlot),
-      fingerprintColour(text, conceptSha, 5),
+      fingerprintColour(views.find((v) => v.key === "back")!.text, conceptSha, 0),
       THUMB_TOLERANCE,
     ),
   ).toBe(true);
@@ -435,7 +533,7 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   expect(
     closeTo(
       await shownColour(page, flaggedImg),
-      fingerprintColour(text, otherSha, 0),
+      fingerprintColour(views.find((v) => v.key === "front")!.text, otherSha, 0),
       THUMB_TOLERANCE,
     ),
   ).toBe(true);

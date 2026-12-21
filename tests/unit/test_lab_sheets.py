@@ -11,7 +11,7 @@ from studio_core.config import LabPresetsConfig, load_lab_presets
 from studio_core.errors import InvalidInput
 from studio_core.ir.lab import ReferenceAttrs
 from studio_core.lab.generations import merge_attrs, split_attrs
-from studio_core.lab.sheets import SheetSetRequest, expand_set, sheet_prompt
+from studio_core.lab.sheets import SheetSetRequest, cell_prompt, expand_set
 
 PRESETS = load_lab_presets(Path(__file__).resolve().parents[2] / "config")
 
@@ -57,13 +57,20 @@ def test_a_person_adds_expressions_once_each() -> None:
         expand_set(PRESETS, "location", SheetSetRequest(set="views"))
 
 
-def test_the_set_prompt_names_the_identity_reference_and_the_order() -> None:
+def test_a_cell_prompt_names_the_identity_reference_and_that_cell_only() -> None:
     views = expand_set(PRESETS, "character", SheetSetRequest(set="views"))
-    text = sheet_prompt("an old night watchman", "Arthur", "turnaround", views.cells[:2])
-    assert text == (
-        "an old night watchman Arthur as in @Image1. turnaround. 2 separate images, one per "
-        "item, in this order: 1. front view; 2. three-quarter left view."
+    text = cell_prompt(
+        "an old night watchman", "Arthur", "one portrait", views.cells[1], "One image only."
     )
+    assert text == (
+        "an old night watchman Arthur as in @Image1. one portrait. three-quarter left view. "
+        "One image only."
+    )
+    # The configured prompts never ask for a sheet or several images (ADR 0008).
+    for kind_sets in PRESETS.sheets.values():
+        for preset in kind_sets.values():
+            assert "sheet" not in preset.prompt and "every image" not in preset.prompt
+    assert "no grid" in PRESETS.sheet_single_image
 
 
 @pytest.mark.parametrize(

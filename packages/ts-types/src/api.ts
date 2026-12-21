@@ -413,7 +413,7 @@ export interface paths {
         put?: never;
         /**
          * Signal Sheet
-         * @description Pause (no new set starts), resume, or cancel the sets not yet submitted. A set
+         * @description Pause (no new cell starts), resume, or cancel the cells not yet submitted. A cell
          *     already submitted is paid for and finishes.
          */
         post: operations["signal_sheet_api_v1_character_sheets__sheet_id___signal__post"];
@@ -901,11 +901,58 @@ export interface paths {
         /**
          * Launch Sheet
          * @description Launch a sheet from the chosen concept (Idempotency-Key required): one generation per
-         *     set, run one after the other by CharacterSheetWorkflow. Above `confirm_above_usd`, the
+         *     cell, run one after the other by CharacterSheetWorkflow. To regenerate some cells, ask
+         *     their set with `only`. Above `confirm_above_usd`, the
          *     body confirms at least the total (409 `confirmation_required`).
          */
         post: operations["launch_sheet_api_v1_explorations__exploration_id__character_sheet_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/explorations/{exploration_id}/character-sheet/cells": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Cells
+         * @description The image kept for each cell of the exploration's sheets.
+         */
+        get: operations["list_cells_api_v1_explorations__exploration_id__character_sheet_cells_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/explorations/{exploration_id}/character-sheet/cells/{set_key}/{cell_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Cell
+         * @description Keep an image of the exploration for a cell (the one made for it, or any other): it
+         *     takes the cell's metadata and is kept. Several silhouettes, a grid, a near copy or an old
+         *     sheet need `confirm`.
+         */
+        put: operations["choose_cell_api_v1_explorations__exploration_id__character_sheet_cells__set_key___cell_key__put"];
+        post?: never;
+        /**
+         * Clear Cell
+         * @description The cell keeps no image any more (its images stay in the exploration).
+         */
+        delete: operations["clear_cell_api_v1_explorations__exploration_id__character_sheet_cells__set_key___cell_key__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2324,6 +2371,29 @@ export interface components {
             /** Verdict */
             verdict: string;
         };
+        /**
+         * CompositionOut
+         * @description What the studio read in a sheet image before a person gives it a cell (ADR 0008).
+         */
+        CompositionOut: {
+            /**
+             * Columns
+             * @description Separate subjects across
+             */
+            columns: number;
+            /**
+             * Duplicate Of
+             * @description An earlier image of the sheet it nearly copies
+             */
+            duplicate_of: string | null;
+            /**
+             * Rows
+             * @description Separate subjects down
+             */
+            rows: number;
+            /** Suspect */
+            suspect: ("grid" | "several") | null;
+        };
         /** ConceptIn */
         ConceptIn: {
             /**
@@ -3550,6 +3620,8 @@ export interface components {
             asset: components["schemas"]["AssetOut"];
             /** @description Known by construction (the sheet's preset), then corrected by a person */
             attrs: components["schemas"]["ReferenceAttrs"];
+            /** @description Sheet images only, once read */
+            composition: components["schemas"]["CompositionOut"] | null;
             /**
              * Created At
              * Format: date-time
@@ -3592,6 +3664,12 @@ export interface components {
             cells: components["schemas"]["SheetCellOut"][];
             /** Label */
             label: string;
+            /**
+             * Rank
+             * @description Order of the generation within its launch
+             * @default 0
+             */
+            rank: number;
             /** Set */
             set: string;
             /**
@@ -4981,6 +5059,47 @@ export interface components {
              */
             label: string;
         };
+        /** SheetChoiceIn */
+        SheetChoiceIn: {
+            /**
+             * Confirm
+             * @description Required when the image's checks warn (409 cell_check_required otherwise)
+             * @default false
+             */
+            confirm: boolean;
+            /**
+             * Output Id
+             * Format: uuid
+             */
+            output_id: string;
+        };
+        /**
+         * SheetChoiceOut
+         * @description The image a person keeps for a cell (ADR 0008).
+         */
+        SheetChoiceOut: {
+            /** Cell */
+            cell: string;
+            /**
+             * Chosen At
+             * Format: date-time
+             */
+            chosen_at: string;
+            /** Chosen By */
+            chosen_by: string;
+            /**
+             * Output Id
+             * Format: uuid
+             */
+            output_id: string;
+            /** Set */
+            set: string;
+        };
+        /** SheetChoicesOut */
+        SheetChoicesOut: {
+            /** Items */
+            items: components["schemas"]["SheetChoiceOut"][];
+        };
         /** SheetEstimateIn */
         SheetEstimateIn: {
             /** Backend Id */
@@ -5046,7 +5165,7 @@ export interface components {
         SheetOut: {
             /**
              * Generations
-             * @description One per set, in the order asked
+             * @description One per cell, set by set in the order asked
              */
             generations: components["schemas"]["GenerationOut"][];
             /**
@@ -5061,7 +5180,7 @@ export interface components {
             cells: components["schemas"]["SheetCellOut"][];
             /**
              * Estimated Usd
-             * @description Its generation; null when not asked
+             * @description Its generations, one per cell; null when not asked
              */
             estimated_usd: number | null;
             /**
@@ -8045,6 +8164,145 @@ export interface operations {
             };
             /** @description confirmation_required, budget_exceeded or no concept yet */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_cells_api_v1_explorations__exploration_id__character_sheet_cells_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exploration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetChoicesOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    choose_cell_api_v1_explorations__exploration_id__character_sheet_cells__set_key___cell_key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exploration_id: string;
+                set_key: string;
+                cell_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetChoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetChoiceOut"];
+                };
+            };
+            /** @description cell_check_required: the image needs a confirmation */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    clear_cell_api_v1_explorations__exploration_id__character_sheet_cells__set_key___cell_key__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exploration_id: string;
+                set_key: string;
+                cell_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -9,10 +9,16 @@ import { GenerationGroup } from "@/components/lab/generation-group";
 import { CompareStep } from "@/components/lab/journey/compare-step";
 import { JourneyRail } from "@/components/lab/journey/journey-rail";
 import { ProfileCard } from "@/components/lab/journey/profile-card";
-import { SheetProgress } from "@/components/lab/journey/sheet-step";
+import { type CellActions, OldSheets, SheetProgress } from "@/components/lab/journey/sheet-step";
 import { LaunchButton } from "@/components/lab/launch-button";
 import { JourneyCard } from "@/components/lab/resume-journeys";
-import { type Profile, type SheetSetView, toggleCompare } from "@/lib/journey";
+import {
+  type OldSheetImage,
+  type Profile,
+  type SheetBoard,
+  type SheetCellView,
+  toggleCompare,
+} from "@/lib/journey";
 import type { GenerationOutput } from "@/lib/lab";
 import {
   AT,
@@ -178,65 +184,165 @@ const YAWS: [string, string, number][] = [
 ];
 const EXPRESSION_CELLS = ["neutre", "joie", "colère", "tristesse", "surprise", "peur", "malicieux"];
 
-const SHEET_SETS: SheetSetView[] = [
-  {
-    set: "views",
-    label: "Vues",
-    generation: generation("g-views", "running", [], { created_at: AT }),
-    cells: YAWS.map(([key, label, yaw], i) => ({
-      key,
-      label,
-      attrs: { ir_version: "1", view_yaw: yaw, framing: "wide", preset: `views.${key}` },
-      output: i < 4 ? output("g-views", i, "new") : null,
-      state: i < 4 ? "done" : "running",
-    })),
-  },
-  {
-    set: "expressions",
-    label: "Expressions",
-    generation: generation("g-expressions", "queued", [], { created_at: AT }),
-    cells: EXPRESSION_CELLS.map((label, i) => ({
-      key: i < 6 ? label : "free_7",
-      label,
-      attrs: { ir_version: "1", expression: label, framing: "close_up" },
-      output: null,
-      state: "waiting",
-    })),
-  },
-];
+function cellOf(
+  set: string,
+  key: string,
+  label: string,
+  attrs: SheetCellView["attrs"],
+  extra: Partial<SheetCellView> = {},
+): SheetCellView {
+  return {
+    set,
+    key,
+    label,
+    attrs,
+    output: null,
+    chosen: false,
+    state: "done",
+    versions: [],
+    generation: null,
+    issues: [],
+    ...extra,
+  };
+}
 
-const CANCELLED_SETS: SheetSetView[] = [
-  {
-    set: "poses",
-    label: "Poses",
-    generation: generation("g-poses", "cancelled", [], { created_at: AT }),
-    cells: ["au repos", "marche", "course", "assis", "désigne"].map((label, i) => ({
-      key: `pose-${i}`,
-      label,
-      attrs: { ir_version: "1", pose: label, framing: "wide" },
-      output: i === 0 ? output("g-poses", 0, "new") : null,
-      state: i === 0 ? "done" : "cancelled",
-    })),
-  },
-];
+const viewCell = (i: number, extra: Partial<SheetCellView> = {}) => {
+  const [key, label, yaw] = YAWS[i]!;
+  const o = output(`g-views-${i}`, i, "new");
+  return cellOf(
+    "views",
+    key,
+    label,
+    { ir_version: "1", view_yaw: yaw, framing: "wide", preset: `views.${key}` },
+    { output: o, versions: [o], ...extra },
+  );
+};
+
+/** A sheet under way: kept cells, a suspicious one, one with versions, cells still to come. */
+const RUNNING_BOARD: SheetBoard = {
+  latestSheetId: "s-1",
+  running: true,
+  old: [],
+  sets: [
+    {
+      set: "views",
+      label: "Vues",
+      cells: [
+        viewCell(0, { chosen: true }),
+        viewCell(1, {
+          versions: [output("g-views-1b", 1, "new"), output("g-views-1", 1, "new")],
+        }),
+        viewCell(2, { issues: ["several"] }),
+        viewCell(3, { issues: ["duplicate"], state: "running" }),
+        cellOf(
+          "views",
+          YAWS[4]![0],
+          YAWS[4]![1],
+          { ir_version: "1", view_yaw: 90 },
+          {
+            state: "running",
+          },
+        ),
+        cellOf(
+          "views",
+          YAWS[5]![0],
+          YAWS[5]![1],
+          { ir_version: "1", view_yaw: 180 },
+          {
+            state: "waiting",
+          },
+        ),
+      ],
+    },
+    {
+      set: "expressions",
+      label: "Expressions",
+      cells: EXPRESSION_CELLS.map((label, i) =>
+        cellOf(
+          "expressions",
+          i < 6 ? label : "free_7",
+          label,
+          {
+            ir_version: "1",
+            expression: label,
+            framing: "close_up",
+          },
+          { state: "waiting" },
+        ),
+      ),
+    },
+  ],
+};
+
+const CANCELLED_BOARD: SheetBoard = {
+  latestSheetId: "s-3",
+  running: false,
+  sets: [
+    {
+      set: "poses",
+      label: "Poses",
+      cells: ["au repos", "marche", "course", "assis", "désigne"].map((label, i) =>
+        cellOf(
+          "poses",
+          `pose-${i}`,
+          label,
+          { ir_version: "1", pose: label, framing: "wide" },
+          {
+            output: i === 0 ? output("g-poses", 0, "new") : null,
+            state: i === 0 ? "done" : "cancelled",
+          },
+        ),
+      ),
+    },
+  ],
+  old: [],
+};
+
+const OLD_IMAGES: OldSheetImage[] = YAWS.slice(0, 3).map(([key, label], i) => ({
+  set: "views",
+  setLabel: "Vues",
+  key,
+  label,
+  output: output("g-old", i, "new"),
+  generation: generation("g-old", "completed", [], { created_at: AT }),
+}));
+
+const ACTIONS: CellActions = {
+  keep: noop,
+  clear: noop,
+  regenerate: noop,
+  replace: noop,
+  cellUsd: { views: 0.04, expressions: 0.04 },
+  busy: false,
+};
 
 export function SheetProgressDemo() {
-  const src = (cell: SheetSetView["cells"][number]) =>
-    cell.output ? outputSrc(cell.output) : undefined;
+  const src = (cell: SheetCellView) => (cell.output ? outputSrc(cell.output) : undefined);
   return (
     <div className="flex flex-col gap-6">
       <SheetProgress
         sheetId="s-1"
-        sets={SHEET_SETS}
+        board={RUNNING_BOARD}
         paused={false}
         busy={false}
         error={null}
         onSignal={noop}
         srcOf={src}
+        actions={ACTIONS}
       />
       <SheetProgress
         sheetId="s-2"
-        sets={SHEET_SETS}
+        board={{ ...RUNNING_BOARD, running: false }}
+        paused={false}
+        busy={false}
+        error={null}
+        onSignal={noop}
+        srcOf={src}
+        relaunch={{ cells: 11, usd: 0.44, onRelaunch: noop }}
+      />
+      <SheetProgress
+        sheetId="s-2"
+        board={RUNNING_BOARD}
         paused
         busy={false}
         error={null}
@@ -245,13 +351,14 @@ export function SheetProgressDemo() {
       />
       <SheetProgress
         sheetId="s-3"
-        sets={CANCELLED_SETS}
+        board={CANCELLED_BOARD}
         paused={false}
         busy={false}
         error="Le signal n’est pas parti : l’orchestrateur ne répond pas."
         onSignal={noop}
         srcOf={src}
       />
+      <OldSheets images={OLD_IMAGES} busy={false} onKeep={noop} srcOf={outputSrc} />
     </div>
   );
 }

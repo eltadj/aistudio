@@ -1,30 +1,57 @@
 "use client";
 
-import { ArrowLeft, Ban, Pause, Play, Plus } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Ban,
+  Check,
+  Images,
+  Pause,
+  Play,
+  Plus,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { CostChip } from "@/components/studio/cost-chip";
 import { TagChip } from "@/components/studio/tag-chip";
 import { Thumb } from "@/components/studio/thumb";
 import { Button } from "@/components/ui/button";
 import { assetContentUrl } from "@/lib/browser-api";
-import { formatYaw } from "@/lib/format";
+import { formatUsd, formatYaw } from "@/lib/format";
 import {
   type CellState,
-  type SheetSetView,
-  latestSheetId,
+  ISSUE_TEXT,
+  type OldSheetImage,
+  type SheetBoard,
+  type SheetCellView,
+  type SheetSet,
+  type SheetSetRequest,
+  outputIssues,
+  sheetBoard,
   sheetProgress,
   sheetRequest,
-  sheetRunning,
-  sheetSets,
   tickedTotal,
+  unkeptRequest,
 } from "@/lib/journey";
 import {
+  type CellTarget,
+  cellCheckIssues,
   isConflict,
+  useChooseCell,
+  useClearCell,
   useLaunchSheet,
+  useSheetChoices,
   useSheetEstimate,
   useSheetSignal,
 } from "@/lib/journey-queries";
-import { type Exploration, type Generation, type Model, modelLabel } from "@/lib/lab";
+import {
+  type Exploration,
+  type Generation,
+  type GenerationOutput,
+  type Model,
+  modelLabel,
+} from "@/lib/lab";
 import { mediaRatio } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { LaunchButton } from "../launch-button";
@@ -43,19 +70,68 @@ const STATE_LABELS: Record<CellState, string> = {
   cancelled: "Annulée",
 };
 
-function Cell({ cell, src }: { cell: SheetSetView["cells"][number]; src?: string }) {
+/** What one cell costs with this model: the set's estimate over its preset cells. */
+export function cellPrices(prices: readonly SheetSet[], available: readonly SheetSet[]) {
+  const out: Record<string, number> = {};
+  for (const p of prices) {
+    const cells = available.find((a) => a.set === p.set)?.cells.length ?? p.cells.length;
+    if (p.estimated_usd !== null && p.estimated_usd !== undefined && cells > 0)
+      out[p.set] = p.estimated_usd / cells;
+  }
+  return out;
+}
+
+function requestUsd(request: readonly SheetSetRequest[], perCell: Record<string, number>) {
+  let usd = 0;
+  for (const r of request) {
+    const price = perCell[r.set];
+    if (price === undefined) return null;
+    usd += price * (r.only?.length ?? 0);
+  }
+  return usd;
+}
+
+/** Keeping, replacing, regenerating a cell; absent in the gallery's read-only demos. */
+export interface CellActions {
+  keep: (cell: CellTarget, output: GenerationOutput, generation: Generation | null) => void;
+  clear: (cell: CellTarget) => void;
+  regenerate?: (cell: SheetCellView) => void;
+  replace: (cell: SheetCellView) => void;
+  /** Per set: one cell's estimate, shown on « Régénérer ». */
+  cellUsd: Record<string, number>;
+  busy: boolean;
+}
+
+function Cell({
+  cell,
+  src,
+  actions,
+}: {
+  cell: SheetCellView;
+  src?: string;
+  actions?: CellActions;
+}) {
+  const [versions, setVersions] = useState(false);
   const o = cell.output;
   const ratio = o
     ? mediaRatio({ kind: "image", width: o.asset.width, height: o.asset.height })
     : 3 / 4;
   const yaw = cell.attrs.view_yaw;
-  const width = Math.round(CELL_HEIGHT * ratio);
+  const width = Math.max(96, Math.round(CELL_HEIGHT * ratio));
+  const making = cell.state === "waiting" || cell.state === "running";
+  const target = { set: cell.set, cell: cell.key };
+  const price = actions?.cellUsd[cell.set];
+  const free = cell.key.startsWith("free_");
   return (
     <li
       data-testid="sheet-cell"
       data-state={cell.state}
+      data-set={cell.set}
       data-key={cell.key}
       data-output-id={o?.id}
+      data-chosen={cell.chosen ? "true" : "false"}
+      data-issues={cell.issues.join(" ") || undefined}
+      data-versions={cell.versions.length}
       data-yaw={yaw ?? undefined}
       className="flex flex-col gap-1"
       style={{ width }}
@@ -63,7 +139,9 @@ function Cell({ cell, src }: { cell: SheetSetView["cells"][number]; src?: string
       <div
         className={cn(
           "relative overflow-hidden rounded-chip bg-raised",
-          (cell.state === "waiting" || cell.state === "running") && !o && "animate-pulse",
+          cell.chosen && "ring-2 ring-approved",
+          !cell.chosen && cell.issues.length > 0 && "ring-1 ring-candidate",
+          making && !o && "animate-pulse",
         )}
         style={{ height: CELL_HEIGHT, width }}
       >
@@ -77,9 +155,27 @@ function Cell({ cell, src }: { cell: SheetSetView["cells"][number]; src?: string
             className="h-full w-full object-contain"
           />
         )}
-        {!o && (
-          <span className="absolute inset-x-1 bottom-1 text-[0.6875rem] text-ink-muted">
-            {STATE_LABELS[cell.state]}
+        {(!o || making) && (
+          <span className="absolute inset-x-1 bottom-1 rounded bg-canvas/70 px-1 text-[0.6875rem] text-ink-muted">
+            {o && making ? "Nouvelle version…" : STATE_LABELS[cell.state]}
+          </span>
+        )}
+        {cell.chosen && (
+          <span
+            className="absolute top-1 left-1 inline-flex items-center gap-0.5 rounded bg-approved-soft px-1 text-[0.6875rem] text-approved"
+            data-testid="cell-kept"
+          >
+            <Check aria-hidden="true" className="size-3" />
+            Gardée
+          </span>
+        )}
+        {cell.issues.length > 0 && (
+          <span
+            className="absolute top-1 right-1 inline-flex items-center gap-0.5 rounded bg-candidate-soft px-1 text-[0.6875rem] text-candidate"
+            title={cell.issues.map((i) => ISSUE_TEXT[i]).join("\n")}
+            data-testid="cell-issues"
+          >
+            <AlertTriangle aria-hidden="true" className="size-3" />À vérifier
           </span>
         )}
       </div>
@@ -89,15 +185,112 @@ function Cell({ cell, src }: { cell: SheetSetView["cells"][number]; src?: string
           <span className="ml-1 text-ink-muted tabular-nums">{formatYaw(yaw)}</span>
         )}
       </span>
+      {cell.issues.length > 0 && (
+        <ul className="text-[0.6875rem] leading-tight text-candidate">
+          {cell.issues.map((i) => (
+            <li key={i}>{ISSUE_TEXT[i]}</li>
+          ))}
+        </ul>
+      )}
+      {actions && (
+        <div className="flex flex-wrap items-center gap-0.5">
+          {o && !cell.chosen && (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={`Garder cette image pour ${cell.label}`}
+              title="Garder cette image pour la case"
+              disabled={actions.busy}
+              onClick={() => actions.keep(target, o, cell.generation)}
+            >
+              <Check aria-hidden="true" />
+            </Button>
+          )}
+          {cell.chosen && (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={`Ne plus garder l’image de ${cell.label}`}
+              title="Ne plus garder cette image"
+              disabled={actions.busy}
+              onClick={() => actions.clear(target)}
+            >
+              <X aria-hidden="true" />
+            </Button>
+          )}
+          {actions.regenerate && !free && (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={`Régénérer ${cell.label}`}
+              title={
+                price === undefined
+                  ? "Régénérer cette case"
+                  : `Régénérer cette case : environ ${formatUsd(price)}`
+              }
+              disabled={actions.busy || making || price === undefined}
+              onClick={() => actions.regenerate?.(cell)}
+            >
+              <RefreshCw aria-hidden="true" />
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`Remplacer l’image de ${cell.label}`}
+            title="Remplacer par une autre image de l’exploration"
+            disabled={actions.busy}
+            onClick={() => actions.replace(cell)}
+          >
+            <Images aria-hidden="true" />
+          </Button>
+          {cell.versions.length > 1 && (
+            <button
+              type="button"
+              className="ml-auto text-[0.6875rem] text-ink-muted underline-offset-2 hover:underline"
+              aria-expanded={versions}
+              onClick={() => setVersions((v) => !v)}
+            >
+              {cell.versions.length} versions
+            </button>
+          )}
+        </div>
+      )}
+      {actions && versions && (
+        <ul className="flex flex-wrap gap-1" aria-label={`Versions de ${cell.label}`}>
+          {cell.versions.map((v) => (
+            <li key={v.id}>
+              <button
+                type="button"
+                title="Garder cette version"
+                data-testid="cell-version"
+                data-output-id={v.id}
+                className={cn("block overflow-hidden rounded", v.id === o?.id && "ring-1 ring-ink")}
+                disabled={actions.busy}
+                onClick={() => actions.keep(target, v, cell.generation)}
+              >
+                <Thumb
+                  src={assetContentUrl(v.asset.thumbnail_asset_id ?? v.asset.id)}
+                  alt={`${cell.label}, version`}
+                  seed={v.id}
+                  ratio="1"
+                  className="size-8 object-cover"
+                />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </li>
   );
 }
 
 /**
- * Step 7, Planche (docs/plan.md 17.7): sets to tick (views, expressions, poses) with their
- * cost and the total, a free expression or pose to add, then the launch; each set is one
- * generation with the chosen concept as identity reference, run one after the other so
- * « Pause » holds the next set. Below, the progress cell by cell of the latest sheet.
+ * Step 7, Planche (docs/plan.md 17.7, ADR 0008): sets to tick (views, expressions, poses) with
+ * their cost and the total, a free expression or pose to add, then the launch; each cell is
+ * one generation of one image with the chosen concept as identity reference, run one after
+ * the other so « Pause » holds the next cell. Below, every cell of the exploration's sheets:
+ * keep, replace or regenerate one, relaunch the cells not kept, check the old sheets.
  */
 export function SheetStep({
   exploration,
@@ -127,7 +320,7 @@ export function SheetStep({
     exploration.id,
     model && concept ? { backend_id: model.backend_id, sets: [] } : null,
   );
-  const available = all.data?.available ?? [];
+  const available = useMemo(() => all.data?.available ?? [], [all.data]);
   const keys = available.map((s) => s.set);
   const priced = useSheetEstimate(
     exploration.id,
@@ -144,13 +337,31 @@ export function SheetStep({
   );
   const launch = useLaunchSheet(exploration.id);
   const signal = useSheetSignal();
+  const choices = useSheetChoices(exploration.id);
+  const choose = useChooseCell(exploration.id);
+  const clear = useClearCell(exploration.id);
+  const [pending, setPending] = useState<{
+    cell: CellTarget;
+    label: string;
+    outputId: string;
+    messages: string[];
+  } | null>(null);
+  const [replacing, setReplacing] = useState<SheetCellView | null>(null);
 
-  const sheetId = latestSheetId(generations);
-  const sets = useMemo(
-    () => (sheetId ? sheetSets([...generations], sheetId) : []),
-    [generations, sheetId],
+  const board = useMemo(
+    () => sheetBoard(generations, choices.data ?? [], available),
+    [generations, choices.data, available],
   );
-  const running = sheetRunning(sets);
+  const sheetId = board.latestSheetId;
+  const running = board.running;
+  const perCell = cellPrices(all.data?.sets ?? [], available);
+  const library = useMemo(
+    () =>
+      generations
+        .filter((g) => g.media === "image")
+        .flatMap((g) => g.outputs.filter((o) => o.state !== "rejected").map((o) => ({ o, g }))),
+    [generations],
+  );
 
   if (!concept) {
     return (
@@ -176,6 +387,64 @@ export function SheetStep({
       { backend_id: model.backend_id, sets: request, confirm_usd: confirmUsd },
       { onSettled: () => setConfirming(false), onSuccess: () => setPaused(false) },
     );
+  /** A relaunch of some cells, at the estimate shown on its button. */
+  const relaunch = (sets: SheetSetRequest[]) => {
+    const usd = requestUsd(sets, perCell);
+    if (!model || usd === null) return;
+    launch.mutate(
+      { backend_id: model.backend_id, sets, confirm_usd: Math.ceil(usd * 1e6) / 1e6 },
+      { onSuccess: () => setPaused(false) },
+    );
+  };
+  const labelOf = (cell: CellTarget) =>
+    board.sets.find((s) => s.set === cell.set)?.cells.find((c) => c.key === cell.cell)?.label ??
+    cell.cell;
+  const keep = (
+    cell: CellTarget,
+    output: GenerationOutput,
+    generation: Generation | null,
+    confirm = false,
+  ) => {
+    const issues = outputIssues(output, generation);
+    if (issues.length && !confirm) {
+      setPending({
+        cell,
+        label: labelOf(cell),
+        outputId: output.id,
+        messages: issues.map((i) => ISSUE_TEXT[i]),
+      });
+      return;
+    }
+    choose.mutate(
+      { ...cell, outputId: output.id, confirm },
+      {
+        onSuccess: () => {
+          setPending(null);
+          setReplacing(null);
+        },
+        onError: (error) => {
+          const messages = cellCheckIssues(error);
+          if (messages) setPending({ cell, label: labelOf(cell), outputId: output.id, messages });
+        },
+      },
+    );
+  };
+  const confirmPending = () => {
+    if (!pending) return;
+    const found = library.find((x) => x.o.id === pending.outputId);
+    if (found) keep(pending.cell, found.o, found.g, true);
+    else choose.mutate({ ...pending.cell, outputId: pending.outputId, confirm: true });
+  };
+  const actions: CellActions = {
+    keep,
+    clear: (cell) => clear.mutate(cell),
+    regenerate: (cell) => relaunch([{ set: cell.set, extra: [], only: [cell.key] }]),
+    replace: (cell) => setReplacing(cell),
+    cellUsd: perCell,
+    busy: choose.isPending || clear.isPending || launch.isPending || disabled,
+  };
+  const unkept = unkeptRequest(board.sets);
+  const unkeptUsd = requestUsd(unkept, perCell);
   const reason = disabled
     ? "Exploration archivée : restaurez-la pour lancer."
     : !model
@@ -341,45 +610,138 @@ export function SheetStep({
           </p>
         )}
       </section>
-      {sets.length > 0 && sheetId && (
+      {pending && (
+        <div
+          role="alertdialog"
+          aria-label="Vérifier l’image"
+          data-testid="cell-confirm"
+          className="flex flex-col gap-2 rounded-card border border-candidate/60 bg-candidate-soft p-3 text-sm"
+        >
+          <p className="font-medium text-ink">Garder cette image pour « {pending.label} » ?</p>
+          <ul className="list-disc pl-5 text-xs text-ink">
+            {pending.messages.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+          <div className="flex gap-2">
+            <Button size="sm" disabled={choose.isPending} onClick={confirmPending}>
+              Garder quand même
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setPending(null)}>
+              Annuler
+            </Button>
+          </div>
+        </div>
+      )}
+      {(choose.isError && !cellCheckIssues(choose.error)) || clear.isError ? (
+        <p role="alert" className="text-xs text-danger">
+          {(choose.error ?? clear.error)?.message}
+        </p>
+      ) : null}
+      {board.sets.length > 0 && (
         <SheetProgress
-          sheetId={sheetId}
-          sets={sets}
+          sheetId={sheetId ?? ""}
+          board={board}
           paused={paused}
           busy={signal.isPending}
           error={signal.isError ? signal.error.message : null}
           onSignal={send_signal}
+          actions={actions}
+          relaunch={
+            unkept.length > 0 && !running
+              ? {
+                  cells: unkept.reduce((n, r) => n + (r.only?.length ?? 0), 0),
+                  usd: unkeptUsd,
+                  onRelaunch: () => relaunch(unkept),
+                }
+              : undefined
+          }
         />
       )}
+      {replacing && (
+        <section
+          aria-label={`Remplacer l’image de ${replacing.label}`}
+          data-testid="cell-replace"
+          className="flex flex-col gap-2 rounded-card border border-line bg-panel p-3"
+        >
+          <header className="flex items-center gap-2">
+            <h3 className="mr-auto text-sm font-semibold">
+              Remplacer « {replacing.label} » par une image de l’exploration
+            </h3>
+            <Button variant="ghost" size="sm" onClick={() => setReplacing(null)}>
+              Fermer
+            </Button>
+          </header>
+          <ul className="flex flex-wrap gap-2">
+            {library.map(({ o, g }) => {
+              const issues = outputIssues(o, g);
+              return (
+                <li key={o.id}>
+                  <button
+                    type="button"
+                    data-testid="replace-candidate"
+                    data-output-id={o.id}
+                    title={issues.map((i) => ISSUE_TEXT[i]).join("\n") || "Garder pour la case"}
+                    disabled={actions.busy}
+                    onClick={() => keep({ set: replacing.set, cell: replacing.key }, o, g)}
+                    className={cn(
+                      "block overflow-hidden rounded-chip",
+                      o.id === replacing.output?.id && "ring-2 ring-ink",
+                      issues.length > 0 && "ring-1 ring-candidate",
+                    )}
+                  >
+                    <Thumb
+                      src={assetContentUrl(o.asset.thumbnail_asset_id ?? o.asset.id)}
+                      alt="Image de l’exploration"
+                      seed={o.id}
+                      ratio={String(
+                        mediaRatio({ kind: "image", width: o.asset.width, height: o.asset.height }),
+                      )}
+                      className="h-20 w-auto"
+                    />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+      {board.old.length > 0 && <OldSheets images={board.old} busy={actions.busy} onKeep={keep} />}
     </div>
   );
 }
 
 /**
- * The progress of a sheet cell by cell (step 7): a skeleton while a cell waits, its image
- * with its label and angle once stored, and « Pause », « Reprendre », « Annuler » while a set
- * still runs (the pause holds the next set).
+ * The cells of a sheet (step 7): a skeleton while a cell waits, its image with its label and
+ * angle once stored, « Gardée » once a person kept it, a warning when its composition looks
+ * wrong; « Pause », « Reprendre », « Annuler » while cells still run (the pause holds the next
+ * cell), and the relaunch of the cells not kept.
  */
 export function SheetProgress({
   sheetId,
-  sets,
+  board,
   paused,
   busy,
   error,
   onSignal,
   srcOf,
+  actions,
+  relaunch,
 }: {
   sheetId: string;
-  sets: SheetSetView[];
+  board: SheetBoard;
   paused: boolean;
   busy: boolean;
   error: string | null;
   onSignal: (signal: "pause" | "resume" | "cancel") => void;
   /** Images to show in place of the stored ones (the /dev/ui gallery). */
-  srcOf?: (cell: SheetSetView["cells"][number]) => string | undefined;
+  srcOf?: (cell: SheetCellView) => string | undefined;
+  actions?: CellActions;
+  relaunch?: { cells: number; usd: number | null; onRelaunch: () => void };
 }) {
-  const running = sheetRunning(sets);
-  const progress = sheetProgress(sets);
+  const running = board.running;
+  const progress = sheetProgress(board.sets);
+  const kept = board.sets.flatMap((s) => s.cells).filter((c) => c.chosen).length;
   return (
     <section
       aria-label="Progression de la planche"
@@ -393,8 +755,25 @@ export function SheetProgress({
           <span className="tabular-nums" data-testid="sheet-count">
             {progress.done}/{progress.total}
           </span>{" "}
-          cases
+          cases ·{" "}
+          <span className="tabular-nums" data-testid="sheet-kept">
+            {kept}
+          </span>{" "}
+          gardée{kept > 1 ? "s" : ""}
         </h3>
+        {relaunch && (
+          <Button
+            variant="outline"
+            size="sm"
+            data-testid="relaunch-unkept"
+            disabled={busy || actions?.busy || relaunch.usd === null}
+            onClick={relaunch.onRelaunch}
+          >
+            <RefreshCw aria-hidden="true" />
+            Refaire les {relaunch.cells} cases non gardées
+            {relaunch.usd !== null && <CostChip usd={relaunch.usd} state="estimate" />}
+          </Button>
+        )}
         {running && (
           <>
             {paused ? (
@@ -411,7 +790,7 @@ export function SheetProgress({
               <Button
                 variant="outline"
                 size="sm"
-                title="La pause prend effet après l’ensemble en cours"
+                title="La pause prend effet après la case en cours"
                 disabled={busy}
                 onClick={() => onSignal("pause")}
               >
@@ -428,7 +807,7 @@ export function SheetProgress({
       </header>
       {paused && running && (
         <p role="status" className="text-xs text-ink-muted">
-          En pause : l’ensemble en cours se termine, les suivants attendent « Reprendre ».
+          En pause : la case en cours se termine, les suivantes attendent « Reprendre ».
         </p>
       )}
       {error && (
@@ -436,16 +815,89 @@ export function SheetProgress({
           {error}
         </p>
       )}
-      {sets.map((s) => (
-        <div key={s.generation.id} className="flex flex-col gap-1.5" data-set={s.set}>
+      {board.sets.map((s) => (
+        <div key={s.set} className="flex flex-col gap-1.5" data-set={s.set}>
           <span className="text-xs font-medium text-ink">{s.label}</span>
-          <ul className="flex flex-wrap gap-2" aria-label={s.label}>
+          <ul className="flex flex-wrap gap-3" aria-label={s.label}>
             {s.cells.map((c) => (
-              <Cell key={c.key} cell={c} src={srcOf?.(c)} />
+              <Cell key={c.key} cell={c} src={srcOf?.(c)} actions={actions} />
             ))}
           </ul>
         </div>
       ))}
+    </section>
+  );
+}
+
+/**
+ * Images of old sheets (one call for a whole set, before ADR 0008): each may hold the whole
+ * sheet, so its cell is only a proposal, used once a person checks and keeps it.
+ */
+export function OldSheets({
+  images,
+  busy,
+  onKeep,
+  srcOf,
+}: {
+  images: readonly OldSheetImage[];
+  busy: boolean;
+  onKeep?: (cell: CellTarget, output: GenerationOutput, generation: Generation) => void;
+  /** Images to show in place of the stored ones (the /dev/ui gallery). */
+  srcOf?: (output: GenerationOutput) => string;
+}) {
+  return (
+    <section
+      aria-label="Anciennes planches à vérifier"
+      data-testid="old-sheets"
+      className="flex flex-col gap-2 rounded-card border border-dashed border-line-strong p-3"
+    >
+      <h3 className="text-sm font-semibold">Anciennes planches à vérifier</h3>
+      <p className="text-xs text-ink-muted">
+        Ces images ont été faites en un seul appel pour tout un ensemble : une image peut contenir
+        la planche entière. Leur case n’est qu’une proposition ; aucune n’est utilisée tant que vous
+        ne l’avez pas gardée pour une case.
+      </p>
+      <ul className="flex flex-wrap gap-3">
+        {images.map((img) => (
+          <li
+            key={img.output.id}
+            data-testid="old-sheet-image"
+            data-output-id={img.output.id}
+            className="flex w-28 flex-col gap-1"
+          >
+            <Thumb
+              src={
+                srcOf?.(img.output) ??
+                assetContentUrl(img.output.asset.thumbnail_asset_id ?? img.output.asset.id)
+              }
+              alt={`${img.setLabel}, proposé : ${img.label}`}
+              seed={img.output.id}
+              ratio={String(
+                mediaRatio({
+                  kind: "image",
+                  width: img.output.asset.width,
+                  height: img.output.asset.height,
+                }),
+              )}
+              className="w-28"
+            />
+            <span className="text-xs text-ink-muted">
+              {img.setLabel} · proposé : {img.label}
+            </span>
+            {onKeep && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                className="h-auto whitespace-normal py-1 text-left leading-snug"
+                onClick={() => onKeep({ set: img.set, cell: img.key }, img.output, img.generation)}
+              >
+                Garder pour « {img.label} »
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

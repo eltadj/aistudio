@@ -137,6 +137,15 @@ class ConfirmationRequired(StudioError):
     title = "Confirm the estimated cost first"
 
 
+class CellCheckRequired(StudioError):
+    """An image whose composition looks wrong (several subjects, a grid, a near copy, an old
+    sheet) was given a sheet cell without the person confirming it (ADR 0008)."""
+
+    code = "cell_check_required"
+    status = 409
+    title = "Check this image before giving it the cell"
+
+
 class ContentPolicyViolation(StudioError):
     code = "content_policy_violation"
     status = 422

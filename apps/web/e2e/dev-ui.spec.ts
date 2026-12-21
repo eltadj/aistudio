@@ -493,32 +493,52 @@ test.describe("component gallery: guided journey", () => {
       await expect(images.nth(i)).toHaveCSS("transform", /matrix\(1\.25, 0, 0, 1\.25/);
   });
 
-  test("sheet progress: done cells show their image, the rest wait; paused and cancelled said", async ({
+  test("sheet progress: done cells show their image, the rest wait; kept, suspicious, versions, paused, cancelled and old sheets said", async ({
     page,
   }) => {
     const section = page.getByTestId("section-journey-sheet");
     const progress = section.getByTestId("sheet-progress");
-    await expect(progress).toHaveCount(3);
+    await expect(progress).toHaveCount(4);
     const running = progress.first();
     await expect(running.getByTestId("sheet-count")).toHaveText("4/13");
+    await expect(running.getByTestId("sheet-kept")).toHaveText("1");
     const states = await running
       .getByTestId("sheet-cell")
       .evaluateAll((cells) => cells.map((c) => (c as HTMLElement).dataset.state));
     expect(states).toEqual([
-      ...Array(4).fill("done"),
+      ...Array(3).fill("done"),
       ...Array(2).fill("running"),
-      ...Array(7).fill("waiting"),
+      ...Array(8).fill("waiting"),
     ]);
     const yaws = await running
       .locator('[data-testid="sheet-cell"][data-yaw]')
       .evaluateAll((cells) => cells.map((c) => Number((c as HTMLElement).dataset.yaw)));
     expect(yaws).toEqual([0, -45, 45, -90, 90, 180]);
-    const firstImage = running.getByTestId("sheet-cell").first().locator("img");
+    const cell = (key: string) => running.locator(`[data-testid="sheet-cell"][data-key="${key}"]`);
+    await expect(cell("front")).toHaveAttribute("data-chosen", "true");
+    await expect(cell("front").getByTestId("cell-kept")).toHaveText("Gardée");
+    await expect(cell("three_quarter_right")).toHaveAttribute("data-issues", "several");
+    await expect(cell("three_quarter_right")).toContainText("plusieurs silhouettes");
+    await expect(cell("profile_left")).toHaveAttribute("data-issues", "duplicate");
+    await expect(cell("profile_left")).toContainText("Nouvelle version…");
+    await cell("three_quarter_left").getByRole("button", { name: "2 versions" }).click();
+    await expect(cell("three_quarter_left").getByTestId("cell-version")).toHaveCount(2);
+    await expect(
+      cell("three_quarter_left").getByRole("button", { name: /^Régénérer/ }),
+    ).toHaveAttribute("title", /environ 0,04/);
+    const firstImage = cell("front").locator("img");
     await firstImage.scrollIntoViewIfNeeded();
     expect(await centreColour(firstImage)).toBe("#8a6fb0");
-    await expect(progress.nth(1).getByRole("button", { name: "Reprendre" })).toBeVisible();
-    await expect(progress.nth(2).locator('[data-state="cancelled"]')).toHaveCount(4);
-    await expect(progress.nth(2).getByRole("alert")).toContainText("orchestrateur");
+    await expect(progress.nth(1).getByTestId("relaunch-unkept")).toContainText(
+      "Refaire les 11 cases non gardées",
+    );
+    await expect(progress.nth(2).getByRole("button", { name: "Reprendre" })).toBeVisible();
+    await expect(progress.nth(3).locator('[data-state="cancelled"]')).toHaveCount(4);
+    await expect(progress.nth(3).getByRole("alert")).toContainText("orchestrateur");
+    const old = section.getByTestId("old-sheets");
+    await expect(old.getByTestId("old-sheet-image")).toHaveCount(3);
+    await expect(old).toContainText("une image peut contenir la planche entière");
+    await expect(old.getByRole("button", { name: "Garder pour « Face »" })).toBeVisible();
   });
 });
 

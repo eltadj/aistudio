@@ -15,6 +15,7 @@ from sqlalchemy import select
 from studio_core.assets import ObjectStore
 from studio_core.db import models
 from studio_core.db.session import Database
+from tests.conftest import make_token
 from tests.integration.conftest import Lab
 from tests.integration.test_lab_api import exploration, image_spec, key, launch, run, universe
 
@@ -246,10 +247,20 @@ async def test_a_sheet_needs_a_concept_known_sets_and_a_confirmation(
     )
     assert r.status_code == 202, r.text
     sheet = r.json()
-    assert [(g["status"], g["n_outputs"], g["sheet"]["set"]) for g in sheet["generations"]] == [
-        ("queued", 6, "views"),
-        ("queued", 5, "poses"),
+    # One generation of one image per cell (ADR 0008), set by set.
+    made = [
+        (g["status"], g["n_outputs"], g["sheet"]["set"], [c["key"] for c in g["sheet"]["cells"]])
+        for g in sheet["generations"]
     ]
+    assert made[:2] == [
+        ("queued", 1, "views", ["front"]),
+        ("queued", 1, "views", ["three_quarter_left"]),
+    ]
+    assert [m[2] for m in made] == ["views"] * 6 + ["poses"] * 5
+    assert {m[1] for m in made} == {1} and all(len(m[3]) == 1 for m in made)
+    prompts = [g["prompt"] for g in sheet["generations"]]
+    assert "back view" in prompts[5] and "front view" not in prompts[5]
+    assert all("no grid" in p and "@Image1" in p for p in prompts)
     [(sheet_id, generation_ids)] = lab.launcher.sheets
     assert str(sheet_id) == sheet["sheet_id"]
     assert [str(g) for g in generation_ids] == [g["id"] for g in sheet["generations"]]
@@ -272,4 +283,91 @@ async def test_a_sheet_needs_a_concept_known_sets_and_a_confirmation(
         failed = (
             await s.scalars(select(g.status).where(g.sheet.is_not(None), g.status == "failed"))
         ).all()
-    assert failed == ["failed"]
+    assert failed == ["failed"] * 6  # every cell of the views
+
+
+async def test_a_person_keeps_replaces_and_clears_the_image_of_a_cell(
+    lab: Lab, db: Database, object_store: ObjectStore
+) -> None:
+    """ST-14: a cell keeps the image a person chose; a suspicious one needs a confirmation."""
+    uid = await universe(lab.api)
+    arthur = await exploration(lab.api, uid, title="Arthur")
+    concept, spare = await outputs_of(lab, db, object_store, arthur["id"], 2)
+    await lab.api.post(
+        f"/explorations/{arthur['id']}/concept", json={"output_id": concept["id"]}, headers=key()
+    )
+    base = f"/explorations/{arthur['id']}/character-sheet"
+    r = await lab.api.post(
+        base,
+        json={
+            "backend_id": "fake.image",
+            "sets": [{"set": "expressions", "only": ["joy", "anger"]}],
+            "confirm_usd": 0.8,
+        },
+        headers=key(),
+    )
+    assert r.status_code == 202, r.text
+    outs = []
+    for g in r.json()["generations"]:
+        await run(lab, db, object_store, g["id"])
+        [o] = (await lab.api.get(f"/generations/{g['id']}")).json()["outputs"]
+        outs.append(o)
+    joy, anger = outs
+    # Read when stored: one subject each, and not a copy of the other.
+    for o in outs:
+        assert o["composition"]["suspect"] is None and o["composition"]["duplicate_of"] is None
+    assert o["attrs"]["expression"] == "anger" and o["attrs"]["preset"] == "expressions.anger"
+
+    # Kept by a person; an agent may not.
+    agent = {"Authorization": f"Bearer {make_token(act={'sub': 'agent:archivist'})}"}
+    cell = f"{base}/cells/expressions/joy"
+    r = await lab.api.put(cell, json={"output_id": joy["id"]}, headers=agent)
+    assert r.status_code == 403, r.text
+    r = await lab.api.put(cell, json={"output_id": joy["id"]})
+    assert r.status_code == 200, r.text
+    assert (r.json()["set"], r.json()["cell"], r.json()["output_id"]) == (
+        "expressions",
+        "joy",
+        joy["id"],
+    )
+    # Replaced by the spare concept: it takes the cell's metadata and is kept.
+    r = await lab.api.put(cell, json={"output_id": spare["id"]})
+    assert r.status_code == 200, r.text
+    taken = (await lab.api.get(f"/generations/{spare['generation_id']}")).json()["outputs"]
+    spare_now = next(o for o in taken if o["id"] == spare["id"])
+    assert (spare_now["attrs"]["expression"], spare_now["attrs"]["preset"], spare_now["state"]) == (
+        "joy",
+        "expressions.joy",
+        "kept",
+    )
+    listed = (await lab.api.get(f"{base}/cells")).json()["items"]
+    assert [(c["cell"], c["output_id"]) for c in listed] == [("joy", spare["id"])]
+
+    # A grid, several silhouettes, a near copy or an old sheet need a confirmation.
+    async with db.session() as s:
+        row = await s.get(models.GenerationOutput, uuid.UUID(anger["id"]))
+        assert row is not None
+        row.scores = {"composition": {**row.scores["composition"], "suspect": "grid", "columns": 3}}
+        gen = await s.get(models.Generation, uuid.UUID(anger["generation_id"]))
+        assert gen is not None and gen.sheet is not None
+        gen.sheet = {**gen.sheet, "cells": [*gen.sheet["cells"], gen.sheet["cells"][0]]}
+    other = f"{base}/cells/expressions/anger"
+    r = await lab.api.put(other, json={"output_id": anger["id"]})
+    assert r.status_code == 409 and r.json()["code"] == "cell_check_required", r.text
+    assert {i["code"] for i in r.json()["issues"]} == {"grid", "old_sheet"}
+    # An old sheet's image is no reference until a person kept it for a cell.
+    r = await lab.api.post(
+        f"/entities/{arthur['entity_id']}/capsule/promote", json={"output_ids": [anger["id"]]}
+    )
+    assert r.status_code == 422 and "old sheet" in r.text, r.text
+    r = await lab.api.put(other, json={"output_id": anger["id"], "confirm": True})
+    assert r.status_code == 200, r.text
+
+    # Cleared: the image stays in the exploration.
+    assert (await lab.api.delete(cell)).status_code == 204
+    assert (await lab.api.delete(cell)).status_code == 404
+    listed = (await lab.api.get(f"{base}/cells")).json()["items"]
+    assert [c["cell"] for c in listed] == ["anger"]
+    for bad, status in (("hats/joy", 422), ("expressions/nope", 404)):
+        r = await lab.api.put(f"{base}/cells/{bad}", json={"output_id": joy["id"]})
+        assert r.status_code == status, (bad, r.text)

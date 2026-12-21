@@ -323,6 +323,7 @@ export function output(generation: string, index: number, state: GenerationOutpu
     suggested_tags: [],
     attrs: { ir_version: "1" },
     detected_attrs: null,
+    composition: null,
     created_at: AT,
     asset: asset(`${generation}-a${index}`, 832, 1216),
   } satisfies GenerationOutput;

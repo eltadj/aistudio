@@ -235,6 +235,30 @@ class MediaTools:
         if not await asyncio.to_thread(_nonempty_file, dst):
             raise MediaError("ffmpeg produced no thumbnail")
 
+    async def raster(self, src: Path, width: int, height: int) -> bytes:
+        """The first frame scaled to exactly width x height, as raw RGB bytes (3 a pixel)."""
+        out = await _run(
+            [
+                self.config.ffmpeg,
+                "-v",
+                "error",
+                "-nostdin",
+                "-i",
+                str(src),
+                "-frames:v",
+                "1",
+                "-vf",
+                f"scale={width}:{height}:flags=area,format=rgb24",
+                "-f",
+                "rawvideo",
+                "pipe:1",
+            ],
+            self.config.thumbnail_timeout_s,
+        )
+        if len(out) != width * height * 3:
+            raise MediaError(f"ffmpeg returned {len(out)} bytes for a {width}x{height} copy")
+        return out
+
     async def color_clip(
         self,
         dst: Path,

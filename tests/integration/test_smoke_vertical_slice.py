@@ -82,11 +82,12 @@ async def test_the_fake_slice_passes_and_reports_every_step(
     (call,) = kit.llm.calls
     assert call.purpose == "smoke.judge" and len(call.images) == 7
     # Every request is on disk before it was sent, the sheet and the video refer to the anchor.
-    for step in ("concepts", "sheet-views", "sheet-expressions", "video"):
+    for step in ("concepts", "sheet-views-front", "sheet-expressions-joy", "video"):
         head = (tmp_path / f"{step}.request.json").read_text(encoding="utf-8").splitlines()[0]
         assert len(json.loads(head)["request_hash"]) == 64
-    sheet_body = (tmp_path / "sheet-views.request.json").read_text(encoding="utf-8")
-    assert "@Image1" in sheet_body
+    sheet_body = (tmp_path / "sheet-views-back.request.json").read_text(encoding="utf-8")
+    assert "@Image1" in sheet_body and "back view" in sheet_body and "no grid" in sheet_body
+    assert "front view" not in sheet_body  # one cell, one image (ADR 0008)
     # Every paid step went through BudgetGuard, scope system, and is settled.
     async with db.session() as session:
         rows = (
@@ -95,7 +96,7 @@ async def test_the_fake_slice_passes_and_reports_every_step(
             )
         ).all()
     assert {r.scope for r in rows} == {"system"}
-    assert len(rows) == 6  # concepts, two sets, identity, judge, video
+    assert len(rows) == 14  # concepts, ten cells, identity, judge, video
     # The report shows the contact sheet, the prompts, the scores and the costs.
     page = script.render_report(report)
     assert page.count("<figure>") == 4 + 10 + 1

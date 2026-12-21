@@ -54,7 +54,7 @@ from studio_core.db import models
 from studio_core.errors import ConfigError
 from studio_core.ir.generation import ReferenceItem, RefRole
 from studio_core.ir.lab import GenerationSpec, SpecReference
-from studio_core.lab.sheets import SheetSet, SheetSetRequest, expand_set, sheet_prompt
+from studio_core.lab.sheets import SheetCell, SheetSet, SheetSetRequest, cell_prompt, expand_set
 from studio_core.media import MediaTools
 from studio_core.providers.base import (
     OUTPUT_SIZES,
@@ -227,7 +227,7 @@ class Report:
 class Plan:
     concept: GenerationSpec
     sets: list[SheetSet]
-    sheet_specs: list[GenerationSpec]
+    sheet_specs: list[tuple[SheetSet, SheetCell, GenerationSpec]]  # one image per cell
     video: GenerationSpec
 
 
@@ -265,19 +265,28 @@ def make_plan(smoke: Smoke, kit: Kit, anchor: SpecReference) -> Plan:
     )
     sets = [expand_set(presets, "character", request) for request in SHEETS]
     sheet_specs = [
-        GenerationSpec(
-            media="image",
-            operator="generate",
-            backend_id=kit.image_id,
-            prompt=sheet_prompt(
-                DESCRIPTION, NAME, presets.sheets["character"][s.key].prompt, s.cells
+        (
+            s,
+            cell,
+            GenerationSpec(
+                media="image",
+                operator="generate",
+                backend_id=kit.image_id,
+                prompt=cell_prompt(
+                    DESCRIPTION,
+                    NAME,
+                    presets.sheets["character"][s.key].prompt,
+                    cell,
+                    presets.sheet_single_image,
+                ),
+                references=[anchor],
+                params=image_params,
+                n_outputs=1,
+                dialect=f"sheet.{s.key}",
             ),
-            references=[anchor],
-            params=image_params,
-            n_outputs=len(s.cells),
-            dialect=f"sheet.{s.key}",
         )
         for s in sets
+        for cell in s.cells
     ]
     video = GenerationSpec(
         media="video",
@@ -328,14 +337,20 @@ async def price(
     plan = make_plan(smoke, kit, placeholder)
     costs: list[Cost] = []
 
-    async def priced(step: str, backend: Any, request: ProviderRequest) -> None:
-        estimate = await smoke.guard.estimate(request, scope="system", confirm_above_usd=Decimal(0))
-        costs.append(Cost(step, backend.backend_id, estimate.usd))
+    async def priced(step: str, backend: Any, *requests: ProviderRequest) -> None:
+        usd = Decimal(0)
+        for request in requests:
+            found = await smoke.guard.estimate(
+                request, scope="system", confirm_above_usd=Decimal(0)
+            )
+            usd += found.usd
+        costs.append(Cost(step, backend.backend_id, usd))
 
     await priced("concepts", kit.image, kit.image.build(plan.concept, ResolvedReferences()))
-    for sheet_set, spec in zip(plan.sets, plan.sheet_specs, strict=True):
-        refs = ResolvedReferences(items=[resolved])
-        await priced(f"sheet {sheet_set.key}", kit.image, kit.image.build(spec, refs))
+    refs = ResolvedReferences(items=[resolved])
+    for sheet_set in plan.sets:  # one line per set, the sum of its cells
+        cells = [kit.image.build(sp, refs) for st, _, sp in plan.sheet_specs if st is sheet_set]
+        await priced(f"sheet {sheet_set.key}", kit.image, *cells)
     views = len(plan.sets[0].cells)
     embed_usd = Decimal(str(kit.embedder.usd_per_image)) * (views + 1)
     costs.append(Cost("identity", kit.embedder.model, embed_usd))
@@ -455,19 +470,17 @@ async def run(smoke: Smoke, kit: Kit, *, max_usd: float, yes: bool) -> Report | 
     report.anchor_sha = anchor.item.sha256
     plan = make_plan(smoke, kit, anchor)
 
-    # 2. The sheet: every set with the anchor as its only reference.
+    # 2. The sheet: one image per cell, the anchor as its only reference (ADR 0008).
     views: list[tuple[Picture, Path]] = []
-    for sheet_set, spec in zip(plan.sets, plan.sheet_specs, strict=True):
-        report.prompts[f"sheet {sheet_set.key}"] = spec.prompt or ""
+    for sheet_set, cell, spec in plan.sheet_specs:
+        step = f"sheet {sheet_set.key} {cell.key}"
+        report.prompts[step] = spec.prompt or ""
         refs = ResolvedReferences(items=[resolved])
-        made = await images(smoke, kit, report, f"sheet {sheet_set.key}", spec, refs)
-        for cell, (asset, path) in zip(sheet_set.cells, made, strict=True):
-            picture = Picture(
-                f"{sheet_set.label} · {cell.label}", asset, await thumb_of(smoke, asset)
-            )
-            report.sheet.append(picture)
-            if sheet_set.key == "views":
-                views.append((picture, path))
+        [(asset, path)] = await images(smoke, kit, report, step, spec, refs)
+        picture = Picture(f"{sheet_set.label} · {cell.label}", asset, await thumb_of(smoke, asset))
+        report.sheet.append(picture)
+        if sheet_set.key == "views":
+            views.append((picture, path))
 
     # 3. Identity of every view against the anchor (DINOv2), reserved like any paid call.
     pictures = [anchor_path.read_bytes(), *(p.read_bytes() for _, p in views)]

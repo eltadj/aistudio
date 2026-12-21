@@ -7,21 +7,18 @@ import { EntityReferences } from "@/components/capsule/reference-board";
 import { Button } from "@/components/ui/button";
 import { proposable } from "@/lib/capsule";
 import { useCapsuleBoard, usePromoteOutputs } from "@/lib/capsule-queries";
+import { sheetBoard, type SheetBoard } from "@/lib/journey";
+import { useSheetChoices } from "@/lib/journey-queries";
 import type { Exploration, Generation } from "@/lib/lab";
 
-/** Every image of the exploration's sheets, with its cell and set (a sheet that made only the
- * missing cells counts too). */
-export function sheetOutputs(generations: readonly Generation[]): ProposalItem[] {
-  return [...generations]
-    .filter((g) => g.sheet)
-    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
-    .flatMap((g) =>
-      g.outputs.map((output) => ({
-        output,
-        label: g.sheet!.cells[output.index]?.label ?? `Case ${output.index + 1}`,
-        group: g.sheet!.label,
-      })),
-    );
+/** One image per cell of the sheet: the one a person kept, else the newest made for it. Older
+ * versions of a cell and images of old sheets made in one call are never proposed (ST-14). */
+export function sheetOutputs(board: SheetBoard): ProposalItem[] {
+  return board.sets.flatMap((set) =>
+    set.cells.flatMap((cell) =>
+      cell.output ? [{ output: cell.output, label: cell.label, group: set.label }] : [],
+    ),
+  );
 }
 
 /**
@@ -45,15 +42,16 @@ export function ReferencesStep({
   const entityId = exploration.entity_id;
   const board = useCapsuleBoard(entityId);
   const promote = usePromoteOutputs(entityId);
+  const choices = useSheetChoices(exploration.id);
   const tray = useMemo(() => {
-    const items = sheetOutputs(generations);
+    const items = sheetOutputs(sheetBoard(generations, choices.data ?? []));
     const open = proposable(
       items.map((i) => i.output),
       board.data ?? [],
     );
     const ids = new Set(open.map((o) => o.id));
     return items.filter((i) => ids.has(i.output.id));
-  }, [generations, board.data]);
+  }, [generations, choices.data, board.data]);
 
   if (!entityId) {
     return (

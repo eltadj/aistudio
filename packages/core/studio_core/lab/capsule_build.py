@@ -484,9 +484,21 @@ class PromotionService:
             raise InvalidInput("the entity is not of this output's universe", field="entity_id")
         if output.state == "rejected":
             raise InvalidInput("a rejected output cannot become a reference", field="output_id")
+        c = models.SheetChoice
+        choice = await self.session.scalar(
+            select(c).where(c.output_id == output.id).order_by(c.chosen_at.desc()).limit(1)
+        )
+        if choice is None and len((generation.sheet or {}).get("cells", [])) > 1:
+            raise InvalidInput(
+                "this image comes from an old sheet made in one call: keep it for a cell of "
+                "the sheet first, once you have checked it shows that cell only",
+                field="output_id",
+                code_hint="old_sheet",
+            )
         if role is None:
             sheet = generation.sheet or {}
-            preset = sheet_sets(self.presets, entity.kind).get(str(sheet.get("set", "")))
+            set_key = choice.set_key if choice is not None else str(sheet.get("set", ""))
+            preset = sheet_sets(self.presets, entity.kind).get(set_key)
             if preset is None:
                 raise InvalidInput(
                     "this output comes from no sheet: say which role it takes", field="role"

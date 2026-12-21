@@ -181,59 +181,220 @@ export function attrMismatches(
 }
 
 // ------------------------------------------------------------------ sheet (step 7)
-/** The latest sheet of an exploration: the newest generation that belongs to one. */
-export function latestSheetId(generations: readonly Pick<Generation, "sheet">[]): string | null {
-  return generations.find((g) => g.sheet)?.sheet?.sheet_id ?? null;
+export type CellState = "waiting" | "running" | "done" | "failed" | "cancelled";
+export type SheetChoice = Schemas["SheetChoiceOut"];
+export type CellIssueCode = "grid" | "several" | "duplicate" | "old_sheet";
+
+/** What a person checks before an image takes a cell (ADR 0008). */
+export const ISSUE_TEXT: Record<CellIssueCode, string> = {
+  grid: "Ressemble à une grille de plusieurs vues",
+  several: "Semble montrer plusieurs silhouettes",
+  duplicate: "Presque identique à une autre image",
+  old_sheet: "Ancienne planche : la case n’est qu’une proposition",
+};
+
+/** A generation made for several cells at once (before ADR 0008). */
+export function isOldSheet(g: Pick<Generation, "sheet">): boolean {
+  return (g.sheet?.cells.length ?? 0) > 1;
 }
 
-export type CellState = "waiting" | "running" | "done" | "failed" | "cancelled";
+/** The warnings of an image, from what the studio read when it was stored. */
+export function outputIssues(
+  output: Pick<GenerationOutput, "id" | "composition">,
+  generation: Pick<Generation, "sheet"> | null,
+): CellIssueCode[] {
+  const issues: CellIssueCode[] = [];
+  if (generation && isOldSheet(generation)) issues.push("old_sheet");
+  const c = output.composition;
+  if (c?.suspect) issues.push(c.suspect);
+  if (c?.duplicate_of && c.duplicate_of !== output.id) issues.push("duplicate");
+  return issues;
+}
 
 export interface SheetCellView {
+  set: string;
   key: string;
   label: string;
   attrs: OutputAttrs;
+  /** Shown: the image a person kept, else the newest made for the cell. */
   output: GenerationOutput | null;
+  chosen: boolean;
+  /** Of the cell's newest generation: a cell regenerating still shows its image. */
   state: CellState;
+  /** Images made for this cell, newest first. */
+  versions: GenerationOutput[];
+  generation: Generation | null;
+  issues: CellIssueCode[];
 }
 
 export interface SheetSetView {
   set: string;
   label: string;
-  generation: Generation;
   cells: SheetCellView[];
 }
 
+/** An image of an old sheet, with the cell its rank proposes; never used until kept. */
+export interface OldSheetImage {
+  set: string;
+  setLabel: string;
+  key: string;
+  label: string;
+  output: GenerationOutput;
+  generation: Generation;
+}
+
+export interface SheetBoard {
+  sets: SheetSetView[];
+  old: OldSheetImage[];
+  /** The newest launch: pause, resume and cancel go to it. */
+  latestSheetId: string | null;
+  running: boolean;
+}
+
 function cellState(generation: Generation, output: GenerationOutput | null): CellState {
+  if (isActive(generation)) return generation.status === "queued" ? "waiting" : "running";
   if (output) return "done";
   if (generation.status === "cancelled") return "cancelled";
   if (generation.status === "failed" || generation.status === "budget_blocked") return "failed";
-  return generation.status === "queued" ? "waiting" : "running";
+  return "done";
 }
 
-/** The sets of sheet `sheetId`, in launch order, each cell with its output once stored. */
-export function sheetSets(generations: readonly Generation[], sheetId: string): SheetSetView[] {
-  return generations
-    .filter((g) => g.sheet?.sheet_id === sheetId)
-    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
-    .map((g) => ({
-      set: g.sheet!.set,
-      label: g.sheet!.label,
-      generation: g,
-      cells: g.sheet!.cells.map((c, i) => {
-        const output = g.outputs.find((o) => o.index === i) ?? null;
-        return { ...c, output, state: cellState(g, output) };
-      }),
-    }));
+/** Launch order: one launch's generations share created_at, their rank orders them. */
+const byAge = (a: Generation, b: Generation) =>
+  a.created_at.localeCompare(b.created_at) ||
+  (a.sheet?.rank ?? 0) - (b.sheet?.rank ?? 0) ||
+  a.id.localeCompare(b.id);
+
+/**
+ * The cells of every sheet of the exploration (ADR 0008): a cell gathers the generations made
+ * for it (one image each) and shows the image a person kept, else its newest. Sets and cells
+ * follow `order` (the kind's presets), then the cells people added. A generation of several
+ * cells is an old sheet: its images are listed apart until a person keeps one for a cell.
+ */
+export function sheetBoard(
+  generations: readonly Generation[],
+  choices: readonly SheetChoice[] = [],
+  order: readonly SheetSet[] = [],
+): SheetBoard {
+  const sheets = generations.filter((g) => g.sheet).sort(byAge);
+  const outputs = new Map<string, { output: GenerationOutput; generation: Generation }>();
+  for (const g of generations)
+    for (const o of g.outputs) outputs.set(o.id, { output: o, generation: g });
+  const chosen = new Map(choices.map((c) => [`${c.set}.${c.cell}`, c.output_id]));
+  const chosenIds = new Set(choices.map((c) => c.output_id));
+
+  type Draft = { set: string; label: string; cells: Map<string, SheetCellView> };
+  const sets = new Map<string, Draft>();
+  for (const s of order) sets.set(s.set, { set: s.set, label: s.label, cells: new Map() });
+  const ensureSet = (set: string, label: string) => {
+    if (!sets.has(set)) sets.set(set, { set, label, cells: new Map() });
+    return sets.get(set)!;
+  };
+  const presetCell = (set: string, key: string) =>
+    order.find((s) => s.set === set)?.cells.find((c) => c.key === key);
+  const blank = (set: string, key: string, label: string, attrs: OutputAttrs): SheetCellView => ({
+    set,
+    key,
+    label,
+    attrs,
+    output: null,
+    chosen: false,
+    state: "done",
+    versions: [],
+    generation: null,
+    issues: [],
+  });
+
+  const old: OldSheetImage[] = [];
+  for (const g of sheets) {
+    const sheet = g.sheet!;
+    if (isOldSheet(g)) {
+      for (const o of g.outputs) {
+        const cell = sheet.cells[o.index];
+        if (cell && !chosenIds.has(o.id))
+          old.push({
+            set: sheet.set,
+            setLabel: sheet.label,
+            key: cell.key,
+            label: cell.label,
+            output: o,
+            generation: g,
+          });
+      }
+      continue;
+    }
+    const [cell] = sheet.cells;
+    if (!cell) continue;
+    const draft = ensureSet(sheet.set, sheet.label);
+    const view = draft.cells.get(cell.key) ?? blank(sheet.set, cell.key, cell.label, cell.attrs);
+    view.generation = g; // generations are read oldest first: the last one wins
+    view.versions = [...g.outputs, ...view.versions];
+    draft.cells.set(cell.key, view);
+  }
+  for (const c of choices) {
+    const draft = ensureSet(c.set, order.find((s) => s.set === c.set)?.label ?? c.set);
+    if (draft.cells.has(c.cell)) continue;
+    const preset = presetCell(c.set, c.cell);
+    draft.cells.set(
+      c.cell,
+      blank(c.set, c.cell, preset?.label ?? c.cell, preset?.attrs ?? ({} as OutputAttrs)),
+    );
+  }
+
+  const result: SheetSetView[] = [];
+  for (const draft of sets.values()) {
+    if (draft.cells.size === 0) continue;
+    const preset = order.find((s) => s.set === draft.set)?.cells.map((c) => c.key) ?? [];
+    const rank = (key: string) => {
+      const i = preset.indexOf(key);
+      return i === -1 ? preset.length : i;
+    };
+    const cells = [...draft.cells.values()]
+      .map((view, i) => ({ view, i }))
+      .sort((a, b) => rank(a.view.key) - rank(b.view.key) || a.i - b.i)
+      .map(({ view }) => {
+        const keptId = chosen.get(`${view.set}.${view.key}`);
+        const kept = keptId ? outputs.get(keptId) : undefined;
+        const output = kept?.output ?? view.versions[0] ?? null;
+        const latestOutput = view.generation?.outputs[0] ?? null;
+        return {
+          ...view,
+          output,
+          chosen: keptId !== undefined,
+          state: view.generation ? cellState(view.generation, latestOutput) : "done",
+          issues: output
+            ? outputIssues(output, (kept ?? outputs.get(output.id))?.generation ?? null).filter(
+                (code) => !(keptId && code === "old_sheet"),
+              )
+            : [],
+        } satisfies SheetCellView;
+      });
+    result.push({ set: draft.set, label: draft.label, cells });
+  }
+  const latest = sheets.at(-1)?.sheet?.sheet_id ?? null;
+  return {
+    sets: result,
+    old,
+    latestSheetId: latest,
+    running: sheets.some((g) => isActive(g)),
+  };
 }
 
-/** "4/11 cases". */
+/** "4/11 cases": cells with an image. */
 export function sheetProgress(sets: readonly SheetSetView[]): { done: number; total: number } {
   const cells = sets.flatMap((s) => s.cells);
-  return { done: cells.filter((c) => c.state === "done").length, total: cells.length };
+  return { done: cells.filter((c) => c.output).length, total: cells.length };
 }
 
-export function sheetRunning(sets: readonly SheetSetView[]): boolean {
-  return sets.some((s) => isActive(s.generation));
+/** The cells to make again when the sheet is relaunched: every one a person did not keep. */
+export function unkeptRequest(sets: readonly SheetSetView[]): SheetSetRequest[] {
+  return sets
+    .map((s) => ({
+      set: s.set,
+      extra: [],
+      only: s.cells.filter((c) => !c.chosen && !c.key.startsWith("free_")).map((c) => c.key),
+    }))
+    .filter((r) => r.only.length > 0);
 }
 
 /** The request of each set ticked, with its free cells. */

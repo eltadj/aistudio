@@ -29,8 +29,9 @@ def _tables(url: str) -> set[str]:
 def test_upgrade_downgrade_upgrade(migrated_url: str) -> None:
     cfg = alembic_config(migrated_url)
     assert _tables(migrated_url) == set(models.ALL_TABLES)
-    # 23 tables of docs/plan.md section 7, ADR 0001, and the 4 of revision 2 (ADR 0004)
-    assert len(models.ALL_TABLES) == 28
+    # 23 tables of docs/plan.md section 7, ADR 0001, the 4 of revision 2 (ADR 0004) and
+    # sheet_choices (ADR 0008)
+    assert len(models.ALL_TABLES) == 29
 
     command.downgrade(cfg, "base")
     assert _tables(migrated_url) == set()

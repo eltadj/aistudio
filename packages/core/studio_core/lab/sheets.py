@@ -1,10 +1,13 @@
 """Character sheets (docs/plan.md 17.7 step 7, section 12; ticket L1-07).
 
-A sheet starts from the concept chosen at step 6 (the draft's main image). Each set (views,
-expressions, poses: `config/lab_presets.yaml`) is one generation: the base prompt, the concept
-as identity reference, the set's phrase and its cells in order. Cell i gives its metadata to
-output i (`generations.sheet`, ADR 0005), so a view arrives with its angle already filled in.
-CharacterSheetWorkflow runs the generations one after the other.
+A sheet starts from the concept chosen at step 6 (the draft's main image). Each cell of a set
+(views, expressions, poses: `config/lab_presets.yaml`) is its own generation of one image
+(ADR 0008): the base prompt, the concept as identity reference, the set's phrase, the cell's
+phrase and the single-image rule. The cell gives its metadata to that image
+(`generations.sheet`, ADR 0005), so a view arrives with its angle already filled in.
+CharacterSheetWorkflow runs the generations one after the other. A person then keeps, replaces
+or regenerates each cell (`sheet_choices`); a generation of several cells is an old sheet whose
+images are never given a cell without a person.
 
 Planning and pricing are pure reads; `create` writes the generations (status queued).
 """
@@ -73,9 +76,19 @@ class SheetSet:
 
 
 @dataclass(frozen=True)
+class PlannedCell:
+    cell: SheetCell
+    priced: Priced
+
+
+@dataclass(frozen=True)
 class PlannedSet:
     sheet_set: SheetSet
-    priced: Priced
+    cells: list[PlannedCell]
+
+    @property
+    def usd(self) -> Decimal:
+        return sum((c.priced.usd for c in self.cells), Decimal(0))
 
 
 @dataclass(frozen=True)
@@ -170,15 +183,9 @@ def expand_set(presets: LabPresetsConfig, kind: str, request: SheetSetRequest) -
     return SheetSet(key=request.set, label=preset.label, cells=cells)
 
 
-def sheet_prompt(base: str, name: str, preset_prompt: str, cells: Sequence[SheetCell]) -> str:
-    """The provider text of one set: who (@Image1 is the concept), what, and in which order."""
-    order = "; ".join(f"{i}. {c.prompt}" for i, c in enumerate(cells, start=1))
-    parts = [
-        base,
-        f"{name} as in @Image1.",
-        f"{preset_prompt}.",
-        f"{len(cells)} separate images, one per item, in this order: {order}.",
-    ]
+def cell_prompt(base: str, name: str, preset_prompt: str, cell: SheetCell, single: str) -> str:
+    """The provider text of one cell: who (@Image1 is the concept), the set, this cell only."""
+    parts = [base, f"{name} as in @Image1.", f"{preset_prompt}.", f"{cell.prompt}.", single]
     return " ".join(" ".join(p for p in parts if p).split())
 
 
@@ -258,16 +265,13 @@ class CharacterSheetService:
         )
         return render_prompt(doc, [], names)
 
-    def spec(self, context: SheetContext, sheet_set: SheetSet, backend_id: str) -> GenerationSpec:
+    def spec(
+        self, context: SheetContext, sheet_set: SheetSet, cell: SheetCell, backend_id: str
+    ) -> GenerationSpec:
+        """One image for one cell, framed like the concept when the model takes a ratio."""
         caps = self.generations.backends.capabilities(backend_id)
         if caps.kind != "image":
             raise InvalidInput(f"{backend_id} does not make images", field="backend_id")
-        if len(sheet_set.cells) > caps.max_outputs:
-            raise InvalidInput(
-                f"the set {sheet_set.key} has {len(sheet_set.cells)} cells: "
-                f"{backend_id} makes at most {caps.max_outputs} images per call",
-                field="sets",
-            )
         params = check_params(caps.params, {}, "generate").params
         preset = sheet_sets(self.presets, context.entity.kind)[sheet_set.key]
         concept = SpecReference(
@@ -283,14 +287,21 @@ class CharacterSheetService:
             source="pinned",
             scope="temporary",  # rescoped by the server when priced
         )
+        text = cell_prompt(
+            context.base,
+            context.entity.name,
+            preset.prompt,
+            cell,
+            self.presets.sheet_single_image,
+        )
         return GenerationSpec(
             media="image",
             operator="generate",
             backend_id=backend_id,
-            prompt=sheet_prompt(context.base, context.entity.name, preset.prompt, sheet_set.cells),
+            prompt=text,
             references=[concept],
             params=params,
-            n_outputs=len(sheet_set.cells),
+            n_outputs=1,
             dialect=f"sheet.{sheet_set.key}",
         )
 
@@ -300,7 +311,7 @@ class CharacterSheetService:
         requests: Sequence[SheetSetRequest],
         backend_id: str,
     ) -> list[PlannedSet]:
-        """Each set built into its exact request and priced (nothing written)."""
+        """Each cell of each set built into its exact request and priced (nothing written)."""
         if not requests:
             raise InvalidInput("choose at least one set", field="sets")
         keys = [r.set for r in requests]
@@ -310,8 +321,16 @@ class CharacterSheetService:
         planned = []
         for request in requests:
             sheet_set = expand_set(self.presets, exploration.kind, request)
-            priced = await self.generations.price(self.spec(context, sheet_set, backend_id))
-            planned.append(PlannedSet(sheet_set=sheet_set, priced=priced))
+            cells = [
+                PlannedCell(
+                    cell=cell,
+                    priced=await self.generations.price(
+                        self.spec(context, sheet_set, cell, backend_id)
+                    ),
+                )
+                for cell in sheet_set.cells
+            ]
+            planned.append(PlannedSet(sheet_set=sheet_set, cells=cells))
         return planned
 
     async def create(
@@ -321,25 +340,28 @@ class CharacterSheetService:
         *,
         created_by: str,
     ) -> tuple[UUID, list[models.Generation]]:
-        """The sheet's generations (queued), each with its cells; the workflow takes them on."""
+        """The sheet's generations (queued), one per cell; the workflow takes them on."""
         sheet_id = uuid.uuid4()
-        rows = []
+        rows: list[models.Generation] = []
         for item in planned:
-            rows.append(
-                await self.generations.create(
-                    exploration,
-                    item.priced,
-                    created_by=created_by,
-                    sheet={
-                        "sheet_id": str(sheet_id),
-                        "set": item.sheet_set.key,
-                        "label": item.sheet_set.label,
-                        "cells": [c.to_json() for c in item.sheet_set.cells],
-                    },
+            for planned_cell in item.cells:
+                rows.append(
+                    await self.generations.create(
+                        exploration,
+                        planned_cell.priced,
+                        created_by=created_by,
+                        sheet={
+                            "sheet_id": str(sheet_id),
+                            "set": item.sheet_set.key,
+                            "label": item.sheet_set.label,
+                            "cells": [planned_cell.cell.to_json()],
+                            # Rows of one launch share created_at: this keeps their order.
+                            "rank": len(rows),
+                        },
+                    )
                 )
-            )
         return sheet_id, rows
 
 
 def total_usd(planned: Sequence[PlannedSet]) -> Decimal:
-    return sum((p.priced.usd for p in planned), Decimal(0))
+    return sum((p.usd for p in planned), Decimal(0))

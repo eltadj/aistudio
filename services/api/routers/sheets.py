@@ -1,8 +1,10 @@
 """Character sheets (docs/plan.md 17.7 step 7, sections 12 and 16; ticket L1-07).
 
 `POST /explorations/{id}/character-sheet/estimate` prices each set; the launch writes one
-generation per set and starts CharacterSheetWorkflow, which runs them one after the other.
-A sheet is paused, resumed or cancelled as a whole; each generation can still be cancelled.
+generation per cell (ADR 0008) and starts CharacterSheetWorkflow, which runs them one after
+the other. A sheet is paused, resumed or cancelled as a whole; each generation can still be
+cancelled. `/character-sheet/cells` holds the image a person keeps for each cell: keeping,
+replacing and clearing a cell are human decisions (an agent token gets 403).
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import delete, select
 
 from services.api.deps import (
+    ActorDep,
     BudgetGuardDep,
     GenerationRunnerDep,
     GenerationServiceDep,
@@ -30,6 +33,9 @@ from services.api.schemas import (
     CapUsageOut,
     GenerationOut,
     SheetCellOut,
+    SheetChoiceIn,
+    SheetChoiceOut,
+    SheetChoicesOut,
     SheetEstimateIn,
     SheetEstimateOut,
     SheetIn,
@@ -39,9 +45,16 @@ from services.api.schemas import (
 )
 from studio_core.config import LabPresetsConfig
 from studio_core.db import models
-from studio_core.errors import BudgetExceeded, InvalidInput, NotFound, OrchestratorUnavailable
+from studio_core.errors import (
+    BudgetExceeded,
+    Forbidden,
+    InvalidInput,
+    NotFound,
+    OrchestratorUnavailable,
+)
 from studio_core.lab.explorations import ExplorationService
 from studio_core.lab.orchestration import GenerationFailure
+from studio_core.lab.sheet_cells import SheetCellService
 from studio_core.lab.sheets import (
     CharacterSheetService,
     PlannedSet,
@@ -116,9 +129,7 @@ async def estimate_sheet(
             )
             for key, preset in kind_sets.items()
         ],
-        sets=[
-            _set_out(p.sheet_set, p.priced.usd, kind_sets[p.sheet_set.key].free) for p in planned
-        ],
+        sets=[_set_out(p.sheet_set, p.usd, kind_sets[p.sheet_set.key].free) for p in planned],
         estimated_usd=float(estimate.usd),
         caps=[CapUsageOut.of(c) for c in estimate.caps],
         blocking=None if blocking is None else blocking.scope,
@@ -147,7 +158,8 @@ async def launch_sheet(
     idem: IdempotencyDep,
 ) -> JSONResponse:
     """Launch a sheet from the chosen concept (Idempotency-Key required): one generation per
-    set, run one after the other by CharacterSheetWorkflow. Above `confirm_above_usd`, the
+    cell, run one after the other by CharacterSheetWorkflow. To regenerate some cells, ask
+    their set with `only`. Above `confirm_above_usd`, the
     body confirms at least the total (409 `confirmation_required`)."""
     if idem.key is None:
         raise InvalidInput("a launch needs an Idempotency-Key header", field="Idempotency-Key")
@@ -189,7 +201,7 @@ async def launch_sheet(
             )
         log.warning("lab.sheet_launch_failed", sheet_id=str(sheet_id), detail=exc.detail)
         raise
-    log.info("lab.sheet_launched", sheet_id=str(sheet_id), sets=len(generations))
+    log.info("lab.sheet_launched", sheet_id=str(sheet_id), cells=len(generations))
     return response
 
 
@@ -202,7 +214,7 @@ async def signal_sheet(
     session: SessionDep,
     launcher: LauncherDep,
 ) -> SheetSignalOut:
-    """Pause (no new set starts), resume, or cancel the sets not yet submitted. A set
+    """Pause (no new cell starts), resume, or cancel the cells not yet submitted. A cell
     already submitted is paid for and finishes."""
     g = models.Generation
     found = await session.scalar(
@@ -213,3 +225,67 @@ async def signal_sheet(
     running = await launcher.signal_sheet(sheet_id, signal)
     log.info("lab.sheet_signalled", sheet_id=str(sheet_id), signal=signal, running=running)
     return SheetSignalOut(sheet_id=sheet_id, signal=signal, running=running)
+
+
+def _human(actor: ActorDep) -> str:
+    if actor.kind != "human":
+        raise Forbidden("only a person keeps or replaces the image of a cell")
+    return actor.name
+
+
+@router.get("/explorations/{exploration_id}/character-sheet/cells", response_model=SheetChoicesOut)
+async def list_cells(
+    exploration_id: UUID, request: Request, session: SessionDep, ui: UiConfigDep
+) -> SheetChoicesOut:
+    """The image kept for each cell of the exploration's sheets."""
+    exploration = await ExplorationService(session, ui).get(exploration_id)
+    choices = await SheetCellService(session, _presets(request)).choices(exploration)
+    return SheetChoicesOut(items=[SheetChoiceOut.of(c) for c in choices])
+
+
+@router.put(
+    "/explorations/{exploration_id}/character-sheet/cells/{set_key}/{cell_key}",
+    response_model=SheetChoiceOut,
+    responses={409: {"description": "cell_check_required: the image needs a confirmation"}},
+)
+async def choose_cell(
+    exploration_id: UUID,
+    set_key: str,
+    cell_key: str,
+    body: SheetChoiceIn,
+    request: Request,
+    session: SessionDep,
+    ui: UiConfigDep,
+    actor: ActorDep,
+) -> SheetChoiceOut:
+    """Keep an image of the exploration for a cell (the one made for it, or any other): it
+    takes the cell's metadata and is kept. Several silhouettes, a grid, a near copy or an old
+    sheet need `confirm`."""
+    who = _human(actor)
+    explorations = ExplorationService(session, ui)
+    exploration = await explorations.get(exploration_id, lock=True)
+    choice = await SheetCellService(session, _presets(request)).choose(
+        exploration, set_key, cell_key, body.output_id, chosen_by=who, confirm=body.confirm
+    )
+    await explorations.touch(exploration)
+    log.info("lab.sheet_cell_chosen", cell=f"{set_key}.{cell_key}", output_id=str(body.output_id))
+    return SheetChoiceOut.of(choice)
+
+
+@router.delete(
+    "/explorations/{exploration_id}/character-sheet/cells/{set_key}/{cell_key}", status_code=204
+)
+async def clear_cell(
+    exploration_id: UUID,
+    set_key: str,
+    cell_key: str,
+    request: Request,
+    session: SessionDep,
+    ui: UiConfigDep,
+    actor: ActorDep,
+) -> None:
+    """The cell keeps no image any more (its images stay in the exploration)."""
+    _human(actor)
+    exploration = await ExplorationService(session, ui).get(exploration_id, lock=True)
+    if not await SheetCellService(session, _presets(request)).clear(exploration, set_key, cell_key):
+        raise NotFound(f"the cell {set_key}.{cell_key} keeps no image")

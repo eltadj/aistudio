@@ -131,7 +131,10 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   `components/prompt` `PromptEditor` (TipTap), shown back with `PromptView`. An entity in a
   list is a `components/library` `EntityCard`; list filters and sheet tabs live in the URL, and so do
   the S5 journey step (`?step=`, also saved in `explorations.step`) and its comparison (`?compare=`).
-  Sheet sets and cells come from `sheets` in `config/lab_presets.yaml`.
+  Sheet sets and cells come from `sheets` in `config/lab_presets.yaml`; a sheet is one generation
+  per cell (ADR 0008, `lab/sheets.py`), a person keeps, replaces or clears a cell's image through
+  `lab/sheet_cells.py` (`sheet_choices`), and every sheet image gets a composition check
+  (`lab/sheet_checks.py`: grid, several figures, duplicate; thresholds `sheet_checks`).
   Design tokens live in `apps/web/app/globals.css`; reuse `components/studio` (LifecycleBadge,
   CostChip, RefChip…) and `components/ui` (shadcn/ui style) rather than restyling ad hoc. Show every
   new component state in `/dev/ui`.

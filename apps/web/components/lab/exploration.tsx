@@ -35,17 +35,16 @@ import {
 import {
   COMPARE_MAX,
   canCompare,
-  latestSheetId,
   parseCompare,
   parseStep,
   railEntry,
-  sheetSets,
+  sheetBoard,
   stepLabel,
   toggleCompare,
   withCompare,
   withStep,
 } from "@/lib/journey";
-import { useChooseConcept, useProfiles } from "@/lib/journey-queries";
+import { useChooseConcept, useProfiles, useSheetChoices } from "@/lib/journey-queries";
 import { isEmptyPrompt } from "@/lib/prompt-doc";
 import { useUniverseBySlug } from "@/lib/queries";
 import { type SelectedItem, clickIntent, mediaSelection } from "@/lib/selection";
@@ -167,6 +166,7 @@ export function ExplorationScreen({
       ? (latestProfile.profile.generation_prompt as PromptDoc)
       : undefined;
   const chooseConcept = useChooseConcept(explorationId);
+  const sheetChoices = useSheetChoices(explorationId);
   // Outside the journey the composer opens with the brief (« Expérimenter avec Arthur »).
   const briefPrompt = exploration.data?.brief.prompt as PromptDoc | undefined;
   const openingPrompt = briefPrompt && !isEmptyPrompt(briefPrompt) ? briefPrompt : undefined;
@@ -341,9 +341,10 @@ export function ExplorationScreen({
     return m ? modelLabel(m) : g.model;
   };
 
-  const sheetId = latestSheetId(generations);
+  const sheet = sheetBoard(generations, sheetChoices.data ?? []);
+  const sheetId = sheet.latestSheetId;
   const tagItems: TagItem[] = sheetId
-    ? sheetSets(generations, sheetId).flatMap((set) =>
+    ? sheet.sets.flatMap((set) =>
         set.cells
           .filter((c) => c.output)
           .map((c) => ({ output: c.output!, label: c.label, group: set.label })),

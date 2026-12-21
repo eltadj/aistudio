@@ -44,7 +44,8 @@ interface Detail {
   status: string;
   request: { prompt: string; instruction?: string; references: { sha256: string }[] };
   outputs: Output[];
-  sheet: { sheet_id: string; set: string } | null;
+  sheet: { sheet_id: string; set: string; cells: { key: string }[] } | null;
+  created_at: string;
 }
 interface Budget {
   day_start: string;
@@ -66,7 +67,7 @@ async function api<T>(page: Page, path: string): Promise<T> {
 async function generations(page: Page, explorationId: string): Promise<Detail[]> {
   const feed = await api<{ items: { id: string }[] }>(
     page,
-    `/api/v1/generations?exploration_id=${explorationId}&limit=20`,
+    `/api/v1/generations?exploration_id=${explorationId}&limit=50`,
   );
   return Promise.all(feed.items.map((g) => api<Detail>(page, `/api/v1/generations/${g.id}`)));
 }
@@ -221,32 +222,39 @@ test("vertical slice: from a description to a 6 s video, every paid step priced 
     { timeout: 90_000 },
   );
   await expect(page.getByTestId("sheet-count")).toHaveText(`${cellCount}/${cellCount}`);
-  const sheets = (await generations(page, explorationId)).filter((g) => g.sheet);
-  const views = sheets.find((g) => g.sheet!.set === "views")!;
-  const expressions = sheets.find((g) => g.sheet!.set === "expressions")!;
-  expect(views.outputs.map((o) => o.attrs.view_yaw)).toEqual(VIEW_YAWS);
-  expect(expressions.outputs).toHaveLength(EXPRESSIONS);
-  expect(expressions.outputs.every((o) => o.attrs.expression)).toBe(true);
-  for (const generation of [views, expressions]) {
-    // Each made from the chosen concept, as the first reference sent.
+  // One generation of one image per cell (ADR 0008).
+  const sheets = (await generations(page, explorationId))
+    .filter((g) => g.sheet)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const views = sheets.filter((g) => g.sheet!.set === "views");
+  const expressions = sheets.filter((g) => g.sheet!.set === "expressions");
+  // Written in one transaction: they share created_at, so the angles are compared as a set.
+  expect(views.map((g) => g.outputs[0]!.attrs.view_yaw!).sort((a, b) => a - b)).toEqual(
+    [...VIEW_YAWS].sort((a, b) => a - b),
+  );
+  expect(expressions).toHaveLength(EXPRESSIONS);
+  expect(expressions.every((g) => g.outputs[0]!.attrs.expression)).toBe(true);
+  for (const generation of [...views, ...expressions]) {
+    // Each made from the chosen concept, as the first reference sent, one image only.
     expect(generation.request.references[0]!.sha256).toBe(conceptSha);
-    for (const output of generation.outputs) {
-      const img = page.locator(`[data-testid="sheet-cell"][data-output-id="${output.id}"] img`);
-      const { colour } = await shown(page, img);
-      expect(closeTo(colour, expectedColour(generation, output.index), LOSSY)).toBe(true);
-      const what = generation === views ? "Vue" : "Expression";
-      media.push({
-        label: `${what} ${output.attrs.view_yaw ?? output.attrs.expression}`,
-        assetId: output.asset.id,
-      });
-    }
+    expect(generation.outputs).toHaveLength(1);
+    const output = generation.outputs[0]!;
+    const img = page.locator(`[data-testid="sheet-cell"][data-output-id="${output.id}"] img`);
+    const { colour } = await shown(page, img);
+    expect(closeTo(colour, expectedColour(generation, 0), LOSSY)).toBe(true);
+    const what = generation.sheet!.set === "views" ? "Vue" : "Expression";
+    media.push({
+      label: `${what} ${output.attrs.view_yaw ?? output.attrs.expression}`,
+      assetId: output.asset.id,
+    });
   }
 
   // 5 · Tags: Claude suggests (priced first), a person keeps one, refuses one, adds one.
   await rail(page, /Tags/).click();
   await expect(page).toHaveURL(/[?&]step=8/);
   await expect(page.getByTestId("tag-item")).toHaveCount(cellCount);
-  const front = views.outputs[0]!;
+  const frontView = views.find((g) => g.outputs[0]!.attrs.view_yaw === 0)!;
+  const front = frontView.outputs[0]!;
   await page
     .locator(`[data-testid="tag-item"][data-output-id="${front.id}"]`)
     .getByRole("button")
@@ -264,7 +272,7 @@ test("vertical slice: from a description to a 6 s video, every paid step priced 
   await expect(editor.getByTestId("tag-list")).toContainText("voûté");
   await expect
     .poll(async () => {
-      const detail = await api<Detail>(page, `/api/v1/generations/${views.id}`);
+      const detail = await api<Detail>(page, `/api/v1/generations/${frontView.id}`);
       return detail.outputs.find((o) => o.id === front.id)!.tags;
     })
     .toEqual(["pull-moutarde", "voûté"]);
