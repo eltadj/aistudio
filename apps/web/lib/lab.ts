@@ -19,6 +19,12 @@ export type PlannedReference = Schemas["PlannedReferenceOut"];
 export type ReferenceOverride = Schemas["ReferenceOverride"];
 export type Asset = Schemas["AssetOut"];
 export type Estimate = Schemas["EstimateOut"];
+export type Delivery = Schemas["DeliveryOut"];
+
+/** The tags of references the request would not carry (ST-16): never launched. */
+export function lostTags(delivery: Delivery | null | undefined): string[] {
+  return (delivery?.references ?? []).filter((r) => r.fields.length === 0).map((r) => r.tag);
+}
 export type Operator = GenerationSpec["operator"];
 export type OutputState = GenerationOutput["state"];
 export type ParamValue = number | string | boolean;

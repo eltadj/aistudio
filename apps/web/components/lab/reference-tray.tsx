@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { RefChip } from "@/components/studio/ref-chip";
 import { Button } from "@/components/ui/button";
 import { assetContentUrl } from "@/lib/browser-api";
-import type { PlannedReference, ReferencePlan } from "@/lib/lab";
+import type { Delivery, PlannedReference, ReferencePlan } from "@/lib/lab";
 import { cn } from "@/lib/utils";
 
 function thumbnailOf(r: PlannedReference): string | null {
@@ -21,6 +21,7 @@ function thumbnailOf(r: PlannedReference): string | null {
  */
 export function ReferenceTray({
   plan,
+  delivery,
   pending,
   error,
   edited,
@@ -32,6 +33,8 @@ export function ReferenceTray({
   thumbnailSrc = thumbnailOf,
 }: {
   plan: ReferencePlan | undefined;
+  /** Where each reference goes in the request a launch would send (the estimate's). */
+  delivery?: Delivery | null;
   /** A new plan is being computed. */
   pending: boolean;
   error: string | null;
@@ -48,6 +51,7 @@ export function ReferenceTray({
   const input = useRef<HTMLInputElement>(null);
   const references = plan?.references ?? [];
   const limit = plan?.limits.images;
+  const sent = new Map((delivery?.references ?? []).map((r) => [r.asset_id, r]));
   return (
     <section
       aria-label="Références"
@@ -74,30 +78,61 @@ export function ReferenceTray({
           </span>
         </span>
       </div>
+      {delivery?.endpoint && (
+        <p
+          className="text-[0.6875rem] break-all text-ink-muted"
+          data-testid="reference-endpoint"
+          title="L’endpoint qui recevra la requête"
+        >
+          Requête vers <span className="font-mono">{delivery.endpoint}</span>
+        </p>
+      )}
       <ul className="flex min-h-9 flex-wrap items-center gap-1.5" aria-label="Références prévues">
-        {references.map((r) => (
-          <li
-            key={r.reference.item.asset_id}
-            className="flex items-center gap-1"
-            data-testid="planned-reference"
-            data-asset-id={r.reference.item.asset_id}
-            data-source={r.reference.source}
-            data-scope={r.reference.scope}
-            data-tag={r.tag}
-          >
-            <span className="text-[0.6875rem] text-ink-muted tabular-nums">{r.tag}</span>
-            <RefChip
-              assetId={r.reference.item.asset_id}
-              label={r.entity_name ?? r.reference.item.label}
-              role={r.reference.item.role}
-              source={r.reference.source}
-              scope={r.reference.scope}
-              thumbnailUrl={thumbnailSrc(r)}
-              reason={r.reference.item.reason}
-              onRemove={() => onRemove(r.reference.item.asset_id)}
-            />
-          </li>
-        ))}
+        {references.map((r) => {
+          const goes = delivery ? sent.get(r.reference.item.asset_id) : undefined;
+          const lost = delivery !== undefined && delivery !== null && !goes?.fields.length;
+          return (
+            <li
+              key={r.reference.item.asset_id}
+              className="flex items-center gap-1"
+              data-testid="planned-reference"
+              data-asset-id={r.reference.item.asset_id}
+              data-source={r.reference.source}
+              data-scope={r.reference.scope}
+              data-tag={r.tag}
+              data-field={goes?.fields.join(" ") || undefined}
+              data-lost={lost ? "true" : undefined}
+            >
+              <span className="text-[0.6875rem] text-ink-muted tabular-nums">{r.tag}</span>
+              <RefChip
+                assetId={r.reference.item.asset_id}
+                label={r.entity_name ?? r.reference.item.label}
+                role={r.reference.item.role}
+                source={r.reference.source}
+                scope={r.reference.scope}
+                thumbnailUrl={thumbnailSrc(r)}
+                reason={r.reference.item.reason}
+                onRemove={() => onRemove(r.reference.item.asset_id)}
+              />
+              {goes && goes.fields.length > 0 && (
+                <span
+                  className="font-mono text-[0.6875rem] text-ink-muted"
+                  title="Le champ de la requête qui portera cette image"
+                >
+                  → {goes.fields.join(", ")}
+                </span>
+              )}
+              {lost && (
+                <span
+                  className="text-[0.6875rem] text-danger"
+                  title="Le modèle ne la recevrait pas"
+                >
+                  ne part pas
+                </span>
+              )}
+            </li>
+          );
+        })}
         {references.length === 0 && !pending && (
           <li className="text-xs text-ink-muted">
             Mentionnez une entité avec @ : ses références approuvées s’ajoutent seules.

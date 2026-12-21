@@ -873,6 +873,23 @@ class EstimateIn(_In):
     spec_draft: GenerationSpec
 
 
+class DeliveredReferenceOut(BaseModel):
+    tag: str = Field(description="@Image1, @Video1… as the provider text names it")
+    asset_id: UUID
+    sha256: str
+    fields: list[str] = Field(
+        description="Where its URL goes in the request (`reference_image_urls[0]`); "
+        "empty: the model would not receive it"
+    )
+
+
+class DeliveryOut(BaseModel):
+    """What the request a launch would send does with each reference (ST-16)."""
+
+    endpoint: str | None = Field(description="The provider endpoint, when the back end routes")
+    references: list[DeliveredReferenceOut]
+
+
 class EstimateOut(BaseModel):
     backend_id: str
     estimated_usd: float = Field(description="The amount a launch would reserve")
@@ -888,10 +905,14 @@ class EstimateOut(BaseModel):
         description="A launch must send confirm_usd ≥ estimated_usd"
     )
     confirm_above_usd: float
+    delivery: DeliveryOut | None = Field(
+        default=None, description="Where each reference goes in the request (ST-16)"
+    )
 
     @classmethod
     def of(cls, priced: Priced, estimate: Estimate) -> EstimateOut:
         blocking = estimate.blocking
+        sent = priced.delivery()
         return cls(
             backend_id=priced.spec.backend_id,
             estimated_usd=float(estimate.usd),
@@ -903,6 +924,17 @@ class EstimateOut(BaseModel):
             blocking=None if blocking is None else blocking.scope,
             requires_confirmation=estimate.requires_confirmation,
             confirm_above_usd=float(estimate.confirm_above_usd),
+            delivery=None
+            if sent is None
+            else DeliveryOut(
+                endpoint=sent.endpoint,
+                references=[
+                    DeliveredReferenceOut(
+                        tag=r.tag, asset_id=r.asset_id, sha256=r.sha256, fields=r.fields
+                    )
+                    for r in sent.references
+                ],
+            ),
         )
 
 

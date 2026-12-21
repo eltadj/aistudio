@@ -2441,6 +2441,70 @@
         "title": "CostTotalsOut",
         "type": "object"
       },
+      "DeliveredReferenceOut": {
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "fields": {
+            "description": "Where its URL goes in the request (`reference_image_urls[0]`); empty: the model would not receive it",
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "tag": {
+            "description": "@Image1, @Video1… as the provider text names it",
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag",
+          "asset_id",
+          "sha256",
+          "fields"
+        ],
+        "title": "DeliveredReferenceOut",
+        "type": "object"
+      },
+      "DeliveryOut": {
+        "description": "What the request a launch would send does with each reference (ST-16).",
+        "properties": {
+          "endpoint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The provider endpoint, when the back end routes",
+            "title": "Endpoint"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveredReferenceOut"
+            },
+            "title": "References",
+            "type": "array"
+          }
+        },
+        "required": [
+          "endpoint",
+          "references"
+        ],
+        "title": "DeliveryOut",
+        "type": "object"
+      },
       "DemoUniverseOut": {
         "description": "The demo universe after `POST /universes/demo`; `created` is false when it was there.",
         "properties": {
@@ -3394,6 +3458,17 @@
           "confirm_above_usd": {
             "title": "Confirm Above Usd",
             "type": "number"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where each reference goes in the request (ST-16)"
           },
           "estimated_usd": {
             "description": "The amount a launch would reserve",

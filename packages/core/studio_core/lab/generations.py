@@ -25,6 +25,7 @@ from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound, P
 from studio_core.ir.lab import GenerationSpec, ReferenceAttrs
 from studio_core.ir.prompt import PromptDoc
 from studio_core.lab.backends import Backend, BackendPool
+from studio_core.lab.delivery import Delivery, delivery
 from studio_core.lab.drafts import clean_tags
 from studio_core.lab.references import rescope
 from studio_core.lab.resolve import resolve_references
@@ -114,6 +115,10 @@ class Priced:
     unit: str
     rate: Rate | None = None  # where the price comes from (config/pricing.yaml); none: a fake
     price_unit: str | None = None  # what the provider bills: second, image, 1k_chars, token
+    refs: ResolvedReferences | None = None  # with their URLs: where each goes (ST-16)
+
+    def delivery(self) -> Delivery | None:
+        return None if self.refs is None else delivery(self.request, self.refs)
 
     @property
     def usd(self) -> Decimal:
@@ -173,6 +178,7 @@ class GenerationService:
             unit=unit,
             rate=prices.rate(spec.backend_id) if known else None,
             price_unit=prices.get(spec.backend_id).unit if known else None,
+            refs=refs,
         )
 
     # ------------------------------------------------------------------ launch

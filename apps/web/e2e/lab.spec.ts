@@ -131,6 +131,24 @@ test("@Mira brings her references, one removed and one import added, 4 images ar
   // The estimate shows before launch (the fake model costs nothing).
   await expect(page.getByTestId("launch-cost")).toContainText("0,00");
   await expect(page.getByTestId("launch")).toBeEnabled();
+
+  // ST-16 · Each reference says where it goes in the request a launch sends: the fake carries
+  // them, in order, under their tags.
+  await expect(planned(page).last()).toHaveAttribute("data-field", "references[2].url");
+  const shown = await planned(page).evaluateAll((nodes) =>
+    nodes.map((n) => ({
+      tag: n.dataset.tag!,
+      asset: n.dataset.assetId!,
+      field: n.dataset.field ?? "",
+      auto: n.dataset.source === "auto",
+    })),
+  );
+  expect(shown.map((r) => [r.tag, r.field])).toEqual([
+    ["@Image1", "references[0].url"],
+    ["@Image2", "references[1].url"],
+    ["@Image3", "references[2].url"],
+  ]);
+  await expect(planned(page, '[data-lost="true"]')).toHaveCount(0);
   await page.getByTestId("launch").click();
 
   // Four images arrive live, without a reload.
@@ -149,6 +167,13 @@ test("@Mira brings her references, one removed and one import added, 4 images ar
   expect(sent).toHaveLength(3);
   expect(sent).toContain(importedId);
   expect(sent).not.toContain(removed);
+  // Mention → image: each tag the tray showed is, in the stored request, the image it showed;
+  // Mira's mention names her own tags in the provider text.
+  const shaOf = new Map(detail.spec.references.map((r) => [r.item.asset_id, r.item.sha256]));
+  for (const r of shown)
+    expect(request.references.find((x) => x.tag === r.tag)?.sha256).toBe(shaOf.get(r.asset));
+  const miraTags = shown.filter((r) => r.auto).map((r) => r.tag);
+  expect(request.prompt).toContain(`Mira (${miraTags.join(" ")})`);
 
   // Section 19 on the 4 images: the bytes are the output's, the pixels its fingerprint, and
   // the gallery shows its thumbnail at the real ratio.

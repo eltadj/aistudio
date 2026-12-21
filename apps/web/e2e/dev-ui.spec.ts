@@ -340,6 +340,17 @@ test.describe("component gallery: Creative Lab", () => {
     await expect(tray.locator('[data-source="auto"]')).toHaveCount(2);
     await expect(tray.locator('[data-source="manual"][data-scope="temporary"]')).toHaveCount(1);
     await expect(section.getByTestId("reference-problems")).toContainText("Gus");
+    // ST-16: where each reference goes; one that would not go is said.
+    await expect(tray.getByTestId("reference-endpoint")).toContainText("reference-to-video");
+    expect(
+      await tray
+        .getByTestId("planned-reference")
+        .evaluateAll((nodes) => nodes.map((n) => n.dataset.field)),
+    ).toEqual(["reference_image_urls[0]", "reference_image_urls[1]", "reference_image_urls[2]"]);
+    const lossy = section.getByTestId("reference-tray").nth(2);
+    await expect(lossy.locator('[data-lost="true"]')).toHaveCount(1);
+    await expect(lossy.locator('[data-lost="true"]')).toHaveAttribute("data-tag", "@Image3");
+    await expect(lossy.locator('[data-lost="true"]')).toContainText("ne part pas");
 
     const launch = section.getByRole("button", { name: "Générer" });
     await expect(launch).toHaveCount(4);

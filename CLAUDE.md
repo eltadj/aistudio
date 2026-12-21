@@ -136,6 +136,8 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   `lab/sheet_cells.py` (`sheet_choices`; `approve` keeps it and makes it an approved capsule
   reference in one gesture, ST-15), and every sheet image gets a composition check
   (`lab/sheet_checks.py`: grid, several figures, duplicate; thresholds `sheet_checks`).
+  The estimate says where each reference goes in the request that would be sent
+  (`lab/delivery.py`, `EstimateOut.delivery`); the composer refuses to launch if one is missing (ST-16).
   Design tokens live in `apps/web/app/globals.css`; reuse `components/studio` (LifecycleBadge,
   CostChip, RefChip…) and `components/ui` (shadcn/ui style) rather than restyling ad hoc. Show every
   new component state in `/dev/ui`.

@@ -2599,6 +2599,39 @@ export interface components {
              */
             spent_usd: number;
         };
+        /** DeliveredReferenceOut */
+        DeliveredReferenceOut: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /**
+             * Fields
+             * @description Where its URL goes in the request (`reference_image_urls[0]`); empty: the model would not receive it
+             */
+            fields: string[];
+            /** Sha256 */
+            sha256: string;
+            /**
+             * Tag
+             * @description @Image1, @Video1… as the provider text names it
+             */
+            tag: string;
+        };
+        /**
+         * DeliveryOut
+         * @description What the request a launch would send does with each reference (ST-16).
+         */
+        DeliveryOut: {
+            /**
+             * Endpoint
+             * @description The provider endpoint, when the back end routes
+             */
+            endpoint: string | null;
+            /** References */
+            references: components["schemas"]["DeliveredReferenceOut"][];
+        };
         /**
          * DemoUniverseOut
          * @description The demo universe after `POST /universes/demo`; `created` is false when it was there.
@@ -3037,6 +3070,8 @@ export interface components {
             caps: components["schemas"]["CapUsageOut"][];
             /** Confirm Above Usd */
             confirm_above_usd: number;
+            /** @description Where each reference goes in the request (ST-16) */
+            delivery?: components["schemas"]["DeliveryOut"] | null;
             /**
              * Estimated Usd
              * @description The amount a launch would reserve

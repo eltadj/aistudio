@@ -12,6 +12,7 @@ import { GenerationGroup } from "@/components/lab/generation-group";
 import { LaunchButton } from "@/components/lab/launch-button";
 import { ReferenceTray } from "@/components/lab/reference-tray";
 import type {
+  Delivery,
   Asset,
   ComposerMedia,
   Estimate,
@@ -204,6 +205,32 @@ const PLAN_WITH_PROBLEM = {
   ],
 } as unknown as ReferencePlan;
 
+/** Where each reference goes (ST-16): the first tray sends all three, the third would lose its
+ * import (a request that drops a reference is never launched). */
+const DELIVERY = (lost: boolean): Delivery => ({
+  endpoint: "fal-ai/meta/muse-video-2/reference-to-video",
+  references: [
+    {
+      tag: "@Image1",
+      asset_id: "ref-anchor",
+      sha256: "a".repeat(64),
+      fields: ["reference_image_urls[0]"],
+    },
+    {
+      tag: "@Image2",
+      asset_id: "ref-left",
+      sha256: "b".repeat(64),
+      fields: ["reference_image_urls[1]"],
+    },
+    {
+      tag: "@Image3",
+      asset_id: "ref-import",
+      sha256: "c".repeat(64),
+      fields: lost ? [] : ["reference_image_urls[2]"],
+    },
+  ],
+});
+
 export function ReferenceTrayDemo() {
   const thumb = (r: PlannedReference) =>
     solid(REF_COLOURS[r.reference.item.asset_id] ?? "#888888", 96, 128);
@@ -211,6 +238,7 @@ export function ReferenceTrayDemo() {
     <div className="grid gap-6 sm:grid-cols-2">
       <ReferenceTray
         plan={PLAN}
+        delivery={DELIVERY(false)}
         pending={false}
         error={null}
         edited
@@ -227,6 +255,19 @@ export function ReferenceTrayDemo() {
         error={null}
         edited={false}
         uploading
+        uploadError={null}
+        onRemove={noop}
+        onUpload={noop}
+        onReset={noop}
+        thumbnailSrc={thumb}
+      />
+      <ReferenceTray
+        plan={PLAN}
+        delivery={DELIVERY(true)}
+        pending={false}
+        error={null}
+        edited={false}
+        uploading={false}
         uploadError={null}
         onRemove={noop}
         onUpload={noop}

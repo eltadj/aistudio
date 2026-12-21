@@ -11,6 +11,7 @@ import {
   type ParamValue,
   type ReferenceOverride,
   defaultValues,
+  lostTags,
   modelsOf,
   referenceMedia,
   specDraft,
@@ -174,6 +175,7 @@ export function Composer({
   });
 
   const blocking = planData?.problems.find((p) => p.blocking);
+  const lost = estimateCurrent ? lostTags(estimate.data?.delivery) : [];
   let disabledReason: string | null = null;
   if (disabled) disabledReason = "Exploration archivée : restaurez-la pour générer.";
   else if (capabilities.isSuccess && !model) disabledReason = wording.noModel;
@@ -181,6 +183,11 @@ export function Composer({
   else if (plan.isError) disabledReason = plan.error.message;
   else if (blocking) disabledReason = blocking.message;
   else if (estimate.isError) disabledReason = estimate.error.message;
+  else if (lost.length)
+    disabledReason =
+      lost.length > 1
+        ? `${lost.join(", ")} ne partent pas avec la requête : le modèle ne les recevrait pas.`
+        : `${lost[0]} ne part pas avec la requête : le modèle ne la recevrait pas.`;
 
   const send = (confirmUsd: number | null) => {
     if (!spec) return;
@@ -229,6 +236,7 @@ export function Composer({
       />
       <ReferenceTray
         plan={planData}
+        delivery={body && estimateCurrent ? estimate.data?.delivery : undefined}
         pending={body !== null && !planCurrent && !plan.isError}
         error={plan.isError ? plan.error.message : null}
         edited={overrides.length > 0}
