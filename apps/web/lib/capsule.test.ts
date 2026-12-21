@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  addReferenceRequest,
+  addRoles,
   type CapsuleBuild,
   type CapsuleCheck,
   type CapsuleItem,
@@ -335,5 +337,42 @@ describe("differing (ST-17)", () => {
     ] as const;
     expect(differing({ aspects: [...aspects] }).map((a) => a.aspect)).toEqual(["hair", "style"]);
     expect(differing({ aspects: [] })).toEqual([]);
+  });
+});
+
+describe("« Ajouter aux références » (ST-19)", () => {
+  it("offers the roles of the entity's kind, the usual one first", () => {
+    expect(addRoles("character").map((r) => r.role)[0]).toBe("view");
+    expect(addRoles("location").map((r) => r.label)).toContain("Plan du lieu");
+    expect(addRoles("prop").some((r) => r.role === "expression")).toBe(false);
+  });
+
+  it("promotes a Lab output and adds any other image, approving both, with what the role asks", () => {
+    const choice = { entityId: "e1", role: "view" as const, yaw: 45, expression: "joy" };
+    expect(addReferenceRequest({ assetId: "a1", outputId: "o1" }, choice)).toEqual({
+      kind: "output",
+      outputId: "o1",
+      body: {
+        entity_id: "e1",
+        role: "view",
+        attrs: { ir_version: "1", view_yaw: 45 },
+        approve: true,
+      },
+    });
+    expect(
+      addReferenceRequest({ assetId: "a1" }, { ...choice, role: "expression", yaw: null }),
+    ).toEqual({
+      kind: "asset",
+      entityId: "e1",
+      body: {
+        asset_id: "a1",
+        role: "expression",
+        attrs: { ir_version: "1", expression: "joy" },
+        approve: true,
+      },
+    });
+    expect(
+      addReferenceRequest({ assetId: "a1" }, { ...choice, role: "detail" }).body.attrs,
+    ).toBeNull();
   });
 });

@@ -358,3 +358,65 @@ async def test_missing_cells_can_be_made_alone(
         json={"backend_id": "fake.image", "sets": [{"set": "views", "only": ["top"]}]},
     )
     assert r.status_code == 422, r.text
+
+
+async def test_any_image_is_added_to_the_references_and_approved_in_one_gesture(
+    lab: Lab, db: Database, object_store: ObjectStore
+) -> None:
+    """ST-19: from any image, a person picks the entity and the role and approves at once; an
+    image already proposed in that role is approved, an agent may not do it."""
+    _, arthur, concepts, views = await with_views(lab, db, object_store)
+    eid = arthur["entity_id"]
+
+    # A Lab output, with a role and an expression said in the gesture.
+    r = await lab.api.post(
+        f"/generation-outputs/{concepts[1]['id']}/promote",
+        json={"role": "expression", "attrs": {"expression": "joy"}, "approve": True},
+        headers=key(),
+    )
+    assert r.status_code == 201, r.text
+    item = r.json()
+    assert (item["role"], item["status"], item["attrs"]["expression"]) == (
+        "expression",
+        "approved",
+        "joy",
+    )
+
+    # A sheet view already proposed as a candidate: the same gesture approves it, no duplicate.
+    r = await lab.api.post(f"/generation-outputs/{views[2]['id']}/promote", json={}, headers=key())
+    candidate = r.json()
+    assert candidate["status"] == "candidate"
+    r = await lab.api.post(
+        f"/generation-outputs/{views[2]['id']}/promote", json={"approve": True}, headers=key()
+    )
+    assert r.status_code == 201, r.text
+    assert (r.json()["id"], r.json()["status"]) == (candidate["id"], "approved")
+    again = await lab.api.post(
+        f"/generation-outputs/{views[2]['id']}/promote", json={"approve": True}, headers=key()
+    )
+    assert (again.json()["id"], again.json()["status"]) == (candidate["id"], "approved")
+
+    # Any stored image (here an output's asset, by its id) onto the entity, with its angle.
+    r = await lab.api.post(
+        f"/entities/{eid}/capsule",
+        json={
+            "asset_id": views[4]["asset"]["id"],
+            "role": "view",
+            "attrs": {"view_yaw": 90},
+            "approve": True,
+        },
+        headers=key(),
+    )
+    assert r.status_code == 201, r.text
+    assert (r.json()["status"], r.json()["view_yaw"]) == ("approved", 90)
+
+    # An agent only proposes.
+    r = await lab.api.post(
+        f"/generation-outputs/{views[5]['id']}/promote",
+        json={"approve": True},
+        headers={**AGENT, **key()},
+    )
+    assert r.status_code == 403, r.text
+    approved = await capsule(lab, eid, status="approved")
+    assert {i["id"] for i in approved} >= {item["id"], candidate["id"]}
+    assert views[5]["asset"]["id"] not in {i["asset"]["id"] for i in approved}

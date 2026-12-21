@@ -123,19 +123,31 @@ async def add_reference(
     actor: ActorDep,
     idem: IdempotencyDep,
 ) -> JSONResponse:
-    """Add a reference as `candidate`."""
+    """Add a reference as `candidate`; with `approve`, a person adds and approves it in one
+    gesture (« Ajouter aux références », ST-19)."""
     if (replay := await idem.replay(session)) is not None:
         return replay
-    item = await CapsuleService(session).add(
+    service = CapsuleService(session)
+    attrs = (
+        body.attrs.model_dump(mode="json", exclude_none=True, exclude={"ir_version"})
+        if body.attrs is not None
+        else None
+    )
+    yaw = body.view_yaw if body.view_yaw is not None else (attrs or {}).get("view_yaw")
+    existing = await service.live(entity_id, body.asset_id, body.role) if body.approve else None
+    item = existing or await service.add(
         entity_id,
         body.asset_id,
         role=body.role,
         actor=actor,
         tags=body.tags,
-        view_yaw=body.view_yaw,
+        view_yaw=yaw,
         view_pitch=body.view_pitch,
         outfit_slug=body.outfit_slug,
+        attrs=attrs,
     )
+    if body.approve:
+        item = await service.approve_in_place(item, actor=actor)
     return await idem.respond(session, 201, await item_out(session, item))
 
 
@@ -224,6 +236,7 @@ async def promote_output(
         role=body.role,
         attrs=body.attrs,
         outfit_slug=body.outfit_slug,
+        approve=body.approve,
     )
     return await idem.respond(session, 201, await item_out(session, item))
 

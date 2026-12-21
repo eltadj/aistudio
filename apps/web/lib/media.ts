@@ -19,6 +19,10 @@ export interface MediaItem {
   sha256: string | null;
   /** The stored asset, when known: the viewer offers its download (ST-18). */
   assetId?: string | null;
+  /** The Lab output it is, when it is one: added to the references with its metadata. */
+  outputId?: string | null;
+  /** The entity it shows, when known: « Ajouter aux références » proposes it first. */
+  entityId?: string | null;
 }
 
 /** Ratio drawn for audio, which has no picture: a waveform band. */

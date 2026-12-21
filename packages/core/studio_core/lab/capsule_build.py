@@ -472,7 +472,10 @@ class PromotionService:
         role: str | None = None,
         attrs: ReferenceAttrs | None = None,
         outfit_slug: str | None = None,
+        approve: bool = False,
     ) -> models.CapsuleItem:
+        """`approve`: « Ajouter aux références » (ST-19), a person adds and approves in one
+        gesture; an image already proposed in that role is approved rather than refused."""
         o, g = models.GenerationOutput, models.Generation
         row = (
             await self.session.execute(
@@ -523,7 +526,12 @@ class PromotionService:
         )
         known, _ = split_attrs(merged)
         clean = known.model_dump(mode="json", exclude_none=True, exclude={"ir_version"})
-        item = await CapsuleService(self.session).add(
+        capsules = CapsuleService(self.session)
+        if approve and (existing := await capsules.live(entity.id, output.asset_id, role)):
+            if output.state == "new":
+                output.state = "kept"
+            return await capsules.approve_in_place(existing, actor=actor)
+        item = await capsules.add(
             entity.id,
             output.asset_id,
             role=role,
@@ -536,6 +544,8 @@ class PromotionService:
         )
         if output.state == "new":
             output.state = "kept"
+        if approve:
+            item = await capsules.approve_in_place(item, actor=actor)
         return item
 
     async def promote_many(

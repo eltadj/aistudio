@@ -12,7 +12,12 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { browserApi, unwrap } from "./browser-api";
-import type { CapsuleBuild } from "./capsule";
+import {
+  type AddReferenceChoice,
+  type CapsuleBuild,
+  type CapsuleItem,
+  addReferenceRequest,
+} from "./capsule";
 import { key } from "./lab-queries";
 
 /** The most references a board loads (the API's largest page). */
@@ -66,6 +71,77 @@ export function usePromoteOutputs(entityId: string | null | undefined) {
           body: { output_ids: outputIds },
         }),
       ),
+    onSuccess: refresh,
+  });
+}
+
+/** The approved references of an entity: what « Ajouter aux références » shows before
+ * adding, and what the next generation with it may use. */
+export function useActiveReferences(entityId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["entities", entityId, "capsule", "approved"],
+    enabled: Boolean(entityId),
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/entities/{entity_id}/capsule", {
+          params: {
+            path: { entity_id: entityId! },
+            query: { status: ["approved"], limit: BOARD_LIMIT },
+          },
+        }),
+      ).items,
+  });
+}
+
+/** The entities an image can become a reference of: drafts of the Lab included, archived ones
+ * left out; those with a body (characters, creatures, places, props, outfits). */
+export function useReferenceTargets(universeId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["universes", universeId, "entities", "reference-targets"],
+    enabled: Boolean(universeId),
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/universes/{universe_id}/entities", {
+          params: {
+            path: { universe_id: universeId! },
+            query: {
+              kind: ["character", "creature", "location", "prop", "outfit"],
+              lifecycle: ["draft", "candidate", "approved", "canonical"],
+              limit: BOARD_LIMIT,
+            },
+          },
+        }),
+      ).items,
+  });
+}
+
+/** « Ajouter aux références » (ST-19): any image onto an entity, in a role, approved by the
+ * person in the same gesture. */
+export function useAddReference() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async ({
+      media,
+      choice,
+    }: {
+      media: { assetId: string; outputId?: string | null };
+      choice: AddReferenceChoice;
+    }): Promise<CapsuleItem> => {
+      const request = addReferenceRequest(media, choice);
+      if (request.kind === "output")
+        return unwrap(
+          await browserApi.POST("/api/v1/generation-outputs/{output_id}/promote", {
+            params: { path: { output_id: request.outputId }, header: key() },
+            body: request.body,
+          }),
+        );
+      return unwrap(
+        await browserApi.POST("/api/v1/entities/{entity_id}/capsule", {
+          params: { path: { entity_id: request.entityId }, header: key() },
+          body: request.body,
+        }),
+      );
+    },
     onSuccess: refresh,
   });
 }

@@ -386,7 +386,10 @@ export function galleryParamsToSearch(filter: GalleryFilter, output: string | nu
 
 /** An output as the media components show it; the grid draws its thumbnail. */
 export function outputMedia(output: GenerationOutput, total: number): MediaItem {
-  return assetMedia(output.asset, outputLabel(output.index, total), output.id);
+  return {
+    ...assetMedia(output.asset, outputLabel(output.index, total), output.id),
+    outputId: output.id,
+  };
 }
 
 /** Any stored image, video or sound as the viewer shows it; `id` defaults to the asset's. */

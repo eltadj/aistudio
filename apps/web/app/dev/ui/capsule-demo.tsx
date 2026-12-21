@@ -5,6 +5,7 @@
  * incomplete with a flagged view, complete) and the inbox's queue. Frozen data; images inline.
  */
 import { useState } from "react";
+import { AddReferenceForm, type ReferenceTarget } from "@/components/capsule/add-reference";
 import { CapsuleCard } from "@/components/capsule/capsule-card";
 import { IdentityAnalysisView } from "@/components/capsule/identity-analysis";
 import { IdentityGauge } from "@/components/capsule/identity-gauge";
@@ -607,6 +608,81 @@ export function InboxDemo() {
         onApprove={noop}
         onAnchor={noop}
         onReject={noop}
+      />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- « Ajouter aux références »
+const TARGETS: ReferenceTarget[] = [
+  { id: "arthur", name: "Arthur", kind: "character" },
+  { id: "laverie", name: "La laverie", kind: "location" },
+];
+const PICTURE = { label: "Sortie 2/4", src: "" };
+
+/** ST-19: ready for Arthur (a view, its angle, his three approved references); a place's
+ * roles; done; an error; an empty universe. */
+export function AddReferenceDemo() {
+  const approved = [ANCHOR, FRONT, LEFT].map((i) => ({ ...i, status: "approved" as const }));
+  return (
+    <div className="flex flex-wrap items-start gap-4">
+      <AddReferenceForm
+        media={PICTURE}
+        targets={TARGETS}
+        initialEntityId="arthur"
+        active={approved}
+        srcOf={capsuleSrc}
+        pending={false}
+        error={null}
+        done={null}
+        onSubmit={noop}
+        onClose={noop}
+      />
+      <AddReferenceForm
+        media={PICTURE}
+        targets={TARGETS}
+        initialEntityId="laverie"
+        active={[]}
+        srcOf={capsuleSrc}
+        pending={false}
+        error={null}
+        done={null}
+        onSubmit={noop}
+        onClose={noop}
+      />
+      <AddReferenceForm
+        media={PICTURE}
+        targets={TARGETS}
+        initialEntityId="arthur"
+        active={[...approved, { ...SMILE, status: "approved" as const }]}
+        srcOf={capsuleSrc}
+        pending={false}
+        error={null}
+        done={{ item: { ...SMILE, status: "approved" }, entity: "Arthur" }}
+        onSubmit={noop}
+        onClose={noop}
+      />
+      <AddReferenceForm
+        media={PICTURE}
+        targets={TARGETS}
+        initialEntityId="arthur"
+        active={approved}
+        srcOf={capsuleSrc}
+        pending={false}
+        error="Seule une personne approuve une référence."
+        done={null}
+        onSubmit={noop}
+        onClose={noop}
+      />
+      <AddReferenceForm
+        media={PICTURE}
+        targets={[]}
+        active={undefined}
+        pending={false}
+        error={null}
+        done={null}
+        onSubmit={noop}
+        onClose={noop}
       />
     </div>
   );

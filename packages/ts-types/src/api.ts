@@ -758,7 +758,8 @@ export interface paths {
         put?: never;
         /**
          * Add Reference
-         * @description Add a reference as `candidate`.
+         * @description Add a reference as `candidate`; with `approve`, a person adds and approves it in one
+         *     gesture (« Ajouter aux références », ST-19).
          */
         post: operations["add_reference_api_v1_entities__entity_id__capsule_post"];
         delete?: never;
@@ -1908,10 +1909,18 @@ export interface components {
         /** CapsuleItemIn */
         CapsuleItemIn: {
             /**
+             * Approve
+             * @description Add and approve in one gesture (people only); an image already proposed in that role is approved
+             * @default false
+             */
+            approve: boolean;
+            /**
              * Asset Id
              * Format: uuid
              */
             asset_id: string;
+            /** @description Metadata (expression, pose…); its view_yaw is the angle */
+            attrs?: components["schemas"]["ReferenceAttrs"] | null;
             /** Outfit Slug */
             outfit_slug?: string | null;
             /**
@@ -4709,6 +4718,12 @@ export interface components {
          * @description A Lab output becomes a candidate reference (step 10).
          */
         PromoteIn: {
+            /**
+             * Approve
+             * @description Add and approve in one gesture (people only); an image already proposed in that role is approved
+             * @default false
+             */
+            approve: boolean;
             /** @description Corrections to its attrs */
             attrs?: components["schemas"]["ReferenceAttrs"] | null;
             /**

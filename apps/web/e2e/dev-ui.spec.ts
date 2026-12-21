@@ -787,6 +787,53 @@ test.describe("component gallery: references and capsule", () => {
   });
 });
 
+test.describe("component gallery: add to references", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/dev/ui");
+  });
+
+  test("add to references: the entity, its kind's roles, its active references, done, an error, nothing to add to", async ({
+    page,
+  }) => {
+    const forms = page.getByTestId("section-add-reference").getByTestId("add-reference");
+    await expect(forms).toHaveCount(5);
+    const arthur = forms.nth(0);
+    await expect(arthur.getByTestId("add-reference-entity")).toHaveValue("arthur");
+    const roles = arthur.getByTestId("add-reference-role");
+    await expect(roles.first()).toHaveAttribute("aria-pressed", "true");
+    await expect(roles.first()).toHaveText("Vue");
+    await expect(arthur.getByRole("slider", { name: "Angle de la vue" })).toBeVisible();
+    await arthur.locator('[data-role="expression"]').click();
+    await expect(arthur.getByRole("combobox", { name: "Expression" })).toBeVisible();
+    await expect(arthur.getByTestId("add-reference-active")).toContainText(
+      "Références actives de Arthur (3)",
+    );
+    const active = arthur.getByTestId("add-reference-active-item").locator("img");
+    await expect(active).toHaveCount(3);
+    expect(await centreColour(active.first())).toBe("#8a6fb0");
+    await expect(arthur.getByTestId("add-reference-submit")).toHaveText("Ajouter et approuver");
+
+    const place = forms.nth(1);
+    await expect(place.getByTestId("add-reference-role")).toHaveText([
+      "Plan du lieu",
+      "Perspective",
+      "Élément fixe",
+      "Ancre (référence officielle)",
+      "Style",
+    ]);
+    await expect(place.getByTestId("add-reference-active")).toContainText("(0)");
+    await expect(forms.nth(2)).toHaveAttribute("data-state", "done");
+    await expect(forms.nth(2).getByTestId("add-reference-done")).toHaveText(
+      "Approuvée comme expression de Arthur.",
+    );
+    await expect(forms.nth(2).getByTestId("add-reference-submit")).toHaveCount(0);
+    await expect(forms.nth(3).getByRole("alert")).toHaveText(
+      "Seule une personne approuve une référence.",
+    );
+    await expect(forms.nth(4).getByTestId("add-reference-empty")).toBeVisible();
+  });
+});
+
 test.describe("component gallery: voice", () => {
   test.beforeEach(async ({ page }) => {
     await openGallery(page);

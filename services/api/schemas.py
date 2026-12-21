@@ -463,6 +463,14 @@ class CapsuleItemIn(_In):
     view_yaw: int | None = Field(default=None, ge=-360, le=360, description="Degrees")
     view_pitch: int | None = Field(default=None, ge=-90, le=90, description="Degrees")
     outfit_slug: Slug | None = None
+    attrs: ReferenceAttrs | None = Field(
+        default=None, description="Metadata (expression, pose…); its view_yaw is the angle"
+    )
+    approve: bool = Field(
+        default=False,
+        description="Add and approve in one gesture (people only); an image already proposed "
+        "in that role is approved",
+    )
 
 
 class CapsuleApproveIn(_In):
@@ -532,6 +540,11 @@ class PromoteIn(_In):
     role: CapsuleRole | None = Field(default=None, description="Default: its sheet set's role")
     attrs: ReferenceAttrs | None = Field(default=None, description="Corrections to its attrs")
     outfit_slug: Slug | None = None
+    approve: bool = Field(
+        default=False,
+        description="Add and approve in one gesture (people only); an image already proposed "
+        "in that role is approved",
+    )
 
 
 class PromoteManyIn(_In):

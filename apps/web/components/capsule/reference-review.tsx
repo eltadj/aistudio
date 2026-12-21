@@ -84,6 +84,7 @@ export function useOpenReferences(
   const openViewer = useViewer(
     images.map((i) => ({
       ...assetMedia(i.asset, referenceLabel(i), i.id),
+      entityId: i.entity_id,
       src: srcOf(i.asset, "full"),
       thumbSrc: srcOf(i.asset, "thumb"),
     })),
@@ -169,7 +170,11 @@ export function ReviewPanel({
   // The reference first, then the anchors it is judged against: C pins it beside each one.
   const openViewer = useViewer(
     [
-      { ...assetMedia(item.asset, label, item.id), src: srcOf(item.asset, "full") },
+      {
+        ...assetMedia(item.asset, label, item.id),
+        entityId: item.entity_id,
+        src: srcOf(item.asset, "full"),
+      },
       ...anchors.map((a, n) => ({
         ...assetMedia(a, `Ancre ${n + 1}`),
         src: srcOf(a, "full"),

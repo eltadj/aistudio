@@ -707,6 +707,7 @@ export function SheetStep({
           busy={signal.isPending}
           error={signal.isError ? signal.error.message : null}
           onSignal={send_signal}
+          entityId={exploration.entity_id}
           actions={actions}
           relaunch={
             unkept.length > 0 && !running
@@ -788,6 +789,7 @@ export function SheetProgress({
   srcOf,
   actions,
   relaunch,
+  entityId,
 }: {
   sheetId: string;
   board: SheetBoard;
@@ -799,6 +801,8 @@ export function SheetProgress({
   srcOf?: (cell: SheetCellView) => string | undefined;
   actions?: CellActions;
   relaunch?: { cells: number; usd: number | null; onRelaunch: () => void };
+  /** The character the sheet is for: « Ajouter aux références » proposes it first. */
+  entityId?: string | null;
 }) {
   const running = board.running;
   const progress = sheetProgress(board.sets);
@@ -808,7 +812,11 @@ export function SheetProgress({
     s.cells.flatMap((c) => (c.output ? [{ cell: c, setLabel: s.label, output: c.output }] : [])),
   );
   const media = shown.map(({ cell, setLabel, output }) => {
-    const item = assetMedia(output.asset, `${setLabel} · ${cell.label}`, output.id);
+    const item = {
+      ...assetMedia(output.asset, `${setLabel} · ${cell.label}`, output.id),
+      outputId: output.id,
+      entityId,
+    };
     const own = srcOf?.(cell);
     return own ? { ...item, src: own, thumbSrc: own } : item;
   });

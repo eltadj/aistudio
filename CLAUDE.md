@@ -144,6 +144,8 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   Any image or video opens the one viewer (ST-18): `useViewer(items, actions)` from `lib/viewer.ts`
   (`GlobalViewer` is mounted in the frame and in `/dev/ui`), wrapped in `components/media/zoomable.tsx`;
   F full screen, C side by side, G whole set, download through `?download=true`.
+  The viewer's « Ajouter aux références » (ST-19, `components/capsule/add-reference.tsx`) sends `approve: true`
+  on promote (a Lab output) or on `POST /entities/{id}/capsule` (any asset): added and approved by a person at once.
   Design tokens live in `apps/web/app/globals.css`; reuse `components/studio` (LifecycleBadge,
   CostChip, RefChip…) and `components/ui` (shadcn/ui style) rather than restyling ad hoc. Show every
   new component state in `/dev/ui`.

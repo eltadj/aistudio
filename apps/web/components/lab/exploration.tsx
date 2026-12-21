@@ -17,6 +17,7 @@ import { animatePrompt, parseAnimate, withAnimate } from "@/lib/animate";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@/components/frame/frame-provider";
 import { useSelection, useSelectionStore } from "@/components/selection-provider";
+import { AddReference } from "@/components/capsule/add-reference";
 import { Viewer } from "@/components/media/viewer";
 import { Button } from "@/components/ui/button";
 import {
@@ -738,6 +739,7 @@ export function ExplorationScreen({
                     <Clapperboard aria-hidden="true" />
                     Animer cette image
                   </Button>
+                  <AddReference media={{ ...item, entityId: exploration.data?.entity_id }} />
                 </>
               )}
             </div>

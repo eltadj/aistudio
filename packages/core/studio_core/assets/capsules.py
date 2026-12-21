@@ -202,6 +202,32 @@ class CapsuleService:
         )
         return item
 
+    async def live(
+        self, entity_id: uuid.UUID, asset_id: uuid.UUID, role: str
+    ) -> models.CapsuleItem | None:
+        """The candidate or approved item holding `asset_id` in `role` for the entity."""
+        ci = models.CapsuleItem
+        found: models.CapsuleItem | None = await self.session.scalar(
+            select(ci).where(
+                ci.entity_id == entity_id,
+                ci.asset_id == asset_id,
+                ci.role == role,
+                ci.status != "retired",
+            )
+        )
+        return found
+
+    async def approve_in_place(
+        self, item: models.CapsuleItem, *, actor: Actor
+    ) -> models.CapsuleItem:
+        """The second half of « Ajouter aux références » (ST-19): a person approves the item in
+        the same gesture; an item already approved is left as it is."""
+        if not actor.is_human:
+            raise Forbidden("only a person approves a reference", item_id=str(item.id))
+        if item.status == "candidate":
+            return await self.approve(item.id, actor=actor)
+        return item
+
     async def update(
         self,
         item_id: uuid.UUID,

@@ -57,6 +57,7 @@ import { HomePartsDemo, StartFormDemo } from "./start-demo";
 import { VoiceStepDemo } from "./voice-demo";
 import { CanonStepDemo, ToastDemo } from "./canon-demo";
 import {
+  AddReferenceDemo,
   CapsuleCardDemo,
   IdentityGaugeDemo,
   InboxDemo,
@@ -790,6 +791,14 @@ export function Gallery() {
         note="File de la boîte de validation : la candidate d’Arthur jugée contre son ancre, puis une vue de Mira sous le seuil ; la file vide."
       >
         <InboxDemo />
+      </Section>
+
+      <Section
+        id="add-reference"
+        title="Ajouter aux références"
+        note="Depuis n’importe quelle image de la visionneuse : l’entité, le rôle (angle d’une vue, expression), les références déjà actives, puis « Ajouter et approuver ». Prête pour Arthur ; les rôles d’un lieu ; faite ; une erreur ; un univers sans personnage ni lieu."
+      >
+        <AddReferenceDemo />
       </Section>
 
       <Section

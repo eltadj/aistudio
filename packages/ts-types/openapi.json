@@ -747,10 +747,27 @@
       "CapsuleItemIn": {
         "additionalProperties": false,
         "properties": {
+          "approve": {
+            "default": false,
+            "description": "Add and approve in one gesture (people only); an image already proposed in that role is approved",
+            "title": "Approve",
+            "type": "boolean"
+          },
           "asset_id": {
             "format": "uuid",
             "title": "Asset Id",
             "type": "string"
+          },
+          "attrs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceAttrs"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Metadata (expression, pose…); its view_yaw is the angle"
           },
           "outfit_slug": {
             "anyOf": [
@@ -7479,6 +7496,12 @@
         "additionalProperties": false,
         "description": "A Lab output becomes a candidate reference (step 10).",
         "properties": {
+          "approve": {
+            "default": false,
+            "description": "Add and approve in one gesture (people only); an image already proposed in that role is approved",
+            "title": "Approve",
+            "type": "boolean"
+          },
           "attrs": {
             "anyOf": [
               {
@@ -13469,7 +13492,7 @@
         ]
       },
       "post": {
-        "description": "Add a reference as `candidate`.",
+        "description": "Add a reference as `candidate`; with `approve`, a person adds and approves it in one\ngesture (« Ajouter aux références », ST-19).",
         "operationId": "add_reference_api_v1_entities__entity_id__capsule_post",
         "parameters": [
           {

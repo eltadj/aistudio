@@ -312,3 +312,81 @@ export function staleBuild(
     a.size === b.size && [...a].every((x) => b.has(x));
   return !same(now, then) || !same(anchorsNow, anchorsThen);
 }
+
+// ---------------------------------------------------------------- « Ajouter aux références »
+/** A role offered by « Ajouter aux références » (ST-19), named for the entity's kind. */
+export interface AddRole {
+  role: CapsuleRole;
+  label: string;
+  /** What the role asks next: an angle, an expression, or nothing. */
+  asks: "yaw" | "expression" | null;
+}
+
+const CHARACTER_ROLES: AddRole[] = [
+  { role: "view", label: "Vue", asks: "yaw" },
+  { role: "expression", label: "Expression", asks: "expression" },
+  { role: "outfit", label: "Tenue", asks: null },
+  { role: "detail", label: "Détail", asks: null },
+  { role: "anchor", label: "Ancre (référence officielle)", asks: null },
+  { role: "style", label: "Style", asks: null },
+];
+
+const LOCATION_ROLES: AddRole[] = [
+  { role: "plate", label: "Plan du lieu", asks: null },
+  { role: "view", label: "Perspective", asks: "yaw" },
+  { role: "detail", label: "Élément fixe", asks: null },
+  { role: "anchor", label: "Ancre (référence officielle)", asks: null },
+  { role: "style", label: "Style", asks: null },
+];
+
+const OTHER_ROLES: AddRole[] = [
+  { role: "view", label: "Vue", asks: "yaw" },
+  { role: "detail", label: "Détail", asks: null },
+  { role: "anchor", label: "Ancre (référence officielle)", asks: null },
+  { role: "style", label: "Style", asks: null },
+];
+
+/** The roles an image can take for an entity of `kind`, the usual one first. */
+export function addRoles(kind: string): AddRole[] {
+  if (kind === "character" || kind === "creature") return CHARACTER_ROLES;
+  if (kind === "location") return LOCATION_ROLES;
+  return OTHER_ROLES;
+}
+
+export interface AddReferenceChoice {
+  entityId: string;
+  role: CapsuleRole;
+  yaw: number | null;
+  expression: string | null;
+}
+
+/** The request « Ajouter et approuver » sends: a Lab output is promoted (its tags and
+ * metadata come along), any other stored image is added by its asset. Both approve at once. */
+export function addReferenceRequest(
+  media: { assetId: string; outputId?: string | null },
+  choice: AddReferenceChoice,
+):
+  | {
+      kind: "output";
+      outputId: string;
+      body: Schemas["PromoteIn"];
+    }
+  | { kind: "asset"; entityId: string; body: Schemas["CapsuleItemIn"] } {
+  const attrs: Schemas["ReferenceAttrs"] = { ir_version: "1" };
+  const asks = [...CHARACTER_ROLES, ...LOCATION_ROLES].find((r) => r.role === choice.role)?.asks;
+  if (asks === "yaw" && choice.yaw !== null) attrs.view_yaw = choice.yaw;
+  if (asks === "expression" && choice.expression) attrs.expression = choice.expression;
+  const said = Object.keys(attrs).length > 1 ? attrs : null;
+  if (media.outputId) {
+    return {
+      kind: "output",
+      outputId: media.outputId,
+      body: { entity_id: choice.entityId, role: choice.role, attrs: said, approve: true },
+    };
+  }
+  return {
+    kind: "asset",
+    entityId: choice.entityId,
+    body: { asset_id: media.assetId, role: choice.role, attrs: said, approve: true },
+  };
+}
