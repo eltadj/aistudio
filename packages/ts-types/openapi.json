@@ -8429,6 +8429,33 @@
         "title": "RulesOut",
         "type": "object"
       },
+      "SheetCellApprovalOut": {
+        "description": "A cell approved in one gesture (ST-15): the image kept, its approved reference, and the\nreferences the cell held before, now retired.",
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/SheetChoiceOut"
+          },
+          "item": {
+            "$ref": "#/components/schemas/CapsuleItemOut"
+          },
+          "retired": {
+            "description": "Capsule items retired: the cell's former reference",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Retired",
+            "type": "array"
+          }
+        },
+        "required": [
+          "choice",
+          "item",
+          "retired"
+        ],
+        "title": "SheetCellApprovalOut",
+        "type": "object"
+      },
       "SheetCellOut": {
         "properties": {
           "attrs": {
@@ -14294,6 +14321,98 @@
           }
         ],
         "summary": "Choose Cell",
+        "tags": [
+          "sheets"
+        ]
+      }
+    },
+    "/api/v1/explorations/{exploration_id}/character-sheet/cells/{set_key}/{cell_key}/approve": {
+      "post": {
+        "description": "Keep the image for the cell and make it an approved reference of the character, in one\ngesture (ST-15). The cell's former reference is retired unless it is an anchor. People\nonly; the same checks as keeping (`confirm`).",
+        "operationId": "approve_cell_api_v1_explorations__exploration_id__character_sheet_cells__set_key___cell_key__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exploration_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exploration Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "set_key",
+            "required": true,
+            "schema": {
+              "title": "Set Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "cell_key",
+            "required": true,
+            "schema": {
+              "title": "Cell Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SheetChoiceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetCellApprovalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "cell_check_required: the image needs a confirmation"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Approve Cell",
         "tags": [
           "sheets"
         ]

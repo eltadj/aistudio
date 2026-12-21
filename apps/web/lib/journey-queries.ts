@@ -240,6 +240,35 @@ export function useChooseCell(explorationId: string) {
   });
 }
 
+/** Keep an image for a cell and approve it as a reference of the character, in one gesture
+ * (ST-15); the cell's former reference retires unless it is an anchor. */
+export function useApproveCell(explorationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      set,
+      cell,
+      outputId,
+      confirm,
+    }: CellTarget & { outputId: string; confirm: boolean }) =>
+      unwrap(
+        await browserApi.POST(
+          "/api/v1/explorations/{exploration_id}/character-sheet/cells/{set_key}/{cell_key}/approve",
+          {
+            params: { path: { exploration_id: explorationId, set_key: set, cell_key: cell } },
+            body: { output_id: outputId, confirm },
+          },
+        ),
+      ),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["explorations", explorationId, "sheet-cells"] }),
+        queryClient.invalidateQueries({ queryKey: ["generations"] }),
+        queryClient.invalidateQueries({ queryKey: ["entities"] }),
+      ]),
+  });
+}
+
 export function useClearCell(explorationId: string) {
   const queryClient = useQueryClient();
   return useMutation({

@@ -14,6 +14,7 @@ import {
   missingRequest,
   neighbour,
   nextCandidate,
+  outsideChecklist,
   proposable,
   referenceLabel,
   reviewKey,
@@ -243,6 +244,25 @@ describe("checklist", () => {
     ]);
     expect(missingCount(request)).toBe(3);
     expect(missingRequest([check({ ok: true })])).toEqual([]);
+  });
+
+  it("says which approved references fill no checklist line", () => {
+    const front = item({ id: "front", status: "approved", view_yaw: 0 });
+    const anchor = item({ id: "anchor", status: "approved", role: "anchor", is_anchor: true });
+    const voice = item({ id: "voice", status: "approved", role: "voice" });
+    const loose = item({ id: "loose", status: "approved" });
+    const candidate = item({ id: "cand" });
+    const build = {
+      checks: [
+        check({ key: "anchor" }),
+        check({ key: "views", slots: [slot("front", "front"), slot("back")] }),
+        check({ key: "voice" }),
+      ],
+    };
+    expect([...outsideChecklist(build, [front, anchor, voice, loose, candidate])]).toEqual([
+      "loose",
+    ]);
+    expect([...outsideChecklist({ checks: [] }, [front, voice])]).toEqual(["front", "voice"]);
   });
 
   it("shows coverage capped at what is needed", () => {

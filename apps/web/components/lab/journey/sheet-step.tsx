@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Ban,
+  BadgeCheck,
   Check,
   Images,
   Pause,
@@ -17,6 +18,7 @@ import { CostChip } from "@/components/studio/cost-chip";
 import { TagChip } from "@/components/studio/tag-chip";
 import { Thumb } from "@/components/studio/thumb";
 import { Button } from "@/components/ui/button";
+import { useCapsuleBoard } from "@/lib/capsule-queries";
 import { assetContentUrl } from "@/lib/browser-api";
 import { formatUsd, formatYaw } from "@/lib/format";
 import {
@@ -29,6 +31,7 @@ import {
   type SheetSetRequest,
   outputIssues,
   sheetBoard,
+  withReferences,
   sheetProgress,
   sheetRequest,
   tickedTotal,
@@ -38,6 +41,7 @@ import {
   type CellTarget,
   cellCheckIssues,
   isConflict,
+  useApproveCell,
   useChooseCell,
   useClearCell,
   useLaunchSheet,
@@ -94,6 +98,9 @@ function requestUsd(request: readonly SheetSetRequest[], perCell: Record<string,
 /** Keeping, replacing, regenerating a cell; absent in the gallery's read-only demos. */
 export interface CellActions {
   keep: (cell: CellTarget, output: GenerationOutput, generation: Generation | null) => void;
+  /** Keep and approve as a reference of the character, one gesture (ST-15); absent when the
+   * exploration works on no character. */
+  approve?: (cell: CellTarget, output: GenerationOutput, generation: Generation | null) => void;
   clear: (cell: CellTarget) => void;
   regenerate?: (cell: SheetCellView) => void;
   replace: (cell: SheetCellView) => void;
@@ -130,6 +137,7 @@ function Cell({
       data-key={cell.key}
       data-output-id={o?.id}
       data-chosen={cell.chosen ? "true" : "false"}
+      data-reference={cell.reference ?? undefined}
       data-issues={cell.issues.join(" ") || undefined}
       data-versions={cell.versions.length}
       data-yaw={yaw ?? undefined}
@@ -160,7 +168,16 @@ function Cell({
             {o && making ? "Nouvelle version…" : STATE_LABELS[cell.state]}
           </span>
         )}
-        {cell.chosen && (
+        {cell.reference === "approved" ? (
+          <span
+            className="absolute top-1 left-1 inline-flex items-center gap-0.5 rounded bg-approved-soft px-1 text-[0.6875rem] text-approved"
+            data-testid="cell-reference"
+            title="Référence approuvée de la capsule"
+          >
+            <BadgeCheck aria-hidden="true" className="size-3" />
+            Référence
+          </span>
+        ) : cell.chosen ? (
           <span
             className="absolute top-1 left-1 inline-flex items-center gap-0.5 rounded bg-approved-soft px-1 text-[0.6875rem] text-approved"
             data-testid="cell-kept"
@@ -168,7 +185,7 @@ function Cell({
             <Check aria-hidden="true" className="size-3" />
             Gardée
           </span>
-        )}
+        ) : null}
         {cell.issues.length > 0 && (
           <span
             className="absolute top-1 right-1 inline-flex items-center gap-0.5 rounded bg-candidate-soft px-1 text-[0.6875rem] text-candidate"
@@ -194,6 +211,19 @@ function Cell({
       )}
       {actions && (
         <div className="flex flex-wrap items-center gap-0.5">
+          {o && actions.approve && cell.reference !== "approved" && (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={`Approuver ${cell.label} comme référence`}
+              title="Garder cette image pour la case et l’approuver comme référence de la capsule"
+              disabled={actions.busy || making}
+              className="text-approved"
+              onClick={() => actions.approve?.(target, o, cell.generation)}
+            >
+              <BadgeCheck aria-hidden="true" />
+            </Button>
+          )}
           {o && !cell.chosen && (
             <Button
               variant="ghost"
@@ -340,7 +370,10 @@ export function SheetStep({
   const choices = useSheetChoices(exploration.id);
   const choose = useChooseCell(exploration.id);
   const clear = useClearCell(exploration.id);
+  const approveCell = useApproveCell(exploration.id);
+  const capsule = useCapsuleBoard(exploration.entity_id);
   const [pending, setPending] = useState<{
+    mode: "keep" | "approve";
     cell: CellTarget;
     label: string;
     outputId: string;
@@ -349,8 +382,9 @@ export function SheetStep({
   const [replacing, setReplacing] = useState<SheetCellView | null>(null);
 
   const board = useMemo(
-    () => sheetBoard(generations, choices.data ?? [], available),
-    [generations, choices.data, available],
+    () =>
+      withReferences(sheetBoard(generations, choices.data ?? [], available), capsule.data ?? []),
+    [generations, choices.data, available, capsule.data],
   );
   const sheetId = board.latestSheetId;
   const running = board.running;
@@ -399,49 +433,58 @@ export function SheetStep({
   const labelOf = (cell: CellTarget) =>
     board.sets.find((s) => s.set === cell.set)?.cells.find((c) => c.key === cell.cell)?.label ??
     cell.cell;
-  const keep = (
+  /** Keep an image for a cell, or keep and approve it as a reference: a suspicious image
+   * asks first (here, or after the server's 409). */
+  const decide = (
+    mode: "keep" | "approve",
     cell: CellTarget,
     output: GenerationOutput,
     generation: Generation | null,
     confirm = false,
   ) => {
+    const ask = (messages: string[]) =>
+      setPending({ mode, cell, label: labelOf(cell), outputId: output.id, messages });
     const issues = outputIssues(output, generation);
-    if (issues.length && !confirm) {
-      setPending({
-        cell,
-        label: labelOf(cell),
-        outputId: output.id,
-        messages: issues.map((i) => ISSUE_TEXT[i]),
-      });
-      return;
-    }
-    choose.mutate(
-      { ...cell, outputId: output.id, confirm },
-      {
-        onSuccess: () => {
-          setPending(null);
-          setReplacing(null);
-        },
-        onError: (error) => {
-          const messages = cellCheckIssues(error);
-          if (messages) setPending({ cell, label: labelOf(cell), outputId: output.id, messages });
-        },
+    if (issues.length && !confirm) return ask(issues.map((i) => ISSUE_TEXT[i]));
+    const options = {
+      onSuccess: () => {
+        setPending(null);
+        setReplacing(null);
       },
-    );
+      onError: (error: Error) => {
+        const messages = cellCheckIssues(error);
+        if (messages) ask(messages);
+      },
+    };
+    const variables = { ...cell, outputId: output.id, confirm };
+    if (mode === "approve") approveCell.mutate(variables, options);
+    else choose.mutate(variables, options);
   };
+  const keep = (
+    cell: CellTarget,
+    output: GenerationOutput,
+    generation: Generation | null,
+    confirm = false,
+  ) => decide("keep", cell, output, generation, confirm);
   const confirmPending = () => {
     if (!pending) return;
     const found = library.find((x) => x.o.id === pending.outputId);
-    if (found) keep(pending.cell, found.o, found.g, true);
-    else choose.mutate({ ...pending.cell, outputId: pending.outputId, confirm: true });
+    const variables = { ...pending.cell, outputId: pending.outputId, confirm: true };
+    if (found) decide(pending.mode, pending.cell, found.o, found.g, true);
+    else if (pending.mode === "approve") approveCell.mutate(variables);
+    else choose.mutate(variables);
   };
   const actions: CellActions = {
     keep,
+    approve: exploration.entity_id
+      ? (cell, output, generation) => decide("approve", cell, output, generation)
+      : undefined,
     clear: (cell) => clear.mutate(cell),
     regenerate: (cell) => relaunch([{ set: cell.set, extra: [], only: [cell.key] }]),
     replace: (cell) => setReplacing(cell),
     cellUsd: perCell,
-    busy: choose.isPending || clear.isPending || launch.isPending || disabled,
+    busy:
+      choose.isPending || approveCell.isPending || clear.isPending || launch.isPending || disabled,
   };
   const unkept = unkeptRequest(board.sets);
   const unkeptUsd = requestUsd(unkept, perCell);
@@ -617,15 +660,23 @@ export function SheetStep({
           data-testid="cell-confirm"
           className="flex flex-col gap-2 rounded-card border border-candidate/60 bg-candidate-soft p-3 text-sm"
         >
-          <p className="font-medium text-ink">Garder cette image pour « {pending.label} » ?</p>
+          <p className="font-medium text-ink">
+            {pending.mode === "approve"
+              ? `Approuver cette image comme référence « ${pending.label} » ?`
+              : `Garder cette image pour « ${pending.label} » ?`}
+          </p>
           <ul className="list-disc pl-5 text-xs text-ink">
             {pending.messages.map((m) => (
               <li key={m}>{m}</li>
             ))}
           </ul>
           <div className="flex gap-2">
-            <Button size="sm" disabled={choose.isPending} onClick={confirmPending}>
-              Garder quand même
+            <Button
+              size="sm"
+              disabled={choose.isPending || approveCell.isPending}
+              onClick={confirmPending}
+            >
+              {pending.mode === "approve" ? "Approuver quand même" : "Garder quand même"}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setPending(null)}>
               Annuler
@@ -633,9 +684,11 @@ export function SheetStep({
           </div>
         </div>
       )}
-      {(choose.isError && !cellCheckIssues(choose.error)) || clear.isError ? (
+      {(choose.isError && !cellCheckIssues(choose.error)) ||
+      (approveCell.isError && !cellCheckIssues(approveCell.error)) ||
+      clear.isError ? (
         <p role="alert" className="text-xs text-danger">
-          {(choose.error ?? clear.error)?.message}
+          {(choose.error ?? approveCell.error ?? clear.error)?.message}
         </p>
       ) : null}
       {board.sets.length > 0 && (

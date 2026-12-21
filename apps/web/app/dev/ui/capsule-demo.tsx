@@ -85,6 +85,8 @@ const ANGRY = ref("angry", {
   band: 9,
   attrs: { ir_version: "1", expression: "colère" },
 });
+/** Approved without an angle: in the capsule, outside the checklist (ST-15). */
+const LOOSE = ref("loose", { status: "approved", band: 10 });
 const ITEMS = [ANCHOR, FRONT, LEFT, RIGHT, PROFILE_LEFT, PROFILE_RIGHT, BACK, SMILE, ANGRY];
 /** The complete capsule: the stranger's profile redrawn as Arthur, everything approved, and
  * the voice chosen at step 11. */
@@ -361,7 +363,7 @@ export function CapsuleCardDemo() {
     <div className="flex flex-col gap-4">
       <CapsuleCard
         build={null}
-        items={ITEMS}
+        items={[...ITEMS, LOOSE]}
         stale={false}
         measure={measure}
         generate={null}
@@ -369,7 +371,7 @@ export function CapsuleCardDemo() {
       />
       <CapsuleCard
         build={build(false)}
-        items={ITEMS}
+        items={[...ITEMS, LOOSE]}
         stale
         measure={measure}
         generate={

@@ -225,7 +225,11 @@ export interface SheetCellView {
   versions: GenerationOutput[];
   generation: Generation | null;
   issues: CellIssueCode[];
+  /** Whether the shown image is a reference of the character (`withReferences`, ST-15). */
+  reference?: CellReference;
 }
+
+export type CellReference = "approved" | "candidate" | null;
 
 export interface SheetSetView {
   set: string;
@@ -271,6 +275,29 @@ const byAge = (a: Generation, b: Generation) =>
  * follow `order` (the kind's presets), then the cells people added. A generation of several
  * cells is an old sheet: its images are listed apart until a person keeps one for a cell.
  */
+/** Marks each cell whose shown image is a live reference of the character: approved wins
+ * over candidate; a retired reference counts for nothing (ST-15). */
+export function withReferences(
+  board: SheetBoard,
+  items: readonly { status: string; asset: { id: string } }[],
+): SheetBoard {
+  const state = new Map<string, CellReference>();
+  for (const i of items) {
+    if (i.status === "approved") state.set(i.asset.id, "approved");
+    else if (i.status === "candidate" && !state.has(i.asset.id)) state.set(i.asset.id, "candidate");
+  }
+  return {
+    ...board,
+    sets: board.sets.map((s) => ({
+      ...s,
+      cells: s.cells.map((c) => ({
+        ...c,
+        reference: c.output ? (state.get(c.output.asset.id) ?? null) : null,
+      })),
+    })),
+  };
+}
+
 export function sheetBoard(
   generations: readonly Generation[],
   choices: readonly SheetChoice[] = [],

@@ -4,7 +4,8 @@
 generation per cell (ADR 0008) and starts CharacterSheetWorkflow, which runs them one after
 the other. A sheet is paused, resumed or cancelled as a whole; each generation can still be
 cancelled. `/character-sheet/cells` holds the image a person keeps for each cell: keeping,
-replacing and clearing a cell are human decisions (an agent token gets 403).
+replacing, approving as a reference and clearing a cell are human decisions (an agent token
+gets 403).
 """
 
 from __future__ import annotations
@@ -30,8 +31,10 @@ from services.api.deps import (
 )
 from services.api.idempotency import IdempotencyDep
 from services.api.schemas import (
+    CapsuleItemOut,
     CapUsageOut,
     GenerationOut,
+    SheetCellApprovalOut,
     SheetCellOut,
     SheetChoiceIn,
     SheetChoiceOut,
@@ -270,6 +273,46 @@ async def choose_cell(
     await explorations.touch(exploration)
     log.info("lab.sheet_cell_chosen", cell=f"{set_key}.{cell_key}", output_id=str(body.output_id))
     return SheetChoiceOut.of(choice)
+
+
+@router.post(
+    "/explorations/{exploration_id}/character-sheet/cells/{set_key}/{cell_key}/approve",
+    response_model=SheetCellApprovalOut,
+    responses={409: {"description": "cell_check_required: the image needs a confirmation"}},
+)
+async def approve_cell(
+    exploration_id: UUID,
+    set_key: str,
+    cell_key: str,
+    body: SheetChoiceIn,
+    request: Request,
+    session: SessionDep,
+    ui: UiConfigDep,
+    actor: ActorDep,
+) -> SheetCellApprovalOut:
+    """Keep the image for the cell and make it an approved reference of the character, in one
+    gesture (ST-15). The cell's former reference is retired unless it is an anchor. People
+    only; the same checks as keeping (`confirm`)."""
+    _human(actor)
+    explorations = ExplorationService(session, ui)
+    exploration = await explorations.get(exploration_id, lock=True)
+    done = await SheetCellService(session, _presets(request)).approve(
+        exploration, set_key, cell_key, body.output_id, actor=actor, confirm=body.confirm
+    )
+    await explorations.touch(exploration)
+    asset = await session.get(models.Asset, done.item.asset_id)
+    assert asset is not None  # foreign key
+    log.info(
+        "lab.sheet_cell_approved",
+        cell=f"{set_key}.{cell_key}",
+        item_id=str(done.item.id),
+        retired=len(done.retired),
+    )
+    return SheetCellApprovalOut(
+        choice=SheetChoiceOut.of(done.choice),
+        item=CapsuleItemOut.of(done.item, asset),
+        retired=[i.id for i in done.retired],
+    )
 
 
 @router.delete(

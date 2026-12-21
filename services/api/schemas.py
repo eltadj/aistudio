@@ -1227,6 +1227,15 @@ class SheetChoicesOut(BaseModel):
     items: list[SheetChoiceOut]
 
 
+class SheetCellApprovalOut(BaseModel):
+    """A cell approved in one gesture (ST-15): the image kept, its approved reference, and the
+    references the cell held before, now retired."""
+
+    choice: SheetChoiceOut
+    item: CapsuleItemOut
+    retired: list[UUID] = Field(description="Capsule items retired: the cell's former reference")
+
+
 class SheetSignalOut(BaseModel):
     sheet_id: UUID
     signal: Literal["pause", "resume", "cancel"]

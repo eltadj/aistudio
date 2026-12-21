@@ -228,7 +228,7 @@ const RUNNING_BOARD: SheetBoard = {
       set: "views",
       label: "Vues",
       cells: [
-        viewCell(0, { chosen: true }),
+        viewCell(0, { chosen: true, reference: "approved" }),
         viewCell(1, {
           versions: [output("g-views-1b", 1, "new"), output("g-views-1", 1, "new")],
         }),
@@ -309,6 +309,7 @@ const OLD_IMAGES: OldSheetImage[] = YAWS.slice(0, 3).map(([key, label], i) => ({
 
 const ACTIONS: CellActions = {
   keep: noop,
+  approve: noop,
   clear: noop,
   regenerate: noop,
   replace: noop,

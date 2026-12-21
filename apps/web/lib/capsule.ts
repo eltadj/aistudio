@@ -228,6 +228,24 @@ export function flagged(
 }
 
 // ------------------------------------------------------------------ checklist (step 12)
+/** Approved references that fill no line of the build's checklist (no angle or expression of a
+ * cell, a role the checklist does not count): still in the capsule, said apart (ST-15). */
+export function outsideChecklist(
+  build: Pick<CapsuleBuild, "checks">,
+  items: readonly CapsuleItem[],
+): Set<string> {
+  const approved = items.filter((i) => i.status === "approved");
+  const covered = new Set(
+    build.checks.flatMap((c) => c.slots.flatMap((s) => (s.covered_by ? [s.covered_by] : []))),
+  );
+  const keys = new Set(build.checks.map((c) => c.key));
+  for (const i of approved) {
+    if (keys.has("anchor") && i.is_anchor) covered.add(i.id);
+    if (keys.has("voice") && i.role === "voice") covered.add(i.id);
+  }
+  return new Set(approved.filter((i) => !covered.has(i.id)).map((i) => i.id));
+}
+
 /** "4/6". */
 export function coverage(check: Pick<CapsuleCheck, "covered" | "needed">): string {
   return `${Math.min(check.covered, check.needed)}/${check.needed}`;

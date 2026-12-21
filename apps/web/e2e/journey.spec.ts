@@ -105,6 +105,7 @@ test.beforeEach(async ({ page }) => {
 
 test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3 compared side by side, a sheet of 6 views with their angle, tags that persist, resumed from home, 6 views and 1 anchor approved make the checklist green, a view from another concept is flagged, S16 rejects a candidate, three voices heard and one chosen into the capsule, the canon entry approved, the seal in the @ picker, a video with him from capsule v1, and the library", async ({
   page,
+  browser,
 }) => {
   test.setTimeout(420_000);
 
@@ -319,6 +320,50 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
       .click();
   await expect(page.getByTestId("sheet-kept")).toHaveText("0");
   await expect(cell("profile_left")).not.toHaveAttribute("data-output-id", spare.id);
+
+  // ST-15 · One gesture: the right profile is kept for its cell and approved into the capsule.
+  const profileRight = cell("profile_right");
+  const profileRightId = (await profileRight.getAttribute("data-output-id"))!;
+  await profileRight
+    .getByRole("button", { name: "Approuver Profil droit comme référence" })
+    .click();
+  await expect(profileRight).toHaveAttribute("data-reference", "approved");
+  await expect(profileRight.getByTestId("cell-reference")).toHaveText("Référence");
+  await expect(page.getByTestId("sheet-kept")).toHaveText("1");
+  const approvedNow = async (p: Page) =>
+    (
+      await api<{
+        items: {
+          status: string;
+          role: string;
+          view_yaw: number | null;
+          source_output_id: string;
+        }[];
+      }>(p, `/api/v1/entities/${exploration.entity_id}/capsule`)
+    ).items
+      .filter((i) => i.status === "approved")
+      .map((i) => [i.source_output_id, i.role, i.view_yaw]);
+  expect(await approvedNow(page)).toEqual([[profileRightId, "view", 90]]);
+  // It stays a reference after a reload and in a new session.
+  await page.reload();
+  await expect(profileRight).toHaveAttribute("data-reference", "approved");
+  const otherSession = await browser.newContext();
+  try {
+    const again = await otherSession.newPage();
+    await login(again, E2E_ALLOWED_EMAIL);
+    await again.waitForURL((url) => !url.pathname.startsWith("/login"));
+    await again.goto(`/u/${universe.slug}/lab/${explorationId}?step=7`);
+    await expect(
+      again.locator('[data-testid="sheet-cell"][data-key="profile_right"]'),
+    ).toHaveAttribute("data-reference", "approved");
+    expect(await approvedNow(again)).toEqual([[profileRightId, "view", 90]]);
+  } finally {
+    await otherSession.close();
+  }
+  // Un-kept, the cell shows its newest image again; the reference stays in the capsule.
+  await profileRight.getByRole("button", { name: /^Ne plus garder/ }).click();
+  await expect(page.getByTestId("sheet-kept")).toHaveText("0");
+  expect(await approvedNow(page)).toEqual([[profileRightId, "view", 90]]);
   views = await sheetViews(page, explorationId);
   const viewOf = (key: string) => views.find((v) => v.key === key)!.output;
 
@@ -398,25 +443,26 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   await expect(current(page)).toHaveAttribute("data-key", "tags");
   await expect(page.getByTestId("tag-item")).toHaveCount(6);
 
-  // 10 · Références: the six views are proposed; the concept is already the candidate anchor.
+  // 10 · Références: the five views not yet approved are proposed (the right profile is
+  // already in the capsule); the concept is already the candidate anchor.
   await page
     .getByTestId("journey-rail")
     .getByRole("button", { name: /Références/ })
     .click();
   await expect(page).toHaveURL(/[?&]step=10/);
   const tray = page.getByTestId("proposal-tray");
-  await expect(tray.getByTestId("proposal-item")).toHaveCount(6);
-  for (const { output, text } of views) {
+  await expect(tray.getByTestId("proposal-item")).toHaveCount(5);
+  for (const { output, text } of views.filter((v) => v.key !== "profile_right")) {
     const img = tray.locator(`[data-output-id="${output.id}"] img`);
     const expected = fingerprintColour(text, conceptSha, 0);
     expect(closeTo(await shownColour(page, img), expected, THUMB_TOLERANCE)).toBe(true);
   }
-  await expect(page.getByTestId("propose-references")).toHaveText(/Proposer 6 références/);
+  await expect(page.getByTestId("propose-references")).toHaveText(/Proposer 5 références/);
   await page.getByTestId("propose-references").click();
   await expect(tray).toHaveCount(0);
   const board = page.getByTestId("reference-board");
   const panel = page.getByTestId("review-panel");
-  await expect(board).toHaveAttribute("data-candidates", "7");
+  await expect(board).toHaveAttribute("data-candidates", "6");
   await expect(panel.locator("img").first()).toBeVisible();
 
   // The candidate anchor comes first: A asks for the confirmation an anchor needs.
@@ -425,9 +471,9 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   await page.keyboard.press("a");
   await expect(page.getByTestId("anchor-confirm")).toBeVisible();
   await page.getByRole("button", { name: "Marquer comme ancre" }).click();
-  await expect(board).toHaveAttribute("data-approved", "1");
+  await expect(board).toHaveAttribute("data-approved", "2");
   // Then each view, one by one at the keyboard.
-  for (let left = 6; left > 0; left--) {
+  for (let left = 5; left > 0; left--) {
     await expect(board).toHaveAttribute("data-candidates", String(left));
     await expect(panel).toHaveAttribute("data-status", "candidate");
     await expect(page.getByTestId("review-approve")).toBeEnabled();

@@ -516,7 +516,14 @@ test.describe("component gallery: guided journey", () => {
     expect(yaws).toEqual([0, -45, 45, -90, 90, 180]);
     const cell = (key: string) => running.locator(`[data-testid="sheet-cell"][data-key="${key}"]`);
     await expect(cell("front")).toHaveAttribute("data-chosen", "true");
-    await expect(cell("front").getByTestId("cell-kept")).toHaveText("Gardée");
+    await expect(cell("front")).toHaveAttribute("data-reference", "approved");
+    await expect(cell("front").getByTestId("cell-reference")).toHaveText("Référence");
+    await expect(cell("front").getByRole("button", { name: /comme référence/ })).toHaveCount(0);
+    await expect(
+      cell("three_quarter_left").getByRole("button", {
+        name: "Approuver Trois-quarts gauche comme référence",
+      }),
+    ).toBeVisible();
     await expect(cell("three_quarter_right")).toHaveAttribute("data-issues", "several");
     await expect(cell("three_quarter_right")).toContainText("plusieurs silhouettes");
     await expect(cell("profile_left")).toHaveAttribute("data-issues", "duplicate");
@@ -625,6 +632,16 @@ test.describe("component gallery: references and capsule", () => {
     const cards = section.getByTestId("capsule-card");
     await expect(cards).toHaveCount(3);
     await expect(cards.nth(0).getByTestId("capsule-unchecked")).toBeVisible();
+    // Every approved reference shows, checked or not; one fills no checklist line (ST-15).
+    await expect(cards.nth(0).getByTestId("capsule-approved")).toHaveAttribute("data-count", "5");
+    await expect(
+      cards.nth(0).locator('[data-testid="capsule-approved-item"][data-outside="true"]'),
+    ).toHaveCount(0);
+    const outside = cards
+      .nth(1)
+      .locator('[data-testid="capsule-approved-item"][data-outside="true"]');
+    await expect(outside).toHaveCount(1);
+    await expect(outside).toContainText("hors liste");
 
     const incomplete = cards.nth(1);
     await expect(incomplete.getByTestId("capsule-checklist")).toHaveAttribute(

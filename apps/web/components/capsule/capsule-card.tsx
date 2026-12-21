@@ -10,6 +10,7 @@ import {
   coverage,
   flagged,
   formatScore,
+  outsideChecklist,
   referenceLabel,
   shortSha,
 } from "@/lib/capsule";
@@ -130,6 +131,78 @@ function CheckRow({
   );
 }
 
+/** Every approved reference of the capsule, whatever the checklist counts: what the next
+ * version's manifest holds (ST-15). Shown before any check, so nothing approved is hidden. */
+function ApprovedReferences({
+  items,
+  outside,
+  srcOf,
+}: {
+  items: readonly CapsuleItem[];
+  /** Ids that fill no checklist line; null before the first check. */
+  outside: ReadonlySet<string> | null;
+  srcOf: AssetSrc;
+}) {
+  const approved = items.filter((i) => i.status === "approved" && i.role !== "negative");
+  return (
+    <section
+      aria-label="Références approuvées"
+      data-testid="capsule-approved"
+      data-count={approved.length}
+      className="flex flex-col gap-2"
+    >
+      <h3 className="text-xs font-medium text-ink-muted">
+        Références approuvées ({approved.length})
+      </h3>
+      {approved.length === 0 ? (
+        <p className="text-xs text-ink-muted">
+          Aucune pour l’instant : approuvez une case de la planche ou une référence proposée.
+        </p>
+      ) : (
+        <ul className="flex flex-wrap gap-2">
+          {approved.map((i) => {
+            const off = outside?.has(i.id) ?? false;
+            return (
+              <li
+                key={i.id}
+                data-testid="capsule-approved-item"
+                data-item-id={i.id}
+                data-asset-id={i.asset.id}
+                data-outside={String(off)}
+                className="flex max-w-24 flex-col items-start gap-1"
+              >
+                {i.asset.kind === "image" ? (
+                  <RefImage
+                    asset={i.asset}
+                    alt={referenceLabel(i)}
+                    height={SLOT_HEIGHT}
+                    srcOf={srcOf}
+                  />
+                ) : (
+                  <span className="rounded-chip border border-line px-2 py-1 text-[0.6875rem] text-ink">
+                    {i.asset.kind === "audio" ? "Voix" : "Vidéo"}
+                  </span>
+                )}
+                <span className="text-[0.6875rem] leading-tight text-ink-muted">
+                  {referenceLabel(i)}
+                </span>
+                {off && (
+                  <span
+                    className="rounded-chip border border-line-strong px-1 text-[0.6875rem] text-ink-muted"
+                    title="Dans la capsule, mais ne remplit aucune ligne de la liste de contrôle (angle ou expression manquant)"
+                  >
+                    hors liste
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 const REFERENCE_NAMES = {
   anchors: "aux ancres approuvées",
   candidate_anchors: "aux ancres encore candidates",
@@ -174,6 +247,12 @@ export function CapsuleCard({
         </h2>
         {measure}
       </header>
+
+      <ApprovedReferences
+        items={items}
+        outside={build ? outsideChecklist(build, items) : null}
+        srcOf={srcOf}
+      />
 
       {!build ? (
         <p className="text-sm text-ink-muted" data-testid="capsule-unchecked">

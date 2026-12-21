@@ -133,7 +133,8 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   the S5 journey step (`?step=`, also saved in `explorations.step`) and its comparison (`?compare=`).
   Sheet sets and cells come from `sheets` in `config/lab_presets.yaml`; a sheet is one generation
   per cell (ADR 0008, `lab/sheets.py`), a person keeps, replaces or clears a cell's image through
-  `lab/sheet_cells.py` (`sheet_choices`), and every sheet image gets a composition check
+  `lab/sheet_cells.py` (`sheet_choices`; `approve` keeps it and makes it an approved capsule
+  reference in one gesture, ST-15), and every sheet image gets a composition check
   (`lab/sheet_checks.py`: grid, several figures, duplicate; thresholds `sheet_checks`).
   Design tokens live in `apps/web/app/globals.css`; reuse `components/studio` (LifecycleBadge,
   CostChip, RefChip…) and `components/ui` (shadcn/ui style) rather than restyling ad hoc. Show every

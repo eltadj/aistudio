@@ -9,13 +9,15 @@ from __future__ import annotations
 
 import uuid
 
+import httpx
 import pytest
 from sqlalchemy import select
 
+from services.api.main import create_app
 from studio_core.assets import ObjectStore
 from studio_core.db import models
 from studio_core.db.session import Database
-from tests.conftest import make_token
+from tests.conftest import make_settings, make_token
 from tests.integration.conftest import Lab
 from tests.integration.test_lab_api import exploration, image_spec, key, launch, run, universe
 
@@ -371,3 +373,105 @@ async def test_a_person_keeps_replaces_and_clears_the_image_of_a_cell(
     for bad, status in (("hats/joy", 422), ("expressions/nope", 404)):
         r = await lab.api.put(f"{base}/cells/{bad}", json={"output_id": joy["id"]})
         assert r.status_code == status, (bad, r.text)
+
+
+async def test_approving_a_cell_makes_it_an_approved_reference_that_survives_a_restart(
+    lab: Lab, db: Database, object_store: ObjectStore, migrated_url: str
+) -> None:
+    """ST-15: one gesture keeps the image for the cell and approves it into the capsule; a new
+    image approved for the cell retires the former reference, never an anchor; a new app on the
+    same database (a redeploy) and a new login show the same references."""
+    uid = await universe(lab.api)
+    arthur = await exploration(lab.api, uid, title="Arthur")
+    concept, spare = await outputs_of(lab, db, object_store, arthur["id"], 2)
+    await lab.api.post(
+        f"/explorations/{arthur['id']}/concept", json={"output_id": concept["id"]}, headers=key()
+    )
+    base = f"/explorations/{arthur['id']}/character-sheet"
+    r = await lab.api.post(
+        base,
+        json={
+            "backend_id": "fake.image",
+            "sets": [{"set": "views", "only": ["front", "back"]}],
+            "confirm_usd": 0.8,
+        },
+        headers=key(),
+    )
+    assert r.status_code == 202, r.text
+    outs = []
+    for g in r.json()["generations"]:
+        await run(lab, db, object_store, g["id"])
+        [o] = (await lab.api.get(f"/generations/{g['id']}")).json()["outputs"]
+        outs.append(o)
+    front, back = outs
+    entity = arthur["entity_id"]
+
+    agent = {"Authorization": f"Bearer {make_token(act={'sub': 'agent:archivist'})}"}
+    r = await lab.api.post(
+        f"{base}/cells/views/front/approve", json={"output_id": front["id"]}, headers=agent
+    )
+    assert r.status_code == 403, r.text
+    r = await lab.api.post(f"{base}/cells/views/front/approve", json={"output_id": front["id"]})
+    assert r.status_code == 200, r.text
+    done = r.json()
+    assert done["choice"]["output_id"] == front["id"] and done["retired"] == []
+    item = done["item"]
+    assert (item["status"], item["role"], item["view_yaw"], item["source_output_id"]) == (
+        "approved",
+        "view",
+        0,
+        front["id"],
+    )
+    # Again: nothing new, the same approved reference.
+    r = await lab.api.post(f"{base}/cells/views/front/approve", json={"output_id": front["id"]})
+    assert r.status_code == 200 and r.json()["item"]["id"] == item["id"], r.text
+
+    # The back view was proposed earlier: approving the cell approves that candidate.
+    r = await lab.api.post(f"/entities/{entity}/capsule/promote", json={"output_ids": [back["id"]]})
+    assert r.status_code == 201, r.text
+    [candidate] = r.json()["items"]
+    r = await lab.api.post(f"{base}/cells/views/back/approve", json={"output_id": back["id"]})
+    assert r.status_code == 200 and r.json()["item"]["id"] == candidate["id"], r.text
+    assert r.json()["item"]["status"] == "approved"
+
+    # Another image for the front cell: it becomes the front reference, the former one retires.
+    r = await lab.api.post(f"{base}/cells/views/front/approve", json={"output_id": spare["id"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["retired"] == [item["id"]]
+    assert (
+        r.json()["item"]["view_yaw"] == 0 and r.json()["item"]["attrs"]["preset"] == "views.front"
+    )
+    # An anchor is never retired that way.
+    r = await lab.api.post(
+        f"/capsule-items/{r.json()['item']['id']}/approve", json={"anchor": True}
+    )
+    assert r.status_code == 200 and r.json()["is_anchor"], r.text
+    r = await lab.api.post(f"{base}/cells/views/front/approve", json={"output_id": front["id"]})
+    assert r.status_code == 200 and r.json()["retired"] == [], r.text
+
+    async def approved(client: httpx.AsyncClient) -> set[tuple[str, str]]:
+        page = (await client.get(f"/entities/{entity}/capsule")).json()["items"]
+        return {(i["asset"]["id"], i["role"]) for i in page if i["status"] == "approved"}
+
+    before = await approved(lab.api)
+    assert before == {
+        (front["asset"]["id"], "view"),
+        (back["asset"]["id"], "view"),
+        (spare["asset"]["id"], "view"),
+    }
+    # A redeploy: a new app and a new database pool on the same database, and a new login.
+    other_db = Database(migrated_url, pool_size=2)
+    try:
+        app = create_app(settings=make_settings(migrated_url), db=other_db, store=object_store)
+        fresh = {"Authorization": f"Bearer {make_token(ttl_s=600)}"}
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1", headers=fresh
+        ) as client:
+            assert await approved(client) == before
+            cells = (await client.get(f"{base}/cells")).json()["items"]
+            assert {(c["cell"], c["output_id"]) for c in cells} == {
+                ("front", front["id"]),
+                ("back", back["id"]),
+            }
+    finally:
+        await other_db.dispose()

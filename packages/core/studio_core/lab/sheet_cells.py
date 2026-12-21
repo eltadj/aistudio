@@ -10,6 +10,11 @@ Before that, the image is checked (`scores["composition"]`, written when it was 
 silhouettes, a grid of panels or a near copy of another image need the person's confirmation,
 and so does an image of an old sheet (one generation for a whole set, before ADR 0008), whose
 proposed cell is only a guess from its rank.
+
+Approving a cell (ST-15) does it all in one gesture: the image is kept for the cell, becomes a
+reference of the exploration's entity with the cell's role and metadata, and is approved. The
+reference the cell held before, if any and not an anchor, is retired: a cell holds one
+reference. Only a person approves.
 """
 
 from __future__ import annotations
@@ -22,11 +27,13 @@ from uuid import UUID
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from studio_core.assets import Actor, CapsuleService
 from studio_core.config import LabPresetsConfig
 from studio_core.db import models
-from studio_core.errors import CellCheckRequired, InvalidInput, NotFound
+from studio_core.errors import CellCheckRequired, Forbidden, InvalidInput, NotFound
 from studio_core.ir.lab import ReferenceAttrs
-from studio_core.lab.generations import merge_attrs
+from studio_core.lab.capsule_build import PromotionService
+from studio_core.lab.generations import merge_attrs, split_attrs
 from studio_core.lab.sheets import SheetCell, SheetSetRequest, expand_set, sheet_sets
 
 IssueCode = Literal["grid", "several", "duplicate", "old_sheet"]
@@ -76,6 +83,13 @@ def output_issues(
     if other and other != str(output.id):
         issues.append(CellIssue("duplicate", ISSUE_TEXT["duplicate"], UUID(str(other))))
     return issues
+
+
+@dataclass(frozen=True)
+class CellApproval:
+    choice: models.SheetChoice
+    item: models.CapsuleItem
+    retired: list[models.CapsuleItem]
 
 
 class SheetCellService:
@@ -182,3 +196,71 @@ class SheetCellService:
             )
         )
         return bool(getattr(result, "rowcount", 0))
+
+    async def approve(
+        self,
+        exploration: models.Exploration,
+        set_key: str,
+        cell_key: str,
+        output_id: UUID,
+        *,
+        actor: Actor,
+        confirm: bool,
+    ) -> CellApproval:
+        """Keep the image for the cell and make it an approved reference of the entity, in
+        one gesture; the cell's former reference (not an anchor) is retired."""
+        if not actor.is_human:
+            raise Forbidden("only a person approves a reference")
+        if exploration.entity_id is None:
+            raise InvalidInput("this exploration works on no entity", field="entity_id")
+        c = models.SheetChoice
+        before = await self.session.scalar(
+            select(c.output_id).where(
+                c.exploration_id == exploration.id, c.set_key == set_key, c.cell_key == cell_key
+            )
+        )
+        cell = await self.cell(exploration, set_key, cell_key)
+        choice = await self.choose(
+            exploration, set_key, cell_key, output_id, chosen_by=actor.name, confirm=confirm
+        )
+        output = await self.session.get(models.GenerationOutput, output_id)
+        assert output is not None  # chosen above
+        role = sheet_sets(self.presets, exploration.kind)[set_key].role
+        capsules = CapsuleService(self.session)
+        ci = models.CapsuleItem
+        item = await self.session.scalar(
+            select(ci).where(
+                ci.entity_id == exploration.entity_id,
+                ci.asset_id == output.asset_id,
+                ci.role == role,
+                ci.status != "retired",
+            )
+        )
+        if item is None:
+            item = await PromotionService(self.session, self.presets).promote(
+                output.id, actor=actor, entity_id=exploration.entity_id, role=role
+            )
+        else:  # proposed earlier, maybe for another cell: it takes this cell's metadata
+            known, _ = split_attrs(output.attrs or {})
+            clean = known.model_dump(mode="json", exclude_none=True, exclude={"ir_version"})
+            item = await capsules.update(item.id, actor=actor, attrs=clean)
+        if item.status == "candidate":
+            item = await capsules.approve(item.id, actor=actor, note=f"case {cell.label}")
+        retired: list[models.CapsuleItem] = []
+        if before is not None and before != output.id:
+            former = await self.session.scalars(
+                select(ci).where(
+                    ci.entity_id == exploration.entity_id,
+                    ci.source_output_id == before,
+                    ci.status != "retired",
+                    ci.is_anchor.is_(False),
+                    ci.id != item.id,
+                )
+            )
+            for old in former.all():
+                retired.append(
+                    await capsules.retire(
+                        old.id, actor=actor, reason=f"remplacée dans la case {cell.label}"
+                    )
+                )
+        return CellApproval(choice=choice, item=item, retired=retired)

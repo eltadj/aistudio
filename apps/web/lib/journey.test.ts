@@ -22,6 +22,7 @@ import {
   sheetRequest,
   sheetBoard,
   unkeptRequest,
+  withReferences,
   outputIssues,
   isOldSheet,
   slugify,
@@ -253,6 +254,33 @@ describe("sheet", () => {
       ["spare", true],
     ]);
     expect(unkeptRequest(board.sets)).toEqual([]);
+  });
+
+  it("marks the cells whose image is a reference: approved over candidate, retired ignored", () => {
+    const a = (id: string) => ({ id }) as GenerationOutput["asset"];
+    const f = output({ id: "front-2", generation_id: "g-front-2", asset: a("A-front") });
+    const b = output({ id: "back-1", generation_id: "g-back", asset: a("A-back") });
+    const board = sheetBoard(
+      [
+        one("g-back", "2026-12-19T10:00:01Z", "back", "Dos", 180, "completed", [b]),
+        one("g-front-2", "2026-12-19T11:00:00Z", "front", "Face", 0, "completed", [f]),
+      ],
+      [],
+      order,
+    );
+    const marked = withReferences(board, [
+      { status: "candidate", asset: { id: "A-front" } },
+      { status: "approved", asset: { id: "A-front" } },
+      { status: "retired", asset: { id: "A-back" } },
+    ]);
+    expect(marked.sets[0]!.cells.map((c) => [c.key, c.reference])).toEqual([
+      ["front", "approved"],
+      ["back", null],
+    ]);
+    expect(
+      withReferences(board, [{ status: "candidate", asset: { id: "A-back" } }]).sets[0]!.cells[1]!
+        .reference,
+    ).toBe("candidate");
   });
 
   it("keeps the image while a cell regenerates and marks failures", () => {

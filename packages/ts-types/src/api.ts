@@ -958,6 +958,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/explorations/{exploration_id}/character-sheet/cells/{set_key}/{cell_key}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Cell
+         * @description Keep the image for the cell and make it an approved reference of the character, in one
+         *     gesture (ST-15). The cell's former reference is retired unless it is an anchor. People
+         *     only; the same checks as keeping (`confirm`).
+         */
+        post: operations["approve_cell_api_v1_explorations__exploration_id__character_sheet_cells__set_key___cell_key__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/explorations/{exploration_id}/character-sheet/estimate": {
         parameters: {
             query?: never;
@@ -5047,6 +5069,20 @@ export interface components {
             /** Yaml */
             yaml: string;
         };
+        /**
+         * SheetCellApprovalOut
+         * @description A cell approved in one gesture (ST-15): the image kept, its approved reference, and the
+         *     references the cell held before, now retired.
+         */
+        SheetCellApprovalOut: {
+            choice: components["schemas"]["SheetChoiceOut"];
+            item: components["schemas"]["CapsuleItemOut"];
+            /**
+             * Retired
+             * @description Capsule items retired: the cell's former reference
+             */
+            retired: string[];
+        };
         /** SheetCellOut */
         SheetCellOut: {
             /** @description Given to the output of the same rank */
@@ -8303,6 +8339,61 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    approve_cell_api_v1_explorations__exploration_id__character_sheet_cells__set_key___cell_key__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exploration_id: string;
+                set_key: string;
+                cell_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetChoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetCellApprovalOut"];
+                };
+            };
+            /** @description cell_check_required: the image needs a confirmation */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
