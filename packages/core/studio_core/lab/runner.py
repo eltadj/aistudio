@@ -228,6 +228,10 @@ class GenerationRunner:
             log.warning("lab.composition_unread", generation_id=str(gen.id), error=str(exc))
             return {}
         found = analyse(raster, config).to_json()
+        if found.get("suspect") == "several" and gen.exploration_id is not None:
+            exploration = await s.get(models.Exploration, gen.exploration_id)
+            if exploration is not None and exploration.kind == "location":
+                found["suspect"] = None  # a place has several drawn areas; a figure has one
         g, o = models.Generation, models.GenerationOutput
         earlier = await s.execute(
             select(o.id, o.scores)

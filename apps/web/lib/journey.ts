@@ -1,5 +1,6 @@
 /**
- * The guided journey "Nouveau personnage" (docs/plan.md 17.7, S5; L1-07): the step rail, the
+ * The guided journeys "Nouveau personnage" (docs/plan.md 17.7, S5; L1-07) and "Nouveau lieu"
+ * (ST-20, the same steps without the voice): the step rail, the
  * step read from the URL, the concepts picked for comparison, tag suggestions, the sheet's
  * progress cell by cell and global edits. Pure, so unit-tested.
  */
@@ -44,10 +45,44 @@ export const JOURNEY_RAIL: readonly RailEntry[] = [
   { key: "canon", label: "Canon", step: 13, last: 14, available: true },
 ];
 
-/** The rail entry that shows `step` (step 1 shows as Décrire). */
-export function railEntry(step: number): RailEntry {
+/** Kinds of exploration that are a guided journey. */
+export const JOURNEY_KINDS = ["character", "location"] as const;
+export type JourneyKind = (typeof JOURNEY_KINDS)[number];
+
+export function isJourneyKind(kind: string | null | undefined): kind is JourneyKind {
+  return (JOURNEY_KINDS as readonly string[]).includes(kind ?? "");
+}
+
+/** The rail of a kind: a place has no voice, and its sheet is its perspectives (ST-20). */
+export function journeyRail(kind: string = "character"): readonly RailEntry[] {
+  if (kind !== "location") return JOURNEY_RAIL;
+  return JOURNEY_RAIL.filter((e) => e.key !== "voice").map((e) =>
+    e.key === "sheet" ? { ...e, label: "Perspectives" } : e,
+  );
+}
+
+/** The rail entry that shows `step` (step 1 shows as Décrire; a step the kind skips shows as
+ * the entry before it). */
+export function railEntry(step: number, kind: string = "character"): RailEntry {
+  const rail = journeyRail(kind);
   const s = Math.max(FIRST_STEP, step);
-  return JOURNEY_RAIL.find((e) => s >= e.step && s <= e.last) ?? JOURNEY_RAIL[0]!;
+  return (
+    rail.find((e) => s >= e.step && s <= e.last) ??
+    [...rail].reverse().find((e) => e.step <= s) ??
+    rail[0]!
+  );
+}
+
+/** The entry after the one showing `step`, or null at the end. */
+export function nextEntry(step: number, kind: string = "character"): RailEntry | null {
+  const rail = journeyRail(kind);
+  const i = rail.findIndex((e) => e.key === railEntry(step, kind).key);
+  return rail.slice(i + 1).find((e) => e.available) ?? null;
+}
+
+/** What the journey makes, as a sentence says it: « Décrire le lieu ». */
+export function journeySubject(kind: string = "character"): string {
+  return kind === "location" ? "le lieu" : "le personnage";
 }
 
 function isStep(value: number): boolean {
@@ -479,6 +514,29 @@ export const SURFACE_FIELDS: { key: string; label: string }[] = [
   { key: "hair", label: "Cheveux" },
   { key: "accessories", label: "Accessoires" },
 ];
+
+/** The permanent features of a place, then what may change (ST-20): the keys Claude is asked
+ * for in `agents/prompts/assist/structure_profile.md`. */
+export const PLACE_CORE_FIELDS: { key: string; label: string }[] = [
+  { key: "architecture", label: "Architecture" },
+  { key: "layout", label: "Plan" },
+  { key: "materials", label: "Matières" },
+  { key: "light", label: "Lumière" },
+  { key: "elements", label: "Éléments fixes" },
+];
+
+export const PLACE_SURFACE_FIELDS: { key: string; label: string }[] = [
+  { key: "time", label: "Moment" },
+  { key: "weather", label: "Météo" },
+  { key: "objects", label: "Objets mobiles" },
+];
+
+/** The rows a profile card shows for a kind. */
+export function profileFields(kind: string) {
+  return kind === "location"
+    ? { core: PLACE_CORE_FIELDS, surface: PLACE_SURFACE_FIELDS }
+    : { core: CORE_FIELDS, surface: SURFACE_FIELDS };
+}
 
 /** A row label: the known French name, else the key itself. */
 export function fieldLabel(fields: readonly { key: string; label: string }[], key: string): string {

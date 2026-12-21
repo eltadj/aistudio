@@ -7,7 +7,8 @@
 import { useState } from "react";
 import { GenerationGroup } from "@/components/lab/generation-group";
 import { CompareStep } from "@/components/lab/journey/compare-step";
-import { JourneyRail } from "@/components/lab/journey/journey-rail";
+import { DirectionsView } from "@/components/lab/journey/directions-panel";
+import { JourneyNext, JourneyRail } from "@/components/lab/journey/journey-rail";
 import { ProfileCard } from "@/components/lab/journey/profile-card";
 import { type CellActions, OldSheets, SheetProgress } from "@/components/lab/journey/sheet-step";
 import { LaunchButton } from "@/components/lab/launch-button";
@@ -19,6 +20,7 @@ import {
   type SheetCellView,
   toggleCompare,
 } from "@/lib/journey";
+import type { LocationDirection } from "@/lib/directions";
 import type { GenerationOutput } from "@/lib/lab";
 import {
   AT,
@@ -52,6 +54,54 @@ export function JourneyRailDemo() {
       <JourneyRail step={2} reached={2} onStep={noop} />
       <JourneyRail step={7} reached={8} onStep={noop} />
       <JourneyRail step={10} reached={9} onStep={noop} />
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ a place (ST-20)
+const DIRECTIONS: LocationDirection[] = [
+  {
+    axis: "architecture",
+    title: "Brique et vitrine",
+    pitch: "Un vieil immeuble de briques, la vitrine comme un écran.",
+    prompt: "A 24-hour laundromat in an old red brick building, huge glowing shop window",
+  },
+  {
+    axis: "composition",
+    title: "Vue plongeante",
+    pitch: "Vue d’en haut : les machines dessinent une grille.",
+    prompt: "Top-down view of a laundromat, machines in a strict grid on checkered tiles",
+  },
+  {
+    axis: "mood",
+    title: "Abandon",
+    pitch: "Une laverie oubliée, poussière et linge resté là.",
+    prompt: "Abandoned dusty laundromat, forgotten clothes in open dryers, peeling posters",
+  },
+  {
+    axis: "light",
+    title: "Néon sous la pluie",
+    pitch: "La nuit, un seul néon rose éclaire la rue mouillée.",
+    prompt: "Night street with rain, one pink neon sign reflecting on wet asphalt",
+  },
+];
+
+/** The place's rail (no voice), its four directions (one put aside, one price pending) and
+ * « Étape suivante ». */
+export function PlaceJourneyDemo() {
+  const [picked, setPicked] = useState([0, 1, 3]);
+  return (
+    <div className="flex flex-col gap-3">
+      <JourneyRail kind="location" step={4} reached={4} onStep={noop} />
+      <DirectionsView
+        directions={DIRECTIONS}
+        picked={picked}
+        prices={[0.13, 0.13, 0.13, undefined]}
+        onToggle={(i) =>
+          setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i].sort()))
+        }
+      />
+      <JourneyNext kind="location" step={4} onStep={noop} />
     </div>
   );
 }

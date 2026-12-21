@@ -41,6 +41,14 @@ export interface VoiceBriefBody {
   mode: "director" | "copilot" | "autopilot";
 }
 
+export interface LocationDirectionsBody {
+  action: "location_directions";
+  entity_id: string;
+  count: number;
+  notes: string;
+  mode: "director" | "copilot" | "autopilot";
+}
+
 export interface CompareIdentityBody {
   action: "compare_identity";
   entity_id: string;
@@ -55,6 +63,7 @@ export function useAssistEstimate(
     | { action: "suggest_tags"; output_ids: string[] }
     | VoiceBriefBody
     | CompareIdentityBody
+    | LocationDirectionsBody
     | null,
 ) {
   return useQuery({
@@ -404,4 +413,20 @@ export function useChooseVoice(explorationId: string) {
 /** Whether an error is the API refusing because something is missing (409). */
 export function isConflict(error: unknown): boolean {
   return error instanceof ApiError && error.status === 409;
+}
+
+// ------------------------------------------------------------------ directions (ST-20)
+/** Claude proposes directions for a place: a proposal, nothing is generated or saved. */
+export function useLocationDirections() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: LocationDirectionsBody & { confirm_usd: number | null }) =>
+      unwrap(
+        await browserApi.POST("/api/v1/assist/location-directions", {
+          params: { header: key() },
+          body,
+        }),
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["budget"] }),
+  });
 }

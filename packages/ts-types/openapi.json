@@ -6377,6 +6377,142 @@
         "title": "LintFinding",
         "type": "object"
       },
+      "LocationDirectionOut": {
+        "properties": {
+          "axis": {
+            "description": "What this direction changes",
+            "enum": [
+              "architecture",
+              "composition",
+              "mood",
+              "light"
+            ],
+            "title": "Axis",
+            "type": "string"
+          },
+          "pitch": {
+            "description": "What makes it different, in the creator's language",
+            "title": "Pitch",
+            "type": "string"
+          },
+          "prompt": {
+            "description": "English image prompt, one generation",
+            "title": "Prompt",
+            "type": "string"
+          },
+          "title": {
+            "description": "In the creator's language",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "axis",
+          "title",
+          "pitch",
+          "prompt"
+        ],
+        "title": "LocationDirectionOut",
+        "type": "object"
+      },
+      "LocationDirectionsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "location_directions",
+            "default": "location_directions",
+            "title": "Action",
+            "type": "string"
+          },
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "count": {
+            "default": 4,
+            "maximum": 6.0,
+            "minimum": 2.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "entity_id": {
+            "description": "The place (a location draft)",
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "mode": {
+            "default": "copilot",
+            "enum": [
+              "director",
+              "copilot",
+              "autopilot"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "description": "What the creator has in mind",
+            "maxLength": 2000,
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id"
+        ],
+        "title": "LocationDirectionsIn",
+        "type": "object"
+      },
+      "LocationDirectionsOut": {
+        "properties": {
+          "attempts": {
+            "description": "Calls made: an invalid answer is sent back to be fixed",
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "description": "Every attempt, as settled in cost_ledger (scope lab)",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "directions": {
+            "items": {
+              "$ref": "#/components/schemas/LocationDirectionOut"
+            },
+            "title": "Directions",
+            "type": "array"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "trace_id": {
+            "description": "Langfuse trace of the calls",
+            "title": "Trace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "attempts",
+          "cost_usd",
+          "trace_id",
+          "directions"
+        ],
+        "title": "LocationDirectionsOut",
+        "type": "object"
+      },
       "MentionOut": {
         "properties": {
           "capsule_version": {
@@ -10572,6 +10708,7 @@
                   "mapping": {
                     "compare_identity": "#/components/schemas/CompareIdentityIn",
                     "improve_prompt": "#/components/schemas/ImprovePromptIn",
+                    "location_directions": "#/components/schemas/LocationDirectionsIn",
                     "structure_profile": "#/components/schemas/StructureProfileIn",
                     "suggest_tags": "#/components/schemas/SuggestTagsIn",
                     "voice_brief": "#/components/schemas/VoiceBriefIn"
@@ -10593,6 +10730,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/CompareIdentityIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LocationDirectionsIn"
                   }
                 ],
                 "title": "Body"
@@ -10731,6 +10871,96 @@
           }
         ],
         "summary": "Improve Prompt",
+        "tags": [
+          "assist"
+        ]
+      }
+    },
+    "/api/v1/assist/location-directions": {
+      "post": {
+        "description": "Directions for a place that really differ (architecture, composition, mood, light),\neach with its own prompt: one generation per direction (ST-20). Nothing is generated\nhere; a person launches the directions they keep.",
+        "operationId": "location_directions_api_v1_assist_location_directions_post",
+        "parameters": [
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationDirectionsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationDirectionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "confirmation_required or budget_exceeded"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "502": {
+            "description": "agent_output_invalid: still invalid after the last attempt"
+          },
+          "503": {
+            "description": "Claude is not configured or unreachable"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Location Directions",
         "tags": [
           "assist"
         ]

@@ -787,6 +787,31 @@ test.describe("component gallery: references and capsule", () => {
   });
 });
 
+test.describe("component gallery: journey of a place", () => {
+  test("a place: its own steps, four directions each on another axis, the next step", async ({
+    page,
+  }) => {
+    await page.goto("/dev/ui");
+    const section = page.getByTestId("section-journey-place");
+    const rail = section.getByTestId("journey-rail");
+    await expect(rail.locator("[data-key]")).toHaveCount(9);
+    await expect(rail.locator('[data-key="voice"]')).toHaveCount(0);
+    await expect(rail.locator('[data-key="sheet"]')).toContainText("Perspectives");
+    const directions = section.getByTestId("direction");
+    await expect(directions).toHaveCount(4);
+    expect(await directions.evaluateAll((all) => all.map((d) => d.dataset.axis))).toEqual([
+      "architecture",
+      "composition",
+      "mood",
+      "light",
+    ]);
+    await expect(directions.nth(2)).toHaveAttribute("data-picked", "false");
+    await directions.nth(2).getByRole("checkbox").check();
+    await expect(directions.nth(2)).toHaveAttribute("data-picked", "true");
+    await expect(section.getByTestId("journey-next")).toHaveText("Étape suivante : 5 · Comparer");
+  });
+});
+
 test.describe("component gallery: add to references", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/dev/ui");

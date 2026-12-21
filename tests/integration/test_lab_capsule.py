@@ -9,6 +9,7 @@ approved items.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import uuid
@@ -18,8 +19,10 @@ import pytest
 from sqlalchemy import select
 
 from studio_core.assets import FingerprintEmbedder, ObjectStore
+from studio_core.config import SheetChecksConfig
 from studio_core.db import models
 from studio_core.db.session import Database
+from studio_core.lab.sheet_checks import Composition, Raster, analyse
 from tests.conftest import make_token
 from tests.integration.conftest import Lab
 from tests.integration.test_lab_api import exploration, key, run, universe
@@ -420,3 +423,137 @@ async def test_any_image_is_added_to_the_references_and_approved_in_one_gesture(
     approved = await capsule(lab, eid, status="approved")
     assert {i["id"] for i in approved} >= {item["id"], candidate["id"]}
     assert views[5]["asset"]["id"] not in {i["asset"]["id"] for i in approved}
+
+
+async def test_a_place_gets_its_perspectives_named_fixed_elements_and_a_complete_capsule(
+    lab: Lab, db: Database, object_store: ObjectStore
+) -> None:
+    """ST-20: after its concept, a place has a sheet of perspectives and fixed elements a
+    person names; approved, they fill its own checklist, without a voice or an expression."""
+    uid = await universe(lab.api)
+    place = await exploration(lab.api, uid, kind="location", title="La Lavomatique")
+    eid, base = place["entity_id"], f"/explorations/{place['id']}/character-sheet"
+    [concept] = await outputs_of(lab, db, object_store, place["id"], 1)
+    r = await lab.api.post(
+        f"/explorations/{place['id']}/concept", json={"output_id": concept["id"]}, headers=key()
+    )
+    assert r.status_code == 200, r.text
+
+    r = await lab.api.post(f"{base}/estimate", json={"backend_id": "fake.image", "sets": []})
+    assert r.status_code == 200, r.text
+    assert [(s["set"], len(s["cells"])) for s in r.json()["available"]] == [
+        ("perspectives", 5),
+        ("elements", 3),
+    ]
+
+    sets = [
+        {"set": "perspectives", "only": ["establishing", "reverse", "high"]},
+        {"set": "elements", "extra": ["comptoir en zinc"]},
+    ]
+    r = await lab.api.post(
+        base, json={"backend_id": "fake.image", "sets": sets, "confirm_usd": 10}, headers=key()
+    )
+    assert r.status_code == 202, r.text
+    made: dict[tuple[str, str], dict[str, Any]] = {}
+    for g in r.json()["generations"]:
+        await run(lab, db, object_store, g["id"])
+        detail = (await lab.api.get(f"/generations/{g['id']}")).json()
+        prompt = detail["spec"]["prompt"]
+        # A place is drawn empty: never the character's rule.
+        assert "one character only" not in prompt and "without any character" in prompt
+        [cell] = detail["sheet"]["cells"]
+        made[(detail["sheet"]["set"], cell["label"])] = {
+            "cell": cell["key"],
+            "prompt": prompt,
+            "output": detail["outputs"][0]["id"],
+        }
+    assert set(made) == {
+        ("perspectives", "plan d’ensemble"),
+        ("perspectives", "contrechamp"),
+        ("perspectives", "plongée"),
+        ("elements", "porte"),
+        ("elements", "fenêtre"),
+        ("elements", "mobilier"),
+        ("elements", "comptoir en zinc"),
+    }
+    assert "close-up of the comptoir en zinc" in made[("elements", "comptoir en zinc")]["prompt"]
+
+    checks = (await build(lab, eid))["checks"]
+    assert [(c["key"], c["required"], c["covered"], c["needed"]) for c in checks] == [
+        ("anchor", True, 0, 1),
+        ("perspectives", True, 0, 3),
+        ("elements", False, 0, 2),
+    ]
+
+    for (sheet_set, label), one in made.items():
+        if label in ("porte", "fenêtre"):
+            continue
+        r = await lab.api.post(
+            f"{base}/cells/{sheet_set}/{one['cell']}/approve",
+            json={"output_id": one["output"], "confirm": True},
+        )
+        assert r.status_code == 200, r.text
+        item = r.json()["item"]
+        assert (item["status"], item["role"]) == (
+            "approved",
+            "view" if sheet_set == "perspectives" else "detail",
+        )
+        # Only a fixed element carries its name.
+        assert item["tags"] == ([label] if sheet_set == "elements" else [])
+    [anchor] = await capsule(lab, eid, role="anchor")
+    r = await lab.api.post(
+        f"/capsule-items/{anchor['id']}/approve", json={"anchor": True}, headers=key()
+    )
+    assert r.status_code == 200, r.text
+
+    done = await build(lab, eid)
+    assert done["complete"]
+    assert [(c["key"], c["covered"], c["ok"]) for c in done["checks"]] == [
+        ("anchor", 1, True),
+        ("perspectives", 3, True),
+        ("elements", 2, True),
+    ]
+    assert {i["label"] for i in done["manifest"]["items"]} == {
+        "La Lavomatique",
+        "La Lavomatique, wide establishing shot",
+        "La Lavomatique, reverse angle, looking back the other way",
+        "La Lavomatique, high angle looking down",
+        "La Lavomatique, close-up of the main fixed furniture",
+        "La Lavomatique, comptoir en zinc",
+    }
+
+
+@pytest.mark.parametrize(("kind", "suspect"), [("character", "several"), ("location", None)])
+async def test_several_drawn_areas_are_suspect_on_a_figure_not_on_a_place(
+    lab: Lab,
+    db: Database,
+    object_store: ObjectStore,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+    suspect: str | None,
+) -> None:
+    """ST-20: two lit windows at night are not two silhouettes."""
+
+    def two_areas(raster: Raster, config: SheetChecksConfig) -> Composition:
+        return dataclasses.replace(analyse(raster, config), columns=2, rows=1)
+
+    monkeypatch.setattr("studio_core.lab.runner.analyse", two_areas)
+    uid = await universe(lab.api)
+    x = await exploration(lab.api, uid, kind=kind, title="Sujet")
+    [concept] = await outputs_of(lab, db, object_store, x["id"], 1)
+    await lab.api.post(
+        f"/explorations/{x['id']}/concept", json={"output_id": concept["id"]}, headers=key()
+    )
+    one = {"set": "views", "only": ["front"]}
+    if kind == "location":
+        one = {"set": "perspectives", "only": ["establishing"]}
+    r = await lab.api.post(
+        f"/explorations/{x['id']}/character-sheet",
+        json={"backend_id": "fake.image", "sets": [one], "confirm_usd": 1},
+        headers=key(),
+    )
+    assert r.status_code == 202, r.text
+    [g] = r.json()["generations"]
+    await run(lab, db, object_store, g["id"])
+    [output] = (await lab.api.get(f"/generations/{g['id']}")).json()["outputs"]
+    assert output["composition"]["suspect"] == suspect

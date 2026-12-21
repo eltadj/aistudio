@@ -352,14 +352,32 @@ def test_every_prompt_renders_and_a_missing_variable_is_a_config_error() -> None
         assert "Moon Laundromat" in system and f"Mode: {mode}." in system
         assert "- palette: teal, rust" in system
     assert "view_yaw" in prompts.render("archivist.md", language_name="French")
-    profile = prompts.render(
-        "assist/structure_profile.md",
-        kind_label="character",
-        current=None,
-        description="",
-        images=2,
+    profile, place = (
+        prompts.render(
+            "assist/structure_profile.md",
+            kind=kind,
+            kind_label=kind,
+            current=None,
+            description="",
+            images=2,
+        )
+        for kind in ("character", "location")
     )
     assert "(none: work from the images)" in profile and "2 image(s)" in profile
+    # A place is asked for what never moves in it, a character for a face (ST-20).
+    assert "silhouette, face" in profile and "architecture" not in profile
+    assert "architecture, layout, materials" in place and "silhouette" not in place
+    directions = prompts.render(
+        "assist/location_directions.md",
+        name="La Lavomatique",
+        count=4,
+        profile="",
+        notes="la nuit",
+        prompt_chars=(60, 600),
+        language_name="French",
+    )
+    assert "Propose 4 directions for La Lavomatique" in directions and "la nuit" in directions
+    assert "60 to 600 characters" in directions
     voice = prompts.render(
         "assist/voice_brief.md",
         name="Zoé",

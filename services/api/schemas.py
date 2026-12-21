@@ -1395,6 +1395,14 @@ class VoiceBriefIn(_AssistIn):
     mode: Mode = "copilot"
 
 
+class LocationDirectionsIn(_AssistIn):
+    action: Literal["location_directions"] = "location_directions"
+    entity_id: UUID = Field(description="The place (a location draft)")
+    count: int = Field(default=4, ge=2, le=6)
+    notes: str = Field(default="", max_length=2000, description="What the creator has in mind")
+    mode: Mode = "copilot"
+
+
 class CompareIdentityIn(_AssistIn):
     action: Literal["compare_identity"] = "compare_identity"
     entity_id: UUID = Field(description="Whose approved references the image is compared with")
@@ -1403,7 +1411,12 @@ class CompareIdentityIn(_AssistIn):
 
 
 AssistIn = Annotated[
-    StructureProfileIn | ImprovePromptIn | SuggestTagsIn | VoiceBriefIn | CompareIdentityIn,
+    StructureProfileIn
+    | ImprovePromptIn
+    | SuggestTagsIn
+    | VoiceBriefIn
+    | CompareIdentityIn
+    | LocationDirectionsIn,
     Field(discriminator="action"),
 ]
 
@@ -1439,6 +1452,19 @@ class SuggestTagsOut(AssistRunOut):
 class VoiceBriefOut(AssistRunOut):
     description: str = Field(description="English voice description for voice design")
     sample_text: str = Field(description="A line the previews speak")
+
+
+class LocationDirectionOut(BaseModel):
+    axis: Literal["architecture", "composition", "mood", "light"] = Field(
+        description="What this direction changes"
+    )
+    title: str = Field(description="In the creator's language")
+    pitch: str = Field(description="What makes it different, in the creator's language")
+    prompt: str = Field(description="English image prompt, one generation")
+
+
+class LocationDirectionsOut(AssistRunOut):
+    directions: list[LocationDirectionOut]
 
 
 class IdentityAspectOut(BaseModel):

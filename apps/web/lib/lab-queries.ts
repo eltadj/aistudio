@@ -8,6 +8,7 @@ import {
   keepPreviousData,
   useInfiniteQuery,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -171,6 +172,20 @@ export function useEstimate(spec: GenerationSpec | null) {
       unwrap(
         await browserApi.POST("/api/v1/generations/estimate", { body: { spec_draft: spec! } }),
       ),
+  });
+}
+
+/** The estimates of several specs, in their order (directions of a place, ST-20). */
+export function useEstimates(specs: readonly GenerationSpec[]) {
+  return useQueries({
+    queries: specs.map((spec) => ({
+      queryKey: ["budget", "estimate", spec],
+      retry: false,
+      queryFn: async () =>
+        unwrap(
+          await browserApi.POST("/api/v1/generations/estimate", { body: { spec_draft: spec } }),
+        ),
+    })),
   });
 }
 

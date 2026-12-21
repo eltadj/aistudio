@@ -11,7 +11,8 @@ from studio_core.config import LabPresetsConfig, load_lab_presets
 from studio_core.errors import InvalidInput
 from studio_core.ir.lab import ReferenceAttrs
 from studio_core.lab.generations import merge_attrs, split_attrs
-from studio_core.lab.sheets import SheetSetRequest, cell_prompt, expand_set
+from studio_core.lab.sheets import SheetSetRequest, cell_prompt, expand_set, framing_params
+from studio_core.providers.params import ParamSpec
 
 PRESETS = load_lab_presets(Path(__file__).resolve().parents[2] / "config")
 
@@ -95,3 +96,24 @@ def test_metadata_edits_keep_what_was_detected() -> None:
     merged = merge_attrs(stored, ReferenceAttrs(expression="joy", preset=None))
     assert merged == {"view_yaw": 45, "expression": "joy", "detected": {"view_yaw": 30}}
     assert merge_attrs({}, ReferenceAttrs()) == {}
+
+
+def test_a_place_is_framed_wide_when_the_model_takes_the_ratio() -> None:
+    """ST-20: a character's sheet keeps the model's default."""
+    ratio = ParamSpec(type="enum", values=["3:4", "16:9"], default="3:4", label="Format")
+    portrait = ratio.model_copy(update={"values": ["3:4", "1:1"]})
+    perspectives = PRESETS.sheets["location"]["perspectives"]
+    assert framing_params(perspectives, {"ratio": ratio}) == {"ratio": "16:9"}
+    assert framing_params(perspectives, {"ratio": portrait}) == {}
+    assert framing_params(perspectives, {}) == {}
+    assert framing_params(PRESETS.sheets["character"]["views"], {"ratio": ratio}) == {}
+
+
+def test_a_named_fixed_element_of_a_place_is_its_own_close_up() -> None:
+    request = SheetSetRequest(set="elements", extra=["comptoir en zinc", "Porte"])
+    cells = expand_set(PRESETS, "location", request).cells
+    assert [c.label for c in cells] == ["porte", "fenêtre", "mobilier", "comptoir en zinc"]
+    assert cells[-1].prompt == "close-up of the comptoir en zinc"
+    assert cells[-1].attrs.preset == "elements.free"
+    assert "without any character" in PRESETS.single_image("location")
+    assert PRESETS.single_image("character") == PRESETS.sheet_single_image

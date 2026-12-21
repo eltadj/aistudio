@@ -1,6 +1,15 @@
 "use client";
 
-import { AlertTriangle, ArrowLeft, Check, FlaskConical, Info, Stamp, X } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  Clapperboard,
+  FlaskConical,
+  Info,
+  Stamp,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
@@ -126,8 +135,11 @@ export function CanonStepView({
   onEdit,
   onExperiment,
   onBack,
+  place = false,
 }: {
   name: string;
+  /** A place: its last action is « Utiliser dans une scène » (ST-20). */
+  place?: boolean;
   phase: CanonPhase;
   lifecycle: Lifecycle;
   /** The last proposal (rejected, invalid, pending or applied), if any. */
@@ -335,10 +347,17 @@ export function CanonStepView({
                 Ouvrir la fiche
               </Link>
             </Button>
-            <Button data-testid="experiment-with" disabled={busy !== null} onClick={onExperiment}>
-              <FlaskConical aria-hidden="true" />
-              Expérimenter avec {name}
-            </Button>
+            {place ? (
+              <Button data-testid="use-in-scene" disabled={busy !== null} onClick={onExperiment}>
+                <Clapperboard aria-hidden="true" />
+                Utiliser dans une scène
+              </Button>
+            ) : (
+              <Button data-testid="experiment-with" disabled={busy !== null} onClick={onExperiment}>
+                <FlaskConical aria-hidden="true" />
+                Expérimenter avec {name}
+              </Button>
+            )}
           </div>
         </div>
       )}
@@ -376,12 +395,13 @@ export function CanonStep({
   const approve = useApproveChangeSet();
   const reject = useRejectChangeSet();
   const experiment = useExperimentWith(exploration.universe_id);
+  const place = exploration.kind === "location";
   const [episode, setEpisode] = useState(0);
 
   if (!entityId) {
     return (
       <p className="rounded-card border border-dashed border-line p-6 text-sm text-ink-muted">
-        Cette exploration ne travaille sur aucun personnage.
+        Cette exploration ne travaille sur aucune entité.
       </p>
     );
   }
@@ -449,11 +469,17 @@ export function CanonStep({
       onEdit={() => changeSetId && reject.mutate({ changeSetId, reason: EDIT_REASON })}
       onExperiment={() =>
         experiment.mutate(
-          { id: entity.id, slug: entity.slug, name: entity.name },
+          {
+            id: entity.id,
+            slug: entity.slug,
+            name: entity.name,
+            title: place ? `Une scène à ${entity.name}` : undefined,
+          },
           { onSuccess: (x) => router.push(`/u/${universeSlug}/lab/${x.id}`) },
         )
       }
       onBack={onBack}
+      place={place}
     />
   );
 }

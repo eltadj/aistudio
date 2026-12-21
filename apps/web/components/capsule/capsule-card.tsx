@@ -271,8 +271,8 @@ function Measured({
       <dt className="text-ink-muted">Limites</dt>
       <dd className="text-ink">
         Un score ne dit pas ce qui diffère (visage, coiffure, vêtements, style). Il baisse pour un
-        profil, un dos, un autre cadrage ou un autre éclairage sans que le personnage soit faux. Il
-        aide à trier ; la décision reste la vôtre.
+        profil, un dos, un autre cadrage ou un autre éclairage sans que l’image soit fausse. Il aide
+        à trier ; la décision reste la vôtre.
       </dd>
     </dl>
   );

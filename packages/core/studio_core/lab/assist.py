@@ -6,6 +6,8 @@
     voice_brief        an entity -> a voice design description and a sample line
     compare_identity   an image against the entity's approved references (vision) -> what
                        matches or differs, aspect by aspect, with no score (ST-17)
+    location_directions a place -> directions that really differ (architecture,
+                       composition, mood, light), each with its own prompt (ST-20)
 
 Each action is prepared (prompt, images, schema, check) without spending, which is what an
 estimate prices; then run through `run_structured` (BudgetGuard, scope `lab`, attempts).
@@ -113,6 +115,34 @@ class IdentityAnswer(_Answer):
     summary: str
 
 
+DirectionAxis = Literal["architecture", "composition", "mood", "light"]
+DIRECTION_PROMPT_CHARS = (60, 600)
+DIRECTIONS_MAX = 6
+# Two directions whose prompts share more of their words than this are the same picture.
+DIRECTION_OVERLAP_MAX = 0.7
+
+
+class DirectionAnswerItem(_Answer):
+    axis: DirectionAxis
+    title: str
+    pitch: str
+    prompt: str
+
+
+class DirectionsAnswer(_Answer):
+    directions: list[DirectionAnswerItem]
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z]+", text.casefold()) if len(w) > 2}
+
+
+def prompt_overlap(a: str, b: str) -> float:
+    """Share of common words (Jaccard) of two prompts: 1 is the same text."""
+    wa, wb = _words(a), _words(b)
+    return len(wa & wb) / len(wa | wb) if wa | wb else 1.0
+
+
 # ------------------------------------------------------------------ results
 @dataclass(frozen=True)
 class ProfileProposal:
@@ -138,6 +168,14 @@ class SuggestedTags:
 class VoiceBrief:
     description: str
     sample_text: str
+
+
+@dataclass(frozen=True)
+class LocationDirection:
+    axis: DirectionAxis
+    title: str  # in the creator's language
+    pitch: str  # in the creator's language
+    prompt: str  # English, for the image model
 
 
 @dataclass(frozen=True)
@@ -391,6 +429,7 @@ class AssistService:
         )
         prompt = self.prompts.render(
             "assist/structure_profile.md",
+            kind=entity.kind,
             kind_label=entity.kind,
             current=None
             if current is None
@@ -666,6 +705,85 @@ class AssistService:
             schema=VoiceAnswer,
             check=check,
             what="a voice brief within the voice design limits",
+        )
+
+    # -------------------------------------------------------------- location_directions
+    async def prepare_location_directions(
+        self, entity_id: UUID, *, count: int = 4, notes: str = "", mode: Mode = "copilot"
+    ) -> Prepared[DirectionsAnswer, list[LocationDirection]]:
+        """Directions for a place that really differ, before its concepts (ST-20): each
+        changes a different axis and has its own prompt, so one generation per direction
+        gives pictures that do not look alike."""
+        entity = await self._entity(entity_id)
+        if entity.kind != "location":
+            raise InvalidInput("directions are for a place", field="entity_id")
+        if not 2 <= count <= DIRECTIONS_MAX:
+            raise InvalidInput(f"between 2 and {DIRECTIONS_MAX} directions", field="count")
+        universe = await self._universe(entity.universe_id)
+        current = await self.session.scalar(
+            select(models.EntityProfile)
+            .where(models.EntityProfile.entity_id == entity.id)
+            .order_by(models.EntityProfile.revision.desc())
+            .limit(1)
+        )
+        profile = (
+            EntityProfile.model_validate(current.profile).model_dump_json(
+                exclude_defaults=True, exclude={"generation_prompt"}
+            )
+            if current is not None
+            else entity.description_short
+        )
+        prompt = self.prompts.render(
+            "assist/location_directions.md",
+            name=entity.name,
+            count=count,
+            profile=profile,
+            notes=notes.strip(),
+            prompt_chars=DIRECTION_PROMPT_CHARS,
+            language_name=self.config.assist.creator_language,
+        )
+
+        def check(answer: DirectionsAnswer) -> list[LocationDirection]:
+            items = answer.directions
+            errors: list[str] = []
+            if len(items) != count:
+                errors.append(f"directions: {len(items)} given, {count} asked")
+            axes = {d.axis for d in items}
+            if len(axes) < min(len(items), 4):
+                errors.append("directions: each must change a different axis")
+            for i, d in enumerate(items, start=1):
+                errors += _within(f"directions[{i}].prompt", d.prompt, DIRECTION_PROMPT_CHARS)
+                if not d.title.strip() or not d.pitch.strip():
+                    errors.append(f"directions[{i}]: a title and a pitch are needed")
+            for i, a in enumerate(items, start=1):
+                for j, b in enumerate(items[i:], start=i + 1):
+                    if prompt_overlap(a.prompt, b.prompt) > DIRECTION_OVERLAP_MAX:
+                        errors.append(
+                            f"directions {i} and {j} are the same picture: change more than a word"
+                        )
+            if errors:
+                raise CheckFailed(errors)
+            return [
+                LocationDirection(
+                    axis=d.axis,
+                    title=d.title.strip(),
+                    pitch=d.pitch.strip(),
+                    prompt=" ".join(d.prompt.split()),
+                )
+                for d in items
+            ]
+
+        return Prepared(
+            action="location_directions",
+            call=self._call(
+                "location_directions",
+                system=await self._art_director(universe, mode),
+                prompt=prompt,
+                metadata={"universe_id": universe.id, "entity_id": entity.id},
+            ),
+            schema=DirectionsAnswer,
+            check=check,
+            what=f"{count} directions that each change a different axis",
         )
 
     # -------------------------------------------------------------- compare_identity

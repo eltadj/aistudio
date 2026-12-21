@@ -213,6 +213,22 @@ def reference_label(name: str, item: models.CapsuleItem, presets: LabPresetsConf
         return f"{name}, {attrs['pose']} pose"
     if item.outfit_slug:
         return f"{name}, outfit {item.outfit_slug}"
+    preset = attrs.get("preset")
+    if isinstance(preset, str) and "." in preset:
+        set_key, cell_key = preset.split(".", 1)
+        for sets in presets.sheets.values():
+            cell = (
+                next(
+                    (c for c in sets[set_key].cells if c.key == cell_key and c.prompt),
+                    None,
+                )
+                if set_key in sets
+                else None
+            )
+            if cell is not None:
+                return f"{name}, {cell.prompt}"
+    if item.role == "detail" and item.tags:  # a named fixed element of a place (ST-20)
+        return f"{name}, {item.tags[0]}"
     return f"{name}, {item.role}"
 
 

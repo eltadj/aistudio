@@ -50,7 +50,7 @@ export function JourneyCard({
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-medium">{e.title}</span>
         <span className="truncate text-xs text-ink-muted" data-slot="resume-step">
-          {stepLabel(step)} · {railEntry(step).label} · {formatDay(e.updated_at)}
+          {stepLabel(step)} · {railEntry(step, e.kind).label} · {formatDay(e.updated_at)}
         </span>
       </span>
       {e.generations > 0 && <CostChip usd={e.cost_usd} state="settled" />}
@@ -60,11 +60,15 @@ export function JourneyCard({
 
 function UniverseJourneys({ id, slug, name }: { id: string; slug: string; name: string }) {
   const router = useRouter();
-  const journeys = useExplorations(id, { kind: "character", archived: false });
+  const characters = useExplorations(id, { kind: "character", archived: false });
+  const places = useExplorations(id, { kind: "location", archived: false });
   const create = useCreateExploration(id);
-  const items = (journeys.data?.pages ?? []).flatMap((p) => p.items).slice(0, SHOWN);
+  const items = [characters, places]
+    .flatMap((q) => (q.data?.pages ?? []).flatMap((p) => p.items))
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+    .slice(0, SHOWN);
   return (
-    <section aria-label={`Personnages en cours : ${name}`} className="flex flex-col gap-2">
+    <section aria-label={`Parcours en cours : ${name}`} className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-medium">{name}</h3>
         <Button
@@ -81,6 +85,20 @@ function UniverseJourneys({ id, slug, name }: { id: string; slug: string; name: 
           <Plus aria-hidden="true" />
           Nouveau personnage
         </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          data-testid="new-location"
+          disabled={create.isPending}
+          onClick={() =>
+            create.mutate("location", {
+              onSuccess: (e) => router.push(`/u/${slug}/lab/${e.id}?step=${FIRST_STEP}`),
+            })
+          }
+        >
+          <Plus aria-hidden="true" />
+          Nouveau lieu
+        </Button>
       </div>
       {create.isError && (
         <p role="alert" className="text-xs text-danger">
@@ -96,8 +114,11 @@ function UniverseJourneys({ id, slug, name }: { id: string; slug: string; name: 
           ))}
         </ul>
       ) : (
-        journeys.isSuccess && (
-          <p className="text-xs text-ink-muted">Aucun personnage en cours dans cet univers.</p>
+        characters.isSuccess &&
+        places.isSuccess && (
+          <p className="text-xs text-ink-muted">
+            Aucun personnage ni lieu en cours dans cet univers.
+          </p>
         )
       )}
     </section>

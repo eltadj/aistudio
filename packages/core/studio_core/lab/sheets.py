@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -35,7 +35,7 @@ from studio_core.ir.lab import GenerationSpec, ReferenceAttrs, SpecReference
 from studio_core.ir.prompt import MentionSegment, PromptDoc
 from studio_core.lab.generations import GenerationService, Priced
 from studio_core.lab.references import render_prompt
-from studio_core.providers.params import check_params
+from studio_core.providers.params import ParamSpec, check_params
 
 FREE_CELL_MAX = 40  # characters of a cell a person adds
 _STALE_TAG = re.compile(r"@(Image|Video|Audio)\d+")
@@ -171,7 +171,7 @@ def expand_set(presets: LabPresetsConfig, kind: str, request: SheetSetRequest) -
             SheetCell(
                 key=f"free_{len(cells) + 1}",
                 label=text,
-                prompt=f"{text} {field}",
+                prompt=f"close-up of the {text}" if field == "element" else f"{text} {field}",
                 attrs=ReferenceAttrs(
                     expression=text if field == "expression" else None,
                     pose=text if field == "pose" else None,
@@ -187,6 +187,14 @@ def cell_prompt(base: str, name: str, preset_prompt: str, cell: SheetCell, singl
     """The provider text of one cell: who (@Image1 is the concept), the set, this cell only."""
     parts = [base, f"{name} as in @Image1.", f"{preset_prompt}.", f"{cell.prompt}.", single]
     return " ".join(" ".join(p for p in parts if p).split())
+
+
+def framing_params(preset: SheetSetPreset, params: Mapping[str, ParamSpec]) -> dict[str, Any]:
+    """The set's ratio when the model takes it, else nothing (the model's default)."""
+    takes = params.get("ratio")
+    if preset.ratio is None or takes is None or preset.ratio not in (takes.values or []):
+        return {}
+    return {"ratio": preset.ratio}
 
 
 class CharacterSheetService:
@@ -272,8 +280,8 @@ class CharacterSheetService:
         caps = self.generations.backends.capabilities(backend_id)
         if caps.kind != "image":
             raise InvalidInput(f"{backend_id} does not make images", field="backend_id")
-        params = check_params(caps.params, {}, "generate").params
         preset = sheet_sets(self.presets, context.entity.kind)[sheet_set.key]
+        params = check_params(caps.params, framing_params(preset, caps.params), "generate").params
         concept = SpecReference(
             item=ReferenceItem(
                 asset_id=context.concept.id,
@@ -292,7 +300,7 @@ class CharacterSheetService:
             context.entity.name,
             preset.prompt,
             cell,
-            self.presets.sheet_single_image,
+            self.presets.single_image(context.entity.kind),
         )
         return GenerationSpec(
             media="image",

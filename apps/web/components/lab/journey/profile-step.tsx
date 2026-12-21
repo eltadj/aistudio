@@ -7,7 +7,7 @@ import { PromptView } from "@/components/prompt/prompt-view";
 import { Thumb } from "@/components/studio/thumb";
 import { Button } from "@/components/ui/button";
 import { assetContentUrl } from "@/lib/browser-api";
-import type { Profile } from "@/lib/journey";
+import { journeySubject, type Profile } from "@/lib/journey";
 import {
   type StructureBody,
   useApplyProfile,
@@ -84,11 +84,11 @@ export function ProfileStep({
     );
   const empty = isEmptyPrompt(description) && images.length === 0;
   const reason = !entityId
-    ? "Cette exploration n’a pas de brouillon de personnage."
+    ? `Cette exploration n’a pas de brouillon (${journeySubject(exploration.kind)}).`
     : disabled
       ? "Exploration archivée : restaurez-la pour continuer."
       : empty
-        ? "Décrivez le personnage ou importez une image d’abord."
+        ? `Décrivez ${journeySubject(exploration.kind)} ou importez une image d’abord.`
         : estimate.isError
           ? estimate.error.message
           : null;

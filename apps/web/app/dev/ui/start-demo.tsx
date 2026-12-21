@@ -65,8 +65,13 @@ export function HomePartsDemo() {
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="flex flex-col gap-3">
-        <QuickActions onNewCharacter={NOOP} onNewExploration={NOOP} />
-        <QuickActions pending="character" onNewCharacter={NOOP} onNewExploration={NOOP} />
+        <QuickActions onNewCharacter={NOOP} onNewLocation={NOOP} onNewExploration={NOOP} />
+        <QuickActions
+          pending="character"
+          onNewCharacter={NOOP}
+          onNewLocation={NOOP}
+          onNewExploration={NOOP}
+        />
       </div>
       <div className="flex flex-col gap-4 rounded-card border border-line bg-panel p-4">
         <BudgetBars lab={cap(30, 4.2, 0.8)} daily={cap(50, 5)} />

@@ -146,6 +146,9 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   F full screen, C side by side, G whole set, download through `?download=true`.
   The viewer's « Ajouter aux références » (ST-19, `components/capsule/add-reference.tsx`) sends `approve: true`
   on promote (a Lab output) or on `POST /entities/{id}/capsule` (any asset): added and approved by a person at once.
+  A place has the same journey (ST-20, `journeyRail(kind)` in `lib/journey.ts`, no voice): its concepts start from
+  `assist.location_directions` (one generation per direction, `journey/directions-panel.tsx`), its sheet sets and
+  checklist are `location` in `config/lab_presets.yaml` and `config/capsules.yaml`; `JourneyNext` names the next step.
   Design tokens live in `apps/web/app/globals.css`; reuse `components/studio` (LifecycleBadge,
   CostChip, RefChip…) and `components/ui` (shadcn/ui style) rather than restyling ad hoc. Show every
   new component state in `/dev/ui`.

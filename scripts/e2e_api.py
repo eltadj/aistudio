@@ -164,6 +164,30 @@ def e2e_llm() -> FakeLLM:
         ),
     }
 
+    place = {
+        **profile,
+        "name": "La Lavomatique",
+        "names": ["Laverie du port"],
+        "logline": "Une laverie automatique ouverte toute la nuit, au bord du port",
+        "core": [
+            {"key": "architecture", "value": "rez-de-chaussée en briques, grande vitrine"},
+            {"key": "elements", "value": "douze machines alignées, porte vitrée, néon rose"},
+        ],
+        "surface": [{"key": "time", "value": "nuit, pluie fine"}],
+        "personality": "",
+        "voice_brief": "",
+        "donts": ["jamais de personnage"],
+        "tags": ["laverie", "nuit"],
+        "generation_prompt": (
+            "A 24-hour laundromat by the harbour, brick ground floor, large shop window, "
+            "twelve washing machines in a row, pink neon"
+        ),
+    }
+
+    def structure(call: LLMCall) -> dict[str, Any]:
+        """Arthur's profile for a character, the laundromat's for a place (ST-20)."""
+        return place if "Structure this location" in call.prompt else profile
+
     def tags(call: LLMCall) -> dict[str, Any]:
         return {
             "items": [
@@ -240,7 +264,8 @@ def e2e_llm() -> FakeLLM:
     return (
         FakeLLM()
         .on(purpose="chat.lab", respond=chat)
-        .on(purpose="assist.structure_profile", respond=profile)
+        .on(purpose="assist.structure_profile", respond=structure)
+        .on(purpose="assist.location_directions", respond=DIRECTIONS)
         .on(purpose="assist.suggest_tags", respond=tags)
         .on(
             purpose="assist.voice_brief",
@@ -254,6 +279,41 @@ def e2e_llm() -> FakeLLM:
         )
         .on(purpose="assist.compare_identity", respond=IDENTITY)
     )
+
+
+# Four directions for a place that each change a different axis (ST-20).
+DIRECTIONS = {
+    "directions": [
+        {
+            "axis": "architecture",
+            "title": "Brique et vitrine",
+            "pitch": "Un vieil immeuble de briques, la vitrine comme un écran.",
+            "prompt": "A 24-hour laundromat in an old red brick building, huge shop window "
+            "glowing, twelve washing machines in a row, wide establishing shot, no people",
+        },
+        {
+            "axis": "composition",
+            "title": "Vue plongeante",
+            "pitch": "Vue d'en haut : les machines dessinent une grille.",
+            "prompt": "Top-down view of a laundromat interior, machines forming a strict grid "
+            "pattern on checkered tiles, symmetrical framing, no people",
+        },
+        {
+            "axis": "mood",
+            "title": "Abandon",
+            "pitch": "Une laverie oubliée, poussière et linge oublié.",
+            "prompt": "Abandoned dusty laundromat, forgotten clothes in open dryers, peeling "
+            "posters, melancholic quiet atmosphere, wide shot, no people",
+        },
+        {
+            "axis": "light",
+            "title": "Néon sous la pluie",
+            "pitch": "La nuit, un seul néon rose éclaire la rue mouillée.",
+            "prompt": "Night street with rain, single pink neon sign reflecting on wet asphalt "
+            "in front of a small laundromat, cinematic contrast, no people",
+        },
+    ]
+}
 
 
 # What the fake art director sees when it compares an image with the references (ST-17).

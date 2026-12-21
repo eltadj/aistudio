@@ -91,13 +91,13 @@ export function useRejectChangeSet() {
 export function useExperimentWith(universeId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (entity: { id: string; slug: string; name: string }) =>
+    mutationFn: async (entity: { id: string; slug: string; name: string; title?: string }) =>
       unwrap(
         await browserApi.POST("/api/v1/universes/{universe_id}/explorations", {
           params: { path: { universe_id: universeId! }, header: key() },
           body: {
             kind: "free",
-            title: `Expérimenter avec ${entity.name}`,
+            title: entity.title ?? `Expérimenter avec ${entity.name}`,
             brief: {
               prompt: toApiPromptDoc({
                 segments: [

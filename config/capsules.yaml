@@ -21,3 +21,14 @@ checklists:
       min: 4
       required: false
     - { key: voice, label: Voix, role: voice, min: 1, required: false }
+  # A place (ST-20): an anchor (the chosen concept), its perspectives, its named fixed elements.
+  location:
+    - { key: anchor, label: Ancre, anchor: true, min: 1, required: true }
+    - key: perspectives
+      label: Perspectives
+      role: view
+      sheet_set: perspectives
+      match: preset
+      min: 3
+      required: true
+    - { key: elements, label: Éléments fixes, role: detail, min: 2, required: false }

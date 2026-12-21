@@ -268,9 +268,14 @@ class SheetSetPreset(BaseModel):
     label: str = Field(min_length=1)
     prompt: str = Field(min_length=1)
     framing: SheetFramingName | None = None
-    free: Literal["expression", "pose"] | None = None  # the field of cells a person adds
+    # The field of cells a person adds; "element" names a fixed element of a place (ST-20).
+    free: Literal["expression", "pose", "element"] | None = None
     role: Literal["view", "expression", "outfit", "detail"] = "view"  # capsule role (step 10)
     cells: list[SheetCellPreset] = Field(min_length=1, max_length=10)
+    # Asked when the model takes this ratio (a place is wide); else the model's default.
+    ratio: str | None = Field(default=None, pattern=r"^\d+:\d+$")
+    # The approved reference carries the cell's name as a tag (a named fixed element).
+    tag_cells: bool = False
 
 
 class LabPresetsConfig(BaseModel):
@@ -290,6 +295,11 @@ class LabPresetsConfig(BaseModel):
         min_length=1,
     )
     sheet_checks: SheetChecksConfig = SheetChecksConfig()
+    # The single-image rule of another kind of entity (a place: no character in it).
+    sheet_single_image_by_kind: dict[str, str] = {}
+
+    def single_image(self, kind: str) -> str:
+        return self.sheet_single_image_by_kind.get(kind, self.sheet_single_image)
 
     @model_validator(mode="after")
     def _known_default(self) -> LabPresetsConfig:
@@ -331,7 +341,8 @@ class CapsuleCheck(BaseModel):
     anchor: bool = False
     role: str | None = None
     sheet_set: str | None = None
-    match: Literal["view_yaw", "expression", "pose"] | None = None
+    # "preset": the cell made the image (`attrs.preset`, a place's perspective).
+    match: Literal["view_yaw", "expression", "pose", "preset"] | None = None
     min: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
@@ -435,7 +446,12 @@ class LLMEstimateConfig(BaseModel):
 
 
 AssistAction = Literal[
-    "structure_profile", "improve_prompt", "suggest_tags", "voice_brief", "compare_identity"
+    "structure_profile",
+    "improve_prompt",
+    "suggest_tags",
+    "voice_brief",
+    "compare_identity",
+    "location_directions",
 ]
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 

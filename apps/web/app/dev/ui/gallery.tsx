@@ -48,6 +48,7 @@ import {
   CompareTicksDemo,
   JourneyCardsDemo,
   JourneyRailDemo,
+  PlaceJourneyDemo,
   ProfileCardDemo,
   SheetProgressDemo,
 } from "./journey-demo";
@@ -715,6 +716,14 @@ export function Gallery() {
       >
         <JourneyRailDemo />
         <JourneyCardsDemo />
+      </Section>
+
+      <Section
+        id="journey-place"
+        title="Parcours : nouveau lieu"
+        note="Rail d’un lieu (sans la voix, « Perspectives » à la place de la planche) ; quatre directions de Claude, chacune sur un axe et chiffrée, une mise de côté, un prix en cours ; « Étape suivante »."
+      >
+        <PlaceJourneyDemo />
       </Section>
 
       <Section

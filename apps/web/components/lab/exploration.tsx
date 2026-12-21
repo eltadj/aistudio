@@ -47,6 +47,7 @@ import {
   canCompare,
   parseCompare,
   parseStep,
+  isJourneyKind,
   railEntry,
   sheetBoard,
   stepLabel,
@@ -67,7 +68,8 @@ import { CanonStep } from "./journey/canon-step";
 import { CapsuleStep } from "./journey/capsule-step";
 import { CompareStep } from "./journey/compare-step";
 import { DescribeStep } from "./journey/describe-step";
-import { JourneyRail } from "./journey/journey-rail";
+import { DirectionsPanel } from "./journey/directions-panel";
+import { JourneyNext, JourneyRail } from "./journey/journey-rail";
 import { ProfileStep } from "./journey/profile-step";
 import { ReferencesStep } from "./journey/references-step";
 import { VoiceStep } from "./journey/voice-step";
@@ -144,7 +146,8 @@ export function ExplorationScreen({
   const models = useMemo(() => capabilities.data ?? [], [capabilities.data]);
 
   // ----- the guided journey (character explorations)
-  const journey = exploration.data?.kind === "character";
+  const kind = exploration.data?.kind ?? "free";
+  const journey = isJourneyKind(kind);
   const recorded = exploration.data?.step;
   const step = useMemo(() => parseStep(new URLSearchParams(search), recorded), [search, recorded]);
   const compareIds = useMemo(() => parseCompare(new URLSearchParams(search)), [search]);
@@ -369,7 +372,7 @@ export function ExplorationScreen({
   const compared = compareIds.flatMap((id) => outputs.filter((o) => o.output.id === id));
 
   const stepPanel = (x: Exploration): ReactNode => {
-    const entry = railEntry(step);
+    const entry = railEntry(step, kind);
     if (!entry.available) {
       return <Notice>L’étape « {entry.label} » arrive prochainement.</Notice>;
     }
@@ -557,7 +560,7 @@ export function ExplorationScreen({
             {e && (
               <p className="text-xs text-ink-muted">
                 {EXPLORATION_KIND_LABELS[e.kind]}
-                {journey && ` · ${stepLabel(step)} · ${railEntry(step).label}`}
+                {journey && ` · ${stepLabel(step)} · ${railEntry(step, kind).label}`}
                 {archived && " · archivée"}
               </p>
             )}
@@ -580,7 +583,12 @@ export function ExplorationScreen({
           </p>
         )}
         {journey && e && (
-          <JourneyRail step={step} reached={e.step ?? step} onStep={(next) => goTo(next)} />
+          <JourneyRail
+            step={step}
+            kind={kind}
+            reached={e.step ?? step}
+            onStep={(next) => goTo(next)}
+          />
         )}
         {showGallery && (
           <>
@@ -601,6 +609,14 @@ export function ExplorationScreen({
                   </Button>
                 </span>
               </div>
+            )}
+            {journey && kind === "location" && e && (
+              <DirectionsPanel
+                exploration={e}
+                models={models}
+                disabled={archived}
+                onLaunched={() => setGallery("all", null)}
+              />
             )}
             {universe.data && e && (
               <Composer
@@ -649,6 +665,7 @@ export function ExplorationScreen({
           </>
         )}
         {journey && e && !showGallery && stepPanel(e)}
+        {journey && e && <JourneyNext step={step} kind={kind} onStep={(next) => goTo(next)} />}
         {chooseConcept.isError && (
           <p role="alert" className="text-xs text-danger">
             Le concept n’est pas choisi : {chooseConcept.error.message}

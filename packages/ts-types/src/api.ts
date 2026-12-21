@@ -159,6 +159,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assist/location-directions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Location Directions
+         * @description Directions for a place that really differ (architecture, composition, mood, light),
+         *     each with its own prompt: one generation per direction (ST-20). Nothing is generated
+         *     here; a person launches the directions they keep.
+         */
+        post: operations["location_directions_api_v1_assist_location_directions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assist/structure-profile": {
         parameters: {
             query?: never;
@@ -4311,6 +4333,88 @@ export interface components {
              */
             severity: "low" | "medium" | "high" | "blocker";
         };
+        /** LocationDirectionOut */
+        LocationDirectionOut: {
+            /**
+             * Axis
+             * @description What this direction changes
+             * @enum {string}
+             */
+            axis: "architecture" | "composition" | "mood" | "light";
+            /**
+             * Pitch
+             * @description What makes it different, in the creator's language
+             */
+            pitch: string;
+            /**
+             * Prompt
+             * @description English image prompt, one generation
+             */
+            prompt: string;
+            /**
+             * Title
+             * @description In the creator's language
+             */
+            title: string;
+        };
+        /** LocationDirectionsIn */
+        LocationDirectionsIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "location_directions";
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /**
+             * Count
+             * @default 4
+             */
+            count: number;
+            /**
+             * Entity Id
+             * Format: uuid
+             * @description The place (a location draft)
+             */
+            entity_id: string;
+            /**
+             * Mode
+             * @default copilot
+             * @enum {string}
+             */
+            mode: "director" | "copilot" | "autopilot";
+            /**
+             * Notes
+             * @description What the creator has in mind
+             * @default
+             */
+            notes: string;
+        };
+        /** LocationDirectionsOut */
+        LocationDirectionsOut: {
+            /**
+             * Attempts
+             * @description Calls made: an invalid answer is sent back to be fixed
+             */
+            attempts: number;
+            /**
+             * Cost Usd
+             * @description Every attempt, as settled in cost_ledger (scope lab)
+             */
+            cost_usd: number;
+            /** Directions */
+            directions: components["schemas"]["LocationDirectionOut"][];
+            /** Model */
+            model: string;
+            /**
+             * Trace Id
+             * @description Langfuse trace of the calls
+             */
+            trace_id: string;
+        };
         /** MentionOut */
         MentionOut: {
             /**
@@ -6214,7 +6318,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["StructureProfileIn"] | components["schemas"]["ImprovePromptIn"] | components["schemas"]["SuggestTagsIn"] | components["schemas"]["VoiceBriefIn"] | components["schemas"]["CompareIdentityIn"];
+                "application/json": components["schemas"]["StructureProfileIn"] | components["schemas"]["ImprovePromptIn"] | components["schemas"]["SuggestTagsIn"] | components["schemas"]["VoiceBriefIn"] | components["schemas"]["CompareIdentityIn"] | components["schemas"]["LocationDirectionsIn"];
             };
         };
         responses: {
@@ -6272,6 +6376,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImprovePromptOut"];
+                };
+            };
+            /** @description confirmation_required or budget_exceeded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description agent_output_invalid: still invalid after the last attempt */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Claude is not configured or unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    location_directions_api_v1_assist_location_directions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationDirectionsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDirectionsOut"];
                 };
             };
             /** @description confirmation_required or budget_exceeded */

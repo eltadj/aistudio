@@ -108,7 +108,7 @@ export function CapsuleStep({
   if (!entityId) {
     return (
       <p className="rounded-card border border-dashed border-line p-6 text-sm text-ink-muted">
-        Cette exploration ne travaille sur aucun personnage.
+        Cette exploration ne travaille sur aucune entité.
       </p>
     );
   }

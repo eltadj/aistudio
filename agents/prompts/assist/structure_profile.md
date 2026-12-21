@@ -15,11 +15,20 @@ Description by the creator:
 Fill:
 - name: the best name; names: up to 3 other possible names.
 - logline: one sentence on who or what it is.
+{% if kind == "location" %}
+- core: the permanent features that must never drift, as key/value pairs with these keys: architecture, layout, materials, light (its fixed sources), elements (doors, windows and furniture that stay in place).
+- surface: what may change between scenes, with these keys: time, weather, objects (movable ones).
+{% else %}
 - core: the identity core that must never drift, as key/value pairs (silhouette, face, proportions, signature details).
 - surface: what may change between scenes (default outfit, hair, accessories).
+{% endif %}
 - palette: 3 to 6 colours as #RRGGBB.
 - personality: a few words (empty for an object or place).
 - voice_brief: how it sounds, if it speaks (else empty).
 - donts: visual prohibitions that keep it on model ("never glasses").
 - tags: up to 8 short tags.
+{% if kind == "location" %}
+- generation_prompt: a base image prompt in English that draws the place alone, without characters.
+{% else %}
 - generation_prompt: a base image prompt in English that draws it on a neutral background.
+{% endif %}

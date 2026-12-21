@@ -30,6 +30,9 @@ assist:
     voice_brief: { agent: art_director, max_tokens: 4000, effort: low }
     # ST-17: an image against the official references, aspect by aspect, without a score.
     compare_identity: { agent: art_director, max_tokens: 6000, effort: medium }
+    # ST-20: directions for a place that really differ (architecture, composition, mood,
+    # light), one generation each.
+    location_directions: { agent: art_director, max_tokens: 4000, effort: medium }
 
 # Claude's panel (POST /chat, ticket L1-12): the art director in the Lab and the library.
 # One turn is one structured answer: a reply and its cards. The images of the selection

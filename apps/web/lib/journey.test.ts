@@ -24,7 +24,11 @@ import {
   unkeptRequest,
   withReferences,
   outputIssues,
+  isJourneyKind,
   isOldSheet,
+  journeyRail,
+  nextEntry,
+  profileFields,
   slugify,
   splitList,
   stepLabel,
@@ -101,6 +105,30 @@ describe("step rail", () => {
     expect(railEntry(6).key).toBe("compare");
     expect(railEntry(9).key).toBe("tags");
     expect(railEntry(14).key).toBe("canon");
+  });
+
+  it("gives a place its own rail, without a voice, and always says what comes next (ST-20)", () => {
+    expect(isJourneyKind("location") && isJourneyKind("character")).toBe(true);
+    expect(isJourneyKind("free")).toBe(false);
+    expect(journeyRail("location").map((e) => e.label)).toEqual([
+      "Décrire",
+      "Structurer",
+      "Concepts",
+      "Comparer",
+      "Perspectives",
+      "Tags",
+      "Références",
+      "Capsule",
+      "Canon",
+    ]);
+    // A step a place does not have shows the one before it.
+    expect(railEntry(11, "location").key).toBe("references");
+    expect(nextEntry(10, "location")?.key).toBe("capsule");
+    expect(nextEntry(10, "character")?.key).toBe("voice");
+    expect(nextEntry(6)?.key).toBe("sheet");
+    expect(nextEntry(14, "location")).toBeNull();
+    expect(profileFields("location").core.map((f) => f.key)).toContain("architecture");
+    expect(profileFields("character").core.map((f) => f.key)).toContain("face");
   });
 
   it("reads the step from the URL, else the recorded one, else Décrire", () => {

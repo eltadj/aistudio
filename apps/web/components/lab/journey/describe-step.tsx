@@ -1,5 +1,6 @@
 "use client";
 
+import { journeySubject } from "@/lib/journey";
 import { useMutation } from "@tanstack/react-query";
 import type { PromptDoc } from "@studio/ts-types/ir";
 import { ArrowRight, CircleAlert, ImagePlus, X } from "lucide-react";
@@ -80,14 +81,18 @@ export function DescribeStep({
       className="flex flex-col gap-4 rounded-card border border-line bg-panel p-4"
     >
       <header className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold">2 · Décrire le personnage</h2>
+        <h2 className="text-sm font-semibold">2 · Décrire {journeySubject(exploration.kind)}</h2>
         <span className="text-xs text-ink-muted" data-testid="brief-saved" aria-live="polite">
           {update.isError ? "" : pending ? "Enregistrement…" : "Enregistré"}
         </span>
       </header>
       <PromptEditor
         label="Description"
-        placeholder="Qui est-il ? Silhouette, âge, tenue, caractère… En français ou en anglais ; @ mentionne une entité (« le frère de @Mira »)."
+        placeholder={
+          exploration.kind === "location"
+            ? "Quel est ce lieu ? Architecture, matières, lumière, ce qui ne bouge jamais (portes, fenêtres, mobilier)… En français ou en anglais ; @ mentionne une entité."
+            : "Qui est-il ? Silhouette, âge, tenue, caractère… En français ou en anglais ; @ mentionne une entité (« le frère de @Mira »)."
+        }
         language="fr"
         initial={prompt}
         onChange={setPrompt}

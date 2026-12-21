@@ -64,10 +64,16 @@ import { useViewer } from "@/lib/viewer";
 import { LaunchButton } from "../launch-button";
 
 /** Sets ticked when the step opens, if the kind has them (docs/plan.md S5 wireframe). */
-const DEFAULT_SETS = ["views", "expressions"];
+const DEFAULT_SETS = ["views", "expressions", "perspectives", "elements"];
 /** Free cells a set takes (`SheetSetRequest.extra`). */
 const MAX_EXTRA = 6;
 const CELL_HEIGHT = 120;
+/** What a person types to add a cell, by the set's free field. */
+const FREE_PLACEHOLDERS: Record<string, string> = {
+  expression: "expression libre",
+  pose: "pose libre",
+  element: "nommer un élément fixe",
+};
 
 const STATE_LABELS: Record<CellState, string> = {
   waiting: "En attente",
@@ -536,7 +542,10 @@ export function SheetStep({
             ratio="3 / 4"
             className="w-12"
           />
-          <h2 className="mr-auto text-sm font-semibold">7 · Planche depuis le concept choisi</h2>
+          <h2 className="mr-auto text-sm font-semibold">
+            7 · {exploration.kind === "location" ? "Perspectives et éléments fixes" : "Planche"}{" "}
+            depuis le concept choisi
+          </h2>
           {images.length > 1 && (
             <select
               aria-label="Modèle"
@@ -604,7 +613,7 @@ export function SheetStep({
                     ))}
                     <input
                       aria-label={`Ajouter une case libre à ${s.label}`}
-                      placeholder={s.free === "pose" ? "pose libre" : "expression libre"}
+                      placeholder={FREE_PLACEHOLDERS[s.free] ?? "case libre"}
                       maxLength={40}
                       value={typed[s.set] ?? ""}
                       disabled={disabled || (extras[s.set]?.length ?? 0) >= MAX_EXTRA}

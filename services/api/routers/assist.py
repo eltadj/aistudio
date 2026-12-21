@@ -34,6 +34,9 @@ from services.api.schemas import (
     IdentityAspectOut,
     ImprovePromptIn,
     ImprovePromptOut,
+    LocationDirectionOut,
+    LocationDirectionsIn,
+    LocationDirectionsOut,
     StructureProfileIn,
     StructureProfileOut,
     SuggestedTagsOut,
@@ -85,7 +88,7 @@ AssistServiceDep = Annotated[AssistService, Depends(get_assist_service)]
 
 
 async def _prepare(
-    body: StructureProfileIn | ImprovePromptIn | SuggestTagsIn | VoiceBriefIn | CompareIdentityIn,
+    body: AssistIn,
     service: AssistService,
     backends: BackendPool,
 ) -> Prepared[Any, Any]:
@@ -121,6 +124,10 @@ async def _prepare(
             return await service.prepare_compare_identity(
                 body.entity_id, body.asset_id, mode=body.mode
             )
+        case LocationDirectionsIn():
+            return await service.prepare_location_directions(
+                body.entity_id, count=body.count, notes=body.notes, mode=body.mode
+            )
 
 
 async def _estimate(
@@ -132,7 +139,7 @@ async def _estimate(
 
 
 async def _run(
-    body: StructureProfileIn | ImprovePromptIn | SuggestTagsIn | VoiceBriefIn | CompareIdentityIn,
+    body: AssistIn,
     service: AssistService,
     backends: BackendPool,
     guard: BudgetGuard,
@@ -288,5 +295,33 @@ async def compare_identity(
         references=result.references,
         aspects=[IdentityAspectOut(**a.model_dump()) for a in result.aspects],
         summary=result.summary,
+    )
+    return await idem.respond(session, 200, out)
+
+
+@router.post(
+    "/assist/location-directions", response_model=LocationDirectionsOut, responses=PROBLEMS
+)
+async def location_directions(
+    body: LocationDirectionsIn,
+    session: SessionDep,
+    service: AssistServiceDep,
+    backends: BackendsDep,
+    guard: BudgetGuardDep,
+    ui: UiConfigDep,
+    idem: IdempotencyDep,
+) -> JSONResponse:
+    """Directions for a place that really differ (architecture, composition, mood, light),
+    each with its own prompt: one generation per direction (ST-20). Nothing is generated
+    here; a person launches the directions they keep."""
+    if (replay := await idem.replay(session)) is not None:
+        return replay
+    run = await _run(body, service, backends, guard, ui.confirm_above_usd)
+    out = LocationDirectionsOut(
+        **_run_fields(run),
+        directions=[
+            LocationDirectionOut(axis=d.axis, title=d.title, pitch=d.pitch, prompt=d.prompt)
+            for d in run.output
+        ],
     )
     return await idem.respond(session, 200, out)

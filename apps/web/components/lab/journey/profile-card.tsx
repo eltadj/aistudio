@@ -8,9 +8,8 @@ import { CostChip } from "@/components/studio/cost-chip";
 import { TagChip } from "@/components/studio/tag-chip";
 import { Button } from "@/components/ui/button";
 import {
-  CORE_FIELDS,
   type Profile,
-  SURFACE_FIELDS,
+  profileFields,
   cleanHex,
   cleanTag,
   compactFields,
@@ -175,9 +174,9 @@ export function ProfileCard({
         />
       </Row>
       <Fields
-        title="Noyau"
+        title={draft.kind === "location" ? "Caractéristiques permanentes" : "Noyau"}
         values={draft.core ?? {}}
-        fields={CORE_FIELDS}
+        fields={profileFields(draft.kind).core}
         disabled={disabled}
         onChange={(core) => set({ core })}
       />
@@ -231,22 +230,24 @@ export function ProfileCard({
         </div>
       </Row>
       <Fields
-        title="Surface"
+        title={draft.kind === "location" ? "Peut changer" : "Surface"}
         values={draft.surface ?? {}}
-        fields={SURFACE_FIELDS}
+        fields={profileFields(draft.kind).surface}
         disabled={disabled}
         onChange={(surface) => set({ surface })}
       />
-      <Row label="Personnalité">
-        <textarea
-          aria-label="Personnalité"
-          rows={2}
-          className={cn(INPUT, "h-auto py-1")}
-          value={draft.personality ?? ""}
-          disabled={disabled}
-          onChange={(event) => set({ personality: event.target.value })}
-        />
-      </Row>
+      {draft.kind !== "location" && (
+        <Row label="Personnalité">
+          <textarea
+            aria-label="Personnalité"
+            rows={2}
+            className={cn(INPUT, "h-auto py-1")}
+            value={draft.personality ?? ""}
+            disabled={disabled}
+            onChange={(event) => set({ personality: event.target.value })}
+          />
+        </Row>
+      )}
       <Row label="Interdits">
         <input
           aria-label="Interdits"

@@ -244,6 +244,10 @@ class SheetCellService:
             known, _ = split_attrs(output.attrs or {})
             clean = known.model_dump(mode="json", exclude_none=True, exclude={"ir_version"})
             item = await capsules.update(item.id, actor=actor, attrs=clean)
+        preset = sheet_sets(self.presets, exploration.kind)[set_key]
+        if preset.tag_cells and cell.label.casefold() not in {t.casefold() for t in item.tags}:
+            # A named fixed element of a place: the reference says which (ST-20).
+            item = await capsules.update(item.id, actor=actor, tags=[*item.tags, cell.label])
         if item.status == "candidate":
             item = await capsules.approve(item.id, actor=actor, note=f"case {cell.label}")
         retired: list[models.CapsuleItem] = []

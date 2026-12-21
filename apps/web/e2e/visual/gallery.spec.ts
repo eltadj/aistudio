@@ -21,6 +21,7 @@ const SECTIONS = [
   "lab-composer",
   "lab-gallery",
   "journey-rail",
+  "journey-place",
   "journey-profile",
   "journey-compare",
   "journey-sheet",

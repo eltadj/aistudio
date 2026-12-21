@@ -565,3 +565,72 @@ async def test_an_image_is_compared_with_the_approved_references_aspect_by_aspec
     assert not {"score", "confidence", "identity"} & set(out)
     settled = [e.scope for e in (await ledger(db))[before:] if e.kind == "settlement"]
     assert settled == ["lab", "lab"]  # each attempt is paid
+
+
+# ------------------------------------------------------------------ location-directions (ST-20)
+def directions(*prompts: str) -> dict[str, Any]:
+    axes = ["architecture", "composition", "mood", "light"]
+    return {
+        "directions": [
+            {"axis": axes[i % 4], "title": f"Piste {i + 1}", "pitch": "Autre chose.", "prompt": p}
+            for i, p in enumerate(prompts)
+        ]
+    }
+
+
+DIFFERENT = (
+    "A 24-hour laundromat in an old red brick building, huge glowing shop window, wide shot",
+    "Top-down view of a laundromat interior, machines forming a strict grid on checkered tiles",
+    "Abandoned dusty laundromat, forgotten clothes in open dryers, peeling posters, melancholy",
+    "Night street with rain, a single pink neon sign reflecting on wet asphalt, strong contrast",
+)
+
+
+async def test_a_place_gets_directions_that_really_differ_each_its_own_prompt(
+    make: Callable[..., Any], db: Database
+) -> None:
+    """ST-20: four directions, each changing another axis; prompts that say the same picture
+    are sent back; the call is priced first and billed to the Lab; only a place gets them."""
+    same = "A laundromat at night with washing machines and a neon sign, wide establishing shot"
+    answers = iter(
+        [directions(same, same + " please", DIFFERENT[2], DIFFERENT[3]), directions(*DIFFERENT)]
+    )
+    lab = await make(lambda call: next(answers))
+    uid = await universe(lab.api)
+    r = await lab.api.post(
+        f"/universes/{uid}/drafts", json={"kind": "location", "name": "La Lavomatique"}
+    )
+    assert r.status_code == 201, r.text
+    place = r.json()["entity"]
+    body = {"entity_id": place["id"], "count": 4, "notes": "plutôt la nuit"}
+
+    estimate = await lab.api.post(
+        "/assist/estimate", json={"action": "location_directions", **body}
+    )
+    assert estimate.status_code == 200, estimate.text
+    assert estimate.json()["action"] == "location_directions"
+    assert estimate.json()["estimated_usd"] > 0
+    assert lab.llm.calls == []  # an estimate calls nobody
+
+    r = await lab.api.post("/assist/location-directions", json=body, headers=key())
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["attempts"] == 2
+    assert [d["axis"] for d in out["directions"]] == [
+        "architecture",
+        "composition",
+        "mood",
+        "light",
+    ]
+    assert [d["prompt"] for d in out["directions"]] == list(DIFFERENT)
+    assert "directions 1 and 2 are the same picture" in lab.llm.calls[1].prompt
+    assert "La Lavomatique" in lab.llm.calls[0].prompt
+    assert "plutôt la nuit" in lab.llm.calls[0].prompt
+    rows = await ledger(db)
+    assert rows and all(r.scope == "lab" for r in rows)
+
+    zoe = await draft(lab.api, uid)
+    r = await lab.api.post(
+        "/assist/location-directions", json={**body, "entity_id": zoe["id"]}, headers=key()
+    )
+    assert r.status_code == 422, r.text

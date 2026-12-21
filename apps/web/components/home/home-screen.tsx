@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Clapperboard, Compass, Plus, UserRoundPlus } from "lucide-react";
+import { ArrowRight, Clapperboard, Compass, MapPinPlus, Plus, UserRoundPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -13,7 +13,7 @@ import { useInboxReferences } from "@/lib/capsule-queries";
 import { formatUsd, formatUsdShort } from "@/lib/format";
 import { capLevel } from "@/lib/frame";
 import { formatDuration } from "@/lib/media";
-import { FIRST_STEP } from "@/lib/journey";
+import { FIRST_STEP, isJourneyKind } from "@/lib/journey";
 import { type Exploration, type Generation, outputMedia } from "@/lib/lab";
 import { useCreateExploration, useExplorations } from "@/lib/lab-queries";
 import { useBudget, useUniverses } from "@/lib/queries";
@@ -29,11 +29,13 @@ const NO_SUBSCRIPTION = () => () => {};
 export function QuickActions({
   pending = null,
   onNewCharacter,
+  onNewLocation,
   onNewExploration,
 }: {
   /** The action on its way, its button disabled. */
-  pending?: "character" | "free" | null;
+  pending?: "character" | "location" | "free" | null;
   onNewCharacter: () => void;
+  onNewLocation: () => void;
   onNewExploration: () => void;
 }) {
   return (
@@ -41,6 +43,15 @@ export function QuickActions({
       <Button onClick={onNewCharacter} disabled={pending !== null} data-testid="home-new-character">
         <UserRoundPlus aria-hidden="true" />
         {pending === "character" ? "Ouverture…" : "Nouveau personnage"}
+      </Button>
+      <Button
+        variant="outline"
+        onClick={onNewLocation}
+        disabled={pending !== null}
+        data-testid="home-new-location"
+      >
+        <MapPinPlus aria-hidden="true" />
+        {pending === "location" ? "Ouverture…" : "Nouveau lieu"}
       </Button>
       <Button
         variant="outline"
@@ -209,7 +220,7 @@ function Resume({ items, slug }: { items: Exploration[]; slug: string }) {
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {items.map((e) => (
         <li key={e.id}>
-          {e.kind === "character" ? (
+          {isJourneyKind(e.kind) ? (
             <JourneyCard exploration={e} slug={slug} />
           ) : (
             <ExplorationCard exploration={e} href={`/u/${slug}/lab/${e.id}`} className="max-h-60" />
@@ -264,7 +275,7 @@ export function HomeScreen() {
   const { universe, universeId } = useFrame();
   const universes = useUniverses();
   const budget = useBudget();
-  const [pending, setPending] = useState<"character" | "free" | null>(null);
+  const [pending, setPending] = useState<"character" | "location" | "free" | null>(null);
   const create = useCreateExploration(universeId ?? undefined);
   const explorations = useExplorations(universeId ?? undefined, { kind: null, archived: false });
   const references = useInboxReferences(universeId ?? undefined, Boolean(universeId));
@@ -303,12 +314,12 @@ export function HomeScreen() {
     );
   }
 
-  const open = (kind: "character" | "free") => {
+  const open = (kind: "character" | "location" | "free") => {
     setPending(kind);
     create.mutate(kind, {
       onSuccess: (e) =>
         router.push(
-          kind === "character"
+          kind !== "free"
             ? `/u/${current.slug}/lab/${e.id}?step=${FIRST_STEP}`
             : `/u/${current.slug}/lab/${e.id}`,
         ),
@@ -330,6 +341,7 @@ export function HomeScreen() {
         <QuickActions
           pending={pending}
           onNewCharacter={() => open("character")}
+          onNewLocation={() => open("location")}
           onNewExploration={() => open("free")}
         />
         {create.isError && (
