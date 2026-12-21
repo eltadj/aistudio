@@ -4119,6 +4119,11 @@ export interface components {
              * @enum {string}
              */
             kind: "video" | "image" | "voice";
+            /**
+             * Label
+             * @description The model's name in the picker; none: show `model`
+             */
+            label: string | null;
             limits: components["schemas"]["LimitsOut"];
             /** Model */
             model: string | null;

@@ -209,6 +209,11 @@ class CostFormula(_Frozen):
     usd_per_unit: float
 
 
+# Output resolutions and reasoning levels of the image models framed by ratio (ST-13).
+IMAGE_RESOLUTIONS = ("1K", "2K", "4K", "8K")
+THINKING_LEVELS = ("minimal", "medium", "high")
+
+
 class ModelCapabilities(_Frozen):
     """One entry of config/capabilities.yaml, `extends` already resolved."""
 
@@ -216,6 +221,7 @@ class ModelCapabilities(_Frozen):
     kind: BackendKind
     adapter: str = Field(pattern=r"^[A-Za-z_][\w.]*:[A-Za-z_]\w*$")  # "package.module:Class"
     model: str | None = None
+    label: str | None = None  # the name people see in the model picker (ST-13)
     max_ref_images: int = Field(default=0, ge=0)
     max_ref_videos: int = Field(default=0, ge=0)
     max_ref_audios: int = Field(default=0, ge=0)
@@ -246,9 +252,11 @@ class ModelCapabilities(_Frozen):
         if self.kind == "video":
             missing += [f for f in ("duration_s", "cost_usd_per_s") if getattr(self, f) is None]
         elif self.kind == "image":
-            missing += [
-                f for f in ("image_sizes", "cost_usd_per_image") if getattr(self, f) is None
-            ]
+            # A model sized in pixels has `image_sizes`; one framed by ratio has `ratios`.
+            if self.image_sizes is None and not self.ratios:
+                missing.append("image_sizes or ratios")
+            if self.cost_usd_per_image is None:
+                missing.append("cost_usd_per_image")
         elif self.cost_usd_per_1k_chars is None:
             missing.append("cost_usd_per_1k_chars")
         if missing:
@@ -289,7 +297,8 @@ class ModelCapabilities(_Frozen):
                 if spec.type != "enum" or extra:
                     return f"values must be among the model's ratios {self.ratios}"
             case "size":
-                assert self.image_sizes is not None  # an image model has them
+                if self.image_sizes is None:
+                    return "the model is framed by ratio, not by size"
                 if spec.type != "enum":
                     return "must be an enum of WIDTHxHEIGHT sizes"
                 for value in spec.values or []:
@@ -298,6 +307,12 @@ class ModelCapabilities(_Frozen):
                         return f"{value} is not WIDTHxHEIGHT"
                     if why := self.image_sizes.check(int(width), int(height)):
                         return why
+            case "resolution":
+                if spec.type != "enum" or set(spec.values or []) - set(IMAGE_RESOLUTIONS):
+                    return f"must be an enum among {', '.join(IMAGE_RESOLUTIONS)}"
+            case "thinking":
+                if spec.type != "enum" or set(spec.values or []) - set(THINKING_LEVELS):
+                    return f"must be an enum among {', '.join(THINKING_LEVELS)}"
             case "seed":
                 if not self.supports.seed:
                     return "the model takes no seed"

@@ -73,7 +73,7 @@ def test_committed_capabilities_load() -> None:
     fal = caps.get("fal.muse-video-2")
     assert fal.adapter.endswith("fal_muse:FalMuseVideoBackend")
     assert fal.model == "meta/muse-video-2"
-    own = {"backend_id", "adapter", "model", "secret", "cost_usd_per_s"}
+    own = {"backend_id", "adapter", "model", "secret", "cost_usd_per_s", "label"}
     assert fal.model_dump(exclude=own) == meta.model_dump(exclude=own)
     # Prices come from pricing.yaml, per back end (ST-12): fal's published 0.08 $/s.
     assert (fal.cost_usd_per_s, meta.cost_usd_per_s) == (0.08, 0.16)
@@ -115,7 +115,7 @@ def test_extends_errors() -> None:
     ("entry", "message"),
     [
         (video_entry(cost_usd_per_s=None), "a video model needs cost_usd_per_s"),
-        ({"kind": "image", "adapter": "a.b:C"}, "needs image_sizes, cost_usd_per_image"),
+        ({"kind": "image", "adapter": "a.b:C"}, "needs image_sizes or ratios, cost_usd_per_image"),
         ({"kind": "voice", "adapter": "a.b:C"}, "needs cost_usd_per_1k_chars"),
         (video_entry(adapter="no_colon"), "adapter"),
         (video_entry(kind="music"), "kind"),

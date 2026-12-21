@@ -29,7 +29,7 @@ ParamValue = int | float | str | bool
 # What an adapter reads, by kind of model: `n_outputs` (the spec field) plus spec.params keys.
 PARAM_NAMES: dict[str, frozenset[str]] = {
     "video": frozenset({"n_outputs", "duration", "ratio", "seed"}),
-    "image": frozenset({"n_outputs", "size", "seed"}),
+    "image": frozenset({"n_outputs", "size", "ratio", "resolution", "thinking", "seed"}),
     "voice": frozenset({"n_outputs", "seed", "language_code", "guidance_scale", "loudness"}),
 }
 

@@ -1,0 +1,11 @@
+{
+  "endpoint": "google/nano-banana-3",
+  "input": {
+    "aspect_ratio": "3:4",
+    "num_images": 2,
+    "output_format": "png",
+    "prompt": "A laundromat on the moon, night.",
+    "resolution": "1K",
+    "thinking_level": "medium"
+  }
+}

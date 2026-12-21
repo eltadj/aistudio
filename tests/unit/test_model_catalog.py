@@ -204,6 +204,7 @@ async def test_only_configured_back_ends_are_listed() -> None:
     prod = make_settings(studio_env="prod", fal_key=SecretStr("f" * 8))
     assert [m["backend_id"] for m in (await catalog(prod)).json()] == [
         "fal.muse-video-2",
+        "fal.nano-banana-3",  # the default image model comes first (ST-13)
         "fal.muse-image-2",
     ]  # no fakes in production
     assert (await catalog(make_settings(), kind="music")).status_code == 422
@@ -233,3 +234,18 @@ async def test_a_listed_model_carries_its_picker() -> None:
     assert video["cost"] == {"unit": "second", "usd_per_unit": 0.16}
     assert video["output_retention_days"] == 30
     assert "secret" not in video and "adapter" not in video  # nothing about the deployment
+
+
+async def test_nano_banana_3_offers_ratio_resolution_and_a_token_price() -> None:
+    """ST-13: with a fal key, the default image model, its picker and where its price comes
+    from (per token, the call's reported cost being what is settled)."""
+    settings = make_settings(fal_key=SecretStr("f" * 8))
+    images = (await catalog(settings, kind="image")).json()
+    nb3 = images[0]
+    assert nb3["backend_id"] == "fal.nano-banana-3" and nb3["label"] == "Nano Banana 3 (fal)"
+    assert [p["name"] for p in nb3["params"]] == ["ratio", "resolution", "thinking", "n_outputs"]
+    resolution = nb3["params"][1]
+    assert resolution["values"] == ["1K", "2K", "4K"] and resolution["default"] == "1K"
+    assert nb3["limits"]["max_outputs"] == 4 and nb3["limits"]["image_sizes"] is None
+    assert nb3["price"]["billed_per"] == "token" and nb3["price"]["kind"] == "list"
+    assert images[1]["label"] == "Muse Image 2 (fal)"

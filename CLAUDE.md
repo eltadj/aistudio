@@ -104,6 +104,9 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   signed `adjustment` row (`BudgetGuard.adjust`, basis repricing or reconciliation, a note required),
   never by editing the ledger (ADR 0006). Reports, repricing and fal reconciliation: `studio_core/costs`,
   routes `services/api/routers/costs.py`, page `/costs`.
+- Image models: the first image entry of `config/capabilities.yaml` is the default (Nano Banana 3 on
+  fal, `providers/fal_nano_banana.py`, framed by `ratio`/`resolution`/`thinking`, priced per token,
+  settled at the `usage.cost` fal returns; ADR 0007). `label` names a model in the UI.
 - Capsules: `studio_core/lab/capsule_build.py` (`CapsuleBuilder`: checklist from `config/capsules.yaml`,
   identity against the anchors, manifest; `PromotionService`). The embedder is injected
   (`create_app(embedder=...)`, Modal only outside tests) and paid through BudgetGuard. Only a human

@@ -7,6 +7,7 @@
 models:
   meta.muse-video-2:
     kind: video
+    label: "Muse Video 2 (Meta)"
     adapter: studio_core.providers.meta_muse_video:MetaMuseVideoBackend
     model: muse-video-2.0
     max_ref_images: 20
@@ -42,12 +43,48 @@ models:
 
   fal.muse-video-2:
     extends: meta.muse-video-2
+    label: "Muse Video 2 (fal)"
     adapter: studio_core.providers.fal_muse:FalMuseVideoBackend
     model: meta/muse-video-2
     secret: FAL_KEY
 
+  # The default image model (ST-13): first image entry, so pickers offer it first.
+  fal.nano-banana-3:
+    kind: image
+    label: "Nano Banana 3 (fal)"
+    adapter: studio_core.providers.fal_nano_banana:FalNanoBananaImageBackend
+    model: google/nano-banana-3
+    max_ref_images: 14 # fal's schema sets no bound; 14 per Google's model card (à calibrer)
+    max_outputs: 4
+    ratios: ["3:4", "9:16", "1:1", "4:3", "16:9", "21:9"]
+    supports: { edit: true, mask_edit: true, variations: true, seed: true }
+    concurrency: 4 # à calibrer against the quotas
+    timeout_s: 600 # 4K at the high thinking level can take several minutes
+    secret: FAL_KEY
+    params:
+      ratio:
+        type: enum
+        values: ["3:4", "9:16", "1:1", "4:3", "16:9", "21:9"]
+        default: "3:4"
+        label: "Format"
+        operators: [generate]
+      resolution:
+        type: enum
+        values: ["1K", "2K", "4K"]
+        default: "1K"
+        label: "Résolution"
+        help: "Facturée au token : 4K coûte environ deux fois 1K."
+      thinking:
+        type: enum
+        values: ["minimal", "medium", "high"]
+        default: "medium"
+        label: "Réflexion"
+        help: "Plus de réflexion aide les compositions complexes ; un peu plus cher et plus lent."
+      n_outputs: { type: int, min: 1, max: 4, default: 2, label: "Nombre d’images" }
+
   meta.muse-image-2:
     kind: image
+    label: "Muse Image 2 (Meta)"
     adapter: studio_core.providers.meta_muse_image:MetaMuseImageBackend
     model: muse-image-2.0 # name assumed by analogy with muse-video-2.0; checked by the smoke script
     max_ref_images: 10
@@ -68,12 +105,14 @@ models:
 
   fal.muse-image-2:
     extends: meta.muse-image-2
+    label: "Muse Image 2 (fal)"
     adapter: studio_core.providers.fal_muse:FalMuseImageBackend
     model: meta/muse-image-2
     secret: FAL_KEY
 
   elevenlabs.tts:
     kind: voice
+    label: "ElevenLabs Multilingual v2"
     adapter: studio_core.providers.elevenlabs:ElevenLabsVoiceBackend
     model: eleven_multilingual_v2
     supports: { tts: true, seed: true }
@@ -83,6 +122,7 @@ models:
 
   elevenlabs.voice-design:
     extends: elevenlabs.tts
+    label: "ElevenLabs Voice Design"
     model: eleven_multilingual_ttv_v2
     supports: { voice_design: true, tts: false } # this entry designs voices, it does not speak
     max_outputs: 3 # previews per design call

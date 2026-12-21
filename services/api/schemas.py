@@ -736,6 +736,7 @@ class ModelOut(BaseModel):
     backend_id: str
     kind: Literal["video", "image", "voice"]
     model: str | None
+    label: str | None = Field(description="The model's name in the picker; none: show `model`")
     fake: bool = Field(description="A test back end: free, listed outside production only")
     operators: list[str]
     params: list[ParamOut] = Field(description="What the model picker offers, in order")
@@ -751,6 +752,7 @@ class ModelOut(BaseModel):
             backend_id=caps.backend_id,
             kind=caps.kind,
             model=caps.model,
+            label=caps.label,
             fake=caps.is_fake,
             operators=caps.operators,
             params=[ParamOut.of(name, spec) for name, spec in caps.params.items()],

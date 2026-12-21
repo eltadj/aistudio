@@ -6191,6 +6191,18 @@
             "title": "Kind",
             "type": "string"
           },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model's name in the picker; none: show `model`",
+            "title": "Label"
+          },
           "limits": {
             "$ref": "#/components/schemas/LimitsOut"
           },
@@ -6254,6 +6266,7 @@
           "backend_id",
           "kind",
           "model",
+          "label",
           "fake",
           "operators",
           "params",

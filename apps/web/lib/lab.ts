@@ -137,8 +137,10 @@ export const COMPOSER_MEDIA: {
   },
 ];
 
-export function modelLabel(model: Pick<Model, "backend_id" | "model" | "fake">): string {
-  const name = model.model ?? model.backend_id;
+export function modelLabel(
+  model: Pick<Model, "backend_id" | "model" | "fake"> & { label?: string | null },
+): string {
+  const name = model.label ?? model.model ?? model.backend_id;
   return model.fake ? `${model.backend_id} (test)` : name;
 }
 

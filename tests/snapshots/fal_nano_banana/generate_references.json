@@ -1,0 +1,15 @@
+{
+  "endpoint": "google/nano-banana-3/edit",
+  "input": {
+    "aspect_ratio": "3:4",
+    "image_urls": [
+      "https://cdn.test/00000000-0000-4000-9001-000000000000",
+      "https://cdn.test/00000000-0000-4000-9001-000000000001"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "prompt": "Mira [image 1] raises the red scarf; Gus [image 2] watches.",
+    "resolution": "1K",
+    "thinking_level": "medium"
+  }
+}

@@ -36,11 +36,13 @@ __all__ = [
     "ErrorInfo",
     "HttpBackend",
     "ImageCall",
+    "ImageInputs",
     "check_input_video",
     "check_tag_counts",
     "edit_prompt",
     "image_call",
     "image_extension",
+    "image_inputs",
     "image_prompt",
     "normalize_input_video",
     "output_stem",
@@ -95,6 +97,46 @@ def image_prompt(spec: GenerationSpec) -> str:
 
 
 @dataclass(frozen=True)
+class ImageInputs:
+    """An image spec checked, with what every image model receives: the prompt (@ImageN
+    tags), the input image URLs (the source first, @Image1) and the mask, if any."""
+
+    spec: GenerationSpec  # after `region_fallback`
+    prompt: str
+    images: list[str]
+    mask: str | None
+
+
+def image_inputs(
+    caps: ModelCapabilities, spec: GenerationSpec, refs: ResolvedReferences
+) -> ImageInputs:
+    """generate, edit or variation of an image, checked against the capabilities: a region
+    without mask support becomes words (`region_fallback`), the source counts among the input
+    images and every @ImageN has its image."""
+    spec = region_fallback(caps, spec)
+    check_spec(caps, spec, refs)
+    images: list[str] = []
+    if spec.source_asset_id is not None:
+        assert isinstance(refs.source, ResolvedImage)  # check_spec: an image source
+        images.append(refs.source.url)
+    images += [r.url for r in refs.of_media("image")]
+    if len(images) > caps.max_ref_images:
+        raise provider_exception(
+            ErrorCode.INVALID,
+            f"{caps.backend_id} accepts {caps.max_ref_images} input image(s), got {len(images)}",
+        )
+    masked = spec.region is not None and spec.region.mask_asset_id is not None
+    prompt = image_prompt(spec)
+    check_tag_counts(prompt, {"Image": len(images)})
+    return ImageInputs(
+        spec=spec,
+        prompt=prompt,
+        images=images,
+        mask=refs.mask.url if masked and refs.mask is not None else None,
+    )
+
+
+@dataclass(frozen=True)
 class ImageCall:
     """An image spec checked and resolved, ready to be put in a provider's wire format."""
 
@@ -109,36 +151,19 @@ class ImageCall:
 def image_call(
     caps: ModelCapabilities, spec: GenerationSpec, refs: ResolvedReferences
 ) -> ImageCall:
-    """generate, edit or variation of an image, checked against the capabilities: a region
-    without mask support becomes words (`region_fallback`), sizes follow `image_sizes`, the
-    source counts among the input images and every @ImageN has its image."""
-    spec = region_fallback(caps, spec)
-    check_spec(caps, spec, refs)
-    width, height = image_params(caps, spec, refs)
-    images: list[str] = []
-    if spec.source_asset_id is not None:
-        assert isinstance(refs.source, ResolvedImage)  # check_spec: an image source
-        images.append(refs.source.url)
-    images += [r.url for r in refs.of_media("image")]
-    if len(images) > caps.max_ref_images:
-        raise provider_exception(
-            ErrorCode.INVALID,
-            f"{caps.backend_id} accepts {caps.max_ref_images} input image(s), got {len(images)}",
-        )
-    masked = spec.region is not None and spec.region.mask_asset_id is not None
-    prompt = image_prompt(spec)
-    check_tag_counts(prompt, {"Image": len(images)})
+    """`image_inputs` for a model sized in pixels: sizes follow `image_sizes`."""
+    inputs = image_inputs(caps, spec, refs)
+    width, height = image_params(caps, inputs.spec, refs)
     return ImageCall(
-        prompt=prompt,
-        images=images,
-        mask=refs.mask.url if masked and refs.mask is not None else None,
+        prompt=inputs.prompt,
+        images=inputs.images,
+        mask=inputs.mask,
         width=width,
         height=height,
-        n=spec.n_outputs,
+        n=inputs.spec.n_outputs,
     )
 
 
-# ---------------------------------------------------------------- input clips
 def check_input_video(caps: ModelCapabilities, video: ResolvedVideo) -> None:
     """Refuse a source clip the API would reject (normalise it first)."""
     sizes = OUTPUT_SIZES[caps.resolution or "720p"]
