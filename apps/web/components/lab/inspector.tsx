@@ -2,6 +2,7 @@
 
 import {
   Check,
+  Clapperboard,
   Columns2,
   Copy,
   Expand,
@@ -265,6 +266,7 @@ export function Inspector({
   onLaunched,
   variationOpen,
   onVariationOpen,
+  onAnimate,
 }: {
   output: GenerationOutput | null;
   explorationId: string;
@@ -278,6 +280,8 @@ export function Inspector({
   /** The variation panel of the output (V opens it from the gallery). */
   variationOpen: boolean;
   onVariationOpen: (open: boolean) => void;
+  /** « Animer cette image » (A): the composer opens on a video of this image (ST-11). */
+  onAnimate?: (output: GenerationOutput) => void;
 }) {
   const generation = useGeneration(output?.generation_id ?? null);
   if (!output) {
@@ -326,6 +330,9 @@ export function Inspector({
         {output.state !== "rejected" &&
           action("Rejeter", "X", <X aria-hidden="true" />, () => onReject(output))}
         {action("Variation", "V", <Shuffle aria-hidden="true" />, () => onVariationOpen(true))}
+        {onAnimate &&
+          output.asset.kind === "image" &&
+          action("Animer", "A", <Clapperboard aria-hidden="true" />, () => onAnimate(output))}
         {action("Ouvrir", "Espace", <Expand aria-hidden="true" />, () => onOpen(output))}
         {action(
           "Modifier une zone",

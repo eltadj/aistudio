@@ -1,9 +1,10 @@
 "use client";
 
 import type { PromptDoc } from "@studio/ts-types/ir";
-import { Archive, ArchiveRestore, ArrowLeft, Columns2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Clapperboard, Columns2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { animatePrompt, parseAnimate, withAnimate } from "@/lib/animate";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@/components/frame/frame-provider";
 import { useSelection, useSelectionStore } from "@/components/selection-provider";
@@ -104,6 +105,13 @@ export function ExplorationScreen({
   const { filter, output: outputParam } = useMemo(
     () => parseGalleryParams(new URLSearchParams(search)),
     [search],
+  );
+  // « Animer cette image » (ST-11): the composer opens on a video of this image.
+  const animate = useMemo(() => parseAnimate(new URLSearchParams(search)), [search]);
+  const animateImage = useCallback(
+    (assetId: string) =>
+      router.replace(`${pathname}${withAnimate(search, assetId)}`, { scroll: false }),
+    [router, pathname, search],
   );
   const setGallery = useCallback(
     (nextFilter: GalleryFilter, nextOutput: string | null) => {
@@ -265,6 +273,7 @@ export function ExplorationScreen({
   // A new generation leads the gallery: the "all" view shows it at once.
   const launched = () => {
     if (filter !== "all") setGallery("all", null);
+    else if (animate) router.replace(`${pathname}${withAnimate(search, null)}`, { scroll: false });
   };
 
   useEffect(() => {
@@ -279,6 +288,7 @@ export function ExplorationScreen({
       if (key === "k") decide(selected, "kept");
       else if (key === "x") decide(selected, "rejected");
       else if (key === "v") setVariationOpen(true);
+      else if (key === "a" && selected.asset.kind === "image") animateImage(selected.asset.id);
       else if (key === " " && !onControl) open(selected);
       else if (key === "arrowright" || key === "arrowleft") {
         const at = ids.indexOf(selected.id);
@@ -295,7 +305,18 @@ export function ExplorationScreen({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [showGallery, viewerIndex, selected, decide, open, select, ids, choices, selectionStore]);
+  }, [
+    showGallery,
+    viewerIndex,
+    selected,
+    decide,
+    open,
+    select,
+    ids,
+    choices,
+    selectionStore,
+    animateImage,
+  ]);
 
   if (universe.isSuccess && universe.data === null) {
     return <p className="p-8 text-sm text-ink-muted">Univers « {universeSlug} » introuvable.</p>;
@@ -572,12 +593,21 @@ export function ExplorationScreen({
             )}
             {universe.data && e && (
               <Composer
-                key={journey ? (latestProfile?.id ?? "none") : "composer"}
+                key={
+                  animate
+                    ? `animate:${animate}`
+                    : journey
+                      ? (latestProfile?.id ?? "none")
+                      : "composer"
+                }
                 universeId={universe.data.id}
                 explorationId={explorationId}
                 disabled={archived}
                 onLaunched={launched}
-                initialPrompt={journey ? profilePrompt : openingPrompt}
+                initialPrompt={
+                  animate ? animatePrompt(animate) : journey ? profilePrompt : openingPrompt
+                }
+                initialMedia={animate ? "video" : "image"}
               />
             )}
             <nav aria-label="Filtre de la galerie" className="flex items-center gap-1">
@@ -632,6 +662,7 @@ export function ExplorationScreen({
           onLaunched={launched}
           variationOpen={variationOpen}
           onVariationOpen={setVariationOpen}
+          onAnimate={(o) => animateImage(o.asset.id)}
         />
       </div>
       <Viewer
@@ -643,6 +674,24 @@ export function ExplorationScreen({
           if (id) select(id);
         }}
         onClose={() => setViewerIndex(null)}
+        actions={(item) => {
+          const found = outputs.find((o) => o.output.id === item.id)?.output;
+          if (!found || found.asset.kind !== "image") return null;
+          return (
+            <Button
+              size="sm"
+              variant="outline"
+              data-testid="viewer-animate"
+              onClick={() => {
+                setViewerIndex(null);
+                animateImage(found.asset.id);
+              }}
+            >
+              <Clapperboard aria-hidden="true" />
+              Animer cette image
+            </Button>
+          );
+        }}
         hasMore={feed.hasNextPage}
         onLoadMore={() => void feed.fetchNextPage()}
       />

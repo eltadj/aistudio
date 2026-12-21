@@ -279,6 +279,7 @@ export function GenerationGroup({
       data-testid="generation-group"
       data-generation-id={g.id}
       data-status={g.status}
+      data-media={g.media}
       className="flex flex-col gap-2 border-b border-line pb-4"
     >
       <header className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">

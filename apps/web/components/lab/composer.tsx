@@ -90,17 +90,20 @@ export function Composer({
   disabled = false,
   onLaunched,
   initialPrompt,
+  initialMedia = "image",
 }: {
   universeId: string;
   explorationId: string;
   /** The prompt it opens with (the journey's profile prompt, step 4). */
   initialPrompt?: PromptDoc;
+  /** What it makes when it opens: a video for « Animer cette image » (ST-11). */
+  initialMedia?: ComposerMedia;
   /** An archived exploration launches nothing. */
   disabled?: boolean;
   onLaunched?: (generation: Generation) => void;
 }) {
   const [prompt, setPrompt] = useState<PromptDoc>(() => initialPrompt ?? emptyPromptDoc());
-  const [media, setMedia] = useState<ComposerMedia>("image");
+  const [media, setMedia] = useState<ComposerMedia>(initialMedia);
   const [backendId, setBackendId] = useState<string | null>(null);
   const [changed, setChanged] = useState<Record<string, ParamValue>>({});
   const [camera, setCamera] = useState<string | null>(null);

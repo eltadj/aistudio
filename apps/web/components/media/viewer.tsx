@@ -57,6 +57,7 @@ export function Viewer({
   hasMore = false,
   onLoadMore,
   onCloseAutoFocus,
+  actions,
 }: {
   items: readonly MediaItem[];
   index: number | null;
@@ -65,6 +66,8 @@ export function Viewer({
   hasMore?: boolean;
   onLoadMore?: () => void;
   onCloseAutoFocus?: (event: Event) => void;
+  /** What can be done with the item shown (« Animer cette image »…), in the header. */
+  actions?: (item: MediaItem) => ReactNode;
 }) {
   const item = index !== null ? items[index] : undefined;
   const [info, setInfo] = useState(true);
@@ -111,6 +114,7 @@ export function Viewer({
               onToggleInfo={() => setInfo((v) => !v)}
               previous={index > 0 ? () => go(-1) : null}
               next={index < items.length - 1 ? () => go(1) : null}
+              actions={actions?.(item)}
             />
           )}
         </DialogPrimitive.Content>
@@ -126,6 +130,7 @@ function ViewerBody({
   onToggleInfo,
   previous,
   next,
+  actions,
 }: {
   item: MediaItem;
   position: string;
@@ -133,6 +138,7 @@ function ViewerBody({
   onToggleInfo: () => void;
   previous: (() => void) | null;
   next: (() => void) | null;
+  actions?: ReactNode;
 }) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -186,6 +192,7 @@ function ViewerBody({
             </IconButton>
           </div>
         )}
+        {actions}
         <IconButton label="Informations" shortcut="i" onClick={onToggleInfo} pressed={info}>
           <Info className="size-4" />
         </IconButton>
