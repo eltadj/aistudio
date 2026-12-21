@@ -4,8 +4,8 @@
  */
 import type { QueryKey } from "@tanstack/react-query";
 import type { JobView } from "@/components/studio/job-progress";
-import { assetContentUrl } from "./browser-api";
-import type { JobStatus } from "./jobs";
+import { assetContentUrl, browserApi, unwrap } from "./browser-api";
+import { type JobStatus, jobIsActive } from "./jobs";
 
 export const STREAM_EVENTS = [
   "generation.updated",
@@ -122,4 +122,50 @@ export function invalidations(type: StreamEventType, message: StreamMessage): Qu
     case "job.progress":
       return [];
   }
+}
+
+/**
+ * The drawer after `GET /jobs` (ST-02): the API's cards replace the ones it knows, except
+ * that a job seen ending on the stream never goes back to running (the list may have been
+ * read just before). Jobs the list does not have (newer, or not generations) stay first.
+ */
+export function mergeJobs(
+  local: readonly JobView[],
+  server: readonly JobView[],
+  max = MAX_JOBS,
+): JobView[] {
+  const mine = new Map(local.map((j) => [j.id, j]));
+  const known = new Set(server.map((j) => j.id));
+  const merged = server.map((job) => {
+    const seen = mine.get(job.id);
+    return seen && !jobIsActive(seen.status) && jobIsActive(job.status) ? seen : job;
+  });
+  return [...local.filter((j) => !known.has(j.id)), ...merged].slice(0, max);
+}
+
+/** The drawer's cards as the API has them: running jobs and recent ones, newest first. */
+export async function fetchJobs(universeId: string | null): Promise<JobView[]> {
+  const list = unwrap(
+    await browserApi.GET("/api/v1/jobs", {
+      params: { query: universeId ? { universe_id: universeId } : {} },
+    }),
+  );
+  return list.map((job) => toJobView(job as unknown as JobUpdateData));
+}
+
+/** Refetched after a reconnection: whatever a notice missed during the gap may concern. */
+export function resyncKeys(universeId: string | null): QueryKey[] {
+  return [
+    ["generations"],
+    ["explorations"],
+    ["budget"],
+    ["mentions"],
+    ...(universeId ? [["universes", universeId, "entities"]] : []),
+  ];
+}
+
+/** Wait before reopening a stream the browser gave up on (an error status): 3 s, doubling,
+ * at most 30 s. */
+export function reopenDelayMs(failures: number): number {
+  return Math.min(30_000, 3_000 * 2 ** Math.max(0, failures - 1));
 }

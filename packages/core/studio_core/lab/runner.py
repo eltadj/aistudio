@@ -37,6 +37,7 @@ from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound
 from studio_core.ir.lab import GenerationSpec
 from studio_core.lab.backends import Backend, BackendPool
 from studio_core.lab.generations import billing_units, build_request, stored_request
+from studio_core.lab.jobs import exploration_title, first_output_thumbnail, job_update
 from studio_core.lab.orchestration import GenerationFailure, PreparedGeneration
 from studio_core.lab.resolve import resolve_references
 from studio_core.logging import get_logger
@@ -48,11 +49,10 @@ from studio_core.providers.base import (
     VideoBackend,
 )
 from studio_core.providers.budget import BudgetGuard, Reservation
-from studio_core.realtime import JobStatus, JobUpdate, StreamEvent, job_event, publish
+from studio_core.realtime import JobStatus, StreamEvent, job_event, publish
 
 log = get_logger("lab.runner")
 
-MEDIA_LABELS = {"image": "Image", "video": "Vidéo", "audio": "Audio"}
 FINISHED = ("completed", "failed", "cancelled", "budget_blocked")
 Ending = Literal["failed", "cancelled", "budget_blocked"]
 
@@ -98,22 +98,12 @@ class GenerationRunner:
         done: int | None = None,
         thumbnail_asset_id: UUID | None = None,
     ) -> None:
-        title = None
-        if gen.exploration_id is not None:
-            title = await s.scalar(
-                select(models.Exploration.title).where(models.Exploration.id == gen.exploration_id)
-            )
-        n = GenerationSpec.model_validate(gen.spec).n_outputs
-        label = MEDIA_LABELS.get(gen.media, gen.media) + (f" ×{n}" if n > 1 else "")
-        update = JobUpdate(
-            id=gen.id,
-            label=f"{label} · {title}" if title else label,
-            status=status,
-            done=done,
-            total=n,
-            estimate_usd=gen.estimated_usd,
-            settled_usd=gen.cost_usd if status == "completed" else None,
+        update = job_update(
+            gen,
+            status,
+            exploration_title=await exploration_title(s, gen),
             reason=reason,
+            done=done,
             thumbnail_asset_id=thumbnail_asset_id,
         )
         await publish(s, job_event(gen.universe_id, update))
@@ -346,17 +336,7 @@ class GenerationRunner:
             gen.cost_usd = cost
             gen.status = "completed"
             gen.finished_at = func.now()
-            first = await s.scalar(
-                select(models.GenerationOutput)
-                .where(models.GenerationOutput.generation_id == generation_id)
-                .order_by(models.GenerationOutput.index)
-                .limit(1)
-            )
-            thumb = None
-            if first is not None:
-                asset = await s.get(models.Asset, first.asset_id)
-                raw = (asset.meta or {}).get("thumbnail_asset_id") if asset else None
-                thumb = UUID(raw) if raw else first.asset_id
+            thumb = await first_output_thumbnail(s, generation_id)
             await s.flush()
             await s.refresh(gen)
             await self._publish(

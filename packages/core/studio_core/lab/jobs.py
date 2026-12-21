@@ -1,0 +1,139 @@
+"""Cards of the jobs drawer (docs/plan.md 17.13; ST-02).
+
+The same `JobUpdate` is pushed on the stream when a generation moves (`GenerationRunner`)
+and read back by `GET /jobs` when the console connects or reconnects, so a job that ended
+while the stream was cut, or before a reload, shows its real state.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from sqlalchemy import func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from studio_core.db import models
+from studio_core.ir.lab import GenerationSpec
+from studio_core.realtime import JobStatus, JobUpdate
+
+MEDIA_LABELS = {"image": "Image", "video": "Vidéo", "audio": "Audio"}
+ACTIVE_STATUSES: tuple[JobStatus, ...] = ("queued", "submitted", "running")
+
+
+def job_label(gen: models.Generation, exploration_title: str | None) -> str:
+    n = GenerationSpec.model_validate(gen.spec).n_outputs
+    label = MEDIA_LABELS.get(gen.media, gen.media) + (f" ×{n}" if n > 1 else "")
+    return f"{label} · {exploration_title}" if exploration_title else label
+
+
+def job_update(
+    gen: models.Generation,
+    status: JobStatus,
+    *,
+    exploration_title: str | None = None,
+    reason: str | None = None,
+    done: int | None = None,
+    thumbnail_asset_id: UUID | None = None,
+) -> JobUpdate:
+    return JobUpdate(
+        id=gen.id,
+        label=job_label(gen, exploration_title),
+        status=status,
+        done=done,
+        total=GenerationSpec.model_validate(gen.spec).n_outputs,
+        estimate_usd=gen.estimated_usd,
+        settled_usd=gen.cost_usd if status == "completed" else None,
+        reason=reason,
+        thumbnail_asset_id=thumbnail_asset_id,
+    )
+
+
+async def exploration_title(s: AsyncSession, gen: models.Generation) -> str | None:
+    if gen.exploration_id is None:
+        return None
+    return await s.scalar(
+        select(models.Exploration.title).where(models.Exploration.id == gen.exploration_id)
+    )
+
+
+async def first_output_thumbnail(s: AsyncSession, generation_id: UUID) -> UUID | None:
+    """The card's picture: the first output's thumbnail, else the output itself."""
+    thumbs = await _thumbnails(s, [generation_id])
+    return thumbs.get(generation_id)
+
+
+async def _thumbnails(s: AsyncSession, generation_ids: Sequence[UUID]) -> dict[UUID, UUID]:
+    if not generation_ids:
+        return {}
+    o = models.GenerationOutput
+    first = (
+        select(o.generation_id, func.min(o.index).label("index"))
+        .where(o.generation_id.in_(generation_ids))
+        .group_by(o.generation_id)
+        .subquery()
+    )
+    rows = await s.execute(
+        select(o.generation_id, o.asset_id, models.Asset.meta)
+        .join(first, (first.c.generation_id == o.generation_id) & (first.c.index == o.index))
+        .join(models.Asset, models.Asset.id == o.asset_id)
+    )
+    out: dict[UUID, UUID] = {}
+    for generation_id, asset_id, meta in rows.all():
+        raw = (meta or {}).get("thumbnail_asset_id")
+        out[generation_id] = UUID(raw) if raw else asset_id
+    return out
+
+
+async def recent_jobs(
+    s: AsyncSession,
+    universe_id: UUID | None,
+    *,
+    recent: timedelta,
+    limit: int,
+    now: datetime | None = None,
+) -> list[JobUpdate]:
+    """Generations still running, and those that started within `recent`, newest first."""
+    g = models.Generation
+    since = (now or datetime.now(UTC)) - recent
+    stmt = (
+        select(g)
+        .where(or_(g.status.in_(ACTIVE_STATUSES), g.created_at >= since))
+        .order_by(g.created_at.desc(), g.id.desc())
+        .limit(limit)
+    )
+    if universe_id is not None:
+        stmt = stmt.where(g.universe_id == universe_id)
+    gens = list(await s.scalars(stmt))
+    if not gens:
+        return []
+    ids = [gen.id for gen in gens]
+    o = models.GenerationOutput
+    count_rows = await s.execute(
+        select(o.generation_id, func.count())
+        .where(o.generation_id.in_(ids))
+        .group_by(o.generation_id)
+    )
+    counts: dict[UUID, int] = {gid: int(n) for gid, n in count_rows.all()}
+    exploration_ids = {gen.exploration_id for gen in gens if gen.exploration_id is not None}
+    titles: dict[UUID, str] = {}
+    if exploration_ids:
+        e = models.Exploration
+        title_rows = await s.execute(select(e.id, e.title).where(e.id.in_(exploration_ids)))
+        titles = {eid: title for eid, title in title_rows.all()}
+    thumbs = await _thumbnails(s, [gen.id for gen in gens if gen.status == "completed"])
+    out: list[JobUpdate] = []
+    for gen in gens:
+        status: JobStatus = gen.status  # type: ignore[assignment]
+        out.append(
+            job_update(
+                gen,
+                status,
+                exploration_title=titles.get(gen.exploration_id) if gen.exploration_id else None,
+                reason=(gen.error or {}).get("message") if gen.error else None,
+                done=counts.get(gen.id, 0),
+                thumbnail_asset_id=thumbs.get(gen.id),
+            )
+        )
+    return out

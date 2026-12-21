@@ -1057,6 +1057,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Jobs
+         * @description The jobs drawer as it stands: every running generation of the universe, and those
+         *     started within `jobs.recent_h`, newest first. Read on each (re)connection of the stream.
+         */
+        get: operations["list_jobs_api_v1_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/mentions": {
         parameters: {
             query?: never;
@@ -1154,6 +1175,7 @@ export interface paths {
          * Stream
          * @description `generation.updated`, `output.added`, `entity.updated`, `job.progress` and
          *     `autopilot.stopped` notices of a universe (and global ones), as they are committed.
+         *     The stream ends after `stream.max_s`; the browser reconnects by itself.
          */
         get: operations["stream_api_v1_stream_get"];
         put?: never;
@@ -3537,6 +3559,38 @@ export interface components {
              * Format: uuid
              */
             item_id: string;
+        };
+        /**
+         * JobUpdate
+         * @description `data` of `generation.updated` and `job.progress`: one card of the jobs drawer.
+         */
+        JobUpdate: {
+            /** Done */
+            done?: number | null;
+            /** Estimate Usd */
+            estimate_usd?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Progress */
+            progress?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Settled Usd */
+            settled_usd?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "submitted" | "running" | "completed" | "failed" | "cancelled" | "budget_blocked";
+            /** Thumbnail Asset Id */
+            thumbnail_asset_id?: string | null;
+            /** Total */
+            total?: number | null;
         };
         /** KnowledgeGained */
         KnowledgeGained: {
@@ -7965,6 +8019,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthReport"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_jobs_api_v1_jobs_get: {
+        parameters: {
+            query?: {
+                universe_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobUpdate"][];
                 };
             };
             /** @description Client error */

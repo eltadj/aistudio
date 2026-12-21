@@ -139,6 +139,8 @@ test("renaming the entity updates the pill's label", async ({ page }) => {
   await expect(message).toHaveText("Mirabelle");
   // The stored mention keeps the id; only the label shown follows the name.
   await expect(pillIn(page)).toHaveAttribute("data-entity-id", MIRA);
+  // A refetch the notice started may still be in flight in the patched route.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("the picker follows the arrows, closes with Escape and says when nothing matches", async ({

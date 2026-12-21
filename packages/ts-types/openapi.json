@@ -5166,6 +5166,121 @@
         "title": "ItemScoreOut",
         "type": "object"
       },
+      "JobUpdate": {
+        "additionalProperties": false,
+        "description": "`data` of `generation.updated` and `job.progress`: one card of the jobs drawer.",
+        "properties": {
+          "done": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done"
+          },
+          "estimate_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Usd"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "settled_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled Usd"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "submitted",
+              "running",
+              "completed",
+              "failed",
+              "cancelled",
+              "budget_blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "thumbnail_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Asset Id"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "status"
+        ],
+        "title": "JobUpdate",
+        "type": "object"
+      },
       "KnowledgeGained": {
         "additionalProperties": false,
         "properties": {
@@ -13893,6 +14008,78 @@
         ]
       }
     },
+    "/api/v1/jobs": {
+      "get": {
+        "description": "The jobs drawer as it stands: every running generation of the universe, and those\nstarted within `jobs.recent_h`, newest first. Read on each (re)connection of the stream.",
+        "operationId": "list_jobs_api_v1_jobs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "universe_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Universe Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JobUpdate"
+                  },
+                  "title": "Response List Jobs Api V1 Jobs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Jobs",
+        "tags": [
+          "stream"
+        ]
+      }
+    },
     "/api/v1/mentions": {
       "get": {
         "description": "Entities matching `q` (exact, prefix, word prefix, substring, then similarity; case\nand accents ignored), best first, at most `mentions.limit` of config/ui.yaml. With\n`ids`, those entities instead, in that order: a mention shows the current name.",
@@ -14190,7 +14377,7 @@
     },
     "/api/v1/stream": {
       "get": {
-        "description": "`generation.updated`, `output.added`, `entity.updated`, `job.progress` and\n`autopilot.stopped` notices of a universe (and global ones), as they are committed.",
+        "description": "`generation.updated`, `output.added`, `entity.updated`, `job.progress` and\n`autopilot.stopped` notices of a universe (and global ones), as they are committed.\nThe stream ends after `stream.max_s`; the browser reconnects by itself.",
         "operationId": "stream_api_v1_stream_get",
         "parameters": [
           {

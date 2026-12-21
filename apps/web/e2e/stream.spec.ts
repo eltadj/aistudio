@@ -28,6 +28,11 @@ test("a fake generation goes from the queue to done without a reload", async ({ 
       .getByRole("button", { name: /Afficher/ })
       .click();
   }
+  // The drawer starts with the universe's recent jobs (GET /jobs): count from there.
+  const summary = page.getByTestId("jobs-summary");
+  const finished = async () =>
+    Number(/(\d+) termin/.exec((await summary.textContent()) ?? "")?.[1] ?? 0);
+  const before = await finished();
   const response = await page.request.post("/api/v1/dev/fake-jobs", {
     data: {
       universe_id: await universeId(page, "moon-laundromat"),
@@ -45,7 +50,7 @@ test("a fake generation goes from the queue to done without a reload", async ({ 
   await expect(card).toHaveAttribute("data-status", "running");
   await expect(page.getByTestId("jobs-indicator")).toContainText("1");
   await expect(card).toHaveAttribute("data-status", "completed", { timeout: 10_000 });
-  await expect(page.getByTestId("jobs-summary")).toHaveText("0 en cours · 1 terminé");
+  await expect.poll(finished).toBeGreaterThan(before);
   expect(await page.evaluate(() => "sameDocument" in window)).toBe(true);
 });
 

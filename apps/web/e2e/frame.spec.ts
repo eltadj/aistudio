@@ -31,6 +31,12 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
 });
 
+/** The drawer reads the universe's recent jobs (GET /jobs, ST-02): show it empty. */
+async function withoutPastJobs(page: Page) {
+  await page.route("**/api/v1/jobs*", (route) => route.fulfill({ json: [] }));
+  await page.reload();
+}
+
 test("the rail reaches the seven spaces with the mouse", async ({ page }) => {
   for (const [label, , path, heading] of SPACES) {
     await rail(page).getByRole("link", { name: label, exact: true }).click();
@@ -62,6 +68,7 @@ test("⌘K opens the palette; keys typed in a field are not shortcuts", async ({
 });
 
 test("the Claude panel, the drawer and the rail keep their state", async ({ page }) => {
+  await withoutPastJobs(page);
   const panel = page.getByTestId("chat-panel");
   const drawer = page.locator("#jobs-drawer");
   const nav = rail(page);
@@ -99,6 +106,7 @@ test("the Claude panel, the drawer and the rail keep their state", async ({ page
 });
 
 test("the top bar shows the universe, the mode, the budget and the jobs", async ({ page }) => {
+  await withoutPastJobs(page);
   const switcher = page.getByTestId("universe-switcher");
   await expect(switcher).toContainText("Moon Laundromat");
   await switcher.click();

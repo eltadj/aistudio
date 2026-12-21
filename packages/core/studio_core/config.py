@@ -157,6 +157,24 @@ class ExplorationsConfig(BaseModel):
         return self.default_titles.get(kind) or self.fallback_title
 
 
+class StreamConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    # The API ends a stream after this long and the browser reconnects: a Vercel function
+    # stops at 300 s, and a stream it cuts is an error on both sides (ST-02).
+    max_s: float = Field(default=240, gt=0)
+    heartbeat_s: float = Field(default=15, gt=0)  # comment sent when nothing happened
+    retry_ms: int = Field(default=3000, ge=0)  # delay an EventSource waits to reconnect
+
+
+class JobsConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    # GET /jobs, read on every (re)connection: running jobs and those of the last hours.
+    limit: int = Field(default=50, ge=1)
+    recent_h: float = Field(default=24, gt=0)
+
+
 class UiConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -165,6 +183,8 @@ class UiConfig(BaseModel):
     library: LibraryConfig = Field(default_factory=LibraryConfig)
     drafts: DraftsConfig = Field(default_factory=DraftsConfig)
     explorations: ExplorationsConfig = Field(default_factory=ExplorationsConfig)
+    stream: StreamConfig = Field(default_factory=StreamConfig)
+    jobs: JobsConfig = Field(default_factory=JobsConfig)
 
 
 def load_ui_config(config_dir: Path) -> UiConfig:

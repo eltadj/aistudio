@@ -24,3 +24,12 @@ explorations: # POST /universes/{id}/explorations without a title
     scene: Nouvelle scène
     style: Nouvelle direction artistique
     free: Exploration libre
+stream: # GET /stream, the live updates
+  # The API ends a stream after this long and the browser reconnects at once: a Vercel
+  # function stops at 300 s (maxDuration of the console's proxy route).
+  max_s: 240
+  heartbeat_s: 15 # a comment when nothing happened, so idle proxies keep the stream
+  retry_ms: 3000 # delay an EventSource waits before reconnecting
+jobs: # GET /jobs, read by the jobs drawer on every (re)connection
+  limit: 50
+  recent_h: 24 # jobs started within this many hours, plus every running one

@@ -14,7 +14,7 @@ import type { JobView } from "@/components/studio/job-progress";
 import type { MentionEntity } from "@/components/studio/mention-pill";
 import type { StreamState } from "@/components/studio/stream-status";
 import { useUniverses } from "@/lib/queries";
-import { upsertJob } from "@/lib/stream";
+import { mergeJobs, upsertJob } from "@/lib/stream";
 import {
   FRAME_COOKIE,
   type FrameState,
@@ -49,9 +49,13 @@ interface FrameContextValue {
   modeContext: ModeContext | null;
   /** Set by the screen that shows an exploration or an episode; null when it closes. */
   setModeContext: (context: ModeContext | null) => void;
-  /** Jobs of the drawer, newest first; fed by the event stream. */
+  /** Jobs of the drawer, newest first; fed by the event stream and by `GET /jobs`. */
   jobs: JobView[];
   applyJob: (job: JobView) => void;
+  /** Merge the API's cards in (on every stream connection, ST-02). */
+  syncJobs: (server: JobView[]) => void;
+  /** Empty the drawer (another universe). */
+  resetJobs: () => void;
   /** State of the event stream: the drawer says when updates are live. */
   stream: StreamState;
   setStream: (state: StreamState) => void;
@@ -90,6 +94,8 @@ export function FrameProvider({
   const [pendingMention, setPendingMention] = useState<MentionEntity | null>(null);
   const [modeContext, setModeContext] = useState<ModeContext | null>(null);
   const applyJob = useCallback((job: JobView) => setJobs((all) => upsertJob(all, job)), []);
+  const syncJobs = useCallback((server: JobView[]) => setJobs((all) => mergeJobs(all, server)), []);
+  const resetJobs = useCallback(() => setJobs([]), []);
   const params = useParams<{ universe?: string }>();
   const fromUrl = typeof params.universe === "string" ? decodeURIComponent(params.universe) : null;
   // Before any visit, the rail leads to the first universe.
@@ -132,6 +138,8 @@ export function FrameProvider({
       setModeContext,
       jobs,
       applyJob,
+      syncJobs,
+      resetJobs,
       stream,
       setStream,
       pendingMention,
@@ -151,6 +159,8 @@ export function FrameProvider({
       modeContext,
       jobs,
       applyJob,
+      syncJobs,
+      resetJobs,
       stream,
       pendingMention,
     ],

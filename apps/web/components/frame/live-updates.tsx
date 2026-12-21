@@ -6,8 +6,11 @@ import { useUniverses } from "@/lib/queries";
 import {
   type JobUpdateData,
   STREAM_EVENTS,
+  fetchJobs,
   invalidations,
   parseMessage,
+  reopenDelayMs,
+  resyncKeys,
   streamUrl,
   toJobView,
 } from "@/lib/stream";
@@ -15,11 +18,16 @@ import { useFrame } from "./frame-provider";
 
 /**
  * One EventSource on the current universe (docs/plan.md 17.13): job notices update the jobs
- * drawer, and every notice invalidates the queries it concerns. The browser reconnects by
- * itself after an error; the stream's `ready` message marks it live again.
+ * drawer, and every notice invalidates the queries it concerns.
+ *
+ * Nothing is lost when the stream is cut (ST-02). The API ends each stream after a few
+ * minutes and the browser reconnects; on every `ready` the drawer is read back from
+ * `GET /jobs`, and after a reconnection the visible queries are refetched. When the browser
+ * gives up (an error status, say while the API restarts), the stream is reopened after a
+ * growing delay.
  */
 export function LiveUpdates() {
-  const { universe, applyJob, setStream } = useFrame();
+  const { universe, applyJob, syncJobs, resetJobs, setStream } = useFrame();
   const universes = useUniverses();
   const queryClient = useQueryClient();
   const loaded = universes.isSuccess;
@@ -27,29 +35,74 @@ export function LiveUpdates() {
 
   useEffect(() => {
     if (!loaded) return;
-    const source = new EventSource(streamUrl(universeId));
-    setStream("connecting");
-    source.addEventListener("ready", () => setStream("open"));
-    source.addEventListener("error", () =>
-      setStream(source.readyState === EventSource.CLOSED ? "closed" : "connecting"),
-    );
-    for (const type of STREAM_EVENTS) {
-      source.addEventListener(type, (event) => {
-        const message = parseMessage((event as MessageEvent<string>).data);
-        if (!message) return;
-        if (type === "generation.updated" || type === "job.progress") {
-          applyJob(toJobView(message.data as unknown as JobUpdateData));
-        }
-        for (const queryKey of invalidations(type, message)) {
+    let source: EventSource | null = null;
+    let reopen: ReturnType<typeof setTimeout> | null = null;
+    let connections = 0;
+    let failures = 0;
+    let stopped = false;
+    resetJobs();
+
+    const resync = () => {
+      void queryClient
+        .fetchQuery({
+          queryKey: ["jobs", universeId],
+          queryFn: () => fetchJobs(universeId),
+          staleTime: 0,
+        })
+        .then((jobs) => {
+          if (!stopped) syncJobs(jobs);
+        })
+        .catch(() => undefined);
+      if (connections > 1) {
+        for (const queryKey of resyncKeys(universeId)) {
           void queryClient.invalidateQueries({ queryKey });
         }
+      }
+    };
+
+    const open = () => {
+      const current = new EventSource(streamUrl(universeId));
+      source = current;
+      setStream("connecting");
+      current.addEventListener("ready", () => {
+        connections += 1;
+        failures = 0;
+        setStream("open");
+        resync();
       });
-    }
+      current.addEventListener("error", () => {
+        if (current.readyState !== EventSource.CLOSED) {
+          setStream("connecting");
+          return;
+        }
+        // The browser does not retry after an error status: reopen it ourselves.
+        setStream("closed");
+        current.close();
+        failures += 1;
+        if (!stopped) reopen = setTimeout(open, reopenDelayMs(failures));
+      });
+      for (const type of STREAM_EVENTS) {
+        current.addEventListener(type, (event) => {
+          const message = parseMessage((event as MessageEvent<string>).data);
+          if (!message) return;
+          if (type === "generation.updated" || type === "job.progress") {
+            applyJob(toJobView(message.data as unknown as JobUpdateData));
+          }
+          for (const queryKey of invalidations(type, message)) {
+            void queryClient.invalidateQueries({ queryKey });
+          }
+        });
+      }
+    };
+
+    open();
     return () => {
-      source.close();
+      stopped = true;
+      if (reopen) clearTimeout(reopen);
+      source?.close();
       setStream("closed");
     };
-  }, [loaded, universeId, applyJob, setStream, queryClient]);
+  }, [loaded, universeId, applyJob, syncJobs, resetJobs, setStream, queryClient]);
 
   return null;
 }

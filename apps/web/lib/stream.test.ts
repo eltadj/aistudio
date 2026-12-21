@@ -3,7 +3,10 @@ import {
   MAX_JOBS,
   STREAM_EVENTS,
   invalidations,
+  mergeJobs,
   parseMessage,
+  reopenDelayMs,
+  resyncKeys,
   streamUrl,
   toJobView,
   upsertJob,
@@ -96,5 +99,34 @@ describe("live updates", () => {
     ).toEqual([["budget"], ["generations"], ["explorations"]]);
     expect(invalidations("generation.updated", { universe_id: U, data: {} })).toEqual([]);
     expect(invalidations("job.progress", { universe_id: U, data: {} })).toEqual([]);
+  });
+
+  it("merges the API's jobs without moving an ended job back to running (ST-02)", () => {
+    const job = (id: string, status: "queued" | "running" | "completed" | "failed") =>
+      toJobView({ id, label: id, status });
+    // a ended on the stream after GET /jobs was read; b is a dev job the API does not know.
+    const local = [job("b", "running"), job("a", "completed"), job("old", "running")];
+    const server = [job("a", "running"), job("old", "failed"), job("c", "completed")];
+    expect(mergeJobs(local, server).map((j) => `${j.id}:${j.status}`)).toEqual([
+      "b:running",
+      "a:completed",
+      "old:failed",
+      "c:completed",
+    ]);
+    expect(mergeJobs([], server)).toEqual(server);
+    const many = Array.from({ length: MAX_JOBS + 3 }, (_, i) => job(`j${i}`, "completed"));
+    expect(mergeJobs([], many)).toHaveLength(MAX_JOBS);
+  });
+
+  it("refetches what a reconnection may have missed, and backs off a closed stream", () => {
+    expect(resyncKeys(U)).toEqual([
+      ["generations"],
+      ["explorations"],
+      ["budget"],
+      ["mentions"],
+      ["universes", U, "entities"],
+    ]);
+    expect(resyncKeys(null)).toHaveLength(4);
+    expect([1, 2, 3, 4, 5, 9].map(reopenDelayMs)).toEqual([3000, 6000, 12000, 24000, 30000, 30000]);
   });
 });
