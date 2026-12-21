@@ -14,10 +14,12 @@ import httpx
 from studio_core.errors import ProviderError, StudioError
 from studio_core.providers.base import (
     ErrorCode,
+    ModelCapabilities,
     ProviderRequest,
     code_from_http,
     provider_exception,
 )
+from studio_core.providers.pricing import PriceBook
 
 
 def image_extension(head: bytes) -> str:
@@ -49,10 +51,27 @@ class HttpBackend:
     and say how to read an error body (`error_info`)."""
 
     backend_id: str
+    caps: ModelCapabilities
     codes: Mapping[str, ErrorCode] = {}
 
-    def __init__(self, client: httpx.AsyncClient | None, timeout_s: float) -> None:
+    def __init__(
+        self,
+        client: httpx.AsyncClient | None,
+        timeout_s: float,
+        prices: PriceBook | None = None,
+    ) -> None:
         self._client = client or httpx.AsyncClient(timeout=timeout_s)
+        self.prices = prices
+
+    def estimate_units(self, quantity: float) -> float:
+        """The estimate of a call billed per second, image or character (`quantity` as
+        counted: seconds, images, characters), from the price book (config/pricing.yaml), or
+        the catalogue's per-unit cost when the adapter was built without one."""
+        if self.prices is not None and self.backend_id in self.prices:
+            return float(self.prices.quote_units(self.backend_id, quantity).usd)
+        per = self.caps.cost.usd_per_unit
+        billed = quantity / 1000 if self.caps.cost.unit == "1k_chars" else quantity
+        return round(per * billed, 4)
 
     async def aclose(self) -> None:
         await self._client.aclose()

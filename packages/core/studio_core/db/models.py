@@ -110,7 +110,12 @@ REVIEW_ITEM_TYPES = (
     "generation_output",
 )
 VERDICTS = ("accept", "reject", "fix")
-COST_KINDS = ("reservation", "settlement", "release")
+COST_KINDS = ("reservation", "settlement", "release", "adjustment")
+# What an amount rests on (ST-12, ADR 0006): our price rules, the provider's own figure, a
+# test back end, or a correction (of our rules, or from the provider's billing).
+COST_BASES = ("estimate", "provider", "fake", "repricing", "reconciliation")
+# Kinds that count as money spent: settlements, and the adjustments that correct them.
+SPENT_KINDS = ("settlement", "adjustment")
 COST_SCOPES = ("episode", "lab", "system")
 CHAT_ROLES = ("user", "assistant", "tool")
 CHAT_WORKSPACES = ("lab", "world", "production")
@@ -448,6 +453,8 @@ class Generation(Base):
     mode: Mapped[str] = mapped_column(Text, nullable=False, server_default="copilot")
     # Character sheet: {sheet_id, set, cells: [{key, label, attrs}]}; cell i labels output i.
     sheet: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # What the provider said about the call (ST-12): request_id, reported cost, usage.
+    billing: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_by: Mapped[str] = mapped_column(Text, nullable=False)  # e-mail or 'agent:<name>'
     created_at: Mapped[datetime] = _created_at()
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -691,11 +698,24 @@ class CostLedgerEntry(Base):
     __table_args__ = (
         CheckConstraint(_in("kind", COST_KINDS), name="cost_ledger_kind_check"),
         CheckConstraint(
-            "(kind = 'reservation') = (reservation_id is null)",
+            "(kind in ('reservation','adjustment')) = (reservation_id is null)",
             name="cost_ledger_reservation_link_check",
         ),
-        CheckConstraint("usd >= 0", name="cost_ledger_usd_check"),
+        CheckConstraint(
+            "(kind = 'adjustment') = (corrects_id is not null)",
+            name="cost_ledger_adjustment_link_check",
+        ),
+        CheckConstraint("usd >= 0 or kind = 'adjustment'", name="cost_ledger_usd_check"),
         CheckConstraint(_in("scope", COST_SCOPES), name="cost_ledger_scope_check"),
+        CheckConstraint(_in("basis", COST_BASES), name="cost_ledger_basis_check"),
+        Index(
+            "cost_ledger_adjustment_idx",
+            "corrects_id",
+            "basis",
+            unique=True,
+            postgresql_where=text("corrects_id is not null"),
+        ),
+        Index("cost_ledger_generation_idx", "generation_id"),
         Index(
             "cost_ledger_closing_idx",
             "reservation_id",
@@ -723,6 +743,12 @@ class CostLedgerEntry(Base):
     units: Mapped[Decimal] = mapped_column(Numeric, nullable=False)
     unit: Mapped[str] = mapped_column(Text, nullable=False)
     usd: Mapped[Decimal] = mapped_column(Numeric(10, 4), nullable=False)
+    # ST-12 (ADR 0006): what the amount rests on, why it was written, the provider's id of
+    # the call, and for an adjustment (signed) the settlement it corrects.
+    basis: Mapped[str] = mapped_column(Text, nullable=False, server_default="estimate")
+    note: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    provider_request_id: Mapped[str | None] = mapped_column(Text)
+    corrects_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("cost_ledger.id"))
     created_at: Mapped[datetime] = _created_at()
 
 

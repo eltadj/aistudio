@@ -62,6 +62,24 @@ class JobHandle(_Frozen):
     submitted_at: datetime
 
 
+class ProviderBilling(_Frozen):
+    """What the provider said about a call's cost (ST-12): its id of the request (fal's
+    `request_id`, for the billing events), the amount it reported, if any, and the usage it
+    counted (tokens of Nano Banana 3)."""
+
+    request_id: str | None = None
+    usd: float | None = Field(default=None, ge=0)
+    usage: dict[str, Any] = Field(default_factory=dict)
+
+
+@runtime_checkable
+class ReportsBilling(Protocol):
+    """A synchronous back end that keeps what the provider said about the calls it ran,
+    until the caller takes it (same process, right after `run`)."""
+
+    def pop_billing(self, request_hash: str) -> ProviderBilling | None: ...
+
+
 class JobStatus(_Frozen):
     state: JobState
     error_code: ErrorCode | None = None

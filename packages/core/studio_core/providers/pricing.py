@@ -1,0 +1,278 @@
+"""Prices of the paid back ends: config/pricing.yaml, dated (ST-12, ADR 0006).
+
+A model is priced per unit (second, image, 1,000 characters) or per token. Its rates are
+dated: on a given day the rate in force is a promotion if one applies, else the list (or
+unconfirmed) rate. A `Quote` is an estimate from these rules; what the provider bills is
+recorded separately (`ProviderBilling`, the ledger's `basis`).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import UTC, date, datetime
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from studio_core.config import load_yaml
+from studio_core.errors import ConfigError, NotFound
+
+PRICING_FILE = "pricing.yaml"
+PriceUnit = Literal["second", "image", "1k_chars", "token"]
+RateKind = Literal["list", "promotion", "unconfirmed"]
+_MILLION = Decimal(1_000_000)
+_CENT_TENTHS = Decimal("0.0001")
+
+
+def usd4(value: Decimal) -> Decimal:
+    """Rounded as the ledger stores it (numeric(10, 4))."""
+    return value.quantize(_CENT_TENTHS, rounding=ROUND_HALF_UP)
+
+
+class _Frozen(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
+
+
+class TokenPrices(_Frozen):
+    input_usd_per_m: Decimal = Field(ge=0)
+    output_text_usd_per_m: Decimal = Field(ge=0)
+    output_image_usd_per_m: Decimal = Field(ge=0)
+
+
+class Rate(_Frozen):
+    kind: RateKind
+    usd: Decimal | None = Field(default=None, ge=0, description="Per unit (not per token)")
+    tokens: TokenPrices | None = None
+    valid_from: date | None = Field(default=None, alias="from")
+    until: date | None = None
+    source: str
+    checked: date | None = None
+    note: str = ""
+
+    def applies(self, day: date) -> bool:
+        return (self.valid_from is None or self.valid_from <= day) and (
+            self.until is None or day <= self.until
+        )
+
+
+class TokenEstimate(_Frozen):
+    """Expected token counts of a call, for the estimate (à calibrer against `usage`)."""
+
+    output_image_tokens: dict[str, int]
+    input_tokens_per_image: int = Field(ge=0)
+    chars_per_token: int = Field(gt=0)
+    output_text_tokens: int = Field(ge=0)
+    thinking_tokens: dict[str, int] = Field(default_factory=dict)
+    margin: Decimal = Field(default=Decimal(1), ge=1)
+
+
+class TokenUse(_Frozen):
+    input_tokens: int = Field(ge=0)
+    output_text_tokens: int = Field(ge=0)
+    output_image_tokens: int = Field(ge=0)
+
+
+class ModelPricing(_Frozen):
+    unit: PriceUnit
+    endpoint: str | None = Field(default=None, description="fal endpoint id, for its pricing API")
+    rates: list[Rate] = Field(min_length=1)
+    estimate: TokenEstimate | None = None
+
+    @model_validator(mode="after")
+    def _consistent(self) -> ModelPricing:
+        for rate in self.rates:
+            if self.unit == "token" and rate.tokens is None:
+                raise ValueError("a token-priced model needs `tokens` on every rate")
+            if self.unit != "token" and rate.usd is None:
+                raise ValueError(f"a model priced per {self.unit} needs `usd` on every rate")
+        if self.unit == "token" and self.estimate is None:
+            raise ValueError("a token-priced model needs an `estimate` block")
+        return self
+
+    def rate_on(self, day: date) -> Rate | None:
+        """The promotion in force that day, else the list or unconfirmed rate."""
+        applying = [r for r in self.rates if r.applies(day)]
+        promotions = [r for r in applying if r.kind == "promotion"]
+        chosen = promotions or applying
+        return chosen[0] if chosen else None
+
+
+class QuoteLine(_Frozen):
+    label: str
+    quantity: Decimal
+    unit: str
+    usd_per_unit: Decimal
+    usd: Decimal
+
+
+class Quote(_Frozen):
+    """An estimate from the price rules, with what it rests on."""
+
+    backend_id: str
+    usd: Decimal
+    lines: list[QuoteLine]
+    rate: Rate
+    on: date
+    margin: Decimal = Decimal(1)
+
+    @property
+    def confirmed(self) -> bool:
+        return self.rate.kind != "unconfirmed"
+
+
+def _today() -> date:
+    return datetime.now(UTC).date()
+
+
+_UNIT_LABEL = {"second": "s", "image": "image", "1k_chars": "1 000 caractères"}
+
+
+class PriceBook:
+    def __init__(self, models: Mapping[str, ModelPricing]) -> None:
+        self._models = dict(models)
+
+    @classmethod
+    def from_mapping(cls, data: Mapping[str, Any], source: str = PRICING_FILE) -> PriceBook:
+        unknown = set(data) - {"currency", "models"}
+        if unknown:
+            raise ConfigError(f"{source}: unknown top-level key(s) {', '.join(sorted(unknown))}")
+        if data.get("currency", "USD") != "USD":
+            raise ConfigError(f"{source}: only USD prices are supported")
+        raw = data.get("models") or {}
+        if not isinstance(raw, Mapping):
+            raise ConfigError(f"{source}: 'models' must be a mapping")
+        models: dict[str, ModelPricing] = {}
+        for backend_id, entry in raw.items():
+            try:
+                models[backend_id] = ModelPricing.model_validate(entry)
+            except ValidationError as exc:
+                raise ConfigError(f"{source}: {backend_id}: {exc.errors()[0]['msg']}") from exc
+        return cls(models)
+
+    def __contains__(self, backend_id: object) -> bool:
+        return backend_id in self._models
+
+    def items(self) -> list[tuple[str, ModelPricing]]:
+        return list(self._models.items())
+
+    def get(self, backend_id: str) -> ModelPricing:
+        try:
+            return self._models[backend_id]
+        except KeyError:
+            raise NotFound(f"no price for '{backend_id}' in {PRICING_FILE}") from None
+
+    def rate(self, backend_id: str, day: date | None = None) -> Rate:
+        day = day or _today()
+        rate = self.get(backend_id).rate_on(day)
+        if rate is None:
+            raise ConfigError(f"{PRICING_FILE}: {backend_id} has no rate on {day.isoformat()}")
+        return rate
+
+    # ------------------------------------------------------------- quotes
+    def quote_units(
+        self, backend_id: str, quantity: Decimal | int | float, day: date | None = None
+    ) -> Quote:
+        """A model priced per second, image or 1,000 characters (characters are given as is)."""
+        pricing = self.get(backend_id)
+        if pricing.unit == "token":
+            raise ConfigError(f"{backend_id} is priced per token: use quote_tokens")
+        day = day or _today()
+        rate = self.rate(backend_id, day)
+        assert rate.usd is not None  # checked at load
+        units = Decimal(str(quantity))
+        billed = units / 1000 if pricing.unit == "1k_chars" else units
+        usd = usd4(billed * rate.usd)
+        line = QuoteLine(
+            label=_UNIT_LABEL[pricing.unit],
+            quantity=billed,
+            unit=pricing.unit,
+            usd_per_unit=rate.usd,
+            usd=usd,
+        )
+        return Quote(backend_id=backend_id, usd=usd, lines=[line], rate=rate, on=day)
+
+    def token_estimate(self, backend_id: str) -> TokenEstimate:
+        estimate = self.get(backend_id).estimate
+        if estimate is None:
+            raise ConfigError(f"{backend_id} is not priced per token")
+        return estimate
+
+    def expected_tokens(
+        self,
+        backend_id: str,
+        *,
+        images_out: int,
+        resolution: str,
+        prompt_chars: int,
+        images_in: int,
+        thinking: str | None = None,
+    ) -> TokenUse:
+        """What a call should use, from the `estimate` block (à calibrer)."""
+        est = self.token_estimate(backend_id)
+        per_image = est.output_image_tokens.get(resolution)
+        if per_image is None:
+            raise ConfigError(f"{PRICING_FILE}: {backend_id} has no token count for {resolution}")
+        prompt_tokens = -(-prompt_chars // est.chars_per_token)
+        return TokenUse(
+            input_tokens=prompt_tokens + images_in * est.input_tokens_per_image,
+            output_text_tokens=est.output_text_tokens + est.thinking_tokens.get(thinking or "", 0),
+            output_image_tokens=images_out * per_image,
+        )
+
+    def quote_tokens(
+        self,
+        backend_id: str,
+        use: TokenUse,
+        day: date | None = None,
+        *,
+        with_margin: bool = True,
+    ) -> Quote:
+        day = day or _today()
+        rate = self.rate(backend_id, day)
+        assert rate.tokens is not None  # checked at load
+        prices = rate.tokens
+        lines = [
+            QuoteLine(
+                label=label,
+                quantity=Decimal(count),
+                unit="token",
+                usd_per_unit=per_m / _MILLION,
+                usd=Decimal(count) * per_m / _MILLION,
+            )
+            for label, count, per_m in (
+                ("tokens d'entrée (texte, images)", use.input_tokens, prices.input_usd_per_m),
+                (
+                    "tokens de texte et de réflexion",
+                    use.output_text_tokens,
+                    prices.output_text_usd_per_m,
+                ),
+                ("tokens d'image produits", use.output_image_tokens, prices.output_image_usd_per_m),
+            )
+            if count
+        ]
+        margin = self.token_estimate(backend_id).margin if with_margin else Decimal(1)
+        usd = usd4(sum((line.usd for line in lines), Decimal(0)) * margin)
+        return Quote(backend_id=backend_id, usd=usd, lines=lines, rate=rate, on=day, margin=margin)
+
+    def per_unit_usd(self, backend_id: str, day: date | None = None) -> float:
+        """The price per second, image or 1,000 characters on that day, as the capability
+        registry shows it. A token-priced image model: one image at the smallest resolution."""
+        pricing = self.get(backend_id)
+        if pricing.unit != "token":
+            rate = self.rate(backend_id, day)
+            assert rate.usd is not None
+            return float(rate.usd)
+        est = self.token_estimate(backend_id)
+        smallest = min(est.output_image_tokens, key=lambda k: est.output_image_tokens[k])
+        use = self.expected_tokens(
+            backend_id, images_out=1, resolution=smallest, prompt_chars=400, images_in=0
+        )
+        return float(self.quote_tokens(backend_id, use, day).usd)
+
+
+def load_prices(config_dir: Path) -> PriceBook:
+    return PriceBook.from_mapping(
+        load_yaml(PRICING_FILE, config_dir), source=str(config_dir / PRICING_FILE)
+    )

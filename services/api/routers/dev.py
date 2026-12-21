@@ -103,15 +103,18 @@ class LedgerTotalOut(BaseModel):
 async def ledger_total(
     since: datetime, db: Annotated[Database, Depends(get_database)]
 ) -> LedgerTotalOut:
-    """Settled spending since `since`, read from `cost_ledger` itself (not BudgetGuard)."""
+    """Settled spending since `since` (settlements and their adjustments, ST-12), read from
+    `cost_ledger` itself (not BudgetGuard); `settlements` counts the settlements alone."""
     entry = models.CostLedgerEntry
     lab = func.coalesce(func.sum(entry.usd).filter(entry.scope == "lab"), 0)
     async with db.session() as session:
         row = (
             await session.execute(
-                select(func.coalesce(func.sum(entry.usd), 0), lab, func.count()).where(
-                    entry.kind == "settlement", entry.created_at >= since
-                )
+                select(
+                    func.coalesce(func.sum(entry.usd), 0),
+                    lab,
+                    func.count().filter(entry.kind == "settlement"),
+                ).where(entry.kind.in_(models.SPENT_KINDS), entry.created_at >= since)
             )
         ).one()
     return LedgerTotalOut(

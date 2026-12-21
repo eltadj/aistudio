@@ -26,6 +26,11 @@ Each reservation is checked in its own transaction, with the episode row locked
 (`SELECT … FOR UPDATE`) and a transaction-scoped advisory lock for the daily caps, so
 concurrent reservations are serialised and can never overshoot. Totals are computed from
 `cost_ledger`; `episodes.spent_usd` / `reserved_usd` are a cached copy rounded to cents.
+
+Each amount says what it rests on (`basis`, ST-12, ADR 0006): our price rules (`estimate`),
+the provider's own figure (`provider`) or a test back end (`fake`). A settlement is never
+changed afterwards: `adjust` writes a signed correction that points at it (`repricing` when
+our rules were wrong, `reconciliation` from the provider's billing), and the totals count it.
 """
 
 from __future__ import annotations
@@ -39,7 +44,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any, Literal
 
-from sqlalchemy import Select, and_, exists, func, select
+from sqlalchemy import Select, and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -72,6 +77,8 @@ TOKENS = "tokens"
 
 Number = Decimal | int | float | str
 LedgerScope = Literal["episode", "lab", "system"]
+Basis = Literal["estimate", "provider", "fake"]
+Correction = Literal["repricing", "reconciliation"]
 # What a refusal names: a ledger scope's own cap, the global daily cap or the token cap.
 Scope = Literal["episode", "lab", "daily", "tokens"]
 
@@ -82,6 +89,15 @@ def _dec(value: Number) -> Decimal:
 
 def _cents(value: Decimal) -> Decimal:
     return value.quantize(_CENTS, rounding=ROUND_HALF_UP)
+
+
+def default_basis(provider: str) -> Basis:
+    return "fake" if provider.startswith("fake.") else "estimate"
+
+
+def _spent() -> Any:
+    """Rows that count as money spent: settlements and their adjustments."""
+    return models.CostLedgerEntry.kind.in_(models.SPENT_KINDS)
 
 
 def _ledger_scope(scope: LedgerScope | None, episode_id: uuid.UUID | None) -> LedgerScope:
@@ -244,7 +260,7 @@ class BudgetGuard:
     async def _episode_spent(self, s: AsyncSession, episode_id: uuid.UUID) -> Decimal:
         e = models.CostLedgerEntry
         return await self._sum(
-            s, select(func.sum(e.usd)).where(e.episode_id == episode_id, e.kind == "settlement")
+            s, select(func.sum(e.usd)).where(e.episode_id == episode_id, _spent())
         )
 
     async def _episode_reserved(self, s: AsyncSession, episode_id: uuid.UUID) -> Decimal:
@@ -268,8 +284,18 @@ class BudgetGuard:
         """(settled today in the configured zone, every outstanding reservation), for one
         scope or for all of them."""
         e = models.CostLedgerEntry
+        start = self._day_start()
+        # An adjustment counts on the day of the settlement it corrects, so a correction of
+        # last month never frees or uses today's cap.
+        settled = aliased(models.CostLedgerEntry)
+        settled_today = select(settled.id).where(
+            settled.kind == "settlement", settled.created_at >= start
+        )
         settled_stmt = select(func.sum(e.usd)).where(
-            and_(e.kind == "settlement", e.created_at >= self._day_start())
+            or_(
+                and_(e.kind == "settlement", e.created_at >= start),
+                and_(e.kind == "adjustment", e.corrects_id.in_(settled_today)),
+            )
         )
         outstanding = _outstanding()
         if scope is not None:
@@ -468,6 +494,7 @@ class BudgetGuard:
                 units=quantity,
                 unit=unit,
                 usd=amount,
+                basis=default_basis(provider),
                 created_at=self.clock(),
             )
             s.add(row)
@@ -492,6 +519,10 @@ class BudgetGuard:
         kind: Literal["settlement", "release"],
         usd: Decimal | None,
         units: Decimal | None,
+        *,
+        basis: Basis | None = None,
+        provider_request_id: str | None = None,
+        note: str = "",
     ) -> models.CostLedgerEntry:
         entry = models.CostLedgerEntry
         async with self.db.session() as s:
@@ -525,6 +556,9 @@ class BudgetGuard:
                 unit=reservation.unit,
                 usd=reservation.usd if usd is None else usd,
                 reservation_id=reservation.id,
+                basis=basis or default_basis(reservation.provider),
+                provider_request_id=provider_request_id,
+                note=note,
                 created_at=self.clock(),
             )
             s.add(row)
@@ -540,15 +574,88 @@ class BudgetGuard:
         return row
 
     async def settle(
-        self, reservation_id: uuid.UUID, usd: Number, *, units: Number | None = None
+        self,
+        reservation_id: uuid.UUID,
+        usd: Number,
+        *,
+        units: Number | None = None,
+        basis: Basis | None = None,
+        provider_request_id: str | None = None,
+        note: str = "",
     ) -> models.CostLedgerEntry:
-        """Record the actual cost of a reserved call. Settling twice returns the first row."""
+        """Record the cost of a reserved call: the provider's figure (`basis="provider"`) or,
+        without one, the estimate. Settling twice returns the first row."""
         amount = _dec(usd)
         if amount < 0:
             raise InvalidInput("an actual cost cannot be negative")
         return await self._close(
-            reservation_id, "settlement", amount, None if units is None else _dec(units)
+            reservation_id,
+            "settlement",
+            amount,
+            None if units is None else _dec(units),
+            basis=basis,
+            provider_request_id=provider_request_id,
+            note=note,
         )
+
+    async def adjust(
+        self,
+        settlement_id: uuid.UUID,
+        usd: Number,
+        *,
+        basis: Correction,
+        note: str,
+        provider_request_id: str | None = None,
+    ) -> models.CostLedgerEntry:
+        """Correct a settlement by a signed amount, without changing it. One correction of
+        each basis per settlement: a second call returns the first row."""
+        delta = _dec(usd)
+        if not note.strip():
+            raise InvalidInput("a correction says why", field="note")
+        entry = models.CostLedgerEntry
+        async with self.db.session() as s:
+            found = await s.scalar(
+                select(entry).where(entry.id == settlement_id, entry.kind == "settlement")
+            )
+            if found is None:
+                raise NotFound(f"settlement {settlement_id} not found")
+            episode = await self._lock_episode(s, found.episode_id) if found.episode_id else None
+            existing = await s.scalar(
+                select(entry).where(entry.corrects_id == settlement_id, entry.basis == basis)
+            )
+            if existing is not None:
+                return existing
+            row = entry(
+                episode_id=found.episode_id,
+                take_id=found.take_id,
+                generation_id=found.generation_id,
+                scope=found.scope,
+                provider=found.provider,
+                kind="adjustment",
+                units=_ZERO,
+                unit=found.unit,
+                usd=delta,
+                basis=basis,
+                note=note.strip(),
+                provider_request_id=provider_request_id or found.provider_request_id,
+                corrects_id=found.id,
+                created_at=self.clock(),
+            )
+            s.add(row)
+            if found.generation_id is not None:
+                generation = await s.get(models.Generation, found.generation_id)
+                if generation is not None:
+                    generation.cost_usd = generation.cost_usd + delta
+            if episode is not None:
+                await self._refresh_cache(s, episode)
+            await s.flush()
+        log.info(
+            "budget.adjusted",
+            settlement_id=str(settlement_id),
+            usd=str(delta),
+            basis=basis,
+        )
+        return row
 
     async def release(self, reservation_id: uuid.UUID) -> models.CostLedgerEntry:
         """Give back a reservation whose call never ran (or was refused before any charge)."""

@@ -43,6 +43,7 @@ class Wire:
     """How one back end puts a request on the wire (accessors read a built request)."""
 
     backend_id = ""
+    usd_per_s = 0.0
     folder = ""  # cassettes and snapshots
     key_name = ""
     auth_scheme = ""
@@ -73,6 +74,7 @@ class Wire:
 
 class MetaWire(Wire):
     backend_id = "meta.muse-video-2"
+    usd_per_s = 0.16  # config/pricing.yaml: unconfirmed, no published Meta price
     folder = "meta_muse_video"
     key_name = "META_MODEL_API_KEY"
     auth_scheme = "Bearer"
@@ -101,6 +103,7 @@ class MetaWire(Wire):
 
 class FalWire(Wire):
     backend_id = "fal.muse-video-2"
+    usd_per_s = 0.08  # config/pricing.yaml: fal's published price
     folder = "fal_muse_video"
     key_name = "FAL_KEY"
     auth_scheme = "Key"
@@ -173,7 +176,7 @@ def test_generate_body_snapshot(wire: Wire) -> None:
         params={"duration": 6, "ratio": "9:16"},
     )
     request = backend(wire).build(s, resolve(s))
-    assert request.estimated_cost_usd == pytest.approx(0.96)  # 6 s x 0.16
+    assert request.estimated_cost_usd == pytest.approx(6 * wire.usd_per_s)
     assert wire.images(request) == [f"https://cdn.test/{r.item.asset_id}" for r in s.references[:2]]
     assert wire.videos(request) == [] and wire.previous(request) is None
     assert wire.shape(request) == (6, "9:16")
@@ -219,14 +222,17 @@ def test_continue_body_snapshot(wire: Wire) -> None:
     request = backend(wire).build(s, resolve(s, source=source_video(width=1280, height=720)))
     assert wire.previous(request) == "https://cdn.test/source.mp4" and wire.videos(request) == []
     assert wire.shape(request) == (5, "16:9")
-    assert request.estimated_cost_usd == pytest.approx(0.8)
+    assert request.estimated_cost_usd == pytest.approx(5 * wire.usd_per_s)
     assert_snapshot(f"{wire.folder}/continue", request.model_dump(mode="json"))
 
 
 @by_backend
-def test_the_same_spec_costs_the_same_on_both_routes(wire: Wire) -> None:
+def test_each_route_is_priced_by_its_own_rate(wire: Wire) -> None:
+    """ST-12: the same model costs what each provider charges (fal 0.08 $/s)."""
     s = muse_spec(wire, params={"duration": 8, "ratio": "16:9"})
-    assert backend(wire).build(s, resolve(s)).estimated_cost_usd == pytest.approx(1.28)
+    assert backend(wire).build(s, resolve(s)).estimated_cost_usd == pytest.approx(
+        8 * wire.usd_per_s
+    )
 
 
 REFUSALS = [

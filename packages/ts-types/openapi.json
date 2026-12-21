@@ -2195,6 +2195,33 @@
         "title": "CoreAttributeSet",
         "type": "object"
       },
+      "CostAdjustmentOut": {
+        "properties": {
+          "basis": {
+            "enum": [
+              "repricing",
+              "reconciliation"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "usd": {
+            "title": "Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "basis",
+          "usd",
+          "note"
+        ],
+        "title": "CostAdjustmentOut",
+        "type": "object"
+      },
       "CostFormulaOut": {
         "properties": {
           "unit": {
@@ -2216,6 +2243,151 @@
           "usd_per_unit"
         ],
         "title": "CostFormulaOut",
+        "type": "object"
+      },
+      "CostGroupOut": {
+        "properties": {
+          "key": {
+            "description": "Day, backend id, entity, exploration or episode id",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/CostTotalsOut"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "totals"
+        ],
+        "title": "CostGroupOut",
+        "type": "object"
+      },
+      "CostReportOut": {
+        "properties": {
+          "by_day": {
+            "items": {
+              "$ref": "#/components/schemas/CostGroupOut"
+            },
+            "title": "By Day",
+            "type": "array"
+          },
+          "by_entity": {
+            "items": {
+              "$ref": "#/components/schemas/CostGroupOut"
+            },
+            "title": "By Entity",
+            "type": "array"
+          },
+          "by_episode": {
+            "items": {
+              "$ref": "#/components/schemas/CostGroupOut"
+            },
+            "title": "By Episode",
+            "type": "array"
+          },
+          "by_exploration": {
+            "items": {
+              "$ref": "#/components/schemas/CostGroupOut"
+            },
+            "title": "By Exploration",
+            "type": "array"
+          },
+          "by_model": {
+            "items": {
+              "$ref": "#/components/schemas/CostGroupOut"
+            },
+            "title": "By Model",
+            "type": "array"
+          },
+          "generations": {
+            "description": "Most recent first (200 at most)",
+            "items": {
+              "$ref": "#/components/schemas/GenerationCostOut"
+            },
+            "title": "Generations",
+            "type": "array"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/CostTotalsOut"
+          }
+        },
+        "required": [
+          "since",
+          "totals",
+          "by_day",
+          "by_model",
+          "by_entity",
+          "by_exploration",
+          "by_episode",
+          "generations"
+        ],
+        "title": "CostReportOut",
+        "type": "object"
+      },
+      "CostTotalsOut": {
+        "properties": {
+          "adjusted": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Corrections per basis: repricing (our rules), reconciliation (billing)",
+            "title": "Adjusted",
+            "type": "object"
+          },
+          "estimated_usd": {
+            "description": "Sum of the estimates shown at launch",
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "generations": {
+            "title": "Generations",
+            "type": "integer"
+          },
+          "provider_usd": {
+            "description": "The part that rests on the provider's figures",
+            "title": "Provider Usd",
+            "type": "number"
+          },
+          "reserved_usd": {
+            "description": "Held now by calls not settled yet",
+            "title": "Reserved Usd",
+            "type": "number"
+          },
+          "settled": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Settled per basis: estimate (our rules), provider (its figure), fake",
+            "title": "Settled",
+            "type": "object"
+          },
+          "spent_usd": {
+            "description": "Settled, plus the corrections",
+            "title": "Spent Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "generations",
+          "estimated_usd",
+          "reserved_usd",
+          "spent_usd",
+          "settled",
+          "adjusted",
+          "provider_usd"
+        ],
+        "title": "CostTotalsOut",
         "type": "object"
       },
       "DemoUniverseOut": {
@@ -3177,6 +3349,17 @@
             "title": "Estimated Usd",
             "type": "number"
           },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceRateOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the price comes from; none for a fake"
+          },
           "requires_confirmation": {
             "description": "A launch must send confirm_usd ≥ estimated_usd",
             "title": "Requires Confirmation",
@@ -3204,6 +3387,7 @@
           "units",
           "unit",
           "usd_per_unit",
+          "price",
           "caps",
           "blocking",
           "requires_confirmation",
@@ -3992,6 +4176,156 @@
           "total_usd"
         ],
         "title": "GenerationCardOut",
+        "type": "object"
+      },
+      "GenerationCostOut": {
+        "properties": {
+          "adjustments": {
+            "items": {
+              "$ref": "#/components/schemas/CostAdjustmentOut"
+            },
+            "title": "Adjustments",
+            "type": "array"
+          },
+          "backend_id": {
+            "title": "Backend Id",
+            "type": "string"
+          },
+          "cost_usd": {
+            "description": "Settled plus corrections",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "entity_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Name"
+          },
+          "estimated_usd": {
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "exploration_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exploration Id"
+          },
+          "exploration_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exploration Title"
+          },
+          "generation_id": {
+            "format": "uuid",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "media": {
+            "title": "Media",
+            "type": "string"
+          },
+          "operator": {
+            "title": "Operator",
+            "type": "string"
+          },
+          "provider_request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Request Id"
+          },
+          "settled_basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "estimate",
+                  "provider",
+                  "fake"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled Basis"
+          },
+          "settled_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled Usd"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "generation_id",
+          "created_at",
+          "backend_id",
+          "media",
+          "operator",
+          "status",
+          "exploration_id",
+          "exploration_title",
+          "entity_id",
+          "entity_name",
+          "estimated_usd",
+          "settled_usd",
+          "settled_basis",
+          "adjustments",
+          "cost_usd",
+          "provider_request_id"
+        ],
+        "title": "GenerationCostOut",
         "type": "object"
       },
       "GenerationDetailOut": {
@@ -5897,6 +6231,17 @@
             "title": "Params",
             "type": "array"
           },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceRateOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the price comes from; none for a fake"
+          },
           "supports": {
             "additionalProperties": {
               "type": "boolean"
@@ -5915,6 +6260,7 @@
           "limits",
           "supports",
           "cost",
+          "price",
           "output_retention_days"
         ],
         "title": "ModelOut",
@@ -6565,6 +6911,146 @@
         "title": "PresignedUploadOut",
         "type": "object"
       },
+      "PriceCheckOut": {
+        "properties": {
+          "backend_id": {
+            "title": "Backend Id",
+            "type": "string"
+          },
+          "endpoint_id": {
+            "title": "Endpoint Id",
+            "type": "string"
+          },
+          "fal_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fal Unit"
+          },
+          "fal_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fal Usd"
+          },
+          "our_unit": {
+            "title": "Our Unit",
+            "type": "string"
+          },
+          "our_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Our Usd"
+          },
+          "status": {
+            "description": "usage: billed per token, fal reports each call's cost",
+            "enum": [
+              "match",
+              "differs",
+              "missing",
+              "usage"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "backend_id",
+          "endpoint_id",
+          "our_unit",
+          "our_usd",
+          "fal_unit",
+          "fal_usd",
+          "status"
+        ],
+        "title": "PriceCheckOut",
+        "type": "object"
+      },
+      "PriceRateOut": {
+        "description": "Where a price comes from (config/pricing.yaml, ST-12).",
+        "properties": {
+          "billed_per": {
+            "enum": [
+              "second",
+              "image",
+              "1k_chars",
+              "token"
+            ],
+            "title": "Billed Per",
+            "type": "string"
+          },
+          "checked": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the price was read at its source",
+            "title": "Checked"
+          },
+          "kind": {
+            "description": "unconfirmed: no provider has published this price",
+            "enum": [
+              "list",
+              "promotion",
+              "unconfirmed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last day of a promotion",
+            "title": "Until"
+          }
+        },
+        "required": [
+          "kind",
+          "billed_per",
+          "source",
+          "checked",
+          "until",
+          "note"
+        ],
+        "title": "PriceRateOut",
+        "type": "object"
+      },
       "Problem": {
         "additionalProperties": true,
         "description": "Error body. `code` is stable and machine-readable (e.g. `budget_exceeded`).",
@@ -7056,6 +7542,75 @@
           "story_pos"
         ],
         "title": "Provenance",
+        "type": "object"
+      },
+      "ReconcileIn": {
+        "additionalProperties": false,
+        "properties": {
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "30 days back by default",
+            "title": "Since"
+          }
+        },
+        "title": "ReconcileIn",
+        "type": "object"
+      },
+      "ReconciliationOut": {
+        "properties": {
+          "adjusted": {
+            "description": "Of which corrected",
+            "title": "Adjusted",
+            "type": "integer"
+          },
+          "adjusted_usd": {
+            "title": "Adjusted Usd",
+            "type": "number"
+          },
+          "events": {
+            "description": "fal billing events read",
+            "title": "Events",
+            "type": "integer"
+          },
+          "matched": {
+            "description": "Settlements found in fal's billing",
+            "title": "Matched",
+            "type": "integer"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "unmatched_events": {
+            "description": "Billed by fal, unknown here",
+            "title": "Unmatched Events",
+            "type": "integer"
+          },
+          "without_event": {
+            "description": "Settled here, not (yet) in fal's billing",
+            "title": "Without Event",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "since",
+          "events",
+          "matched",
+          "adjusted",
+          "adjusted_usd",
+          "unmatched_events",
+          "without_event"
+        ],
+        "title": "ReconciliationOut",
         "type": "object"
       },
       "RefRole": {
@@ -7632,6 +8187,78 @@
           "value"
         ],
         "title": "RelationshipChanged",
+        "type": "object"
+      },
+      "RepricingOut": {
+        "properties": {
+          "correct_usd": {
+            "title": "Correct Usd",
+            "type": "number"
+          },
+          "delta_usd": {
+            "title": "Delta Usd",
+            "type": "number"
+          },
+          "generation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation Id"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "rate": {
+            "$ref": "#/components/schemas/PriceRateOut"
+          },
+          "settled_at": {
+            "format": "date-time",
+            "title": "Settled At",
+            "type": "string"
+          },
+          "settled_usd": {
+            "title": "Settled Usd",
+            "type": "number"
+          },
+          "settlement_id": {
+            "format": "uuid",
+            "title": "Settlement Id",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "units": {
+            "title": "Units",
+            "type": "number"
+          }
+        },
+        "required": [
+          "settlement_id",
+          "generation_id",
+          "provider",
+          "settled_at",
+          "units",
+          "unit",
+          "settled_usd",
+          "correct_usd",
+          "delta_usd",
+          "rate",
+          "note"
+        ],
+        "title": "RepricingOut",
         "type": "object"
       },
       "Retcon": {
@@ -11287,9 +11914,310 @@
         ]
       }
     },
+    "/api/v1/costs": {
+      "get": {
+        "description": "Spending since `since` (30 days by default), per day, model, entity, exploration and\nepisode, and the most recent generations with their estimate, settlement and corrections.",
+        "operationId": "cost_report_api_v1_costs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "universe_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Universe Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cost Report",
+        "tags": [
+          "costs"
+        ]
+      }
+    },
+    "/api/v1/costs/corrections": {
+      "get": {
+        "description": "Settlements made at a rate config/pricing.yaml now says was wrong, with the amount\neach correction would write. Nothing is written.",
+        "operationId": "preview_corrections_api_v1_costs_corrections_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RepricingOut"
+                  },
+                  "title": "Response Preview Corrections Api V1 Costs Corrections Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview Corrections",
+        "tags": [
+          "costs"
+        ]
+      },
+      "post": {
+        "description": "Write one dated, explained adjustment per settlement to correct (a person only).\nSettlements are left as they were; running it again writes nothing new.",
+        "operationId": "apply_corrections_api_v1_costs_corrections_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RepricingOut"
+                  },
+                  "title": "Response Apply Corrections Api V1 Costs Corrections Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Apply Corrections",
+        "tags": [
+          "costs"
+        ]
+      }
+    },
+    "/api/v1/costs/price-check": {
+      "post": {
+        "description": "Our rate of today next to the price fal publishes (fal's pricing API, free).",
+        "operationId": "price_check_api_v1_costs_price_check_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PriceCheckOut"
+                  },
+                  "title": "Response Price Check Api V1 Costs Price Check Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Price Check",
+        "tags": [
+          "costs"
+        ]
+      }
+    },
+    "/api/v1/costs/reconcile": {
+      "post": {
+        "description": "Compare fal settlements since `since` with fal's billing events and write a\n`reconciliation` adjustment where they differ (a person only; the fal key needs the\nbilling:usage:read permission).",
+        "operationId": "reconcile_costs_api_v1_costs_reconcile_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReconcileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reconcile Costs",
+        "tags": [
+          "costs"
+        ]
+      }
+    },
     "/api/v1/dev/cost-ledger": {
       "get": {
-        "description": "Settled spending since `since`, read from `cost_ledger` itself (not BudgetGuard).",
+        "description": "Settled spending since `since` (settlements and their adjustments, ST-12), read from\n`cost_ledger` itself (not BudgetGuard); `settlements` counts the settlements alone.",
         "operationId": "ledger_total_api_v1_dev_cost_ledger_get",
         "parameters": [
           {

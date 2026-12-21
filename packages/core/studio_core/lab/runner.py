@@ -50,16 +50,27 @@ from studio_core.media import MediaTools
 from studio_core.providers.base import (
     JobHandle,
     JobState,
+    ProviderBilling,
     ProviderRequest,
+    ReportsBilling,
     VideoBackend,
 )
-from studio_core.providers.budget import BudgetGuard, Reservation
+from studio_core.providers.budget import Basis, BudgetGuard, Reservation
 from studio_core.realtime import JobStatus, StreamEvent, job_event, publish
 
 log = get_logger("lab.runner")
 
 FINISHED = ("completed", "failed", "cancelled", "budget_blocked")
 Ending = Literal["failed", "cancelled", "budget_blocked"]
+
+
+@dataclass(frozen=True)
+class Billed:
+    """What a settlement records: the amount, what it rests on, the provider's request id."""
+
+    usd: Decimal
+    basis: Basis
+    request_id: str | None
 
 
 @dataclass
@@ -128,17 +139,21 @@ class GenerationRunner:
             raise InvalidStateTransition(f"generation {generation_id} has no open reservation")
         return reservation
 
-    def _billed(
-        self, gen: models.Generation, backend: Backend, reservation: Reservation
-    ) -> Decimal:
-        """What the provider bills for a finished call: the fake's own count when it keeps
-        one, else the estimate that was reserved."""
+    def _billed(self, gen: models.Generation, backend: Backend, reservation: Reservation) -> Billed:
+        """What a finished call cost: the fake's own count when it keeps one, the amount the
+        provider reported (`generations.billing`), else the estimate that was reserved."""
         cost_of = getattr(backend, "cost_of", None)
-        if cost_of is None:
-            return reservation.usd
-        if isinstance(backend, VideoBackend):
-            return Decimal(str(cost_of(self._handle(gen))))
-        return Decimal(str(cost_of(stored_request(gen, reservation.usd))))
+        if cost_of is not None:
+            if isinstance(backend, VideoBackend):
+                usd = Decimal(str(cost_of(self._handle(gen))))
+            else:
+                usd = Decimal(str(cost_of(stored_request(gen, reservation.usd))))
+            return Billed(usd, "fake", None)
+        billing = ProviderBilling.model_validate(gen.billing or {})
+        request_id = billing.request_id or gen.provider_job_id
+        if billing.usd is not None:
+            return Billed(Decimal(str(billing.usd)), "provider", request_id)
+        return Billed(reservation.usd, "estimate", request_id)
 
     async def _store(
         self, generation_id: UUID, request: ProviderRequest, paths: Sequence[Path]
@@ -310,6 +325,12 @@ class GenerationRunner:
         request = stored_request(gen, reservation.usd)
         with tempfile.TemporaryDirectory(prefix="lab-") as tmp:
             paths = await self.deps.guard.run_reserved(reservation, backend, request, Path(tmp))
+            if isinstance(backend, ReportsBilling):
+                billing = backend.pop_billing(request.request_hash)
+                if billing is not None:
+                    async with self.deps.db.session() as s:
+                        gen = await self._load(s, generation_id, lock=True)
+                        gen.billing = billing.model_dump(mode="json", exclude_none=True)
             return await self._store(generation_id, request, paths)
 
     async def settle(self, generation_id: UUID) -> None:
@@ -319,8 +340,12 @@ class GenerationRunner:
         backend = self.deps.backends.get(gen.backend_id)
         reservation = await self.deps.guard.outstanding(generation_id=generation_id)
         if reservation is not None:
+            billed = self._billed(gen, backend, reservation)
             entry = await self.deps.guard.settle(
-                reservation.id, self._billed(gen, backend, reservation)
+                reservation.id,
+                billed.usd,
+                basis=billed.basis,
+                provider_request_id=billed.request_id,
             )
             cost = entry.usd
         else:  # settled by an earlier attempt
@@ -329,7 +354,7 @@ class GenerationRunner:
                 cost = Decimal(
                     await s.scalar(
                         select(func.coalesce(func.sum(e.usd), 0)).where(
-                            e.generation_id == generation_id, e.kind == "settlement"
+                            e.generation_id == generation_id, e.kind.in_(models.SPENT_KINDS)
                         )
                     )
                     or 0
@@ -372,9 +397,9 @@ class GenerationRunner:
         if reservation is not None:
             backend = self.deps.backends.get(gen.backend_id)
             if gen.provider_job_id is not None and getattr(backend, "cost_of", None):
-                billed = self._billed(gen, backend, reservation)
+                billed = self._billed(gen, backend, reservation).usd
             if billed > 0:
-                await self.deps.guard.settle(reservation.id, billed)
+                await self.deps.guard.settle(reservation.id, billed, basis="fake")
             else:
                 await self.deps.guard.release(reservation.id)
         async with self.deps.db.session() as s:

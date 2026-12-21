@@ -104,7 +104,6 @@ class ImageCall:
     width: int
     height: int
     n: int
-    cost_usd: float
 
 
 def image_call(
@@ -136,7 +135,6 @@ def image_call(
         width=width,
         height=height,
         n=spec.n_outputs,
-        cost_usd=caps.image_cost(spec.n_outputs),
     )
 
 

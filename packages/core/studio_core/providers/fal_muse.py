@@ -48,6 +48,7 @@ from studio_core.providers.base import (
     JobState,
     JobStatus,
     ModelCapabilities,
+    ProviderBilling,
     ProviderRequest,
     ResolvedReferences,
     ResolvedVideo,
@@ -67,6 +68,7 @@ from studio_core.providers.muse_common import (
     image_call,
     output_stem,
 )
+from studio_core.providers.pricing import PriceBook
 
 DEFAULT_QUEUE_URL = "https://queue.fal.run"
 DEFAULT_RUN_URL = "https://fal.run"
@@ -132,18 +134,38 @@ class FalBackend(HttpBackend):
         run_url: str = DEFAULT_RUN_URL,
         client: httpx.AsyncClient | None = None,
         http_timeout_s: float = 60.0,
+        prices: PriceBook | None = None,
     ) -> None:
         secret = _secret(caps, api_key)
-        super().__init__(client, http_timeout_s)
+        super().__init__(client, http_timeout_s, prices)
         self.caps = caps
         self.backend_id = caps.backend_id
         self.model = str(caps.model).strip("/")
         self.queue_url = queue_url.rstrip("/")
         self.run_url = run_url.rstrip("/")
         self._headers = {"Authorization": f"Key {secret}"}
+        self._billing: dict[str, ProviderBilling] = {}
 
     def capabilities(self) -> ModelCapabilities:
         return self.caps
+
+    def pop_billing(self, request_hash: str) -> ProviderBilling | None:
+        """What fal said about a synchronous call run here: its request id (header
+        `x-fal-request-id`, matched later against the billing events) and, when the
+        endpoint reports one, the cost of the call (ST-12)."""
+        return self._billing.pop(request_hash, None)
+
+    def _keep_billing(
+        self, req: ProviderRequest, response: httpx.Response, data: Mapping[str, Any]
+    ) -> None:
+        usage = data.get("usage")
+        usage = dict(usage) if isinstance(usage, Mapping) else {}
+        cost = usage.get("cost")
+        self._billing[req.request_hash] = ProviderBilling(
+            request_id=response.headers.get("x-fal-request-id"),
+            usd=float(cost) if isinstance(cost, int | float) and cost >= 0 else None,
+            usage=usage,
+        )
 
     @staticmethod
     def error_info(payload: Any) -> ErrorInfo:
@@ -292,7 +314,7 @@ class FalMuseVideoBackend(FalBackend):
         body = {"endpoint": f"{self.model}/{endpoint}", "input": payload}
         check_input_tags(body)
         self.check_schema(body)
-        return ProviderRequest.of(self.backend_id, body, self.caps.video_cost(duration))
+        return ProviderRequest.of(self.backend_id, body, self.estimate_units(duration))
 
     def _no_video_references(self, videos: list[str], what: str) -> None:
         if videos:
@@ -334,7 +356,7 @@ class FalMuseImageBackend(FalBackend):
         body = {"endpoint": endpoint, "input": payload}
         check_input_tags(body)
         self.check_schema(body)
-        return ProviderRequest.of(self.backend_id, body, call.cost_usd)
+        return ProviderRequest.of(self.backend_id, body, self.estimate_units(call.n))
 
     async def run(self, req: ProviderRequest, dest_dir: Path) -> list[Path]:
         """Run the model and copy each returned image from fal's CDN (no auth header there)."""
@@ -354,6 +376,8 @@ class FalMuseImageBackend(FalBackend):
             timeout=self.caps.timeout_s,
         )
         data = response.json()
+        if isinstance(data, Mapping):
+            self._keep_billing(req, response, data)
         images = data.get("images") if isinstance(data, Mapping) else None
         if not isinstance(images, list) or not images:
             raise ProviderError(f"{self.backend_id}: no image in the response")

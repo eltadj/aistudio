@@ -45,6 +45,7 @@ openssl rand -base64 32   # AUTH_SECRET (Vercel seulement)
 | `CORS_ORIGINS` | Fly | oui | `https://<votre-console>.vercel.app` (lu aussi par le pré-vol pour vérifier R2) |
 | `ANTHROPIC_API_KEY` | Fly | oui | Claude : profil du personnage, panneau Claude, juge |
 | `META_MODEL_API_KEY` **ou** `FAL_KEY` | Fly | oui (l’une des deux) | Muse Image 2 et Muse Video 2 ; avec les deux, Meta est le modèle par défaut |
+| (portée de `FAL_KEY`) | fal | non | Pour « Rapprocher avec la facturation » sur la page Coûts, la clé doit pouvoir lire la facturation (`billing:usage:read`, préréglage BILLING ou FULL dans le tableau de bord fal). Sans cette portée, les générations marchent et la page l’explique |
 | `ELEVENLABS_API_KEY` | Fly | non | étape 11 (voix) ; sans elle, l’étape est indisponible |
 | `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` | Fly | non | cohérence d’identité des capsules (DINOv2) ; sans eux, la capsule montre la couverture mais pas l’identité |
 | `AGENT_MODELS` | Fly | non | JSON pour changer les modèles Claude par agent ; défauts dans `studio_core/settings.py` |

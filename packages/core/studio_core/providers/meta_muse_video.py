@@ -152,7 +152,7 @@ class MetaMuseVideoBackend(MetaApiBackend):
         if self.safety_identifier:
             body["safety_identifier"] = self.safety_identifier
         check_prompt_tags(body)
-        return ProviderRequest.of(self.backend_id, body, self.caps.video_cost(duration))
+        return ProviderRequest.of(self.backend_id, body, self.estimate_units(duration))
 
     # ------------------------------------------------------------ network
     async def submit(self, req: ProviderRequest) -> JobHandle:

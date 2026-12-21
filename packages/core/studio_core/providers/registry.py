@@ -16,11 +16,17 @@ from pydantic import ValidationError
 
 from studio_core.config import load_yaml
 from studio_core.errors import ConfigError, NotFound
-from studio_core.providers.base import BackendKind, ModelCapabilities
+from studio_core.providers.base import FAKE_ADAPTERS, BackendKind, ModelCapabilities
+from studio_core.providers.pricing import PRICING_FILE, PriceBook, load_prices
 
 CAPABILITIES_FILE = "capabilities.yaml"
 _TOP_LEVEL = {"models"}
 _ENTRY_KEYS = (set(ModelCapabilities.model_fields) - {"backend_id"}) | {"extends"}
+_COST_FIELD = {
+    "video": "cost_usd_per_s",
+    "image": "cost_usd_per_image",
+    "voice": "cost_usd_per_1k_chars",
+}
 
 
 def _merge(base: Mapping[str, Any], override: Mapping[str, Any]) -> dict[str, Any]:
@@ -58,14 +64,42 @@ def _format(exc: ValidationError) -> str:
     return "; ".join(parts)
 
 
+def _apply_price(
+    entry: dict[str, Any],
+    backend_id: str,
+    own: Mapping[str, Any],
+    prices: PriceBook,
+    source: str,
+) -> None:
+    """A real model's per-unit cost is its rate of today in pricing.yaml (ST-12)."""
+    if str(entry.get("adapter", "")).startswith(FAKE_ADAPTERS):
+        return
+    if backend_id not in prices:
+        raise ConfigError(f"{PRICING_FILE}: no price for {backend_id}")
+    field = _COST_FIELD.get(str(entry.get("kind")))
+    if field is None:
+        raise ConfigError(f"{PRICING_FILE}: {backend_id} has no priced kind")
+    if field in own:
+        raise ConfigError(f"{source}: {backend_id}: {field} is set in {PRICING_FILE}, not here")
+    entry[field] = prices.per_unit_usd(backend_id)
+
+
 class CapabilityRegistry:
-    def __init__(self, models: Mapping[str, ModelCapabilities]) -> None:
+    def __init__(
+        self, models: Mapping[str, ModelCapabilities], prices: PriceBook | None = None
+    ) -> None:
         self._models = dict(models)
+        self.prices = prices or PriceBook({})
 
     @classmethod
     def from_mapping(
-        cls, data: Mapping[str, Any], source: str = CAPABILITIES_FILE
+        cls,
+        data: Mapping[str, Any],
+        source: str = CAPABILITIES_FILE,
+        prices: PriceBook | None = None,
     ) -> CapabilityRegistry:
+        """A real model's price comes from `prices` (config/pricing.yaml, ST-12): its rate of
+        today fills the per-unit cost shown in the catalogue; the adapters quote each call."""
         unknown = set(data) - _TOP_LEVEL
         if unknown:
             raise ConfigError(f"{source}: unknown top-level key(s) {', '.join(sorted(unknown))}")
@@ -82,13 +116,15 @@ class CapabilityRegistry:
         models: dict[str, ModelCapabilities] = {}
         for backend_id in raw:
             entry = _resolve(raw, backend_id, ())
+            if prices is not None:
+                _apply_price(entry, backend_id, raw[backend_id], prices, source)
             try:
                 models[backend_id] = ModelCapabilities.model_validate(
                     {**entry, "backend_id": backend_id}
                 )
             except ValidationError as exc:
                 raise ConfigError(f"{source}: {backend_id}: {_format(exc)}") from exc
-        return cls(models)
+        return cls(models, prices)
 
     def __contains__(self, backend_id: object) -> bool:
         return backend_id in self._models
@@ -148,11 +184,17 @@ class CapabilityRegistry:
         return cls
 
     def build(self, backend_id: str, **deps: Any) -> Any:
-        """Instantiate the adapter: `Adapter(capabilities, **deps)`."""
-        return self.adapter_class(backend_id)(self.get(backend_id), **deps)
+        """Instantiate the adapter: `Adapter(capabilities, **deps)`; a real one also gets the
+        price book (`prices`), which quotes each request it builds."""
+        caps = self.get(backend_id)
+        if not caps.is_fake:
+            deps.setdefault("prices", self.prices)
+        return self.adapter_class(backend_id)(caps, **deps)
 
 
 def load_capabilities(config_dir: Path) -> CapabilityRegistry:
     return CapabilityRegistry.from_mapping(
-        load_yaml(CAPABILITIES_FILE, config_dir), source=str(config_dir / CAPABILITIES_FILE)
+        load_yaml(CAPABILITIES_FILE, config_dir),
+        source=str(config_dir / CAPABILITIES_FILE),
+        prices=load_prices(config_dir),
     )

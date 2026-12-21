@@ -44,6 +44,7 @@ class Wire:
     """How one back end puts an image request on the wire."""
 
     backend_id = ""
+    usd_per_image = 0.0
     folder = ""  # cassettes and snapshots
     key_name = ""
     auth_scheme = ""
@@ -74,6 +75,7 @@ class Wire:
 
 class MetaWire(Wire):
     backend_id = "meta.muse-image-2"
+    usd_per_image = 0.04  # config/pricing.yaml: unconfirmed
     folder = "meta_muse_image"
     key_name = "META_MODEL_API_KEY"
     auth_scheme = "Bearer"
@@ -104,6 +106,7 @@ class MetaWire(Wire):
 
 class FalWire(Wire):
     backend_id = "fal.muse-image-2"
+    usd_per_image = 0.01  # config/pricing.yaml: fal's published price
     folder = "fal_muse_image"
     key_name = "FAL_KEY"
     auth_scheme = "Key"
@@ -183,7 +186,7 @@ def test_generate_from_text_alone(wire: Wire) -> None:
     request = backend(wire).build(s, resolve(s))
     assert not wire.with_inputs(request) and wire.images(request) == []
     assert (wire.size(request), wire.n(request)) == ("832x1216", 4)
-    assert request.estimated_cost_usd == pytest.approx(0.16)  # 4 x 0.04
+    assert request.estimated_cost_usd == pytest.approx(4 * wire.usd_per_image)
     assert_snapshot(f"{wire.folder}/generate", request.model_dump(mode="json"))
 
 

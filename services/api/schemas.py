@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal, cast
 from uuid import UUID
@@ -16,6 +16,15 @@ from studio_core.assets import (
     PresignedUpload,
     UploadTicket,
 )
+from studio_core.costs import (
+    CostReport,
+    GenerationCost,
+    PriceCheck,
+    Reconciliation,
+    Repricing,
+    Totals,
+)
+from studio_core.costs.service import UNIT_OF_LEDGER
 from studio_core.db import models
 from studio_core.ir import EntityProfile
 from studio_core.ir.base import StoryTime
@@ -42,6 +51,7 @@ from studio_core.providers.base import ModelCapabilities
 from studio_core.providers.budget import BudgetView, CapUsage, Estimate
 from studio_core.providers.explain import explain
 from studio_core.providers.params import ParamSpec
+from studio_core.providers.pricing import PriceBook, Rate
 
 
 class _In(BaseModel):
@@ -696,6 +706,32 @@ class CostFormulaOut(BaseModel):
     usd_per_unit: float
 
 
+class PriceRateOut(BaseModel):
+    """Where a price comes from (config/pricing.yaml, ST-12)."""
+
+    kind: Literal["list", "promotion", "unconfirmed"] = Field(
+        description="unconfirmed: no provider has published this price"
+    )
+    billed_per: Literal["second", "image", "1k_chars", "token"]
+    source: str
+    checked: date | None = Field(description="When the price was read at its source")
+    until: date | None = Field(description="Last day of a promotion")
+    note: str
+
+    @classmethod
+    def of(cls, rate: Rate | None, unit: str) -> PriceRateOut | None:
+        if rate is None:
+            return None
+        return cls(
+            kind=rate.kind,
+            billed_per=unit,
+            source=rate.source,
+            checked=rate.checked,
+            until=rate.until,
+            note=rate.note,
+        )
+
+
 class ModelOut(BaseModel):
     backend_id: str
     kind: Literal["video", "image", "voice"]
@@ -706,10 +742,11 @@ class ModelOut(BaseModel):
     limits: LimitsOut
     supports: dict[str, bool]
     cost: CostFormulaOut
+    price: PriceRateOut | None = Field(description="Where the price comes from; none for a fake")
     output_retention_days: int | None
 
     @classmethod
-    def of(cls, caps: ModelCapabilities) -> ModelOut:
+    def of(cls, caps: ModelCapabilities, prices: PriceBook | None = None) -> ModelOut:
         return cls(
             backend_id=caps.backend_id,
             kind=caps.kind,
@@ -730,6 +767,11 @@ class ModelOut(BaseModel):
             ),
             supports=caps.supports.model_dump(by_alias=True),
             cost=CostFormulaOut(**caps.cost.model_dump()),
+            price=(
+                PriceRateOut.of(prices.rate(caps.backend_id), prices.get(caps.backend_id).unit)
+                if prices is not None and caps.backend_id in prices
+                else None
+            ),
             output_retention_days=caps.output_retention_days,
         )
 
@@ -835,6 +877,7 @@ class EstimateOut(BaseModel):
     units: float = Field(description="What the call is billed on")
     unit: str = Field(description="seconds, images or characters")
     usd_per_unit: float = Field(description="Price per second, image or 1,000 characters")
+    price: PriceRateOut | None = Field(description="Where the price comes from; none for a fake")
     caps: list[CapUsageOut] = Field(description="The caps the launch draws on, as they are now")
     blocking: Literal["episode", "lab", "daily"] | None = Field(
         description="The first cap this cost would overshoot: a launch would be blocked"
@@ -853,6 +896,7 @@ class EstimateOut(BaseModel):
             units=float(priced.units),
             unit=priced.unit,
             usd_per_unit=priced.caps.cost.usd_per_unit,
+            price=PriceRateOut.of(priced.rate, priced.price_unit or priced.caps.cost.unit),
             caps=[CapUsageOut.of(c) for c in estimate.caps],
             blocking=None if blocking is None else blocking.scope,
             requires_confirmation=estimate.requires_confirmation,
@@ -1426,3 +1470,212 @@ class ChatLaunchIn(_In):
 class ChatLaunchOut(BaseModel):
     message: ChatMessageOut = Field(description="The answer, its card marked launched")
     generations: list[GenerationOut] = Field(description="One per variant launched")
+
+
+# ------------------------------------------------------------------ costs (ST-12)
+class CostTotalsOut(BaseModel):
+    generations: int
+    estimated_usd: float = Field(description="Sum of the estimates shown at launch")
+    reserved_usd: float = Field(description="Held now by calls not settled yet")
+    spent_usd: float = Field(description="Settled, plus the corrections")
+    settled: dict[str, float] = Field(
+        description="Settled per basis: estimate (our rules), provider (its figure), fake"
+    )
+    adjusted: dict[str, float] = Field(
+        description="Corrections per basis: repricing (our rules), reconciliation (billing)"
+    )
+    provider_usd: float = Field(description="The part that rests on the provider's figures")
+
+    @classmethod
+    def of(cls, t: Totals) -> CostTotalsOut:
+        return cls(
+            generations=t.generations,
+            estimated_usd=float(t.estimated_usd),
+            reserved_usd=float(t.reserved_usd),
+            spent_usd=float(t.spent_usd),
+            settled={k: float(v) for k, v in t.settled.items()},
+            adjusted={k: float(v) for k, v in t.adjusted.items()},
+            provider_usd=float(t.provider_usd),
+        )
+
+
+class CostGroupOut(BaseModel):
+    key: str = Field(description="Day, backend id, entity, exploration or episode id")
+    label: str
+    totals: CostTotalsOut
+
+
+class CostAdjustmentOut(BaseModel):
+    basis: Literal["repricing", "reconciliation"]
+    usd: float
+    note: str
+
+
+class GenerationCostOut(BaseModel):
+    generation_id: UUID
+    created_at: datetime
+    backend_id: str
+    media: str
+    operator: str
+    status: str
+    exploration_id: UUID | None
+    exploration_title: str | None
+    entity_id: UUID | None
+    entity_name: str | None
+    estimated_usd: float
+    settled_usd: float | None
+    settled_basis: Literal["estimate", "provider", "fake"] | None
+    adjustments: list[CostAdjustmentOut]
+    cost_usd: float = Field(description="Settled plus corrections")
+    provider_request_id: str | None
+
+    @classmethod
+    def of(cls, c: GenerationCost) -> GenerationCostOut:
+        return cls(
+            generation_id=c.generation_id,
+            created_at=c.created_at,
+            backend_id=c.backend_id,
+            media=c.media,
+            operator=c.operator,
+            status=c.status,
+            exploration_id=c.exploration_id,
+            exploration_title=c.exploration_title,
+            entity_id=c.entity_id,
+            entity_name=c.entity_name,
+            estimated_usd=float(c.estimated_usd),
+            settled_usd=None if c.settled_usd is None else float(c.settled_usd),
+            settled_basis=c.settled_basis,
+            adjustments=[
+                CostAdjustmentOut(basis=b, usd=float(u), note=n) for b, u, n in c.adjustments
+            ],
+            cost_usd=float(c.cost_usd),
+            provider_request_id=c.provider_request_id,
+        )
+
+
+class CostReportOut(BaseModel):
+    since: datetime
+    totals: CostTotalsOut
+    by_day: list[CostGroupOut]
+    by_model: list[CostGroupOut]
+    by_entity: list[CostGroupOut]
+    by_exploration: list[CostGroupOut]
+    by_episode: list[CostGroupOut]
+    generations: list[GenerationCostOut] = Field(description="Most recent first (200 at most)")
+
+    @classmethod
+    def of(cls, r: CostReport) -> CostReportOut:
+        def groups(
+            items: dict[str, Totals], labels: dict[str, str] | None = None
+        ) -> list[CostGroupOut]:
+            out = [
+                CostGroupOut(
+                    key=k,
+                    label=(labels or {}).get(k, k) if k else "Sans objet",
+                    totals=CostTotalsOut.of(t),
+                )
+                for k, t in items.items()
+            ]
+            return sorted(
+                out, key=lambda g: g.totals.spent_usd + g.totals.reserved_usd, reverse=True
+            )
+
+        return cls(
+            since=r.since,
+            totals=CostTotalsOut.of(r.totals),
+            by_day=sorted(
+                (
+                    CostGroupOut(key=k, label=k, totals=CostTotalsOut.of(t))
+                    for k, t in r.by_day.items()
+                ),
+                key=lambda g: g.key,
+                reverse=True,
+            ),
+            by_model=groups(r.by_model),
+            by_entity=groups(r.by_entity, r.entity_names),
+            by_exploration=groups(r.by_exploration, r.exploration_titles),
+            by_episode=groups(r.by_episode),
+            generations=[GenerationCostOut.of(g) for g in r.generations],
+        )
+
+
+class RepricingOut(BaseModel):
+    settlement_id: UUID
+    generation_id: UUID | None
+    provider: str
+    settled_at: datetime
+    units: float
+    unit: str
+    settled_usd: float
+    correct_usd: float
+    delta_usd: float
+    rate: PriceRateOut
+    note: str
+
+    @classmethod
+    def of(cls, r: Repricing) -> RepricingOut:
+        rate = PriceRateOut.of(r.rate, UNIT_OF_LEDGER.get(r.unit, "second"))
+        assert rate is not None
+        return cls(
+            settlement_id=r.settlement_id,
+            generation_id=r.generation_id,
+            provider=r.provider,
+            settled_at=r.settled_at,
+            units=float(r.units),
+            unit=r.unit,
+            settled_usd=float(r.settled_usd),
+            correct_usd=float(r.correct_usd),
+            delta_usd=float(r.delta_usd),
+            rate=rate,
+            note=r.note(),
+        )
+
+
+class PriceCheckOut(BaseModel):
+    backend_id: str
+    endpoint_id: str
+    our_unit: str
+    our_usd: float | None
+    fal_unit: str | None
+    fal_usd: float | None
+    status: Literal["match", "differs", "missing", "usage"] = Field(
+        description="usage: billed per token, fal reports each call's cost"
+    )
+
+    @classmethod
+    def of(cls, c: PriceCheck) -> PriceCheckOut:
+        return cls(
+            backend_id=c.backend_id,
+            endpoint_id=c.endpoint_id,
+            our_unit=c.our_unit,
+            our_usd=None if c.our_usd is None else float(c.our_usd),
+            fal_unit=c.fal_unit,
+            fal_usd=None if c.fal_usd is None else float(c.fal_usd),
+            status=c.status,
+        )
+
+
+class ReconcileIn(_In):
+    since: datetime | None = Field(default=None, description="30 days back by default")
+
+
+class ReconciliationOut(BaseModel):
+    since: datetime
+    events: int = Field(description="fal billing events read")
+    matched: int = Field(description="Settlements found in fal's billing")
+    adjusted: int = Field(description="Of which corrected")
+    adjusted_usd: float
+    unmatched_events: int = Field(description="Billed by fal, unknown here")
+    without_event: int = Field(description="Settled here, not (yet) in fal's billing")
+
+    @classmethod
+    def of(cls, r: Reconciliation) -> ReconciliationOut:
+        return cls(
+            since=r.since,
+            events=r.events,
+            matched=r.matched,
+            adjusted=len(r.adjusted),
+            adjusted_usd=float(sum((d for _, d in r.adjusted), Decimal(0))),
+            unmatched_events=r.unmatched_events,
+            without_event=r.without_event,
+        )

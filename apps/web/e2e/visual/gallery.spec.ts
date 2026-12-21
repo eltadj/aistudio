@@ -35,6 +35,7 @@ const SECTIONS = [
   "start-form",
   "home",
   "release-notice",
+  "costs",
 ] as const;
 
 test.beforeEach(async ({ page }) => {

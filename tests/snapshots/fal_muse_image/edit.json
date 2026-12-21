@@ -16,6 +16,6 @@
       "prompt": "Edit @Image1. Give her the red scarf of @Image2. Change only the area 25% from the left and 50% from the top, 50% wide and 25% high. Keep everything else identical."
     }
   },
-  "estimated_cost_usd": 0.04,
+  "estimated_cost_usd": 0.01,
   "request_hash": "391e64a49fdb4a5bdd03e1476fac756b3c1a643c269d3df2e6e67e493619d965"
 }

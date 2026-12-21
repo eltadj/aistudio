@@ -34,6 +34,7 @@ from studio_core.providers.base import (
     ResolvedReferences,
     video_params,
 )
+from studio_core.providers.pricing import Rate
 
 UNITS = {"second": "seconds", "image": "images", "1k_chars": "characters"}
 FINISHED = ("completed", "failed", "cancelled", "budget_blocked")
@@ -111,6 +112,8 @@ class Priced:
     request: ProviderRequest
     units: Decimal
     unit: str
+    rate: Rate | None = None  # where the price comes from (config/pricing.yaml); none: a fake
+    price_unit: str | None = None  # what the provider bills: second, image, 1k_chars, token
 
     @property
     def usd(self) -> Decimal:
@@ -160,7 +163,17 @@ class GenerationService:
         refs = await resolve_references(self.session, self.store, spec, ttl_s=self.presign_ttl_s)
         request = build_request(backend, spec, refs)
         units, unit = billing_units(caps, spec, refs)
-        return Priced(spec=spec, caps=caps, request=request, units=units, unit=unit)
+        prices = self.backends.registry.prices
+        known = spec.backend_id in prices
+        return Priced(
+            spec=spec,
+            caps=caps,
+            request=request,
+            units=units,
+            unit=unit,
+            rate=prices.rate(spec.backend_id) if known else None,
+            price_unit=prices.get(spec.backend_id).unit if known else None,
+        )
 
     # ------------------------------------------------------------------ launch
     async def create(

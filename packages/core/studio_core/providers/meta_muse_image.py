@@ -65,7 +65,7 @@ class MetaMuseImageBackend(MetaApiBackend):
             payload["safety_identifier"] = self.safety_identifier
         body = {"endpoint": EDITS if call.images else GENERATIONS, "input": payload}
         check_image_tags(body)
-        return ProviderRequest.of(self.backend_id, body, call.cost_usd)
+        return ProviderRequest.of(self.backend_id, body, self.estimate_units(call.n))
 
     async def run(self, req: ProviderRequest, dest_dir: Path) -> list[Path]:
         """Send the request and write one file per returned image (copied at once)."""

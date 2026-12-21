@@ -1,11 +1,11 @@
-import { Placeholder } from "@/components/placeholder";
+import { Suspense } from "react";
+import { CostsScreen } from "@/components/costs/costs-screen";
 
-/** S17 Costs (docs/plan.md 17.5). */
+/** S17 Costs (docs/plan.md 17.5; ST-12): estimated, reserved, billed, and corrections. */
 export default function CostsPage() {
   return (
-    <Placeholder title="Coûts" milestone="le jalon M7 (M7-05)">
-      Par jour, espace (Lab, production), modèle, épisode et exploration ; totaux identiques au
-      registre des coûts.
-    </Placeholder>
+    <Suspense>
+      <CostsScreen />
+    </Suspense>
   );
 }

@@ -73,8 +73,10 @@ def test_committed_capabilities_load() -> None:
     fal = caps.get("fal.muse-video-2")
     assert fal.adapter.endswith("fal_muse:FalMuseVideoBackend")
     assert fal.model == "meta/muse-video-2"
-    own = {"backend_id", "adapter", "model", "secret"}
+    own = {"backend_id", "adapter", "model", "secret", "cost_usd_per_s"}
     assert fal.model_dump(exclude=own) == meta.model_dump(exclude=own)
+    # Prices come from pricing.yaml, per back end (ST-12): fal's published 0.08 $/s.
+    assert (fal.cost_usd_per_s, meta.cost_usd_per_s) == (0.08, 0.16)
     assert (meta.secret, fal.secret) == ("META_MODEL_API_KEY", "FAL_KEY")
     image = caps.get("meta.muse-image-2")
     assert image.image_sizes == ImageSizeRules(multiple=16, min_pixels=262144, max_pixels=4608000)
@@ -131,6 +133,7 @@ def test_missing_or_empty_file(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="missing"):
         load_capabilities(tmp_path)
     (tmp_path / "capabilities.yaml").write_text("models: {}\n")
+    (tmp_path / "pricing.yaml").write_text("models: {}\n")
     with pytest.raises(ConfigError, match="non-empty"):
         load_capabilities(tmp_path)
 

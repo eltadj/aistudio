@@ -1,6 +1,7 @@
 # Model registry (docs/plan.md, section 10). Loaded and validated at start-up: an unknown key
-# stops the process. `extends` deep-merges the parent entry. Prices and concurrency are
-# starting points "à calibrer"; per-shot-class evaluation scores live in the model_evals table.
+# stops the process. `extends` deep-merges the parent entry. Prices live in pricing.yaml (dated,
+# per back end; ST-12); concurrency values are starting points "à calibrer"; per-shot-class
+# evaluation scores live in the model_evals table.
 # `params` are what the Lab's model picker offers (labels shown in the interface); `secret`
 # names the environment variable without which a real back end is not listed.
 models:
@@ -23,7 +24,6 @@ models:
       last_frame: false
       seed: false
       audio_out: true
-    cost_usd_per_s: 0.16 # to confirm; fal shows 0.08 during the launch discount
     output_retention_days: 30
     concurrency: 4 # à calibrer against the quotas
     prompt_dialect: muse_video
@@ -54,7 +54,6 @@ models:
     max_outputs: 10
     image_sizes: { multiple: 16, min_pixels: 262144, max_pixels: 4608000 }
     supports: { edit: true, mask_edit: false, variations: true, seed: false }
-    cost_usd_per_image: 0.04 # à calibrer: no official price yet
     concurrency: 4
     timeout_s: 300
     secret: META_MODEL_API_KEY
@@ -78,7 +77,6 @@ models:
     adapter: studio_core.providers.elevenlabs:ElevenLabsVoiceBackend
     model: eleven_multilingual_v2
     supports: { tts: true, seed: true }
-    cost_usd_per_1k_chars: 0.30 # à calibrer against the subscription tier
     concurrency: 2
     timeout_s: 120
     secret: ELEVENLABS_API_KEY
@@ -88,7 +86,6 @@ models:
     model: eleven_multilingual_ttv_v2
     supports: { voice_design: true, tts: false } # this entry designs voices, it does not speak
     max_outputs: 3 # previews per design call
-    cost_usd_per_1k_chars: 0.30 # à calibrer: billed on the preview line
     params:
       n_outputs: { type: int, min: 1, max: 3, default: 3, label: "Nombre d’aperçus" }
 

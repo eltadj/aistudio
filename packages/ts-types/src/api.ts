@@ -509,6 +509,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cost Report
+         * @description Spending since `since` (30 days by default), per day, model, entity, exploration and
+         *     episode, and the most recent generations with their estimate, settlement and corrections.
+         */
+        get: operations["cost_report_api_v1_costs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/costs/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Corrections
+         * @description Settlements made at a rate config/pricing.yaml now says was wrong, with the amount
+         *     each correction would write. Nothing is written.
+         */
+        get: operations["preview_corrections_api_v1_costs_corrections_get"];
+        put?: never;
+        /**
+         * Apply Corrections
+         * @description Write one dated, explained adjustment per settlement to correct (a person only).
+         *     Settlements are left as they were; running it again writes nothing new.
+         */
+        post: operations["apply_corrections_api_v1_costs_corrections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/costs/price-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Price Check
+         * @description Our rate of today next to the price fal publishes (fal's pricing API, free).
+         */
+        post: operations["price_check_api_v1_costs_price_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/costs/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reconcile Costs
+         * @description Compare fal settlements since `since` with fal's billing events and write a
+         *     `reconciliation` adjustment where they differ (a person only; the fal key needs the
+         *     billing:usage:read permission).
+         */
+        post: operations["reconcile_costs_api_v1_costs_reconcile_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dev/cost-ledger": {
         parameters: {
             query?: never;
@@ -518,7 +607,8 @@ export interface paths {
         };
         /**
          * Ledger Total
-         * @description Settled spending since `since`, read from `cost_ledger` itself (not BudgetGuard).
+         * @description Settled spending since `since` (settlements and their adjustments, ST-12), read from
+         *     `cost_ledger` itself (not BudgetGuard); `settlements` counts the settlements alone.
          */
         get: operations["ledger_total_api_v1_dev_cost_ledger_get"];
         put?: never;
@@ -2321,6 +2411,18 @@ export interface components {
             /** Value */
             value: unknown;
         };
+        /** CostAdjustmentOut */
+        CostAdjustmentOut: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "repricing" | "reconciliation";
+            /** Note */
+            note: string;
+            /** Usd */
+            usd: number;
+        };
         /** CostFormulaOut */
         CostFormulaOut: {
             /**
@@ -2330,6 +2432,80 @@ export interface components {
             unit: "second" | "image" | "1k_chars";
             /** Usd Per Unit */
             usd_per_unit: number;
+        };
+        /** CostGroupOut */
+        CostGroupOut: {
+            /**
+             * Key
+             * @description Day, backend id, entity, exploration or episode id
+             */
+            key: string;
+            /** Label */
+            label: string;
+            totals: components["schemas"]["CostTotalsOut"];
+        };
+        /** CostReportOut */
+        CostReportOut: {
+            /** By Day */
+            by_day: components["schemas"]["CostGroupOut"][];
+            /** By Entity */
+            by_entity: components["schemas"]["CostGroupOut"][];
+            /** By Episode */
+            by_episode: components["schemas"]["CostGroupOut"][];
+            /** By Exploration */
+            by_exploration: components["schemas"]["CostGroupOut"][];
+            /** By Model */
+            by_model: components["schemas"]["CostGroupOut"][];
+            /**
+             * Generations
+             * @description Most recent first (200 at most)
+             */
+            generations: components["schemas"]["GenerationCostOut"][];
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            totals: components["schemas"]["CostTotalsOut"];
+        };
+        /** CostTotalsOut */
+        CostTotalsOut: {
+            /**
+             * Adjusted
+             * @description Corrections per basis: repricing (our rules), reconciliation (billing)
+             */
+            adjusted: {
+                [key: string]: number;
+            };
+            /**
+             * Estimated Usd
+             * @description Sum of the estimates shown at launch
+             */
+            estimated_usd: number;
+            /** Generations */
+            generations: number;
+            /**
+             * Provider Usd
+             * @description The part that rests on the provider's figures
+             */
+            provider_usd: number;
+            /**
+             * Reserved Usd
+             * @description Held now by calls not settled yet
+             */
+            reserved_usd: number;
+            /**
+             * Settled
+             * @description Settled per basis: estimate (our rules), provider (its figure), fake
+             */
+            settled: {
+                [key: string]: number;
+            };
+            /**
+             * Spent Usd
+             * @description Settled, plus the corrections
+             */
+            spent_usd: number;
         };
         /**
          * DemoUniverseOut
@@ -2774,6 +2950,8 @@ export interface components {
              * @description The amount a launch would reserve
              */
             estimated_usd: number;
+            /** @description Where the price comes from; none for a fake */
+            price: components["schemas"]["PriceRateOut"] | null;
             /**
              * Requires Confirmation
              * @description A launch must send confirm_usd ≥ estimated_usd
@@ -3077,6 +3255,50 @@ export interface components {
             total_usd: number;
             /** Variants */
             variants: components["schemas"]["CardVariant"][];
+        };
+        /** GenerationCostOut */
+        GenerationCostOut: {
+            /** Adjustments */
+            adjustments: components["schemas"]["CostAdjustmentOut"][];
+            /** Backend Id */
+            backend_id: string;
+            /**
+             * Cost Usd
+             * @description Settled plus corrections
+             */
+            cost_usd: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Entity Id */
+            entity_id: string | null;
+            /** Entity Name */
+            entity_name: string | null;
+            /** Estimated Usd */
+            estimated_usd: number;
+            /** Exploration Id */
+            exploration_id: string | null;
+            /** Exploration Title */
+            exploration_title: string | null;
+            /**
+             * Generation Id
+             * Format: uuid
+             */
+            generation_id: string;
+            /** Media */
+            media: string;
+            /** Operator */
+            operator: string;
+            /** Provider Request Id */
+            provider_request_id: string | null;
+            /** Settled Basis */
+            settled_basis: ("estimate" | "provider" | "fake") | null;
+            /** Settled Usd */
+            settled_usd: number | null;
+            /** Status */
+            status: string;
         };
         /** GenerationDetailOut */
         GenerationDetailOut: {
@@ -3909,6 +4131,8 @@ export interface components {
              * @description What the model picker offers, in order
              */
             params: components["schemas"]["ParamOut"][];
+            /** @description Where the price comes from; none for a fake */
+            price: components["schemas"]["PriceRateOut"] | null;
             /** Supports */
             supports: {
                 [key: string]: boolean;
@@ -4115,6 +4339,58 @@ export interface components {
             method: "PUT";
             /** Url */
             url: string;
+        };
+        /** PriceCheckOut */
+        PriceCheckOut: {
+            /** Backend Id */
+            backend_id: string;
+            /** Endpoint Id */
+            endpoint_id: string;
+            /** Fal Unit */
+            fal_unit: string | null;
+            /** Fal Usd */
+            fal_usd: number | null;
+            /** Our Unit */
+            our_unit: string;
+            /** Our Usd */
+            our_usd: number | null;
+            /**
+             * Status
+             * @description usage: billed per token, fal reports each call's cost
+             * @enum {string}
+             */
+            status: "match" | "differs" | "missing" | "usage";
+        };
+        /**
+         * PriceRateOut
+         * @description Where a price comes from (config/pricing.yaml, ST-12).
+         */
+        PriceRateOut: {
+            /**
+             * Billed Per
+             * @enum {string}
+             */
+            billed_per: "second" | "image" | "1k_chars" | "token";
+            /**
+             * Checked
+             * @description When the price was read at its source
+             */
+            checked: string | null;
+            /**
+             * Kind
+             * @description unconfirmed: no provider has published this price
+             * @enum {string}
+             */
+            kind: "list" | "promotion" | "unconfirmed";
+            /** Note */
+            note: string;
+            /** Source */
+            source: string;
+            /**
+             * Until
+             * @description Last day of a promotion
+             */
+            until: string | null;
         };
         /**
          * Problem
@@ -4338,6 +4614,49 @@ export interface components {
             };
             /** Story Pos */
             story_pos: number;
+        };
+        /** ReconcileIn */
+        ReconcileIn: {
+            /**
+             * Since
+             * @description 30 days back by default
+             */
+            since?: string | null;
+        };
+        /** ReconciliationOut */
+        ReconciliationOut: {
+            /**
+             * Adjusted
+             * @description Of which corrected
+             */
+            adjusted: number;
+            /** Adjusted Usd */
+            adjusted_usd: number;
+            /**
+             * Events
+             * @description fal billing events read
+             */
+            events: number;
+            /**
+             * Matched
+             * @description Settlements found in fal's billing
+             */
+            matched: number;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /**
+             * Unmatched Events
+             * @description Billed by fal, unknown here
+             */
+            unmatched_events: number;
+            /**
+             * Without Event
+             * @description Settled here, not (yet) in fal's billing
+             */
+            without_event: number;
         };
         /**
          * RefRole
@@ -4581,6 +4900,36 @@ export interface components {
             type: "RelationshipChanged";
             /** Value */
             value: number;
+        };
+        /** RepricingOut */
+        RepricingOut: {
+            /** Correct Usd */
+            correct_usd: number;
+            /** Delta Usd */
+            delta_usd: number;
+            /** Generation Id */
+            generation_id: string | null;
+            /** Note */
+            note: string;
+            /** Provider */
+            provider: string;
+            rate: components["schemas"]["PriceRateOut"];
+            /**
+             * Settled At
+             * Format: date-time
+             */
+            settled_at: string;
+            /** Settled Usd */
+            settled_usd: number;
+            /**
+             * Settlement Id
+             * Format: uuid
+             */
+            settlement_id: string;
+            /** Unit */
+            unit: string;
+            /** Units */
+            units: number;
         };
         /**
          * Retcon
@@ -6553,6 +6902,213 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    cost_report_api_v1_costs_get: {
+        parameters: {
+            query?: {
+                universe_id?: string | null;
+                since?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostReportOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    preview_corrections_api_v1_costs_corrections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepricingOut"][];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    apply_corrections_api_v1_costs_corrections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepricingOut"][];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    price_check_api_v1_costs_price_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceCheckOut"][];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    reconcile_costs_api_v1_costs_reconcile_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReconcileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationOut"];
+                };
             };
             /** @description Client error */
             "4XX": {

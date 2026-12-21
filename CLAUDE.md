@@ -98,6 +98,12 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   `services/api/routers/chat.py` (`POST /chat` as SSE, history, card launch). A generation card is
   planned with `studio_core/lab/planning.py` (`plan_prompt`, shared with `/references/plan`) and
   only a person's « Lancer » starts it. In e2e, `e2e_llm()` answers `chat.lab` (compare, N variantes).
+- Prices: `config/pricing.yaml` (per back end, dated rates, promotions, token models with an `estimate`
+  block), read by `providers/pricing.py` (`PriceBook`); never a cost field in `capabilities.yaml` for a
+  real back end. A settlement carries its `basis` (estimate, provider, fake); a past error is fixed by a
+  signed `adjustment` row (`BudgetGuard.adjust`, basis repricing or reconciliation, a note required),
+  never by editing the ledger (ADR 0006). Reports, repricing and fal reconciliation: `studio_core/costs`,
+  routes `services/api/routers/costs.py`, page `/costs`.
 - Capsules: `studio_core/lab/capsule_build.py` (`CapsuleBuilder`: checklist from `config/capsules.yaml`,
   identity against the anchors, manifest; `PromotionService`). The embedder is injected
   (`create_app(embedder=...)`, Modal only outside tests) and paid through BudgetGuard. Only a human

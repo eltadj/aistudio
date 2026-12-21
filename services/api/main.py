@@ -24,6 +24,7 @@ from services.api.routers import (
     capsules,
     change_sets,
     chat,
+    costs,
     dev,
     drafts,
     entities,
@@ -52,6 +53,7 @@ from studio_core.config import (
     load_ui_config,
     load_workflows_config,
 )
+from studio_core.costs import FalPlatform
 from studio_core.db.session import Database
 from studio_core.lab.backends import BackendPool
 from studio_core.lab.launcher import GenerationLauncher, TemporalLauncher, connect_temporal
@@ -100,10 +102,12 @@ def create_app(
     launcher: GenerationLauncher | None = None,
     assist_llm: LLMClient | None = None,
     embedder: ImageEmbedder | None = None,
+    fal_platform: FalPlatform | None = None,
 ) -> FastAPI:
     """`launcher` replaces the Temporal launcher (tests record the launches or point at a
     test server); `assist_llm` the Claude client of the assist actions (FakeLLM in tests);
-    `embedder` the identity embedder of capsule builds (a fake one in tests)."""
+    `embedder` the identity embedder of capsule builds (a fake one in tests); `fal_platform`
+    the client of fal's prices and billing (a mock transport in tests)."""
 
     def configure(app: FastAPI, s: Settings) -> None:
         app.state.settings = s
@@ -137,6 +141,7 @@ def create_app(
             config=app.state.workflows_config,
         )
         app.state.store = store or S3ObjectStore.from_settings(s)
+        app.state.fal_platform = fal_platform
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -202,6 +207,7 @@ def create_app(
     api.include_router(assets.router)
     api.include_router(capsules.router)
     api.include_router(budget.router)
+    api.include_router(costs.router)
     api.include_router(capabilities.router)
     api.include_router(mentions.router)
     api.include_router(references.router)

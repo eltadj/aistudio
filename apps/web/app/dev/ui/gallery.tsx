@@ -51,6 +51,7 @@ import {
   SheetProgressDemo,
 } from "./journey-demo";
 import { ReleaseNoticeView } from "@/components/frame/release-notice";
+import { CostDemo } from "./cost-demo";
 import { HomePartsDemo, StartFormDemo } from "./start-demo";
 import { VoiceStepDemo } from "./voice-demo";
 import { CanonStepDemo, ToastDemo } from "./canon-demo";
@@ -833,6 +834,14 @@ export function Gallery() {
             onReload={() => undefined}
           />
         </div>
+      </Section>
+
+      <Section
+        id="costs"
+        title="Coûts : estimé, réservé, dépensé"
+        note="Chaque montant réglé dit sur quoi il repose : nos tarifs, le chiffre du fournisseur ou un test gratuit. Une correction s’écrit à part, avec sa raison ; le registre n’est jamais réécrit."
+      >
+        <CostDemo />
       </Section>
     </main>
   );

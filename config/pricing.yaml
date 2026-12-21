@@ -1,0 +1,95 @@
+# Prices of the paid back ends (ST-12, ADR 0006). One entry per back end of
+# capabilities.yaml (the fakes cost nothing and have none). `unit` is what the provider bills:
+# second (of video), image, 1k_chars (of text), or token.
+#
+# `rates` are dated: a rate applies from `from` (inclusive, empty = always) to `until`
+# (inclusive, empty = until a later rate). A `promotion` wins over a `list` rate on the days
+# both apply, so a discount ends by itself on its `until` date. `unconfirmed` marks a price
+# no provider has published: the interface shows it as such. `source` and `checked` say where
+# and when the price was read; « Vérifier les tarifs » (page Coûts) compares them with fal's
+# pricing API (GET /v1/models/pricing).
+#
+# These rules give the ESTIMATE (shown before launch, reserved by BudgetGuard). The billed
+# cost is what the provider reports (Nano Banana 3: usage.cost) or bills (fal billing
+# events, reconciliation on the Coûts page); the ledger keeps both (`basis`).
+currency: USD
+
+models:
+  fal.muse-video-2:
+    unit: second
+    endpoint: meta/muse-video-2
+    rates:
+      - kind: list
+        usd: 0.08
+        source: https://fal.ai/models/meta/muse-video-2
+        checked: 2026-12-21
+        note: >-
+          Prix publié par fal pour les cinq endpoints (texte, image, références, vidéo,
+          continuation), 720p. Aucune date de fin de promotion n'est publiée.
+
+  fal.muse-image-2:
+    unit: image
+    endpoint: meta/muse-image-2
+    rates:
+      - kind: list
+        usd: 0.01
+        source: https://fal.ai/models/meta/muse-image-2
+        checked: 2026-12-21
+        note: Prix publié par fal, génération et /edit.
+
+  fal.nano-banana-3:
+    unit: token
+    endpoint: google/nano-banana-3
+    rates:
+      - kind: list
+        tokens:
+          input_usd_per_m: 1.764 # input text and image tokens
+          output_text_usd_per_m: 8.823 # output text and reasoning tokens
+          output_image_usd_per_m: 35.294
+        source: https://fal.ai/models/google/nano-banana-3
+        checked: 2026-12-21
+        note: >-
+          Facturé au token ; fal renvoie le coût exact de chaque appel (usage.cost), c'est
+          lui qui est réglé.
+    # How many tokens a call is expected to use, for the estimate only (à calibrer against
+    # the usage fal returns). The estimate is multiplied by `margin` so the reservation
+    # covers the call; the settlement is the reported cost.
+    estimate:
+      output_image_tokens: { "1K": 1120, "2K": 1120, "4K": 2000, "8K": 4000 }
+      input_tokens_per_image: 560
+      chars_per_token: 4
+      output_text_tokens: 200
+      thinking_tokens: { minimal: 0, medium: 600, high: 1500 }
+      margin: 1.25
+
+  meta.muse-video-2:
+    unit: second
+    rates:
+      - kind: unconfirmed
+        usd: 0.16
+        source: Meta n'a pas publié de tarif pour l'API directe
+        note: Montant prudent, deux fois le prix fal ; à remplacer dès que Meta publie un tarif.
+
+  meta.muse-image-2:
+    unit: image
+    rates:
+      - kind: unconfirmed
+        usd: 0.04
+        source: Meta n'a pas publié de tarif pour l'API directe
+        note: Montant prudent ; à remplacer dès que Meta publie un tarif.
+
+  elevenlabs.tts:
+    unit: 1k_chars
+    rates:
+      - kind: unconfirmed
+        usd: 0.30
+        source: https://elevenlabs.io/pricing
+        note: Dépend de l'abonnement ; à calibrer.
+
+  elevenlabs.voice-design:
+    unit: 1k_chars
+    rates:
+      - kind: unconfirmed
+        usd: 0.30
+        source: https://elevenlabs.io/pricing
+        note: Facturé comme la synthèse ; à calibrer.

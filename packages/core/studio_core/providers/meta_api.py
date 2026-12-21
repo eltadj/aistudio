@@ -13,6 +13,7 @@ from pydantic import SecretStr
 from studio_core.errors import ConfigError
 from studio_core.providers.base import ErrorCode, ModelCapabilities
 from studio_core.providers.http import ErrorInfo, HttpBackend
+from studio_core.providers.pricing import PriceBook
 
 DEFAULT_BASE_URL = "https://api.meta.ai/v1"
 
@@ -37,13 +38,14 @@ class MetaApiBackend(HttpBackend):
         safety_identifier: str | None = None,
         client: httpx.AsyncClient | None = None,
         http_timeout_s: float = 60.0,
+        prices: PriceBook | None = None,
     ) -> None:
         secret = api_key.get_secret_value() if isinstance(api_key, SecretStr) else api_key
         if not secret:
             raise ConfigError(f"{caps.backend_id}: META_MODEL_API_KEY is not set")
         if caps.model is None:
             raise ConfigError(f"{caps.backend_id}: capabilities name no model")
-        super().__init__(client, http_timeout_s)
+        super().__init__(client, http_timeout_s, prices)
         self.caps = caps
         self.backend_id = caps.backend_id
         self.base_url = base_url.rstrip("/")

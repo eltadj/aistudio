@@ -38,6 +38,7 @@ from studio_core.providers.base import (
     provider_exception,
 )
 from studio_core.providers.http import ErrorInfo, HttpBackend, output_stem
+from studio_core.providers.pricing import PriceBook
 
 DEFAULT_BASE_URL = "https://api.elevenlabs.io/v1"
 DEFAULT_OUTPUT_FORMAT = "pcm_24000"  # raw 16-bit mono PCM at 24 kHz, on every plan
@@ -71,6 +72,7 @@ class ElevenLabsVoiceBackend(HttpBackend):
         output_format: str = DEFAULT_OUTPUT_FORMAT,
         client: httpx.AsyncClient | None = None,
         http_timeout_s: float = 120.0,
+        prices: PriceBook | None = None,
     ) -> None:
         secret = api_key.get_secret_value() if isinstance(api_key, SecretStr) else api_key
         if not secret:
@@ -79,7 +81,7 @@ class ElevenLabsVoiceBackend(HttpBackend):
             raise ConfigError(f"{caps.backend_id}: capabilities name no model")
         if not re.fullmatch(r"pcm_\d{4,6}", output_format):
             raise ConfigError(f"{caps.backend_id}: output format {output_format} is not raw PCM")
-        super().__init__(client, http_timeout_s)
+        super().__init__(client, http_timeout_s, prices)
         self.caps = caps
         self.backend_id = caps.backend_id
         self.base_url = base_url.rstrip("/")
@@ -157,7 +159,7 @@ class ElevenLabsVoiceBackend(HttpBackend):
             "input": payload,
             "outputs": 1,
         }
-        return ProviderRequest.of(self.backend_id, body, self.caps.voice_cost(len(spec.prompt)))
+        return ProviderRequest.of(self.backend_id, body, self.estimate_units(len(spec.prompt)))
 
     def _design(self, spec: GenerationSpec) -> ProviderRequest:
         description = spec.prompt.strip()
@@ -189,7 +191,7 @@ class ElevenLabsVoiceBackend(HttpBackend):
             "outputs": spec.n_outputs,
         }
         chars = len(text) if isinstance(text, str) else DESIGN_TEXT[0]
-        return ProviderRequest.of(self.backend_id, body, self.caps.voice_cost(chars))
+        return ProviderRequest.of(self.backend_id, body, self.estimate_units(chars))
 
     # ------------------------------------------------------------ network
     async def run(self, req: ProviderRequest, dest_dir: Path) -> list[Path]:

@@ -24,4 +24,4 @@ async def list_capabilities(
     models = registry.available(
         settings.configured_secrets(), include_fakes=settings.studio_env != "prod", kind=kind
     )
-    return [ModelOut.of(m) for m in models]
+    return [ModelOut.of(m, registry.prices) for m in models]

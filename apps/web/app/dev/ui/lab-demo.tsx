@@ -244,6 +244,7 @@ export function estimate(usd: number, patch: Partial<Estimate> = {}): Estimate {
     unit: "image",
     units: 4,
     usd_per_unit: usd / 4,
+    price: null,
     estimated_usd: usd,
     confirm_above_usd: 1,
     requires_confirmation: usd > 1,
