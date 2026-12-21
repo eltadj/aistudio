@@ -2538,6 +2538,8 @@ Il produit un rapport HTML (planche contact, prompts, références, scores, coû
 
 Le développement suit des jalons ordonnés par dépendances. Chaque ticket fait de quelques heures à deux jours de travail pour un agent de code supervisé ; les durées indiquées sont des estimations pour un fondateur seul assisté d’un agent.
 
+> **Plan suspendu le 21 décembre 2026.** Après le premier déploiement réel, le créateur a rendu bloquants tous les problèmes de son retour utilisateur. Seul le jalon **ST — Stabilisation fonctionnelle et refonte UX/UI** (ci-dessous) avance. Le plan initial (L2, puis M4 et la suite) ne reprend qu’après la validation explicite par le créateur de l’ensemble des corrections, dans une session de test avec les vraies API.
+
 **Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 à U1-07 ✅) → **L1** (L1-01 à L1-13 ✅ ; le smoke réel de L1-13 reste à lancer une fois avec les clés) → **L2** (L2-10 ✅, avancé pour que le studio déployé démarre vide ; M8-07a ✅, préparation du déploiement, avancé aussi : docs/deploy.md) → M4 → M5 → M8 → M6 → M7 → M9.
 
 - **U1 — Socle UX.** Cadre, système visuel, médias, temps réel, mentions, bibliothèque.
@@ -2562,6 +2564,30 @@ Le développement suit des jalons ordonnés par dépendances. Chaque ticket fait
 Parallélisme possible avec deux agents : U1-01 à U1-04 en parallèle de M3-04 à M3-07 ; L2-01 à L2-04 en parallèle de M4-01 à M4-03.
 
 **Statut au 19 décembre 2026 :** M0, M1, M2 et M3-01 à M3-03 sont faits (CI verte). M3-04 est en cours, non commité, et sera repris sur la spec de génération (M3-09).
+
+### ST — Stabilisation fonctionnelle et refonte UX/UI *(prioritaire, 21 décembre 2026)*
+
+**Pourquoi.** Le studio est en ligne (Vercel pour la console, Fly.io pour l’API et le worker, Neon, R2, Temporal Cloud ; état réel : [`docs/deployment-status.md`](deployment-status.md)). Le premier usage réel compte plus que les fonctions suivantes : la priorité est la fiabilité, la cohérence des générations, la fluidité et la qualité de l’expérience, et non de nouvelles fonctions.
+
+**Règles du jalon.**
+
+- Un ticket ST n’est terminé que lorsque ses critères sont couverts par des tests qui passent en CI **et** que le créateur l’a validé dans le studio en ligne. Les tests techniques verts ne suffisent pas.
+- Chaque parcours touché a son test Playwright de bout en bout, qui vérifie les médias réellement affichés (section 19).
+- Pas de nouvelle fonction sans lien avec un problème constaté.
+- Une version n’est livrée en ligne que lorsque la console (Vercel) et l’API (Fly.io) sont au même commit ; aucune action sur le déploiement ne recrée ni n’efface les données (Neon, R2).
+- Les appels payants de la session de test se font avec un budget convenu avec le créateur avant de commencer.
+
+**Sources des tickets.** (1) Le retour utilisateur du créateur : tickets ST-1x et suivants, ajoutés à la réception du document. (2) Les écarts du rapport de passation du déploiement du 21 décembre 2026 et les erreurs relevées sur la production (journaux Vercel) : ST-01 à ST-05.
+
+| ID | Tâche | Critères d’acceptation |
+| --- | --- | --- |
+| ST-01 | Suspension du plan, jalon ST, état réel du déploiement (`docs/deployment-status.md`, sans secret ni identifiant interne inutile), procédure de mise à jour | Le plan et `docs/decisions.md` disent que seul ST avance ; `docs/deployment-status.md` distingue ce qui est déployé, ce qui est vérifié et ce qui reste à tester |
+| ST-02 | Temps réel fiable derrière Vercel. Constat : chaque flux `/api/v1/stream` est coupé par la limite de 300 s de la fonction Vercel (54 erreurs `Task timed out` en un jour), et le tiroir de jobs ne vit que des événements reçus : un job terminé pendant une coupure, ou avant un rechargement, reste affiché « en cours » ou disparaît | L’API ferme le flux proprement avant la limite (durée en configuration) ; le client se reconnecte seul ; à chaque connexion (`ready`), le tiroir est rechargé depuis l’API (générations actives et récentes) et les requêtes visibles sont invalidées. Intégration : un flux se ferme seul après sa durée maximale. Playwright : une génération qui se termine pendant une coupure du flux apparaît terminée sans rechargement ; après un rechargement de la page, le tiroir montre les jobs en cours et récents |
+| ST-03 | Pré-vol et santé FFmpeg fiables sur une petite machine. Constat : `preflight.py` échoue parfois sur FFmpeg (« timeout after 5s ») alors que FFmpeg est installé | Le contrôle fait une vraie petite transformation (encodage d’une seconde, sonde, extraction d’une image) avec un délai en configuration et affiche sa durée ; il n’échoue que sur un vrai échec ou un dépassement du délai, avec la commande et sa sortie d’erreur. Tests unitaires : réussite, FFmpeg absent, dépassement |
+| ST-04 | Mise en ligne synchronisée de la console et de l’API. Constat : un push redéploie la console Vercel, mais pas l’API Fly.io, et le `fly.toml` du dépôt ne nomme pas l’application réelle | Un workflow GitHub déploie l’API et le worker sur Fly.io (nom d’application et jeton en variables et secrets du dépôt, jamais dans un fichier) après une CI verte ; la console affiche une alerte si la version de l’API diffère de la sienne ; `docs/deploy.md` décrit la mise à jour et le retour arrière |
+| ST-05 | Revue complète des parcours dans une build de production (console et API en `STUDIO_ENV=prod`, fournisseurs factices remplacés par des enregistrements), liste des défauts trouvés | Chaque défaut trouvé devient un ticket ST avec critères ; les parcours T0 et T1 du rapport de passation passent de bout en bout dans Playwright |
+| ST-10 | *En attente du document de retour du créateur.* Un ticket par problème, avec des critères d’acceptation précis, ajoutés dès sa réception | — |
+| ST-90 | Mise en ligne de la version stabilisée, puis session de test du créateur avec les vraies API (budget convenu) | Console et API au même commit, pré-vol vert ; le créateur valide chaque ticket ST, ou un nouveau ticket est créé pour ce qui ne va pas |
 
 ### M0 — Fondations (semaine 1) ✅
 

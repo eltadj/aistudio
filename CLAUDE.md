@@ -1,5 +1,10 @@
 # AI Animation Studio — instructions for coding agents
 
+## Current priority
+The development plan is suspended (2026-12-21): only milestone ST (docs/plan.md section 20,
+stabilisation and UX redesign) moves. Do not start L2/M4 tickets until the creator explicitly
+validates the ST corrections in the live studio. Live deployment state: docs/deployment-status.md.
+
 ## What this is
 An AI-native animation studio with two connected workspaces: a Creative Lab for free
 experimentation (drafts only) and a Production Studio for episodes, sharing one World Engine.
