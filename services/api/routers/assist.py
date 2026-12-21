@@ -29,6 +29,9 @@ from services.api.schemas import (
     AssistIn,
     AssistRunOut,
     CapUsageOut,
+    CompareIdentityIn,
+    CompareIdentityOut,
+    IdentityAspectOut,
     ImprovePromptIn,
     ImprovePromptOut,
     StructureProfileIn,
@@ -82,7 +85,7 @@ AssistServiceDep = Annotated[AssistService, Depends(get_assist_service)]
 
 
 async def _prepare(
-    body: StructureProfileIn | ImprovePromptIn | SuggestTagsIn | VoiceBriefIn,
+    body: StructureProfileIn | ImprovePromptIn | SuggestTagsIn | VoiceBriefIn | CompareIdentityIn,
     service: AssistService,
     backends: BackendPool,
 ) -> Prepared[Any, Any]:
@@ -114,6 +117,10 @@ async def _prepare(
             return await service.prepare_voice_brief(
                 body.entity_id, notes=body.notes, mode=body.mode
             )
+        case CompareIdentityIn():
+            return await service.prepare_compare_identity(
+                body.entity_id, body.asset_id, mode=body.mode
+            )
 
 
 async def _estimate(
@@ -125,7 +132,7 @@ async def _estimate(
 
 
 async def _run(
-    body: StructureProfileIn | ImprovePromptIn | SuggestTagsIn | VoiceBriefIn,
+    body: StructureProfileIn | ImprovePromptIn | SuggestTagsIn | VoiceBriefIn | CompareIdentityIn,
     service: AssistService,
     backends: BackendPool,
     guard: BudgetGuard,
@@ -255,5 +262,31 @@ async def voice_brief(
     run = await _run(body, service, backends, guard, ui.confirm_above_usd)
     out = VoiceBriefOut(
         **_run_fields(run), description=run.output.description, sample_text=run.output.sample_text
+    )
+    return await idem.respond(session, 200, out)
+
+
+@router.post("/assist/compare-identity", response_model=CompareIdentityOut, responses=PROBLEMS)
+async def compare_identity(
+    body: CompareIdentityIn,
+    session: SessionDep,
+    service: AssistServiceDep,
+    backends: BackendsDep,
+    guard: BudgetGuardDep,
+    ui: UiConfigDep,
+    idem: IdempotencyDep,
+) -> JSONResponse:
+    """An image against the entity's approved references (anchors first), described aspect
+    by aspect: face, silhouette, hair, clothes, style. No score: a person decides (ST-17)."""
+    if (replay := await idem.replay(session)) is not None:
+        return replay
+    run = await _run(body, service, backends, guard, ui.confirm_above_usd)
+    result = run.output
+    out = CompareIdentityOut(
+        **_run_fields(run),
+        asset_id=result.asset_id,
+        references=result.references,
+        aspects=[IdentityAspectOut(**a.model_dump()) for a in result.aspects],
+        summary=result.summary,
     )
     return await idem.respond(session, 200, out)

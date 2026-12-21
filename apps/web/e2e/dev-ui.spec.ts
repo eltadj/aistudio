@@ -568,19 +568,23 @@ test.describe("component gallery: references and capsule", () => {
     await openGallery(page);
   });
 
-  test("identity gauge and review panel: candidate, reasons 1 to 9, anchor confirmation", async ({
+  test("identity gauge and review panel: candidate, reasons 1 to 9, no score, Claude's analysis, anchor confirmation", async ({
     page,
   }) => {
     const section = page.getByTestId("section-capsule-review");
     const gauges = section.getByTestId("gauge-demo").getByTestId("identity-gauge");
-    await expect(gauges).toHaveCount(3);
+    await expect(gauges).toHaveCount(4);
+    // Without an embedder there is no score and the gauge says why (ST-17).
+    await expect(gauges.nth(3)).toHaveAttribute("data-measured", "false");
+    await expect(gauges.nth(3)).toContainText("pas de score");
+    await expect(gauges.nth(3).getByRole("meter")).toHaveCount(0);
     await expect(gauges.nth(0)).toContainText("non mesurée");
     await expect(gauges.nth(1)).toHaveAttribute("data-below", "false");
     await expect(gauges.nth(2)).toHaveAttribute("data-below", "true");
     await expect(gauges.nth(2).getByTestId("identity-below")).toBeVisible();
 
     const panels = section.getByTestId("review-panel");
-    await expect(panels).toHaveCount(3);
+    await expect(panels).toHaveCount(5);
     await expect(panels.nth(0)).toHaveAttribute("data-status", "candidate");
     await expect(panels.nth(0).getByTestId("review-approve")).toBeEnabled();
     await expect(panels.nth(0).getByTestId("review-position")).toHaveText("1/5");
@@ -597,10 +601,42 @@ test.describe("component gallery: references and capsule", () => {
     await stranger.scrollIntoViewIfNeeded();
     expect(await centreColour(stranger)).toBe(STRANGER);
 
-    await expect(panels.nth(2).getByTestId("anchor-confirm")).toBeVisible();
-    await expect(panels.nth(2).getByRole("alert")).toContainText("seule une personne");
-    await panels.nth(2).getByRole("button", { name: "Annuler" }).click();
-    await expect(panels.nth(2).getByTestId("anchor-confirm")).toHaveCount(0);
+    // No score: the image beside the anchor, and Claude's analysis priced before launch.
+    const unmeasured = panels.nth(2);
+    await expect(unmeasured.getByTestId("identity-unmeasured")).toBeVisible();
+    await expect(unmeasured.getByRole("meter")).toHaveCount(0);
+    const anchor = unmeasured.getByTestId("review-anchor").locator("img");
+    await anchor.scrollIntoViewIfNeeded();
+    expect(await centreColour(anchor)).toBe(ARTHUR);
+    const ready = unmeasured.getByTestId("identity-analysis");
+    await expect(ready).toHaveAttribute("data-state", "ready");
+    await expect(ready.getByRole("button", { name: /Analyser avec Claude/ })).toBeEnabled();
+    await expect(ready).toContainText("0,14 $");
+    // Analysed: five aspects in order, one differs, a summary, and no score anywhere.
+    const done = panels.nth(3).getByTestId("identity-analysis");
+    await expect(done).toHaveAttribute("data-state", "done");
+    await expect(done).toHaveAttribute("data-differs", "1");
+    const aspects = done.getByTestId("identity-aspect");
+    expect(
+      await aspects.evaluateAll((all) =>
+        all.map(
+          (a) => `${(a as HTMLElement).dataset.aspect}:${(a as HTMLElement).dataset.verdict}`,
+        ),
+      ),
+    ).toEqual(["face:same", "silhouette:unclear", "hair:differs", "clothes:same", "style:same"]);
+    await expect(aspects.nth(2)).toContainText("Cheveux");
+    await expect(aspects.nth(2)).toContainText("Diffère");
+    await expect(done.getByTestId("identity-summary")).toContainText("mèche");
+    await expect(done.getByTestId("identity-analysis-basis")).toContainText(
+      "Comparée à 2 références approuvées",
+    );
+    await expect(done).toContainText("sans note ni score");
+    await expect(done).not.toContainText(/\d+ ?%|score de/);
+
+    await expect(panels.nth(4).getByTestId("anchor-confirm")).toBeVisible();
+    await expect(panels.nth(4).getByRole("alert")).toContainText("seule une personne");
+    await panels.nth(4).getByRole("button", { name: "Annuler" }).click();
+    await expect(panels.nth(4).getByTestId("anchor-confirm")).toHaveCount(0);
   });
 
   test("board: proposals ticked, references by role, the flagged view outlined, a decision applied", async ({
@@ -636,12 +672,12 @@ test.describe("component gallery: references and capsule", () => {
     await expect(board).toHaveAttribute("data-approved", "5");
   });
 
-  test("capsule card: unchecked, incomplete with a flagged view and missing cells, complete", async ({
+  test("capsule card: unchecked, incomplete with a flagged view and missing cells, complete, without score", async ({
     page,
   }) => {
     const section = page.getByTestId("section-capsule-card");
     const cards = section.getByTestId("capsule-card");
-    await expect(cards).toHaveCount(3);
+    await expect(cards).toHaveCount(4);
     await expect(cards.nth(0).getByTestId("capsule-unchecked")).toBeVisible();
     // Every approved reference shows, checked or not; one fills no checklist line (ST-15).
     await expect(cards.nth(0).getByTestId("capsule-approved")).toHaveAttribute("data-count", "5");
@@ -686,6 +722,28 @@ test.describe("component gallery: references and capsule", () => {
       complete.locator('[data-testid="capsule-check"][data-key="voice"]'),
     ).toHaveAttribute("data-ok", "true");
     await expect(complete.getByTestId("capsule-voice").getByTestId("audio-toggle")).toBeEnabled();
+    // What is measured, against which images, and its limits (ST-17).
+    const explained = complete.getByTestId("coherence-explained");
+    await expect(explained).toContainText("fake-fingerprint");
+    await expect(explained).toContainText("Limites");
+    await expect(complete.getByTestId("coherence-compared-item")).toHaveCount(1);
+
+    // Without an embedder: no score, the images it would use, and where to compare by eye.
+    const unmeasured = cards.nth(3);
+    await expect(unmeasured.getByTestId("capsule-coherence")).toHaveAttribute(
+      "data-measured",
+      "false",
+    );
+    await expect(unmeasured.getByTestId("coherence-unmeasured")).toContainText(
+      "aucun score n’est calculé",
+    );
+    await expect(unmeasured.getByTestId("coherence-ok")).toHaveCount(0);
+    await expect(unmeasured.getByTestId("flagged-item")).toHaveCount(0);
+    const compared = unmeasured.getByTestId("coherence-compared-item");
+    await expect(compared).toHaveCount(1);
+    await compared.locator("img").scrollIntoViewIfNeeded();
+    expect(await centreColour(compared.locator("img"))).toBe(ARTHUR);
+    await expect(unmeasured.getByRole("button", { name: /sans score/ })).toBeVisible();
   });
 
   test("inbox: candidates judged against their anchors, picked from the queue; empty queue", async ({

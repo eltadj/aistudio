@@ -471,3 +471,97 @@ async def test_a_voice_brief_fits_the_voice_design_limits(make: Callable[..., An
     assert (r.json()["description"], r.json()["attempts"]) == (good["description"], 2)
     assert "description: 4 characters, must be 20 to 1000" in lab.llm.calls[1].prompt
     assert "rapide, enjouée" in lab.llm.calls[0].prompt
+
+
+# ------------------------------------------------------------------ compare-identity (ST-17)
+IDENTITY = {
+    "aspects": [
+        {"aspect": "face", "verdict": "same", "note": "Même visage rond."},
+        {"aspect": "silhouette", "verdict": "same", "note": "Même carrure."},
+        {"aspect": "hair", "verdict": "differs", "note": "Cheveux plus courts que sur l'ancre."},
+        {"aspect": "clothes", "verdict": "unclear", "note": "Le cadrage coupe les vêtements."},
+        {"aspect": "style", "verdict": "same", "note": "Même trait."},
+    ],
+    "summary": "Vérifiez la coiffure.",
+}
+
+
+async def test_an_image_is_compared_with_the_approved_references_aspect_by_aspect_without_score(
+    make: Callable[..., Any], db: Database, object_store: ObjectStore
+) -> None:
+    incomplete = {**IDENTITY, "aspects": IDENTITY["aspects"][:4]}  # no style
+    answers = iter([incomplete, IDENTITY])
+    lab = await make(lambda call: next(answers))
+    uid = await universe(lab.api)
+    zoe = await draft(lab.api, uid)
+    view = await image(db, object_store, (10, 120, 10))
+    anchor = await image(db, object_store, (200, 30, 30))
+    retired = await image(db, object_store, (90, 90, 90))
+    candidate = await image(db, object_store, (30, 30, 200))
+    compared = await image(db, object_store, (220, 220, 20))
+
+    body = {"action": "compare_identity", "entity_id": zoe["id"], "asset_id": str(compared.id)}
+    r = await lab.api.post("/assist/estimate", json=body)
+    assert r.status_code == 422, r.text  # nothing approved yet: nothing to compare with
+    assert "no approved image reference" in r.json()["detail"]
+
+    async with db.session() as s:
+        entity_id = uuid.UUID(zoe["id"])
+        s.add_all(
+            [
+                models.CapsuleItem(
+                    entity_id=entity_id,
+                    asset_id=view.id,
+                    role="view",
+                    view_yaw=90,
+                    status="approved",
+                ),
+                models.CapsuleItem(
+                    entity_id=entity_id,
+                    asset_id=anchor.id,
+                    role="anchor",
+                    is_anchor=True,
+                    status="approved",
+                ),
+                models.CapsuleItem(
+                    entity_id=entity_id, asset_id=retired.id, role="view", status="retired"
+                ),
+                models.CapsuleItem(
+                    entity_id=entity_id, asset_id=candidate.id, role="view", status="candidate"
+                ),
+            ]
+        )
+
+    r = await lab.api.post("/assist/estimate", json=body)
+    assert r.status_code == 200, r.text
+    assert (r.json()["action"], r.json()["model"]) == ("compare_identity", "claude-opus-5-5")
+    assert r.json()["estimated_usd"] > 0
+    assert lab.llm.calls == []  # an estimate calls nobody
+
+    before = len(await ledger(db))
+    r = await lab.api.post("/assist/compare-identity", json=body, headers=key())
+    assert r.status_code == 200, r.text
+    out = r.json()
+    # The anchor first, then the other approved reference; the image compared comes last.
+    assert out["references"] == [str(anchor.id), str(view.id)]
+    assert [i.sha256 for i in lab.llm.calls[0].images] == [
+        anchor.sha256,
+        view.sha256,
+        compared.sha256,
+    ]
+    assert "anchor; view, yaw 90" in lab.llm.calls[0].prompt
+    assert "Give no score" in lab.llm.calls[0].prompt
+    # The answer without style was sent back with its error, then fixed.
+    assert out["attempts"] == 2
+    assert "give exactly one entry for each of face" in lab.llm.calls[1].prompt
+    assert [(a["aspect"], a["verdict"]) for a in out["aspects"]] == [
+        ("face", "same"),
+        ("silhouette", "same"),
+        ("hair", "differs"),
+        ("clothes", "unclear"),
+        ("style", "same"),
+    ]
+    assert out["summary"] == "Vérifiez la coiffure."
+    assert not {"score", "confidence", "identity"} & set(out)
+    settled = [e.scope for e in (await ledger(db))[before:] if e.kind == "settlement"]
+    assert settled == ["lab", "lab"]  # each attempt is paid

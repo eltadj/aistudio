@@ -472,6 +472,22 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   await expect(page.getByTestId("anchor-confirm")).toBeVisible();
   await page.getByRole("button", { name: "Marquer comme ancre" }).click();
   await expect(board).toHaveAttribute("data-approved", "2");
+  // Claude's reading of the first view beside the anchor: estimated, launched by a person,
+  // aspect by aspect and without a score (ST-17); the decision stays with the keyboard below.
+  const analysis = panel.getByTestId("identity-analysis");
+  await expect(analysis).toHaveAttribute("data-state", "ready");
+  await expect(page.getByTestId("analyse-identity-cost")).toContainText("$");
+  await page.getByTestId("analyse-identity").click();
+  await expect(analysis).toHaveAttribute("data-state", "done");
+  await expect(analysis.getByTestId("identity-aspect")).toHaveCount(5);
+  await expect(
+    analysis.locator('[data-testid="identity-aspect"][data-verdict="differs"]'),
+  ).toHaveAttribute("data-aspect", "hair");
+  await expect(analysis.getByTestId("identity-analysis-basis")).toContainText(
+    "Comparée à 2 références approuvées",
+  );
+  await expect(analysis).not.toContainText("%");
+  await expect(panel).toHaveAttribute("data-status", "candidate");
   // Then each view, one by one at the keyboard.
   for (let left = 5; left > 0; left--) {
     await expect(board).toHaveAttribute("data-candidates", String(left));

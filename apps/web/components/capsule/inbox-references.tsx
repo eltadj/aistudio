@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { LifecycleBadge } from "@/components/studio/lifecycle-badge";
 import { Button } from "@/components/ui/button";
 import { type InboxReference, referenceLabel } from "@/lib/capsule";
@@ -10,6 +10,7 @@ import { useApproveReference, useInboxReferences, useRetireReference } from "@/l
 import { isLifecycle } from "@/lib/lifecycle";
 import { useUniverses } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+import { IdentityAnalysis } from "./identity-analysis";
 import { type AssetSrc, RefImage, ReviewPanel, storedSrc } from "./reference-review";
 
 /** The candidate shown: the one picked if it still waits, else the first. */
@@ -36,6 +37,7 @@ export function InboxReferencesView({
   onMore,
   srcOf = storedSrc,
   keyboard = true,
+  analysis,
   onApprove,
   onAnchor,
   onReject,
@@ -51,6 +53,8 @@ export function InboxReferencesView({
   onMore: () => void;
   srcOf?: AssetSrc;
   keyboard?: boolean;
+  /** Claude's analysis of the reference under review (ST-17). */
+  analysis?: (ref: InboxReference) => ReactNode;
   onApprove: (ref: InboxReference) => void;
   onAnchor: (ref: InboxReference) => void;
   onReject: (ref: InboxReference, reason: string) => void;
@@ -79,6 +83,8 @@ export function InboxReferencesView({
         anchors={current.anchors}
         identity={current.identity}
         threshold={current.threshold}
+        measured={current.measured}
+        analysis={analysis?.(current)}
         position={{ at: at + 1, total: items.length }}
         heading={
           <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="inbox-entity">
@@ -240,6 +246,13 @@ export function InboxReferences() {
         error={failure ? `La décision n’est pas enregistrée : ${failure.message}` : null}
         hasMore={query.hasNextPage}
         onMore={() => void query.fetchNextPage()}
+        analysis={(r) => (
+          <IdentityAnalysis
+            entityId={r.entity.id}
+            assetId={r.item.asset.id}
+            disabledReason={null}
+          />
+        )}
         onApprove={(r) =>
           approve.mutate({ itemId: r.item.id, anchor: false }, { onSuccess: after(r.item.id) })
         }

@@ -160,6 +160,7 @@ class Coherence:
     model: str | None
     threshold: float
     reference: Literal["anchors", "candidate_anchors"] | None
+    compared_with: list[uuid.UUID]  # the items measured against (or that would be)
     scores: list[ItemScore]
 
 
@@ -372,7 +373,16 @@ class CapsuleBuilder:
 
         reference: Literal["anchors", "candidate_anchors"] | None = None
         scores: list[ItemScore] = []
-        if self.embedder is not None:
+        compared: list[models.CapsuleItem] = []
+        if self.embedder is None:
+            # No score without an embedder; the panel still says which images would be used.
+            images = [i for i, a in live if a.kind == "image"]
+            compared = [i for i in images if i.is_anchor and i.status == "approved"]
+            reference = "anchors" if compared else None
+            if not compared:
+                compared = [i for i in images if i.role == "anchor" or i.is_anchor]
+                reference = "candidate_anchors" if compared else None
+        else:
             model = self.embedder.model
             embedded_items = [
                 i for i, a in live if a.kind == "image" and i.embedding_model == model
@@ -384,10 +394,12 @@ class CapsuleBuilder:
                 anchors = [i for i in embedded_items if i.role == "anchor" or i.is_anchor]
                 reference = "candidate_anchors" if anchors else None
             scores = identity_scores(embedded_items, anchors, self.capsules.identity_threshold)
+            compared = anchors
         coherence = Coherence(
             model=self.embedder.model if self.embedder is not None else None,
             threshold=self.capsules.identity_threshold,
             reference=reference,
+            compared_with=[i.id for i in compared],
             scores=scores,
         )
 

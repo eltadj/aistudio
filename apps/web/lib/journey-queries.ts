@@ -41,9 +41,21 @@ export interface VoiceBriefBody {
   mode: "director" | "copilot" | "autopilot";
 }
 
+export interface CompareIdentityBody {
+  action: "compare_identity";
+  entity_id: string;
+  asset_id: string;
+  mode: "director" | "copilot" | "autopilot";
+}
+
 /** What a Claude action would reserve (`POST /assist/estimate`); nothing is called. */
 export function useAssistEstimate(
-  body: StructureBody | { action: "suggest_tags"; output_ids: string[] } | VoiceBriefBody | null,
+  body:
+    | StructureBody
+    | { action: "suggest_tags"; output_ids: string[] }
+    | VoiceBriefBody
+    | CompareIdentityBody
+    | null,
 ) {
   return useQuery({
     queryKey: ["budget", "assist", body],
@@ -344,6 +356,23 @@ export function useVoiceBrief() {
     mutationFn: async (body: VoiceBriefBody & { confirm_usd: number | null }) =>
       unwrap(
         await browserApi.POST("/api/v1/assist/voice-brief", {
+          params: { header: key() },
+          body,
+        }),
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["budget"] }),
+  });
+}
+
+// ------------------------------------------------------------------ identity (ST-17)
+/** Claude compares an image with the approved references, aspect by aspect: a description,
+ * no score; nothing is saved and the decision stays a person's. */
+export function useCompareIdentity() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: CompareIdentityBody & { confirm_usd: number | null }) =>
+      unwrap(
+        await browserApi.POST("/api/v1/assist/compare-identity", {
           params: { header: key() },
           body,
         }),

@@ -252,7 +252,21 @@ def e2e_llm() -> FakeLLM:
                 ),
             },
         )
+        .on(purpose="assist.compare_identity", respond=IDENTITY)
     )
+
+
+# What the fake art director sees when it compares an image with the references (ST-17).
+IDENTITY = {
+    "aspects": [
+        {"aspect": "face", "verdict": "same", "note": "Même visage rond et mêmes yeux."},
+        {"aspect": "silhouette", "verdict": "same", "note": "Même carrure, même posture."},
+        {"aspect": "hair", "verdict": "differs", "note": "Cheveux plus courts que sur l'ancre."},
+        {"aspect": "clothes", "verdict": "unclear", "note": "Le cadrage coupe les vêtements."},
+        {"aspect": "style", "verdict": "same", "note": "Même trait et même palette."},
+    ],
+    "summary": "Vérifiez la coiffure : elle est plus courte que sur l'ancre.",
+}
 
 
 async def serve(host: str, port: int) -> None:

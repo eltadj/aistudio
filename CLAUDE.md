@@ -138,6 +138,9 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   (`lab/sheet_checks.py`: grid, several figures, duplicate; thresholds `sheet_checks`).
   The estimate says where each reference goes in the request that would be sent
   (`lab/delivery.py`, `EstimateOut.delivery`); the composer refuses to launch if one is missing (ST-16).
+  Identity without an embedder shows no score (ST-17): `coherence.compared_with` names the images
+  it would use, and `assist.compare_identity` (`POST /assist/compare-identity`) has Claude describe
+  face, silhouette, hair, clothes and style against the approved references, never a score.
   Design tokens live in `apps/web/app/globals.css`; reuse `components/studio` (LifecycleBadge,
   CostChip, RefChip…) and `components/ui` (shadcn/ui style) rather than restyling ad hoc. Show every
   new component state in `/dev/ui`.

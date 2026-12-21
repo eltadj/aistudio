@@ -329,12 +329,13 @@ async def test_without_an_embedder_the_build_reports_coverage_only(
     r = await lab.api.post(f"/entities/{arthur['entity_id']}/capsule/build/estimate")
     assert (r.json()["model"], r.json()["pending"], r.json()["estimated_usd"]) == (None, 0, 0)
     found = await build(lab, arthur["entity_id"])
-    assert found["coherence"] == {
-        "model": None,
-        "threshold": 0.75,
-        "reference": None,
-        "scores": [],
-    }
+    # No score without an embedder; the images it would be measured against are named.
+    coherence = found["coherence"]
+    assert (coherence["model"], coherence["threshold"], coherence["scores"]) == (None, 0.75, [])
+    r = await lab.api.get(f"/entities/{arthur['entity_id']}/capsule", params={"limit": 100})
+    anchors = [i["id"] for i in r.json()["items"] if i["role"] == "anchor"]
+    assert (coherence["reference"], coherence["compared_with"]) == ("candidate_anchors", anchors)
+    assert len(anchors) == 1
     assert (found["embedded"], found["cost_usd"]) == (0, 0)
     assert found["manifest"]["embedding_model"] is None
 

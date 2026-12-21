@@ -587,9 +587,12 @@ class ItemScoreOut(BaseModel):
 
 
 class CoherenceOut(BaseModel):
-    model: str | None = Field(description="Embedder; null when none is configured")
+    model: str | None = Field(description="Embedder; null when none is configured: no score")
     threshold: float
     reference: Literal["anchors", "candidate_anchors"] | None
+    compared_with: list[UUID] = Field(
+        description="The capsule items measured against (or that would be, without embedder)"
+    )
     scores: list[ItemScoreOut]
 
 
@@ -628,6 +631,7 @@ class InboxReferenceOut(BaseModel):
     identity: float | None
     below: bool | None
     threshold: float = Field(description="identity_threshold (config/capsules.yaml)")
+    measured: bool = Field(description="An embedder is configured: without one, no score at all")
 
 
 # ------------------------------------------------------------------ budget (M3-10)
@@ -1378,8 +1382,15 @@ class VoiceBriefIn(_AssistIn):
     mode: Mode = "copilot"
 
 
+class CompareIdentityIn(_AssistIn):
+    action: Literal["compare_identity"] = "compare_identity"
+    entity_id: UUID = Field(description="Whose approved references the image is compared with")
+    asset_id: UUID = Field(description="The image to compare")
+    mode: Mode = "copilot"
+
+
 AssistIn = Annotated[
-    StructureProfileIn | ImprovePromptIn | SuggestTagsIn | VoiceBriefIn,
+    StructureProfileIn | ImprovePromptIn | SuggestTagsIn | VoiceBriefIn | CompareIdentityIn,
     Field(discriminator="action"),
 ]
 
@@ -1415,6 +1426,23 @@ class SuggestTagsOut(AssistRunOut):
 class VoiceBriefOut(AssistRunOut):
     description: str = Field(description="English voice description for voice design")
     sample_text: str = Field(description="A line the previews speak")
+
+
+class IdentityAspectOut(BaseModel):
+    aspect: Literal["face", "silhouette", "hair", "clothes", "style"]
+    verdict: Literal["same", "differs", "unclear"] = Field(
+        description="unclear: the image does not show this aspect well enough"
+    )
+    note: str = Field(description="What Claude sees, in the creator's language")
+
+
+class CompareIdentityOut(AssistRunOut):
+    """A description for a person to weigh: no score, no confidence (ST-17)."""
+
+    asset_id: UUID
+    references: list[UUID] = Field(description="The approved references' assets sent, in order")
+    aspects: list[IdentityAspectOut] = Field(description="face, silhouette, hair, clothes, style")
+    summary: str
 
 
 class AssistEstimateOut(BaseModel):

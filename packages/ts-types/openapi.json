@@ -1903,6 +1903,15 @@
       },
       "CoherenceOut": {
         "properties": {
+          "compared_with": {
+            "description": "The capsule items measured against (or that would be, without embedder)",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Compared With",
+            "type": "array"
+          },
           "model": {
             "anyOf": [
               {
@@ -1912,7 +1921,7 @@
                 "type": "null"
               }
             ],
-            "description": "Embedder; null when none is configured",
+            "description": "Embedder; null when none is configured: no score",
             "title": "Model"
           },
           "reference": {
@@ -1946,9 +1955,124 @@
           "model",
           "threshold",
           "reference",
+          "compared_with",
           "scores"
         ],
         "title": "CoherenceOut",
+        "type": "object"
+      },
+      "CompareIdentityIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "compare_identity",
+            "default": "compare_identity",
+            "title": "Action",
+            "type": "string"
+          },
+          "asset_id": {
+            "description": "The image to compare",
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "entity_id": {
+            "description": "Whose approved references the image is compared with",
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "mode": {
+            "default": "copilot",
+            "enum": [
+              "director",
+              "copilot",
+              "autopilot"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "asset_id"
+        ],
+        "title": "CompareIdentityIn",
+        "type": "object"
+      },
+      "CompareIdentityOut": {
+        "description": "A description for a person to weigh: no score, no confidence (ST-17).",
+        "properties": {
+          "aspects": {
+            "description": "face, silhouette, hair, clothes, style",
+            "items": {
+              "$ref": "#/components/schemas/IdentityAspectOut"
+            },
+            "title": "Aspects",
+            "type": "array"
+          },
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "attempts": {
+            "description": "Calls made: an invalid answer is sent back to be fixed",
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "description": "Every attempt, as settled in cost_ledger (scope lab)",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "references": {
+            "description": "The approved references' assets sent, in order",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "References",
+            "type": "array"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "trace_id": {
+            "description": "Langfuse trace of the calls",
+            "title": "Trace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "attempts",
+          "cost_usd",
+          "trace_id",
+          "asset_id",
+          "references",
+          "aspects",
+          "summary"
+        ],
+        "title": "CompareIdentityOut",
         "type": "object"
       },
       "ComparedImageOut": {
@@ -5419,6 +5543,43 @@
         "title": "HealthReport",
         "type": "object"
       },
+      "IdentityAspectOut": {
+        "properties": {
+          "aspect": {
+            "enum": [
+              "face",
+              "silhouette",
+              "hair",
+              "clothes",
+              "style"
+            ],
+            "title": "Aspect",
+            "type": "string"
+          },
+          "note": {
+            "description": "What Claude sees, in the creator's language",
+            "title": "Note",
+            "type": "string"
+          },
+          "verdict": {
+            "description": "unclear: the image does not show this aspect well enough",
+            "enum": [
+              "same",
+              "differs",
+              "unclear"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "aspect",
+          "verdict",
+          "note"
+        ],
+        "title": "IdentityAspectOut",
+        "type": "object"
+      },
       "ImprovePromptIn": {
         "additionalProperties": false,
         "properties": {
@@ -5609,6 +5770,11 @@
           "item": {
             "$ref": "#/components/schemas/CapsuleItemOut"
           },
+          "measured": {
+            "description": "An embedder is configured: without one, no score at all",
+            "title": "Measured",
+            "type": "boolean"
+          },
           "threshold": {
             "description": "identity_threshold (config/capsules.yaml)",
             "title": "Threshold",
@@ -5621,7 +5787,8 @@
           "anchors",
           "identity",
           "below",
-          "threshold"
+          "threshold",
+          "measured"
         ],
         "title": "InboxReferenceOut",
         "type": "object"
@@ -10268,6 +10435,96 @@
         ]
       }
     },
+    "/api/v1/assist/compare-identity": {
+      "post": {
+        "description": "An image against the entity's approved references (anchors first), described aspect\nby aspect: face, silhouette, hair, clothes, style. No score: a person decides (ST-17).",
+        "operationId": "compare_identity_api_v1_assist_compare_identity_post",
+        "parameters": [
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompareIdentityIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareIdentityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "confirmation_required or budget_exceeded"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "502": {
+            "description": "agent_output_invalid: still invalid after the last attempt"
+          },
+          "503": {
+            "description": "Claude is not configured or unreachable"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Compare Identity",
+        "tags": [
+          "assist"
+        ]
+      }
+    },
     "/api/v1/assist/estimate": {
       "post": {
         "description": "What an action would reserve, the caps it draws on and whether it needs a\nconfirmation. Claude is not called; nothing is written.",
@@ -10278,6 +10535,7 @@
               "schema": {
                 "discriminator": {
                   "mapping": {
+                    "compare_identity": "#/components/schemas/CompareIdentityIn",
                     "improve_prompt": "#/components/schemas/ImprovePromptIn",
                     "structure_profile": "#/components/schemas/StructureProfileIn",
                     "suggest_tags": "#/components/schemas/SuggestTagsIn",
@@ -10297,6 +10555,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/VoiceBriefIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CompareIdentityIn"
                   }
                 ],
                 "title": "Body"

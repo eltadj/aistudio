@@ -434,7 +434,9 @@ class LLMEstimateConfig(BaseModel):
     tokens_per_image: int = Field(ge=0)
 
 
-AssistAction = Literal["structure_profile", "improve_prompt", "suggest_tags", "voice_brief"]
+AssistAction = Literal[
+    "structure_profile", "improve_prompt", "suggest_tags", "voice_brief", "compare_identity"
+]
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
 

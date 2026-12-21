@@ -25,6 +25,7 @@ import {
   useRetireReference,
 } from "@/lib/capsule-queries";
 import { cn } from "@/lib/utils";
+import { IdentityAnalysis } from "./identity-analysis";
 import { type AssetSrc, RefImage, ReviewPanel, storedSrc } from "./reference-review";
 
 /** Threshold shown before any estimate came back (config/capsules.yaml has the real one). */
@@ -47,6 +48,8 @@ export function ReferenceBoard({
   error,
   srcOf = storedSrc,
   actions,
+  measured = true,
+  analysis,
   onApprove,
   onAnchor,
   onReject,
@@ -62,6 +65,10 @@ export function ReferenceBoard({
   srcOf?: AssetSrc;
   /** Right of the title: the identity measure. */
   actions?: ReactNode;
+  /** False: no embedder, no score (ST-17). */
+  measured?: boolean;
+  /** Claude's analysis of the reference under review (ST-17). */
+  analysis?: (item: CapsuleItem, approved: number) => ReactNode;
   onApprove: (item: CapsuleItem) => void;
   onAnchor: (item: CapsuleItem) => void;
   onReject: (item: CapsuleItem, reason: string) => void;
@@ -110,6 +117,13 @@ export function ReferenceBoard({
           onReject={(reason) => onReject(current, reason)}
           onNext={next ? () => onPick(next) : null}
           onPrevious={previous ? () => onPick(previous) : null}
+          measured={measured}
+          analysis={analysis?.(
+            current,
+            items.filter(
+              (i) => i.status === "approved" && i.asset.kind === "image" && i.id !== current.id,
+            ).length,
+          )}
         />
       ) : (
         <p
@@ -211,10 +225,13 @@ export function ReferenceBoard({
 export function MeasureButton({
   entityId,
   label,
+  unmeasuredLabel,
   testId,
 }: {
   entityId: string;
   label: string;
+  /** The label when no embedder is configured: the check then gives no score (ST-17). */
+  unmeasuredLabel?: string;
   testId: string;
 }) {
   const estimate = useBuildEstimate(entityId);
@@ -224,7 +241,7 @@ export function MeasureButton({
   return (
     <div className="flex flex-col items-end gap-1">
       <LaunchButton
-        label={label}
+        label={estimate.data?.model === null && unmeasuredLabel ? unmeasuredLabel : label}
         testId={testId}
         estimate={estimate.data}
         estimating={estimate.isFetching}
@@ -285,8 +302,27 @@ export function EntityReferences({
       keyboard={keyboard}
       busy={approve.isPending || retire.isPending}
       error={failure ? `La décision n’est pas enregistrée : ${failure.message}` : null}
+      measured={estimate.data ? estimate.data.model !== null : true}
+      analysis={(item, officials) => (
+        <IdentityAnalysis
+          entityId={entityId}
+          assetId={item.asset.id}
+          disabledReason={
+            officials === 0
+              ? "Aucune autre référence approuvée : Claude n’a rien à comparer."
+              : item.asset.kind !== "image"
+                ? "Seule une image se compare."
+                : null
+          }
+        />
+      )}
       actions={
-        <MeasureButton entityId={entityId} label="Mesurer l’identité" testId="measure-identity" />
+        <MeasureButton
+          entityId={entityId}
+          label="Mesurer l’identité"
+          unmeasuredLabel="Vérifier la capsule (sans score)"
+          testId="measure-identity"
+        />
       }
       onApprove={(item) =>
         approve.mutate({ itemId: item.id, anchor: false }, { onSuccess: decided(item.id) })

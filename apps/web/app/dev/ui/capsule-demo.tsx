@@ -6,13 +6,20 @@
  */
 import { useState } from "react";
 import { CapsuleCard } from "@/components/capsule/capsule-card";
+import { IdentityAnalysisView } from "@/components/capsule/identity-analysis";
 import { IdentityGauge } from "@/components/capsule/identity-gauge";
 import { InboxReferencesView } from "@/components/capsule/inbox-references";
 import { ProposalTray } from "@/components/capsule/proposal-tray";
 import { ReferenceBoard } from "@/components/capsule/reference-board";
 import { type AssetSrc, ReviewPanel } from "@/components/capsule/reference-review";
 import { LaunchButton } from "@/components/lab/launch-button";
-import type { CapsuleBuild, CapsuleCheck, CapsuleItem, InboxReference } from "@/lib/capsule";
+import type {
+  CapsuleBuild,
+  CapsuleCheck,
+  CapsuleItem,
+  IdentityComparison,
+  InboxReference,
+} from "@/lib/capsule";
 import type { Asset } from "@/lib/lab";
 import { AT, asset, estimate, fingerprint, output } from "./lab-demo";
 import { toneUrl } from "./voice-demo";
@@ -185,6 +192,7 @@ function build(complete: boolean): CapsuleBuild {
       model: "fake-fingerprint",
       threshold: 0.75,
       reference: "anchors",
+      compared_with: [ANCHOR.id],
       scores: [
         ...[FRONT, LEFT, RIGHT, PROFILE_LEFT, BACK, SMILE, ANGRY].map((i, k) => ({
           item_id: i.id,
@@ -219,12 +227,39 @@ function build(complete: boolean): CapsuleBuild {
 }
 
 // ------------------------------------------------------------------ gauge and panel
+/** What Claude says of the smiling face against the anchor (ST-17): no score. */
+const COMPARISON: IdentityComparison = {
+  model: "claude-opus-5-5",
+  attempts: 1,
+  cost_usd: 0.021,
+  trace_id: "trace",
+  asset_id: "asset-smile",
+  references: ["asset-anchor", "asset-front"],
+  aspects: [
+    { aspect: "face", verdict: "same", note: "Même visage rond, même nez, mêmes yeux en amande." },
+    {
+      aspect: "silhouette",
+      verdict: "unclear",
+      note: "Cadrage serré sur le visage : le corps ne se voit pas.",
+    },
+    {
+      aspect: "hair",
+      verdict: "differs",
+      note: "La mèche tombe à droite ; elle tombe à gauche sur l’ancre.",
+    },
+    { aspect: "clothes", verdict: "same", note: "Même col de veste bleu." },
+    { aspect: "style", verdict: "same", note: "Même trait et même palette." },
+  ],
+  summary: "Vérifiez le côté de la mèche avant d’approuver : c’est la seule différence visible.",
+};
+
 export function IdentityGaugeDemo() {
   return (
     <div className="grid max-w-md gap-4" data-testid="gauge-demo">
       <IdentityGauge identity={null} threshold={0.75} />
       <IdentityGauge identity={0.91} threshold={0.75} />
       <IdentityGauge identity={0.32} threshold={0.75} />
+      <IdentityGauge identity={null} threshold={0.75} measured={false} />
     </div>
   );
 }
@@ -260,6 +295,60 @@ export function ReviewPanelDemo() {
         keyboard={false}
         srcOf={capsuleSrc}
         initial="reject"
+        onApprove={noop}
+        onAnchor={noop}
+        onReject={noop}
+        onNext={noop}
+        onPrevious={noop}
+      />
+      <ReviewPanel
+        item={LEFT}
+        anchors={anchors}
+        identity={null}
+        threshold={0.75}
+        measured={false}
+        position={{ at: 2, total: 5 }}
+        busy={false}
+        error={null}
+        keyboard={false}
+        srcOf={capsuleSrc}
+        analysis={
+          <IdentityAnalysisView
+            result={null}
+            error={null}
+            launch={
+              <LaunchButton
+                label="Analyser avec Claude"
+                estimate={estimate(0.14)}
+                estimating={false}
+                disabledReason={null}
+                launching={false}
+                confirming={false}
+                onRequest={noop}
+                onConfirm={noop}
+                onCancel={noop}
+              />
+            }
+          />
+        }
+        onApprove={noop}
+        onAnchor={noop}
+        onReject={noop}
+        onNext={noop}
+        onPrevious={noop}
+      />
+      <ReviewPanel
+        item={SMILE}
+        anchors={anchors}
+        identity={null}
+        threshold={0.75}
+        measured={false}
+        position={{ at: 4, total: 5 }}
+        busy={false}
+        error={null}
+        keyboard={false}
+        srcOf={capsuleSrc}
+        analysis={<IdentityAnalysisView result={COMPARISON} error={null} launch={null} />}
         onApprove={noop}
         onAnchor={noop}
         onReject={noop}
@@ -413,6 +502,36 @@ export function CapsuleCardDemo() {
         generate={null}
         srcOf={capsuleSrc}
       />
+      <CapsuleCard
+        build={{
+          ...build(true),
+          coherence: {
+            model: null,
+            threshold: 0.75,
+            reference: "anchors",
+            compared_with: [ANCHOR.id],
+            scores: [],
+          },
+          manifest: { ...build(true).manifest, embedding_model: null },
+        }}
+        items={COMPLETE_ITEMS}
+        stale={false}
+        measure={
+          <LaunchButton
+            label="Vérifier la capsule (sans score)"
+            estimate={estimate(0)}
+            estimating={false}
+            disabledReason={null}
+            launching={false}
+            confirming={false}
+            onRequest={noop}
+            onConfirm={noop}
+            onCancel={noop}
+          />
+        }
+        generate={null}
+        srcOf={capsuleSrc}
+      />
     </div>
   );
 }
@@ -436,6 +555,7 @@ const INBOX: InboxReference[] = [
     identity: 0.91,
     below: false,
     threshold: 0.75,
+    measured: true,
   },
   {
     item: { ...PROFILE_RIGHT, entity_id: "mira", asset: { ...MIRA, id: "asset-mira-2" } },
@@ -451,6 +571,7 @@ const INBOX: InboxReference[] = [
     identity: 0.41,
     below: true,
     threshold: 0.75,
+    measured: true,
   },
 ];
 COLOURS.set("asset-mira-2", `${STRANGER}|4`);

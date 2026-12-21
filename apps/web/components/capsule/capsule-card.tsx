@@ -203,6 +203,61 @@ function ApprovedReferences({
   );
 }
 
+/** What the identity check measures, against which images, and its limits (ST-17). */
+function Measured({
+  build,
+  items,
+  srcOf,
+}: {
+  build: CapsuleBuild;
+  items: ReadonlyMap<string, CapsuleItem>;
+  srcOf: AssetSrc;
+}) {
+  const compared = build.coherence.compared_with
+    .map((id) => items.get(id))
+    .filter((i): i is CapsuleItem => Boolean(i));
+  const measured = build.coherence.model !== null;
+  return (
+    <dl
+      className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[0.6875rem] leading-snug"
+      data-testid="coherence-explained"
+    >
+      <dt className="text-ink-muted">{measured ? "Ce qui est mesuré" : "Ce qui serait mesuré"}</dt>
+      <dd className="text-ink">
+        La ressemblance de l’empreinte visuelle de chaque image (un vecteur calculé par un modèle
+        d’image{build.coherence.model ? `, ${build.coherence.model}` : ""}) avec la moyenne de
+        celles des images ci-dessous. Sous {formatScore(build.coherence.threshold)}, l’image est
+        signalée.
+      </dd>
+      <dt className="text-ink-muted">{measured ? "Comparée à" : "Serait comparée à"}</dt>
+      <dd>
+        {compared.length === 0 ? (
+          <span className="text-ink-muted">aucune ancre : marquez-en une.</span>
+        ) : (
+          <ul className="flex flex-wrap items-end gap-2" data-testid="coherence-compared">
+            {compared.map((item) => (
+              <li key={item.id} data-testid="coherence-compared-item" data-item-id={item.id}>
+                <RefImage asset={item.asset} alt={referenceLabel(item)} height={48} srcOf={srcOf} />
+              </li>
+            ))}
+            <li className="text-ink-muted">
+              {build.coherence.reference === "candidate_anchors"
+                ? "ancre encore candidate"
+                : "ancres approuvées"}
+            </li>
+          </ul>
+        )}
+      </dd>
+      <dt className="text-ink-muted">Limites</dt>
+      <dd className="text-ink">
+        Un score ne dit pas ce qui diffère (visage, coiffure, vêtements, style). Il baisse pour un
+        profil, un dos, un autre cadrage ou un autre éclairage sans que le personnage soit faux. Il
+        aide à trier ; la décision reste la vôtre.
+      </dd>
+    </dl>
+  );
+}
+
 const REFERENCE_NAMES = {
   anchors: "aux ancres approuvées",
   candidate_anchors: "aux ancres encore candidates",
@@ -290,12 +345,16 @@ export function CapsuleCard({
           <section
             aria-label="Cohérence"
             data-testid="capsule-coherence"
+            data-measured={String(build.coherence.model !== null)}
             className="flex flex-col gap-2"
           >
             <h3 className="text-xs font-medium text-ink-muted">Cohérence de l’identité</h3>
+            <Measured build={build} items={byId} srcOf={srcOf} />
             {build.coherence.model === null ? (
-              <p className="text-xs text-ink-muted">
-                Aucun modèle d’empreinte n’est configuré : la cohérence n’est pas mesurée.
+              <p className="text-xs text-ink" data-testid="coherence-unmeasured">
+                Aucun service d’empreinte n’est branché ici : aucun score n’est calculé. Comparez
+                chaque référence aux ancres côte à côte dans la planche des références, ou demandez
+                à Claude de décrire les différences (payant, estimé avant).
               </p>
             ) : build.coherence.reference === null ? (
               <p className="text-xs text-ink-muted">Marquez une ancre pour mesurer la cohérence.</p>

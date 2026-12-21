@@ -275,6 +275,7 @@ def _build_out(build: CapsuleBuild) -> CapsuleBuildOut:
             model=build.coherence.model,
             threshold=build.coherence.threshold,
             reference=build.coherence.reference,
+            compared_with=build.coherence.compared_with,
             scores=[
                 ItemScoreOut(item_id=s.item_id, identity=s.identity, below=s.below)
                 for s in build.coherence.scores
@@ -417,6 +418,7 @@ async def list_candidates(
 ) -> Page[InboxReferenceOut]:
     """S16, Références: candidates waiting for a decision, oldest first."""
     capsules: CapsulesConfig = request.app.state.capsules_config
+    measured = request.app.state.embedder is not None
     ci, e = models.CapsuleItem, models.Entity
     stmt = (
         select(ci, models.Asset, e)
@@ -462,6 +464,7 @@ async def list_candidates(
                 identity=scores[0].identity if scores else None,
                 below=scores[0].below if scores else None,
                 threshold=capsules.identity_threshold,
+                measured=measured,
             )
         )
     more = len(rows) > limit

@@ -7,6 +7,7 @@ import {
   anchorsOf,
   coverage,
   currentItem,
+  differing,
   flagged,
   formatScore,
   groupByRole,
@@ -277,6 +278,7 @@ describe("identity", () => {
       model: "fake-fingerprint",
       threshold: 0.75,
       reference: "anchors" as const,
+      compared_with: [],
       scores: [
         { item_id: "a", identity: 0.93, below: false },
         { item_id: "b", identity: 0.12, below: true },
@@ -320,5 +322,18 @@ describe("stale build", () => {
     expect(staleBuild(build, [anchor, left, item({ role: "negative", status: "approved" })])).toBe(
       false,
     );
+  });
+});
+
+describe("differing (ST-17)", () => {
+  it("keeps the aspects Claude saw differ, in its order", () => {
+    const aspects = [
+      { aspect: "face", verdict: "same", note: "" },
+      { aspect: "hair", verdict: "differs", note: "plus courts" },
+      { aspect: "clothes", verdict: "unclear", note: "" },
+      { aspect: "style", verdict: "differs", note: "trait plus épais" },
+    ] as const;
+    expect(differing({ aspects: [...aspects] }).map((a) => a.aspect)).toEqual(["hair", "style"]);
+    expect(differing({ aspects: [] })).toEqual([]);
   });
 });

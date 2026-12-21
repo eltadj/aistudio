@@ -4,6 +4,8 @@
     improve_prompt     a PromptDoc -> a reworded PromptDoc, mentions kept bound, and why
     suggest_tags       outputs (vision) -> tags and detected metadata, stored as suggestions
     voice_brief        an entity -> a voice design description and a sample line
+    compare_identity   an image against the entity's approved references (vision) -> what
+                       matches or differs, aspect by aspect, with no score (ST-17)
 
 Each action is prepared (prompt, images, schema, check) without spending, which is what an
 estimate prices; then run through `run_structured` (BudgetGuard, scope `lab`, attempts).
@@ -96,6 +98,21 @@ class VoiceAnswer(_Answer):
     sample_text: str
 
 
+IdentityAspect = Literal["face", "silhouette", "hair", "clothes", "style"]
+IDENTITY_ASPECTS: tuple[IdentityAspect, ...] = ("face", "silhouette", "hair", "clothes", "style")
+
+
+class AspectAnswer(_Answer):
+    aspect: IdentityAspect
+    verdict: Literal["same", "differs", "unclear"]
+    note: str
+
+
+class IdentityAnswer(_Answer):
+    aspects: list[AspectAnswer]
+    summary: str
+
+
 # ------------------------------------------------------------------ results
 @dataclass(frozen=True)
 class ProfileProposal:
@@ -121,6 +138,17 @@ class SuggestedTags:
 class VoiceBrief:
     description: str
     sample_text: str
+
+
+@dataclass(frozen=True)
+class IdentityComparison:
+    """What Claude sees, aspect by aspect: a description for a person to weigh, never a
+    score (ST-17)."""
+
+    asset_id: UUID
+    references: list[UUID]  # the approved references' assets sent before it, in order
+    aspects: list[AspectAnswer]  # in IDENTITY_ASPECTS order
+    summary: str
 
 
 @dataclass(frozen=True)
@@ -639,3 +667,99 @@ class AssistService:
             check=check,
             what="a voice brief within the voice design limits",
         )
+
+    # -------------------------------------------------------------- compare_identity
+    async def official_references(
+        self, entity_id: UUID, *, excluding: UUID | None = None
+    ) -> list[tuple[models.CapsuleItem, models.Asset]]:
+        """The approved image references of an entity, anchors first, as many as one call
+        sends with the image to compare."""
+        rows = await self.session.execute(
+            select(models.CapsuleItem, models.Asset)
+            .join(models.Asset, models.Asset.id == models.CapsuleItem.asset_id)
+            .where(
+                models.CapsuleItem.entity_id == entity_id,
+                models.CapsuleItem.status == "approved",
+                models.Asset.kind == "image",
+            )
+            .order_by(models.CapsuleItem.is_anchor.desc(), models.CapsuleItem.created_at)
+        )
+        found = [(i, a) for i, a in rows.all() if a.id != excluding]
+        return found[: max(0, self.config.assist.max_images - 1)]
+
+    async def prepare_compare_identity(
+        self, entity_id: UUID, asset_id: UUID, *, mode: Mode = "copilot"
+    ) -> Prepared[IdentityAnswer, IdentityComparison]:
+        entity = await self._entity(entity_id)
+        universe = await self._universe(entity.universe_id)
+        references = await self.official_references(entity.id, excluding=asset_id)
+        if not references:
+            raise InvalidInput(
+                f"{entity.name} has no approved image reference: nothing to compare with",
+                field="entity_id",
+            )
+        images = await self._images([*(a.id for _, a in references), asset_id])
+        prompt = self.prompts.render(
+            "assist/compare_identity.md",
+            name=entity.name,
+            kind_label=entity.kind,
+            description=entity.description_short,
+            count=len(references),
+            labels=[_reference_words(i) for i, _ in references],
+            language_name=self.config.assist.creator_language,
+        )
+        sent = [a.id for _, a in references]
+
+        def check(answer: IdentityAnswer) -> IdentityComparison:
+            errors = []
+            given = [a.aspect for a in answer.aspects]
+            if sorted(given) != sorted(IDENTITY_ASPECTS):
+                errors.append(
+                    "aspects: give exactly one entry for each of " + ", ".join(IDENTITY_ASPECTS)
+                )
+            errors += [
+                f"aspects.{a.aspect}.note: must not be empty"
+                for a in answer.aspects
+                if not a.note.strip()
+            ]
+            if not answer.summary.strip():
+                errors.append("summary: must not be empty")
+            if errors:
+                raise CheckFailed(errors)
+            by_aspect = {a.aspect: a for a in answer.aspects}
+            return IdentityComparison(
+                asset_id=asset_id,
+                references=sent,
+                aspects=[
+                    AspectAnswer(
+                        aspect=k, verdict=by_aspect[k].verdict, note=by_aspect[k].note.strip()
+                    )
+                    for k in IDENTITY_ASPECTS
+                ],
+                summary=answer.summary.strip(),
+            )
+
+        return Prepared(
+            action="compare_identity",
+            call=self._call(
+                "compare_identity",
+                system=await self._art_director(universe, mode),
+                prompt=prompt,
+                images=images,
+                metadata={"universe_id": universe.id, "entity_id": entity.id},
+            ),
+            schema=IdentityAnswer,
+            check=check,
+            what="one finding per aspect",
+        )
+
+
+def _reference_words(item: models.CapsuleItem) -> str:
+    """A reference as the prompt names it: "anchor", "view, yaw 90", "expression, joy"."""
+    words = ["anchor" if item.is_anchor else item.role]
+    attrs = item.attrs or {}
+    if item.view_yaw is not None:
+        words.append(f"yaw {item.view_yaw}")
+    if attrs.get("expression"):
+        words.append(str(attrs["expression"]))
+    return ", ".join(words)

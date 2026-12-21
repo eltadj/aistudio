@@ -95,6 +95,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assist/compare-identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare Identity
+         * @description An image against the entity's approved references (anchors first), described aspect
+         *     by aspect: face, silhouette, hair, clothes, style. No score: a person decides (ST-17).
+         */
+        post: operations["compare_identity_api_v1_assist_compare_identity_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assist/estimate": {
         parameters: {
             query?: never;
@@ -2340,8 +2361,13 @@ export interface components {
         /** CoherenceOut */
         CoherenceOut: {
             /**
+             * Compared With
+             * @description The capsule items measured against (or that would be, without embedder)
+             */
+            compared_with: string[];
+            /**
              * Model
-             * @description Embedder; null when none is configured
+             * @description Embedder; null when none is configured: no score
              */
             model: string | null;
             /** Reference */
@@ -2350,6 +2376,77 @@ export interface components {
             scores: components["schemas"]["ItemScoreOut"][];
             /** Threshold */
             threshold: number;
+        };
+        /** CompareIdentityIn */
+        CompareIdentityIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "compare_identity";
+            /**
+             * Asset Id
+             * Format: uuid
+             * @description The image to compare
+             */
+            asset_id: string;
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /**
+             * Entity Id
+             * Format: uuid
+             * @description Whose approved references the image is compared with
+             */
+            entity_id: string;
+            /**
+             * Mode
+             * @default copilot
+             * @enum {string}
+             */
+            mode: "director" | "copilot" | "autopilot";
+        };
+        /**
+         * CompareIdentityOut
+         * @description A description for a person to weigh: no score, no confidence (ST-17).
+         */
+        CompareIdentityOut: {
+            /**
+             * Aspects
+             * @description face, silhouette, hair, clothes, style
+             */
+            aspects: components["schemas"]["IdentityAspectOut"][];
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /**
+             * Attempts
+             * @description Calls made: an invalid answer is sent back to be fixed
+             */
+            attempts: number;
+            /**
+             * Cost Usd
+             * @description Every attempt, as settled in cost_ledger (scope lab)
+             */
+            cost_usd: number;
+            /** Model */
+            model: string;
+            /**
+             * References
+             * @description The approved references' assets sent, in order
+             */
+            references: string[];
+            /** Summary */
+            summary: string;
+            /**
+             * Trace Id
+             * @description Langfuse trace of the calls
+             */
+            trace_id: string;
         };
         /** ComparedImageOut */
         ComparedImageOut: {
@@ -3821,6 +3918,25 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** IdentityAspectOut */
+        IdentityAspectOut: {
+            /**
+             * Aspect
+             * @enum {string}
+             */
+            aspect: "face" | "silhouette" | "hair" | "clothes" | "style";
+            /**
+             * Note
+             * @description What Claude sees, in the creator's language
+             */
+            note: string;
+            /**
+             * Verdict
+             * @description unclear: the image does not show this aspect well enough
+             * @enum {string}
+             */
+            verdict: "same" | "differs" | "unclear";
+        };
         /** ImprovePromptIn */
         ImprovePromptIn: {
             /**
@@ -3919,6 +4035,11 @@ export interface components {
             /** Identity */
             identity: number | null;
             item: components["schemas"]["CapsuleItemOut"];
+            /**
+             * Measured
+             * @description An embedder is configured: without one, no score at all
+             */
+            measured: boolean;
             /**
              * Threshold
              * @description identity_threshold (config/capsules.yaml)
@@ -5997,6 +6118,74 @@ export interface operations {
             };
         };
     };
+    compare_identity_api_v1_assist_compare_identity_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompareIdentityIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareIdentityOut"];
+                };
+            };
+            /** @description confirmation_required or budget_exceeded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description agent_output_invalid: still invalid after the last attempt */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Claude is not configured or unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     estimate_assist_api_v1_assist_estimate_post: {
         parameters: {
             query?: never;
@@ -6006,7 +6195,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["StructureProfileIn"] | components["schemas"]["ImprovePromptIn"] | components["schemas"]["SuggestTagsIn"] | components["schemas"]["VoiceBriefIn"];
+                "application/json": components["schemas"]["StructureProfileIn"] | components["schemas"]["ImprovePromptIn"] | components["schemas"]["SuggestTagsIn"] | components["schemas"]["VoiceBriefIn"] | components["schemas"]["CompareIdentityIn"];
             };
         };
         responses: {

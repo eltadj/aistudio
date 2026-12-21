@@ -15,6 +15,8 @@ export type CapsuleBuild = Schemas["CapsuleBuildOut"];
 export type CapsuleCheck = Schemas["CapsuleCheckOut"];
 export type CapsuleBuildEstimate = Schemas["CapsuleBuildEstimateOut"];
 export type InboxReference = Schemas["InboxReferenceOut"];
+export type IdentityComparison = Schemas["CompareIdentityOut"];
+export type IdentityAspect = Schemas["IdentityAspectOut"];
 export type SheetSetRequest = Schemas["SheetSetRequest"];
 
 /** Order of the groups on the board: identity first, then what shots draw on. */
@@ -203,6 +205,25 @@ export function proposable<T extends Pick<GenerationOutput, "id" | "state" | "as
 }
 
 // ------------------------------------------------------------------ identity
+export const ASPECT_LABELS: Record<IdentityAspect["aspect"], string> = {
+  face: "Visage",
+  silhouette: "Silhouette",
+  hair: "Cheveux",
+  clothes: "Vêtements",
+  style: "Style",
+};
+
+export const VERDICT_LABELS: Record<IdentityAspect["verdict"], string> = {
+  same: "Identique",
+  differs: "Diffère",
+  unclear: "Pas visible",
+};
+
+/** The aspects Claude saw differ, in the order it gave them. */
+export function differing(comparison: Pick<IdentityComparison, "aspects">): IdentityAspect[] {
+  return comparison.aspects.filter((a) => a.verdict === "differs");
+}
+
 /** "0,91". */
 export function formatScore(score: number): string {
   return score.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

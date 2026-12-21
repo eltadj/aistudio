@@ -17,7 +17,7 @@ estimate:
 # One-shot Claude actions of the Lab (POST /assist/*, ticket L1-05).
 assist:
   max_attempts: 3 # an invalid answer is sent back with its errors, then a visible failure
-  max_images: 8 # images sent with one call (imported images, outputs to tag)
+  max_images: 8 # images sent with one call (imported images, outputs to tag, references)
   max_tags: 8 # suggested tags per output
   creator_language: French # language of the text written for the creator (tags, changes)
   bible_chars: 4000 # longest excerpt of the universe bible in the art director's prompt
@@ -28,6 +28,8 @@ assist:
     improve_prompt: { agent: art_director, max_tokens: 4000, effort: low }
     suggest_tags: { agent: archivist, max_tokens: 4000, effort: low }
     voice_brief: { agent: art_director, max_tokens: 4000, effort: low }
+    # ST-17: an image against the official references, aspect by aspect, without a score.
+    compare_identity: { agent: art_director, max_tokens: 6000, effort: medium }
 
 # Claude's panel (POST /chat, ticket L1-12): the art director in the Lab and the library.
 # One turn is one structured answer: a reply and its cards. The images of the selection

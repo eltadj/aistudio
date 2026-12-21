@@ -92,6 +92,8 @@ export function ReviewPanel({
   onNext,
   onPrevious,
   initial = null,
+  measured = true,
+  analysis = null,
 }: {
   item: CapsuleItem;
   /** The approved anchors' images (S16 shows three at most). */
@@ -114,6 +116,10 @@ export function ReviewPanel({
   onPrevious: (() => void) | null;
   /** A prompt open from the start (the /dev/ui gallery shows each one). */
   initial?: "reject" | "anchor" | null;
+  /** False: no embedder, no score (ST-17). */
+  measured?: boolean;
+  /** Claude's description of the differences, under the gauge (ST-17). */
+  analysis?: ReactNode;
 }) {
   const [rejecting, setRejecting] = useState(initial === "reject");
   const [anchoring, setAnchoring] = useState(initial === "anchor");
@@ -192,7 +198,7 @@ export function ReviewPanel({
       className="flex flex-wrap gap-4 rounded-card border border-line bg-panel p-4"
     >
       <aside aria-label="Ancres approuvées" className="flex w-28 shrink-0 flex-col gap-2">
-        <h3 className="text-xs font-medium text-ink-muted">Ancres</h3>
+        <h3 className="text-xs font-medium text-ink-muted">Ancres (référence officielle)</h3>
         {anchors.length === 0 ? (
           <p className="text-[0.6875rem] leading-snug text-ink-muted">
             Aucune ancre approuvée. Marquez la première avec <Key>Maj</Key> <Key>A</Key>.
@@ -248,7 +254,8 @@ export function ReviewPanel({
                 </span>
               )}
             </div>
-            <IdentityGauge identity={identity} threshold={threshold} />
+            <IdentityGauge identity={identity} threshold={threshold} measured={measured} />
+            {analysis}
             {item.tags.length > 0 && (
               <div className="flex flex-wrap gap-1">
                 {item.tags.map((t) => (
