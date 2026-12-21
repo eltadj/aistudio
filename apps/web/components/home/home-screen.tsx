@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { useInboxReferences } from "@/lib/capsule-queries";
 import { formatUsd, formatUsdShort } from "@/lib/format";
 import { capLevel } from "@/lib/frame";
+import { formatDuration } from "@/lib/media";
 import { FIRST_STEP } from "@/lib/journey";
 import { type Exploration, type Generation, outputMedia } from "@/lib/lab";
 import { useCreateExploration, useExplorations } from "@/lib/lab-queries";
@@ -236,7 +237,12 @@ function RecentOutputs({ generations, slug }: { generations: Generation[]; slug:
           <li key={o.id} data-testid="recent-output" data-asset-id={o.asset.id}>
             <Link
               href={g.exploration_id ? `/u/${slug}/lab/${g.exploration_id}?output=${o.id}` : "#"}
-              aria-label={`Ouvrir ${item.label} dans le Lab`}
+              // The duration shown on a video is part of the name (WCAG 2.5.3, label in name).
+              aria-label={
+                item.kind === "image"
+                  ? `Ouvrir ${item.label} dans le Lab`
+                  : `Ouvrir ${item.label} dans le Lab, ${formatDuration(item.durationMs)}`
+              }
               className="block rounded-chip focus-visible:outline-2"
             >
               <MediaCard item={item} width={140} height={120} />
