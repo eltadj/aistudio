@@ -4,7 +4,7 @@ import { login } from "./helpers";
 
 // S17 Costs (ST-12) on the seeded Moon Laundromat universe: a generation launched in the Lab
 // shows on the page with its estimate, its settlement and what that settlement rests on, and
-// the totals equal the ledger itself (GET /dev/cost-ledger).
+// the report agrees with the ledger itself (GET /dev/cost-ledger).
 
 test.beforeEach(async ({ page }) => {
   await login(page, E2E_ALLOWED_EMAIL);
@@ -44,10 +44,16 @@ test("a Lab generation appears on the Costs page with its estimate, settlement a
   await page.getByRole("tab", { name: "Modèle" }).click();
   await expect(page.getByTestId("cost-groups")).toContainText("fake.image");
 
-  // The spent total equals the ledger's own sum over the same generations.
+  // The report reads the ledger: this generation's settlement is the ledger's own row. Other
+  // specs running at the same time spend too (Claude actions), so only this row is compared.
+  const report = await (await page.request.get(`/api/v1/costs?since=${since}`)).json();
+  const mine = report.generations.find(
+    (g: { generation_id: string }) => g.generation_id === generationId,
+  );
+  expect(mine).toMatchObject({ settled_basis: "fake", backend_id: "fake.image" });
+  expect(Number(mine.settled_usd)).toBe(0);
   const ledger = await (await page.request.get(`/api/v1/dev/cost-ledger?since=${since}`)).json();
-  expect(Number(ledger.settled_usd)).toBe(0);
-  await expect(page.getByTestId("cost-kpi-spent")).toContainText("0,00");
+  expect(Number(ledger.settled_usd)).toBeGreaterThanOrEqual(Number(report.totals.spent_usd) - 1e-4);
 
   // Nothing was settled at a wrong rate; without a fal key the price check says why.
   await expect(page.getByTestId("cost-corrections-none")).toBeVisible();
