@@ -1,4 +1,5 @@
-"""GET /api/v1/health: database, storage, Temporal and configured providers."""
+"""GET /api/v1/health: database, storage, Temporal and configured providers.
+GET /api/v1/version: the release the API runs, without touching any service (ST-04)."""
 
 from __future__ import annotations
 
@@ -23,8 +24,20 @@ class CheckResult(BaseModel):
 class HealthReport(BaseModel):
     status: Literal["ok", "degraded"]
     version: str
+    release: str | None
     checks: dict[str, CheckResult]
     providers: list[str]
+
+
+class VersionOut(BaseModel):
+    version: str
+    release: str | None = None  # commit deployed (STUDIO_RELEASE), None outside a deploy
+
+
+@router.get("/version", response_model=VersionOut, summary="Release the API runs")
+async def get_version(settings: SettingsDep) -> VersionOut:
+    """Cheap and public: the deploy workflow waits for it, the console compares its own."""
+    return VersionOut(version=__version__, release=settings.studio_release)
 
 
 @router.get("/health", response_model=HealthReport, summary="Service health")
@@ -64,5 +77,9 @@ async def get_health(settings: SettingsDep, response: Response) -> HealthReport:
     if not ok:
         response.status_code = 503
     return HealthReport(
-        status="ok" if ok else "degraded", version=__version__, checks=checks, providers=providers
+        status="ok" if ok else "degraded",
+        version=__version__,
+        release=settings.studio_release,
+        checks=checks,
+        providers=providers,
     )

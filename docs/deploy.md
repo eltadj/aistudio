@@ -161,6 +161,36 @@ Puis reportez `MODAL_TOKEN_ID` et `MODAL_TOKEN_SECRET` (dans `~/.modal.toml`) su
 4. *Deploy*. Si le domaine final diffère de celui prévu, mettez à jour l’URI de redirection
    Google, la règle CORS de R2 et `CORS_ORIGINS` sur Fly.
 
+### Mettre à jour (après le premier déploiement)
+
+Les versions suivantes partent d’un seul endroit, le workflow GitHub **Deploy**
+(`.github/workflows/deploy.yml`) : quand la CI est verte sur la branche de production, il
+déploie l’API et le worker sur Fly.io (`fly deploy`, migrations comprises), attend que
+`GET /api/v1/version` donne le nouveau commit, puis seulement déploie la console sur Vercel au
+même commit. Les déploiements Git automatiques de Vercel sont coupés pour cette branche
+(`apps/web/vercel.json`, `git.deploymentEnabled`) : la console ne peut plus partir en avance
+sur l’API. Si les deux versions diffèrent malgré tout, la console affiche un bandeau « Mise à
+jour en cours » et propose de recharger.
+
+À configurer une fois dans GitHub → *Settings → Secrets and variables → Actions* (jamais dans
+une conversation ni dans le dépôt) :
+
+| Type | Nom | Valeur |
+|---|---|---|
+| Secret | `FLY_API_TOKEN` | `fly tokens create deploy -a <app-fly>` |
+| Secret | `VERCEL_TOKEN` | Vercel → *Account Settings → Tokens* |
+| Variable | `FLY_APP` | le nom de l’application Fly |
+| Variable | `VERCEL_ORG_ID` | l’ID de l’équipe Vercel (*Team Settings → General*) |
+| Variable | `VERCEL_PROJECT_ID` | l’ID du projet (*Project Settings → General*) |
+
+Sans eux, le workflow ne déploie rien et le dit (avertissement dans l’onglet *Actions*).
+
+**Retour arrière** : *Actions → Deploy → Run workflow*, avec le commit à remettre en ligne
+dans `ref`. Les migrations ne sont pas annulées : ne revenez pas avant un commit qui a ajouté
+une migration sans vérifier qu’elle est compatible avec l’ancien code. Dépannage rapide de la
+seule console : Vercel → *Deployments* → déploiement précédent → *Promote*, en sachant que le
+bandeau signalera l’écart avec l’API.
+
 La route proxy déclare `maxDuration = 300` : le flux des mises à jour en direct (SSE) est
 coupé toutes les 5 minutes au plus et l’`EventSource` se reconnecte seul (l’état du flux,
 dans le tiroir des tâches, passe brièvement à « Connexion… »).

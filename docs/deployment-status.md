@@ -1,6 +1,6 @@
 # État du déploiement réel
 
-Mis à jour le 21 décembre 2026 (ST-01). Ce document décrit ce qui tourne en ligne, ce qui a été vérifié et ce qui reste à tester. Les procédures sont dans [`deploy.md`](deploy.md).
+Mis à jour le 21 décembre 2026 (ST-04). Ce document décrit ce qui tourne en ligne, ce qui a été vérifié et ce qui reste à tester. Les procédures sont dans [`deploy.md`](deploy.md).
 
 Le dépôt est public. Ce document ne contient donc aucun secret, ni les identifiants internes des comptes (projets Google, Neon, Temporal, nom de l’application Fly). Le créateur les garde dans ses tableaux de bord et dans son fichier privé.
 
@@ -8,8 +8,8 @@ Le dépôt est public. Ce document ne contient donc aucun secret, ni les identif
 
 | Rôle | Service | Remarque |
 | --- | --- | --- |
-| Console (Next.js, `apps/web`) | Vercel, projet `aistudio`, région `fra1` | Connecté au dépôt GitHub : un push sur la branche de production redéploie la console |
-| API et worker (une image, deux groupes de processus) | Fly.io, région `fra`, une machine `api` et une machine `worker` (shared-cpu-1x, 1 Go) | Ne se redéploie **pas** tout seul depuis GitHub (ST-04) |
+| Console (Next.js, `apps/web`) | Vercel, projet `aistudio`, région `fra1` | Déployée par le workflow GitHub *Deploy* après l’API (ST-04) ; les déploiements Git automatiques de la branche de production sont coupés |
+| API et worker (une image, deux groupes de processus) | Fly.io, région `fra`, une machine `api` et une machine `worker` (shared-cpu-1x, 1 Go) | Déployés par le workflow GitHub *Deploy* après une CI verte, une fois ses secrets et variables configurés (ST-04) ; `GET /api/v1/version` donne le commit en service |
 | Base de données | Neon, Postgres 16 avec pgvector, connexion directe | Nécessaire pour `LISTEN/NOTIFY` (temps réel) |
 | Médias | Cloudflare R2, bucket privé, URL présignées, règle CORS limitée au domaine de la console | |
 | Orchestration | Temporal Cloud, file `studio` | |
@@ -42,4 +42,4 @@ Ils sont suivis par le jalon ST de [`plan.md`](plan.md), section 20.
 | --- | --- |
 | ST-02 | Flux temps réel coupé toutes les 5 minutes par Vercel ; le tiroir de jobs peut afficher un job terminé comme « en cours » |
 | ST-03 | Contrôle FFmpeg du pré-vol qui dépasse parfois 5 s sur une petite machine |
-| ST-04 | Console et API qui peuvent se retrouver à des versions différentes après un push |
+| ST-04 | Console et API qui pouvaient se retrouver à des versions différentes après un push. Corrigé dans le dépôt (workflow *Deploy*, bandeau de version dans la console) ; actif dès que les secrets `FLY_API_TOKEN`, `VERCEL_TOKEN` et les variables `FLY_APP`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` sont ajoutés dans GitHub |

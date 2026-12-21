@@ -102,6 +102,16 @@ export function useCapsule(entityId: string | undefined) {
   });
 }
 
+/** The commit the API runs (ST-04), checked every minute against the console's own. */
+export function useApiVersion() {
+  return useQuery({
+    queryKey: ["version"],
+    queryFn: async () => unwrap(await browserApi.GET("/api/v1/version")),
+    refetchInterval: 60_000,
+    retry: false,
+  });
+}
+
 /** Spent and reserved today (Lab and all scopes), for the budget pill. */
 export function useBudget() {
   return useQuery({

@@ -10,6 +10,7 @@ import { CommandPalette } from "./command-palette";
 import { FrameProvider, useFrame } from "./frame-provider";
 import { JobsDrawer } from "./jobs-drawer";
 import { LiveUpdates } from "./live-updates";
+import { ReleaseNotice } from "./release-notice";
 import { Rail } from "./rail";
 import { SelectionScope } from "./selection-scope";
 import { Shortcuts } from "./shortcuts";
@@ -78,6 +79,7 @@ function Grid({
       <TopBar email={email} logout={logout} />
       <Rail />
       <main id="main" className="min-h-0 overflow-y-auto">
+        <ReleaseNotice />
         {children}
       </main>
       <ClaudePanel />

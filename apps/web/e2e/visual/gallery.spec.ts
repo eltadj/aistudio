@@ -34,6 +34,7 @@ const SECTIONS = [
   "claude-cards",
   "start-form",
   "home",
+  "release-notice",
 ] as const;
 
 test.beforeEach(async ({ page }) => {

@@ -828,3 +828,19 @@ test.describe("component gallery: Claude's panel", () => {
     await expect(blocked.getByTestId("claude-error")).toContainText("Message refusé");
   });
 });
+
+test.describe("component gallery: release", () => {
+  test.beforeEach(async ({ page }) => {
+    await openGallery(page);
+  });
+
+  test("release notice: console and server at different commits, a reload offered", async ({
+    page,
+  }) => {
+    const notice = page.getByTestId("section-release-notice").getByTestId("release-notice");
+    await expect(notice).toHaveAttribute("role", "status");
+    await expect(notice).toContainText("l’interface (0c5f064)");
+    await expect(notice).toContainText("le serveur (288cc35)");
+    await expect(notice.getByRole("button", { name: "Recharger" })).toBeEnabled();
+  });
+});

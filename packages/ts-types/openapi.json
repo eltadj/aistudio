@@ -4882,6 +4882,17 @@
             "title": "Providers",
             "type": "array"
           },
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release"
+          },
           "status": {
             "enum": [
               "ok",
@@ -4898,6 +4909,7 @@
         "required": [
           "status",
           "version",
+          "release",
           "checks",
           "providers"
         ],
@@ -8827,6 +8839,30 @@
           }
         },
         "title": "ValidationReport",
+        "type": "object"
+      },
+      "VersionOut": {
+        "properties": {
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "VersionOut",
         "type": "object"
       },
       "VoiceBriefIn": {
@@ -15764,6 +15800,50 @@
         "summary": "Write Rules",
         "tags": [
           "universes"
+        ]
+      }
+    },
+    "/api/v1/version": {
+      "get": {
+        "description": "Cheap and public: the deploy workflow waits for it, the console compares its own.",
+        "operationId": "get_version_api_v1_version_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "Release the API runs",
+        "tags": [
+          "health"
         ]
       }
     }

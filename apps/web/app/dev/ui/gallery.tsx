@@ -50,6 +50,7 @@ import {
   ProfileCardDemo,
   SheetProgressDemo,
 } from "./journey-demo";
+import { ReleaseNoticeView } from "@/components/frame/release-notice";
 import { HomePartsDemo, StartFormDemo } from "./start-demo";
 import { VoiceStepDemo } from "./voice-demo";
 import { CanonStepDemo, ToastDemo } from "./canon-demo";
@@ -818,6 +819,20 @@ export function Gallery() {
         note="Actions rapides (Nouvel épisode attend M4), l’une en cours d’ouverture ; budgets à 17 % et 10 %, puis l’un à 87 % et l’autre épuisé ; rien à valider, 50+ références et une entrée au canon, chargement."
       >
         <HomePartsDemo />
+      </Section>
+
+      <Section
+        id="release-notice"
+        title="Version : console et serveur"
+        note="Pendant une mise en ligne, l’API passe d’abord : une page chargée entre les deux le dit et propose de recharger. Rien ne s’affiche quand les versions sont identiques ou inconnues."
+      >
+        <div className="max-w-3xl rounded-card border border-line">
+          <ReleaseNoticeView
+            consoleRelease="0c5f064a9d1e"
+            apiRelease="288cc35b7f20"
+            onReload={() => undefined}
+          />
+        </div>
       </Section>
     </main>
   );

@@ -45,3 +45,19 @@ async def test_health_ok_when_all_checks_pass(
     r = await _get(create_app(settings=make_settings(migrated_url), db=db))
     assert r.status_code == 200
     assert r.json()["status"] == "ok"
+
+
+async def test_version_gives_the_deployed_release_without_a_token(
+    db: Database, migrated_url: str
+) -> None:
+    """ST-04: the deploy workflow waits for the new release, the console compares its own."""
+    app = create_app(settings=make_settings(migrated_url, studio_release="abc1234"), db=db)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        r = await client.get("/api/v1/version")
+    assert r.status_code == 200
+    assert r.json()["release"] == "abc1234"
+    bare = create_app(settings=make_settings(migrated_url), db=db)
+    transport = httpx.ASGITransport(app=bare)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        assert (await client.get("/api/v1/version")).json()["release"] is None

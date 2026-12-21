@@ -56,6 +56,8 @@ class Settings(BaseSettings):
 
     # ---- runtime
     studio_env: Literal["dev", "test", "prod"] = "dev"
+    # Commit the API runs, set by the deploy workflow (ST-04); the console compares its own.
+    studio_release: str | None = None
     log_level: str = "INFO"
     log_json: bool = True
     config_dir: Path = Path("config")
