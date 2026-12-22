@@ -1,6 +1,6 @@
 # État du déploiement réel
 
-Mis à jour le 22 décembre 2026 (ST-25). Ce document décrit ce qui tourne en ligne, ce qui a été vérifié et ce qui reste à tester. Les procédures sont dans [`deploy.md`](deploy.md).
+Mis à jour le 22 décembre 2026 (ST-26). Ce document décrit ce qui tourne en ligne, ce qui a été vérifié et ce qui reste à tester. Les procédures sont dans [`deploy.md`](deploy.md).
 
 Le dépôt est public. Ce document ne contient donc aucun secret, ni les identifiants internes des comptes (projets Google, Neon, Temporal, nom de l’application Fly). Le créateur les garde dans ses tableaux de bord et dans son fichier privé.
 
@@ -8,8 +8,8 @@ Le dépôt est public. Ce document ne contient donc aucun secret, ni les identif
 
 | | Version | État |
 | --- | --- | --- |
-| **En ligne** (console et API) | `02db4b1`, 22 décembre 2026, 16 h 50 UTC | La version stabilisée (ST-01 à ST-24), et ST-25 : valider et refaire une image de planche, après le [test réel du créateur](audit/2026-12-22-test-reel-planches.md) |
-| Version précédente | `b6cf989` (ST-24, 22 décembre) | Pour un retour arrière, voir [`deploy.md`](deploy.md), « Mettre à jour » |
+| **En ligne** (console et API) | `45eccfa`, 22 décembre 2026, 18 h 12 UTC | La version stabilisée (ST-01 à ST-24) et les corrections du test réel du créateur : ST-25, [valider et refaire une image de planche](audit/2026-12-22-test-reel-planches.md) ; ST-26, un ancien échec daté et expliqué dans « Activité » |
+| Version précédente | `02db4b1` (ST-25, 22 décembre) | Pour un retour arrière, voir [`deploy.md`](deploy.md), « Mettre à jour » |
 
 Le workflow GitHub *Deploy* est configuré : chaque push dont la CI est verte met l’API puis la console en ligne. Ne rien pousser pendant une session de test du créateur, sauf avec `[skip ci]` pour une simple mise à jour de document : une mise en ligne redémarre le worker.
 
@@ -38,10 +38,10 @@ Le workflow GitHub *Deploy* est configuré : chaque push dont la CI est verte me
 - La page de connexion s’affiche (« Continuer avec Google ») et l’API refuse un visiteur non connecté.
 - Pré-vol (`scripts/preflight.py`) lancé sur Fly par le créateur : aucun échec. Il contrôle en plus le worker à l’écoute, la règle CORS de R2, FFmpeg et les modèles disponibles.
 
-## Vérifié en ligne sur `02db4b1`
+## Vérifié en ligne sur `45eccfa`
 
 - Aucune migration : la base n’est pas modifiée. L’API annonce ce commit et la console de production est au même.
-- La suite complète (serveur, navigateur, répétition de production, captures) est verte en CI sur ce commit. Le parcours des planches n’a pas été rejoué en ligne : il demande la session du créateur.
+- La suite complète (serveur, navigateur, répétition de production, captures) est verte en CI sur ce commit. Le parcours des planches et la vidéo d’un personnage du canon n’ont pas été rejoués en ligne : ils demandent la session du créateur, et la vidéo est payante.
 
 ## À valider par le créateur, avec les vraies API
 
