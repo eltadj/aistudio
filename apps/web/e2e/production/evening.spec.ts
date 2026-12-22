@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
@@ -35,6 +36,9 @@ const VIEWS = [
 const EXPRESSIONS = ["Neutre", "Joie", "Colère", "Tristesse", "Surprise", "Peur"];
 const UNIVERSE = "Les Veilleurs";
 const STYLE: RGB = [180, 60, 120];
+const STYLE_IMAGE = solidPng(640, 360, STYLE);
+// The universe's style image follows every new image (L2-06): a first concept starts from it.
+const STYLE_SHA = createHash("sha256").update(STYLE_IMAGE).digest("hex");
 const VIDEO_S = 6;
 
 interface Detail {
@@ -192,7 +196,7 @@ test("T0: an empty studio leads to a first universe, whose style image is kept",
   await chooser.setFiles({
     name: "style.png",
     mimeType: "image/png",
-    buffer: solidPng(640, 360, STYLE),
+    buffer: STYLE_IMAGE,
   });
   await expect(page.getByTestId("style-image")).toHaveCount(1);
   await page.getByTestId("create-universe").click();
@@ -250,7 +254,7 @@ test("T1: a character, from an idea to the canon, with no voice service and no m
   const first = await settled();
   expect(first.backend_id).toBe("fal.nano-banana-3");
   for (const [i, o] of first.outputs.entries())
-    await shows(`[data-testid="output-card"][data-output-id="${o.id}"]`, first, null, i);
+    await shows(`[data-testid="output-card"][data-output-id="${o.id}"]`, first, STYLE_SHA, i);
   const chosen = first.outputs[1]!;
   concept = chosen.asset.sha256;
   await page.locator(`[data-testid="output-card"][data-output-id="${chosen.id}"]`).click();
