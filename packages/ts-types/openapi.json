@@ -10314,6 +10314,25 @@
         "title": "ReferenceOverride",
         "type": "object"
       },
+      "ReferenceOverridesIn": {
+        "additionalProperties": false,
+        "properties": {
+          "overrides": {
+            "description": "All the changes of the person, in order; empty takes them back",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceOverride"
+            },
+            "maxItems": 50,
+            "title": "Overrides",
+            "type": "array"
+          }
+        },
+        "required": [
+          "overrides"
+        ],
+        "title": "ReferenceOverridesIn",
+        "type": "object"
+      },
       "ReferencePlanIn": {
         "additionalProperties": false,
         "properties": {
@@ -12235,6 +12254,126 @@
           "payoff"
         ],
         "title": "ThreadPaidOff",
+        "type": "object"
+      },
+      "UnitOut": {
+        "description": "A clip of an episode: what it holds, and exactly what its model would be asked for.",
+        "properties": {
+          "aspect": {
+            "enum": [
+              "9:16",
+              "16:9",
+              "1:1",
+              "4:3",
+              "3:4",
+              "21:9"
+            ],
+            "title": "Aspect",
+            "type": "string"
+          },
+          "backend_id": {
+            "title": "Backend Id",
+            "type": "string"
+          },
+          "cache_key": {
+            "description": "Changes when, and only when, the request would",
+            "title": "Cache Key",
+            "type": "string"
+          },
+          "duration_s": {
+            "title": "Duration S",
+            "type": "integer"
+          },
+          "episode_id": {
+            "format": "uuid",
+            "title": "Episode Id",
+            "type": "string"
+          },
+          "estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EstimateOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What making it would cost; none while a reference stands in the way"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/ReferenceLimitsOut"
+          },
+          "overrides": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceOverride"
+            },
+            "title": "Overrides",
+            "type": "array"
+          },
+          "planner_version": {
+            "title": "Planner Version",
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceProblemOut"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "prompt": {
+            "description": "The provider's text, tags placed",
+            "title": "Prompt",
+            "type": "string"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedReferenceOut"
+            },
+            "title": "References",
+            "type": "array"
+          },
+          "shots": {
+            "description": "Its shots, in order (ep14.sh04)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Shots",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "episode_id",
+          "key",
+          "shots",
+          "status",
+          "duration_s",
+          "aspect",
+          "backend_id",
+          "prompt",
+          "cache_key",
+          "references",
+          "problems",
+          "limits",
+          "overrides",
+          "planner_version",
+          "estimate"
+        ],
+        "title": "UnitOut",
         "type": "object"
       },
       "UniverseIn": {
@@ -20023,6 +20162,138 @@
         "summary": "Promote Output",
         "tags": [
           "capsules"
+        ]
+      }
+    },
+    "/api/v1/generation-units/{unit_id}": {
+      "get": {
+        "description": "A clip as it would be made now: its request on the canon of the moment, its price.",
+        "operationId": "get_unit_api_v1_generation_units__unit_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "unit_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Unit Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Unit",
+        "tags": [
+          "production"
+        ]
+      }
+    },
+    "/api/v1/generation-units/{unit_id}/reference-overrides": {
+      "put": {
+        "description": "Remove, replace, add or pin references of a clip. They are applied after the automatic\nchoice and kept from one compilation to the next; only this clip has to be made again.",
+        "operationId": "set_reference_overrides_api_v1_generation_units__unit_id__reference_overrides_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "unit_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Unit Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReferenceOverridesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Reference Overrides",
+        "tags": [
+          "production"
         ]
       }
     },

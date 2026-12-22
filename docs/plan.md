@@ -1452,8 +1452,9 @@ En phase 3, `score` est remplacé par une politique apprise (Thompson sampling s
 
 ```python
 def cache_key(kind: str, inputs: dict) -> str:
-    # inputs : ir (JSON canonique), sha256 de chaque référence, backend_id, version du modèle,
-    #          paramètres, version du template de prompt, version du planificateur
+    # inputs d'une unité : ce que le fournisseur reçoit, rien d'autre (M4-06) :
+    #          back end, modèle, opérateur, texte du prompt, sha256 et rôle de chaque référence
+    #          dans l'ordre, paramètres
     return sha256(json.dumps({"kind": kind, **inputs}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 ```
 
@@ -1905,7 +1906,8 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | GET | `/chat/messages?universe_id=&workspace=&exploration_id=&limit=` | Conversation d’une exploration (ou de la bibliothèque), la plus ancienne d’abord ; carte de génération avec son estimation du moment | L1-12 |
 | POST | `/chat/messages/{id}/cards/{index}/launch` | « Lancer » une carte de génération `{confirm_usd}` : une génération par variante, sur les specs affichées ; `Idempotency-Key` obligatoire, 409 si déjà lancée | L1-12 |
 | POST | `/workflows/{id}/signal` | `pause`, `resume`, `cancel`, `amend`, `replace_reference`, `regenerate`, `set_mode` | L2-09 |
-| PUT | `/generation-units/{id}/reference-overrides` | Surcharges manuelles du package de références | M4-04 |
+| GET | `/generation-units/{id}` | Un clip tel qu’il serait généré maintenant : demande exacte, références et raisons, problèmes, prix | M4-04 |
+| PUT | `/generation-units/{id}/reference-overrides` | Surcharges manuelles du package de références `{overrides[]}` ; seul ce clip est recompilé | M4-04 |
 | POST | `/takes/adopt` | Adopter une génération du Lab comme prise `{unit_id, generation_id}` | M7-03 |
 | GET | `/stream?universe_id=` | SSE étendu au Lab : `generation.updated`, `output.added`, `entity.updated`, `job.progress`, `autopilot.stopped` | U1-05 |
 
@@ -2757,9 +2759,9 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | M4-01 | `lower_story` via l’agent cinématographe (FakeLLM en test) | Somme des durées = cible ± 2 s ; chaque réplique dans un plan. État : livré le 22 décembre 2026 |
 | M4-02 | `derive_contracts` | Le bandage gauche de Mira devient un prédicat sur chaque plan où elle apparaît. État : livré le 22 décembre 2026 |
 | M4-03 | `group_units` | Tests par propriétés : aucune unité > durée max ; ordre et couverture des plans conservés. État : livré le 22 décembre 2026 |
-| M4-04 *(révisé)* | `plan_references` (rules-1) avec capsule en vigueur au `story_pos` et `reference_overrides` (`PUT /generation-units/{id}/reference-overrides`) | Contraintes dures respectées ; taille ≤ limite ; résultat déterministe ; une surcharge invalide seulement son unité ; une capsule v2 publiée à l’ép. 20 n’affecte pas l’ép. 19 |
-| M4-05 *(révisé)* | Dialecte Muse (Jinja2), numérotation des balises, sortie en `GenerationSpec` | Snapshots ; chaque `@ImageN` a son média ; la spec produite est acceptée par `build` des deux back ends Muse |
-| M4-06 | `cache_key`, `artifacts`, `artifact_edges`, `invalidate` | Modifier une réplique invalide seulement son unité et ses descendants |
+| M4-04 *(révisé)* | `plan_references` (rules-1) avec capsule en vigueur au `story_pos` et `reference_overrides` (`PUT /generation-units/{id}/reference-overrides`) | Contraintes dures respectées ; taille ≤ limite ; résultat déterministe ; une surcharge invalide seulement son unité ; une capsule v2 publiée à l’ép. 20 n’affecte pas l’ép. 19. État : livré le 22 décembre 2026 |
+| M4-05 *(révisé)* | Dialecte Muse (Jinja2), numérotation des balises, sortie en `GenerationSpec` | Snapshots ; chaque `@ImageN` a son média ; la spec produite est acceptée par `build` des deux back ends Muse. État : livré le 22 décembre 2026 |
+| M4-06 | `cache_key`, `artifacts`, `artifact_edges`, `invalidate` | Modifier une réplique invalide seulement son unité et ses descendants. État : livré le 22 décembre 2026 |
 
 ### M5 — Orchestration et agents (semaines 7 et 8)
 

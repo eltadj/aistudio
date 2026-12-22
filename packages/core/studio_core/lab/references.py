@@ -38,6 +38,7 @@ from studio_core.ir.lab import GenerationSpec, ReferenceOverride, SpecReference
 from studio_core.ir.prompt import MentionSegment, PromptDoc, RefSegment, TextSegment
 from studio_core.lab.manifests import published_capsules
 from studio_core.lab.style import style_anchors
+from studio_core.ledger.store import MAIN
 
 PLANNER_VERSION = "rules-1-lab"
 
@@ -48,10 +49,10 @@ Source = Literal["auto", "manual", "pinned"]
 _SCOPE_RANK: dict[str, int] = {"canonical": 0, "approved": 1, "candidate": 2, "temporary": 3}
 _TAG_PREFIX: dict[str, str] = {"image": "Image", "video": "Video", "audio": "Audio"}
 # Capsule roles the complement by score may use (never a negative, a voice or a motion).
-_FILL_ROLES = frozenset({"anchor", "view", "expression", "outfit", "detail", "plate"})
-_PERSON_KINDS = frozenset({"character", "creature"})
+FILL_ROLES = frozenset({"anchor", "view", "expression", "outfit", "detail", "plate"})
+PERSON_KINDS = frozenset({"character", "creature"})
 # Role of an image, video or sound the person brings: an image to follow, a movement, a voice.
-_TEMPORARY_ROLES: dict[str, RefRole] = {
+TEMPORARY_ROLES: dict[str, RefRole] = {
     "image": RefRole.KEYFRAME,
     "video": RefRole.MOTION,
     "audio": RefRole.VOICE,
@@ -74,6 +75,7 @@ class Candidate:
     approved_at: datetime | None
     created_at: datetime
     lighting: str | None = None  # a plate's time of day (L2-01)
+    tags: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,7 +150,7 @@ def ref_role(entity_kind: str, capsule_role: str) -> RefRole:
     return RefRole.IDENTITY
 
 
-def _by_outfit(items: Iterable[Candidate], outfit: str | None) -> list[Candidate]:
+def by_outfit(items: Iterable[Candidate], outfit: str | None) -> list[Candidate]:
     """Same rule as the ReferenceIndex: that outfit, else items with none, never another."""
     items = list(items)
     if outfit is None:
@@ -177,7 +179,7 @@ def outfits_of(entity: MentionedEntity) -> list[str | None]:
     return [usual, *sorted({i.outfit for i in images if i.outfit is not None} - {usual})]
 
 
-def _front_first(items: Iterable[Candidate]) -> list[Candidate]:
+def front_first(items: Iterable[Candidate]) -> list[Candidate]:
     return sorted(
         items,
         key=lambda i: (
@@ -189,7 +191,7 @@ def _front_first(items: Iterable[Candidate]) -> list[Candidate]:
     )
 
 
-def _nearest(items: Iterable[Candidate], yaw: int) -> list[Candidate]:
+def nearest(items: Iterable[Candidate], yaw: int) -> list[Candidate]:
     """Views ranked by their angle to `yaw`; ties to eye level, anchors, then the oldest."""
     return sorted(
         (i for i in items if i.view_yaw is not None),
@@ -204,7 +206,7 @@ def _nearest(items: Iterable[Candidate], yaw: int) -> list[Candidate]:
 
 
 @dataclass
-class _Picker:
+class Picker:
     """The references chosen so far, with the outfit each entity is shown in."""
 
     limits: Limits
@@ -309,7 +311,7 @@ def plan_lab_references(
        model's maximum (a blocking problem), and a second outfit is reported.
     """
     outfits = {k: v for k, v in (outfits or {}).items() if v}
-    picker = _Picker(limits=limits, outfits=dict(outfits))
+    picker = Picker(limits=limits, outfits=dict(outfits))
     problems: list[Problem] = []
     shown = [
         e
@@ -335,7 +337,7 @@ def plan_lab_references(
             images = [i for i in images if i.outfit is None]
         if worn is not None:
             outfits[eid] = worn
-        wanted = _by_outfit(images, worn)
+        wanted = by_outfit(images, worn)
         if not images:
             problems.append(
                 Problem(
@@ -350,27 +352,27 @@ def plan_lab_references(
             # the scene happens (the compiler knows, docs/plan.md 11).
             plates = [i for i in wanted if i.capsule_role == "plate"]
             anchors = (
-                _front_first(i for i in plates if i.lighting is None)
-                + _front_first(i for i in wanted if i.is_anchor)
-                + _front_first(i for i in plates if i.lighting is not None)
+                front_first(i for i in plates if i.lighting is None)
+                + front_first(i for i in wanted if i.is_anchor)
+                + front_first(i for i in plates if i.lighting is not None)
             )
             reason, phrase = "plaque du lieu", "location plate"
             if anchors and anchors[0].capsule_role != "plate":
                 reason, phrase = "référence officielle", "anchor"
         else:
             # In an outfit without an official image, the usual one still gives the face.
-            anchors = _front_first(i for i in wanted if i.is_anchor) or _front_first(
+            anchors = front_first(i for i in wanted if i.is_anchor) or front_first(
                 i for i in images if i.is_anchor and i.outfit is None
             )
             reason = (
                 "référence officielle de face"
-                if entity.kind in _PERSON_KINDS
+                if entity.kind in PERSON_KINDS
                 else "référence officielle"
             )
-            phrase = "front anchor" if entity.kind in _PERSON_KINDS else "anchor"
+            phrase = "front anchor" if entity.kind in PERSON_KINDS else "anchor"
         if anchors:
             first = anchors[0]
-            if entity.kind in _PERSON_KINDS and first.view_yaw not in (None, 0):
+            if entity.kind in PERSON_KINDS and first.view_yaw not in (None, 0):
                 reason, phrase = "référence officielle", "anchor"
             picker.take(entity, first, label=f"{entity.name}, {phrase}", reason=reason)
         else:
@@ -381,14 +383,14 @@ def plan_lab_references(
                     entity_id=eid,
                 )
             )
-        if entity.kind in _PERSON_KINDS and not full(entity):
+        if entity.kind in PERSON_KINDS and not full(entity):
             views = [
                 i
-                for i in _nearest(wanted, camera.yaw)
+                for i in nearest(wanted, camera.yaw)
                 if i.capsule_role in ("anchor", "view", "outfit") and not picker.has(i.asset_id)
             ]
             if not views and worn is not None:  # the outfit goes along, whatever its angle
-                views = _front_first(
+                views = front_first(
                     i for i in wanted if i.outfit == worn and not picker.has(i.asset_id)
                 )
             if views:
@@ -453,7 +455,7 @@ def plan_lab_references(
             everyday = item.outfit is None and item.capsule_role in ("view", "outfit")
             if everyday and worn in dressed[entity.ref.entity_id]:
                 continue  # the usual clothes, whole: they would fight the outfit
-            if item.media != "image" or item.capsule_role not in _FILL_ROLES:
+            if item.media != "image" or item.capsule_role not in FILL_ROLES:
                 continue
             if picker.has(item.asset_id):
                 continue
@@ -477,7 +479,7 @@ def plan_lab_references(
         picker.take(entity, item, label=label, reason=_fill_reason(item, camera, config))
 
     references = apply_overrides(picker.chosen, overrides, scopes or {})
-    problems += _check(references, limits, entities)
+    problems += check_limits(references, limits, entities)
     return LabReferencePlan(references=references, problems=problems, limits=limits)
 
 
@@ -577,7 +579,7 @@ _NOT_TAKEN = {
 }
 
 
-def _check(
+def check_limits(
     references: Sequence[SpecReference], limits: Limits, entities: Sequence[MentionedEntity]
 ) -> list[Problem]:
     problems = []
@@ -657,6 +659,11 @@ def render_prompt(
     return " ".join("".join(parts).split())
 
 
+def several_people(names: Sequence[str], config: LabReferencesConfig) -> str:
+    """People shown together stay distinct."""
+    return config.several_people.format(names=f"{', '.join(names[:-1])} and {names[-1]}")
+
+
 def guidance(
     references: Sequence[SpecReference],
     entities: Sequence[MentionedEntity],
@@ -669,11 +676,10 @@ def guidance(
     sent = {
         r.item.entity.entity_id for r in references if r.item.entity and r.item.media != "audio"
     }
-    people = [e.name for e in entities if e.kind in _PERSON_KINDS and e.ref.entity_id in sent]
+    people = [e.name for e in entities if e.kind in PERSON_KINDS and e.ref.entity_id in sent]
     said = []
     if len(people) > 1:
-        names = f"{', '.join(people[:-1])} and {people[-1]}"
-        said.append(config.several_people.format(names=names))
+        said.append(several_people(people, config))
     styles = [tags[i] for i in style_ids if i in tags]
     if styles:
         said.append(config.style_prompt.format(tags=" ".join(styles)))
@@ -760,17 +766,36 @@ async def load_mentioned(
     assets: AssetService | None = None,
     story_pos: int | None = None,
 ) -> list[MentionedEntity]:
-    """The mentioned entities of the universe, mention order, with their approved items.
+    """The mentioned entities of the universe, mention order, with their approved items
+    (`load_entities`)."""
+    return await load_entities(
+        session,
+        universe_id,
+        [r.entity_id for r in prompt.mentioned()],
+        assets=assets,
+        story_pos=story_pos,
+    )
 
-    With `assets`, a canonical entity whose capsule is published on `main` offers the items
+
+async def load_entities(
+    session: AsyncSession,
+    universe_id: UUID,
+    ids: Sequence[UUID],
+    *,
+    assets: AssetService | None = None,
+    story_pos: int | None = None,
+    branch: str = MAIN,
+) -> list[MentionedEntity]:
+    """These entities of the universe, in this order, with their approved items.
+
+    With `assets`, a canonical entity whose capsule is published on `branch` offers the items
     of the manifest in force only, its anchors being the manifest's (L1-11): an item approved
     since is not canon yet, and one retired since stays until a new version is published
     (L2-05). Without a readable manifest, its approved items stay. At a
     `story_pos`, the version in force is the one published at or before it (L2-02)."""
-    refs = prompt.mentioned()
-    if not refs:
+    ids = list(dict.fromkeys(ids))
+    if not ids:
         return []
-    ids = [r.entity_id for r in refs]
     e = models.Entity
     rows = {
         row.id: row
@@ -781,7 +806,7 @@ async def load_mentioned(
     missing = [str(i) for i in ids if i not in rows]
     if missing:
         raise InvalidInput(
-            "the prompt mentions entities that are not in this universe",
+            "these entities are not in this universe",
             field="prompt_doc.segments",
             entity_ids=missing,
         )
@@ -789,7 +814,9 @@ async def load_mentioned(
     capsules = {}
     if assets is not None:
         canonical = [i for i in ids if rows[i].lifecycle == "canonical"]
-        capsules = await published_capsules(session, assets, canonical, story_pos=story_pos)
+        capsules = await published_capsules(
+            session, assets, canonical, story_pos=story_pos, branch=branch
+        )
     listed = {
         entity_id: {item.asset_id for item in published.manifest.items}
         for entity_id, published in capsules.items()
@@ -810,7 +837,7 @@ async def load_mentioned(
     live = {(i.entity_id, i.asset_id, i.role) for i, _ in found if i.status == "approved"}
     items: dict[UUID, list[Candidate]] = {i: [] for i in ids}
     for item, asset in found:
-        if asset.kind not in _TEMPORARY_ROLES:
+        if asset.kind not in TEMPORARY_ROLES:
             continue
         key = (item.entity_id, item.asset_id, item.role)
         if item.entity_id in listed and asset.id not in listed[item.entity_id]:
@@ -832,6 +859,7 @@ async def load_mentioned(
                 approved_at=item.approved_at,
                 created_at=item.created_at,
                 lighting=item.attrs.get("lighting"),
+                tags=tuple(item.tags),
             )
         )
     versions: dict[UUID, int] = {}
@@ -884,7 +912,7 @@ async def temporary_references(
                     asset_id=asset.id,
                     sha256=asset.sha256,
                     media=asset.kind,
-                    role=_TEMPORARY_ROLES[asset.kind],
+                    role=TEMPORARY_ROLES[asset.kind],
                     label=f"{asset.kind} {number}",
                     reason=reason,
                 ),
@@ -896,19 +924,29 @@ async def temporary_references(
 
 
 __all__ = [
+    "FILL_ROLES",
+    "PERSON_KINDS",
     "PLANNER_VERSION",
     "Candidate",
     "LabReferencePlan",
     "Limits",
     "MentionedEntity",
+    "Picker",
     "Problem",
     "apply_overrides",
+    "by_outfit",
+    "check_limits",
+    "front_first",
+    "load_entities",
     "load_mentioned",
+    "nearest",
     "plan_lab_references",
     "ref_role",
     "render_prompt",
     "rescope",
     "scopes_of",
+    "several_people",
+    "style_references",
     "tags_by_asset",
     "temporary_references",
 ]

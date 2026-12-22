@@ -132,6 +132,13 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   from and what came of it: `lab/lineage.py`, `lab/lineage-graph.tsx`.
   Agents read canon through `studio_core/agents/tools.py` (`get_entity_state`, docs/plan.md 14).
   User notices: `toast()` from `apps/web/lib/toast.ts`.
+- Compiler (M4): pure passes in `studio_core/compiler` (`lowering.py`, `contracts.py`, `units.py`, `references.py`
+  rules-1, `dialects`, `emit.py`), settings in `config/production.yaml`; `production/compile.py` (`EpisodeCompiler`)
+  runs them on the database at any time: it keeps a unit's row, takes and `reference_overrides`, and calls no
+  provider. What the canon says is read at the shot's `story_pos` on the episode's branch (`Projector.worlds`).
+  Build graph: `buildgraph` (`cache_key` of what the provider receives; nothing is ever marked dirty, another
+  input is another key; `BuildGraph.lookup`, `invalidate`). Agents of an episode: `agents/production.py`. Production
+  DTOs: `services/api/production_schemas.py`, clip routes `routers/units.py`.
 - Start and home: `/welcome` (`components/start`, S2) creates a universe (`lib/start.ts` builds the
   body: logline = first paragraph of `bible_md`, `style` = format, episode_s, guide, anchors) or
   imports the demo (`POST /universes/demo`, idempotent); `/` (`components/home`, S1) works on the

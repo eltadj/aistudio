@@ -13,3 +13,10 @@ shots:
 # group_units: shots generated together, in one clip.
 units:
   max_shots: 5
+
+# plan_references (rules-1): the images and voices sent with a clip. The margin, the weights of
+# the score and the quota per kind are those of the Lab (config/lab_presets.yaml, references).
+references:
+  plates: 2 # images of the place
+  # The plates of a place that suit the time of day of a scene (L2-01 gives a plate its light).
+  lighting: { dawn: dusk, day: day, dusk: dusk, night: night }

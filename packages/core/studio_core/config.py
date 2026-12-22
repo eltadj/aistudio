@@ -581,6 +581,19 @@ class UnitsConfig(BaseModel):
     max_shots: int = Field(ge=1, le=10)
 
 
+class UnitReferencesConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    plates: int = Field(ge=1, le=6)
+    lighting: dict[Literal["dawn", "day", "dusk", "night"], str]
+
+    @model_validator(mode="after")
+    def _every_time(self) -> UnitReferencesConfig:
+        if missing := {"dawn", "day", "dusk", "night"} - set(self.lighting):
+            raise ValueError(f"references.lighting lacks {sorted(missing)}")
+        return self
+
+
 class ProductionConfig(BaseModel):
     """How an episode is compiled (production.yaml)."""
 
@@ -588,6 +601,7 @@ class ProductionConfig(BaseModel):
 
     shots: ShotsConfig
     units: UnitsConfig
+    references: UnitReferencesConfig
 
 
 def load_production_config(config_dir: Path) -> ProductionConfig:

@@ -37,6 +37,7 @@ from services.api.routers import (
     references,
     sheets,
     stream,
+    units,
     universes,
     voices,
     workflows,
@@ -53,6 +54,7 @@ from studio_core.config import (
     load_lab_presets,
     load_lint_config,
     load_llm_config,
+    load_production_config,
     load_ui_config,
     load_voices_config,
     load_workflows_config,
@@ -95,6 +97,7 @@ def create_app(
         app.state.ui_config = load_ui_config(s.config_dir)
         app.state.workflows_config = load_workflows_config(s.config_dir)
         app.state.lab_presets = load_lab_presets(s.config_dir)
+        app.state.production_config = load_production_config(s.config_dir)
         app.state.capsules_config = load_capsules_config(s.config_dir, app.state.lab_presets)
         app.state.voices_config = load_voices_config(
             s.config_dir, [m.voices for m in app.state.capabilities if m.voices]
@@ -194,6 +197,7 @@ def create_app(
     api.include_router(capabilities.router)
     api.include_router(mentions.router)
     api.include_router(references.router)
+    api.include_router(units.router)
     api.include_router(assist.router)
     api.include_router(chat.router)
     api.include_router(stream.router)

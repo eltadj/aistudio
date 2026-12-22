@@ -1535,6 +1535,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/generation-units/{unit_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Unit
+         * @description A clip as it would be made now: its request on the canon of the moment, its price.
+         */
+        get: operations["get_unit_api_v1_generation_units__unit_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generation-units/{unit_id}/reference-overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Reference Overrides
+         * @description Remove, replace, add or pin references of a clip. They are applied after the automatic
+         *     choice and kept from one compilation to the next; only this clip has to be made again.
+         */
+        put: operations["set_reference_overrides_api_v1_generation_units__unit_id__reference_overrides_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/generations": {
         parameters: {
             query?: never;
@@ -6536,6 +6577,14 @@ export interface components {
             /** Target Asset Id */
             target_asset_id?: string | null;
         };
+        /** ReferenceOverridesIn */
+        ReferenceOverridesIn: {
+            /**
+             * Overrides
+             * @description All the changes of the person, in order; empty takes them back
+             */
+            overrides: components["schemas"]["ReferenceOverride"][];
+        };
         /** ReferencePlanIn */
         ReferencePlanIn: {
             /** @description Story time of the scene: canonical entities bring the capsule in force then (default: the latest) */
@@ -7457,6 +7506,61 @@ export interface components {
              * @enum {string}
              */
             type: "ThreadPaidOff";
+        };
+        /**
+         * UnitOut
+         * @description A clip of an episode: what it holds, and exactly what its model would be asked for.
+         */
+        UnitOut: {
+            /**
+             * Aspect
+             * @enum {string}
+             */
+            aspect: "9:16" | "16:9" | "1:1" | "4:3" | "3:4" | "21:9";
+            /** Backend Id */
+            backend_id: string;
+            /**
+             * Cache Key
+             * @description Changes when, and only when, the request would
+             */
+            cache_key: string;
+            /** Duration S */
+            duration_s: number;
+            /**
+             * Episode Id
+             * Format: uuid
+             */
+            episode_id: string;
+            /** @description What making it would cost; none while a reference stands in the way */
+            estimate: components["schemas"]["EstimateOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            limits: components["schemas"]["ReferenceLimitsOut"];
+            /** Overrides */
+            overrides: components["schemas"]["ReferenceOverride"][];
+            /** Planner Version */
+            planner_version: string;
+            /** Problems */
+            problems: components["schemas"]["ReferenceProblemOut"][];
+            /**
+             * Prompt
+             * @description The provider's text, tags placed
+             */
+            prompt: string;
+            /** References */
+            references: components["schemas"]["PlannedReferenceOut"][];
+            /**
+             * Shots
+             * @description Its shots, in order (ep14.sh04)
+             */
+            shots: string[];
+            /** Status */
+            status: string;
         };
         /** UniverseIn */
         UniverseIn: {
@@ -11956,6 +12060,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CapsuleItemOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_unit_api_v1_generation_units__unit_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    set_reference_overrides_api_v1_generation_units__unit_id__reference_overrides_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferenceOverridesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitOut"];
                 };
             };
             /** @description Client error */
