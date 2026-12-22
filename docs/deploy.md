@@ -184,6 +184,9 @@ une conversation ni dans le dépôt) :
 | Variable | `VERCEL_ORG_ID` | l’ID de l’équipe Vercel (*Team Settings → General*) |
 | Variable | `VERCEL_PROJECT_ID` | l’ID du projet (*Project Settings → General*) |
 
+Les deux secrets vont dans *Repository secrets* (ou dans l’environnement GitHub `production`,
+que le workflow lit aussi). Un jeton n’est jamais une variable : une variable se lit en clair.
+
 Sans eux, le workflow ne déploie rien et le dit (avertissement dans l’onglet *Actions*).
 
 Une fois les cinq réglages en place : *Actions → Deploy → Run workflow* (laissez `ref` vide)
