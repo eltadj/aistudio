@@ -66,6 +66,19 @@ async def _poison_snapshot(db: Database, mira: uuid.UUID) -> None:
         )
 
 
+async def test_worlds_at_several_times_equal_one_reading_each(db: Database) -> None:
+    """M4-02: the shots of an episode read the ledger once."""
+    uid, mira = await _setup(db)
+    wanted = [story_pos(12, 2, 1), story_pos(1, 1), story_pos(0), story_pos(12, 1, 9), 0]
+    async with db.session() as s:
+        p = Projector(s)
+        worlds = await p.worlds(uid, wanted)
+        assert await p.worlds(uid, []) == {}
+        for pos in wanted:
+            assert worlds[pos] == await p.world(uid, at=pos)
+    assert [bool(worlds[pos].entity(mira).conditions) for pos in wanted] == [True] + [False] * 4
+
+
 async def test_state_changes_between_episodes(db: Database) -> None:
     uid, mira = await _setup(db)
     async with db.session() as s:

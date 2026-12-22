@@ -14,7 +14,8 @@ from studio_core.ledger.events import EventOp
 
 
 class LintFinding(BaseModel):
-    """One rule found violated. `op_index` points into the change set's ops, when known."""
+    """One rule found violated. `op_index` points into the change set's ops (or the subject's
+    `parts`), when known."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -33,13 +34,15 @@ class LintSubject:
 
     `entity_ids` are the entities known to be in scope (cast, location, op subjects);
     entities named in the text are added by the linter. `at` is the story time the text
-    happens at (derived rules read the canon there); None means the branch head.
+    happens at (derived rules read the canon there); None means the branch head. `parts` are
+    texts a finding must be located in, as in an op (the shots of an episode).
     """
 
     universe_id: UUID
     branch: str
     ops: Sequence[EventOp] = ()
     text: str = ""
+    parts: Sequence[str] = ()
     entity_ids: frozenset[UUID] = field(default_factory=frozenset)
     at: int | None = None
 

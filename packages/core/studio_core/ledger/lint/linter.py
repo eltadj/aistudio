@@ -26,9 +26,16 @@ from studio_core.config import LintConfig
 from studio_core.db import models
 from studio_core.errors import NotFound
 from studio_core.ir.base import story_pos
+from studio_core.ir.shot import ShotIR
 from studio_core.ir.story import StoryIR
 from studio_core.ledger.lint.base import LintFinding, LintSubject
-from studio_core.ledger.lint.render import op_segments, render_story, story_entity_ids
+from studio_core.ledger.lint.render import (
+    op_segments,
+    render_shot,
+    render_story,
+    shot_entity_ids,
+    story_entity_ids,
+)
 from studio_core.ledger.lint.rules import (
     AnyRule,
     DerivedRule,
@@ -83,6 +90,14 @@ class _Entity:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class ShotFinding:
+    """A rule a shot breaks; `shot_id` is None when the finding is about the whole."""
+
+    shot_id: str | None
+    finding: LintFinding
+
+
 Segments = Sequence[tuple[int | None, str]]
 
 
@@ -107,6 +122,46 @@ class UniverseLinter:
             )
         )
 
+    async def lint_shots(
+        self, universe_id: UUID, branch: str, shots: Sequence[ShotIR]
+    ) -> list[ShotFinding]:
+        """`lint_shots` (docs/plan.md 11): the rules of the canon on the shots, and whatever a
+        shot shows that is not in the canon yet at its time."""
+        if not shots:
+            return []
+        worlds = await Projector(self.session).worlds(
+            universe_id, [s.time.pos for s in shots], branch=branch
+        )
+        found = [
+            ShotFinding(
+                shot_id=shot.shot_id,
+                finding=LintFinding(
+                    rule_id="not-in-canon-yet",
+                    severity="blocker",
+                    message=f"{ref.slug} is not in the canon at this point of the story",
+                    evidence=ref.slug,
+                ),
+            )
+            for shot in shots
+            for ref in dict.fromkeys([shot.location, *(p.entity for p in shot.placements)])
+            if not worlds[shot.time.pos].entity(ref.entity_id).exists
+        ]
+        findings = await self.lint(
+            LintSubject(
+                universe_id=universe_id,
+                branch=branch,
+                parts=[render_shot(s) for s in shots],
+                entity_ids=frozenset().union(*(shot_entity_ids(s) for s in shots)),
+                at=shots[-1].time.pos,
+            )
+        )
+        return found + [
+            ShotFinding(
+                shot_id=shots[f.op_index].shot_id if f.op_index is not None else None, finding=f
+            )
+            for f in findings
+        ]
+
     async def lint(self, subject: LintSubject) -> list[LintFinding]:
         universe = await self.session.get(models.Universe, subject.universe_id)
         if universe is None:
@@ -127,6 +182,7 @@ class UniverseLinter:
         if subject.text.strip():
             segments.append((None, subject.text.strip()))
         segments.extend(op_segments(subject.ops, name))
+        segments.extend(enumerate(subject.parts))
         if not segments:
             return []
         full_text = "\n".join(text for _, text in segments)

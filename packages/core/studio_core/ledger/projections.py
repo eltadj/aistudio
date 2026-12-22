@@ -393,6 +393,26 @@ class Projector:
         events = await self.store.read(universe_id, branch, to_pos=MAX_POS if at is None else at)
         return fold_world(events, None, superseded)
 
+    async def worlds(
+        self, universe_id: UUID, positions: Iterable[int], *, branch: str = MAIN
+    ) -> dict[int, WorldState]:
+        """The world at several story times, in one reading of the ledger (the shots of an
+        episode)."""
+        wanted = sorted(set(positions))
+        if not wanted:
+            return {}
+        superseded = await self._superseded(universe_id, branch)
+        events = await self.store.read(universe_id, branch, to_pos=wanted[-1])
+        out: dict[int, WorldState] = {}
+        world, start = WorldState(), 0
+        for pos in wanted:
+            end = start
+            while end < len(events) and events[end].story_pos <= pos:
+                end += 1
+            world = fold_world(events[start:end], world, superseded)
+            out[pos], start = world, end
+        return out
+
     async def _usable_snapshot(
         self, universe_id: UUID, entity_id: UUID, at: int, branch: str
     ) -> models.EntityStateSnapshot | None:

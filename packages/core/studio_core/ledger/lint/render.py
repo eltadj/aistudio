@@ -1,10 +1,11 @@
-"""Readable text of what is linted: change set ops and story scripts."""
+"""Readable text of what is linted: change set ops, story scripts and shots."""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from uuid import UUID
 
+from studio_core.ir.shot import ShotIR
 from studio_core.ir.story import StoryIR
 from studio_core.ledger.events import (
     AnomalyRecorded,
@@ -84,6 +85,22 @@ def render_story(story: StoryIR) -> str:
                 delivery = f" ({line.delivery})" if line.delivery else ""
                 lines.append(f"    {line.speaker.slug.upper()}{delivery}: {line.text}")
     return "\n".join(lines)
+
+
+def render_shot(shot: ShotIR) -> str:
+    """What a shot shows and says, as the lint reads it."""
+    lines = [f"[{shot.shot_id}] {shot.location.slug}: {shot.description}"]
+    lines += [f"  {p.entity.slug} {p.action}" for p in shot.placements if p.action]
+    lines += [f"  {line.speaker.slug.upper()}: {line.text}" for line in shot.dialogue]
+    return "\n".join(lines)
+
+
+def shot_entity_ids(shot: ShotIR) -> frozenset[UUID]:
+    return frozenset(
+        {shot.location.entity_id}
+        | {p.entity.entity_id for p in shot.placements}
+        | {line.speaker.entity_id for line in shot.dialogue}
+    )
 
 
 def story_entity_ids(story: StoryIR) -> frozenset[UUID]:

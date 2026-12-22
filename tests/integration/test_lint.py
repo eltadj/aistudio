@@ -13,7 +13,7 @@ from sqlalchemy import update
 from studio_core.config import load_lint_config
 from studio_core.db import models
 from studio_core.db.session import Database
-from studio_core.ir import story_pos
+from studio_core.ir import EntityRef, Placement, story_pos
 from studio_core.ledger.changesets import ChangeSetService
 from studio_core.ledger.events import (
     AnomalyRecorded,
@@ -27,7 +27,7 @@ from studio_core.ledger.lint.linter import UniverseLinter
 from studio_core.ledger.store import MAIN, EventStore, create_universe
 from studio_core.providers.fake import FakeLLM
 from studio_core.providers.llm import LLMCall
-from tests.factories import GUS, MIRA, story
+from tests.factories import GUS, MIRA, shot, story
 
 pytestmark = pytest.mark.integration
 DEMO = yaml.safe_load(Path("config/demo/moon_laundromat.yaml").read_text(encoding="utf-8"))
@@ -200,3 +200,22 @@ async def test_change_set_gate_uses_the_linter(db: Database, demo: uuid.UUID) ->
             summary="shelf",
         )
         assert assumed.status == "awaiting_approval"
+
+
+async def test_shots_are_linted_one_by_one(db: Database, demo: uuid.UUID) -> None:
+    """M4-02: a rule broken by a shot names the shot, as does an entity not in the canon yet."""
+    fine = shot(1).model_copy(update={"description": "Mira folds the laundry by dryer 3."})
+    broken = shot(2).model_copy(update={"description": "Gus climbs on dryer 7."})
+    stranger = EntityRef(entity_id=uuid.uuid4(), slug="stranger")
+    unknown = shot(3).model_copy(update={"placements": [Placement(entity=stranger)]})
+    async with db.session() as s:
+        lint = linter(s, FakeLLM(judge))
+        assert await lint.lint_shots(demo, "ep-14", []) == []
+        assert await lint.lint_shots(demo, "ep-14", [fine]) == []
+        found = await lint.lint_shots(demo, "ep-14", [fine, broken, unknown])
+    assert sorted((f.shot_id, f.finding.rule_id) for f in found if f.shot_id) == [
+        ("ep14.sh02", "laundromat-six-dryers"),
+        ("ep14.sh03", "not-in-canon-yet"),
+    ]
+    # The judge's evidence is not a passage of a shot: the finding is about the whole.
+    assert [f.finding.rule_id for f in found if f.shot_id is None] == ["gus-cannot-climb"]
