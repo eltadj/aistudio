@@ -65,7 +65,7 @@ import {
   assetMedia,
   modelLabel,
 } from "@/lib/lab";
-import { mediaRatio } from "@/lib/media";
+import { formatDuration, mediaRatio } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { isTypingTarget } from "@/lib/shortcuts";
 import { useViewer, useViewerStore } from "@/lib/viewer";
@@ -213,7 +213,8 @@ function Cell({
       <button
         type="button"
         aria-pressed={current}
-        aria-label={`Voir ${cell.label}`}
+        // The clip's length is written on it: the name says it too.
+        aria-label={`Voir ${cell.label}${o && isClip(o.asset) ? ` ${formatDuration(o.asset.duration_ms ?? null)}` : ""}`}
         title={yaw !== null && yaw !== undefined ? formatYaw(yaw) : undefined}
         onClick={onSelect}
         data-testid="cell-select"

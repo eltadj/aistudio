@@ -537,7 +537,7 @@ test.describe("component gallery: guided journey", () => {
   }) => {
     const section = page.getByTestId("section-journey-sheet");
     const progress = section.getByTestId("sheet-progress");
-    await expect(progress).toHaveCount(5);
+    await expect(progress).toHaveCount(6);
     const running = progress.first();
     await expect(running.getByTestId("sheet-count")).toHaveText("4/13");
     await expect(running.getByTestId("sheet-kept")).toHaveText("1");
