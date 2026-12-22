@@ -7,7 +7,8 @@ selection, a confirmation or a cap) is an ordinary problem response. Every turn 
 BudgetGuard (scope `lab`) and shows its estimate first (`POST /chat/estimate`).
 
 A generation card is launched by the person (`POST /chat/messages/{id}/cards/{n}/launch`):
-the variants as they were planned and priced, in the conversation's exploration.
+the variants as they were planned and priced, in the conversation's exploration (a new one
+when it was asked in the library).
 """
 
 from __future__ import annotations
@@ -372,7 +373,8 @@ async def launch_card(
     idem: IdempotencyDep,
 ) -> JSONResponse:
     """« Lancer »: one generation per launchable variant of a generation card, in the
-    conversation's exploration (Idempotency-Key required). Above `confirm_above_usd`, the
+    conversation's exploration, or in a new one for a card asked in the library
+    (Idempotency-Key required). Above `confirm_above_usd`, the
     body confirms at least the card's total; a cap it would overshoot refuses it."""
     if idem.key is None:
         raise InvalidInput("a launch needs an Idempotency-Key header", field="Idempotency-Key")

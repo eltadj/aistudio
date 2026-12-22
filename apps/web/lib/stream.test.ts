@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vitest";
 import {
   MAX_JOBS,
   STREAM_EVENTS,
   invalidations,
   mergeJobs,
   parseMessage,
+  refetchChanged,
   reopenDelayMs,
   resyncKeys,
   streamUrl,
@@ -13,6 +15,37 @@ import {
 } from "./stream";
 
 const U = "11111111-1111-4111-8111-111111111111";
+
+describe("a change that lands while its query is first read", () => {
+  it("reads it again, so an answer older than the change does not stay", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    let status = "running";
+    let release = () => {};
+    const queryFn = vi.fn(async () => {
+      const seen = status;
+      if (queryFn.mock.calls.length === 1) await new Promise<void>((r) => (release = r));
+      return seen;
+    });
+    const observer = new QueryObserver(queryClient, { queryKey: ["generations", "g"], queryFn });
+    const stop = observer.subscribe(() => undefined);
+    await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(1));
+
+    // Two notices during the first read: one more read is enough.
+    status = "completed";
+    refetchChanged(queryClient, ["generations"]);
+    refetchChanged(queryClient, ["generations"]);
+    release();
+    await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe("completed"));
+    expect(queryFn).toHaveBeenCalledTimes(2);
+
+    // Once there is data, a change is read at once, as before.
+    status = "archived";
+    refetchChanged(queryClient, ["generations"]);
+    await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe("archived"));
+    expect(queryFn).toHaveBeenCalledTimes(3);
+    stop();
+  });
+});
 
 describe("live updates", () => {
   it("listens to the five notices of docs/plan.md 16", () => {

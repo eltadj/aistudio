@@ -618,7 +618,7 @@ const TARGETS: ReferenceTarget[] = [
   { id: "arthur", name: "Arthur", kind: "character" },
   { id: "laverie", name: "La laverie", kind: "location" },
 ];
-const PICTURE = { label: "Sortie 2/4", src: "" };
+const PICTURE = { label: "Image 2/4", src: "" };
 
 /** ST-19: ready for Arthur (a view, its angle, his three approved references); a place's
  * roles; done; an error; an empty universe. */

@@ -16,7 +16,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { animatePrompt, parseAnimate, withAnimate } from "@/lib/animate";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@/components/frame/frame-provider";
-import { useSelection, useSelectionStore } from "@/components/selection-provider";
+import { useScreenContext, useSelection, useSelectionStore } from "@/components/selection-provider";
 import { AddReference } from "@/components/capsule/add-reference";
 import { Viewer } from "@/components/media/viewer";
 import { Button } from "@/components/ui/button";
@@ -98,6 +98,9 @@ function Notice({ children }: { children: ReactNode }) {
   );
 }
 
+/** A place is wide: its images and videos open on the widest common format (ST-22). */
+const PLACE_FRAME = { width: 16, height: 9 };
+
 /**
  * `/u/[universe]/lab/[exploration]` (docs/plan.md 17.5, S4): the composer, the gallery grouped
  * by generation, and the inspector of the selected output. The gallery filter and the selected
@@ -178,6 +181,9 @@ export function ExplorationScreen({
   }, [journey, recorded, step, recordStep]);
   const profiles = useProfiles(journey ? exploration.data?.entity_id : null);
   const latestProfile = profiles.data?.items[0];
+  // The composer opens with the profile's prompt: shown before it is read, it would start over
+  // and lose the words typed meanwhile.
+  const composerReady = !journey || !exploration.data?.entity_id || !profiles.isPending;
   const profilePrompt =
     latestProfile &&
     latestProfile.revision > 1 &&
@@ -226,6 +232,13 @@ export function ExplorationScreen({
   const pickedIds = useMemo(() => new Set(pickedItems.map((i) => i.id)), [pickedItems]);
   const selected =
     outputs.find((o) => o.output.id === outputParam)?.output ?? outputs[0]?.output ?? null;
+  const animated = useMemo(
+    () =>
+      animate
+        ? (generations.flatMap((g) => g.outputs).find((o) => o.asset.id === animate)?.asset ?? null)
+        : null,
+    [animate, generations],
+  );
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [variationOpen, setVariationOpen] = useState(false);
 
@@ -233,17 +246,43 @@ export function ExplorationScreen({
   const title = exploration.data?.title;
   const mode = exploration.data?.mode;
   const changeMode = update.mutate;
+  // What the exploration is about, by its name: Claude knows it without a mention.
+  const subjectName = exploration.data?.entity_id
+    ? (latestProfile?.profile.name ?? title ?? null)
+    : null;
+  const subjectKind = kind === "character" || kind === "location" ? kind : "other";
   useEffect(() => {
     if (title === undefined || mode === undefined) return;
     setModeContext({
       kind: "exploration",
       id: explorationId,
       name: title,
+      subject: subjectName === null ? null : { name: subjectName, kind: subjectKind },
       mode,
       onChange: (next) => changeMode({ mode: next }),
     });
     return () => setModeContext(null);
-  }, [explorationId, title, mode, changeMode, setModeContext]);
+  }, [explorationId, title, subjectName, subjectKind, mode, changeMode, setModeContext]);
+
+  // What the step shows in large is what Claude sees while nothing is picked (ST-22): the image
+  // on the stage, the ones compared, the chosen concept; the sheet sets its own cell.
+  const view = railEntry(step, kind).key;
+  const chosenConcept = exploration.data?.concept_asset_id ?? null;
+  const onScreen = useMemo<SelectedItem[] | null>(() => {
+    if (view === "sheet" && !showGallery) return null;
+    const shown = showGallery
+      ? [selected?.id]
+      : view === "compare"
+        ? compareIds
+        : [outputs.find((o) => o.output.asset.id === chosenConcept)?.output.id];
+    return shown.flatMap((id) => choices.find((c) => c.id === id) ?? []);
+  }, [view, showGallery, selected?.id, compareIds, outputs, choices, chosenConcept]);
+  useScreenContext(onScreen);
+  const past = !showGallery && view !== "compare";
+  useEffect(() => {
+    // Past the gallery its picks are out of sight: they must not stay Claude's context.
+    if (past) selectionStore.getState().unpick();
+  }, [past, view, selectionStore]);
 
   const select = useCallback(
     (outputId: string | null) => {
@@ -287,13 +326,16 @@ export function ExplorationScreen({
 
   const decide = useCallback(
     (output: GenerationOutput, state: "kept" | "rejected") => {
-      // The inspector moves on before the output leaves the filtered gallery.
+      // The inspector moves on before the output leaves the filtered gallery, and what
+      // Claude is shown moves with it.
       if (selected?.id === output.id && !shownUnder(filter, state)) {
+        const { items, unpick } = selectionStore.getState();
+        if (items.length === 1 && items[0]!.id === output.id) unpick();
         select(neighbourOutput(ids, output.id));
       }
       setOutput.mutate({ outputId: output.id, state });
     },
-    [filter, ids, select, selected?.id, setOutput],
+    [filter, ids, select, selected?.id, selectionStore, setOutput],
   );
   const rate = (output: GenerationOutput, rating: number | null) =>
     setOutput.mutate({ outputId: output.id, rating });
@@ -391,7 +433,7 @@ export function ExplorationScreen({
         .map((o) => ({
           output: o.output,
           label: outputLabel(o.output.index, o.total),
-          group: "Sorties gardées",
+          group: "Images gardées",
         }));
   const compared = compareIds.flatMap((id) => outputs.filter((o) => o.output.id === id));
 
@@ -795,7 +837,13 @@ export function ExplorationScreen({
         </section>
       </div>
 
-      {showGallery && universe.data && e && (
+      {showGallery && universe.data && e && !composerReady && (
+        <div
+          aria-hidden="true"
+          className="h-28 shrink-0 animate-pulse border-t border-line bg-panel"
+        />
+      )}
+      {showGallery && universe.data && e && composerReady && (
         <Composer
           key={
             animate ? `animate:${animate}` : journey ? (latestProfile?.id ?? "none") : "composer"
@@ -806,6 +854,7 @@ export function ExplorationScreen({
           onLaunched={launched}
           initialPrompt={animate ? animatePrompt(animate) : journey ? profilePrompt : openingPrompt}
           initialMedia={animate ? "video" : "image"}
+          frameOf={animated ?? (kind === "location" ? PLACE_FRAME : null)}
           roomy={feed.isSuccess && concepts.length === 0 && filter === "all"}
         />
       )}

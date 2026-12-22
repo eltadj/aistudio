@@ -36,7 +36,8 @@ import { formatUsd } from "@/lib/format";
 import { CLAUDE_WIDTH } from "@/lib/frame";
 import { useDebounced } from "@/lib/lab-queries";
 import { isEmptyPrompt, toApiPromptDoc } from "@/lib/prompt-doc";
-import { workspaceOf } from "@/lib/selection";
+import { suggestions } from "@/lib/copilot";
+import { contextItems, workspaceOf } from "@/lib/selection";
 import { activeSpace, spaceById } from "@/lib/spaces";
 import { useFrame } from "./frame-provider";
 import { ModeSwitcher } from "./mode-switcher";
@@ -60,12 +61,13 @@ export function ClaudePanel() {
     frame,
     toggleClaude,
     setClaudeWidth,
+    universe,
     universeId,
     pendingMention,
     clearPendingMention,
     modeContext,
   } = useFrame();
-  const selection = useSelection((s) => s.items);
+  const selection = useSelection(contextItems);
   const clearSelection = useSelection((s) => s.clear);
   const pathname = usePathname();
   const space = activeSpace(pathname);
@@ -77,6 +79,11 @@ export function ClaudePanel() {
 
   const explorationId = modeContext?.kind === "exploration" ? modeContext.id : null;
   const mode = modeContext?.mode ?? "copilot";
+  // What it is about: the exploration's entity, or the one whose sheet is open.
+  const shownEntity = useSelection((s) => s.focus.find((i) => i.kind === "entity"));
+  const subject =
+    modeContext?.subject ??
+    (shownEntity ? { name: shownEntity.label, kind: shownEntity.subject ?? "other" } : null);
   const scope = useMemo<ChatScope | null>(
     () => (universeId && workspace ? { universeId, workspace, explorationId } : null),
     [universeId, workspace, explorationId],
@@ -257,7 +264,7 @@ export function ClaudePanel() {
         </div>
       )}
       <div className="border-b border-line px-3 py-2">
-        <ContextChip items={selection} onClear={clearSelection} />
+        <ContextChip items={selection} subject={subject?.name} onClear={clearSelection} />
       </div>
       <div
         className="flex-1 space-y-3 overflow-y-auto p-3 text-sm"
@@ -266,12 +273,17 @@ export function ClaudePanel() {
       >
         {messages.length === 0 && !chat.sending ? (
           <p className="text-ink-muted">
-            Claude voit ce que vous sélectionnez et propose ici des cartes à lancer. Tapez @ pour
-            mentionner une entité.
+            Claude voit l’image affichée ou celles que vous sélectionnez. Demandez-lui un avis, un
+            changement, une autre version : il prépare la génération, vous la lancez.
           </p>
         ) : (
           messages.map((message) => (
-            <ChatMessageView key={message.id} message={message} launch={launch} />
+            <ChatMessageView
+              key={message.id}
+              message={message}
+              launch={launch}
+              labHref={(id) => (universe ? `/u/${universe}/lab/${id}` : null)}
+            />
           ))
         )}
         {history.isError && (
@@ -289,6 +301,23 @@ export function ClaudePanel() {
           send(editor.current?.getPromptDoc());
         }}
       >
+        <ul
+          aria-label="Suggestions"
+          data-testid="claude-suggestions"
+          className="flex flex-wrap gap-1"
+        >
+          {suggestions({ items: selection, subject: subject?.kind ?? null }).map((text) => (
+            <li key={text}>
+              <button
+                type="button"
+                onClick={() => editor.current?.insertText(text)}
+                className="rounded-full border border-claude/40 px-2.5 py-1 text-xs text-claude-ink hover:bg-claude-soft"
+              >
+                {text}
+              </button>
+            </li>
+          ))}
+        </ul>
         <PromptEditor
           ref={editor}
           label="Message à Claude"

@@ -5,6 +5,7 @@ import {
   createSelectionStore,
   mediaSelection,
   rangeBetween,
+  contextItems,
   selectionSummary,
   toChatSelection,
   workspaceOf,
@@ -150,25 +151,47 @@ describe("selection helpers", () => {
 
   it("summarises the selection in French", () => {
     expect(selectionSummary([])).toBe("aucune sélection");
-    expect(selectionSummary([item("a")])).toBe("1 référence");
+    expect(selectionSummary([{ ...item("a"), label: "Profil gauche" }])).toBe("Profil gauche");
     expect(selectionSummary([item("a"), item("b")])).toBe("2 références");
     expect(selectionSummary([item("o", "output"), item("e", "entity"), item("p", "output")])).toBe(
-      "1 entité, 2 sorties",
+      "1 entité, 2 images",
     );
   });
 });
 
+describe("what Claude is shown (ST-22)", () => {
+  const [a, b] = [item("a", "output"), item("b", "output")];
+  it("is what is on screen until something is picked, then what is picked", () => {
+    const store = createSelectionStore();
+    store.getState().setFocus([a]);
+    expect(contextItems(store.getState())).toEqual([a]);
+    store.getState().select(b);
+    expect(contextItems(store.getState())).toEqual([b]);
+    store.getState().unpick();
+    expect(contextItems(store.getState())).toEqual([a]);
+  });
+  it("is nothing once emptied, until the screen shows something else", () => {
+    const store = createSelectionStore();
+    store.getState().setFocus([a]);
+    store.getState().clear();
+    expect(contextItems(store.getState())).toEqual([]);
+    store.getState().setFocus([b]);
+    expect(contextItems(store.getState())).toEqual([b]);
+  });
+});
+
 describe("media as a selected item", () => {
-  const media = { id: "o1", label: "Sortie 1/4", width: 1280, height: 720 };
+  const media = { id: "o1", label: "Image 1/4", width: 1280, height: 720 };
   it("an image is its own thumbnail, at its real ratio", () => {
     expect(
       mediaSelection("output", { ...media, kind: "image", src: "/img", thumbSrc: null }),
     ).toEqual({
       kind: "output",
       id: "o1",
-      label: "Sortie 1/4",
+      label: "Image 1/4",
       thumbUrl: "/img",
       ratio: 1280 / 720,
+      media: "image",
     });
   });
   it("a video shows its poster; without one, no thumbnail", () => {

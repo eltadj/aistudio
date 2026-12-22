@@ -33,6 +33,8 @@ export interface PromptEditorHandle {
   focus: () => void;
   clear: () => void;
   insertMention: (entity: MentionEntity) => void;
+  /** Adds words at the end and leaves the cursor after them. */
+  insertText: (text: string) => void;
   getPromptDoc: () => PromptDoc;
 }
 
@@ -364,6 +366,12 @@ export function PromptEditor({
       focus: () => editor?.commands.focus("end"),
       clear: () => editor?.commands.clearContent(true),
       insertMention,
+      insertText: (text) =>
+        editor
+          ?.chain()
+          .focus("end")
+          .insertContent({ type: "text", text: editor.isEmpty ? text : ` ${text}` })
+          .run(),
       getPromptDoc: () =>
         editor ? toPromptDoc(editor.getJSON(), language) : emptyPromptDoc(language),
     }),

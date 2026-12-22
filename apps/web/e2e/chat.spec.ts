@@ -87,7 +87,7 @@ test("two outputs compared, each cited; three variants priced, launched only by 
   await expect(outputs.nth(2)).toHaveAttribute("data-picked", "true");
   const context = page.getByTestId("claude-context");
   await expect(context).toHaveAttribute("data-count", "2");
-  await expect(context).toContainText("2 sorties");
+  await expect(context).toContainText("2 images");
   const picked = [
     {
       id: (await outputs.nth(0).getAttribute("data-output-id"))!,

@@ -30,6 +30,8 @@ export interface ModeContext {
   /** Id of the exploration or the episode: Claude's conversation belongs to it. */
   id: string;
   name: string;
+  /** What it is about, known to Claude without a mention (ST-22). */
+  subject?: { name: string; kind: "character" | "location" | "other" } | null;
   mode: "director" | "copilot" | "autopilot";
   onChange: (mode: ModeContext["mode"]) => void;
 }

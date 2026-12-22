@@ -205,8 +205,9 @@ def e2e_llm() -> FakeLLM:
         }
 
     def chat(call: LLMCall) -> dict[str, Any]:
-        """The art director in Claude's panel: compares the attached images when asked,
-        proposes N variants (default 3) of the first entity it is shown, else just answers."""
+        """The art director in Claude's panel: compares the attached images when asked, turns
+        a request about the first one into a card (`contextual`), proposes N variants (default
+        3) of the first entity it is shown, else just answers."""
         message = call.prompt.rsplit("<message>", 1)[-1].split("</message>", 1)[0].strip()
         lowered = message.lower()
         count = len(call.images)
@@ -232,6 +233,8 @@ def e2e_llm() -> FakeLLM:
                 },
                 "generation": None,
             }
+        if count and (asked := contextual(lowered, call.prompt)) is not None:
+            return asked
         if "variante" in lowered:
             wanted = re.search(r"(\d+)\s*variante", lowered)
             n = min(int(wanted.group(1)) if wanted else 3, 4)
@@ -248,6 +251,7 @@ def e2e_llm() -> FakeLLM:
                 "comparison": None,
                 "generation": {
                     "media": "image",
+                    "edits_image": None,
                     "rationale": "Trois ambiances de nuit autour de la laverie",
                     "variants": [
                         {"label": label, "prompt": f"{subject} {scene}, cinematic light"}
@@ -279,6 +283,56 @@ def e2e_llm() -> FakeLLM:
         )
         .on(purpose="assist.compare_identity", respond=IDENTITY)
     )
+
+
+def contextual(message: str, prompt: str) -> dict[str, Any] | None:
+    """A request about the image on screen (ST-22), as the prompt asks Claude to answer it:
+    change something in it, show it another way, another version, animate it."""
+    entity = re.search(r"^- \[\[([^\]]+)\]\]:", prompt, re.MULTILINE)
+    who = f"[[{entity.group(1)}]]" if entity else "the same subject"
+
+    def card(text: str, variants: list[tuple[str, str]], **fields: Any) -> dict[str, Any]:
+        return {
+            "text": text,
+            "comparison": None,
+            "generation": {
+                "media": "image",
+                "edits_image": None,
+                "rationale": "",
+                "variants": [{"label": label, "prompt": written} for label, written in variants],
+                **fields,
+            },
+        }
+
+    if "anime" in message:
+        return card(
+            "Je pars de cette image : un mouvement léger, caméra fixe.",
+            [("Respiration", "[[ref:1]] breathes softly, steam drifts by, static camera")],
+            media="video",
+        )
+    if "profil" in message:
+        return card(
+            "Le même personnage, vu de profil.",
+            [("De profil", f"{who} in left profile view, same clothes and style as [[ref:1]]")],
+        )
+    if "version" in message:
+        return card(
+            "Deux autres versions qui gardent ce qu’on reconnaît.",
+            [
+                ("Sous la pluie", "The same subject as [[ref:1]] on a rainy night"),
+                ("Au petit matin", "The same subject as [[ref:1]] at dawn, soft light"),
+            ],
+        )
+    if "change" in message:
+        return card(
+            "Deux tenues à essayer, tout le reste ne bouge pas.",
+            [
+                ("Cuir noir", "Replace the jacket with a black leather one. Nothing else changes."),
+                ("Ciré jaune", "Replace the jacket with a yellow raincoat. Nothing else changes."),
+            ],
+            edits_image=1,
+        )
+    return None
 
 
 # Four directions for a place that each change a different axis (ST-20).

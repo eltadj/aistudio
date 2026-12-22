@@ -92,7 +92,7 @@ describe("chat scope", () => {
   it("sends the selection as kinds and ids, in the order picked", () => {
     expect(
       selectionRefs([
-        { kind: "output", id: "o2", label: "Sortie 2/4", thumbUrl: null, ratio: 1 },
+        { kind: "output", id: "o2", label: "Image 2/4", thumbUrl: null, ratio: 1 },
         { kind: "entity", id: "e1", label: "Arthur", thumbUrl: null, ratio: null },
       ]),
     ).toEqual([
@@ -116,7 +116,8 @@ describe("generation card", () => {
 
   it("says why it cannot be launched", () => {
     expect(cardBlockedReason(card())).toBeNull();
-    expect(cardBlockedReason(card({ exploration_id: null }))).toMatch(/Ouvrez une exploration/);
+    // Asked in the library: launching opens an exploration (ST-22).
+    expect(cardBlockedReason(card({ exploration_id: null }))).toBeNull();
     expect(cardBlockedReason(card({ variants: [variant({ spec: null })] }))).toMatch(
       /Aucune variante/,
     );

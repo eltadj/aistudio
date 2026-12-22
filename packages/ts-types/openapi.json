@@ -1235,6 +1235,37 @@
         "title": "CardProblem",
         "type": "object"
       },
+      "CardSource": {
+        "additionalProperties": false,
+        "description": "The image a card modifies (ST-22).",
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_kind": {
+            "enum": [
+              "output",
+              "reference"
+            ],
+            "title": "Item Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_kind",
+          "item_id",
+          "asset_id"
+        ],
+        "title": "CardSource",
+        "type": "object"
+      },
       "CardVariant": {
         "additionalProperties": false,
         "properties": {
@@ -4415,9 +4446,28 @@
             "title": "Model",
             "type": "string"
           },
+          "operator": {
+            "default": "generate",
+            "enum": [
+              "generate",
+              "edit"
+            ],
+            "title": "Operator",
+            "type": "string"
+          },
           "rationale": {
             "title": "Rationale",
             "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "total_usd": {
             "description": "The launchable variants' estimates, added",
@@ -12606,7 +12656,7 @@
     },
     "/api/v1/chat/messages/{message_id}/cards/{card_index}/launch": {
       "post": {
-        "description": "« Lancer »: one generation per launchable variant of a generation card, in the\nconversation's exploration (Idempotency-Key required). Above `confirm_above_usd`, the\nbody confirms at least the card's total; a cap it would overshoot refuses it.",
+        "description": "« Lancer »: one generation per launchable variant of a generation card, in the\nconversation's exploration, or in a new one for a card asked in the library\n(Idempotency-Key required). Above `confirm_above_usd`, the\nbody confirms at least the card's total; a cap it would overshoot refuses it.",
         "operationId": "launch_card_api_v1_chat_messages__message_id__cards__card_index__launch_post",
         "parameters": [
           {

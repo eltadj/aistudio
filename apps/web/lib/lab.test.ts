@@ -237,7 +237,8 @@ describe("gallery", () => {
   });
 
   it("labels outputs and counts the places still waiting", () => {
-    expect(outputLabel(1, 4)).toBe("Sortie 2/4");
+    expect(outputLabel(1, 4)).toBe("Image 2/4");
+    expect(outputLabel(0, 1, "video")).toBe("Vidéo 1/1");
     expect(pendingOutputs({ status: "running", n_outputs: 4, outputs: [{}, {}] as never })).toBe(2);
     expect(pendingOutputs({ status: "failed", n_outputs: 4, outputs: [] })).toBe(0);
   });

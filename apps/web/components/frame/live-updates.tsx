@@ -9,6 +9,7 @@ import {
   fetchJobs,
   invalidations,
   parseMessage,
+  refetchChanged,
   reopenDelayMs,
   resyncKeys,
   streamUrl,
@@ -55,7 +56,7 @@ export function LiveUpdates() {
         .catch(() => undefined);
       if (connections > 1) {
         for (const queryKey of resyncKeys(universeId)) {
-          void queryClient.invalidateQueries({ queryKey });
+          refetchChanged(queryClient, queryKey);
         }
       }
     };
@@ -89,7 +90,7 @@ export function LiveUpdates() {
             applyJob(toJobView(message.data as unknown as JobUpdateData));
           }
           for (const queryKey of invalidations(type, message)) {
-            void queryClient.invalidateQueries({ queryKey });
+            refetchChanged(queryClient, queryKey);
           }
         });
       }

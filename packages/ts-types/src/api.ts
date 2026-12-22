@@ -543,7 +543,8 @@ export interface paths {
         /**
          * Launch Card
          * @description « Lancer »: one generation per launchable variant of a generation card, in the
-         *     conversation's exploration (Idempotency-Key required). Above `confirm_above_usd`, the
+         *     conversation's exploration, or in a new one for a card asked in the library
+         *     (Idempotency-Key required). Above `confirm_above_usd`, the
          *     body confirms at least the card's total; a cap it would overshoot refuses it.
          */
         post: operations["launch_card_api_v1_chat_messages__message_id__cards__card_index__launch_post"];
@@ -2116,6 +2117,27 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * CardSource
+         * @description The image a card modifies (ST-22).
+         */
+        CardSource: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Item Kind
+             * @enum {string}
+             */
+            item_kind: "output" | "reference";
+        };
         /** CardVariant */
         CardVariant: {
             /** Estimated Usd */
@@ -3502,8 +3524,15 @@ export interface components {
             media: "image" | "video";
             /** Model */
             model: string;
+            /**
+             * Operator
+             * @default generate
+             * @enum {string}
+             */
+            operator: "generate" | "edit";
             /** Rationale */
             rationale: string;
+            source?: components["schemas"]["CardSource"] | null;
             /**
              * Total Usd
              * @description The launchable variants' estimates, added

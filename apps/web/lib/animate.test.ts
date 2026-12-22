@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANIMATE_TEXT, animatePrompt, parseAnimate, withAnimate } from "./animate";
+import { ANIMATE_TEXT, animatePrompt, framedLike, parseAnimate, withAnimate } from "./animate";
 
 const ID = "0b6f3c1e-1d2a-4c55-9a39-5f1d2a6b7c01";
 
@@ -12,6 +12,19 @@ describe("« Animer cette image »", () => {
       ],
       language: "fr",
     });
+  });
+
+  it("keeps the frame of the image: a wide one starts a wide video", () => {
+    const params = [
+      { name: "duration", values: null },
+      { name: "ratio", values: ["9:16", "16:9", "1:1", "4:3"] },
+    ] as unknown as Parameters<typeof framedLike>[0];
+    expect(framedLike(params, { width: 1376, height: 768 })).toEqual({ ratio: "16:9" });
+    expect(framedLike(params, { width: 832, height: 1216 })).toEqual({ ratio: "9:16" });
+    expect(framedLike(params, { width: 1024, height: 1000 })).toEqual({ ratio: "1:1" });
+    expect(framedLike(params, { width: null, height: null })).toEqual({});
+    const sizes = [{ name: "size", values: ["832x1216", "1216x832"] }] as unknown as typeof params;
+    expect(framedLike(sizes, { width: 1920, height: 1080 })).toEqual({ size: "1216x832" });
   });
 
   it("keeps the choice in the URL, next to the gallery's own keys", () => {

@@ -216,13 +216,13 @@ test("@Mira brings her references, one removed and one import added, 4 images ar
   const card = (id: string) => page.locator(`[data-testid="output-card"][data-output-id="${id}"]`);
   await card(keptId).hover();
   await card(keptId)
-    .getByRole("button", { name: /^Garder Sortie/ })
+    .getByRole("button", { name: /^Garder Image/ })
     .click();
   await expect(card(keptId)).toHaveAttribute("data-state", "kept");
   await expect(card(keptId).getByTestId("kept-mark")).toBeVisible();
   await card(rejectedId).hover();
   await card(rejectedId)
-    .getByRole("button", { name: /^Rejeter Sortie/ })
+    .getByRole("button", { name: /^Rejeter Image/ })
     .click();
   await expect(card(rejectedId)).toHaveCount(0);
   await expect(cards).toHaveCount(3);

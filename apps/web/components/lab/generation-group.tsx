@@ -139,9 +139,7 @@ export function OutputCard({
             !compare.picked && compare.full && "opacity-60",
           )}
           title={
-            !compare.picked && compare.full
-              ? "Quatre sorties au plus"
-              : "Sélectionner pour comparer"
+            !compare.picked && compare.full ? "Quatre images au plus" : "Sélectionner pour comparer"
           }
         >
           <input

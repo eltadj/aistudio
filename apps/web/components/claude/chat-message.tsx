@@ -5,7 +5,7 @@ import { Sparkles } from "lucide-react";
 import { PromptView } from "@/components/prompt/prompt-view";
 import { CostChip } from "@/components/studio/cost-chip";
 import type { ChatMessage } from "@/lib/chat";
-import { ComparisonCardView, GenerationCardView, type SrcFor } from "./chat-cards";
+import { ComparisonCardView, GenerationCardView, type ResultFor, type SrcFor } from "./chat-cards";
 
 export interface CardLaunch {
   /** The card being launched, as "messageId:index"; null when none. */
@@ -20,10 +20,16 @@ export function ChatMessageView({
   message,
   launch,
   srcFor,
+  resultFor,
+  labHref,
 }: {
   message: ChatMessage;
   launch: CardLaunch;
   srcFor?: SrcFor;
+  resultFor?: ResultFor;
+  /** The Lab screen of an exploration other than the one on screen (a card asked in the
+   * library opens its own). */
+  labHref?: (explorationId: string) => string | null;
 }) {
   if (message.role === "user") {
     const count = message.selection.length;
@@ -70,6 +76,12 @@ export function ChatMessageView({
             error={launch.errors[id] ?? null}
             onLaunch={(usd) => launch.onLaunch(message.id, n, usd)}
             srcFor={srcFor}
+            resultFor={resultFor}
+            labHref={
+              card.exploration_id && card.exploration_id !== message.exploration_id
+                ? labHref?.(card.exploration_id)
+                : null
+            }
           />
         );
       })}

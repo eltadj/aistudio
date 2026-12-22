@@ -12,7 +12,7 @@ from pydantic import SecretStr
 
 from services.api.main import create_app
 from studio_core.errors import ConfigError, InvalidInput
-from studio_core.providers.params import ParamSpec, check_params
+from studio_core.providers.params import ParamSpec, check_params, framed_like
 from studio_core.providers.registry import CapabilityRegistry, load_capabilities
 from studio_core.settings import Settings
 from tests.conftest import make_settings, make_token
@@ -249,3 +249,30 @@ async def test_nano_banana_3_offers_ratio_resolution_and_a_token_price() -> None
     assert nb3["limits"]["max_outputs"] == 4 and nb3["limits"]["image_sizes"] is None
     assert nb3["price"]["billed_per"] == "token" and nb3["price"]["kind"] == "list"
     assert images[1]["label"] == "Muse Image 2 (fal)"
+
+
+# ------------------------------------------------------------------ the frame of an image (ST-22)
+@pytest.mark.parametrize(
+    ("backend", "operator", "size", "frame"),
+    [
+        ("fake.video", "generate", (832, 1216), {"ratio": "3:4"}),
+        ("fake.video", "generate", (1376, 768), {"ratio": "16:9"}),
+        ("fake.video", "generate", (1024, 1024), {"ratio": "1:1"}),
+    ],
+)
+def test_a_result_keeps_the_frame_of_the_image_it_starts_from(
+    backend: str, operator: str, size: tuple[int, int], frame: dict[str, str]
+) -> None:
+    assert framed_like(CAPS.get(backend).params, *size, operator) == frame
+
+
+def test_a_model_without_a_choice_of_frame_is_left_alone() -> None:
+    assert framed_like({}, 832, 1216, "generate") == {}
+
+
+@pytest.mark.parametrize("backend", [caps.backend_id for caps in CAPS])
+def test_the_closest_frame_is_always_one_the_model_accepts(backend: str) -> None:
+    specs = CAPS.get(backend).params
+    for size in ((832, 1216), (1920, 1080), (1000, 1000)):
+        for operator in ("generate", "edit"):
+            check_params(specs, framed_like(specs, *size, operator), operator)

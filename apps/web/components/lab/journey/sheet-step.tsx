@@ -18,6 +18,8 @@ import { CostChip } from "@/components/studio/cost-chip";
 import { TagChip } from "@/components/studio/tag-chip";
 import { Thumb } from "@/components/studio/thumb";
 import { Button } from "@/components/ui/button";
+import { useScreenContext } from "@/components/selection-provider";
+import { mediaSelection } from "@/lib/selection";
 import { useCapsuleBoard } from "@/lib/capsule-queries";
 import { assetContentUrl } from "@/lib/browser-api";
 import { formatUsd, formatYaw } from "@/lib/format";
@@ -969,6 +971,10 @@ export function SheetProgress({
       : undefined,
   );
   const open = (cell: SheetCellView) => openViewer(shown.findIndex((s) => s.cell === cell));
+
+  // The cell in large is what Claude sees (ST-22): « Change sa veste » means this image.
+  const inLarge = media.find((m) => m.id === current?.output?.id);
+  useScreenContext(actions ? (inLarge ? [mediaSelection("output", inLarge)] : []) : null);
 
   const keyboard = Boolean(actions) && !viewing;
   useEffect(() => {

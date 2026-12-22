@@ -2,6 +2,7 @@
 
 import type { PromptDoc } from "@studio/ts-types/ir";
 import { Check, Minus, Star } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { LaunchButton } from "@/components/lab/launch-button";
 import { PromptView } from "@/components/prompt/prompt-view";
@@ -16,7 +17,8 @@ import {
   cardBlockedReason,
   launchable,
 } from "@/lib/chat";
-import { assetMedia } from "@/lib/lab";
+import { assetMedia, outputMedia } from "@/lib/lab";
+import { type GenerationDetailData, useGeneration } from "@/lib/lab-queries";
 import { cn } from "@/lib/utils";
 import { useViewer } from "@/lib/viewer";
 
@@ -117,7 +119,81 @@ export function ComparisonCardView({
   );
 }
 
-function VariantView({ variant, srcFor }: { variant: CardVariant; srcFor: SrcFor }) {
+/** What a launched variant gave, as far as the card needs to know. */
+export type VariantResult = Pick<GenerationDetailData, "status" | "media" | "n_outputs"> & {
+  outputs: GenerationDetailData["outputs"];
+  error?: GenerationDetailData["error"];
+};
+/** Results to show in place of the API's (the /dev/ui gallery). */
+export type ResultFor = (generationId: string) => VariantResult | undefined;
+
+/** A launched variant's result as the API has it, live. */
+function StoredResult({ generationId, srcFor }: { generationId: string; srcFor: SrcFor }) {
+  return <VariantResultView result={useGeneration(generationId).data} srcFor={srcFor} />;
+}
+
+/** The result of a launched variant, in its card: the person sees it wherever they are. */
+function VariantResultView({ result, srcFor }: { result?: VariantResult; srcFor: SrcFor }) {
+  const outputs = result?.outputs ?? [];
+  const media = outputs.map((o) => {
+    const item = outputMedia(o, result!.n_outputs);
+    const own = srcFor(o.asset.id);
+    return own
+      ? { ...item, src: own, thumbSrc: srcFor(o.asset.thumbnail_asset_id ?? o.asset.id) }
+      : item;
+  });
+  const open = useViewer(media);
+  if (!result) return null;
+  if (outputs.length === 0) {
+    const failed = !["queued", "submitted", "running"].includes(result.status);
+    return (
+      <p
+        role="status"
+        data-testid="variant-result"
+        data-status={result.status}
+        className={cn("text-xs", failed ? "text-danger" : "animate-pulse text-running")}
+      >
+        {failed
+          ? `Pas de résultat : ${result.error?.message ?? "génération arrêtée"}`
+          : result.media === "video"
+            ? "Vidéo en préparation…"
+            : "Image en préparation…"}
+      </p>
+    );
+  }
+  return (
+    <ul
+      aria-label="Résultat"
+      data-testid="variant-result"
+      data-status={result.status}
+      className="flex flex-wrap gap-2"
+    >
+      {media.map((item, n) => (
+        <li key={item.id} data-asset-id={item.assetId}>
+          <Zoomable label={item.label} onOpen={() => open(n)}>
+            <Thumb
+              src={item.thumbSrc ?? (item.kind === "image" ? item.src : null)}
+              alt={item.label}
+              seed={item.id}
+              ratio={ratioOf(item.width, item.height)}
+              className="h-36 w-auto max-w-full"
+            />
+          </Zoomable>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function VariantView({
+  variant,
+  srcFor,
+  resultFor,
+}: {
+  variant: CardVariant;
+  srcFor: SrcFor;
+  resultFor?: ResultFor;
+}) {
   const refs = variant.spec?.references ?? [];
   const ok = launchable(variant);
   return (
@@ -139,17 +215,23 @@ function VariantView({ variant, srcFor }: { variant: CardVariant; srcFor: SrcFor
       {refs.length > 0 && (
         <ul aria-label="Références" className="flex flex-wrap gap-1">
           {refs.map((ref) => (
-            <li key={ref.item.asset_id} title={`${ref.item.role} · ${ref.source}`}>
+            <li key={ref.item.asset_id} title={ref.item.label}>
               <Thumb
                 src={srcFor(ref.item.asset_id)}
                 alt=""
                 seed={ref.item.asset_id}
-                className="w-6"
+                className="w-10"
               />
             </li>
           ))}
         </ul>
       )}
+      {variant.generation_id &&
+        (resultFor ? (
+          <VariantResultView result={resultFor(variant.generation_id)} srcFor={srcFor} />
+        ) : (
+          <StoredResult generationId={variant.generation_id} srcFor={srcFor} />
+        ))}
       {variant.problems.map((p) => (
         <p
           key={p.code + p.message}
@@ -162,6 +244,15 @@ function VariantView({ variant, srcFor }: { variant: CardVariant; srcFor: SrcFor
   );
 }
 
+/** What the card makes, in words. */
+function cardTitle(card: GenerationCard): string {
+  const several = card.variants.length > 1;
+  if (card.operator === "edit")
+    return several ? "Modifier cette image, au choix" : "Modifier cette image";
+  if (card.media === "video") return several ? "Nouvelles vidéos" : "Nouvelle vidéo";
+  return several ? "Nouvelles images" : "Nouvelle image";
+}
+
 /**
  * propose_generation: prompts planned and priced as the composer would; nothing leaves
  * before the person's « Lancer » (and, above the threshold, the confirmation of the total).
@@ -172,12 +263,17 @@ export function GenerationCardView({
   error,
   onLaunch,
   srcFor = DEFAULT_SRC,
+  resultFor,
+  labHref,
 }: {
   card: GenerationCard;
   launching: boolean;
   error: string | null;
   onLaunch: (confirmUsd: number | null) => void;
   srcFor?: SrcFor;
+  resultFor?: ResultFor;
+  /** Where its generations are, when it is not the exploration on screen. */
+  labHref?: string | null;
 }) {
   const [confirming, setConfirming] = useState(false);
   const launched = card.launched_at !== null && card.launched_at !== undefined;
@@ -190,18 +286,38 @@ export function GenerationCardView({
       data-launched={launched}
       className="space-y-2 rounded-card border border-line bg-canvas p-2"
     >
-      <p className="text-xs text-ink-muted">
-        {card.media === "video" ? "Vidéo" : "Images"} · {card.model}
-        {card.rationale ? ` · ${card.rationale}` : ""}
-      </p>
+      <div className="flex items-center gap-2">
+        {card.source && (
+          <Thumb
+            src={srcFor(card.source.asset_id)}
+            alt="Image modifiée"
+            seed={card.source.asset_id}
+            className="w-12 shrink-0"
+          />
+        )}
+        <div className="min-w-0 text-xs text-ink-muted">
+          <p className="text-sm font-medium text-ink" data-testid="card-title">
+            {cardTitle(card)}
+          </p>
+          <p>
+            {card.model}
+            {card.rationale ? ` · ${card.rationale}` : ""}
+          </p>
+        </div>
+      </div>
       <ul className="space-y-2">
         {card.variants.map((variant, n) => (
-          <VariantView key={n} variant={variant} srcFor={srcFor} />
+          <VariantView key={n} variant={variant} srcFor={srcFor} resultFor={resultFor} />
         ))}
       </ul>
       {launched ? (
         <p className="text-xs text-approved" data-testid="card-launched" role="status">
           {count} génération{count > 1 ? "s" : ""} lancée{count > 1 ? "s" : ""}
+          {labHref && (
+            <Link href={labHref} className="ml-2 underline underline-offset-2">
+              Ouvrir dans le Lab
+            </Link>
+          )}
         </p>
       ) : (
         <div className="flex justify-end">

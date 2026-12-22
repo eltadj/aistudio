@@ -162,7 +162,7 @@ test.describe("component gallery", () => {
     const grid = section.getByRole("listbox", { name: "Grille de démonstration" });
     const live = section.getByTestId("claude-context").first();
     await expect(grid.locator('[aria-selected="true"]')).toHaveCount(2);
-    await expect(live).toContainText("1 sortie, 1 référence");
+    await expect(live).toContainText("1 image, 1 référence");
     await grid
       .getByRole("option")
       .nth(3)
@@ -171,11 +171,11 @@ test.describe("component gallery", () => {
     await expect(live.getByTestId("context-thumb")).toHaveCount(2);
     await live.getByRole("button", { name: "Vider la sélection" }).click();
     await expect(live).toHaveText("Contexte : aucune sélection");
-    // Static states: empty, and six items shown as four thumbnails and "+2".
+    // Static states: empty, one image of a known subject, and six items shown as four thumbnails and "+2".
     const mixed = section.getByTestId("claude-context").last();
     await expect(mixed.getByTestId("context-thumb")).toHaveCount(4);
     await expect(mixed).toContainText("+2");
-    await expect(mixed).toContainText("1 entité, 3 sorties, 2 références");
+    await expect(mixed).toContainText("1 entité, 3 images, 2 références");
   });
 
   test("jobs: one look per status, pause and cancel only while active", async ({ page }) => {
@@ -1047,7 +1047,7 @@ test.describe("component gallery: Claude's panel", () => {
     );
   });
 
-  test("card states: launched, thinking, blocked outside an exploration, refused", async ({
+  test("card states: launched with its results, an image modified, thinking, blocked, refused", async ({
     page,
   }) => {
     const launched = page.getByTestId("demo-chat-launched");
@@ -1055,6 +1055,17 @@ test.describe("component gallery: Claude's panel", () => {
     await expect(launched.getByTestId("card-launched")).toHaveText("3 générations lancées");
     await expect(launched.getByTestId("card-launch")).toHaveCount(0);
     await expect(launched.getByTestId("claude-thinking")).toHaveText("Claude réfléchit…");
+    // Each variant shows what it gave: two images at their ratio, then why there is none.
+    const results = launched.getByTestId("variant-result");
+    await expect(results).toHaveCount(3);
+    expect(await centreColour(results.nth(0).getByRole("img"))).toBe("#8a6fb0");
+    expect(await centreColour(results.nth(1).getByRole("img"))).toBe("#6f9a8a");
+    await expect(results.nth(2)).toHaveText(/Pas de résultat : Le modèle est surchargé/);
+
+    const edited = page.getByTestId("demo-chat-edit").getByTestId("chat-card");
+    await expect(edited.getByTestId("card-title")).toHaveText("Modifier cette image, au choix");
+    expect(await centreColour(edited.getByRole("img", { name: "Image modifiée" }))).toBe("#8a6fb0");
+    await expect(edited.getByTestId("variant-result").nth(1)).toHaveText("Image en préparation…");
 
     const blocked = page.getByTestId("demo-chat-blocked");
     const cards = blocked.getByTestId("chat-card");
@@ -1064,8 +1075,8 @@ test.describe("component gallery: Claude's panel", () => {
       "false",
     );
     await expect(outside).toContainText("Aucun modèle d’image disponible.");
-    await expect(outside.getByTestId("card-launch")).toBeDisabled();
-    await expect(outside).toContainText("Ouvrez une exploration pour lancer ces générations.");
+    // One of the two can leave: the card opens an exploration for it.
+    await expect(outside.getByTestId("card-launch")).toBeEnabled();
     await expect(cards.nth(1).getByRole("alert")).toContainText("Plafond Lab du jour atteint");
     await expect(blocked.getByTestId("claude-error")).toContainText("Message refusé");
   });

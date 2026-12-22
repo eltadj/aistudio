@@ -31,9 +31,16 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
 });
 
-/** The drawer reads the universe's recent jobs (GET /jobs, ST-02): show it empty. */
+/** The drawer reads the universe's recent jobs (GET /jobs, ST-02) and hears of new ones on the
+ * stream: show it empty, whatever the other specs launch in this universe meanwhile. */
 async function withoutPastJobs(page: Page) {
   await page.route("**/api/v1/jobs*", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/stream*", (route) =>
+    route.fulfill({
+      contentType: "text/event-stream",
+      body: "retry: 600000\nevent: ready\ndata: {}\n\n",
+    }),
+  );
   await page.reload();
 }
 

@@ -55,18 +55,25 @@ async def draft(api: httpx.AsyncClient, uid: str, name: str = "Arthur") -> dict[
 
 
 async def outputs(
-    db: Database, store: ObjectStore, uid: str, eid: str, colours: list[tuple[int, int, int]]
+    db: Database,
+    store: ObjectStore,
+    uid: str,
+    eid: str,
+    colours: list[tuple[int, int, int]],
+    size: tuple[int, int] = (8, 8),
 ) -> tuple[list[str], list[models.Asset]]:
     """A completed image generation of the exploration, one output per colour."""
     async with db.session() as s:
         assets = [
             (
                 await AssetService(s, store, None, presign_ttl_s=60).put(  # type: ignore[arg-type]
-                    solid_png(8, 8, rgb), mime="image/png", analyze=False
+                    solid_png(*size, rgb), mime="image/png", analyze=False
                 )
             ).asset
             for rgb in colours
         ]
+        for asset in assets:
+            asset.width, asset.height = size  # what the probe would have found
         generation = models.Generation(
             universe_id=uuid.UUID(uid),
             exploration_id=uuid.UUID(eid),
@@ -136,6 +143,7 @@ def variants(call: LLMCall) -> dict[str, Any]:
         "comparison": None,
         "generation": {
             "media": "image",
+            "edits_image": None,
             "rationale": "Trois ambiances de nuit",
             "variants": [
                 {"label": label, "prompt": f"[[{slug}]] {scene}, cinematic light"}
@@ -315,7 +323,178 @@ async def test_three_variants_are_a_priced_card_that_only_a_click_launches(
     assert len(lab.launcher.started) == 3
 
 
-async def test_a_card_outside_an_exploration_cannot_be_launched(lab: Lab) -> None:
+# ------------------------------------------------------------------ the image on screen (ST-22)
+def about_image(prompt: str, **fields: Any) -> Any:
+    """Claude's answer to a request about the first attached image; `{who}` is the entity."""
+
+    def respond(call: LLMCall) -> dict[str, Any]:
+        match = re.search(r"^- \[\[([^\]]+)\]\]:", call.prompt, re.MULTILINE)
+        who = f"[[{match.group(1)}]]" if match else "nobody"
+        return {
+            "text": "Voici.",
+            "comparison": None,
+            "generation": {
+                "media": "image",
+                "edits_image": None,
+                "rationale": "",
+                "variants": [{"label": "Essai", "prompt": prompt.format(who=who)}],
+                **fields,
+            },
+        }
+
+    return respond
+
+
+async def journey(lab: Lab, name: str = "Marcel") -> tuple[str, str, dict[str, Any]]:
+    """A character's exploration, whose profile says what never changes."""
+    uid = await universe(lab.api)
+    entity = await draft(lab.api, uid, name)
+    r = await lab.api.get(f"/entities/{entity['id']}/profile")
+    assert r.status_code == 200, r.text
+    profile = r.json()["items"][0]["profile"]
+    profile |= {
+        "core": {"face": "round, white moustache"},
+        "surface": {"outfit": "mustard cardigan"},
+        "donts": ["never glasses"],
+    }
+    r = await lab.api.post(
+        f"/entities/{entity['id']}/profile", json={"profile": profile}, headers=key()
+    )
+    assert r.status_code == 201, r.text
+    r = await lab.api.post(
+        f"/universes/{uid}/explorations",
+        json={"kind": "character", "title": name, "entity_id": entity["id"]},
+        headers=key(),
+    )
+    assert r.status_code == 201, r.text
+    return uid, str(r.json()["id"]), entity
+
+
+async def ask(lab: Lab, uid: str, eid: str, message: str, picked: list[str]) -> dict[str, Any]:
+    got = await send(
+        lab,
+        {
+            "universe_id": uid,
+            "exploration_id": eid,
+            "message": text(message),
+            "selection": [{"kind": "output", "id": i} for i in picked],
+        },
+    )
+    assert got[2][0] == "message", got
+    answer: dict[str, Any] = got[2][1]
+    return answer
+
+
+async def test_change_his_jacket_modifies_the_image_on_screen(
+    lab: Lab, db: Database, object_store: ObjectStore
+) -> None:
+    """« Change sa veste »: an edit of the selected image, ready to launch, its result bound
+    to the image it comes from. Claude knows who « sa » is without a mention."""
+    llm = FakeLLM().on(
+        purpose=PURPOSE,
+        respond=about_image("On [[ref:1]], a black leather jacket. Nothing else.", edits_image=1),
+    )
+    lab.app.state.assist_llm = llm
+    uid, eid, marcel = await journey(lab)
+    [picked], [asset] = await outputs(db, object_store, uid, eid, [(200, 30, 30)], size=(832, 1216))
+
+    answer = await ask(lab, uid, eid, "Change sa veste", [picked])
+    prompt = llm.calls[0].prompt
+    assert f"This exploration is about [[{marcel['slug']}]] (Marcel)" in prompt
+    assert "face: round, white moustache" in prompt
+    assert "outfit: mustard cardigan" in prompt and "Never: never glasses." in prompt
+    [card] = answer["cards"]
+    assert card["operator"] == "edit" and card["media"] == "image"
+    assert card["source"] == {
+        "item_kind": "output",
+        "item_id": picked,
+        "asset_id": str(asset.id),
+    }
+    [variant] = card["variants"]
+    assert variant["problems"] == []
+    assert variant["spec"]["operator"] == "edit"
+    assert variant["spec"]["source_asset_id"] == str(asset.id)
+    # The image modified goes once, as the source, never as a reference too.
+    assert variant["spec"]["references"] == []
+    assert variant["spec"]["prompt"] == "On this image, a black leather jacket. Nothing else."
+    assert variant["problems"] == [] and variant["estimated_usd"] == pytest.approx(0.4)
+    assert lab.launcher.started == []
+
+    launched = await lab.api.post(
+        f"/chat/messages/{answer['id']}/cards/0/launch", json={}, headers=key()
+    )
+    assert launched.status_code == 202, launched.text
+    async with db.session() as s:
+        row = await s.get(models.Generation, uuid.UUID(launched.json()["generations"][0]["id"]))
+        source = await s.get(models.GenerationOutput, uuid.UUID(picked))
+    assert row is not None and source is not None
+    assert (row.operator, row.source_output_id) == ("edit", source.id)
+    assert row.parent_generation_id == source.generation_id
+
+
+async def test_show_him_in_profile_is_guided_by_the_image_and_keeps_its_frame(
+    lab: Lab, db: Database, object_store: ObjectStore
+) -> None:
+    lab.app.state.assist_llm = FakeLLM().on(
+        purpose=PURPOSE, respond=about_image("{who} in left profile, same clothes as [[ref:1]]")
+    )
+    uid, eid, marcel = await journey(lab)
+    [picked], [asset] = await outputs(db, object_store, uid, eid, [(200, 30, 30)], size=(64, 36))
+
+    [card] = (await ask(lab, uid, eid, "Montre-le de profil", [picked]))["cards"]
+    assert card["operator"] == "generate" and card["source"] is None
+    [variant] = card["variants"]
+    assert [r["item"]["asset_id"] for r in variant["spec"]["references"]] == [str(asset.id)]
+    segments = variant["prompt_doc"]["segments"]
+    assert segments[0]["entity"]["entity_id"] == marcel["id"]
+    # A wide image is followed by a wide one, not by the model's portrait default.
+    width, height = (int(n) for n in variant["spec"]["params"]["size"].split("x"))
+    assert width > height
+
+
+async def test_animate_this_image_is_a_video_that_starts_from_it(
+    lab: Lab, db: Database, object_store: ObjectStore
+) -> None:
+    lab.app.state.assist_llm = FakeLLM().on(
+        purpose=PURPOSE, respond=about_image("[[ref:1]] breathes, static camera", media="video")
+    )
+    uid, eid, _ = await journey(lab)
+    [picked], [asset] = await outputs(db, object_store, uid, eid, [(200, 30, 30)], size=(64, 36))
+
+    [card] = (await ask(lab, uid, eid, "Anime cette image", [picked]))["cards"]
+    assert card["media"] == "video"
+    [variant] = card["variants"]
+    [reference] = variant["spec"]["references"]
+    assert reference["item"]["asset_id"] == str(asset.id)
+    assert reference["item"]["role"] == "keyframe"  # alone: the first frame (ST-10)
+    assert variant["spec"]["params"]["ratio"] == "16:9"
+    assert variant["estimated_usd"] > 0 and variant["problems"] == []
+
+
+async def test_an_image_that_cannot_be_modified_is_sent_back_to_claude(
+    lab: Lab, db: Database, object_store: ObjectStore
+) -> None:
+    llm = FakeLLM().on(purpose=PURPOSE, respond=about_image("A leather jacket", edits_image=2))
+    lab.app.state.assist_llm = llm
+    uid, eid, _ = await journey(lab)
+    [picked], _ = await outputs(db, object_store, uid, eid, [(200, 30, 30)])
+    got = await send(
+        lab,
+        {
+            "universe_id": uid,
+            "exploration_id": eid,
+            "message": text("Change sa veste"),
+            "selection": [{"kind": "output", "id": picked}],
+        },
+    )
+    assert [e for e, _ in got] == ["message", "status", "error", "done"]
+    assert got[2][1]["code"] == "agent_output_invalid"
+    assert "generation.edits_image: an image numbered 1 to 1" in llm.calls[1].prompt
+
+
+async def test_a_card_asked_in_the_library_opens_its_own_exploration(
+    lab: Lab, db: Database
+) -> None:
     lab.app.state.assist_llm = FakeLLM().on(purpose=PURPOSE, respond=variants)
     uid = await universe(lab.api)
     arthur = await draft(lab.api, uid)
@@ -323,11 +502,19 @@ async def test_a_card_outside_an_exploration_cannot_be_launched(lab: Lab) -> Non
     got = await send(lab, {"universe_id": uid, "message": message})
     answer = got[2][1]
     assert answer["exploration_id"] is None
+    assert answer["cards"][0]["exploration_id"] is None
     r = await lab.api.post(
         f"/chat/messages/{answer['id']}/cards/0/launch", json={"confirm_usd": 2}, headers=key()
     )
-    assert r.status_code == 422
-    assert r.json()["field"] == "exploration_id"
+    assert r.status_code == 202, r.text
+    opened = r.json()["message"]["cards"][0]["exploration_id"]
+    assert {g["exploration_id"] for g in r.json()["generations"]} == {opened}
+    created = (await lab.api.get(f"/explorations/{opened}")).json()
+    assert (created["title"], created["entity_id"]) == ("Arthur", arthur["id"])
+    assert created["universe_id"] == uid
+    # The conversation stays the library's.
+    assert r.json()["message"]["exploration_id"] is None
+    assert await count(db, models.Exploration) >= 1
 
 
 # ------------------------------------------------------------------ attempts and failures
@@ -341,6 +528,7 @@ async def test_an_answer_breaking_the_rules_is_sent_back_then_a_readable_error(
             "comparison": None,
             "generation": {
                 "media": "image",
+                "edits_image": None,
                 "rationale": "",
                 "variants": [{"label": "Une", "prompt": "[[nobody]] walks" if bad else "a cat"}],
             },

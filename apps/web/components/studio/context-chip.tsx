@@ -7,15 +7,18 @@ import { Thumb } from "./thumb";
 export const CONTEXT_THUMBS = 4;
 
 /**
- * Claude's context (docs/plan.md 17.3): the selection, as thumbnails at their real ratio and
+ * Claude's context (docs/plan.md 17.3): the selection, else the image on screen, as thumbnails at their real ratio and
  * a summary, with a button that empties it. Entities without a picture show their initials.
  */
 export function ContextChip({
   items,
+  subject,
   onClear,
   className,
 }: {
   items: readonly SelectedItem[];
+  /** What the exploration is about: Claude knows it whatever is on screen. */
+  subject?: string;
   onClear?: () => void;
   className?: string;
 }) {
@@ -27,7 +30,7 @@ export function ContextChip({
         data-count={0}
         className={cn("text-xs text-ink-muted", className)}
       >
-        Contexte : {summary}
+        Contexte : {subject ?? summary}
       </div>
     );
   }
@@ -62,7 +65,7 @@ export function ContextChip({
         )}
       </ul>
       <span aria-hidden="true" className="min-w-0 flex-1 truncate text-claude-ink">
-        {summary}
+        {subject && subject !== summary ? `${subject} · ${summary}` : summary}
       </span>
       {onClear && (
         <button

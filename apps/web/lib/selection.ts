@@ -22,6 +22,10 @@ export interface SelectedItem {
   thumbUrl: string | null;
   /** Width / height of the media, to draw the thumbnail at its real ratio. */
   ratio: number | null;
+  /** What the media is; absent for an entity. */
+  media?: MediaItem["kind"];
+  /** What the entity is, for what can be asked about it (`lib/copilot.ts`). */
+  subject?: "character" | "location" | "other";
 }
 
 export interface SelectionScope {
@@ -36,6 +40,8 @@ export interface SelectionScope {
 export interface SelectionState extends SelectionScope {
   /** In the order they were picked. */
   items: SelectedItem[];
+  /** What the screen shows in large (ST-22): Claude's context while nothing is picked. */
+  focus: SelectedItem[];
   region: Region | null;
   /** Item a ⇧ click extends from: the last one clicked without ⇧. */
   anchorId: string | null;
@@ -49,7 +55,11 @@ export interface SelectionActions {
   /** ⇧ click: the items from the anchor to this one, in the grid's order. */
   extend: (item: SelectedItem, ordered: readonly SelectedItem[]) => void;
   selectAll: (ordered: readonly SelectedItem[]) => void;
+  /** Empties the context: what was picked, and what is on screen until it changes. */
   clear: () => void;
+  /** Forgets what was picked; what is on screen becomes the context. */
+  unpick: () => void;
+  setFocus: (items: readonly SelectedItem[]) => void;
   setRegion: (region: Region | null) => void;
   /** Changing universe empties the selection: its items belong to the previous one. */
   setScope: (patch: Partial<SelectionScope>) => void;
@@ -92,6 +102,7 @@ export function mediaSelection(
     label: item.label,
     thumbUrl: item.thumbSrc ?? (item.kind === "image" ? item.src : null),
     ratio: item.width && item.height ? item.width / item.height : null,
+    media: item.kind,
   };
 }
 
@@ -120,6 +131,7 @@ export function createSelectionStore(initial: Partial<SelectionState> = {}): Sel
   return createStore<SelectionState & SelectionActions>()((set) => ({
     ...EMPTY_SCOPE,
     items: [],
+    focus: [],
     region: null,
     anchorId: null,
     ...initial,
@@ -142,14 +154,25 @@ export function createSelectionStore(initial: Partial<SelectionState> = {}): Sel
       }),
     selectAll: (ordered) =>
       set({ items: [...ordered], anchorId: ordered[0]?.id ?? null, region: null }),
-    clear: () => set({ items: [], anchorId: null, region: null }),
+    clear: () => set({ items: [], focus: [], anchorId: null, region: null }),
+    unpick: () => set({ items: [], anchorId: null, region: null }),
+    setFocus: (items) => set({ focus: [...items] }),
     setRegion: (region) => set({ region }),
     setScope: (patch) =>
       set((s) => {
         const changedUniverse = patch.universeId !== undefined && patch.universeId !== s.universeId;
-        return changedUniverse ? { ...patch, items: [], anchorId: null, region: null } : patch;
+        return changedUniverse
+          ? { ...patch, items: [], focus: [], anchorId: null, region: null }
+          : patch;
       }),
   }));
+}
+
+/** What Claude is shown: what the person picked, else what the screen shows in large. */
+export function contextItems(
+  state: Pick<SelectionState, "items" | "focus">,
+): readonly SelectedItem[] {
+  return state.items.length > 0 ? state.items : state.focus;
 }
 
 /**
@@ -179,21 +202,27 @@ export function toChatSelection(state: SelectionState): ChatSelection {
   };
 }
 
-const KIND_WORDS: Record<SelectedKind, [string, string]> = {
+const WORDS = {
   entity: ["entité", "entités"],
-  output: ["sortie", "sorties"],
+  image: ["image", "images"],
+  video: ["vidéo", "vidéos"],
+  audio: ["son", "sons"],
   reference: ["référence", "références"],
-};
+} as const;
 
-/** "2 références", "1 entité, 3 sorties", or "aucune sélection". */
-export function selectionSummary(items: readonly Pick<SelectedItem, "kind">[]): string {
+/** "Profil gauche" alone; "2 références", "1 entité, 3 images"; or "aucune sélection". */
+export function selectionSummary(
+  items: readonly (Pick<SelectedItem, "kind"> & Partial<Pick<SelectedItem, "label" | "media">>)[],
+): string {
   if (items.length === 0) return "aucune sélection";
-  const order: SelectedKind[] = ["entity", "output", "reference"];
-  return order
+  if (items.length === 1 && items[0]!.label) return items[0]!.label;
+  const word = (i: (typeof items)[number]) =>
+    i.kind === "output" ? (i.media ?? "image") : i.kind === "reference" ? "reference" : "entity";
+  return (Object.keys(WORDS) as (keyof typeof WORDS)[])
     .map((kind) => {
-      const n = items.filter((i) => i.kind === kind).length;
+      const n = items.filter((i) => word(i) === kind).length;
       if (n === 0) return null;
-      const [one, many] = KIND_WORDS[kind];
+      const [one, many] = WORDS[kind];
       return `${n} ${n === 1 ? one : many}`;
     })
     .filter(Boolean)

@@ -216,7 +216,6 @@ export function useLaunchCard(scope: ChatScope | null) {
 /** Why a generation card cannot be launched, else null. */
 export function cardBlockedReason(card: GenerationCard): string | null {
   if (card.launched_at) return null;
-  if (!card.exploration_id) return "Ouvrez une exploration pour lancer ces générations.";
   if (!card.variants.some(launchable))
     return "Aucune variante ne peut partir (voir les problèmes).";
   return null;

@@ -614,13 +614,14 @@ export function Gallery() {
       <Section
         id="selection"
         title="Sélection et ContextChip"
-        note="Clic, Cmd/Ctrl + clic, Maj + clic ; contour blanc et coche ; contexte vide, deux références, entité ronde et +N."
+        note="Clic, Cmd/Ctrl + clic, Maj + clic ; contour blanc et coche ; contexte vide, l’image à l’écran et son sujet, entité ronde et +N."
       >
         <SelectionProvider initial={{ items: [TILES[0]!, TILES[2]!], anchorId: TILES[2]!.id }}>
           <SelectionDemo />
         </SelectionProvider>
         <div className="grid max-w-sm gap-2">
           <ContextChip items={[]} />
+          <ContextChip items={[TILES[0]!]} subject="Arthur" onClear={noop} />
           <ContextChip items={MIXED} onClear={noop} />
         </div>
       </Section>
@@ -810,7 +811,7 @@ export function Gallery() {
       <Section
         id="claude-chat"
         title="Claude : conversation et cartes"
-        note="Deux sorties sélectionnées comparées (forces, faiblesses, la préférée) ; trois variantes chiffrées au-dessus du seuil, à lancer par « Lancer »."
+        note="Deux images sélectionnées comparées (forces, faiblesses, la préférée) ; trois variantes chiffrées au-dessus du seuil, à lancer par « Lancer »."
       >
         <ChatConversationDemo />
       </Section>

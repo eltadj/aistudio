@@ -14,6 +14,7 @@ own field; every other value goes to `GenerationSpec.params`.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -145,3 +146,21 @@ def check_params(
             out[name] = spec.default
     n_outputs = out.pop("n_outputs", 1)
     return CheckedParams(params=out, n_outputs=int(n_outputs))
+
+
+def framed_like(
+    specs: Mapping[str, ParamSpec], width: int, height: int, operator: str
+) -> dict[str, ParamValue]:
+    """The frame a model offers that is closest to a `width` x `height` image: the value of
+    its `ratio` ("16:9") or `size` ("1216x832") list. Empty when it lets nobody choose."""
+    for name, separator in (("ratio", ":"), ("size", "x")):
+        spec = specs.get(name)
+        if spec is None or not spec.values or not spec.applies_to(operator):
+            continue
+
+        def distance(value: str, separator: str = separator) -> float:
+            w, h = value.split(separator)
+            return abs(math.log(int(w) / int(h)) - math.log(width / height))
+
+        return {name: min(spec.values, key=distance)}
+    return {}

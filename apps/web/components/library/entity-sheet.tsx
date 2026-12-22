@@ -13,6 +13,7 @@ import { StatePanel } from "@/components/canon/state-panel";
 import { WorldTimeScrubber } from "@/components/canon/world-time-scrubber";
 import { useFrame } from "@/components/frame/frame-provider";
 import { Zoomable } from "@/components/media/zoomable";
+import { useScreenContext } from "@/components/selection-provider";
 import { LifecycleBadge } from "@/components/studio/lifecycle-badge";
 import { TagChip } from "@/components/studio/tag-chip";
 import { Thumb } from "@/components/studio/thumb";
@@ -71,6 +72,17 @@ function SheetHeader({ entity }: { entity: LibraryEntity }) {
         ]
       : [],
   );
+  // The entity on screen is Claude's context while none of its images is picked (ST-22).
+  useScreenContext([
+    {
+      kind: "entity",
+      id: entity.id,
+      label: entity.name,
+      thumbUrl: src,
+      ratio,
+      subject: entity.kind === "character" || entity.kind === "location" ? entity.kind : "other",
+    },
+  ]);
   return (
     <header className="flex gap-5" data-testid="entity-sheet-header">
       <div className="flex h-36 w-28 shrink-0 items-center justify-center overflow-hidden rounded-card border border-line bg-canvas">

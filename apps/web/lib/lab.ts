@@ -387,7 +387,7 @@ export function galleryParamsToSearch(filter: GalleryFilter, output: string | nu
 /** An output as the media components show it; the grid draws its thumbnail. */
 export function outputMedia(output: GenerationOutput, total: number): MediaItem {
   return {
-    ...assetMedia(output.asset, outputLabel(output.index, total), output.id),
+    ...assetMedia(output.asset, outputLabel(output.index, total, output.asset.kind), output.id),
     outputId: output.id,
   };
 }
@@ -411,9 +411,11 @@ export function assetMedia(a: Asset, label: string, id: string = a.id): MediaIte
   };
 }
 
-/** "Sortie 2/4". */
-export function outputLabel(index: number, total: number): string {
-  return `Sortie ${index + 1}/${Math.max(total, index + 1)}`;
+const MEDIA_NAME: Record<string, string> = { video: "Vidéo", audio: "Son" };
+
+/** "Image 2/4", "Vidéo 1/1". */
+export function outputLabel(index: number, total: number, kind = "image"): string {
+  return `${MEDIA_NAME[kind] ?? "Image"} ${index + 1}/${Math.max(total, index + 1)}`;
 }
 
 const ACTIVE = new Set<Generation["status"]>(["queued", "submitted", "running"]);

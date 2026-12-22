@@ -164,7 +164,7 @@ function Variation({
       data-testid="variation"
     >
       <span className="text-xs text-ink">
-        Variation de {outputLabel(output.index, detail.n_outputs)} · {detail.n_outputs} sortie
+        Variation de {outputLabel(output.index, detail.n_outputs)} · {detail.n_outputs} image
         {detail.n_outputs > 1 ? "s" : ""}
       </span>
       <LaunchButton
@@ -212,7 +212,7 @@ function Lineage({
               type="button"
               onClick={() => onSelect(source.id)}
               aria-label={`Source : ${outputLabel(source.index, parent.data!.n_outputs)}`}
-              title="Sortie d’origine"
+              title="Image d’origine"
             >
               <Thumb src={thumb(source)} alt="" seed={source.id} className="size-8" />
             </button>
@@ -419,7 +419,7 @@ export function Inspector({
         <div className="flex flex-col gap-3 px-3 pb-3">
           <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-xs">
             <dt className="text-ink-muted">Image</dt>
-            <dd className="text-ink">{outputLabel(output.index, total)}</dd>
+            <dd className="text-ink">{outputLabel(output.index, total, output.asset.kind)}</dd>
             <dt className="text-ink-muted">Note</dt>
             <dd>
               <Rating value={output.rating} onChange={(r) => onRate(output, r)} />
@@ -499,7 +499,7 @@ function Origin({
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
           <dt>Opération</dt>
           <dd className="text-ink">{detail.spec.operator}</dd>
-          <dt>Sorties</dt>
+          <dt>Images</dt>
           <dd className="text-ink tabular-nums">{detail.spec.n_outputs}</dd>
           {Object.entries(detail.spec.params).map(([name, value]) => (
             <div key={name} className="contents">

@@ -97,7 +97,14 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   `chat.lab`, prompt `agents/prompts/chat/lab.md`, settings in `config/llm.yaml` `chat`), routes in
   `services/api/routers/chat.py` (`POST /chat` as SSE, history, card launch). A generation card is
   planned with `studio_core/lab/planning.py` (`plan_prompt`, shared with `/references/plan`) and
-  only a person's « Lancer » starts it. In e2e, `e2e_llm()` answers `chat.lab` (compare, N variantes).
+  only a person's « Lancer » starts it. In e2e, `e2e_llm()` answers `chat.lab` (compare, N variantes, and
+  `contextual` when an image is attached). Claude's context is what is on screen until something is picked
+  (ST-22): a screen declares it with `useScreenContext(items)` (`components/selection-provider.tsx`; null
+  leaves it to another part of the screen), read through `contextItems` (`lib/selection.ts`); suggestion chips
+  are `lib/copilot.ts`. « Change … » modifies the image shown (`GenerationAnswer.edits_image`, operator
+  `edit`); a result keeps the frame of the image it starts from (`framed_like` in `providers/params.py`,
+  `framedLike` in `lib/animate.ts`). A card asked in the library opens its own exploration at launch.
+  A live notice refreshes queries through `refetchChanged` (`lib/stream.ts`), never `invalidateQueries` alone.
 - Prices: `config/pricing.yaml` (per back end, dated rates, promotions, token models with an `estimate`
   block), read by `providers/pricing.py` (`PriceBook`); never a cost field in `capabilities.yaml` for a
   real back end. A settlement carries its `basis` (estimate, provider, fake); a past error is fixed by a

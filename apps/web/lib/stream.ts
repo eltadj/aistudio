@@ -2,7 +2,7 @@
  * Live updates (docs/plan.md 17.13): the notices of `GET /api/v1/stream`, what each one
  * invalidates in TanStack Query, and how job notices become the jobs drawer's cards.
  */
-import type { QueryKey } from "@tanstack/react-query";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { JobView } from "@/components/studio/job-progress";
 import { assetContentUrl, browserApi, unwrap } from "./browser-api";
 import { type JobStatus, jobIsActive } from "./jobs";
@@ -162,6 +162,31 @@ export function resyncKeys(universeId: string | null): QueryKey[] {
     ["mentions"],
     ...(universeId ? [["universes", universeId, "entities"]] : []),
   ];
+}
+
+const rereading = new WeakSet<object>();
+
+/**
+ * Reads again what an event changed. TanStack Query leaves a first read alone (it has no data
+ * yet): it may have left before the change, and its answer would stay on screen, « en cours »
+ * for a generation that is done. So a first read under way is read again once it lands.
+ */
+export function refetchChanged(queryClient: QueryClient, queryKey: QueryKey): void {
+  const first = queryClient
+    .getQueryCache()
+    .findAll({ queryKey, fetchStatus: "fetching" })
+    .filter((query) => query.state.data === undefined && !rereading.has(query));
+  void queryClient.invalidateQueries({ queryKey });
+  for (const query of first) {
+    rereading.add(query);
+    const again = () =>
+      // After the answer is stored, not before.
+      setTimeout(() => {
+        rereading.delete(query);
+        void queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true });
+      }, 0);
+    query.promise?.then(again, again);
+  }
 }
 
 /** Wait before reopening a stream the browser gave up on (an error status): 3 s, doubling,

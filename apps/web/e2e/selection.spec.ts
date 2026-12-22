@@ -34,7 +34,8 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/u/moon-laundromat/library/mira?tab=references");
   await expect(options(page)).toHaveCount(3);
-  await expect(context(page)).toHaveText("Contexte : aucune sélection");
+  // Nothing picked yet: the entity on screen is the context (ST-22).
+  await expect(context(page)).toHaveText("Mira");
 });
 
 test("selecting two images shows their two thumbnails in Claude's context", async ({ page }) => {
@@ -103,7 +104,7 @@ test("shift click selects a range, a plain click starts over", async ({ page }) 
 
   await options(page).nth(1).click();
   await expect(contextThumbs(page)).toHaveCount(1);
-  await expect(context(page)).toContainText("1 référence");
+  await expect(context(page)).toContainText(/^Mira · /);
 });
 
 test("the keyboard moves, extends and toggles the selection", async ({ page }) => {

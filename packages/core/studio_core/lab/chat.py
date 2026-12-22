@@ -5,11 +5,14 @@ action: a reply for the creator and, when asked, cards.
 
     comparison  the attached images compared, each by number, with a verdict
     generation  1 to `chat.max_variants` prompts, each planned (`plan_prompt`) and priced
-                as the composer would, waiting for the creator's « Lancer »
+                as the composer would, waiting for the creator's « Lancer »; a new image, a
+                video, or a modification of an attached image (`edits_image`, ST-22), framed
+                like the image it starts from
 
 What the agent sees is what the creator shows it: the message (mentions bound to entities),
 the selection (entities, outputs and capsule references; their images sent in vision, at
-most `assist.max_images`), the exploration and the conversation so far. Its tools that
+most `assist.max_images`), the exploration with the entity it is about and its profile, and
+the conversation so far. Its tools that
 write become cards: nothing is launched, applied or approved by the agent, in any mode.
 The conversation is kept per universe, workspace and exploration (`chat_messages`).
 """
@@ -41,7 +44,7 @@ from studio_core.errors import (
     StudioError,
 )
 from studio_core.ir.base import EntityRef
-from studio_core.ir.lab import GenerationSpec
+from studio_core.ir.lab import EntityProfile, GenerationSpec
 from studio_core.ir.prompt import MentionSegment, PromptDoc
 from studio_core.lab.assist import AssistService, marked_text, parse_marked
 from studio_core.lab.explorations import Brief, ExplorationService, Mode
@@ -52,7 +55,7 @@ from studio_core.mentions import resolve_prompt
 from studio_core.providers.base import ModelCapabilities
 from studio_core.providers.budget import BudgetGuard, Estimate
 from studio_core.providers.llm import LLMCall
-from studio_core.providers.params import check_params
+from studio_core.providers.params import check_params, framed_like
 
 log = get_logger("lab.chat")
 
@@ -74,6 +77,7 @@ class VariantAnswer(_Answer):
 
 class GenerationAnswer(_Answer):
     media: CardMedia
+    edits_image: int | None  # the attached image these variants modify; None: new ones
     rationale: str
     variants: list[VariantAnswer]
 
@@ -138,13 +142,23 @@ class CardVariant(_Stored):
         return self.spec is not None and not any(p.blocking for p in self.problems)
 
 
+class CardSource(_Stored):
+    """The image a card modifies (ST-22)."""
+
+    item_kind: Literal["output", "reference"]
+    item_id: UUID
+    asset_id: UUID
+
+
 class GenerationCard(_Stored):
     kind: Literal["generation"] = "generation"
     rationale: str
     media: CardMedia
+    operator: Literal["generate", "edit"] = "generate"
+    source: CardSource | None = None  # with `edit`
     backend_id: str
     model: str
-    exploration_id: UUID | None
+    exploration_id: UUID | None  # None until launched, for a card asked in the library
     variants: list[CardVariant]
     launched_at: datetime | None = None
     launched_by: str | None = None
@@ -198,6 +212,9 @@ class SentImage:
     id: UUID
     asset_id: UUID  # the image sent (a video's poster)
     label: str
+    width: int | None = None
+    height: int | None = None
+    still: bool = True  # an image, not the poster of a video: it can be modified
 
 
 @dataclass(frozen=True)
@@ -226,6 +243,7 @@ class CheckedAnswer:
     media: CardMedia | None
     rationale: str
     variants: list[CheckedVariant]
+    edits: SentImage | None = None
 
 
 @dataclass(frozen=True)
@@ -354,6 +372,18 @@ class ChatService:
                 ),
             )
         by_id = {e.id: e for e in [*mentioned, *entities]}
+        # What the exploration is about is always known, even when nothing names it (ST-22).
+        subject = None
+        if exploration is not None and exploration.entity_id is not None:
+            [about] = await self._entities([exploration.entity_id])
+            by_id[about.id] = about
+            mentions.setdefault(
+                about.slug,
+                MentionSegment(
+                    entity=EntityRef(entity_id=about.id, slug=about.slug), label=about.name
+                ),
+            )
+            subject = {"slug": about.slug, "name": about.name, **await self._profile(about.id)}
         sent = await self.assist.images([i.asset_id for i in images])
         history = await self.history(scope, limit=self.config.chat.history_messages)
         prompt = self.assist.prompts.render(
@@ -364,6 +394,7 @@ class ChatService:
                 "title": exploration.title,
                 "brief": Brief.model_validate(exploration.brief).prompt.plain_text().strip(),
             },
+            subject=subject,
             entities=[
                 {
                     "slug": m.entity.slug,
@@ -382,6 +413,7 @@ class ChatService:
             ],
             message=marked_text(resolved),
             media=sorted(self.models_by_media),
+            can_edit=self._can_edit(),
             max_variants=self.config.chat.max_variants,
             mode=mode,
             language_name=self.config.assist.creator_language,
@@ -412,6 +444,22 @@ class ChatService:
             mentions=mentions,
         )
 
+    def _can_edit(self) -> bool:
+        image = self.models_by_media.get("image")
+        return image is not None and "edit" in image.operators
+
+    async def _profile(self, entity_id: UUID) -> dict[str, Any]:
+        """What the latest profile says of an entity: what never changes, what may, what is
+        forbidden."""
+        rev = models.EntityProfile
+        row = await self.session.scalar(
+            select(rev).where(rev.entity_id == entity_id).order_by(rev.revision.desc()).limit(1)
+        )
+        if row is None:
+            return {"core": {}, "surface": {}, "donts": []}
+        profile = EntityProfile.model_validate(row.profile)
+        return {"core": profile.core, "surface": profile.surface, "donts": profile.donts}
+
     async def _entities(self, ids: Sequence[UUID]) -> list[models.Entity]:
         if not ids:
             return []
@@ -439,6 +487,7 @@ class ChatService:
             raise NotFound("a selected entity is not in this universe")
 
         found: dict[tuple[str, UUID], tuple[UUID, str, str | None]] = {}  # asset, what, prompt
+        known = {e.id for e in entities}
         if ids["output"]:
             rows = (
                 await self.session.execute(
@@ -459,10 +508,11 @@ class ChatService:
                     if generation.prompt_doc
                     else spec.prompt
                 )
+                cells = [str(c["label"]) for c in (generation.sheet or {}).get("cells", [])]
                 found[("output", output.id)] = (
                     output.asset_id,
                     f"output {output.index + 1} of a {generation.media} generation "
-                    f"({generation.model})",
+                    f"({generation.model})" + (f", {cells[0]!r} of the sheet" if cells else ""),
                     prompt.strip() or None,
                 )
         if ids["reference"]:
@@ -482,6 +532,9 @@ class ChatService:
                     f"{item.role} reference of {entity.name} ({item.status}{anchor})",
                     None,
                 )
+                if entity.id not in known:  # its entity can be named without a mention
+                    known.add(entity.id)
+                    entities.append(entity)
         missing = [
             str(s.id) for s in selection.items if s.kind != "entity" and (s.kind, s.id) not in found
         ]
@@ -508,7 +561,17 @@ class ChatService:
             if sent_id is None:
                 continue  # a sound: nothing to look at
             kind: Literal["output", "reference"] = "output" if s.kind == "output" else "reference"
-            images.append(SentImage(kind=kind, id=s.id, asset_id=sent_id, label=what))
+            images.append(
+                SentImage(
+                    kind=kind,
+                    id=s.id,
+                    asset_id=sent_id,
+                    label=what,
+                    width=asset.width,
+                    height=asset.height,
+                    still=asset.kind == "image",
+                )
+            )
             notes.append({"what": what, "prompt": made_from})
         if len(images) > self.config.assist.max_images:
             raise InvalidInput(
@@ -586,8 +649,20 @@ class ChatService:
             variants: list[CheckedVariant] = []
             media: CardMedia | None = None
             rationale = ""
+            edits: SentImage | None = None
             if (g := answer.generation) is not None:
                 media, rationale = g.media, g.rationale.strip()
+                if (n := g.edits_image) is not None:
+                    if not 1 <= n <= count:
+                        errors.append(f"generation.edits_image: an image numbered 1 to {count}")
+                    elif media != "image" or not self._can_edit():
+                        errors.append("generation.edits_image: only an image is modified; null")
+                    elif not turn.images[n - 1].still:
+                        errors.append(
+                            f"generation.edits_image: image {n} is the poster of a video; null"
+                        )
+                    else:
+                        edits = turn.images[n - 1]
                 if media not in self.models_by_media:
                     known = ", ".join(sorted(self.models_by_media)) or "none"
                     errors.append(f"generation.media: no {media} model here (available: {known})")
@@ -596,9 +671,13 @@ class ChatService:
                 for n, v in enumerate(g.variants, start=1):
                     if not v.label.strip():
                         errors.append(f"generation.variants[{n}].label: must not be empty")
+                    written = v.prompt.strip()
+                    if g.edits_image is not None:
+                        # The source goes first by itself: naming it would send it twice.
+                        written = written.replace(f"[[ref:{g.edits_image}]]", "this image")
                     try:
                         doc = parse_marked(
-                            v.prompt.strip(), mentions=turn.mentions, refs=refs, language="en"
+                            written, mentions=turn.mentions, refs=refs, language="en"
                         )
                     except CheckFailed as exc:
                         errors.extend(f"generation.variants[{n}].{e}" for e in exc.errors)
@@ -612,6 +691,7 @@ class ChatService:
                 media=media,
                 rationale=rationale,
                 variants=variants,
+                edits=edits,
             )
 
         return check
@@ -692,10 +772,23 @@ class ChatService:
     async def _generation(self, turn: PreparedTurn, checked: CheckedAnswer) -> GenerationCard:
         assert checked.media is not None
         caps = self.models_by_media[checked.media]
-        defaults = check_params(caps.params, {}, "generate")
+        source = checked.edits
+        operator: Literal["generate", "edit"] = "generate" if source is None else "edit"
         n_outputs = min(self.config.chat.outputs_per_variant, caps.max_outputs)
         variants = []
         for variant in checked.variants:
+            # A new image or video keeps the frame of the image it starts from.
+            guides = variant.prompt_doc.ref_asset_ids()
+            frame = next(
+                (i for i in turn.images if not guides or i.asset_id in guides),
+                None,
+            )
+            shape = (
+                {}
+                if frame is None or not frame.width or not frame.height
+                else framed_like(caps.params, frame.width, frame.height, operator)
+            )
+            params = check_params(caps.params, shape, operator).params
             try:
                 planned = await plan_prompt(
                     self.session,
@@ -705,16 +798,18 @@ class ChatService:
                     caps=caps,
                     universe_id=turn.scope.universe_id,
                     prompt_doc=variant.prompt_doc,
+                    operator=operator,
                     exploration_id=turn.scope.exploration_id,
                 )
                 spec = GenerationSpec(
                     media=checked.media,
-                    operator="generate",
+                    operator=operator,
                     backend_id=caps.backend_id,
                     prompt=planned.prompt,
                     references=planned.references,
-                    params=defaults.params,
+                    params=params,
                     n_outputs=n_outputs,
+                    source_asset_id=None if source is None else source.asset_id,
                     planner_version=planned.plan.planner_version,
                 )
                 priced = await self.generations.price(spec)
@@ -744,8 +839,12 @@ class ChatService:
         return GenerationCard(
             rationale=checked.rationale,
             media=checked.media,
+            operator=operator,
+            source=None
+            if source is None
+            else CardSource(item_kind=source.kind, item_id=source.id, asset_id=source.asset_id),
             backend_id=caps.backend_id,
-            model=caps.model or caps.backend_id,
+            model=caps.label or caps.model or caps.backend_id,
             exploration_id=turn.scope.exploration_id,
             variants=variants,
         )
@@ -777,16 +876,10 @@ class ChatService:
             raise InvalidStateTransition(
                 "this card was launched already", launched_by=card.launched_by
             )
-        if card.exploration_id is None:
-            raise InvalidInput(
-                "open an exploration to launch these generations: they belong to one",
-                field="exploration_id",
-            )
         ready = [n for n, v in enumerate(card.variants) if v.launchable]
         if not ready:
             raise InvalidInput("no variant of this card can be launched (see its problems)")
         explorations = ExplorationService(self.session, self.ui)
-        exploration = await explorations.get(card.exploration_id, lock=True)
         priced = {}
         for n in ready:
             spec = card.variants[n].spec
@@ -804,11 +897,29 @@ class ChatService:
                 requested_usd=str(estimate.usd),
                 remaining_usd=str(cap.remaining_usd),
             )
+        if card.exploration_id is not None:
+            exploration = await explorations.get(card.exploration_id, lock=True)
+        else:
+            # Asked from the library (ST-22): the generations open their own exploration, named
+            # after the entity they show.
+            shown = next((m for n in ready for m in card.variants[n].prompt_doc.mentioned()), None)
+            exploration = await explorations.create(
+                message.universe_id,
+                "free",
+                created_by=created_by,
+                entity_id=None if shown is None else shown.entity_id,
+            )
         launched: list[models.Generation] = []
         variants = list(card.variants)
         for n in ready:
             generation = await self.generations.create(
-                exploration, priced[n], created_by=created_by, prompt_doc=variants[n].prompt_doc
+                exploration,
+                priced[n],
+                created_by=created_by,
+                prompt_doc=variants[n].prompt_doc,
+                source_output_id=card.source.item_id
+                if card.source is not None and card.source.item_kind == "output"
+                else None,
             )
             variants[n] = variants[n].model_copy(update={"generation_id": generation.id})
             launched.append(generation)
@@ -816,6 +927,7 @@ class ChatService:
         cards[card_index] = card.model_copy(
             update={
                 "variants": variants,
+                "exploration_id": exploration.id,
                 "launched_at": datetime.now(UTC),
                 "launched_by": created_by,
             }

@@ -7,6 +7,7 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -45,6 +46,24 @@ export function useSelectionStore(): SelectionStore {
 
 export function useSelection<U>(selector: (state: SelectionState & SelectionActions) => U): U {
   return useStore(useSelectionStore(), selector);
+}
+
+/**
+ * What the screen shows in large, as Claude's context while nothing is picked (ST-22); null
+ * leaves the context to another part of the screen.
+ */
+export function useScreenContext(items: readonly SelectedItem[] | null): void {
+  const store = useContext(SelectionContext); // none in the /dev/ui gallery's loose demos
+  const shown = items?.map((i) => `${i.kind}:${i.id}`).join(" ") ?? null;
+  const latest = useRef(items);
+  useEffect(() => {
+    latest.current = items;
+  });
+  useEffect(() => {
+    if (shown === null || !store) return;
+    store.getState().setFocus(latest.current ?? []);
+    return () => store.getState().setFocus([]);
+  }, [shown, store]);
 }
 
 /** Options of a grid whose items are not all in the DOM (virtualised). */

@@ -6,6 +6,7 @@ import { SlidersHorizontal } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { PromptEditor } from "@/components/prompt/prompt-editor";
 import { Button } from "@/components/ui/button";
+import { framedLike } from "@/lib/animate";
 import {
   COMPOSER_MEDIA,
   type ComposerMedia,
@@ -97,6 +98,7 @@ export function Composer({
   onLaunched,
   initialPrompt,
   initialMedia = "image",
+  frameOf = null,
   roomy = false,
 }: {
   universeId: string;
@@ -105,6 +107,8 @@ export function Composer({
   initialPrompt?: PromptDoc;
   /** What it makes when it opens: a video for « Animer cette image » (ST-11). */
   initialMedia?: ComposerMedia;
+  /** The image it starts from: the format opens on the closest one the model offers. */
+  frameOf?: { width: number | null; height: number | null } | null;
   /** An archived exploration launches nothing. */
   disabled?: boolean;
   onLaunched?: (generation: Generation) => void;
@@ -136,8 +140,11 @@ export function Composer({
   const wording = COMPOSER_MEDIA.find((m) => m.value === media)!;
   const model = models.find((m) => m.backend_id === backendId) ?? models[0] ?? null;
   const values = useMemo(
-    () => (model ? { ...defaultValues(model, OPERATOR), ...changed } : {}),
-    [model, changed],
+    () =>
+      model
+        ? { ...defaultValues(model, OPERATOR), ...framedLike(model.params, frameOf), ...changed }
+        : {},
+    [model, frameOf, changed],
   );
 
   const empty = isEmptyPrompt(prompt);

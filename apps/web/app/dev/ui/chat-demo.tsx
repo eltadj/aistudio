@@ -12,6 +12,7 @@ import {
   ChatMessageView,
   ThinkingMessage,
 } from "@/components/claude/chat-message";
+import type { ResultFor, VariantResult } from "@/components/claude/chat-cards";
 import type { CardVariant, ChatMessage, GenerationCard } from "@/lib/chat";
 import { AT, OUTPUT_COLOURS, asset, fingerprint } from "./lab-demo";
 
@@ -240,6 +241,43 @@ const REFUSED = message({
   cards: [card({ rationale: "", variants: [variant("Pluie", "under the rain at night")] })],
 });
 
+const EDIT = message({
+  id: "m-edit",
+  text: "Deux vestes à essayer, tout le reste ne bouge pas.",
+  cards: [
+    card({
+      rationale: "",
+      operator: "edit",
+      source: { item_kind: "output", item_id: "chat-o1", asset_id: LEFT.id },
+      launched_at: AT,
+      launched_by: "creator",
+      variants: [
+        variant("Cuir noir", "with a black leather jacket", { generation_id: "g-done" }),
+        variant("Ciré jaune", "with a yellow raincoat", { generation_id: "g-running" }),
+      ],
+    }),
+  ],
+});
+
+/** What the launched variants of these demos gave. */
+const resultFor: ResultFor = (id) => {
+  const base = { media: "image" as const, n_outputs: 1 };
+  if (id === "g-running") return { ...base, status: "running", outputs: [] };
+  if (id === "g-3") {
+    return {
+      ...base,
+      status: "failed",
+      outputs: [],
+      error: { code: "overloaded", message: "Le modèle est surchargé, réessayez." },
+    } as unknown as VariantResult;
+  }
+  return {
+    ...base,
+    status: "completed",
+    outputs: [{ id: `${id}-o`, index: 0, asset: id === "g-2" ? RIGHT : LEFT }],
+  } as unknown as VariantResult;
+};
+
 function useDemoLaunch(): CardLaunch {
   const [pending, setPending] = useState<string | null>(null);
   return {
@@ -269,8 +307,11 @@ export function ChatCardStatesDemo() {
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <div className="space-y-3 rounded-card bg-panel p-3" data-testid="demo-chat-launched">
-        <ChatMessageView message={LAUNCHED} launch={launch} srcFor={srcFor} />
+        <ChatMessageView message={LAUNCHED} launch={launch} srcFor={srcFor} resultFor={resultFor} />
         <ThinkingMessage />
+      </div>
+      <div className="space-y-3 rounded-card bg-panel p-3" data-testid="demo-chat-edit">
+        <ChatMessageView message={EDIT} launch={launch} srcFor={srcFor} resultFor={resultFor} />
       </div>
       <div className="space-y-3 rounded-card bg-panel p-3" data-testid="demo-chat-blocked">
         <ChatMessageView message={BLOCKED} launch={launch} srcFor={srcFor} />
