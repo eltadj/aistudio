@@ -944,21 +944,34 @@ test.describe("component gallery: voice", () => {
     await openGallery(page);
   });
 
-  test("voice step: empty, three playable previews with the second chosen, a failure said", async ({
+  test("voice studio: a comparison, three playable previews with the second chosen, a failure said, a dialogue", async ({
     page,
   }) => {
     const steps = page.getByTestId("section-journey-voice").getByTestId("voice-step");
-    await expect(steps).toHaveCount(4);
+    await expect(steps).toHaveCount(5);
     // Without a voice service the step says so and asks for nothing (ST-24).
-    const without = steps.nth(3);
+    const without = steps.nth(4);
     await expect(without.getByTestId("voice-unavailable")).toContainText("sans voix");
     await expect(without.getByRole("button")).toHaveCount(0);
 
-    const empty = steps.nth(0);
-    await expect(empty.getByTestId("voice-empty")).toBeVisible();
-    await expect(empty.getByTestId("voice-line")).toHaveValue(/^Bonjour, je m’appelle Arthur\. /);
-    await expect(empty.getByTestId("voice-line-count")).toHaveText(/^1\d\d caractères$/);
-    await expect(empty.getByTestId("design-voices")).toBeEnabled();
+    // Ready voices: filtered, picked, up to four; one heard, one awaited, one refused.
+    const ready = steps.nth(0);
+    await expect(ready.getByTestId("voice-line")).toHaveValue(/^Bonjour, je m’appelle Arthur\. /);
+    await expect(ready.getByTestId("voice-line-count")).toHaveText(/^1\d\d caractères$/);
+    const options = ready.getByTestId("voice-option");
+    await expect(options).toHaveCount(6); // four men, two voices designed here
+    await expect(ready.getByTestId("voice-take")).toHaveCount(1);
+    await expect(ready.getByTestId("voice-waiting")).toContainText("Bill");
+    await expect(ready.getByTestId("voice-comparison").getByRole("alert")).toContainText(
+      "ne répond pas",
+    );
+    await options.filter({ hasText: "Brian" }).click();
+    await options.filter({ hasText: "Voix 1" }).click();
+    await expect(ready.getByTestId("voices-picked")).toHaveText("4 sur 4 voix");
+    await expect(options.filter({ hasText: "Callum" })).toBeDisabled();
+    await ready.getByRole("button", { name: "Femme", exact: true }).click();
+    await expect(options.first()).toContainText("Aria");
+    await expect(ready.getByTestId("give-voice").getByTestId("give-to")).toHaveCount(2);
 
     const done = steps.nth(1);
     const designs = done.getByTestId("voice-design");
@@ -985,6 +998,22 @@ test.describe("component gallery: voice", () => {
     await expect(failed.getByTestId("voice-design").getByRole("alert")).toContainText(
       "ne répond pas",
     );
+
+    // A dialogue: the lines to say, then those said, read from the first to the last.
+    const talk = steps.nth(3);
+    await expect(talk.getByTestId("draft-line")).toHaveCount(2);
+    await talk.getByTestId("add-line").click();
+    await expect(talk.getByTestId("draft-line").nth(2).getByRole("button").first()).toHaveText(
+      "George",
+    );
+    const lines = talk.getByTestId("dialogue-line");
+    await expect(lines).toHaveCount(3);
+    await talk.getByTestId("play-dialogue").click();
+    await expect(lines.nth(0)).toHaveAttribute("data-reading", "true");
+    await expect(lines.nth(1)).toHaveAttribute("data-reading", "true", { timeout: 5000 });
+    await expect(lines.nth(0)).toHaveAttribute("data-reading", "false");
+    await talk.getByTestId("play-dialogue").click();
+    await expect(lines.nth(1)).toHaveAttribute("data-reading", "false");
   });
 });
 

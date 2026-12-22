@@ -1,15 +1,31 @@
 "use client";
 /**
- * Step 11, Voix, in /dev/ui (L1-09): nothing designed yet; a design running above three
- * previews, the second chosen; a design that failed. Frozen data; the previews are sine tones
- * made here (the fake voice back end's fingerprint is a frequency), so they play.
+ * The voice studio in /dev/ui (S10, L2-07): ready voices compared on one line, one designed
+ * voice among them; designs, one running, one chosen; a dialogue written and one said; a voice
+ * given to a character; no voice service. Frozen data; the sounds are sine tones made here
+ * (the fake voice back end's fingerprint is a frequency), so they play.
  */
 import { useState } from "react";
 import { LaunchButton } from "@/components/lab/launch-button";
-import { VoiceStepView } from "@/components/lab/journey/voice-step";
+import { DesignVoicesView } from "@/components/lab/voice/design-voices";
+import { DialogueView } from "@/components/lab/voice/dialogue";
+import { GiveVoice } from "@/components/lab/voice/give-voice";
+import { ReadyVoicesView } from "@/components/lab/voice/ready-voices";
+import { TestLine } from "@/components/lab/voice/voice-card";
+import { type StudioTab, VoiceStudioView } from "@/components/lab/voice/voice-studio";
+import type { Entity } from "@/lib/canon";
 import type { CapsuleItem } from "@/lib/capsule";
 import type { Generation, GenerationOutput } from "@/lib/lab";
 import { defaultLine } from "@/lib/voice";
+import {
+  type LinesKind,
+  type ReadyVoice,
+  type VoiceFilters,
+  filterVoices,
+  openingPair,
+  speakers,
+  spokenGroups,
+} from "@/lib/voices";
 import type { PromptDoc } from "@studio/ts-types/ir";
 import { AT, estimate, generation, output } from "./lab-demo";
 
@@ -121,14 +137,105 @@ const CHOSEN: CapsuleItem = {
   asset: DONE.outputs[1]!.asset,
 };
 
+const READY: ReadyVoice[] = [
+  ["George", "man", "adult", ["chaleureuse", "conteur"]],
+  ["Brian", "man", "adult", ["grave", "posée"]],
+  ["Bill", "man", "senior", ["sage", "rauque"]],
+  ["Callum", "man", "adult", ["rauque", "intense"]],
+  ["Aria", "woman", "adult", ["expressive", "voilée"]],
+  ["Lily", "woman", "adult", ["chaleureuse", "théâtrale"]],
+].map(([voice_id, gender, age, tones]) => ({
+  backend_id: "fake.audio",
+  library: "ElevenLabs",
+  voice_id,
+  gender,
+  age,
+  tones,
+})) as ReadyVoice[];
+
+/** One spoken line: its generation, and its sound when it is done. */
+function spoken(
+  kind: LinesKind,
+  rank: number,
+  speaker: string,
+  text: string,
+  status: Generation["status"] = "completed",
+): Generation {
+  const id = `${kind}-${rank}`;
+  const sound = preview(id, 0);
+  SOURCES.set(sound.asset.id, toneUrl(320 + rank * 90, 1.5));
+  return {
+    ...generation(id, status, status === "completed" ? [sound] : [], {
+      media: "audio",
+      operator: "tts",
+      backend_id: "fake.audio",
+      model: "fake.audio",
+      prompt: text,
+      prompt_doc: null,
+      n_outputs: 1,
+    }),
+    sheet: {
+      sheet_id: kind,
+      group_id: kind,
+      set: kind,
+      label: "",
+      rank,
+      concept_asset_id: null,
+      cells: [{ key: `00${rank}`, label: speaker, attrs: { ir_version: "1" } }],
+      voice: { backend_id: "fake.audio", voice_id: speaker },
+    },
+    ...(status === "failed"
+      ? { error: { code: "x", message: "Le fournisseur ne répond pas.", retryable: true } }
+      : {}),
+  } as Generation;
+}
+
+const AUDITION = spokenGroups(
+  [
+    spoken("audition", 0, "George", LINE),
+    spoken("audition", 1, "Bill", LINE, "running"),
+    spoken("audition", 2, "Brian", LINE, "failed"),
+  ],
+  "audition",
+);
+const DIALOGUE = spokenGroups(
+  [
+    spoken("dialogue", 0, "Aria", "Vous fermez à quelle heure ?"),
+    spoken("dialogue", 1, "George", "Jamais. C’est écrit sur la porte."),
+    spoken("dialogue", 2, "Aria", "Et ce soir ?"),
+  ],
+  "dialogue",
+);
+
+const person = (slug: string, name: string) =>
+  ({
+    id: slug,
+    slug,
+    name,
+    kind: "character",
+    lifecycle: "draft",
+    thumbnail_asset_id: null,
+  }) as Entity;
+
 const srcOf = (id: string) => SOURCES.get(id) ?? toneUrl(440, SECONDS);
 
-function Launch({ label, testId }: { label: string; testId: string }) {
+function Launch({
+  label,
+  testId,
+  usd = 0.01,
+  quiet = false,
+}: {
+  label: string;
+  testId: string;
+  usd?: number;
+  quiet?: boolean;
+}) {
   return (
     <LaunchButton
       label={label}
       testId={testId}
-      estimate={estimate(testId === "voice-brief" ? 0.01 : 0.01)}
+      quiet={quiet}
+      estimate={estimate(usd)}
       estimating={false}
       disabledReason={null}
       launching={false}
@@ -141,49 +248,136 @@ function Launch({ label, testId }: { label: string; testId: string }) {
 }
 
 function Demo({
-  designs,
-  chosen: initial,
+  opening,
+  designs = [],
+  chosen: initial = null,
+  comparisons = [],
+  dialogues = [],
   error = null,
   available = true,
+  giving = false,
 }: {
-  designs: Generation[];
-  chosen: CapsuleItem | null;
+  opening: StudioTab;
+  designs?: Generation[];
+  chosen?: CapsuleItem | null;
+  comparisons?: typeof AUDITION;
+  dialogues?: typeof DIALOGUE;
   error?: string | null;
   available?: boolean;
+  giving?: boolean;
 }) {
+  const [tab, setTab] = useState(opening);
   const [chosen, setChosen] = useState(initial);
   const [line, setLine] = useState(LINE);
+  const [filters, setFilters] = useState<VoiceFilters>({ gender: "man", age: null });
+  const [picked, setPicked] = useState(["fake.audio/George", "fake.audio/Bill"]);
+  const everyone = speakers([], designs, READY);
+  const [pair, setPair] = useState(openingPair(everyone, null, READY));
+  const [lines, setLines] = useState([
+    { id: 1, speaker: 0 as const, text: "Vous fermez à quelle heure ?" },
+    { id: 2, speaker: 1 as const, text: "Jamais. C’est écrit sur la porte." },
+  ] as Parameters<typeof DialogueView>[0]["lines"]);
+  const testLine = <TestLine line={line} max={600} disabled={false} onLine={setLine} />;
   return (
-    <VoiceStepView
+    <VoiceStudioView
       available={available}
-      editorKey="demo"
-      description={DESCRIPTION}
-      onDescription={noop}
-      line={line}
-      onLine={setLine}
-      claude={<Launch label="Proposer avec Claude" testId="voice-brief" />}
-      design={<Launch label="Concevoir 3 voix" testId="design-voices" />}
-      designs={designs}
       chosen={chosen}
-      choosing={null}
+      tab={tab}
+      onTab={setTab}
       error={error}
-      disabled={false}
-      srcOf={srcOf}
-      onChoose={(outputId) => {
-        const o = designs.flatMap((g) => g.outputs).find((x) => x.id === outputId);
-        if (o) setChosen({ ...CHOSEN, id: `item-${o.id}`, source_output_id: o.id, asset: o.asset });
+      giving={
+        giving && (
+          <GiveVoice
+            characters={[person("arthur-penn", "Arthur Penn"), person("mira", "Mira")]}
+            voiced={new Set(["mira"])}
+            busy={false}
+            onGive={noop}
+            onCancel={noop}
+          />
+        )
+      }
+      choice={{
+        chosenOutputId: chosen?.source_output_id ?? null,
+        choosing: null,
+        disabled: false,
+        srcOf,
+        onChoose: (outputId) => {
+          const all = [
+            ...designs.flatMap((g) => g.outputs),
+            ...comparisons.flatMap((g) => g.lines.flatMap((l) => l.output ?? [])),
+          ];
+          const o = all.find((x) => x.id === outputId);
+          if (o)
+            setChosen({ ...CHOSEN, id: `item-${o.id}`, source_output_id: o.id, asset: o.asset });
+        },
       }}
+      ready={
+        <ReadyVoicesView
+          voices={filterVoices(READY, filters)}
+          others={everyone.filter((s) => s.group !== "ready").slice(0, 2)}
+          filters={filters}
+          onFilters={setFilters}
+          picked={picked}
+          onToggle={(key) =>
+            setPicked((held) =>
+              held.includes(key) ? held.filter((k) => k !== key) : [...held, key],
+            )
+          }
+          line={testLine}
+          launch={
+            <>
+              <Launch label="Une réplique de Claude" testId="voice-brief" quiet />
+              <Launch label="Comparer ces voix" testId="speak-line" usd={0.03} />
+            </>
+          }
+          comparisons={comparisons}
+          disabled={false}
+        />
+      }
+      design={
+        <DesignVoicesView
+          editorKey="demo"
+          description={DESCRIPTION}
+          onDescription={noop}
+          line={testLine}
+          launch={
+            <>
+              <Launch label="Proposer avec Claude" testId="voice-brief" quiet />
+              <Launch label="Concevoir 3 voix" testId="design-voices" usd={0.04} />
+            </>
+          }
+          designs={designs}
+          disabled={false}
+        />
+      }
+      dialogue={
+        <DialogueView
+          speakers={everyone}
+          pair={pair}
+          onPair={setPair}
+          lines={lines}
+          onLines={setLines}
+          subject=""
+          onSubject={noop}
+          claude={<Launch label="Écrire avec Claude" testId="write-dialogue" quiet />}
+          launch={<Launch label="Dire le dialogue" testId="speak-dialogue" usd={0.02} />}
+          dialogues={dialogues}
+          redo={() => null}
+          disabled={false}
+        />
+      }
     />
   );
 }
 
-export function VoiceStepDemo() {
+export function VoiceStudioDemo() {
   return (
     <div className="flex flex-col gap-4">
-      <Demo designs={[]} chosen={null} />
-      <Demo designs={[RUNNING, DONE]} chosen={CHOSEN} />
-      <Demo designs={[FAILED]} chosen={null} error="Plafond du Lab atteint." />
-      <Demo designs={[]} chosen={null} available={false} />
+      <Demo opening="ready" designs={[DONE]} comparisons={AUDITION} giving />
+      <Demo opening="design" designs={[RUNNING, DONE]} chosen={CHOSEN} />
+      <Demo opening="design" designs={[FAILED]} error="Plafond du Lab atteint." />
+      <Demo opening="dialogue" dialogues={DIALOGUE} />
+      <Demo opening="ready" available={false} />
     </div>
   );
 }

@@ -181,6 +181,12 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   (`brief.wearer_id`): its canon entry also publishes their next capsule version, in force from the chosen story time
   (`published_capsules(…, story_pos=)`, `at` on `POST /references/plan`); the wardrobe is `lab/wardrobe.py`
   (`GET /entities/{id}/outfits`, tab « Tenues »), and a composer picks a look with `outfits`.
+  Voices (L2-07, ADR 0010): `lab/voices.py` (`VoiceStudio.spec(voice, text)` is how anything speaks: a ready voice by
+  name, any other from its own clip), ready voices in `config/voices.yaml`, routes `routers/voices.py`, screen
+  `components/lab/voice` (`VoiceStudio`: journey step 11, every `voice` exploration, tab « Voix »). Spoken lines reuse
+  `generations.sheet` (sets `audition`, `dialogue`): a reader of sheets that wants images skips `media == "audio"`.
+  Several generations launched together go through `services/api/launching.py`. A paid button over an estimate query is
+  `components/lab/paid-button.tsx`; sounds in a row are `lib/sequence.ts`, one at a time (`lib/now-playing.ts`).
   Workspace (ST-21, mockups in `docs/ux/st-21`): the chosen image is the stage (`lab/inspector.tsx`, `CellStage` for a
   sheet), its technical details folded; the composer is docked. A journey shows phases (`journeyPhases(kind)`,
   `JourneyPhases` and `JourneyViews`) and one `NextBar` (what is done, what is left, the one next action; words in

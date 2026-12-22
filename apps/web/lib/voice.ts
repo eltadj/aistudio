@@ -1,7 +1,7 @@
 /**
  * Step 11, Voix (docs/plan.md 17.7; L1-09): a voice designed from a description, three
  * previews speaking a test line, one chosen. Pure logic; the screen is
- * components/lab/journey/voice-step.tsx.
+ * components/lab/voice/design-voices.tsx; the rest of the voice studio is lib/voices.ts.
  */
 import type { CapsuleItem } from "./capsule";
 import type { Generation, GenerationOutput, GenerationSpec, Model } from "./lab";
@@ -19,6 +19,11 @@ export function designModels(models: readonly Model[]): Model[] {
 /** Whether the studio can design a voice: true too while the catalogue is not read yet. */
 export function canDesignVoice(models: readonly Model[]): boolean {
   return models.length === 0 || designModels(models).length > 0;
+}
+
+/** Whether anything makes voices here (ready or designed). */
+export function hasVoices(models: readonly Model[]): boolean {
+  return models.length === 0 || models.some((m) => m.kind === "voice");
 }
 
 /** The provider text of a description: its words, a mention by its name. */
@@ -75,11 +80,13 @@ export function designs(generations: readonly Generation[]): Generation[] {
   return generations.filter((g) => g.media === "audio" && g.operator === "voice_design");
 }
 
-/** The line a preview speaks, as its WAV comment names it (`assets.meta.voice.text`). */
-export function spokenLine(output: GenerationOutput): string | null {
-  const voice = (output.asset.meta as { voice?: { text?: unknown } }).voice;
+/** The line a sound says, as its WAV comment names it (`assets.meta.voice.text`). */
+export function spokenLineOf(asset: Pick<GenerationOutput["asset"], "meta">): string | null {
+  const voice = (asset.meta as { voice?: { text?: unknown } }).voice;
   return typeof voice?.text === "string" ? voice.text : null;
 }
+
+export const spokenLine = (output: GenerationOutput): string | null => spokenLineOf(output.asset);
 
 /** The provider's name for the voice a preview proposes (or speaks with). */
 export function voiceIdOf(output: Pick<GenerationOutput, "asset">): string | null {

@@ -403,7 +403,8 @@ async def test_audio_tts_makes_one_fingerprinted_wav(tmp_path: Path) -> None:
     data = path.read_bytes()
     assert path.suffix == ".wav" and path.name.startswith(request.request_hash[:16])
     assert wav_seconds(data) == pytest.approx(len(LINE) / 15, abs=0.01)
-    assert tone_frequency(data) == pytest.approx(fingerprint_frequency(LINE, 0), abs=2)
+    tone = fingerprint_frequency(f"fakevoice01: {LINE}", 0)  # a voice, a line: a tone
+    assert tone_frequency(data) == pytest.approx(tone, abs=2)
     voice = voice_of(data)
     assert voice is not None
     assert voice["provider"] == "fake" and voice["voice_id"] == "fakevoice01"

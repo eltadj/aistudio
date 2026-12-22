@@ -23,7 +23,7 @@ Le workflow GitHub *Deploy* est configuré : chaque push dont la CI est verte me
 | Médias | Cloudflare R2, bucket privé, URL présignées, règle CORS limitée au domaine de la console | |
 | Orchestration | Temporal Cloud, file `studio` | |
 | Connexion | Google OAuth (Auth.js), liste blanche `ALLOWED_EMAILS` des deux côtés | |
-| Fournisseurs | Claude (Anthropic) ; fal : Nano Banana 3 (images, par défaut), Muse Image 2, Muse Video 2 | Même clé fal qu’aujourd’hui. Pas de clé Meta directe, ni d’ElevenLabs (voix), ni de Modal (mesure d’identité) |
+| Fournisseurs | Claude (Anthropic) ; fal : Nano Banana 3 (images, par défaut), Muse Image 2, Muse Video 2, voix ElevenLabs v3 et Qwen 3 | Même clé fal qu’aujourd’hui. Pas de clé Meta directe, ni d’ElevenLabs en direct (inutile), ni de Modal (mesure d’identité) |
 
 ## Vérifié avant la mise en ligne
 

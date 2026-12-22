@@ -110,6 +110,39 @@ models:
     model: meta/muse-image-2
     secret: FAL_KEY
 
+  # Voices with the fal key alone (L2-07, ADR 0010): twenty-one ready voices, and voices designed
+  # from a description, which then speak from their own clip.
+  fal.eleven-v3:
+    kind: voice
+    label: "ElevenLabs v3 (fal)"
+    adapter: studio_core.providers.fal_voice:FalElevenVoiceBackend
+    model: fal-ai/elevenlabs/tts/eleven-v3
+    supports: { tts: true }
+    voices: elevenlabs_presets
+    concurrency: 4
+    timeout_s: 120
+    secret: FAL_KEY
+
+  fal.qwen3-voice:
+    kind: voice
+    label: "Qwen3 Voice (fal)"
+    adapter: studio_core.providers.fal_voice:FalQwenVoiceBackend
+    model: fal-ai/qwen-3-tts
+    supports: { tts: true, voice_design: true, voice_clip: true }
+    max_ref_audios: 1
+    max_outputs: 3
+    concurrency: 4
+    timeout_s: 180
+    secret: FAL_KEY
+    params:
+      n_outputs:
+        type: int
+        min: 1
+        max: 3
+        default: 3
+        label: "Nombre d’aperçus"
+        operators: [voice_design]
+
   elevenlabs.tts:
     kind: voice
     label: "ElevenLabs Multilingual v2"
@@ -158,7 +191,9 @@ models:
   fake.audio:
     kind: voice
     adapter: studio_core.providers.fake:FakeAudioBackend
-    supports: { tts: true, voice_design: true, seed: true }
+    supports: { tts: true, voice_design: true, voice_clip: true, seed: true }
+    voices: elevenlabs_presets
+    max_ref_audios: 1
     max_outputs: 3
     cost_usd_per_1k_chars: 0.0
     concurrency: 8

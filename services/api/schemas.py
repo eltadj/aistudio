@@ -44,6 +44,7 @@ from studio_core.lab.explorations import Brief, Envelope, ExplorationSummary, Mo
 from studio_core.lab.generations import Priced, split_attrs
 from studio_core.lab.sheet_checks import doubts
 from studio_core.lab.sheets import SheetSetRequest
+from studio_core.lab.voices import LibraryVoice, LinesKind, VoiceRef
 from studio_core.ledger.changesets import ChangeSetService, ValidationReport
 from studio_core.ledger.events import AnyEvent, EntityKind, Slug, StoredEvent
 from studio_core.ledger.lint.rules import AnyRule
@@ -1114,6 +1115,12 @@ class GenerationSheetOut(BaseModel):
     concept_asset_id: UUID | None = Field(
         default=None, description="The concept it started from (null before 2026-12-22)"
     )
+    group_id: UUID | None = Field(
+        default=None, description="Spoken lines: the comparison or the dialogue they belong to"
+    )
+    voice: VoiceRef | None = Field(
+        default=None, description="Spoken lines: the voice asked, to say the line again"
+    )
 
 
 class GenerationOut(BaseModel):
@@ -1250,7 +1257,79 @@ class ConceptIn(_In):
 
 
 class VoiceChoiceIn(_In):
-    output_id: UUID = Field(description="An audio output (a voice preview) of this exploration")
+    output_id: UUID = Field(description="An audio output of this exploration: a preview, a line")
+    entity_id: UUID | None = Field(
+        default=None, description="Whose voice it becomes; default: the exploration's entity"
+    )
+
+
+class ReadyVoiceOut(BaseModel):
+    """A ready voice of a model configured here."""
+
+    backend_id: str
+    voice_id: str
+    library: str = Field(description="Whose voices they are (ElevenLabs)")
+    gender: Literal["woman", "man", "neutral"]
+    age: Literal["child", "young", "adult", "senior"]
+    tones: list[str] = Field(description="In the creator's language, indicative")
+
+    @classmethod
+    def of(cls, v: LibraryVoice) -> ReadyVoiceOut:
+        return cls(
+            backend_id=v.backend_id,
+            voice_id=v.voice.id,
+            library=v.library,
+            gender=v.voice.gender,
+            age=v.voice.age,
+            tones=v.voice.tones,
+        )
+
+
+class UniverseVoiceOut(BaseModel):
+    """A character who has a voice."""
+
+    entity_id: UUID
+    name: str
+    slug: str
+    thumbnail_asset_id: UUID | None
+    asset: AssetOut = Field(description="The sound that is their voice")
+    speaks: bool = Field(description="A model configured here can speak with it")
+
+
+class LineIn(_In):
+    voice: VoiceRef
+    text: str = Field(min_length=1, max_length=2000)
+    speaker: str = Field(min_length=1, max_length=80, description="Shown on the line")
+    index: int | None = Field(default=None, ge=0, le=999, description="Its place; default: order")
+
+
+class LinesEstimateIn(_In):
+    set: LinesKind = Field(description="audition: one line, several voices; or a dialogue")
+    lines: list[LineIn] = Field(min_length=1, max_length=50)
+
+
+class LinesIn(LinesEstimateIn):
+    group_id: UUID | None = Field(
+        default=None, description="The dialogue whose lines are said again (by index)"
+    )
+    confirm_usd: float | None = Field(
+        default=None, ge=0, description="Required, ≥ the total, above confirm_above_usd"
+    )
+
+
+class LinesEstimateOut(BaseModel):
+    lines_usd: list[float] = Field(description="Each line's cost, in the order asked")
+    estimated_usd: float = Field(description="Their total: the amount a launch would reserve")
+    caps: list[CapUsageOut]
+    blocking: Literal["episode", "lab", "daily"] | None
+    requires_confirmation: bool
+    confirm_above_usd: float
+
+
+class LinesOut(BaseModel):
+    launch_id: UUID
+    group_id: UUID = Field(description="The comparison or the dialogue: a redone line keeps it")
+    generations: list[GenerationOut] = Field(description="One per line, in the order asked")
 
 
 class VoiceChoiceOut(BaseModel):
@@ -1489,6 +1568,20 @@ class VoiceBriefIn(_AssistIn):
     mode: Mode = "copilot"
 
 
+class SpeakerIn(_In):
+    name: str = Field(min_length=1, max_length=80)
+    entity_id: UUID | None = Field(default=None, description="Null: a voice with no character")
+
+
+class VoiceDialogueIn(_AssistIn):
+    action: Literal["voice_dialogue"] = "voice_dialogue"
+    universe_id: UUID
+    speakers: list[SpeakerIn] = Field(min_length=2, max_length=2)
+    count: int = Field(default=4, ge=2, le=12, description="Lines")
+    notes: str = Field(default="", max_length=2000, description="What it is about")
+    mode: Mode = "copilot"
+
+
 class LocationDirectionsIn(_AssistIn):
     action: Literal["location_directions"] = "location_directions"
     entity_id: UUID = Field(description="The place (a location draft)")
@@ -1524,6 +1617,7 @@ AssistIn = Annotated[
     | ImprovePromptIn
     | SuggestTagsIn
     | VoiceBriefIn
+    | VoiceDialogueIn
     | CompareIdentityIn
     | LocationDirectionsIn
     | StyleDirectionsIn
@@ -1563,6 +1657,15 @@ class SuggestTagsOut(AssistRunOut):
 class VoiceBriefOut(AssistRunOut):
     description: str = Field(description="English voice description for voice design")
     sample_text: str = Field(description="A line the previews speak")
+
+
+class DialogueLineOut(BaseModel):
+    speaker: int = Field(description="0 or 1: the speaker asked first or second")
+    text: str
+
+
+class VoiceDialogueOut(AssistRunOut):
+    lines: list[DialogueLineOut]
 
 
 class LocationDirectionOut(BaseModel):

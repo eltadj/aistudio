@@ -301,7 +301,8 @@ def provider_checks(s: Settings) -> list[Check]:
         else:
             checks.append(
                 warn(
-                    label, "no voice model: step 11 (voice) is unavailable; set ELEVENLABS_API_KEY"
+                    label,
+                    "no voice model: characters stay silent; set FAL_KEY (or ELEVENLABS_API_KEY)",
                 )
             )
     checks.append(

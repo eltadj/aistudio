@@ -81,24 +81,20 @@ def journal() -> Path:
 
 
 def recorded_pool(settings: Settings, transport: httpx.AsyncBaseTransport) -> BackendPool:
-    """The production pool, each fal adapter on the recorded transport."""
+    """The production pool (services/worker/main.py), its adapters on the recorded transport."""
     import httpx
 
+    from studio_core.config import load_assets_config
     from studio_core.lab.backends import BackendPool
+    from studio_core.media import MediaTools
     from studio_core.providers.registry import load_capabilities
 
-    registry = load_capabilities(settings.config_dir)
-    client = httpx.AsyncClient(transport=transport, timeout=60)
-    adapters = {
-        m.backend_id: registry.build(m.backend_id, api_key=settings.fal_key, client=client)
-        for m in registry
-        if not m.is_fake and m.secret == "FAL_KEY"
-    }
     return BackendPool(
-        registry,
+        load_capabilities(settings.config_dir),
         include_fakes=False,
         secret=lambda name: getattr(settings, name.lower(), None),
-        adapters=adapters,
+        media=MediaTools(load_assets_config(settings.config_dir).media),
+        client=httpx.AsyncClient(transport=transport, timeout=60),
     )
 
 

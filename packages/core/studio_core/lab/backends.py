@@ -10,12 +10,14 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
+import httpx
 from pydantic import SecretStr
 
 from studio_core.errors import InvalidInput
 from studio_core.media import MediaTools
 from studio_core.providers.base import (
     AudioBackend,
+    BackendKind,
     ImageBackend,
     ModelCapabilities,
     VideoBackend,
@@ -39,13 +41,16 @@ class BackendPool:
         secret: SecretLookup = _no_secret,
         media: MediaTools | None = None,
         adapters: Mapping[str, Backend] | None = None,
+        client: httpx.AsyncClient | None = None,
     ) -> None:
         """`secret` reads a key by its environment name (META_MODEL_API_KEY); `adapters`
-        replaces built adapters (tests give fakes that fail on purpose)."""
+        replaces built adapters (tests give fakes that fail on purpose); `client` is the HTTP
+        client of the real ones (the production rehearsal answers from recordings)."""
         self.registry = registry
         self.include_fakes = include_fakes
         self.secret = secret
         self.media = media
+        self.client = client
         self._adapters: dict[str, Backend] = dict(adapters or {})
 
     def capabilities(self, backend_id: str) -> ModelCapabilities:
@@ -60,6 +65,18 @@ class BackendPool:
                 f"{backend_id} is not configured: {caps.secret} is not set", field="backend_id"
             )
         return caps
+
+    def usable(self, kind: BackendKind | None = None) -> list[ModelCapabilities]:
+        """The models that can run here, in the catalogue's order."""
+        return [
+            m
+            for m in self.registry
+            if (kind is None or m.kind == kind)
+            and (
+                m.backend_id in self._adapters
+                or (self.include_fakes if m.is_fake else self._key(m) is not None)
+            )
+        ]
 
     def _key(self, caps: ModelCapabilities) -> str | None:
         value = self.secret(caps.secret) if caps.secret else None
@@ -77,6 +94,10 @@ class BackendPool:
                 deps["media"] = self.media
         else:
             deps["api_key"] = self._key(caps)
+            if self.client is not None:
+                deps["client"] = self.client
+            if getattr(self.registry.adapter_class(backend_id), "takes_media", False):
+                deps["media"] = self.media
         built: Backend = self.registry.build(backend_id, **deps)
         self._adapters[backend_id] = built
         return built

@@ -179,14 +179,17 @@ async def choose_voice(
     actor: ActorDep,
     idem: IdempotencyDep,
 ) -> JSONResponse:
-    """« Choisir cette voix » (step 11): the preview becomes the entity's voice, an approved
+    """« Choisir cette voix » (step 11): the sound heard becomes the entity's voice (the
+    exploration's, or `entity_id` in a voice exploration), an approved
     reference of role voice; the voice chosen before is retired. A person's decision: an agent
     token gets 403."""
     if (replay := await idem.replay(session)) is not None:
         return replay
     service = ExplorationService(session, ui)
     exploration = await service.get(exploration_id, lock=True)
-    chosen = await JourneyService(session).choose_voice(exploration, body.output_id, actor=actor)
+    chosen = await JourneyService(session).choose_voice(
+        exploration, body.output_id, actor=actor, entity_id=body.entity_id
+    )
     await service.touch(exploration)
     out = VoiceChoiceOut(
         output=GenerationOutputOut.of(chosen.output, chosen.asset),

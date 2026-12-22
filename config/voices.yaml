@@ -1,0 +1,34 @@
+# Ready-made voices, by library (L2-07, ADR 0010). A tts model of capabilities.yaml names its
+# library with `voices`; `id` is what the provider reads. Kind, age and tones are the studio's own
+# description, to filter the list: they describe the usual sound of a voice, listening decides.
+max_voices: 4 # voices compared on the same line
+max_lines: 12 # lines of a test dialogue
+max_line_chars: 600
+
+libraries:
+  # The preset names fal publishes for ElevenLabs v3 (schemas/fal). Every one speaks French.
+  elevenlabs_presets:
+    label: ElevenLabs
+    voices:
+      - { id: Aria, gender: woman, age: adult, tones: [expressive, voilée] }
+      - { id: Sarah, gender: woman, age: young, tones: [douce, posée] }
+      - { id: Laura, gender: woman, age: young, tones: [enjouée, vive] }
+      - { id: Charlotte, gender: woman, age: young, tones: [feutrée, mystérieuse] }
+      - { id: Alice, gender: woman, age: adult, tones: [claire, assurée] }
+      - { id: Matilda, gender: woman, age: adult, tones: [chaleureuse, amicale] }
+      - { id: Jessica, gender: woman, age: young, tones: [espiègle, expressive] }
+      - { id: Lily, gender: woman, age: adult, tones: [chaleureuse, théâtrale] }
+      - { id: Rachel, gender: woman, age: young, tones: [calme, claire] }
+      - { id: River, gender: neutral, age: adult, tones: [calme, posée] }
+      - { id: Roger, gender: man, age: adult, tones: [assurée, décontractée] }
+      - { id: Charlie, gender: man, age: young, tones: [vive, naturelle] }
+      - { id: George, gender: man, age: adult, tones: [chaleureuse, conteur] }
+      - { id: Callum, gender: man, age: adult, tones: [rauque, intense] }
+      - { id: Liam, gender: man, age: young, tones: [énergique, claire] }
+      - { id: Will, gender: man, age: young, tones: [décontractée, amicale] }
+      - { id: Eric, gender: man, age: adult, tones: [amicale, posée] }
+      - { id: Chris, gender: man, age: adult, tones: [naturelle, décontractée] }
+      - { id: Brian, gender: man, age: adult, tones: [grave, posée] }
+      - { id: Daniel, gender: man, age: adult, tones: [autoritaire, claire] }
+      - { id: Bill, gender: man, age: senior, tones: [sage, rauque] }
+      - { id: Adam, gender: man, age: adult, tones: [grave, assurée] }

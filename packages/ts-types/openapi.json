@@ -2914,6 +2914,25 @@
         "title": "DerivedRule",
         "type": "object"
       },
+      "DialogueLineOut": {
+        "properties": {
+          "speaker": {
+            "description": "0 or 1: the speaker asked first or second",
+            "title": "Speaker",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "speaker",
+          "text"
+        ],
+        "title": "DialogueLineOut",
+        "type": "object"
+      },
       "DraftIn": {
         "additionalProperties": false,
         "properties": {
@@ -5567,6 +5586,19 @@
             "description": "The concept it started from (null before 2026-12-22)",
             "title": "Concept Asset Id"
           },
+          "group_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Spoken lines: the comparison or the dialogue they belong to",
+            "title": "Group Id"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -5585,6 +5617,17 @@
             "format": "uuid",
             "title": "Sheet Id",
             "type": "string"
+          },
+          "voice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Spoken lines: the voice asked, to say the line again"
           }
         },
         "required": [
@@ -6732,6 +6775,48 @@
         "title": "LimitsOut",
         "type": "object"
       },
+      "LineIn": {
+        "additionalProperties": false,
+        "properties": {
+          "index": {
+            "anyOf": [
+              {
+                "maximum": 999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its place; default: order",
+            "title": "Index"
+          },
+          "speaker": {
+            "description": "Shown on the line",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Speaker",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "voice": {
+            "$ref": "#/components/schemas/VoiceRef"
+          }
+        },
+        "required": [
+          "voice",
+          "text",
+          "speaker"
+        ],
+        "title": "LineIn",
+        "type": "object"
+      },
       "LineageEdgeOut": {
         "properties": {
           "kind": {
@@ -6977,6 +7062,178 @@
           "versions"
         ],
         "title": "LineageUseOut",
+        "type": "object"
+      },
+      "LinesEstimateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineIn"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
+          },
+          "set": {
+            "description": "audition: one line, several voices; or a dialogue",
+            "enum": [
+              "audition",
+              "dialogue"
+            ],
+            "title": "Set",
+            "type": "string"
+          }
+        },
+        "required": [
+          "set",
+          "lines"
+        ],
+        "title": "LinesEstimateIn",
+        "type": "object"
+      },
+      "LinesEstimateOut": {
+        "properties": {
+          "blocking": {
+            "anyOf": [
+              {
+                "enum": [
+                  "episode",
+                  "lab",
+                  "daily"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocking"
+          },
+          "caps": {
+            "items": {
+              "$ref": "#/components/schemas/CapUsageOut"
+            },
+            "title": "Caps",
+            "type": "array"
+          },
+          "confirm_above_usd": {
+            "title": "Confirm Above Usd",
+            "type": "number"
+          },
+          "estimated_usd": {
+            "description": "Their total: the amount a launch would reserve",
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "lines_usd": {
+            "description": "Each line's cost, in the order asked",
+            "items": {
+              "type": "number"
+            },
+            "title": "Lines Usd",
+            "type": "array"
+          },
+          "requires_confirmation": {
+            "title": "Requires Confirmation",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lines_usd",
+          "estimated_usd",
+          "caps",
+          "blocking",
+          "requires_confirmation",
+          "confirm_above_usd"
+        ],
+        "title": "LinesEstimateOut",
+        "type": "object"
+      },
+      "LinesIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the total, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The dialogue whose lines are said again (by index)",
+            "title": "Group Id"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineIn"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
+          },
+          "set": {
+            "description": "audition: one line, several voices; or a dialogue",
+            "enum": [
+              "audition",
+              "dialogue"
+            ],
+            "title": "Set",
+            "type": "string"
+          }
+        },
+        "required": [
+          "set",
+          "lines"
+        ],
+        "title": "LinesIn",
+        "type": "object"
+      },
+      "LinesOut": {
+        "properties": {
+          "generations": {
+            "description": "One per line, in the order asked",
+            "items": {
+              "$ref": "#/components/schemas/GenerationOut"
+            },
+            "title": "Generations",
+            "type": "array"
+          },
+          "group_id": {
+            "description": "The comparison or the dialogue: a redone line keeps it",
+            "format": "uuid",
+            "title": "Group Id",
+            "type": "string"
+          },
+          "launch_id": {
+            "format": "uuid",
+            "title": "Launch Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "launch_id",
+          "group_id",
+          "generations"
+        ],
+        "title": "LinesOut",
         "type": "object"
       },
       "LintFinding": {
@@ -8850,6 +9107,61 @@
         "title": "PublishVersionIn",
         "type": "object"
       },
+      "ReadyVoiceOut": {
+        "description": "A ready voice of a model configured here.",
+        "properties": {
+          "age": {
+            "enum": [
+              "child",
+              "young",
+              "adult",
+              "senior"
+            ],
+            "title": "Age",
+            "type": "string"
+          },
+          "backend_id": {
+            "title": "Backend Id",
+            "type": "string"
+          },
+          "gender": {
+            "enum": [
+              "woman",
+              "man",
+              "neutral"
+            ],
+            "title": "Gender",
+            "type": "string"
+          },
+          "library": {
+            "description": "Whose voices they are (ElevenLabs)",
+            "title": "Library",
+            "type": "string"
+          },
+          "tones": {
+            "description": "In the creator's language, indicative",
+            "items": {
+              "type": "string"
+            },
+            "title": "Tones",
+            "type": "array"
+          },
+          "voice_id": {
+            "title": "Voice Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "backend_id",
+          "voice_id",
+          "library",
+          "gender",
+          "age",
+          "tones"
+        ],
+        "title": "ReadyVoiceOut",
+        "type": "object"
+      },
       "ReconcileIn": {
         "additionalProperties": false,
         "properties": {
@@ -10101,6 +10413,35 @@
         "title": "SheetSignalOut",
         "type": "object"
       },
+      "SpeakerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: a voice with no character",
+            "title": "Entity Id"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SpeakerIn",
+        "type": "object"
+      },
       "SpecReference": {
         "additionalProperties": false,
         "properties": {
@@ -11014,6 +11355,55 @@
         "title": "UniverseStyleIn",
         "type": "object"
       },
+      "UniverseVoiceOut": {
+        "description": "A character who has a voice.",
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/AssetOut",
+            "description": "The sound that is their voice"
+          },
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "speaks": {
+            "description": "A model configured here can speak with it",
+            "title": "Speaks",
+            "type": "boolean"
+          },
+          "thumbnail_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Asset Id"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "slug",
+          "thumbnail_asset_id",
+          "asset",
+          "speaks"
+        ],
+        "title": "UniverseVoiceOut",
+        "type": "object"
+      },
       "UploadCompletedOut": {
         "description": "`deduplicated`: the same bytes were already stored and that asset is returned.",
         "properties": {
@@ -11356,8 +11746,21 @@
       "VoiceChoiceIn": {
         "additionalProperties": false,
         "properties": {
+          "entity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose voice it becomes; default: the exploration's entity",
+            "title": "Entity Id"
+          },
           "output_id": {
-            "description": "An audio output (a voice preview) of this exploration",
+            "description": "An audio output of this exploration: a preview, a line",
             "format": "uuid",
             "title": "Output Id",
             "type": "string"
@@ -11384,6 +11787,158 @@
           "capsule_item"
         ],
         "title": "VoiceChoiceOut",
+        "type": "object"
+      },
+      "VoiceDialogueIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "voice_dialogue",
+            "default": "voice_dialogue",
+            "title": "Action",
+            "type": "string"
+          },
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "count": {
+            "default": 4,
+            "description": "Lines",
+            "maximum": 12.0,
+            "minimum": 2.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "mode": {
+            "default": "copilot",
+            "enum": [
+              "director",
+              "copilot",
+              "autopilot"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "description": "What it is about",
+            "maxLength": 2000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "speakers": {
+            "items": {
+              "$ref": "#/components/schemas/SpeakerIn"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Speakers",
+            "type": "array"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "universe_id",
+          "speakers"
+        ],
+        "title": "VoiceDialogueIn",
+        "type": "object"
+      },
+      "VoiceDialogueOut": {
+        "properties": {
+          "attempts": {
+            "description": "Calls made: an invalid answer is sent back to be fixed",
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "description": "Every attempt, as settled in cost_ledger (scope lab)",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/DialogueLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "trace_id": {
+            "description": "Langfuse trace of the calls",
+            "title": "Trace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "attempts",
+          "cost_usd",
+          "trace_id",
+          "lines"
+        ],
+        "title": "VoiceDialogueOut",
+        "type": "object"
+      },
+      "VoiceRef": {
+        "additionalProperties": false,
+        "description": "A voice, as a person names it: a sound of ours, or a ready voice of a model.",
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "backend_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backend Id"
+          },
+          "voice_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Id"
+          }
+        },
+        "title": "VoiceRef",
         "type": "object"
       },
       "WardrobeOut": {
@@ -11975,7 +12530,8 @@
                     "style_directions": "#/components/schemas/StyleDirectionsIn",
                     "style_guide": "#/components/schemas/StyleGuideIn",
                     "suggest_tags": "#/components/schemas/SuggestTagsIn",
-                    "voice_brief": "#/components/schemas/VoiceBriefIn"
+                    "voice_brief": "#/components/schemas/VoiceBriefIn",
+                    "voice_dialogue": "#/components/schemas/VoiceDialogueIn"
                   },
                   "propertyName": "action"
                 },
@@ -11991,6 +12547,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/VoiceBriefIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/VoiceDialogueIn"
                   },
                   {
                     "$ref": "#/components/schemas/CompareIdentityIn"
@@ -12681,6 +13240,96 @@
           }
         ],
         "summary": "Voice Brief",
+        "tags": [
+          "assist"
+        ]
+      }
+    },
+    "/api/v1/assist/voice-dialogue": {
+      "post": {
+        "description": "A short exchange between two voices, to hear them together (L2-07): lines to edit, then\nto have said. Nothing is saved.",
+        "operationId": "voice_dialogue_api_v1_assist_voice_dialogue_post",
+        "parameters": [
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceDialogueIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceDialogueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "confirmation_required or budget_exceeded"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "502": {
+            "description": "agent_output_invalid: still invalid after the last attempt"
+          },
+          "503": {
+            "description": "Claude is not configured or unreachable"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Voice Dialogue",
         "tags": [
           "assist"
         ]
@@ -17091,9 +17740,177 @@
         ]
       }
     },
+    "/api/v1/explorations/{exploration_id}/lines": {
+      "post": {
+        "description": "Has the voices speak (Idempotency-Key required): one generation per line, in order.\nWith `group_id`, the lines replace those of the same `index` in an earlier dialogue.",
+        "operationId": "launch_lines_api_v1_explorations__exploration_id__lines_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exploration_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exploration Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "confirmation_required or budget_exceeded"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Launch Lines",
+        "tags": [
+          "voices"
+        ]
+      }
+    },
+    "/api/v1/explorations/{exploration_id}/lines/estimate": {
+      "post": {
+        "description": "What each line costs, and their total against the caps (nothing is written).",
+        "operationId": "estimate_lines_api_v1_explorations__exploration_id__lines_estimate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exploration_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exploration Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinesEstimateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinesEstimateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "confirmation_required or budget_exceeded"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Estimate Lines",
+        "tags": [
+          "voices"
+        ]
+      }
+    },
     "/api/v1/explorations/{exploration_id}/voice": {
       "post": {
-        "description": "« Choisir cette voix » (step 11): the preview becomes the entity's voice, an approved\nreference of role voice; the voice chosen before is retired. A person's decision: an agent\ntoken gets 403.",
+        "description": "« Choisir cette voix » (step 11): the sound heard becomes the entity's voice (the\nexploration's, or `entity_id` in a voice exploration), an approved\nreference of role voice; the voice chosen before is retired. A person's decision: an agent\ntoken gets 403.",
         "operationId": "choose_voice_api_v1_explorations__exploration_id__voice_post",
         "parameters": [
           {
@@ -19914,6 +20731,71 @@
         ]
       }
     },
+    "/api/v1/universes/{universe_id}/voices": {
+      "get": {
+        "description": "The characters who have a voice, with the sound that is theirs.",
+        "operationId": "list_universe_voices_api_v1_universes__universe_id__voices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UniverseVoiceOut"
+                  },
+                  "title": "Response List Universe Voices Api V1 Universes  Universe Id  Voices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Universe Voices",
+        "tags": [
+          "voices"
+        ]
+      }
+    },
     "/api/v1/version": {
       "get": {
         "description": "Cheap and public: the deploy workflow waits for it, the console compares its own.",
@@ -19955,6 +20837,59 @@
         "summary": "Release the API runs",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/voices": {
+      "get": {
+        "description": "The ready voices of the models configured here (none without a voice service).",
+        "operationId": "list_voices_api_v1_voices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReadyVoiceOut"
+                  },
+                  "title": "Response List Voices Api V1 Voices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Voices",
+        "tags": [
+          "voices"
         ]
       }
     }

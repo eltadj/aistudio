@@ -259,6 +259,27 @@ class MediaTools:
             raise MediaError(f"ffmpeg returned {len(out)} bytes for a {width}x{height} copy")
         return out
 
+    async def pcm(self, src: Path, *, sample_rate: int) -> bytes:
+        """The sound of `src` (any container FFmpeg reads) as raw mono 16-bit samples."""
+        return await _run(
+            [
+                self.config.ffmpeg,
+                *("-v", "error", "-nostdin", "-i", str(src), "-vn", "-ac", "1"),
+                *("-ar", str(sample_rate), "-f", "s16le", "-"),
+            ],
+            self.config.audio_timeout_s,
+        )
+
+    async def transcode_audio(self, src: Path, dest: Path) -> None:
+        """`src` in the format `dest`'s name asks (`.mp3`, `.m4a`, `.wav`)."""
+        await _run(
+            [
+                self.config.ffmpeg,
+                *("-v", "error", "-nostdin", "-y", "-i", str(src), "-vn", str(dest)),
+            ],
+            self.config.audio_timeout_s,
+        )
+
     async def color_clip(
         self,
         dst: Path,

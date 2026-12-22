@@ -16,7 +16,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import delete, select
+from sqlalchemy import select
 
 from services.api.deps import (
     ActorDep,
@@ -30,6 +30,7 @@ from services.api.deps import (
     require_user,
 )
 from services.api.idempotency import IdempotencyDep
+from services.api.launching import check_launch, start_together
 from services.api.schemas import (
     CapsuleItemOut,
     CapUsageOut,
@@ -49,14 +50,11 @@ from services.api.schemas import (
 from studio_core.config import LabPresetsConfig
 from studio_core.db import models
 from studio_core.errors import (
-    BudgetExceeded,
     Forbidden,
     InvalidInput,
     NotFound,
-    OrchestratorUnavailable,
 )
 from studio_core.lab.explorations import ExplorationService
-from studio_core.lab.orchestration import GenerationFailure
 from studio_core.lab.sheet_cells import SheetCellService
 from studio_core.lab.sheets import (
     CharacterSheetService,
@@ -173,37 +171,14 @@ async def launch_sheet(
     sheets = CharacterSheetService(session, service, _presets(request))
     planned = await sheets.plan(exploration, body.sets, body.backend_id)
     estimate = await _estimate(guard, planned, ui.confirm_above_usd)
-    estimate.check_confirmation(body.confirm_usd)
-    if (cap := estimate.blocking) is not None:
-        raise BudgetExceeded(
-            f"{cap.scope} cap: {estimate.usd} $ asked, {cap.remaining_usd} $ left",
-            scope=cap.scope,
-            requested_usd=str(estimate.usd),
-            remaining_usd=str(cap.remaining_usd),
-        )
+    check_launch(estimate, body.confirm_usd)
     sheet_id, generations = await sheets.create(exploration, planned, created_by=user)
     await explorations.touch(exploration)
     out = SheetOut(sheet_id=sheet_id, generations=[GenerationOut.of(g, []) for g in generations])
     response = await idem.respond(session, 202, out)
-    await session.commit()  # the workflow reads the rows: they must exist before the start
-    try:
-        await launcher.start_sheet(sheet_id, [g.id for g in generations])
-    except OrchestratorUnavailable as exc:
-        await session.execute(
-            delete(models.IdempotencyKey).where(
-                models.IdempotencyKey.principal == idem.principal,
-                models.IdempotencyKey.key == idem.key,
-            )
-        )
-        await session.commit()
-        for generation in generations:
-            await runner.finish(
-                generation.id,
-                "failed",
-                GenerationFailure(code=exc.code, message=exc.detail, retryable=True),
-            )
-        log.warning("lab.sheet_launch_failed", sheet_id=str(sheet_id), detail=exc.detail)
-        raise
+    await start_together(
+        sheet_id, generations, session=session, launcher=launcher, runner=runner, idem=idem
+    )
     log.info("lab.sheet_launched", sheet_id=str(sheet_id), cells=len(generations))
     return response
 

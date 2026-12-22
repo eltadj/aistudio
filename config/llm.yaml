@@ -28,6 +28,8 @@ assist:
     improve_prompt: { agent: art_director, max_tokens: 4000, effort: low }
     suggest_tags: { agent: archivist, max_tokens: 4000, effort: low }
     voice_brief: { agent: art_director, max_tokens: 4000, effort: low }
+    # L2-07: a short exchange between two voices, to hear them together.
+    voice_dialogue: { agent: art_director, max_tokens: 4000, effort: low }
     # ST-17: an image against the official references, aspect by aspect, without a score.
     compare_identity: { agent: art_director, max_tokens: 6000, effort: medium }
     # ST-20: directions for a place that really differ (architecture, composition, mood,

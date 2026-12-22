@@ -395,7 +395,8 @@ export function sheetBoard(
   choices: readonly SheetChoice[] = [],
   order: readonly SheetSet[] = [],
 ): SheetBoard {
-  const sheets = generations.filter((g) => g.sheet).sort(byAge);
+  // Spoken lines share `sheet` (L2-07): a sheet is made of images.
+  const sheets = generations.filter((g) => g.sheet && g.media !== "audio").sort(byAge);
   const outputs = new Map<string, { output: GenerationOutput; generation: Generation }>();
   for (const g of generations)
     for (const o of g.outputs) outputs.set(o.id, { output: o, generation: g });

@@ -24,6 +24,7 @@ import {
 } from "./journey";
 import { key, showLaunched } from "./lab-queries";
 import type { ApiPromptDoc } from "./prompt-doc";
+import type { VoiceDialogueBody } from "./voice-queries";
 
 // ------------------------------------------------------------------ profile (step 3)
 /** The draft's profile revisions, latest first. */
@@ -79,6 +80,7 @@ export function useAssistEstimate(
     | CompareIdentityBody
     | DirectionsBody
     | StyleGuideBody
+    | VoiceDialogueBody
     | null,
 ) {
   return useQuery({
@@ -442,11 +444,11 @@ export function useCompareIdentity() {
 export function useChooseVoice(explorationId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (outputId: string) =>
+    mutationFn: async ({ outputId, entityId }: { outputId: string; entityId?: string }) =>
       unwrap(
         await browserApi.POST("/api/v1/explorations/{exploration_id}/voice", {
           params: { path: { exploration_id: explorationId }, header: key() },
-          body: { output_id: outputId },
+          body: { output_id: outputId, ...(entityId ? { entity_id: entityId } : {}) },
         }),
       ),
     onSuccess: () =>

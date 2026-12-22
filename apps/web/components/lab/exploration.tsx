@@ -70,7 +70,8 @@ import { subjectKind } from "@/lib/copilot";
 import { isJourneyKind, journeyWords } from "@/lib/journey-words";
 import { type SelectedItem, clickIntent, mediaSelection } from "@/lib/selection";
 import { isTypingTarget } from "@/lib/shortcuts";
-import { canDesignVoice, designs as voiceDesigns } from "@/lib/voice";
+import { designs as voiceDesigns, hasVoices } from "@/lib/voice";
+import { spokenGroups } from "@/lib/voices";
 import { cn } from "@/lib/utils";
 import { replaceUrl } from "@/lib/url";
 import { Composer } from "./composer";
@@ -88,7 +89,7 @@ import { JourneyPhases, JourneyViews, NextBar, type NextAction } from "./journey
 import { NextSlotProvider } from "./journey/next-slot";
 import { ProfileStep } from "./journey/profile-step";
 import { ReferencesStep } from "./journey/references-step";
-import { VoiceStep } from "./journey/voice-step";
+import { VoiceStudio } from "./voice/voice-studio";
 import { SheetStep } from "./journey/sheet-step";
 import { type TagItem, TagsStep } from "./journey/tags-step";
 
@@ -172,7 +173,9 @@ export function ExplorationScreen({
   const recorded = exploration.data?.step;
   const step = useMemo(() => parseStep(new URLSearchParams(search), recorded), [search, recorded]);
   const compareIds = useMemo(() => parseCompare(new URLSearchParams(search)), [search]);
-  const showGallery = !journey || step === 4;
+  // A voice exploration is the voice studio itself (S10, L2-07): no prompt, no gallery.
+  const voicing = kind === "voice";
+  const showGallery = !voicing && (!journey || step === 4);
   const goTo = useCallback(
     (next: number, drop: readonly string[] = []) =>
       replaceUrl(`${pathname}${withStep(search, next, drop)}`),
@@ -215,7 +218,7 @@ export function ExplorationScreen({
   const { frame, setModeContext, setStageWidth } = useFrame();
 
   // Outside step 4 the journey reads every output not rejected (comparison, sheet, tags).
-  const whole = journey && !showGallery;
+  const whole = (journey || voicing) && !showGallery;
   const feed = useGenerationFeed(explorationId, showGallery ? filter : "all", whole);
   const setOutput = useUpdateOutput();
 
@@ -536,11 +539,12 @@ export function ExplorationScreen({
         );
       case "voice":
         return (
-          <VoiceStep
+          <VoiceStudio
             exploration={x}
             models={models}
             generations={generations}
             disabled={archived}
+            guided
           />
         );
       case "capsule":
@@ -642,7 +646,8 @@ export function ExplorationScreen({
   const cells = sheet.sets.flatMap((set) => set.cells);
   const references = capsule.data ?? [];
   const voiceChosen = references.some((i) => i.role === "voice" && i.status === "approved");
-  const voicesProposed = voiceDesigns(generations).length;
+  const voicesProposed =
+    voiceDesigns(generations).length + spokenGroups(generations, "audition").length;
   const waiting = cells.filter(awaitsAnswer).map((c) => c.label);
   const nextBar = (): NextAction => {
     const facts = journeyFacts({
@@ -671,7 +676,7 @@ export function ExplorationScreen({
         candidates: references.filter((i) => i.status === "candidate").length,
       },
       voice: voiceChosen,
-      voiceModel: canDesignVoice(models),
+      voiceModel: hasVoices(models),
       voices: voicesProposed,
       check: build.data
         ? {
@@ -937,7 +942,7 @@ export function ExplorationScreen({
             </>
           )}
           <section
-            aria-label={showGallery ? "Images" : railEntry(step, kind).label}
+            aria-label={showGallery ? "Images" : voicing ? "Voix" : railEntry(step, kind).label}
             data-testid="work-area"
             // Focusable: it scrolls, and may hold nothing focusable.
             tabIndex={0}
@@ -975,7 +980,19 @@ export function ExplorationScreen({
                 {gallery}
               </>
             ) : (
-              journey && e && stepPanel(e)
+              <>
+                {voicing && e && (
+                  <VoiceStudio
+                    exploration={e}
+                    models={models}
+                    generations={generations}
+                    disabled={archived}
+                  />
+                )}
+                {/* Images made here before the studio existed are not lost. */}
+                {voicing && concepts.some((g) => g.media !== "audio") && gallery}
+                {journey && e && stepPanel(e)}
+              </>
             )}
           </section>
         </div>

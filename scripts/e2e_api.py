@@ -311,6 +311,15 @@ def e2e_llm() -> FakeLLM:
             "generation": None,
         }
 
+    def dialogue(call: LLMCall) -> dict[str, Any]:
+        """As many lines as asked, each one different, the two speakers in turn."""
+        count = int(re.search(r"exactly (\d+) lines", call.prompt).group(1))  # type: ignore[union-attr]
+        return {
+            "lines": [
+                {"speaker": n % 2 + 1, "text": DIALOGUE[n % len(DIALOGUE)]} for n in range(count)
+            ]
+        }
+
     return (
         FakeLLM()
         .on(purpose="chat.lab", respond=chat)
@@ -329,6 +338,7 @@ def e2e_llm() -> FakeLLM:
                 ),
             },
         )
+        .on(purpose="assist.voice_dialogue", respond=dialogue)
         .on(purpose="assist.compare_identity", respond=IDENTITY)
     )
 
@@ -416,6 +426,14 @@ STYLES = {
         },
     ]
 }
+DIALOGUE = (
+    "Vous fermez à quelle heure, d’habitude ?",
+    "Jamais. La nuit, il y a toujours quelqu’un qui a une tache à cacher.",
+    "Et ce soir, c’est moi.",
+    "Alors asseyez-vous. Le programme long dure deux heures.",
+    "Deux heures, c’est parfait pour disparaître.",
+    "Personne ne disparaît ici. On ressort juste un peu plus propre.",
+)
 STYLE_GUIDE = (
     "Contour à l'encre noire, irrégulier, plus épais vers le bas. Aplats de couleur sans dégradé : "
     "bleu nuit, ocre, une touche de rose néon. Lumière basse, ombres hachurées. Grain de papier "

@@ -10,6 +10,7 @@ media:
   ffmpeg: ffmpeg
   probe_timeout_s: 30
   thumbnail_timeout_s: 60
+  audio_timeout_s: 60
   # Thumbnails fit in a square of this many pixels; smaller images are not enlarged.
   thumbnail_max_px: 480
   # JPEG quality as ffmpeg -q:v: 2 (best) to 31 (worst).

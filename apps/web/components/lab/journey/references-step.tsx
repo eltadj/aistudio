@@ -57,7 +57,7 @@ export function ReferencesStep({
       </p>
     );
   }
-  const sheets = generations.some((g) => g.sheet);
+  const sheets = generations.some((g) => g.sheet && g.media !== "audio");
   return (
     <div className="flex flex-col gap-4" data-testid="references-step">
       {tray.length > 0 && board.isSuccess && (

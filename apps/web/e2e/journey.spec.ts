@@ -664,6 +664,9 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   // 11 · Voix: the profile's voice brief, then Claude's (FakeLLM), and three previews to hear.
   await page.goto(`/u/${universe.slug}/lab/${explorationId}?step=11`);
   const voiceStep = page.getByTestId("voice-step");
+  // Ready voices come first, those of an old man before the others; here one is designed.
+  await expect(voiceStep.getByTestId("voice-option").first()).toContainText("Bill");
+  await voiceStep.getByTestId("voice-tab-design").click();
   await expect(voiceStep.getByRole("textbox", { name: "Description de la voix" })).toHaveText(
     "Old, warm, slightly hoarse male voice",
   );

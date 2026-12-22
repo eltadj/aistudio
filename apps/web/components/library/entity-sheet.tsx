@@ -13,6 +13,7 @@ import { StatePanel } from "@/components/canon/state-panel";
 import { WorldTimeScrubber } from "@/components/canon/world-time-scrubber";
 import { useFrame } from "@/components/frame/frame-provider";
 import { VersionNotice, Versions } from "@/components/library/versions";
+import { EntityVoice } from "@/components/library/entity-voice";
 import { Wardrobe } from "@/components/library/wardrobe";
 import { Zoomable } from "@/components/media/zoomable";
 import { useScreenContext } from "@/components/selection-provider";
@@ -43,13 +44,14 @@ export const SHEET_TABS = [
   { id: "identity", label: "Identité" },
   { id: "references", label: "Références" },
   { id: "outfits", label: "Tenues" },
+  { id: "voice", label: "Voix" },
   { id: "versions", label: "Versions" },
   { id: "state", label: "État dans le temps" },
   { id: "history", label: "Historique" },
 ] as const;
 type SheetTab = (typeof SHEET_TABS)[number]["id"];
 
-/** Kinds that have a wardrobe (L2-02). */
+/** Kinds that have a wardrobe (L2-02) and a voice (L2-07). */
 const WEARERS: readonly string[] = ["character", "creature"];
 
 function tabOf(value: string | null): SheetTab {
@@ -224,7 +226,8 @@ export function EntitySheet({
       >
         <TabsList aria-label="Fiche de l'entité">
           {SHEET_TABS.filter(
-            (t) => t.id !== "outfits" || (entity && WEARERS.includes(entity.kind)),
+            (t) =>
+              (t.id !== "outfits" && t.id !== "voice") || (entity && WEARERS.includes(entity.kind)),
           ).map((t) => (
             <TabsTrigger key={t.id} value={t.id}>
               {t.label}
@@ -254,6 +257,16 @@ export function EntitySheet({
         {entity && WEARERS.includes(entity.kind) && (
           <TabsContent value="outfits">
             <Wardrobe entity={entity} universeId={universe.data?.id} universeSlug={universeSlug} />
+          </TabsContent>
+        )}
+
+        {entity && WEARERS.includes(entity.kind) && (
+          <TabsContent value="voice">
+            <EntityVoice
+              entity={entity}
+              universeId={universe.data?.id}
+              universeSlug={universeSlug}
+            />
           </TabsContent>
         )}
 

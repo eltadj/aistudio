@@ -286,6 +286,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assist/voice-dialogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Voice Dialogue
+         * @description A short exchange between two voices, to hear them together (L2-07): lines to edit, then
+         *     to have said. Nothing is saved.
+         */
+        post: operations["voice_dialogue_api_v1_assist_voice_dialogue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/budget": {
         parameters: {
             query?: never;
@@ -1221,6 +1242,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/explorations/{exploration_id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Launch Lines
+         * @description Has the voices speak (Idempotency-Key required): one generation per line, in order.
+         *     With `group_id`, the lines replace those of the same `index` in an earlier dialogue.
+         */
+        post: operations["launch_lines_api_v1_explorations__exploration_id__lines_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/explorations/{exploration_id}/lines/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Lines
+         * @description What each line costs, and their total against the caps (nothing is written).
+         */
+        post: operations["estimate_lines_api_v1_explorations__exploration_id__lines_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/explorations/{exploration_id}/voice": {
         parameters: {
             query?: never;
@@ -1232,7 +1294,8 @@ export interface paths {
         put?: never;
         /**
          * Choose Voice
-         * @description « Choisir cette voix » (step 11): the preview becomes the entity's voice, an approved
+         * @description « Choisir cette voix » (step 11): the sound heard becomes the entity's voice (the
+         *     exploration's, or `entity_id` in a voice exploration), an approved
          *     reference of role voice; the voice chosen before is retired. A person's decision: an agent
          *     token gets 403.
          */
@@ -1765,6 +1828,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/universes/{universe_id}/voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Universe Voices
+         * @description The characters who have a voice, with the sound that is theirs.
+         */
+        get: operations["list_universe_voices_api_v1_universes__universe_id__voices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/version": {
         parameters: {
             query?: never;
@@ -1777,6 +1860,26 @@ export interface paths {
          * @description Cheap and public: the deploy workflow waits for it, the console compares its own.
          */
         get: operations["get_version_api_v1_version_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Voices
+         * @description The ready voices of the models configured here (none without a voice service).
+         */
+        get: operations["list_voices_api_v1_voices_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3094,6 +3197,16 @@ export interface components {
             /** Subject */
             subject?: string | null;
         };
+        /** DialogueLineOut */
+        DialogueLineOut: {
+            /**
+             * Speaker
+             * @description 0 or 1: the speaker asked first or second
+             */
+            speaker: number;
+            /** Text */
+            text: string;
+        };
         /** DraftIn */
         DraftIn: {
             /**
@@ -4156,6 +4269,11 @@ export interface components {
              * @description The concept it started from (null before 2026-12-22)
              */
             concept_asset_id?: string | null;
+            /**
+             * Group Id
+             * @description Spoken lines: the comparison or the dialogue they belong to
+             */
+            group_id?: string | null;
             /** Label */
             label: string;
             /**
@@ -4171,6 +4289,8 @@ export interface components {
              * Format: uuid
              */
             sheet_id: string;
+            /** @description Spoken lines: the voice asked, to say the line again */
+            voice?: components["schemas"]["VoiceRef"] | null;
         };
         /**
          * GenerationSpec
@@ -4679,6 +4799,22 @@ export interface components {
             /** Resolution */
             resolution: string | null;
         };
+        /** LineIn */
+        LineIn: {
+            /**
+             * Index
+             * @description Its place; default: order
+             */
+            index?: number | null;
+            /**
+             * Speaker
+             * @description Shown on the line
+             */
+            speaker: string;
+            /** Text */
+            text: string;
+            voice: components["schemas"]["VoiceRef"];
+        };
         /** LineageEdgeOut */
         LineageEdgeOut: {
             /**
@@ -4783,6 +4919,78 @@ export interface components {
              * @description Published capsule versions that hold it
              */
             versions: number[];
+        };
+        /** LinesEstimateIn */
+        LinesEstimateIn: {
+            /** Lines */
+            lines: components["schemas"]["LineIn"][];
+            /**
+             * Set
+             * @description audition: one line, several voices; or a dialogue
+             * @enum {string}
+             */
+            set: "audition" | "dialogue";
+        };
+        /** LinesEstimateOut */
+        LinesEstimateOut: {
+            /** Blocking */
+            blocking: ("episode" | "lab" | "daily") | null;
+            /** Caps */
+            caps: components["schemas"]["CapUsageOut"][];
+            /** Confirm Above Usd */
+            confirm_above_usd: number;
+            /**
+             * Estimated Usd
+             * @description Their total: the amount a launch would reserve
+             */
+            estimated_usd: number;
+            /**
+             * Lines Usd
+             * @description Each line's cost, in the order asked
+             */
+            lines_usd: number[];
+            /** Requires Confirmation */
+            requires_confirmation: boolean;
+        };
+        /** LinesIn */
+        LinesIn: {
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the total, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /**
+             * Group Id
+             * @description The dialogue whose lines are said again (by index)
+             */
+            group_id?: string | null;
+            /** Lines */
+            lines: components["schemas"]["LineIn"][];
+            /**
+             * Set
+             * @description audition: one line, several voices; or a dialogue
+             * @enum {string}
+             */
+            set: "audition" | "dialogue";
+        };
+        /** LinesOut */
+        LinesOut: {
+            /**
+             * Generations
+             * @description One per line, in the order asked
+             */
+            generations: components["schemas"]["GenerationOut"][];
+            /**
+             * Group Id
+             * Format: uuid
+             * @description The comparison or the dialogue: a redone line keeps it
+             */
+            group_id: string;
+            /**
+             * Launch Id
+             * Format: uuid
+             */
+            launch_id: string;
         };
         /**
          * LintFinding
@@ -5545,6 +5753,36 @@ export interface components {
              */
             branch: string;
         };
+        /**
+         * ReadyVoiceOut
+         * @description A ready voice of a model configured here.
+         */
+        ReadyVoiceOut: {
+            /**
+             * Age
+             * @enum {string}
+             */
+            age: "child" | "young" | "adult" | "senior";
+            /** Backend Id */
+            backend_id: string;
+            /**
+             * Gender
+             * @enum {string}
+             */
+            gender: "woman" | "man" | "neutral";
+            /**
+             * Library
+             * @description Whose voices they are (ElevenLabs)
+             */
+            library: string;
+            /**
+             * Tones
+             * @description In the creator's language, indicative
+             */
+            tones: string[];
+            /** Voice Id */
+            voice_id: string;
+        };
         /** ReconcileIn */
         ReconcileIn: {
             /**
@@ -6113,6 +6351,16 @@ export interface components {
              */
             signal: "pause" | "resume" | "cancel";
         };
+        /** SpeakerIn */
+        SpeakerIn: {
+            /**
+             * Entity Id
+             * @description Null: a voice with no character
+             */
+            entity_id?: string | null;
+            /** Name */
+            name: string;
+        };
         /** SpecReference */
         SpecReference: {
             /**
@@ -6586,6 +6834,30 @@ export interface components {
             guide?: string | null;
         };
         /**
+         * UniverseVoiceOut
+         * @description A character who has a voice.
+         */
+        UniverseVoiceOut: {
+            /** @description The sound that is their voice */
+            asset: components["schemas"]["AssetOut"];
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /**
+             * Speaks
+             * @description A model configured here can speak with it
+             */
+            speaks: boolean;
+            /** Thumbnail Asset Id */
+            thumbnail_asset_id: string | null;
+        };
+        /**
          * UploadCompletedOut
          * @description `deduplicated`: the same bytes were already stored and that asset is returned.
          */
@@ -6728,9 +7000,14 @@ export interface components {
         /** VoiceChoiceIn */
         VoiceChoiceIn: {
             /**
+             * Entity Id
+             * @description Whose voice it becomes; default: the exploration's entity
+             */
+            entity_id?: string | null;
+            /**
              * Output Id
              * Format: uuid
-             * @description An audio output (a voice preview) of this exploration
+             * @description An audio output of this exploration: a preview, a line
              */
             output_id: string;
         };
@@ -6741,6 +7018,78 @@ export interface components {
         VoiceChoiceOut: {
             capsule_item: components["schemas"]["CapsuleItemOut"];
             output: components["schemas"]["GenerationOutputOut"];
+        };
+        /** VoiceDialogueIn */
+        VoiceDialogueIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "voice_dialogue";
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /**
+             * Count
+             * @description Lines
+             * @default 4
+             */
+            count: number;
+            /**
+             * Mode
+             * @default copilot
+             * @enum {string}
+             */
+            mode: "director" | "copilot" | "autopilot";
+            /**
+             * Notes
+             * @description What it is about
+             * @default
+             */
+            notes: string;
+            /** Speakers */
+            speakers: components["schemas"]["SpeakerIn"][];
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
+        /** VoiceDialogueOut */
+        VoiceDialogueOut: {
+            /**
+             * Attempts
+             * @description Calls made: an invalid answer is sent back to be fixed
+             */
+            attempts: number;
+            /**
+             * Cost Usd
+             * @description Every attempt, as settled in cost_ledger (scope lab)
+             */
+            cost_usd: number;
+            /** Lines */
+            lines: components["schemas"]["DialogueLineOut"][];
+            /** Model */
+            model: string;
+            /**
+             * Trace Id
+             * @description Langfuse trace of the calls
+             */
+            trace_id: string;
+        };
+        /**
+         * VoiceRef
+         * @description A voice, as a person names it: a sound of ours, or a ready voice of a model.
+         */
+        VoiceRef: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Backend Id */
+            backend_id?: string | null;
+            /** Voice Id */
+            voice_id?: string | null;
         };
         /**
          * WardrobeOut
@@ -7104,7 +7453,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["StructureProfileIn"] | components["schemas"]["ImprovePromptIn"] | components["schemas"]["SuggestTagsIn"] | components["schemas"]["VoiceBriefIn"] | components["schemas"]["CompareIdentityIn"] | components["schemas"]["LocationDirectionsIn"] | components["schemas"]["StyleDirectionsIn"] | components["schemas"]["StyleGuideIn"];
+                "application/json": components["schemas"]["StructureProfileIn"] | components["schemas"]["ImprovePromptIn"] | components["schemas"]["SuggestTagsIn"] | components["schemas"]["VoiceBriefIn"] | components["schemas"]["VoiceDialogueIn"] | components["schemas"]["CompareIdentityIn"] | components["schemas"]["LocationDirectionsIn"] | components["schemas"]["StyleDirectionsIn"] | components["schemas"]["StyleGuideIn"];
             };
         };
         responses: {
@@ -7570,6 +7919,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VoiceBriefOut"];
+                };
+            };
+            /** @description confirmation_required or budget_exceeded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description agent_output_invalid: still invalid after the last attempt */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Claude is not configured or unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    voice_dialogue_api_v1_assist_voice_dialogue_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceDialogueIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceDialogueOut"];
                 };
             };
             /** @description confirmation_required or budget_exceeded */
@@ -10133,6 +10550,115 @@ export interface operations {
             };
         };
     };
+    launch_lines_api_v1_explorations__exploration_id__lines_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                exploration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinesOut"];
+                };
+            };
+            /** @description confirmation_required or budget_exceeded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    estimate_lines_api_v1_explorations__exploration_id__lines_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exploration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinesEstimateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinesEstimateOut"];
+                };
+            };
+            /** @description confirmation_required or budget_exceeded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     choose_voice_api_v1_explorations__exploration_id__voice_post: {
         parameters: {
             query?: never;
@@ -11582,6 +12108,48 @@ export interface operations {
             };
         };
     };
+    list_universe_voices_api_v1_universes__universe_id__voices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UniverseVoiceOut"][];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     get_version_api_v1_version_get: {
         parameters: {
             query?: never;
@@ -11598,6 +12166,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_voices_api_v1_voices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyVoiceOut"][];
                 };
             };
             /** @description Client error */

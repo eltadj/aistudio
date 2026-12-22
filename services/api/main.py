@@ -36,6 +36,7 @@ from services.api.routers import (
     sheets,
     stream,
     universes,
+    voices,
 )
 from studio_core import __version__
 from studio_core.agents.prompts import PromptLibrary
@@ -51,6 +52,7 @@ from studio_core.config import (
     load_lint_config,
     load_llm_config,
     load_ui_config,
+    load_voices_config,
     load_workflows_config,
 )
 from studio_core.costs import FalPlatform
@@ -120,6 +122,9 @@ def create_app(
         app.state.workflows_config = load_workflows_config(s.config_dir)
         app.state.lab_presets = load_lab_presets(s.config_dir)
         app.state.capsules_config = load_capsules_config(s.config_dir, app.state.lab_presets)
+        app.state.voices_config = load_voices_config(
+            s.config_dir, [m.voices for m in app.state.capabilities if m.voices]
+        )
         app.state.embedding_config = load_embedding_config(s.config_dir)
         app.state.embedder = (
             embedder if embedder is not None else modal_embedder(s, app.state.embedding_config)
@@ -203,6 +208,7 @@ def create_app(
     api.include_router(explorations.router)
     api.include_router(generations.router)
     api.include_router(sheets.router)
+    api.include_router(voices.router)
     api.include_router(change_sets.router)
     api.include_router(assets.router)
     api.include_router(capsules.router)

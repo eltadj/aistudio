@@ -175,6 +175,7 @@ class Supports(_Frozen):
     upscale: bool = False
     voice_design: bool = False
     tts: bool = False  # speaks a line with a voice (a voice-design entry may not)
+    voice_clip: bool = False  # tts: the voice is an audio reference, not an id (ADR 0010)
 
 
 class ImageSizeRules(_Frozen):
@@ -244,6 +245,8 @@ class ModelCapabilities(_Frozen):
     # Revision 2 (M3-11): what the Lab's model picker offers, and the environment variable
     # that makes a real back end available (fakes need none).
     params: dict[str, ParamSpec] = Field(default_factory=dict)
+    # A tts model's ready-made voices: a library of config/voices.yaml (ADR 0010).
+    voices: str | None = None
     secret: str | None = Field(default=None, pattern=r"^[A-Z][A-Z0-9_]*$")
 
     @model_validator(mode="after")
@@ -263,6 +266,10 @@ class ModelCapabilities(_Frozen):
             raise ValueError(f"a {self.kind} model needs {', '.join(missing)}")
         if not self.is_fake and self.secret is None:
             raise ValueError("a real back end names its secret (environment variable)")
+        if (self.voices or self.supports.voice_clip) and not self.supports.tts:
+            raise ValueError("voices and voice_clip are for a model that speaks (supports.tts)")
+        if self.supports.voice_clip and self.max_ref_audios < 1:
+            raise ValueError("voice_clip needs max_ref_audios: the clip is a reference")
         self._check_params()
         return self
 

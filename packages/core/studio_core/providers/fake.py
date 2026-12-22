@@ -398,16 +398,19 @@ class FakeAudioBackend:
         return self.caps
 
     def build(self, spec: GenerationSpec, refs: ResolvedReferences) -> ProviderRequest:
-        """tts (needs `params.voice_id`) or voice_design (`params.text`, the preview line)."""
+        """tts (a ready voice, `params.voice_id`, or the clip of one, an audio reference) or
+        voice_design (`params.text`, the preview line)."""
         check_spec(self.caps, spec, refs)
         body = _body(spec, refs, self.caps.model or self.backend_id)
         if spec.operator == "tts":
             voice_id = spec.params.get("voice_id")
-            if not isinstance(voice_id, str) or not voice_id:
+            clips = [r.item.sha256 for r in refs.items if r.item.media == "audio"]
+            if not clips and (not isinstance(voice_id, str) or not voice_id):
                 raise provider_exception(ErrorCode.INVALID, "params.voice_id is required")
             if spec.n_outputs != 1:
                 raise provider_exception(ErrorCode.INVALID, "tts makes one output per request")
-            body.update(voice_id=voice_id, spoken=spec.prompt, n=1)
+            voice = {"clip_sha256": clips[0]} if clips else {"voice_id": voice_id}
+            body.update(voice=voice, spoken=spec.prompt, n=1)
         else:
             line = spec.params.get("text")
             body.update(spoken=line if isinstance(line, str) else spec.prompt, n=spec.n_outputs)
@@ -425,6 +428,8 @@ class FakeAudioBackend:
             raise self.failures.exception(error, str(req.body["operation"]))
         body = req.body
         text = fingerprint_text(body["prompt"], body.get("instruction", ""))
+        if body["operation"] == "tts":  # each voice has its own tone for the same line
+            text = f"{next(iter(body['voice'].values()))}: {text}"
         references = [r["sha256"] for r in body["references"]]
         duration = max(0.5, len(body["spoken"]) / self.chars_per_s)
         await asyncio.to_thread(dest_dir.mkdir, parents=True, exist_ok=True)
@@ -432,7 +437,7 @@ class FakeAudioBackend:
         for index in range(body["n"]):
             echo = json.loads(fake_metadata(body["spec_hash"], index, references)[TEXT_KEY])
             voice = (
-                {"voice_id": body["voice_id"]}
+                dict(body["voice"])
                 if body["operation"] == "tts"
                 else {"generated_voice_id": f"fake{body['spec_hash'][:12]}{index + 1:02d}"}
             )
@@ -440,7 +445,7 @@ class FakeAudioBackend:
                 duration,
                 frequency=fingerprint_frequency(text, index),
                 sample_rate=FAKE_SAMPLE_RATE,
-                comment=voice_comment("fake", **voice, **{TEXT_KEY: echo}),
+                comment=voice_comment("fake", **voice, text=body["spoken"], **{TEXT_KEY: echo}),
             )
             path = dest_dir / f"{req.request_hash[:16]}-{index + 1:02d}.wav"
             await asyncio.to_thread(path.write_bytes, data)

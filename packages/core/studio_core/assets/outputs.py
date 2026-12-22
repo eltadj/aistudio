@@ -26,7 +26,8 @@ MIME_BY_SUFFIX = {
     ".mp4": "video/mp4",
     ".wav": "audio/wav",
 }
-VOICE_KEYS = ("provider", "voice_id", "generated_voice_id", "model_id", "text")
+# `clip_sha256`: the sound a designed voice spoke from (ADR 0010).
+VOICE_KEYS = ("provider", "voice_id", "generated_voice_id", "clip_sha256", "model_id", "text")
 
 
 def output_meta(req: ProviderRequest, index: int, data: bytes, mime: str) -> dict[str, Any]:

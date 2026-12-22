@@ -78,6 +78,28 @@ models:
         source: Meta n'a pas publié de tarif pour l'API directe
         note: Montant prudent ; à remplacer dès que Meta publie un tarif.
 
+  fal.eleven-v3:
+    unit: 1k_chars
+    endpoint: fal-ai/elevenlabs/tts/eleven-v3
+    rates:
+      - kind: list
+        usd: 0.10
+        source: https://fal.ai/models/fal-ai/elevenlabs/tts/eleven-v3
+        checked: 2026-12-22
+        note: Prix publié par fal.
+
+  fal.qwen3-voice:
+    unit: 1k_chars
+    endpoint: fal-ai/qwen-3-tts/text-to-speech/1.7b
+    rates:
+      - kind: list
+        usd: 0.09
+        source: https://fal.ai/models/fal-ai/qwen-3-tts/text-to-speech/1.7b
+        checked: 2026-12-22
+        note: >-
+          Conception et lecture au même prix. Lire avec une voix conçue relit d'abord son extrait
+          (0,0008 $ la minute), compté comme dix caractères de plus.
+
   elevenlabs.tts:
     unit: 1k_chars
     rates:

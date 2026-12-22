@@ -4,6 +4,7 @@ import { Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type WaveSurfer from "wavesurfer.js";
 import { formatDuration } from "@/lib/media";
+import { claimPlayback } from "@/lib/now-playing";
 import { cn } from "@/lib/utils";
 
 /** A design token's value (Tailwind exposes them as CSS variables), for the canvas. */
@@ -64,9 +65,18 @@ export function AudioPlayer({
         setReady(true);
       });
       instance.on("redrawcomplete", () => container.current?.setAttribute("data-drawn", "true"));
-      instance.on("play", () => setPlaying(true));
-      instance.on("pause", () => setPlaying(false));
-      instance.on("finish", () => setPlaying(false));
+      const pause = () => instance?.pause();
+      let release: (() => void) | null = null;
+      instance.on("play", () => {
+        release = claimPlayback(pause);
+        setPlaying(true);
+      });
+      const quiet = () => {
+        release?.();
+        setPlaying(false);
+      };
+      instance.on("pause", quiet);
+      instance.on("finish", quiet);
       instance.on("timeupdate", (t) => setTime(t));
       wave.current = instance;
     });

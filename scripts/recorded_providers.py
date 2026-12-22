@@ -42,9 +42,11 @@ from studio_core.media.fingerprint import (
     band_values,
     fake_metadata,
     fingerprint_colour,
+    fingerprint_frequency,
     fingerprint_png,
     grey,
 )
+from studio_core.media.synth import tone_wav
 from studio_core.providers.anthropic_llm import AnthropicLLM, strict_schema
 from studio_core.providers.fal_schema import input_problems
 from studio_core.providers.llm import LLMCall, LLMImage
@@ -60,8 +62,10 @@ CDN = "https://v3.fal.media"
 QUEUE = "https://queue.fal.run"
 REFUSED = "REFUSED"
 PER_TOKEN = "fal.nano-banana-3"
+VOICES = ("fal-ai/elevenlabs/tts/", "fal-ai/qwen-3-tts/")
 # Every input of the fal endpoints that is an address fal downloads.
 MEDIA_FIELDS = (
+    "audio_url",
     "image_url",
     "image_urls",
     "mask_url",
@@ -198,6 +202,8 @@ class RecordedFal(httpx.AsyncBaseTransport):
         if refusal is not None:
             return refusal
         await asyncio.sleep(self.image_s)
+        if endpoint.startswith(VOICES):
+            return await self._speak(endpoint, payload, got)
         width, height = await self._frame(payload, got)
         count = int(payload.get("num_images") or 1)
         images = []
@@ -234,6 +240,45 @@ class RecordedFal(httpx.AsyncBaseTransport):
             usd = float(prices.quote_units(backend, count).usd)
         self._bill(request_id, endpoint, usd)
         return _json(200, body, **{"x-fal-request-id": request_id})
+
+    # ------------------------------------------------------------ voices (synchronous)
+    async def _speak(
+        self, endpoint: str, payload: Mapping[str, Any], got: list[tuple[str, bytes]]
+    ) -> httpx.Response:
+        """A compressed tone, as fal answers with an MP3: its length follows the text, its
+        pitch the voice. A cloned clip gives an embedding that names it."""
+        request_id = str(uuid.uuid4())
+        if endpoint.endswith("/clone-voice/1.7b"):
+            clip = hashlib.sha256(got[0][1]).hexdigest()
+            url = self._keep("speaker.safetensors", "application/octet-stream", clip.encode())
+            return _json(
+                200, {"speaker_embedding": {"url": url}}, **{"x-fal-request-id": request_id}
+            )
+        voice = payload.get("voice") or payload.get("speaker_voice_embedding_file_url")
+        if isinstance(voice, str) and voice.startswith(CDN):
+            voice = self.files[voice.removeprefix(CDN)][1].decode()
+        voice = str(voice or f"{payload.get('prompt')}{request_id}")  # a design: always another
+        line = str(payload["text"])
+        frequency = fingerprint_frequency(f"{voice}: {line}", 0)
+        seconds = max(1.0, len(line) / 15)
+        with tempfile.TemporaryDirectory() as tmp:
+            source, target = Path(tmp) / "voice.wav", Path(tmp) / "voice.mp3"
+            source.write_bytes(tone_wav(seconds, frequency=frequency, sample_rate=24_000))
+            await self.media.transcode_audio(source, target)
+            url = self._keep("output.mp3", "audio/mpeg", target.read_bytes())
+        backend = next(
+            m.backend_id
+            for m in self.registry.of_kind("voice")
+            if m.secret == "FAL_KEY" and endpoint.startswith(str(m.model))
+        )
+        self._bill(
+            request_id, endpoint, float(self.registry.prices.quote_units(backend, len(line)).usd)
+        )
+        return _json(
+            200,
+            {"audio": {"url": url, "content_type": "audio/mpeg", "duration": seconds}},
+            **{"x-fal-request-id": request_id},
+        )
 
     # ------------------------------------------------------------ videos (the queue)
     async def _queue(self, request: httpx.Request, path: str) -> httpx.Response:
@@ -322,8 +367,9 @@ class RecordedFal(httpx.AsyncBaseTransport):
                 caps = next(m for m in self.registry if endpoint.startswith(str(m.model)))
                 usd, unit = 1.0, "unit"  # what fal publishes for a model billed per token
                 if caps.backend_id != PER_TOKEN:
-                    usd = float(self.registry.prices.quote_units(caps.backend_id, 1).usd)
-                    unit = caps.cost.unit
+                    per = 1000 if caps.cost.unit == "1k_chars" else 1
+                    usd = float(self.registry.prices.quote_units(caps.backend_id, per).usd)
+                    unit = "1000 characters" if per > 1 else caps.cost.unit
                 prices.append(
                     {
                         "endpoint_id": endpoint,
@@ -350,6 +396,7 @@ def answers_by_schema() -> dict[str, tuple[str, type[BaseModel]]]:
         "assist.improve_prompt": assist.PromptAnswer,
         "assist.suggest_tags": assist.TagAnswer,
         "assist.voice_brief": assist.VoiceAnswer,
+        "assist.voice_dialogue": assist.DialogueAnswer,
         "assist.compare_identity": assist.IdentityAnswer,
         "assist.location_directions": assist.DirectionsAnswer,
         "assist.style_directions": assist.StyleDirectionsAnswer,

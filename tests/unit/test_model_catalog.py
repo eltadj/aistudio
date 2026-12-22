@@ -47,6 +47,8 @@ def test_committed_params() -> None:
     assert image.params["n_outputs"].max == 10 and image.params["size"].default == "832x1216"
     assert CAPS.get("elevenlabs.voice-design").params["n_outputs"].max == 3
     assert [m.operators for m in CAPS.of_kind("voice")] == [
+        ["tts"],  # fal: ready voices, then designed ones (L2-07)
+        ["tts", "voice_design"],
         ["tts"],
         ["voice_design"],
         ["tts", "voice_design"],
@@ -206,6 +208,8 @@ async def test_only_configured_back_ends_are_listed() -> None:
         "fal.muse-video-2",
         "fal.nano-banana-3",  # the default image model comes first (ST-13)
         "fal.muse-image-2",
+        "fal.eleven-v3",  # the fal key alone gives voices (L2-07)
+        "fal.qwen3-voice",
     ]  # no fakes in production
     assert (await catalog(make_settings(), kind="music")).status_code == 422
 

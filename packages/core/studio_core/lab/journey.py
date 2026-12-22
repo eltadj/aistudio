@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.assets.capsules import Actor, CapsuleService
 from studio_core.db import models
-from studio_core.errors import Forbidden, InvalidInput, NotFound
+from studio_core.errors import Forbidden, InvalidInput, InvalidStateTransition, NotFound
 from studio_core.lab.drafts import EntityDraftService
 from studio_core.lab.generations import split_attrs
 from studio_core.logging import get_logger
@@ -113,16 +113,25 @@ class JourneyService:
         return ChosenConcept(entity=entity, output=output, item=item)
 
     async def choose_voice(
-        self, exploration: models.Exploration, output_id: UUID, *, actor: Actor
+        self,
+        exploration: models.Exploration,
+        output_id: UUID,
+        *,
+        actor: Actor,
+        entity_id: UUID | None = None,
     ) -> ChosenVoice:
-        """Step 11: the preview becomes the entity's voice (approved, role `voice`)."""
+        """Step 11: the sound heard becomes the entity's voice (approved, role `voice`). A
+        voice exploration (S10) works on nobody: `entity_id` says whose voice it is."""
         if not actor.is_human:
             raise Forbidden("only a person chooses a voice", output_id=str(output_id))
-        if exploration.entity_id is None:
-            raise InvalidInput(
-                "this exploration works on no entity: there is nothing to give a voice to",
-                field="output_id",
-            )
+        entity_id = entity_id or exploration.entity_id
+        if entity_id is None:
+            raise InvalidInput("say whose voice it is", field="entity_id")
+        entity = await self.session.get(models.Entity, entity_id)
+        if entity is None or entity.universe_id != exploration.universe_id:
+            raise NotFound(f"entity {entity_id} does not exist in this universe")
+        if entity.lifecycle == "archived":
+            raise InvalidStateTransition(f"{entity.name} is archived")
         o, g = models.GenerationOutput, models.Generation
         output = await self.session.scalar(
             select(o)
@@ -143,7 +152,7 @@ class JourneyService:
         live = list(
             await self.session.scalars(
                 select(ci).where(
-                    ci.entity_id == exploration.entity_id,
+                    ci.entity_id == entity_id,
                     ci.role == "voice",
                     ci.status != "retired",
                 )
@@ -155,7 +164,7 @@ class JourneyService:
         item = next((i for i in live if i.asset_id == asset.id), None)
         if item is None:
             item = await capsule.add(
-                exploration.entity_id,
+                entity_id,
                 asset.id,
                 role="voice",
                 actor=actor,
@@ -168,7 +177,7 @@ class JourneyService:
         log.info(
             "lab.voice_chosen",
             exploration_id=str(exploration.id),
-            entity_id=str(exploration.entity_id),
+            entity_id=str(entity_id),
             output_id=str(output.id),
             capsule_item_id=str(item.id),
         )

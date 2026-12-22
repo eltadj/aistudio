@@ -473,6 +473,30 @@ async def test_a_voice_brief_fits_the_voice_design_limits(make: Callable[..., An
     assert "rapide, enjouée" in lab.llm.calls[0].prompt
 
 
+async def test_a_dialogue_gives_each_voice_its_lines(make: Callable[..., Any]) -> None:
+    def said(*speakers: int) -> dict[str, Any]:
+        return {"lines": [{"speaker": s, "text": f"Réplique {n}."} for n, s in enumerate(speakers)]}
+
+    answers = iter([said(1, 1, 1), said(1, 2, 1, 2)])  # one voice alone, then a real exchange
+    lab = await make(lambda call: next(answers))
+    uid = await universe(lab.api)
+    zoe = await draft(lab.api, uid)
+    body = {
+        "universe_id": uid,
+        "speakers": [{"name": "Zoé", "entity_id": zoe["id"]}, {"name": "George"}],
+        "count": 4,
+        "notes": "la machine numéro trois",
+    }
+    r = await lab.api.post("/assist/voice-dialogue", json=body)
+    assert r.status_code == 200, r.text
+    assert [line["speaker"] for line in r.json()["lines"]] == [0, 1, 0, 1]
+    assert r.json()["attempts"] == 2 and "both must speak" in lab.llm.calls[1].prompt
+    assert "la machine numéro trois" in lab.llm.calls[0].prompt
+    assert "George" in lab.llm.calls[0].prompt
+    stranger = {**body, "speakers": [{"name": "?", "entity_id": str(uuid.uuid4())}] * 2}
+    assert (await lab.api.post("/assist/voice-dialogue", json=stranger)).status_code == 404
+
+
 # ------------------------------------------------------------------ compare-identity (ST-17)
 IDENTITY = {
     "aspects": [

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal, get_args
@@ -55,6 +55,7 @@ class MediaConfig(BaseModel):
     ffmpeg: str = "ffmpeg"
     probe_timeout_s: float = Field(default=30, gt=0)
     thumbnail_timeout_s: float = Field(default=60, gt=0)
+    audio_timeout_s: float = Field(default=60, gt=0)  # decoding or encoding a sound
     thumbnail_max_px: int = Field(default=480, ge=16, le=4096)
     thumbnail_jpeg_q: int = Field(default=4, ge=2, le=31)
     # Pre-flight run of the pipeline (health.check_ffmpeg): whole budget, and the time above
@@ -429,6 +430,49 @@ class WorkflowsConfig(BaseModel):
     lab_generation: LabGenerationConfig
 
 
+class ReadyVoice(BaseModel):
+    """A voice a provider offers, described by the studio to filter the list."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str = Field(min_length=1)
+    gender: Literal["woman", "man", "neutral"]
+    age: Literal["child", "young", "adult", "senior"]
+    tones: list[str] = Field(default=[], max_length=4)
+
+
+class VoiceLibrary(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    label: str = Field(min_length=1)
+    voices: list[ReadyVoice] = Field(min_length=1)
+
+    def has(self, voice_id: str) -> bool:
+        return any(v.id == voice_id for v in self.voices)
+
+
+class VoicesConfig(BaseModel):
+    """The voice studio (voices.yaml, L2-07)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    max_voices: int = Field(ge=2)  # voices compared on one line
+    max_lines: int = Field(ge=2)  # lines of a test dialogue
+    max_line_chars: int = Field(ge=100)
+    libraries: dict[str, VoiceLibrary] = Field(min_length=1)
+
+
+def load_voices_config(config_dir: Path, wanted: Collection[str] = ()) -> VoicesConfig:
+    """`wanted`: the libraries capabilities.yaml names, which must exist."""
+    try:
+        config = VoicesConfig.model_validate(load_yaml("voices.yaml", config_dir))
+    except ValidationError as exc:
+        raise ConfigError(f"invalid {config_dir / 'voices.yaml'}: {exc}") from exc
+    if missing := sorted(set(wanted) - set(config.libraries)):
+        raise ConfigError(f"voices.yaml has no library {', '.join(missing)}")
+    return config
+
+
 def load_workflows_config(config_dir: Path) -> WorkflowsConfig:
     try:
         return WorkflowsConfig.model_validate(load_yaml("workflows.yaml", config_dir))
@@ -459,6 +503,7 @@ AssistAction = Literal[
     "improve_prompt",
     "suggest_tags",
     "voice_brief",
+    "voice_dialogue",
     "compare_identity",
     "location_directions",
     "style_directions",

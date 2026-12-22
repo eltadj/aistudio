@@ -4,6 +4,7 @@
     improve_prompt     a PromptDoc -> a reworded PromptDoc, mentions kept bound, and why
     suggest_tags       outputs (vision) -> tags and detected metadata, stored as suggestions
     voice_brief        an entity -> a voice design description and a sample line
+    voice_dialogue     two speakers -> a short exchange, to hear their voices together (L2-07)
     compare_identity   an image against the entity's approved references (vision) -> what
                        matches or differs, aspect by aspect, with no score (ST-17)
     location_directions a place -> directions that really differ (architecture,
@@ -52,6 +53,7 @@ from studio_core.providers.elevenlabs import DESCRIPTION, DESIGN_TEXT
 from studio_core.providers.llm import LLMCall, LLMClient, LLMImage
 from studio_core.settings import AgentModels
 
+DIALOGUE_LINE = (2, 200)  # characters of a line of a test dialogue
 SENDABLE_MIMES = frozenset({"image/jpeg", "image/png", "image/webp", "image/gif"})
 
 
@@ -104,6 +106,15 @@ class TagAnswer(_Answer):
 class VoiceAnswer(_Answer):
     description: str
     sample_text: str
+
+
+class DialogueAnswerLine(_Answer):
+    speaker: int
+    text: str
+
+
+class DialogueAnswer(_Answer):
+    lines: list[DialogueAnswerLine]
 
 
 IdentityAspect = Literal["face", "silhouette", "hair", "clothes", "style"]
@@ -771,6 +782,74 @@ class AssistService:
             schema=VoiceAnswer,
             check=check,
             what="a voice brief within the voice design limits",
+        )
+
+    # -------------------------------------------------------------- voice_dialogue
+    async def prepare_voice_dialogue(
+        self,
+        universe_id: UUID,
+        speakers: Sequence[tuple[str, UUID | None]],
+        *,
+        count: int = 4,
+        notes: str = "",
+        mode: Mode = "copilot",
+    ) -> Prepared[DialogueAnswer, list[tuple[int, str]]]:
+        """Lines for two voices heard together; a speaker is a character of the universe, or a
+        voice alone. The answer gives each line's speaker by rank (0 or 1)."""
+        universe = await self._universe(universe_id)
+        who = []
+        for name, entity_id in speakers:
+            profile = ""
+            if entity_id is not None:
+                entity = await self._entity(entity_id)
+                if entity.universe_id != universe.id:
+                    raise NotFound(f"entity {entity_id} does not exist in this universe")
+                current = await self.session.scalar(
+                    select(models.EntityProfile)
+                    .where(models.EntityProfile.entity_id == entity.id)
+                    .order_by(models.EntityProfile.revision.desc())
+                    .limit(1)
+                )
+                profile = (
+                    EntityProfile.model_validate(current.profile).model_dump_json(
+                        exclude_defaults=True, exclude={"generation_prompt"}
+                    )
+                    if current is not None
+                    else entity.description_short
+                )
+            who.append({"name": name, "profile": profile})
+        prompt = self.prompts.render(
+            "assist/voice_dialogue.md",
+            speakers=who,
+            count=count,
+            notes=notes.strip(),
+            line_chars=DIALOGUE_LINE,
+            language_name=self.config.assist.creator_language,
+        )
+
+        def check(answer: DialogueAnswer) -> list[tuple[int, str]]:
+            errors = []
+            if len(answer.lines) != count:
+                errors.append(f"lines: {len(answer.lines)} lines, must be {count}")
+            if {line.speaker for line in answer.lines} != {1, 2}:
+                errors.append("speaker: 1 or 2, and both must speak")
+            for n, line in enumerate(answer.lines, start=1):
+                errors += _within(f"lines[{n}].text", line.text, DIALOGUE_LINE)
+            if errors:
+                raise CheckFailed(errors)
+            return [(line.speaker - 1, line.text.strip()) for line in answer.lines]
+
+        return Prepared(
+            action="voice_dialogue",
+            call=self._call(
+                "voice_dialogue",
+                system=await self._art_director(universe, mode),
+                prompt=prompt,
+                metadata={"universe_id": universe.id},
+            ),
+            schema=DialogueAnswer,
+            check=check,
+            what="a dialogue between the two speakers",
         )
 
     # -------------------------------------------------------------- location_directions

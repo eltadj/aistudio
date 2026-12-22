@@ -31,6 +31,7 @@ from services.api.schemas import (
     CapUsageOut,
     CompareIdentityIn,
     CompareIdentityOut,
+    DialogueLineOut,
     IdentityAspectOut,
     ImprovePromptIn,
     ImprovePromptOut,
@@ -49,6 +50,8 @@ from services.api.schemas import (
     SuggestTagsOut,
     VoiceBriefIn,
     VoiceBriefOut,
+    VoiceDialogueIn,
+    VoiceDialogueOut,
 )
 from studio_core.agents.prompts import PromptLibrary
 from studio_core.agents.structured import AgentRun
@@ -124,6 +127,14 @@ async def _prepare(
         case VoiceBriefIn():
             return await service.prepare_voice_brief(
                 body.entity_id, notes=body.notes, mode=body.mode
+            )
+        case VoiceDialogueIn():
+            return await service.prepare_voice_dialogue(
+                body.universe_id,
+                [(s.name, s.entity_id) for s in body.speakers],
+                count=body.count,
+                notes=body.notes,
+                mode=body.mode,
             )
         case CompareIdentityIn():
             return await service.prepare_compare_identity(
@@ -282,6 +293,27 @@ async def voice_brief(
     run = await _run(body, service, backends, guard, ui.confirm_above_usd)
     out = VoiceBriefOut(
         **_run_fields(run), description=run.output.description, sample_text=run.output.sample_text
+    )
+    return await idem.respond(session, 200, out)
+
+
+@router.post("/assist/voice-dialogue", response_model=VoiceDialogueOut, responses=PROBLEMS)
+async def voice_dialogue(
+    body: VoiceDialogueIn,
+    session: SessionDep,
+    service: AssistServiceDep,
+    backends: BackendsDep,
+    guard: BudgetGuardDep,
+    ui: UiConfigDep,
+    idem: IdempotencyDep,
+) -> JSONResponse:
+    """A short exchange between two voices, to hear them together (L2-07): lines to edit, then
+    to have said. Nothing is saved."""
+    if (replay := await idem.replay(session)) is not None:
+        return replay
+    run = await _run(body, service, backends, guard, ui.confirm_above_usd)
+    out = VoiceDialogueOut(
+        **_run_fields(run), lines=[DialogueLineOut(speaker=s, text=t) for s, t in run.output]
     )
     return await idem.respond(session, 200, out)
 

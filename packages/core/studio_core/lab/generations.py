@@ -78,7 +78,10 @@ def billing_units(
         case "image":
             return Decimal(spec.n_outputs), UNITS["image"]
         case _:
-            return Decimal(len(spec.prompt or spec.instruction)), UNITS["1k_chars"]
+            # A design is billed on the line its previews say, once each.
+            line = spec.params.get("text") if spec.operator == "voice_design" else None
+            said = line if isinstance(line, str) else spec.prompt or spec.instruction
+            return Decimal(len(said) * spec.n_outputs), UNITS["1k_chars"]
 
 
 def build_request(

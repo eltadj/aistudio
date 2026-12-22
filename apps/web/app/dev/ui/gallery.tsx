@@ -55,7 +55,7 @@ import {
 import { ReleaseNoticeView } from "@/components/frame/release-notice";
 import { CostDemo } from "./cost-demo";
 import { HomePartsDemo, StartFormDemo } from "./start-demo";
-import { VoiceStepDemo } from "./voice-demo";
+import { VoiceStudioDemo } from "./voice-demo";
 import { CanonStepDemo, ToastDemo } from "./canon-demo";
 import {
   AddReferenceDemo,
@@ -776,10 +776,10 @@ export function Gallery() {
 
       <Section
         id="journey-voice"
-        title="Parcours : voix"
-        note="Étape 11 : rien de conçu ; une conception en cours au-dessus de trois aperçus, le deuxième choisi ; une conception échouée et une erreur de lancement."
+        title="Studio de voix"
+        note="Voix prêtes filtrées et une comparaison (une voix entendue, une en cours, une refusée), avec « À qui donner cette voix ? » ; une conception en cours au-dessus de trois aperçus, le deuxième choisi ; une conception échouée ; un dialogue écrit et un dialogue dit ; aucun service de voix."
       >
-        <VoiceStepDemo />
+        <VoiceStudioDemo />
       </Section>
 
       <Section

@@ -8,7 +8,9 @@ import {
   closeTo,
   fetchBytes,
   fingerprintColour,
+  fingerprintFrequency,
   pixels,
+  readWavTone,
   sha256Hex,
   solidPng,
   videoFrame,
@@ -19,7 +21,7 @@ import {
 // deployment handoff, by clicks, on the compiled console and the API and worker in
 // `STUDIO_ENV=prod`. Claude and fal answer from recordings through their real adapters
 // (scripts/recorded_providers.py): the requests are the ones production sends. As on the live
-// studio there is no ElevenLabs and no Modal key.
+// studio there is no ElevenLabs and no Modal key: the voices are fal's.
 //
 // It starts from an empty database: outside CI, restart `scripts/e2e_prod.py` between two runs.
 
@@ -234,7 +236,7 @@ test("T0: an empty studio leads to a first universe, whose style image is kept",
 
 let concept: string; // sha256 of the official reference
 
-test("T1: a character, from an idea to the canon, with no voice service and no made-up score", async () => {
+test("T1: a character, from an idea to the canon, with a voice of fal and no made-up score", async () => {
   await rail("Accueil").click();
   await page.getByTestId("home-new-character").click();
   await expect(page).toHaveURL(/step=2/);
@@ -281,9 +283,26 @@ test("T1: a character, from an idea to the canon, with no voice service and no m
   }
   await page.getByTestId("journey-next").click();
 
-  // No voice service on this studio: the step says so and leads on.
-  await expect(page.getByTestId("voice-unavailable")).toBeVisible();
-  await expect(page.getByTestId("next-done")).toHaveText("La voix viendra plus tard");
+  // The fal key alone gives voices (L2-07): three that fit say a line, one becomes his.
+  await expect(page.getByTestId("next-done")).toHaveText("La voix est facultative");
+  await expect(page.getByTestId("speak-line-cost")).toHaveText(/0,0\d/);
+  const line = await page.getByTestId("voice-line").inputValue();
+  await page.getByTestId("speak-line").click();
+  const takes = page.getByTestId("voice-take");
+  await expect(takes).toHaveCount(3, { timeout: 60_000 });
+  await expect(page.getByTestId("next-done")).toHaveText("Des voix à écouter");
+  const voice = (await takes.nth(1).locator("p span").first().textContent())!;
+  const wav = await fetchBytes(
+    page,
+    `/api/v1/assets/${await takes.nth(1).getAttribute("data-asset-id")}/content`,
+  );
+  // fal's MP3, kept as a WAV: this voice, this line.
+  const tone = readWavTone(wav);
+  expect(Math.abs(tone.frequency - fingerprintFrequency(`${voice}: ${line}`, 0))).toBeLessThan(4);
+  await takes.nth(1).getByTestId("audio-toggle").click();
+  await expect(takes.nth(1).getByTestId("audio-player")).toHaveAttribute("data-playing", "true");
+  await takes.nth(1).getByTestId("choose-voice").click();
+  await expect(page.getByTestId("next-done")).toHaveText("La voix est choisie");
   await page.getByTestId("journey-next").click();
 
   // Nothing measures identity here: the check is free and gives no score.

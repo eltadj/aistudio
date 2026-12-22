@@ -345,10 +345,17 @@ test("A character, by clicks only: idea, profile, four concepts, the choice, twe
   await guided(page, info, "personnage-08-voix", {
     done: "La voix est facultative",
     left: "Vous pourrez la choisir plus tard.",
-    main: "design-voices",
+    main: "speak-line", // three ready voices that fit the description
     cost: "price",
   });
   await expect(page.getByTestId("journey-next")).toHaveText("Passer sans voix");
+  await page.getByTestId("voice-tab-design").click();
+  await guided(page, info, "personnage-08-voix-concue", {
+    done: "La voix est facultative",
+    left: "Vous pourrez la choisir plus tard.",
+    main: "design-voices",
+    cost: "price",
+  });
   await page.getByTestId("design-voices").click();
   const voices = page.getByTestId("voice-preview");
   await expect(voices).toHaveCount(3, { timeout: 60_000 });

@@ -49,7 +49,8 @@ def test_every_published_schema_loads() -> None:
     for path in files:
         endpoint = path.stem.replace("_", "/")
         schema, _ = input_schema(endpoint)
-        assert "prompt" in schema["properties"], path.name
+        what = {"prompt", "text", "audio_url"}  # a picture, a line said, a voice to clone
+        assert what & set(schema["properties"]), path.name
 
 
 def test_text_only_goes_to_text_to_video() -> None:
