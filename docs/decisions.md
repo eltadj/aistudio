@@ -150,3 +150,5 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-22 · L2-09 · « Auto » n’apparaît que dans un parcours guidé : ailleurs, il ne menait rien.
 - 2026-12-22 · L2-11 · Le « cycle de vie » d’une sortie, dans la galerie, est son usage : jamais utilisée, proposée, référence. Le coût d’une sortie est sa part de la génération ; « Tout » laisse les rejetées de côté.
 - 2026-12-22 · L2-11 · « Plus comme celle-ci » compare par l’image quand un embedder est configuré (prix avant), sinon par qui est dessus et ce qui a été demandé, sans pourcentage (ADR 0013). Vidéos et sons : toujours par les mots.
+- 2026-12-22 · M4-01 · Le cinématographe rend une liste de plans simple (`ShotListDraft`) ; une passe pure (`compiler/lowering.py`) en fait des `ShotIR` : identifiants, instants, répliques copiées mot pour mot, durées ajustées au pas de 0,5 s. Une liste qui oublie un temps ou une réplique lui est renvoyée avec ses erreurs. Réglages dans `config/production.yaml`.
+- 2026-12-22 · M4-01 · Un script dont les répliques ne tiennent pas dans la durée visée est refusé avant l’appel payant (débit estimé à 14 caractères par seconde, à calibrer).

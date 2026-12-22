@@ -552,6 +552,51 @@ def load_workflows_config(config_dir: Path) -> WorkflowsConfig:
         raise ConfigError(f"invalid {config_dir / 'workflows.yaml'}: {exc}") from exc
 
 
+class ShotsConfig(BaseModel):
+    """Lengths of the shots of a script (docs/plan.md 11, `lower_story`)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    tolerance_s: float = Field(ge=0, le=10)
+    step_s: float = Field(gt=0, le=1)
+    min_s: float = Field(gt=0.5, le=5)  # ShotIR takes more than half a second
+    max_s: float = Field(ge=2, le=30)
+    speech_chars_per_s: float = Field(gt=0, le=40)
+    speech_margin_s: float = Field(ge=0, le=3)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> ShotsConfig:
+        if self.min_s > self.max_s:
+            raise ValueError("shots.min_s is greater than shots.max_s")
+        if any(
+            abs(v / self.step_s - round(v / self.step_s)) > 1e-9 for v in (self.min_s, self.max_s)
+        ):
+            raise ValueError("shots.min_s and shots.max_s must be multiples of shots.step_s")
+        return self
+
+
+class UnitsConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    max_shots: int = Field(ge=1, le=10)
+
+
+class ProductionConfig(BaseModel):
+    """How an episode is compiled (production.yaml)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    shots: ShotsConfig
+    units: UnitsConfig
+
+
+def load_production_config(config_dir: Path) -> ProductionConfig:
+    try:
+        return ProductionConfig.model_validate(load_yaml("production.yaml", config_dir))
+    except ValidationError as exc:
+        raise ConfigError(f"invalid {config_dir / 'production.yaml'}: {exc}") from exc
+
+
 class LLMPrice(BaseModel):
     """USD per million tokens of one model."""
 
@@ -626,6 +671,25 @@ class ChatConfig(BaseModel):
     outputs_per_variant: int = Field(ge=1, le=10)
 
 
+ProductionAction = Literal["lower_story"]
+
+
+class ProductionAgentsConfig(BaseModel):
+    """The agents of an episode (docs/plan.md 14): one structured answer each."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    max_attempts: int = Field(ge=1, le=10)
+    actions: dict[ProductionAction, AssistActionConfig]
+
+    @model_validator(mode="after")
+    def _every_action(self) -> ProductionAgentsConfig:
+        missing = set(get_args(ProductionAction)) - set(self.actions)
+        if missing:
+            raise ValueError(f"production.actions lacks {sorted(missing)}")
+        return self
+
+
 class LLMConfig(BaseModel):
     """Prices and call limits of the studio's LLM calls (llm.yaml)."""
 
@@ -635,6 +699,7 @@ class LLMConfig(BaseModel):
     estimate: LLMEstimateConfig
     assist: AssistConfig
     chat: ChatConfig
+    production: ProductionAgentsConfig
 
     def price(self, model: str) -> LLMPrice:
         try:
