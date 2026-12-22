@@ -8,20 +8,24 @@ anything is launched; the person removes, replaces, adds or pins, and sends the 
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
+from sqlalchemy import select
 
 from services.api.deps import AssetServiceDep, BackendsDep, SessionDep, UiConfigDep, require_user
 from services.api.routers.universes import get_universe
 from services.api.schemas import (
     AssetOut,
     CameraPresetOut,
+    OutfitChoiceOut,
     PlannedReferenceOut,
     ReferenceLimitsOut,
     ReferencePlanIn,
     ReferencePlanOut,
     ReferenceProblemOut,
+    WardrobeOut,
 )
 from studio_core.config import LabPresetsConfig
-from studio_core.lab.planning import plan_prompt
+from studio_core.db import models
+from studio_core.lab.planning import PromptPlan, plan_prompt
 from studio_core.lab.references import tags_by_asset
 
 router = APIRouter(tags=["references"], dependencies=[Depends(require_user)])
@@ -30,6 +34,35 @@ router = APIRouter(tags=["references"], dependencies=[Depends(require_user)])
 def lab_presets(request: Request) -> LabPresetsConfig:
     presets: LabPresetsConfig = request.app.state.lab_presets
     return presets
+
+
+async def _wardrobes(
+    session: SessionDep, body: ReferencePlanIn, planned: PromptPlan
+) -> list[WardrobeOut]:
+    slugs = {s for looks in planned.wardrobes.values() for s in looks if s is not None}
+    if not slugs:
+        return []
+    e = models.Entity
+    rows = await session.execute(
+        select(e.slug, e.name).where(
+            e.universe_id == body.universe_id, e.kind == "outfit", e.slug.in_(slugs)
+        )
+    )
+    names = {slug: name for slug, name in rows}
+    return [
+        WardrobeOut(
+            entity_id=entity_id,
+            name=planned.names[entity_id],
+            worn=body.outfits.get(entity_id) or looks[0],
+            choices=[
+                OutfitChoiceOut(
+                    slug=slug, label="Tenue habituelle" if slug is None else names.get(slug, slug)
+                )
+                for slug in looks
+            ],
+        )
+        for entity_id, looks in planned.wardrobes.items()
+    ]
 
 
 @router.get("/references/camera-presets", response_model=list[CameraPresetOut])
@@ -70,6 +103,7 @@ async def plan_references(
         exploration_id=body.exploration_id,
         overrides=body.overrides,
         outfits=body.outfits,
+        story_pos=None if body.at is None else body.at.pos,
     )
     plan, limits, names = planned.plan, planned.plan.limits, planned.names
     tags = tags_by_asset(plan.references)
@@ -94,4 +128,5 @@ async def plan_references(
         limits=ReferenceLimitsOut(images=limits.images, videos=limits.videos, audios=limits.audios),
         camera_preset=planned.camera_preset,
         planner_version=plan.planner_version,
+        wardrobes=await _wardrobes(session, body, planned),
     )

@@ -91,12 +91,8 @@ async function guided(page: Page, info: TestInfo, name: string, step: Step) {
   await info.attach(name, { path, contentType: "image/png" });
 }
 
-/** A new universe, chosen from the top bar, then « Nouveau … » from the home screen. */
-async function begin(
-  page: Page,
-  kind: "character" | "location" | "prop",
-  idea: string,
-): Promise<string> {
+/** A new universe of its own, chosen from the top bar. */
+async function newUniverse(page: Page): Promise<{ id: string; slug: string }> {
   await login(page, E2E_ALLOWED_EMAIL);
   await expect(page).toHaveURL(/\/$/);
   const suffix = `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
@@ -108,7 +104,22 @@ async function begin(
   expect(created.status(), await created.text()).toBe(201);
   await page.reload();
   await chooseUniverse(page, universe.name);
+  return (await created.json()) as { id: string; slug: string };
+}
+
+/** A new universe, then « Nouveau … » from the home screen. */
+async function begin(
+  page: Page,
+  kind: "character" | "location" | "prop",
+  idea: string,
+): Promise<string> {
+  await newUniverse(page);
   await page.getByTestId(`home-new-${kind}`).click();
+  return describe(page, idea);
+}
+
+/** Step 2: the idea typed, saved by itself. Returns the exploration's id. */
+async function describe(page: Page, idea: string): Promise<string> {
   await expect(page).toHaveURL(/\/lab\/[0-9a-f-]{36}\?step=2$/);
   await expect(page.getByTestId("next-done")).toHaveText("Commencez par une phrase ou un croquis");
   await page.getByRole("textbox", { name: "Description" }).click();
@@ -204,7 +215,20 @@ async function canon(
   page: Page,
   info: TestInfo,
   prefix: string,
-  { name, references, use }: { name: string; references: number; use: string },
+  {
+    name,
+    references,
+    use,
+    pronoun = "Il",
+    before,
+  }: {
+    name: string;
+    references: number;
+    use: string;
+    pronoun?: "Il" | "Elle";
+    /** What the person sets before proposing (an outfit: from when, worn or not). */
+    before?: () => Promise<void>;
+  },
 ) {
   await guided(page, info, `${prefix}-10-officielle`, {
     done: `${references - 1} références validées`,
@@ -245,6 +269,7 @@ async function canon(
     main: "propose-canon",
     cost: "free",
   });
+  await before?.();
   await page.getByTestId("propose-canon").click();
   await guided(page, info, `${prefix}-14-approuver`, {
     ...last,
@@ -255,7 +280,7 @@ async function canon(
   await expect(page.getByTestId("canon-done")).toContainText(`${name} est au canon`);
   await guided(page, info, `${prefix}-15-au-canon`, {
     done: `${name} est au canon`,
-    left: "Il ne change plus sans votre accord.",
+    left: `${pronoun} ne change plus sans votre accord.`,
     main: use,
     cost: "none",
   });
@@ -546,4 +571,147 @@ test("A prop, by clicks only: idea, profile, square concepts, the choice, its si
   );
   expect(scene.request.references[0]!.sha256).toBe(chosen.asset.sha256);
   await shows(page, `[data-testid="output-card"][data-output-id="${scene.outputs[0]!.id}"]`, scene);
+});
+
+/** A character already in the canon, with one official image (made through the API). */
+async function canonicalCharacter(page: Page, universeId: string) {
+  const call = async <T>(method: "post" | "patch", path: string, data: unknown): Promise<T> => {
+    const response = await page.request[method](`/api/v1${path}`, {
+      data,
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+    });
+    expect(response.ok(), `${path}: ${await response.text()}`).toBe(true);
+    return (await response.json()) as T;
+  };
+  const text = { segments: [{ kind: "text", text: "An old man, full body" }], language: "en" };
+  const x = await call<{ id: string; entity_id: string }>(
+    "post",
+    `/universes/${universeId}/explorations`,
+    { kind: "character", title: "Arthur" },
+  );
+  const made = await call<{ id: string }>("post", "/generations", {
+    exploration_id: x.id,
+    prompt_doc: text,
+    spec_draft: {
+      media: "image",
+      operator: "generate",
+      backend_id: "fake.image",
+      prompt: "An old man, full body",
+      params: { size: "1024x1536", n_outputs: 1 },
+    },
+  });
+  await expect
+    .poll(
+      async () => (await api<{ status: string }>(page, `/api/v1/generations/${made.id}`)).status,
+    )
+    .toBe("completed");
+  const [output] = (await api<Detail>(page, `/api/v1/generations/${made.id}`)).outputs;
+  await call("post", `/explorations/${x.id}/concept`, { output_id: output!.id });
+  const items = await api<{ items: { id: string }[] }>(
+    page,
+    `/api/v1/entities/${x.entity_id}/capsule`,
+  );
+  await call("post", `/capsule-items/${items.items[0]!.id}/approve`, { anchor: true });
+  await call("patch", `/entities/${x.entity_id}`, { name: "Arthur Penn", slug: "arthur-penn" });
+  const entry = await call<{ change_set: { id: string } }>(
+    "post",
+    `/entities/${x.entity_id}/canonize`,
+    {},
+  );
+  await call("post", `/change-sets/${entry.change_set.id}/approve`, {});
+  return { id: x.entity_id, anchor: output!.asset.sha256 };
+}
+
+test("An outfit for a character of the canon, by clicks only: fittings drawn on him, its sides and details, the canon from episode 5, then a scene in that look; before, nothing changes", async ({
+  page,
+}, info) => {
+  test.setTimeout(240_000);
+  const universe = await newUniverse(page);
+  const arthur = await canonicalCharacter(page, universe.id);
+  await page.goto(`/u/${universe.slug}/library/arthur-penn`);
+  await page.getByRole("tab", { name: "Tenues" }).click();
+  await expect(page.getByTestId("wardrobe-empty")).toHaveText(
+    "Arthur Penn n’a que sa tenue habituelle.",
+  );
+  await page.getByTestId("new-outfit").click();
+  const explorationId = await describe(page, "Un ciré jaune trop grand pour les nuits de tempête");
+  await expect(page.getByRole("heading", { name: "Décrivez la tenue" })).toBeVisible();
+  await profile(page, info, "tenue");
+
+  // The fitting starts with who wears it: his official image goes with the request.
+  await guided(page, info, "tenue-04-prompt", {
+    done: "Aucune image pour l’instant",
+    left: "Lancez les premiers essayages depuis le prompt.",
+    main: "launch",
+    cost: "price",
+  });
+  const prompt = page.getByRole("textbox", { name: "Prompt" });
+  await expect(prompt.locator('[data-slot="mention-pill"]')).toContainText("Arthur Penn");
+  await page.getByTestId("launch").click();
+  const outputs = page.getByTestId("output-card");
+  await expect(outputs).toHaveCount(4, { timeout: 60_000 });
+  const [fittings] = await generations(page, explorationId);
+  expect(fittings!.request.references[0]!.sha256).toBe(arthur.anchor);
+  const chosen = fittings!.outputs[1]!;
+  await page.locator(`[data-testid="output-card"][data-output-id="${chosen.id}"]`).click();
+  await page.getByTestId("choose-selected").click();
+
+  await sheet(
+    page,
+    info,
+    "tenue",
+    {
+      explorationId,
+      conceptSha: chosen.asset.sha256,
+      labels: [
+        ...["Face", "Trois-quarts droit", "Côté", "Dos"],
+        ...["Matière", "Signe distinctif", "Chaussures"],
+      ],
+    },
+    "Passer au canon",
+  );
+  await canon(page, info, "tenue", {
+    name: "Le Ciré jaune",
+    references: 8,
+    use: "use-in-scene",
+    pronoun: "Elle",
+    before: async () => {
+      await page.getByTestId("canon-episode").fill("5");
+      await page.getByTestId("canon-wear").check();
+      await expect(page.getByTestId("canon-wearer")).toContainText("avant, rien ne change");
+    },
+  });
+
+  // The scene is Arthur's, in that look; the usual one stays a choice away.
+  await expect(page.getByTestId("exploration-title")).toHaveText("Arthur Penn · Le Ciré jaune");
+  await expect(prompt.locator('[data-slot="mention-pill"]')).toContainText("Arthur Penn");
+  const look = page.getByTestId("outfit-select");
+  await expect(look.locator("option")).toHaveText([
+    "Arthur Penn · Tenue habituelle",
+    "Arthur Penn · Le Ciré jaune",
+  ]);
+  await expect(look).toHaveValue("le-cire-jaune");
+  await prompt.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("affronte la tempête sur le quai");
+  await expect(page.getByTestId("launch")).toBeEnabled();
+  await page.getByTestId("launch").click();
+  const group = page.getByTestId("generation-group").first();
+  await expect(group).toHaveAttribute("data-status", "completed", { timeout: 60_000 });
+  const scene = await api<Detail>(
+    page,
+    `/api/v1/generations/${(await group.getAttribute("data-generation-id"))!}`,
+  );
+  const sent = scene.request.references.map((r) => r.sha256);
+  expect(sent[0]).toBe(arthur.anchor); // his face
+  expect(sent).toContain(chosen.asset.sha256); // in the raincoat
+  await look.selectOption({ label: "Arthur Penn · Tenue habituelle" });
+  await expect(page.getByTestId("planned-reference")).toHaveCount(1);
+
+  // The wardrobe says from when.
+  await page.goto(`/u/${universe.slug}/library/arthur-penn?tab=outfits`);
+  await expect(page.getByTestId("outfit-line")).toHaveText("À partir de l’épisode 5 · portée");
+  const path = info.outputPath("journey-tenue-17-garde-robe.png");
+  await page.screenshot({ path });
+  await info.attach("tenue-17-garde-robe", { path, contentType: "image/png" });
 });

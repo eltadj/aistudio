@@ -113,7 +113,7 @@ export function useUpdateExploration(explorationId: string) {
       /** The journey step to reopen (S5). */
       step?: number;
       /** What the creator wrote and imported (step 2). */
-      brief?: { prompt: ApiPromptDoc; asset_ids: string[] };
+      brief?: { prompt: ApiPromptDoc; asset_ids: string[]; wearer_id?: string | null };
     }) =>
       unwrap(
         await browserApi.PATCH("/api/v1/explorations/{exploration_id}", {
@@ -151,6 +151,8 @@ export interface PlanBody {
   backend_id: string;
   operator: GenerationSpec["operator"];
   camera_preset: string | null;
+  /** The look of each mentioned character, when not their usual one (L2-02). */
+  outfits: Record<string, string>;
   exploration_id: string;
   overrides: ReferenceOverride[];
 }
@@ -162,8 +164,7 @@ export function useReferencePlan(body: PlanBody | null) {
     enabled: body !== null,
     placeholderData: keepPreviousData,
     retry: false,
-    queryFn: async () =>
-      unwrap(await browserApi.POST("/api/v1/references/plan", { body: { ...body!, outfits: {} } })),
+    queryFn: async () => unwrap(await browserApi.POST("/api/v1/references/plan", { body: body! })),
   });
 }
 

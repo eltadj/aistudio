@@ -204,10 +204,34 @@ def e2e_llm() -> FakeLLM:
         ),
     }
 
+    outfit = {
+        **profile,
+        "name": "Le Ciré jaune",
+        "names": ["La tenue de pluie"],
+        "logline": "Un ciré de marin trop grand, pour les nuits de tempête",
+        "core": [
+            {"key": "pieces", "value": "ciré long à capuche, bottes de caoutchouc"},
+            {"key": "materials", "value": "toile huilée jaune"},
+        ],
+        "surface": [{"key": "condition", "value": "ruisselant"}],
+        "personality": "",
+        "voice_brief": "",
+        "donts": ["jamais de parapluie"],
+        "tags": ["pluie", "jaune"],
+        "generation_prompt": (
+            "a long yellow oilskin raincoat with a hood and rubber boots, full body, on a "
+            "neutral background"
+        ),
+    }
+
     def structure(call: LLMCall) -> dict[str, Any]:
         """Arthur's profile for a character, the laundromat's for a place (ST-20), the
-        lantern's for a prop (L2-01)."""
-        known = {"Structure this location": place, "Structure this prop": prop}
+        lantern's for a prop (L2-01), the raincoat's for an outfit (L2-02)."""
+        known = {
+            "Structure this location": place,
+            "Structure this prop": prop,
+            "Structure this outfit": outfit,
+        }
         return next((p for words, p in known.items() if words in call.prompt), profile)
 
     def tags(call: LLMCall) -> dict[str, Any]:

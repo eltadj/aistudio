@@ -1,10 +1,10 @@
 /**
- * What each guided journey calls things (L2-01): a character, a place, a prop take
- * the same steps, with their own words, frame and extras. One table, so a screen never tests a
+ * What each guided journey calls things (L2-01, L2-02): a character, a place, a prop
+ * and an outfit take the same steps, with their own words, frame and extras. One table, so a screen never tests a
  * kind to choose a sentence. Pure, so unit-tested.
  */
 
-export const JOURNEY_KINDS = ["character", "location", "prop"] as const;
+export const JOURNEY_KINDS = ["character", "location", "prop", "outfit"] as const;
 export type JourneyKind = (typeof JOURNEY_KINDS)[number];
 
 export interface JourneyWords {
@@ -128,6 +128,32 @@ const WORDS: Record<JourneyKind, JourneyWords> = {
     sceneWith: "Une scène avec",
     asks: ["Change sa couleur", "Montre-le usé", "Crée une autre version"],
   },
+  outfit: {
+    the: "la tenue",
+    this: "cette tenue",
+    pronoun: "Elle",
+    placeholder:
+      "Quelle est cette tenue ? Pièces, coupe, matières, couleurs, occasion… En français ou en anglais.",
+    concepts: "Essayages",
+    sheet: "Planche",
+    sheetView: "Images",
+    sets: ["views", "details"],
+    sheetTitle: "Vues et détails de la tenue, à partir de l’essayage",
+    fromConcept: "La planche part de lui.",
+    conceptUse: "L’essayage choisi sert de base à la planche : vues et détails.",
+    firstImages: "Lancez les premiers essayages depuis le prompt.",
+    structureOffer: "Claude propose un nom, des pièces, une coupe, des matières et des interdits.",
+    imagesOffer: "Claude a préparé le prompt à partir de la fiche.",
+    permanent: "Ce qui ne change jamais",
+    variable: "Peut changer",
+    personality: false,
+    voice: false,
+    directions: false,
+    frame: null,
+    then: "scene",
+    sceneWith: "Une scène avec",
+    asks: ["Change la couleur de la veste", "Montre-la de dos", "Crée une autre version"],
+  },
 };
 
 export function isJourneyKind(kind: string | null | undefined): kind is JourneyKind {
@@ -184,6 +210,18 @@ const FIELDS: Record<JourneyKind, { core: Field[]; surface: Field[] }> = {
     surface: [
       { key: "condition", label: "État" },
       { key: "content", label: "Contenu" },
+    ],
+  },
+  outfit: {
+    core: [
+      { key: "pieces", label: "Pièces" },
+      { key: "cut", label: "Coupe" },
+      { key: "materials", label: "Matières" },
+      { key: "signature", label: "Signe distinctif" },
+    ],
+    surface: [
+      { key: "condition", label: "État" },
+      { key: "accessories", label: "Accessoires" },
     ],
   },
 };

@@ -23,8 +23,9 @@ from studio_core.ir import StoryTime
 from studio_core.ledger.store import EventStore
 from tests.conftest import make_token
 from tests.integration.conftest import Lab
-from tests.integration.test_lab_api import key
+from tests.integration.test_lab_api import exploration, key
 from tests.integration.test_lab_capsule import build, capsule, with_views
+from tests.integration.test_lab_journey import outputs_of
 
 pytestmark = pytest.mark.integration
 
@@ -285,3 +286,117 @@ async def test_a_canonical_character_brings_the_references_of_its_capsule_in_for
     assert all(x["item"]["reason"].endswith("· capsule v1") for x in refs)
     assert plan["prompt"].startswith("Arthur Penn (@Image1 @Image2 @Image3)")
     assert plan["limits"]["images"] == 20 and plan["problems"] == []
+
+
+async def test_an_outfit_gives_its_wearer_a_new_capsule_in_force_from_its_episode(
+    lab: Lab, db: Database, object_store: ObjectStore
+) -> None:
+    """L2-02: a new outfit enters the canon with a new capsule version of who wears it. The
+    version is in force from its story time only; v1 still serves the scenes before it."""
+    uid, eid, _ = await ready(lab, db, object_store)
+    entry = (await canonize(lab, eid)).json()
+    r = await lab.api.post(
+        f"/change-sets/{entry['change_set']['id']}/approve", json={}, headers=key()
+    )
+    assert r.json()["status"] == "applied", r.text
+    v1 = {i["asset_id"] for i in entry["manifest"]["items"]}
+
+    # Only an outfit has a wearer.
+    r = await lab.api.post(
+        f"/universes/{uid}/explorations",
+        json={"kind": "prop", "title": "Umbrella", "brief": {"wearer_id": eid}},
+        headers=key(),
+    )
+    assert r.status_code == 422, r.text
+    coat = await exploration(
+        lab.api, uid, kind="outfit", title="Raincoat", brief={"wearer_id": eid}
+    )
+    oid = coat["entity_id"]
+    [look] = (await lab.api.get(f"/entities/{eid}/outfits")).json()
+    assert (look["exploration_id"], look["lifecycle"], look["since"]) == (coat["id"], "draft", None)
+
+    fittings = await outputs_of(lab, db, object_store, coat["id"], 1)
+    r = await lab.api.post(
+        f"/explorations/{coat['id']}/concept",
+        json={"output_id": fittings[0]["id"]},
+        headers=key(),
+    )
+    assert r.status_code == 200, r.text
+    [anchor] = await capsule(lab, oid, role="anchor")
+    r = await lab.api.post(
+        f"/capsule-items/{anchor['id']}/approve", json={"anchor": True}, headers=key()
+    )
+    assert r.status_code == 200, r.text
+    r = await lab.api.patch(
+        f"/entities/{oid}", json={"name": "Raincoat", "slug": "raincoat"}, headers=key()
+    )
+    assert r.status_code == 200, r.text
+
+    r = await canonize(lab, oid, at={"episode": 5, "scene": 0}, wear=True)
+    assert r.status_code == 200, r.text
+    entry = r.json()
+    assert entry["wearer"] == {
+        "entity_id": eid,
+        "slug": SLUG,
+        "name": "Arthur Penn",
+        "version": 2,
+    }
+    assert entry["manifest"]["entity"]["entity_id"] == oid  # the outfit's own capsule
+    ops = [(op["event"]["type"], op["subject_id"]) for op in entry["change_set"]["ops"]]
+    assert ops[0] == ("EntityCreated", oid)
+    assert [t for t, _ in ops[-3:]] == [
+        "CapsuleVersionPublished",
+        "CapsuleVersionPublished",
+        "OutfitChanged",
+    ]
+    r = await lab.api.post(
+        f"/change-sets/{entry['change_set']['id']}/approve", json={}, headers=key()
+    )
+    assert r.json()["status"] == "applied", r.text
+
+    [look] = (await lab.api.get(f"/entities/{eid}/outfits")).json()
+    assert (look["version"], look["since"]["episode"], look["worn"]) == (2, 5, True)
+    assert look["asset_id"] == anchor["asset"]["id"]
+
+    async def plan(**body: Any) -> dict[str, Any]:
+        doc = {
+            "segments": [
+                {"kind": "mention", "entity": {"entity_id": eid, "slug": SLUG}, "label": "Arthur"}
+            ]
+        }
+        r = await lab.api.post(
+            "/references/plan",
+            json={"universe_id": uid, "prompt_doc": doc, "backend_id": "fake.video", **body},
+        )
+        assert r.status_code == 200, r.text
+        found: dict[str, Any] = r.json()
+        return found
+
+    def sent(plan: dict[str, Any]) -> set[str]:
+        return {x["reference"]["item"]["asset_id"] for x in plan["references"]}
+
+    raincoat = {eid: "raincoat"}
+    before = await plan(at={"episode": 4, "scene": 99}, outfits=raincoat)
+    assert sent(before) == v1 and before["wardrobes"] == []
+    assert all(x["reference"]["item"]["reason"].endswith("v1") for x in before["references"])
+    # From episode 5 on, v2: the usual look unless the raincoat is asked for.
+    usual = await plan(at={"episode": 5, "scene": 0})
+    assert sent(usual) == v1
+    [choice] = usual["wardrobes"]
+    assert (choice["worn"], [c["label"] for c in choice["choices"]]) == (
+        None,
+        ["Tenue habituelle", "Raincoat"],
+    )
+    dressed = await plan(at={"episode": 5, "scene": 0}, outfits=raincoat)
+    refs = [x["reference"]["item"] for x in dressed["references"]]
+    assert anchor["asset"]["id"] in {r["asset_id"] for r in refs}
+    assert refs[0]["role"] == "identity"  # the official image still gives the face
+    assert "in the outfit raincoat" in refs[1]["label"]
+    assert all(r["reason"].endswith("v2") for r in refs)
+
+    # The state of the character follows: v1 before, v2 and the raincoat from episode 5.
+    async with db.session() as s:
+        early = await get_entity_state(s, uuid.UUID(uid), SLUG, StoryTime(episode=4, scene=99))
+        late = await get_entity_state(s, uuid.UUID(uid), SLUG, StoryTime(episode=6, scene=0))
+    assert (early.capsule_version, early.outfit) == (1, None)
+    assert (late.capsule_version, late.outfit) == (2, "raincoat")

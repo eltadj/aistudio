@@ -94,6 +94,18 @@ describe("diff card", () => {
     ]);
     const [, , published] = diffLines(changeSet().ops);
     expect(published!.detail).toBe("v1");
+    const outfit = [
+      { subject_id: "o1", event: { type: "EntityCreated", kind: "outfit", slug: "s", name: "S" } },
+      { event: { type: "CapsuleVersionPublished", entity_id: "o1", version: 1 } },
+      { event: { type: "CapsuleVersionPublished", entity_id: "a1", version: 2 } },
+      { event: { type: "OutfitChanged", outfit_slug: "s" } },
+    ];
+    expect(diffLines(outfit, 8, "Arthur").map((l) => l.detail)).toEqual([
+      "Tenue · s · « S » · noyau (0 attribut)",
+      "v1 · 8 références",
+      "v2 de Arthur",
+      "Arthur la porte",
+    ]);
     expect(diffLines([{ event: { type: "Moved" } }])).toEqual([{ type: "Moved", detail: "" }]);
   });
 

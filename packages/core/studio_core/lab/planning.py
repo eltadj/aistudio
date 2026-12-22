@@ -9,7 +9,7 @@ overrides), plans, and renders the provider text. The route and Claude's generat
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from uuid import UUID
 
 from sqlalchemy import select
@@ -27,6 +27,7 @@ from studio_core.lab.references import (
     LabReferencePlan,
     Limits,
     load_mentioned,
+    outfits_of,
     plan_lab_references,
     render_prompt,
     scopes_of,
@@ -47,6 +48,8 @@ class PromptPlan:
     camera_preset: str
     names: dict[UUID, str]  # entity name by id, for the mentioned entities
     assets: dict[UUID, models.Asset]  # the planned references' assets
+    # The looks to choose from, for the entities that have several (L2-02).
+    wardrobes: dict[UUID, list[str | None]] = field(default_factory=dict)
 
     @property
     def references(self) -> list[SpecReference]:
@@ -67,13 +70,16 @@ async def plan_prompt(
     exploration_id: UUID | None = None,
     overrides: Sequence[ReferenceOverride] = (),
     outfits: Mapping[UUID, str] | None = None,
+    story_pos: int | None = None,
 ) -> PromptPlan:
     """Plan the references of `prompt_doc` within the limits of `caps`. Nothing is written."""
     camera_id = camera_preset or presets.default_camera
     if camera_id not in presets.camera:
         raise InvalidInput(f"unknown camera preset {camera_id!r}", field="camera_preset")
     resolved = await resolve_prompt(session, universe_id, prompt_doc)
-    entities = await load_mentioned(session, universe_id, resolved.prompt, assets=assets)
+    entities = await load_mentioned(
+        session, universe_id, resolved.prompt, assets=assets, story_pos=story_pos
+    )
 
     temporary = await temporary_references(
         session, resolved.prompt.ref_asset_ids(), source="manual", reason="déposée dans le prompt"
@@ -128,6 +134,7 @@ async def plan_prompt(
                 field="overrides",
             )
     names = {e.ref.entity_id: e.name for e in entities}
+    wardrobes = {e.ref.entity_id: looks for e in entities if len(looks := outfits_of(e)) > 1}
     return PromptPlan(
         prompt=render_prompt(resolved.prompt, plan.references, names),
         prompt_doc=resolved.prompt,
@@ -135,4 +142,5 @@ async def plan_prompt(
         camera_preset=camera_id,
         names=names,
         assets=rows,
+        wardrobes=wardrobes,
     )

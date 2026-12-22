@@ -202,6 +202,47 @@ class CapsuleService:
         )
         return item
 
+    async def share(
+        self, item: models.CapsuleItem, entity_id: uuid.UUID, *, role: str, outfit_slug: str
+    ) -> models.CapsuleItem:
+        """The same approved image as a reference of another entity: an outfit's image in the
+        capsule of who wears it (L2-02). The person's approval goes with it; sharing twice
+        gives the item already there."""
+        if item.status != "approved":
+            raise InvalidStateTransition(
+                f"capsule item {item.id} is {item.status}: only an approved one is shared",
+                status=item.status,
+            )
+        shared = await self.live(entity_id, item.asset_id, role)
+        if shared is None:
+            shared = models.CapsuleItem(
+                id=uuid7(),
+                entity_id=entity_id,
+                asset_id=item.asset_id,
+                role=role,
+                tags=list(item.tags),
+                view_yaw=item.view_yaw,
+                view_pitch=item.view_pitch,
+                source_output_id=item.source_output_id,
+                attrs=dict(item.attrs),
+                embedding=item.embedding,
+                embedding_model=item.embedding_model,
+            )
+            self.session.add(shared)
+        shared.outfit_slug = outfit_slug
+        shared.status = "approved"
+        shared.approved_at = shared.approved_at or item.approved_at
+        await self.session.flush()
+        log.info(
+            "capsule.item_shared",
+            item_id=str(shared.id),
+            from_item=str(item.id),
+            entity_id=str(entity_id),
+            role=role,
+            outfit=outfit_slug,
+        )
+        return shared
+
     async def live(
         self, entity_id: uuid.UUID, asset_id: uuid.UUID, role: str
     ) -> models.CapsuleItem | None:

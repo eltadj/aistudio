@@ -165,7 +165,10 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   table, `lib/journey-words.ts` (L2-01): never test a kind in a screen. Its sheet sets and checklist are its entry in
   `config/lab_presets.yaml` and `config/capsules.yaml`, its profile keys in `assist/structure_profile.md`. A place starts
   from `assist.location_directions` (one generation per direction, `journey/directions-panel.tsx`); its lights (day,
-  dusk, night) become `plate` references with `attrs.lighting`.
+  dusk, night) become `plate` references with `attrs.lighting`. An outfit (L2-02) is an entity made for someone
+  (`brief.wearer_id`): its canon entry also publishes their next capsule version, in force from the chosen story time
+  (`published_capsules(…, story_pos=)`, `at` on `POST /references/plan`); the wardrobe is `lab/wardrobe.py`
+  (`GET /entities/{id}/outfits`, tab « Tenues »), and a composer picks a look with `outfits`.
   Workspace (ST-21, mockups in `docs/ux/st-21`): the chosen image is the stage (`lab/inspector.tsx`, `CellStage` for a
   sheet), its technical details folded; the composer is docked. A journey shows phases (`journeyPhases(kind)`,
   `JourneyPhases` and `JourneyViews`) and one `NextBar` (what is done, what is left, the one next action; words in

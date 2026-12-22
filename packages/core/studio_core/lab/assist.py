@@ -35,11 +35,13 @@ from studio_core.assets.storage import ObjectStore
 from studio_core.config import AssistAction, LLMConfig
 from studio_core.db import models
 from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound, ProviderUnavailable
+from studio_core.ir.base import EntityRef
 from studio_core.ir.lab import EntityProfile, ReferenceAttrs
 from studio_core.ir.prompt import MentionSegment, PromptDoc, RefSegment, TextSegment
 from studio_core.ir.shot import Framing
 from studio_core.lab.drafts import clean_tags
 from studio_core.lab.explorations import Mode
+from studio_core.lab.wardrobe import wearer_of
 from studio_core.mentions import resolve_prompt
 from studio_core.providers.budget import BudgetGuard
 from studio_core.providers.elevenlabs import DESCRIPTION, DESIGN_TEXT
@@ -444,6 +446,12 @@ class AssistService:
         )
         max_tags = self.config.assist.max_tags
         kind = entity.kind
+        # An outfit made for someone is drawn on them (L2-02): the prompt starts with them.
+        wearer = await wearer_of(self.session, entity)
+        worn_by: list[MentionSegment | TextSegment] = []
+        if wearer is not None and wearer.slug:
+            ref = EntityRef(entity_id=wearer.id, slug=wearer.slug)
+            worn_by = [MentionSegment(entity=ref, label=wearer.name), TextSegment(text=" wearing ")]
 
         def check(answer: ProfileAnswer) -> ProfileProposal:
             if not answer.generation_prompt.strip():
@@ -462,7 +470,9 @@ class AssistService:
                     "voice_brief": answer.voice_brief.strip(),
                     "donts": [d.strip() for d in answer.donts if d.strip()],
                     "tags": clean_tags(answer.tags)[:max_tags],
-                    "generation_prompt": PromptDoc.of_text(answer.generation_prompt.strip()),
+                    "generation_prompt": PromptDoc(
+                        segments=[*worn_by, TextSegment(text=answer.generation_prompt.strip())]
+                    ),
                 }
             )
             names = [n.strip() for n in answer.names if n.strip() and n.strip() != profile.name]

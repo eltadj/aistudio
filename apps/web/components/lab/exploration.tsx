@@ -14,6 +14,7 @@ import {
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { animatePrompt, parseAnimate, withAnimate } from "@/lib/animate";
+import { parseOutfit } from "@/lib/wardrobe";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@/components/frame/frame-provider";
 import { useScreenContext, useSelection, useSelectionStore } from "@/components/selection-provider";
@@ -919,6 +920,7 @@ export function ExplorationScreen({
             initialPrompt={
               animate ? animatePrompt(animate) : journey ? profilePrompt : openingPrompt
             }
+            initialOutfits={parseOutfit(search)}
             initialMedia={
               animate || new URLSearchParams(search).get("media") === "video" ? "video" : "image"
             }

@@ -1324,6 +1324,11 @@ class ReferencePlanIn(_In):
     outfits: dict[UUID, str] = Field(
         default={}, description="Outfit slug by entity id (the outfit selector)"
     )
+    at: StoryTime | None = Field(
+        default=None,
+        description="Story time of the scene: canonical entities bring the capsule in force then "
+        "(default: the latest)",
+    )
     exploration_id: UUID | None = Field(
         default=None, description="Its pinned references and imported images join the plan"
     )
@@ -1354,6 +1359,20 @@ class ReferenceLimitsOut(BaseModel):
     audios: int
 
 
+class OutfitChoiceOut(BaseModel):
+    slug: str | None = Field(description="null: the entity's usual look")
+    label: str
+
+
+class WardrobeOut(BaseModel):
+    """The outfits a mentioned entity has approved references in (L2-02)."""
+
+    entity_id: UUID
+    name: str
+    worn: str | None = Field(description="The one this plan shows (outfits[entity_id])")
+    choices: list[OutfitChoiceOut]
+
+
 class ReferencePlanOut(BaseModel):
     prompt: str = Field(description="The provider's text: mentions with their tags")
     prompt_doc: PromptDoc = Field(description="The prompt with each mention's current name")
@@ -1362,6 +1381,9 @@ class ReferencePlanOut(BaseModel):
     limits: ReferenceLimitsOut = Field(description="What the model accepts for this operator")
     camera_preset: str
     planner_version: str
+    wardrobes: list[WardrobeOut] = Field(
+        default_factory=list, description="Mentioned entities with several looks to choose from"
+    )
 
 
 class CameraPresetOut(BaseModel):
@@ -1519,6 +1541,9 @@ class CanonizeIn(_In):
     branch: str = Field(default="main", min_length=1, description="main or an open episode branch")
     story_pos: int | None = Field(default=None, ge=0, description="Story time of the entry")
     at: StoryTime | None = Field(default=None, description="The same, readable")
+    wear: bool = Field(
+        default=False, description="An outfit: its wearer puts it on at that time (L2-02)"
+    )
 
     @model_validator(mode="after")
     def _one_time(self) -> CanonizeIn:
@@ -1533,6 +1558,28 @@ class CanonizeIn(_In):
         return self.story_pos or 0
 
 
+class LookOut(BaseModel):
+    """One outfit of a character's wardrobe (L2-02)."""
+
+    slug: str
+    name: str
+    entity_id: UUID | None
+    lifecycle: str | None
+    exploration_id: UUID | None = Field(description="Where it was made, to go on with it")
+    asset_id: UUID | None = Field(description="An image that shows it")
+    images: int = Field(description="Approved references of the character in it")
+    version: int | None = Field(description="Capsule version that brought it into the story")
+    since: StoryTime | None = Field(description="From when it can be worn in the story")
+    worn: bool = Field(description="What the character has on at the end of the story so far")
+
+
+class WearerOut(BaseModel):
+    entity_id: UUID
+    slug: str
+    name: str
+    version: int = Field(description="Capsule version in force from the story time chosen")
+
+
 class CanonEntryOut(BaseModel):
     """Step 13: the change set that brings the entity into the canon, with the capsule version
     it publishes. Approval goes through POST /change-sets/{id}/approve."""
@@ -1544,6 +1591,9 @@ class CanonEntryOut(BaseModel):
     )
     manifest_asset_id: UUID | None
     gaps: list[str] = Field(description="Required checklist lines still missing (accepted)")
+    wearer: WearerOut | None = Field(
+        default=None, description="An outfit's: who gets it in their capsule, and its version"
+    )
 
 
 # ------------------------------------------------------------------ Claude's panel (L1-12)

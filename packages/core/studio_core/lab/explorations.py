@@ -38,6 +38,12 @@ class Brief(BaseModel):
 
     prompt: PromptDoc = Field(default_factory=PromptDoc)
     asset_ids: list[UUID] = Field(default_factory=list, max_length=20)
+    # A new outfit (L2-02): the character who wears it; its references join their capsule.
+    wearer_id: UUID | None = None
+
+
+# Kinds that can wear an outfit.
+WEARERS = frozenset({"character", "creature"})
 
 
 class Envelope(BaseModel):
@@ -91,6 +97,18 @@ class ExplorationService:
         if missing:
             raise InvalidInput(f"unknown asset(s): {', '.join(missing)}", assets=missing)
 
+    async def _check_brief(self, universe_id: UUID, kind: str, brief: Brief) -> None:
+        await self._check_assets(brief.asset_ids)
+        if brief.wearer_id is None:
+            return
+        if kind != "outfit":
+            raise InvalidInput("only an outfit has a wearer", field="brief.wearer_id")
+        wearer = await self.session.get(models.Entity, brief.wearer_id)
+        if wearer is None or wearer.universe_id != universe_id or wearer.kind not in WEARERS:
+            raise InvalidInput(
+                "the wearer must be a character of this universe", field="brief.wearer_id"
+            )
+
     async def create(
         self,
         universe_id: UUID,
@@ -124,7 +142,7 @@ class ExplorationService:
             )
             entity_id, name = draft.entity.id, draft.entity.name
         brief = brief or Brief()
-        await self._check_assets(brief.asset_ids)
+        await self._check_brief(universe_id, kind, brief)
         exploration = models.Exploration(
             universe_id=universe_id,
             kind=kind,
@@ -162,7 +180,7 @@ class ExplorationService:
         if mode is not None:
             exploration.mode = mode
         if brief is not None:
-            await self._check_assets(brief.asset_ids)
+            await self._check_brief(exploration.universe_id, exploration.kind, brief)
             exploration.brief = brief.model_dump(mode="json")
         if envelope is not UNSET:
             exploration.envelope = None if envelope is None else envelope.model_dump(mode="json")

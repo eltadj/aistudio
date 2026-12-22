@@ -35,14 +35,21 @@ export function DescribeStep({
   const [initial] = useState(() => {
     const doc = (exploration.brief.prompt as PromptDoc | undefined) ?? emptyPromptDoc("fr");
     const ids = exploration.brief.asset_ids ?? [];
-    return { doc, ids, json: JSON.stringify({ prompt: toApiPromptDoc(doc), asset_ids: ids }) };
+    // Who an outfit is made for goes along, unchanged (L2-02).
+    const wearer = exploration.brief.wearer_id ?? null;
+    const brief = { prompt: toApiPromptDoc(doc), asset_ids: ids, wearer_id: wearer };
+    return { doc, ids, wearer, json: JSON.stringify(brief) };
   });
   const [prompt, setPrompt] = useState<PromptDoc>(initial.doc);
   const [assetIds, setAssetIds] = useState<string[]>(initial.ids);
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
-  const brief = { prompt: toApiPromptDoc(prompt), asset_ids: assetIds };
+  const brief = {
+    prompt: toApiPromptDoc(prompt),
+    asset_ids: assetIds,
+    wearer_id: initial.wearer,
+  };
   const settled = useDebounced(brief, SAVE_DELAY_MS);
   const lastSent = useRef(initial.json);
   const save = update.mutate;

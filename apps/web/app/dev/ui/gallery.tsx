@@ -66,6 +66,7 @@ import {
   ReferenceBoardDemo,
   ReviewPanelDemo,
 } from "./capsule-demo";
+import { WardrobeDemo } from "./wardrobe-demo";
 
 // Frozen data: fixed ids and values, so every render (and every capture) is identical.
 const MIRA: MentionEntity = {
@@ -839,6 +840,14 @@ export function Gallery() {
         note="Reprise d’un personnage et d’une exploration libre ; actions rapides, l’une en cours d’ouverture ; rien à valider, 50+ références et une entrée au canon, chargement."
       >
         <HomePartsDemo />
+      </Section>
+
+      <Section
+        id="wardrobe"
+        title="Garde-robe d’un personnage"
+        note="Chaque tenue dit où elle en est et offre une seule suite : la porter dans une scène, ou continuer à la dessiner."
+      >
+        <WardrobeDemo />
       </Section>
 
       <Section

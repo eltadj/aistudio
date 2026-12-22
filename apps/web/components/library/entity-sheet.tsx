@@ -12,6 +12,7 @@ import { QueryState } from "@/components/canon/query-state";
 import { StatePanel } from "@/components/canon/state-panel";
 import { WorldTimeScrubber } from "@/components/canon/world-time-scrubber";
 import { useFrame } from "@/components/frame/frame-provider";
+import { Wardrobe } from "@/components/library/wardrobe";
 import { Zoomable } from "@/components/media/zoomable";
 import { useScreenContext } from "@/components/selection-provider";
 import { LifecycleBadge } from "@/components/studio/lifecycle-badge";
@@ -39,10 +40,14 @@ import {
 export const SHEET_TABS = [
   { id: "identity", label: "Identité" },
   { id: "references", label: "Références" },
+  { id: "outfits", label: "Tenues" },
   { id: "state", label: "État dans le temps" },
   { id: "history", label: "Historique" },
 ] as const;
 type SheetTab = (typeof SHEET_TABS)[number]["id"];
+
+/** Kinds that have a wardrobe (L2-02). */
+const WEARERS: readonly string[] = ["character", "creature"];
 
 function tabOf(value: string | null): SheetTab {
   return SHEET_TABS.find((t) => t.id === value)?.id ?? "identity";
@@ -215,7 +220,9 @@ export function EntitySheet({
         }
       >
         <TabsList aria-label="Fiche de l'entité">
-          {SHEET_TABS.map((t) => (
+          {SHEET_TABS.filter(
+            (t) => t.id !== "outfits" || (entity && WEARERS.includes(entity.kind)),
+          ).map((t) => (
             <TabsTrigger key={t.id} value={t.id}>
               {t.label}
             </TabsTrigger>
@@ -239,6 +246,12 @@ export function EntitySheet({
           )}
           <CapsuleGrid query={capsule} />
         </TabsContent>
+
+        {entity && WEARERS.includes(entity.kind) && (
+          <TabsContent value="outfits">
+            <Wardrobe entity={entity} universeId={universe.data?.id} universeSlug={universeSlug} />
+          </TabsContent>
+        )}
 
         <TabsContent value="state" className="space-y-3">
           <WorldTimeScrubber range={range} stops={stops} value={episode} onChange={setChosen} />

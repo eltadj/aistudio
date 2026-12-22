@@ -154,6 +154,26 @@ def _by_outfit(items: Iterable[Candidate], outfit: str | None) -> list[Candidate
     return exact or [i for i in items if i.outfit is None]
 
 
+# Images that show an entity whole, clothes included: a detail says nothing of the outfit.
+_LOOK_ROLES = frozenset({"anchor", "view", "outfit"})
+
+
+def usual_outfit(items: Iterable[Candidate]) -> str | None:
+    """What an entity wears when nobody says: none (its usual look) as soon as some whole
+    image shows it so, else the outfit of its official image, else of its oldest reference."""
+    items = [i for i in items if i.capsule_role in _LOOK_ROLES]
+    if not items or any(i.outfit is None for i in items):
+        return None
+    return min(items, key=lambda i: (not i.is_anchor, i.created_at, str(i.asset_id))).outfit
+
+
+def outfits_of(entity: MentionedEntity) -> list[str | None]:
+    """The looks an entity has references in: the usual one first, then by name."""
+    images = [i for i in entity.items if i.media == "image"]
+    usual = usual_outfit(images)
+    return [usual, *sorted({i.outfit for i in images if i.outfit is not None} - {usual})]
+
+
 def _front_first(items: Iterable[Candidate]) -> list[Candidate]:
     return sorted(
         items,
@@ -226,7 +246,8 @@ class _Picker:
 
 
 def _view_phrase(item: Candidate, camera: CameraPreset) -> str:
-    return camera.prompt if item.view_yaw is not None else "reference"
+    phrase = camera.prompt if item.view_yaw is not None else "reference"
+    return f"{phrase}, in the outfit {item.outfit}" if item.outfit else phrase
 
 
 # ------------------------------------------------------------------ planning (pure)
@@ -254,7 +275,7 @@ def plan_lab_references(
     4. Overrides, by kind: remove, replace, add, pin. They may break the margin, never the
        model's maximum (a blocking problem), and a second outfit is reported.
     """
-    outfits = dict(outfits or {})
+    outfits = {k: v for k, v in (outfits or {}).items() if v}
     picker = _Picker(limits=limits, outfits=dict(outfits))
     problems: list[Problem] = []
 
@@ -266,7 +287,13 @@ def plan_lab_references(
             )
             continue
         images = [i for i in entity.items if i.media == "image"]
-        wanted = _by_outfit(images, outfits.get(eid))
+        usual = usual_outfit(images)
+        worn = outfits.get(eid) or usual
+        if worn is None:  # the usual look: an outfit made later never slips in (L2-02)
+            images = [i for i in images if i.outfit is None]
+        if worn is not None:
+            outfits[eid] = worn
+        wanted = _by_outfit(images, worn)
         if not images:
             problems.append(
                 Problem(
@@ -289,7 +316,10 @@ def plan_lab_references(
             if anchors and anchors[0].capsule_role != "plate":
                 reason, phrase = "référence officielle", "anchor"
         else:
-            anchors = _front_first(i for i in wanted if i.is_anchor)
+            # In an outfit without an official image, the usual one still gives the face.
+            anchors = _front_first(i for i in wanted if i.is_anchor) or _front_first(
+                i for i in images if i.is_anchor and i.outfit is None
+            )
             reason = (
                 "référence officielle de face"
                 if entity.kind in _PERSON_KINDS
@@ -315,12 +345,18 @@ def plan_lab_references(
                 for i in _nearest(wanted, camera.yaw)
                 if i.capsule_role in ("anchor", "view", "outfit") and not picker.has(i.asset_id)
             ]
+            if not views and worn is not None:  # the outfit goes along, whatever its angle
+                views = _front_first(
+                    i for i in wanted if i.outfit == worn and not picker.has(i.asset_id)
+                )
             if views:
                 picker.take(
                     entity,
                     views[0],
                     label=f"{entity.name}, {_view_phrase(views[0], camera)}",
-                    reason=f"vue la plus proche du {camera.label}"
+                    reason=f"tenue {worn}"
+                    if views[0].view_yaw is None
+                    else f"vue la plus proche du {camera.label}"
                     if camera.yaw
                     else "vue la plus proche de face",
                 )
@@ -346,6 +382,9 @@ def plan_lab_references(
         )
 
     # 3. Complement by score.
+    dressed = {
+        e.ref.entity_id: {i.outfit for i in e.items if i.outfit is not None} for e in entities
+    }
     room = limits.images - config.margin
     candidates: list[tuple[float, MentionedEntity, Candidate]] = []
     by_age = sorted(
@@ -356,8 +395,11 @@ def plan_lab_references(
             continue
         worn = outfits.get(entity.ref.entity_id)
         for item in entity.items:
-            if worn is not None and item.outfit not in (None, worn):
-                continue  # an item without outfit shows none; another outfit would leak
+            if item.outfit not in (None, worn):
+                continue  # another outfit would leak
+            everyday = item.outfit is None and item.capsule_role in ("view", "outfit")
+            if everyday and worn in dressed[entity.ref.entity_id]:
+                continue  # the usual clothes, whole: they would fight the outfit
             if item.media != "image" or item.capsule_role not in _FILL_ROLES:
                 continue
             if picker.has(item.asset_id):
@@ -589,12 +631,14 @@ async def load_mentioned(
     prompt: PromptDoc,
     *,
     assets: AssetService | None = None,
+    story_pos: int | None = None,
 ) -> list[MentionedEntity]:
     """The mentioned entities of the universe, mention order, with their approved items.
 
     With `assets`, a canonical entity whose capsule is published on `main` offers the items
     of the manifest in force only, its anchors being the manifest's (L1-11): an item approved
-    since is not canon yet. Without a readable manifest, its approved items stay."""
+    since is not canon yet. Without a readable manifest, its approved items stay. At a
+    `story_pos`, the version in force is the one published at or before it (L2-02)."""
     refs = prompt.mentioned()
     if not refs:
         return []
@@ -641,7 +685,7 @@ async def load_mentioned(
     versions: dict[UUID, int] = {}
     if assets is not None:
         canonical = [i for i in ids if rows[i].lifecycle == "canonical"]
-        capsules = await published_capsules(session, assets, canonical)
+        capsules = await published_capsules(session, assets, canonical, story_pos=story_pos)
         for entity_id, published in capsules.items():
             manifest = published.manifest
             if manifest is None:

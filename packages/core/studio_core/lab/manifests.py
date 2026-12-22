@@ -13,7 +13,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.assets import AssetService
@@ -49,22 +49,30 @@ async def published_capsules(
     entity_ids: Sequence[uuid.UUID],
     *,
     branch: str = MAIN,
+    story_pos: int | None = None,
 ) -> dict[uuid.UUID, PublishedCapsule]:
-    """For each entity with a capsule published on the branch, the highest version not
-    superseded and its manifest read back from the store (None if missing, logged)."""
+    """For each entity with a capsule published on the branch, the version in force and its
+    manifest read back from the store (None if missing, logged).
+
+    At a `story_pos`, that is the last one published at or before it: a version published for
+    episode 20 changes nothing in episode 19. Without one (the Lab), the highest version."""
     if not entity_ids:
         return {}
-    e = models.Event
-    rows = await session.execute(
+    e, b = models.Event, models.Branch
+    stmt = (
         select(e.subject_id, e.payload)
+        .join(b, and_(b.universe_id == e.universe_id, b.name == branch))
         .where(
             e.type == "CapsuleVersionPublished",
-            e.branch == branch,
+            # An episode branch sees its own events and main as it was when it opened.
+            or_(e.branch == branch, and_(e.branch == MAIN, e.seq <= b.base_seq)),
             e.subject_id.in_(entity_ids),
             e.superseded_by.is_(None),
         )
-        .order_by(e.seq)
     )
+    if story_pos is not None:
+        stmt = stmt.where(e.story_pos <= story_pos)
+    rows = await session.execute(stmt.order_by(e.seq))
     latest: dict[uuid.UUID, tuple[int, str]] = {}
     for subject, payload in rows.all():
         version = int(payload["version"])

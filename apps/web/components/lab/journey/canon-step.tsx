@@ -51,6 +51,7 @@ const OP_WORDS: Record<string, string> = {
   CoreAttributeSet: "Trait permanent",
   SurfaceAttributeSet: "Trait",
   CapsuleVersionPublished: "Carte d’identité",
+  OutfitChanged: "Tenue",
 };
 /** Reason recorded when « Modifier » takes the proposal back. */
 export const EDIT_REASON = "Retour aux étapes pour modifier";
@@ -82,7 +83,7 @@ function LintList({ lines }: { lines: readonly LintLine[] }) {
 /** The change set as a readable diff: what it creates, the attributes, the capsule version. */
 function DiffCard({ entry, branch }: { entry: CanonEntry; branch: string }) {
   const cs = entry.change_set;
-  const lines = diffLines(cs.ops, entry.manifest?.items.length);
+  const lines = diffLines(cs.ops, entry.manifest?.items.length, entry.wearer?.name);
   const gaps = gapsSentence(entry.gaps);
   return (
     <div
@@ -153,8 +154,16 @@ export function CanonStepView({
   onTestVideo,
   onBack,
   scene = false,
+  wearer = null,
+  wear = false,
+  onWear,
 }: {
   name: string;
+  /** Who an outfit was made for (L2-02): they get it in their capsule. */
+  wearer?: { name: string; inCanon: boolean } | null;
+  /** They put it on from that episode. */
+  wear?: boolean;
+  onWear?: (wear: boolean) => void;
   /** A place or a prop: its last action is « Utiliser dans une scène » (ST-20). */
   scene?: boolean;
   phase: CanonPhase;
@@ -215,7 +224,7 @@ export function CanonStepView({
               <LintList lines={lintLines(last)} />
             </div>
           )}
-          <div className="flex flex-wrap items-end gap-4">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <label htmlFor={episodeId} className="flex items-center gap-2 text-sm">
               À partir de l’épisode
               <input
@@ -231,6 +240,18 @@ export function CanonStepView({
               />
               <span className="text-xs text-ink-muted">{episodeLabel(episode)}</span>
             </label>
+            {wearer?.inCanon && (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  data-testid="canon-wear"
+                  checked={wear}
+                  disabled={disabled || busy !== null}
+                  onChange={(e) => onWear?.(e.target.checked)}
+                />
+                {wearer.name} la porte à partir de cet épisode
+              </label>
+            )}
           </div>
           <ul data-testid="canon-preview" className="flex flex-col gap-1 text-xs text-ink-muted">
             <li>{name} existe officiellement ; les mentions déjà écrites le suivent.</li>
@@ -240,6 +261,13 @@ export function CanonStepView({
               approuvée
               {references > 1 ? "s" : ""}
             </li>
+            {wearer && (
+              <li data-testid="canon-wearer">
+                {wearer.inCanon
+                  ? `La carte d’identité de ${wearer.name} gagne cette tenue à partir de cet épisode ; avant, rien ne change.`
+                  : `${wearer.name}, encore dans le Lab, gagne cette tenue dans ses références.`}
+              </li>
+            )}
           </ul>
           {blocked && (
             <p role="note" className="text-xs text-candidate" data-testid="canon-blocked">
@@ -438,6 +466,9 @@ export function CanonStep({
   const words = journeyWords(exploration.kind);
   const scene = words.then === "scene";
   const [episode, setEpisode] = useState(0);
+  const [wear, setWear] = useState(false);
+  const wearerId = exploration.brief.wearer_id ?? undefined;
+  const wearer = useGoldenRecord(wearerId).data?.entity;
 
   if (!entityId) {
     return (
@@ -490,7 +521,7 @@ export function CanonStep({
       error={failure ? failure.message : null}
       disabled={disabled}
       sheetHref={`/u/${universeSlug}/library/${entity.slug}`}
-      onPropose={() => canonize.mutate({ branch: MAIN, episode })}
+      onPropose={() => canonize.mutate({ branch: MAIN, episode, wear })}
       onApprove={() =>
         changeSetId &&
         approve.mutate(changeSetId, {
@@ -520,16 +551,33 @@ export function CanonStep({
         )
       }
       onExperiment={() =>
-        experiment.mutate(
-          {
-            id: entity.id,
-            slug: entity.slug,
-            name: entity.name,
-            title: scene ? `${words.sceneWith} ${entity.name}` : undefined,
-          },
-          { onSuccess: (x) => router.push(`/u/${universeSlug}/lab/${x.id}`) },
-        )
+        wearer
+          ? // An outfit is seen on who wears it: the scene is theirs, in that look.
+            experiment.mutate(
+              {
+                id: wearer.id,
+                slug: wearer.slug,
+                name: wearer.name,
+                title: `${wearer.name} · ${entity.name}`,
+              },
+              {
+                onSuccess: (x) =>
+                  router.push(`/u/${universeSlug}/lab/${x.id}?outfit=${wearer.id}:${entity.slug}`),
+              },
+            )
+          : experiment.mutate(
+              {
+                id: entity.id,
+                slug: entity.slug,
+                name: entity.name,
+                title: scene ? `${words.sceneWith} ${entity.name}` : undefined,
+              },
+              { onSuccess: (x) => router.push(`/u/${universeSlug}/lab/${x.id}`) },
+            )
       }
+      wearer={wearer ? { name: wearer.name, inCanon: wearer.lifecycle === "canonical" } : null}
+      wear={wear}
+      onWear={setWear}
       onBack={onBack}
       scene={scene}
     />

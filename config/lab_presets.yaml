@@ -147,6 +147,32 @@ sheets:
       tag_cells: true
       cells:
         - { key: hand, label: dans une main, prompt: held in a plain adult hand to show its size }
+  # An outfit (L2-02): worn, from every side, then its pieces.
+  outfit:
+    views:
+      label: Vues
+      role: view
+      prompt: >-
+        the same person wearing the same outfit, full body head to toe, standing straight,
+        plain light background
+      framing: wide
+      cells:
+        - { camera: front }
+        - { camera: three_quarter_right }
+        - { camera: profile_right, label: côté, prompt: right side view }
+        - { camera: back, label: dos }
+    details:
+      label: Détails
+      role: detail
+      prompt: a detail of the same outfit, close-up, same fabrics and colours
+      framing: close_up
+      ratio: "1:1"
+      free: element
+      tag_cells: true
+      cells:
+        - { key: fabric, label: matière, prompt: close-up of its main fabric }
+        - { key: signature, label: signe distinctif, prompt: close-up of its most distinctive part }
+        - { key: shoes, label: chaussures, prompt: close-up of the shoes }
 
 # Closes the prompt of every sheet cell: one subject, one picture (ADR 0008).
 sheet_single_image: >-
@@ -159,6 +185,9 @@ sheet_single_image_by_kind:
   prop: >-
     One single image of one object only: no grid, no collage, no turnaround, no split panels,
     no text.
+  outfit: >-
+    One single image of one person wearing this outfit: no grid, no collage, no turnaround,
+    no split panels, no text.
 
 # Composition checks of a sheet image before a person gives it a cell (ADR 0008), "à calibrer".
 # Read on a grey copy fitted in `side_px`: the background is the median of the border; a column

@@ -8,6 +8,10 @@
 - `CapsuleVersionPublished` with the manifest of the approved references (the build of
   step 12, scored with the vectors already stored: nothing is paid here).
 
+An outfit made for a character (`brief.wearer_id`, L2-02) also gives them its images: their
+capsule gets a new version, in force from the story time chosen; before it, the earlier version
+still serves. With `wear`, they put the outfit on at that time (`OutfitChanged`).
+
 The change set is held for a person's approval whoever proposes it (hard rule 11): the
 existing approval route applies it, and the ledger then makes the entity `canonical` on main,
 `approved` on an episode branch. Proposing moves the draft to `candidate`; a rejection
@@ -24,21 +28,25 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from studio_core.assets import Actor, AssetService
+from studio_core.assets import Actor, AssetService, CapsuleService
 from studio_core.db import models
 from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound
 from studio_core.ir import CapsuleManifest, EntityProfile
+from studio_core.ir.base import StoryTime
 from studio_core.lab.capsule_build import CapsuleBuilder
 from studio_core.lab.drafts import DRAFT_SLUG_PREFIX
 from studio_core.lab.manifests import read_manifest
+from studio_core.lab.wardrobe import wearer_of
 from studio_core.ledger.changesets import ChangeSetService
 from studio_core.ledger.events import (
     CapsuleVersionPublished,
     EntityCreated,
     EventOp,
+    OutfitChanged,
     SurfaceAttributeSet,
 )
 from studio_core.ledger.lint.base import CanonLinter, LintFinding
+from studio_core.ledger.projections import Projector
 from studio_core.logging import get_logger
 
 log = get_logger("lab.canon_entry")
@@ -55,6 +63,8 @@ class CanonEntry:
     manifest: CapsuleManifest | None  # None when the manifest asset cannot be read back
     manifest_asset: models.Asset | None
     gaps: list[str]  # labels of the required checklist lines still missing (accepted)
+    wearer: models.Entity | None = None  # an outfit's: who gets it in their capsule
+    wearer_version: int | None = None  # the capsule version the change set gives them
 
 
 def entry_ops(
@@ -138,16 +148,74 @@ class CanonEntryService:
             .limit(1)
         )
 
+    async def _dress(
+        self,
+        outfit: models.Entity,
+        wearer: models.Entity,
+        *,
+        branch: str,
+        story_pos: int,
+        wear: bool,
+    ) -> list[EventOp]:
+        """The outfit's approved images join the wearer's references under its slug; when the
+        wearer is in the canon, the events that put them in force from `story_pos`. A wearer
+        still in the Lab gets them now, and enters the canon with them."""
+        if wearer.lifecycle == "candidate":
+            raise InvalidStateTransition(
+                f"{wearer.name} waits for a decision: approve or reject their canon entry first",
+                lifecycle=wearer.lifecycle,
+            )
+        in_canon = wearer.lifecycle in ("canonical", "approved")
+        if in_canon:
+            state = await Projector(self.session).entity_state(
+                wearer.universe_id, wearer.id, at=story_pos, branch=branch
+            )
+            if not state.exists:
+                raise InvalidInput(
+                    f"{wearer.name} is not in the story yet at "
+                    f"episode {StoryTime.from_pos(story_pos).episode}",
+                    field="at",
+                )
+        capsules = CapsuleService(self.session)
+        for item in await capsules.items(outfit.id, statuses=("approved",)):
+            asset = await self.session.get(models.Asset, item.asset_id)
+            if asset is None or asset.kind != "image":
+                continue
+            role = "detail" if item.role == "detail" else "outfit"
+            await capsules.share(item, wearer.id, role=role, outfit_slug=outfit.slug)
+        if not in_canon:
+            return []
+        build = await self.builder.build(wearer.id, embed=False)
+        source = f"lab:{outfit.slug}"
+        ops = [
+            EventOp(
+                story_pos=story_pos,
+                source_ref=source,
+                event=CapsuleVersionPublished(
+                    entity_id=wearer.id,
+                    version=build.manifest.version,
+                    manifest_sha256=build.manifest_asset.sha256,
+                ),
+            )
+        ]
+        if wear:
+            ops.append(
+                EventOp(
+                    subject_id=wearer.id,
+                    story_pos=story_pos,
+                    source_ref=source,
+                    event=OutfitChanged(outfit_slug=outfit.slug),
+                )
+            )
+        return ops
+
     async def read(self, change_set: models.ChangeSet) -> CanonEntry:
         """The entry a change set proposes, with its manifest read back from the store."""
-        published = next(
-            (
-                op.event
-                for op in ChangeSetService.ops_of(change_set)
-                if isinstance(op.event, CapsuleVersionPublished)
-            ),
-            None,
-        )
+        ops = ChangeSetService.ops_of(change_set)
+        created = {op.subject_id for op in ops if isinstance(op.event, EntityCreated)}
+        capsules = [op.event for op in ops if isinstance(op.event, CapsuleVersionPublished)]
+        published = next((c for c in capsules if c.entity_id in created), None)
+        worn = next((c for c in capsules if c.entity_id not in created), None)
         manifest: CapsuleManifest | None = None
         asset: models.Asset | None = None
         if published is not None:
@@ -155,10 +223,17 @@ class CanonEntryService:
             manifest = await read_manifest(self.assets, published.manifest_sha256)
         report = ChangeSetService.report_of(change_set)
         gaps = [f.evidence for f in report.lint if f.rule_id == CAPSULE_COVERAGE]
-        return CanonEntry(change_set=change_set, manifest=manifest, manifest_asset=asset, gaps=gaps)
+        return CanonEntry(
+            change_set=change_set,
+            manifest=manifest,
+            manifest_asset=asset,
+            gaps=gaps,
+            wearer=await self._entity(worn.entity_id) if worn is not None else None,
+            wearer_version=worn.version if worn is not None else None,
+        )
 
     async def propose(
-        self, entity_id: UUID, *, branch: str, story_pos: int, actor: Actor
+        self, entity_id: UUID, *, branch: str, story_pos: int, actor: Actor, wear: bool = False
     ) -> CanonEntry:
         """Step 13: the change set that brings the draft into the canon, held for approval.
 
@@ -200,6 +275,11 @@ class CanonEntryService:
             version=build.manifest.version,
             manifest_sha256=build.manifest_asset.sha256,
         )
+        summary = f"Canon entry of {entity.name} (capsule v{build.manifest.version})"
+        wearer = await wearer_of(self.session, entity)
+        if wearer is not None and wearer.lifecycle != "archived":
+            ops += await self._dress(entity, wearer, branch=branch, story_pos=story_pos, wear=wear)
+            summary += f", worn by {wearer.name}"
         service = ChangeSetService(self.session, self.linter)
         cs = await service.propose(
             entity.universe_id,
@@ -207,7 +287,7 @@ class CanonEntryService:
             ops,
             author_kind="human" if actor.is_human else "agent",
             author=actor.reviewer,
-            summary=f"Canon entry of {entity.name} (capsule v{build.manifest.version})",
+            summary=summary,
             auto_apply=False,
             hold=True,
         )
@@ -234,6 +314,4 @@ class CanonEntryService:
             version=build.manifest.version,
             gaps=len(gaps),
         )
-        return CanonEntry(
-            change_set=cs, manifest=build.manifest, manifest_asset=build.manifest_asset, gaps=gaps
-        )
+        return await self.read(cs)

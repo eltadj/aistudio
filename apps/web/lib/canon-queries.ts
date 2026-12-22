@@ -44,11 +44,20 @@ export function useCanonize(entityId: string | null | undefined) {
   const queryClient = useQueryClient();
   const refresh = useRefreshCanon();
   return useMutation({
-    mutationFn: async ({ branch, episode }: { branch: string; episode: number }) =>
+    mutationFn: async ({
+      branch,
+      episode,
+      wear = false,
+    }: {
+      branch: string;
+      episode: number;
+      /** An outfit: its wearer puts it on from that episode (L2-02). */
+      wear?: boolean;
+    }) =>
       unwrap(
         await browserApi.POST("/api/v1/entities/{entity_id}/canonize", {
           params: { path: { entity_id: entityId! }, header: key() },
-          body: { branch, at: { ir_version: "1", episode, scene: 0, beat: 0, shot: 0 } },
+          body: { branch, at: { ir_version: "1", episode, scene: 0, beat: 0, shot: 0 }, wear },
         }),
       ),
     onSuccess: (entry) => {
@@ -89,10 +98,50 @@ export function useRejectChangeSet() {
 }
 
 /** « Expérimenter avec Arthur »: a free exploration whose prompt mentions the entity. */
+/** The outfits of a character: in progress in the Lab, or in the story and since when. */
+export function useOutfits(entityId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["entities", entityId, "outfits"],
+    enabled: Boolean(entityId),
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/entities/{entity_id}/outfits", {
+          params: { path: { entity_id: entityId! } },
+        }),
+      ),
+  });
+}
+
+/** « Nouvelle tenue »: a guided journey whose images are drawn on the character (L2-02). */
+export function useNewOutfit(universeId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (wearer: { id: string; name: string }) =>
+      unwrap(
+        await browserApi.POST("/api/v1/universes/{universe_id}/explorations", {
+          params: { path: { universe_id: universeId! }, header: key() },
+          body: {
+            kind: "outfit",
+            title: `Tenue de ${wearer.name}`,
+            brief: { wearer_id: wearer.id },
+          },
+        }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["explorations"] }),
+  });
+}
+
 export function useExperimentWith(universeId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (entity: { id: string; slug: string; name: string; title?: string }) =>
+    mutationFn: async (entity: {
+      id: string;
+      slug: string;
+      name: string;
+      title?: string;
+      /** What follows the mention, to finish (« wearing »). */
+      then?: string;
+    }) =>
       unwrap(
         await browserApi.POST("/api/v1/universes/{universe_id}/explorations", {
           params: { path: { universe_id: universeId! }, header: key() },
@@ -107,7 +156,7 @@ export function useExperimentWith(universeId: string | undefined) {
                     entity: { entity_id: entity.id, slug: entity.slug },
                     label: entity.name,
                   },
-                  { kind: "text", text: " " },
+                  { kind: "text", text: entity.then ? ` ${entity.then} ` : " " },
                 ],
                 language: "en",
               }),

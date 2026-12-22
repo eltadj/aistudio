@@ -2,7 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import type { PromptDoc } from "@studio/ts-types/ir";
-import { SlidersHorizontal } from "lucide-react";
+import { Shirt, SlidersHorizontal } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { PromptEditor } from "@/components/prompt/prompt-editor";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,7 @@ import {
 import { emptyPromptDoc, isEmptyPrompt, toApiPromptDoc } from "@/lib/prompt-doc";
 import { uploadFile } from "@/lib/upload";
 import { cn } from "@/lib/utils";
+import { type WardrobeChoice, withOutfit } from "@/lib/wardrobe";
 import { LaunchButton } from "./launch-button";
 import { ModelPicker } from "./model-picker";
 import { ReferenceTray } from "./reference-tray";
@@ -83,6 +84,40 @@ export function MediaSwitch({
   );
 }
 
+/** What a mentioned character wears in this image: the planner sends the images of that look. */
+export function OutfitSelect({
+  wardrobe,
+  value,
+  disabled,
+  onChange,
+}: {
+  wardrobe: WardrobeChoice;
+  value: string | null;
+  disabled?: boolean;
+  onChange: (slug: string | null) => void;
+}) {
+  return (
+    <label className="flex items-center gap-1.5 text-xs text-ink-muted">
+      <Shirt aria-hidden="true" className="size-3.5" />
+      <span className="sr-only">Tenue de {wardrobe.name}</span>
+      <select
+        data-testid="outfit-select"
+        value={value ?? ""}
+        disabled={disabled}
+        title={`Tenue de ${wardrobe.name}`}
+        onChange={(e) => onChange(e.target.value || null)}
+        className="h-8 max-w-52 rounded-chip border border-line-strong bg-raised px-2 text-sm text-ink"
+      >
+        {wardrobe.choices.map((c) => (
+          <option key={c.slug ?? ""} value={c.slug ?? ""}>
+            {wardrobe.name} · {c.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /**
  * The composer of an exploration (docs/plan.md 17.5, S4): the prompt with its mentions, the
  * references the planner proposes for it (`POST /references/plan`), the medium, the model and
@@ -98,6 +133,7 @@ export function Composer({
   onLaunched,
   initialPrompt,
   initialMedia = "image",
+  initialOutfits,
   frameOf = null,
   roomy = false,
   quiet = false,
@@ -108,6 +144,8 @@ export function Composer({
   initialPrompt?: PromptDoc;
   /** What it makes when it opens: a video for « Animer cette image » (ST-11). */
   initialMedia?: ComposerMedia;
+  /** The look each character opens with (« Utiliser dans une scène » of an outfit). */
+  initialOutfits?: Readonly<Record<string, string>>;
   /** The image it starts from: the format opens on the closest one the model offers. */
   frameOf?: { width: number | null; height: number | null } | null;
   /** An archived exploration launches nothing. */
@@ -123,6 +161,7 @@ export function Composer({
   const [backendId, setBackendId] = useState<string | null>(null);
   const [changed, setChanged] = useState<Record<string, ParamValue>>({});
   const [camera, setCamera] = useState<string | null>(null);
+  const [outfits, setOutfits] = useState<Record<string, string>>(() => ({ ...initialOutfits }));
   const [overrides, setOverrides] = useState<ReferenceOverride[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -159,6 +198,7 @@ export function Composer({
           backend_id: model.backend_id,
           operator: OPERATOR,
           camera_preset: camera,
+          outfits,
           exploration_id: explorationId,
           overrides,
         }
@@ -286,6 +326,15 @@ export function Composer({
             onUpload={(file) => upload.mutate(file)}
             onReset={() => setOverrides([])}
           />
+          {(planData?.wardrobes ?? []).map((w) => (
+            <OutfitSelect
+              key={w.entity_id}
+              wardrobe={w}
+              value={outfits[w.entity_id] ?? w.choices[0]?.slug ?? null}
+              disabled={disabled}
+              onChange={(slug) => setOutfits((all) => withOutfit(all, w.entity_id, slug))}
+            />
+          ))}
           <MediaSwitch
             media={media}
             available={available}

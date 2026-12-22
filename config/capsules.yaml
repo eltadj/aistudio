@@ -62,3 +62,20 @@ checklists:
       sheet_set: scale
       match: preset
       required: false
+  # An outfit (L2-02): an anchor (the fitting chosen), its sides, its pieces.
+  outfit:
+    - { key: anchor, label: Référence officielle, anchor: true, min: 1, required: true }
+    - key: views
+      label: Vues
+      role: view
+      sheet_set: views
+      match: preset
+      min: 2
+      required: true
+    - key: details
+      label: Détails
+      role: detail
+      sheet_set: details
+      match: preset
+      min: 1
+      required: false

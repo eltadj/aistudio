@@ -56,13 +56,16 @@ from services.api.schemas import (
     InboxEntityOut,
     InboxReferenceOut,
     ItemScoreOut,
+    LookOut,
     PromoteIn,
     PromoteManyIn,
     PromoteManyOut,
+    WearerOut,
 )
 from studio_core.assets import CapsuleRole, CapsuleService, CapsuleStatus, ImageEmbedder
 from studio_core.config import CapsulesConfig, EmbeddingConfig, LabPresetsConfig
 from studio_core.db import models
+from studio_core.ir import StoryTime
 from studio_core.lab.canon_entry import CanonEntry, CanonEntryService
 from studio_core.lab.capsule_build import (
     CapsuleBuild,
@@ -71,6 +74,7 @@ from studio_core.lab.capsule_build import (
     identity_scores,
 )
 from studio_core.lab.generations import merge_attrs
+from studio_core.lab.wardrobe import wardrobe
 
 router = APIRouter(tags=["capsules"], dependencies=[Depends(require_user)])
 
@@ -372,7 +376,38 @@ def _entry_out(entity_id: UUID, entry: CanonEntry) -> CanonEntryOut:
         manifest=entry.manifest,
         manifest_asset_id=entry.manifest_asset.id if entry.manifest_asset else None,
         gaps=entry.gaps,
+        wearer=None
+        if entry.wearer is None or entry.wearer_version is None
+        else WearerOut(
+            entity_id=entry.wearer.id,
+            slug=entry.wearer.slug,
+            name=entry.wearer.name,
+            version=entry.wearer_version,
+        ),
     )
+
+
+@router.get("/entities/{entity_id}/outfits", response_model=list[LookOut])
+async def list_outfits(
+    entity_id: UUID, session: SessionDep, assets: AssetServiceDep
+) -> list[LookOut]:
+    """The wardrobe of a character (L2-02): the outfits made for them, in progress or in the
+    story, and since when each can be worn."""
+    return [
+        LookOut(
+            slug=k.slug,
+            name=k.name,
+            entity_id=k.entity.id if k.entity else None,
+            lifecycle=k.entity.lifecycle if k.entity else None,
+            exploration_id=k.exploration_id,
+            asset_id=k.asset_id,
+            images=k.images,
+            version=k.version,
+            since=None if k.since is None else StoryTime.from_pos(k.since),
+            worn=k.worn,
+        )
+        for k in await wardrobe(session, assets, entity_id)
+    ]
 
 
 @router.post("/entities/{entity_id}/canonize", response_model=CanonEntryOut)
@@ -400,7 +435,9 @@ async def canonize(
         assets=assets,
         linter=linter,
     )
-    entry = await service.propose(entity_id, branch=body.branch, story_pos=body.pos, actor=actor)
+    entry = await service.propose(
+        entity_id, branch=body.branch, story_pos=body.pos, actor=actor, wear=body.wear
+    )
     return await idem.respond(session, 200, _entry_out(entity_id, entry))
 
 

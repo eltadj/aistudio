@@ -297,6 +297,18 @@
           },
           "prompt": {
             "$ref": "#/components/schemas/PromptDoc"
+          },
+          "wearer_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wearer Id"
           }
         },
         "title": "Brief",
@@ -410,6 +422,17 @@
               }
             ],
             "title": "Manifest Asset Id"
+          },
+          "wearer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WearerOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An outfit's: who gets it in their capsule, and its version"
           }
         },
         "required": [
@@ -456,6 +479,12 @@
             ],
             "description": "Story time of the entry",
             "title": "Story Pos"
+          },
+          "wear": {
+            "default": false,
+            "description": "An outfit: its wearer puts it on at that time (L2-02)",
+            "title": "Wear",
+            "type": "boolean"
           }
         },
         "title": "CanonizeIn",
@@ -6598,6 +6627,115 @@
         "title": "LocationDirectionsOut",
         "type": "object"
       },
+      "LookOut": {
+        "description": "One outfit of a character's wardrobe (L2-02).",
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An image that shows it",
+            "title": "Asset Id"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "exploration_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it was made, to go on with it",
+            "title": "Exploration Id"
+          },
+          "images": {
+            "description": "Approved references of the character in it",
+            "title": "Images",
+            "type": "integer"
+          },
+          "lifecycle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lifecycle"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryTime"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From when it can be worn in the story"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Capsule version that brought it into the story",
+            "title": "Version"
+          },
+          "worn": {
+            "description": "What the character has on at the end of the story so far",
+            "title": "Worn",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "entity_id",
+          "lifecycle",
+          "exploration_id",
+          "asset_id",
+          "images",
+          "version",
+          "since",
+          "worn"
+        ],
+        "title": "LookOut",
+        "type": "object"
+      },
       "MentionOut": {
         "properties": {
           "capsule_version": {
@@ -6880,6 +7018,32 @@
           "outfit_slug"
         ],
         "title": "OutfitChanged",
+        "type": "object"
+      },
+      "OutfitChoiceOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the entity's usual look",
+            "title": "Slug"
+          }
+        },
+        "required": [
+          "slug",
+          "label"
+        ],
+        "title": "OutfitChoiceOut",
         "type": "object"
       },
       "OutputPatch": {
@@ -8452,6 +8616,17 @@
       "ReferencePlanIn": {
         "additionalProperties": false,
         "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryTime"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Story time of the scene: canonical entities bring the capsule in force then (default: the latest)"
+          },
           "backend_id": {
             "description": "Its reference limits bound the plan",
             "minLength": 1,
@@ -8572,6 +8747,14 @@
               "$ref": "#/components/schemas/PlannedReferenceOut"
             },
             "title": "References",
+            "type": "array"
+          },
+          "wardrobes": {
+            "description": "Mentioned entities with several looks to choose from",
+            "items": {
+              "$ref": "#/components/schemas/WardrobeOut"
+            },
+            "title": "Wardrobes",
             "type": "array"
           }
         },
@@ -10310,6 +10493,77 @@
           "capsule_item"
         ],
         "title": "VoiceChoiceOut",
+        "type": "object"
+      },
+      "WardrobeOut": {
+        "description": "The outfits a mentioned entity has approved references in (L2-02).",
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/OutfitChoiceOut"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "worn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one this plan shows (outfits[entity_id])",
+            "title": "Worn"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "worn",
+          "choices"
+        ],
+        "title": "WardrobeOut",
+        "type": "object"
+      },
+      "WearerOut": {
+        "properties": {
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "version": {
+            "description": "Capsule version in force from the story time chosen",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entity_id",
+          "slug",
+          "name",
+          "version"
+        ],
+        "title": "WearerOut",
         "type": "object"
       }
     },
@@ -14219,6 +14473,71 @@
         "summary": "History",
         "tags": [
           "entities"
+        ]
+      }
+    },
+    "/api/v1/entities/{entity_id}/outfits": {
+      "get": {
+        "description": "The wardrobe of a character (L2-02): the outfits made for them, in progress or in the\nstory, and since when each can be worn.",
+        "operationId": "list_outfits_api_v1_entities__entity_id__outfits_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LookOut"
+                  },
+                  "title": "Response List Outfits Api V1 Entities  Entity Id  Outfits Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Outfits",
+        "tags": [
+          "capsules"
         ]
       }
     },

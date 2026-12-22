@@ -872,6 +872,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entities/{entity_id}/outfits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Outfits
+         * @description The wardrobe of a character (L2-02): the outfits made for them, in progress or in the
+         *     story, and since when each can be worn.
+         */
+        get: operations["list_outfits_api_v1_entities__entity_id__outfits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entities/{entity_id}/profile": {
         parameters: {
             query?: never;
@@ -1717,6 +1738,8 @@ export interface components {
             /** Asset Ids */
             asset_ids?: string[];
             prompt?: components["schemas"]["PromptDoc"];
+            /** Wearer Id */
+            wearer_id?: string | null;
         };
         /** BudgetOut */
         BudgetOut: {
@@ -1771,6 +1794,8 @@ export interface components {
             manifest: components["schemas"]["CapsuleManifest"] | null;
             /** Manifest Asset Id */
             manifest_asset_id: string | null;
+            /** @description An outfit's: who gets it in their capsule, and its version */
+            wearer?: components["schemas"]["WearerOut"] | null;
         };
         /**
          * CanonizeIn
@@ -1792,6 +1817,12 @@ export interface components {
              * @description Story time of the entry
              */
             story_pos?: number | null;
+            /**
+             * Wear
+             * @description An outfit: its wearer puts it on at that time (L2-02)
+             * @default false
+             */
+            wear: boolean;
         };
         /** CapUsageOut */
         CapUsageOut: {
@@ -4460,6 +4491,47 @@ export interface components {
              */
             trace_id: string;
         };
+        /**
+         * LookOut
+         * @description One outfit of a character's wardrobe (L2-02).
+         */
+        LookOut: {
+            /**
+             * Asset Id
+             * @description An image that shows it
+             */
+            asset_id: string | null;
+            /** Entity Id */
+            entity_id: string | null;
+            /**
+             * Exploration Id
+             * @description Where it was made, to go on with it
+             */
+            exploration_id: string | null;
+            /**
+             * Images
+             * @description Approved references of the character in it
+             */
+            images: number;
+            /** Lifecycle */
+            lifecycle: string | null;
+            /** Name */
+            name: string;
+            /** @description From when it can be worn in the story */
+            since: components["schemas"]["StoryTime"] | null;
+            /** Slug */
+            slug: string;
+            /**
+             * Version
+             * @description Capsule version that brought it into the story
+             */
+            version: number | null;
+            /**
+             * Worn
+             * @description What the character has on at the end of the story so far
+             */
+            worn: boolean;
+        };
         /** MentionOut */
         MentionOut: {
             /**
@@ -4582,6 +4654,16 @@ export interface components {
              * @enum {string}
              */
             type: "OutfitChanged";
+        };
+        /** OutfitChoiceOut */
+        OutfitChoiceOut: {
+            /** Label */
+            label: string;
+            /**
+             * Slug
+             * @description null: the entity's usual look
+             */
+            slug: string | null;
         };
         /**
          * OutputPatch
@@ -5195,6 +5277,8 @@ export interface components {
         };
         /** ReferencePlanIn */
         ReferencePlanIn: {
+            /** @description Story time of the scene: canonical entities bring the capsule in force then (default: the latest) */
+            at?: components["schemas"]["StoryTime"] | null;
             /**
              * Backend Id
              * @description Its reference limits bound the plan
@@ -5257,6 +5341,11 @@ export interface components {
             prompt_doc: components["schemas"]["PromptDoc"];
             /** References */
             references: components["schemas"]["PlannedReferenceOut"][];
+            /**
+             * Wardrobes
+             * @description Mentioned entities with several looks to choose from
+             */
+            wardrobes?: components["schemas"]["WardrobeOut"][];
         };
         /** ReferenceProblemOut */
         ReferenceProblemOut: {
@@ -6055,6 +6144,43 @@ export interface components {
         VoiceChoiceOut: {
             capsule_item: components["schemas"]["CapsuleItemOut"];
             output: components["schemas"]["GenerationOutputOut"];
+        };
+        /**
+         * WardrobeOut
+         * @description The outfits a mentioned entity has approved references in (L2-02).
+         */
+        WardrobeOut: {
+            /** Choices */
+            choices: components["schemas"]["OutfitChoiceOut"][];
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Worn
+             * @description The one this plan shows (outfits[entity_id])
+             */
+            worn: string | null;
+        };
+        /** WearerOut */
+        WearerOut: {
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /**
+             * Version
+             * @description Capsule version in force from the story time chosen
+             */
+            version: number;
         };
     };
     responses: never;
@@ -8372,6 +8498,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_EventOut_"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_outfits_api_v1_entities__entity_id__outfits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookOut"][];
                 };
             };
             /** @description Client error */

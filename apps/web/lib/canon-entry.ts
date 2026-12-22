@@ -65,7 +65,12 @@ function attrLabel(key: string): string {
 export function diffLines(
   ops: readonly Record<string, unknown>[],
   references?: number,
+  wearer?: string,
 ): DiffLine[] {
+  // The entity it brings in; another one's capsule is its wearer's (L2-02).
+  const created = ops
+    .filter((op) => (op.event as { type?: string } | undefined)?.type === "EntityCreated")
+    .map((op) => op.subject_id);
   return ops.map((op) => {
     const event = (op.event ?? {}) as Record<string, unknown>;
     const type = String(event.type ?? "?");
@@ -83,10 +88,15 @@ export function diffLines(
       case "SurfaceAttributeSet":
         return { type, detail: `${attrLabel(String(event.attr))} : ${String(event.value)}` };
       case "CapsuleVersionPublished": {
+        if (created.length > 0 && !created.includes(event.entity_id)) {
+          return { type, detail: `v${String(event.version)} de ${wearer ?? "son personnage"}` };
+        }
         const parts = [`v${String(event.version)}`];
         if (references !== undefined) parts.push(plural(references, "référence", "références"));
         return { type, detail: parts.join(" · ") };
       }
+      case "OutfitChanged":
+        return { type, detail: `${wearer ?? "le personnage"} la porte` };
       default:
         return { type, detail: "" };
     }
