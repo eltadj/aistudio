@@ -101,7 +101,7 @@ fly launch --no-deploy --copy-config --name <app-fly>
 ```
 
 ```bash
-fly secrets set ALLOWED_EMAILS="vous@gmail.com" API_JWT_SECRET="…" CORS_ORIGINS="https://<console>.vercel.app" DATABASE_URL="postgresql+psycopg://…" S3_ENDPOINT_URL="https://<ACCOUNT_ID>.r2.cloudflarestorage.com" S3_BUCKET="studio" S3_ACCESS_KEY_ID="…" S3_SECRET_ACCESS_KEY="…" TEMPORAL_ADDRESS="…:7233" TEMPORAL_NAMESPACE="…" TEMPORAL_API_KEY="…" ANTHROPIC_API_KEY="…" META_MODEL_API_KEY="…"
+fly secrets set ALLOWED_EMAILS="vous@gmail.com" API_JWT_SECRET="…" CORS_ORIGINS="https://<console>.vercel.app" DATABASE_URL="postgresql+psycopg://…" S3_ENDPOINT_URL="https://<ACCOUNT_ID>.r2.cloudflarestorage.com" S3_BUCKET="studio" S3_ACCESS_KEY_ID="…" S3_SECRET_ACCESS_KEY="…" TEMPORAL_ADDRESS="…:7233" TEMPORAL_NAMESPACE="…" TEMPORAL_API_KEY="…" ANTHROPIC_API_KEY="…" FAL_KEY="…"
 ```
 
 Facultatif, la voix et l’identité :
@@ -186,6 +186,9 @@ une conversation ni dans le dépôt) :
 
 Sans eux, le workflow ne déploie rien et le dit (avertissement dans l’onglet *Actions*).
 
+Une fois les cinq réglages en place : *Actions → Deploy → Run workflow* (laissez `ref` vide)
+met en ligne la dernière version de la branche, sans attendre un nouveau push.
+
 **Retour arrière** : *Actions → Deploy → Run workflow*, avec le commit à remettre en ligne
 dans `ref`. Les migrations ne sont pas annulées : ne revenez pas avant un commit qui a ajouté
 une migration sans vérifier qu’elle est compatible avec l’ancien code. Dépannage rapide de la
@@ -196,36 +199,48 @@ La route proxy déclare `maxDuration = 300` : le flux des mises à jour en direc
 coupé toutes les 5 minutes au plus et l’`EventSource` se reconnecte seul (l’état du flux,
 dans le tiroir des tâches, passe brièvement à « Connexion… »).
 
-## 7. Premier test depuis l’interface
+## 7. Session de test avec les vraies API
 
-Budget : le Lab est plafonné à 30 $ par jour (`config/budgets.yaml`) et toute action au-dessus
-de 1 $ demande une confirmation ; chaque action payante affiche son estimation avant
-« Lancer ». Tarifs de `config/capabilities.yaml` : image 0,04 $, vidéo 0,16 $/s, voix
-0,30 $ / 1 000 caractères, plus quelques centimes de Claude par action.
+Le même parcours est rejoué à chaque version sur des réponses enregistrées
+([`audit/2026-12-22-revue-production.md`](audit/2026-12-22-revue-production.md)). La session
+réelle sert à juger ce que des enregistrements ne montrent pas : la qualité des images et des
+vidéos, la ressemblance d’une scène à l’autre, les délais, la facture.
 
-1. Ouvrez la console, « Continuer avec Google » avec l’adresse de `ALLOWED_EMAILS`.
-2. Le studio est vide : vous arrivez sur **Nouvel univers**. Créez-en un (nom, logline,
-   format 16:9, durée, direction artistique, une image de style), ou **Importer la démo**
-   (Moon Laundromat).
-3. Accueil → **Nouveau personnage** : décrivez-le (étape 2, *Décrire*), « Structurer avec
-   Claude » propose le profil (étape 3, estimation affichée d’abord), puis lancez les
-   **concepts** (étape 4, 4 images ≈ 0,16 $) et comparez-en trois (étapes 5-6).
-4. Choisissez un concept, lancez la **planche** (étape 7, vues et expressions ≈ 0,40 $ pour
-   10 images), vérifiez les tags (8-9), approuvez des vues et marquez une **ancre**
-   (étape 10) ; la capsule (étape 12) passe au vert quand la liste de contrôle est complète
-   (avec Modal, la jauge d’identité s’affiche).
-5. Étape 11 (si ElevenLabs) : trois voix proposées, écoutez-les, choisissez-en une.
-6. Étapes 13-14 : **Proposer au canon**, puis approuvez l’entrée : le personnage reçoit son
-   sceau (capsule v1).
-7. Lab → nouvelle exploration → média **Vidéo**, mentionnez le personnage avec `@`, 6 s
-   16:9 (≈ 0,96 $), « Lancer » : la vidéo arrive dans le tiroir des tâches puis dans la galerie.
-8. *Coûts* (rail) : le détail du jour doit correspondre à la somme des estimations réglées.
+**Budget.** Fixez un crédit de **5 $** sur fal pour la session : le parcours ci-dessous coûte
+environ 2 $ de fal aux tarifs de `config/pricing.yaml` (environ 0,06 $ par image Nano
+Banana 3, 0,08 $ par seconde de vidéo), plus quelques dizaines de centimes de Claude. Le
+studio s’arrête de lui-même à 30 $ par jour pour le Lab (`config/budgets.yaml`), affiche
+l’estimation de chaque action payante avant de la lancer, et demande une confirmation
+au-dessus de 1 $.
 
-Compter environ 2 à 3 $ pour ce parcours complet.
+**Avant de commencer** : le pré-vol sans `FAIL` (section 5), et, dans la console, aucun
+bandeau « Mise à jour en cours » (console et API au même commit).
 
-Avant l’interface, ou pour isoler un problème de fournisseur, le smoke de la tranche verticale
-chiffre puis rejoue tout le parcours (concepts, feuille, identité, juge Claude, vidéo de 6 s)
-à partir d’une machine qui a les mêmes variables :
+| # | Geste | Ce qu’il faut voir | Coût estimé |
+|---|---|---|---|
+| T0.1 | Ouvrir la console, « Continuer avec Google » | L’accueil, ou **Nouvel univers** si le studio est vide ; vos univers et vos essais précédents sont toujours là | gratuit |
+| T0.2 | Créer un univers avec une image de style | L’image, après rechargement, dans *World Engine → Direction artistique* | gratuit |
+| T0.3 | *Coûts* → « Corriger l’historique » | Si vos premiers essais ont été comptés trop cher (0,04 $ l’image, 0,16 $ la seconde), « Écrire les corrections » les remet au bon tarif sans effacer de ligne | gratuit |
+| T1.1 | Accueil → **Nouveau personnage**, une phrase de description, puis la fiche par Claude | Une fiche à relire, « Appliquer la fiche » | quelques centimes |
+| T1.2 | Phase *Concepts* : 2 images, en choisir une (« Choisir ce concept ») | Deux propositions différentes, en grand d’un clic | 0,12 $ |
+| T1.3 | Phase *Planche* : « Lancer les images » (12 vues et expressions), valider les bonnes, refaire une ratée | Une image par case, jamais une grille ; le même personnage partout | 0,72 $ |
+| T1.4 | Phases *Voix* et *Canon* : « Oui, c’est lui », « Vérifier », « Faire entrer au canon », « Proposer au canon », puis approuver | L’étape Voix mène à la suite ; aucun score d’identité inventé ; le personnage est au canon | gratuit |
+| T1.5 | « Préparer une vidéo test », 6 s | La vidéo se lit, avec le même personnage | 0,48 $ |
+| T1.6 | Nouvelle exploration, `@` et son nom, une autre scène (2 images) | Le même visage et les mêmes vêtements dans un autre lieu | 0,12 $ |
+| T1.7 | Sur l’une de ces images : « Animer », 6 s | La vidéo part de cette image exacte | 0,48 $ |
+| T1.8 | *Coûts* → « Vérifier auprès de fal », puis « Rapprocher » | Le total du studio et celui de fal concordent | gratuit |
+
+Facultatif, le parcours d’un lieu (**Nouveau lieu**) : directions proposées par Claude puis
+perspectives, environ 0,06 $ par image.
+
+Pour chaque écart, notez l’étape (T1.3…), ce que vous attendiez et ce que vous avez vu ; une
+capture suffit. Chaque écart devient un ticket ST ; le plan initial ne reprend qu’après votre
+validation.
+
+Pour isoler un problème de fournisseur sans l’interface, le smoke de la tranche verticale
+chiffre puis rejoue le parcours depuis une machine qui a les mêmes variables. La première
+commande n’envoie rien ; la seconde est payante, demande une confirmation et écrit
+`docs/smoke/<date>-vertical-slice.html` :
 
 ```bash
 uv run python scripts/smoke_vertical_slice.py --dry-run
@@ -234,9 +249,6 @@ uv run python scripts/smoke_vertical_slice.py --dry-run
 ```bash
 uv run python scripts/smoke_vertical_slice.py
 ```
-
-La seconde commande demande une confirmation (≈ 1,55 $) et écrit
-`docs/smoke/<date>-vertical-slice.html`.
 
 ## 8. En cas de problème
 
@@ -247,7 +259,7 @@ La seconde commande demande une confirmation (≈ 1,55 $) et écrit
 | 502 « API unreachable » | `API_URL` faux, ou machine `api` arrêtée (`fly status`) |
 | Import d’image refusé (CORS) | règle CORS R2 absente ou origine différente de l’URL de la console |
 | Générations « en attente » sans fin | pas de worker (`fly status`, `fly logs --process-group worker`), ou `TEMPORAL_*` faux |
-| Aucun modèle dans le sélecteur | ni `META_MODEL_API_KEY` ni `FAL_KEY` sur Fly |
+| Aucun modèle dans le sélecteur | ni `FAL_KEY` ni `META_MODEL_API_KEY` sur Fly |
 | Actions Claude en 503 | `ANTHROPIC_API_KEY` absent |
 | Mises à jour en direct figées | `DATABASE_URL` passe par un pooler en mode transaction |
 
