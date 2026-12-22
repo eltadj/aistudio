@@ -3,6 +3,8 @@
  * what the home page says. Pure functions; the hooks are in start-queries.ts.
  */
 
+import type { MediaItem } from "./media";
+
 /** Frame formats offered for a new universe (the episodes' aspect ratio). */
 export const UNIVERSE_FORMATS = ["9:16", "16:9", "1:1", "4:3", "3:4"] as const;
 export type UniverseFormat = (typeof UNIVERSE_FORMATS)[number];
@@ -74,9 +76,38 @@ export function universeStyle(form: UniverseForm): Record<string, unknown> {
   const guide = form.artDirection.trim();
   if (guide) style.guide = guide;
   if (form.styleImages.length) {
-    style.anchors = form.styleImages.map(({ asset_id, sha256 }) => ({ asset_id, sha256 }));
+    style.anchors = form.styleImages.map((image) => ({ ...image }));
   }
   return style;
+}
+
+/** The style images of a universe, as the viewer shows them (ST-24). */
+export function styleMedia(
+  style: Record<string, unknown>,
+  srcOf: (assetId: string) => string,
+): MediaItem[] {
+  const anchors = Array.isArray(style.anchors) ? (style.anchors as Partial<StyleImage>[]) : [];
+  return anchors.flatMap(({ asset_id: id, sha256, width, height }, i) =>
+    id
+      ? [
+          {
+            id,
+            assetId: id,
+            kind: "image" as const,
+            label: `Image de style ${i + 1}`,
+            src: srcOf(id),
+            thumbSrc: null,
+            width: width ?? null,
+            height: height ?? null,
+            durationMs: null,
+            fps: null,
+            mime: null,
+            bytes: null,
+            sha256: sha256 ?? null,
+          },
+        ]
+      : [],
+  );
 }
 
 /** The body of `POST /universes`; the logline opens the bible. */

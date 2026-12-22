@@ -90,8 +90,9 @@ class HttpBackend:
         if retryable is None:
             retryable = response.status_code >= 500
         detail = f"{self.backend_id}: {what} -> {response.status_code}"
-        if message:
-            detail += f": {message}"
+        # The provider's own code is stable, its sentence is not: `explain` reads both.
+        if reason := ": ".join(part for part in (code_name, message) if part):
+            detail += f": {reason}"
         extra: dict[str, Any] = {"http_status": response.status_code}
         if retry_after := response.headers.get("retry-after"):
             extra["retry_after"] = retry_after

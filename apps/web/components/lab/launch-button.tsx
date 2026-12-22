@@ -42,6 +42,7 @@ export function LaunchButton({
   onCancel,
   testId,
   quiet = false,
+  free = false,
 }: {
   label: string;
   estimate: Estimate | undefined;
@@ -57,6 +58,8 @@ export function LaunchButton({
   testId?: string;
   /** Not the main action of the screen: an outlined button. */
   quiet?: boolean;
+  /** No provider is called: it says so rather than « ≈ 0,00 $ » (ST-24). */
+  free?: boolean;
 }) {
   const blocked = blockedReason(estimate);
   const reason = disabledReason ?? blocked;
@@ -85,10 +88,14 @@ export function LaunchButton({
     <div className="flex flex-col items-end gap-1">
       <div className="flex items-center gap-2">
         <span data-testid={testId ? `${testId}-cost` : undefined}>
-          <CostChip
-            usd={estimate?.estimated_usd}
-            state={estimating || !estimate ? "pending" : "estimate"}
-          />
+          {free ? (
+            <span className="text-xs text-ink-muted">Gratuit</span>
+          ) : (
+            <CostChip
+              usd={estimate?.estimated_usd}
+              state={estimating || !estimate ? "pending" : "estimate"}
+            />
+          )}
         </span>
         <NextButton
           variant={quiet ? "outline" : undefined}

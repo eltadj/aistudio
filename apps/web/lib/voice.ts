@@ -16,6 +16,11 @@ export function designModels(models: readonly Model[]): Model[] {
   return models.filter((m) => m.kind === "voice" && m.operators.includes("voice_design"));
 }
 
+/** Whether the studio can design a voice: true too while the catalogue is not read yet. */
+export function canDesignVoice(models: readonly Model[]): boolean {
+  return models.length === 0 || designModels(models).length > 0;
+}
+
 /** The provider text of a description: its words, a mention by its name. */
 export function plainText(doc: PromptDoc): string {
   return (doc.segments ?? [])

@@ -417,3 +417,49 @@ async def test_the_gallery_feed_and_output_actions(
     assert variation.json()["parent_generation_id"] == second["id"]
     lineage = (await lab.api.get(f"/generations/{second['id']}")).json()
     assert lineage["children"] == [variation.json()["id"]]
+
+
+async def test_the_cover_is_always_a_picture(lab: Lab, db: Database) -> None:
+    """ST-24: a video shows its poster and a sound nothing, never a broken image."""
+    uid = await universe(lab.api)
+    free = await exploration(lab.api, uid, kind="free", title="Vidéo test")
+
+    async def output(kind: str, **meta: str) -> str:
+        async with db.session() as s:
+            sha = uuid.uuid4().hex * 2
+            asset = models.Asset(
+                sha256=sha, kind=kind, mime=f"{kind}/x", bytes=1, storage_key=sha, meta=meta
+            )
+            generation = models.Generation(
+                universe_id=uuid.UUID(uid),
+                exploration_id=uuid.UUID(free["id"]),
+                media=kind,
+                operator="generate",
+                backend_id="fake.video",
+                model="fake",
+                spec={},
+                status="completed",
+                estimated_usd=0,
+                created_by=TEST_USER,
+            )
+            s.add_all([asset, generation])
+            await s.flush()
+            s.add(models.GenerationOutput(generation_id=generation.id, index=0, asset_id=asset.id))
+            return str(asset.id)
+
+    async def cover() -> str | None:
+        found: str | None = (await lab.api.get(f"/explorations/{free['id']}")).json()[
+            "cover_asset_id"
+        ]
+        return found
+
+    await output("audio")
+    assert await cover() is None
+    poster = await output("image")
+    assert await cover() == poster
+    await output("video", thumbnail_asset_id=poster)
+    assert await cover() == poster
+    await output("audio")
+    assert await cover() == poster
+    await output("video")  # its poster could not be made
+    assert await cover() is None

@@ -20,6 +20,7 @@ import type { PromptDoc } from "@studio/ts-types/ir";
 import { toApiPromptDoc } from "@/lib/prompt-doc";
 import { cn } from "@/lib/utils";
 import {
+  canDesignVoice,
   chosenVoice,
   defaultLine,
   designBlocked,
@@ -147,6 +148,7 @@ function DesignBlock({
  * voice can also wait: the bar at the foot goes on without it.
  */
 export function VoiceStepView({
+  available = true,
   editorKey,
   description,
   onDescription,
@@ -162,6 +164,8 @@ export function VoiceStepView({
   srcOf,
   onChoose,
 }: {
+  /** False when no model makes voices here: the step says so and asks for nothing (ST-24). */
+  available?: boolean;
   /** Changes when Claude's proposal replaces the description (the editor starts again). */
   editorKey: string;
   description: PromptDoc;
@@ -192,9 +196,11 @@ export function VoiceStepView({
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">
           Voix{" "}
-          <span className="font-normal text-ink-muted">
-            · décrire, écouter trois propositions, en choisir une
-          </span>
+          {available && (
+            <span className="font-normal text-ink-muted">
+              · décrire, écouter trois propositions, en choisir une
+            </span>
+          )}
         </h2>
       </header>
 
@@ -205,7 +211,7 @@ export function VoiceStepView({
         >
           <p className="flex items-center gap-1.5 text-xs font-medium text-approved">
             <Check aria-hidden="true" className="size-3.5" />
-            Voix choisie : elle entre dans la capsule.
+            Voix choisie : elle fait partie de son identité.
           </p>
           <AudioPlayer
             src={srcOf(chosen.asset.id)}
@@ -216,36 +222,51 @@ export function VoiceStepView({
         </div>
       )}
 
-      <PromptEditor
-        key={editorKey}
-        label="Description de la voix"
-        placeholder="Timbre, âge, débit, accent, caractère… (en anglais pour le fournisseur)"
-        language="en"
-        initial={description}
-        onChange={onDescription}
-        disabled={disabled}
-        className="min-h-16"
-      />
-      <label className="flex flex-col gap-1 text-xs">
-        <span className="flex items-baseline justify-between gap-2">
-          <span className="font-medium text-ink">Réplique d’essai</span>
-          <span className="text-ink-muted tabular-nums" data-testid="voice-line-count">
-            {line.length} caractères
+      {!available ? (
+        <p
+          data-testid="voice-unavailable"
+          className="flex items-start gap-2 text-sm text-ink-muted"
+        >
+          <AudioLines aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span>
+            Aucun service de voix n’est branché sur ce studio. Le parcours continue sans voix ; elle
+            pourra être ajoutée ici quand la clé ElevenLabs sera enregistrée sur le serveur.
           </span>
-        </span>
-        <input
-          data-testid="voice-line"
-          value={line}
-          maxLength={300}
-          disabled={disabled}
-          onChange={(event) => onLine(event.target.value)}
-          className="h-9 rounded-chip border border-line bg-canvas px-3 text-sm text-ink placeholder:text-ink-muted disabled:opacity-50"
-        />
-      </label>
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {claude}
-        <NextSlot when={!chosen && designs.length === 0}>{design}</NextSlot>
-      </div>
+        </p>
+      ) : (
+        <>
+          <PromptEditor
+            key={editorKey}
+            label="Description de la voix"
+            placeholder="Timbre, âge, débit, accent, caractère… (en anglais pour le fournisseur)"
+            language="en"
+            initial={description}
+            onChange={onDescription}
+            disabled={disabled}
+            className="min-h-16"
+          />
+          <label className="flex flex-col gap-1 text-xs">
+            <span className="flex items-baseline justify-between gap-2">
+              <span className="font-medium text-ink">Réplique d’essai</span>
+              <span className="text-ink-muted tabular-nums" data-testid="voice-line-count">
+                {line.length} caractères
+              </span>
+            </span>
+            <input
+              data-testid="voice-line"
+              value={line}
+              maxLength={300}
+              disabled={disabled}
+              onChange={(event) => onLine(event.target.value)}
+              className="h-9 rounded-chip border border-line bg-canvas px-3 text-sm text-ink placeholder:text-ink-muted disabled:opacity-50"
+            />
+          </label>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {claude}
+            <NextSlot when={!chosen && designs.length === 0}>{design}</NextSlot>
+          </div>
+        </>
+      )}
       {error && (
         <p role="alert" className="text-xs text-danger">
           {error}
@@ -253,13 +274,15 @@ export function VoiceStepView({
       )}
 
       {shown.length === 0 ? (
-        <p
-          data-testid="voice-empty"
-          className="flex items-center gap-2 rounded-card border border-dashed border-line p-4 text-sm text-ink-muted"
-        >
-          <AudioLines aria-hidden="true" className="size-4" />
-          Aucune voix encore : décrivez-la, puis lancez la conception.
-        </p>
+        available && (
+          <p
+            data-testid="voice-empty"
+            className="flex items-center gap-2 rounded-card border border-dashed border-line p-4 text-sm text-ink-muted"
+          >
+            <AudioLines aria-hidden="true" className="size-4" />
+            Aucune voix encore : décrivez-la, puis lancez la conception.
+          </p>
+        )
       ) : (
         <ul className="flex flex-col gap-4" aria-label="Conceptions de voix">
           {shown.map((g) => (
@@ -366,6 +389,7 @@ export function VoiceStep({
 
   return (
     <VoiceStepView
+      available={canDesignVoice(models)}
       editorKey={`${profiles.isSuccess ? "profile" : "wait"}-${revision}`}
       description={initial}
       onDescription={setEdited}

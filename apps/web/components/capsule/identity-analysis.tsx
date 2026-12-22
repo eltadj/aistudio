@@ -80,8 +80,8 @@ export function IdentityAnalysisView({
           <p className="text-[0.6875rem] text-ink-muted" data-testid="identity-analysis-basis">
             Comparée à {result.references.length} référence
             {result.references.length > 1 ? "s" : ""} approuvée
-            {result.references.length > 1 ? "s" : ""}, ancres d’abord. Claude décrit ce qu’il voit,
-            sans note ni score : la décision vous revient.
+            {result.references.length > 1 ? "s" : ""}, l’officielle d’abord. Claude décrit ce qu’il
+            voit, sans note ni score : la décision vous revient.
           </p>
         </>
       ) : (

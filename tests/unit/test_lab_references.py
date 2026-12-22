@@ -111,7 +111,10 @@ def test_a_character_gets_its_front_anchor_then_the_view_closest_to_the_camera()
     result = plan([MIRA], camera="three_quarter_left")
     first, second = result.references[:2]
     assert first.item.asset_id == uid(1)
-    assert (first.item.reason, first.item.label) == ("ancre de face", "Mira, front anchor")
+    assert (first.item.reason, first.item.label) == (
+        "référence officielle de face",
+        "Mira, front anchor",
+    )
     assert second.item.asset_id == uid(3)  # yaw -40 is the closest to -45
     assert second.item.reason == "vue la plus proche du trois-quarts gauche"
     assert second.item.label == "Mira, three-quarter left view"
@@ -173,7 +176,7 @@ def test_props_outfits_and_locations_get_their_anchor_or_plate() -> None:
     assert (first.item.asset_id, first.item.role, first.item.reason) == (
         uid(30),
         RefRole.PROP,
-        "ancre",
+        "référence officielle",
     )
     assert (second.item.asset_id, second.item.role, second.item.reason) == (
         uid(41),

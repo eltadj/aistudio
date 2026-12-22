@@ -7,7 +7,7 @@ once (step 1 of the guided path); it can also work on an existing entity, or on 
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -62,6 +62,11 @@ class ExplorationSummary:
     cost_usd: Decimal
     cover_asset_id: UUID | None
     concept_asset_id: UUID | None = None  # the entity's main image: the concept chosen in S5
+
+
+def _poster(meta: Mapping[str, Any]) -> UUID | None:
+    thumbnail = meta.get("thumbnail_asset_id")
+    return UUID(str(thumbnail)) if thumbnail else None
 
 
 class ExplorationService:
@@ -238,11 +243,15 @@ class ExplorationService:
                 .group_by(g.exploration_id)
             )
         }
-        # Cover: the latest kept output, else the latest output not rejected.
+        # Cover: the latest kept picture, else the latest not rejected. It is shown as an image:
+        # a video gives its poster, a sound gives nothing (ST-24).
+        a = models.Asset
         ranked = (
             select(
                 g.exploration_id,
-                o.asset_id,
+                a.id,
+                a.kind,
+                a.meta,
                 func.row_number()
                 .over(
                     partition_by=g.exploration_id,
@@ -251,14 +260,13 @@ class ExplorationService:
                 .label("rank"),
             )
             .join(o, o.generation_id == g.id)
-            .where(g.exploration_id.in_(ids), o.state != "rejected")
+            .join(a, a.id == o.asset_id)
+            .where(g.exploration_id.in_(ids), o.state != "rejected", a.kind.in_(("image", "video")))
             .subquery()
         )
         covers = {
-            row.exploration_id: row.asset_id
-            for row in await self.session.execute(
-                select(ranked.c.exploration_id, ranked.c.asset_id).where(ranked.c.rank == 1)
-            )
+            row.exploration_id: row.id if row.kind == "image" else _poster(row.meta)
+            for row in await self.session.execute(select(ranked).where(ranked.c.rank == 1))
         }
         entity_ids = {r.entity_id for r in rows if r.entity_id is not None}
         thumbnails = (

@@ -20,9 +20,9 @@ export function StatePanel({
     <section
       data-testid="entity-state"
       aria-busy={stale}
-      className={`rounded-xl border border-neutral-800 p-4 transition-opacity ${stale ? "opacity-60" : ""}`}
+      className={`rounded-card border border-line p-4 transition-opacity ${stale ? "opacity-60" : ""}`}
     >
-      <h2 className="mb-3 text-sm font-medium text-neutral-300">
+      <h2 className="mb-3 text-sm font-medium text-ink">
         État à la fin de l&apos;épisode {episode}
       </h2>
       {!state.exists ? (
@@ -46,7 +46,7 @@ export function StatePanel({
                 {conditions.map((c) => (
                   <li
                     key={`${c.condition}.${c.body_part}.${c.side}`}
-                    className="rounded bg-amber-900/40 px-2 py-0.5 text-amber-200"
+                    className="rounded-chip bg-candidate-soft px-2 py-0.5 text-candidate"
                   >
                     {conditionLabel(c)}
                   </li>

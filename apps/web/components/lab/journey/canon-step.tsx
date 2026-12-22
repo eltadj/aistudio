@@ -91,7 +91,14 @@ function DiffCard({ entry, branch }: { entry: CanonEntry; branch: string }) {
       className="flex flex-col gap-3 rounded-chip border border-line bg-raised p-3"
     >
       <p className="text-sm">
-        Proposition sur <strong className="font-semibold">{branch}</strong>, à partir de :{" "}
+        {branch === MAIN ? (
+          "Proposition"
+        ) : (
+          <>
+            Proposition sur <strong className="font-semibold">{branch}</strong>
+          </>
+        )}
+        , à partir de :{" "}
         <strong className="font-semibold" data-testid="canon-start">
           {episodeLabel(entryEpisode(cs))}
         </strong>
@@ -208,10 +215,6 @@ export function CanonStepView({
             </div>
           )}
           <div className="flex flex-wrap items-end gap-4">
-            <p className="text-sm">
-              Sur <strong className="font-semibold">{MAIN}</strong>{" "}
-              <span className="text-ink-muted">(le canon publié)</span>
-            </p>
             <label htmlFor={episodeId} className="flex items-center gap-2 text-sm">
               À partir de l’épisode
               <input

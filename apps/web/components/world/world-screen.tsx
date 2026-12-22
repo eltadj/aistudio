@@ -4,11 +4,15 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { CARD_WALL, EntityCard } from "@/components/library/entity-card";
+import { Zoomable } from "@/components/media/zoomable";
 import { Button } from "@/components/ui/button";
+import { assetContentUrl } from "@/lib/browser-api";
 import { describeEvent } from "@/lib/canon";
 import { LIBRARY_VIEWS } from "@/lib/library";
 import { useEntities, useLibrary, useUniverseBySlug } from "@/lib/queries";
+import { styleMedia } from "@/lib/start";
 import { cn } from "@/lib/utils";
+import { useViewer } from "@/lib/viewer";
 import { useCanonEvents, useRules } from "@/lib/world-queries";
 
 /** Tabs of the World Engine: the canon as it stands, then what governs it. */
@@ -154,13 +158,32 @@ function Bible({ bible, style }: { bible: string; style: Record<string, unknown>
   const guide = typeof style.guide === "string" ? style.guide : "";
   const format = typeof style.format === "string" ? style.format : null;
   const seconds = typeof style.episode_s === "number" ? style.episode_s : null;
-  if (!bible.trim() && !guide.trim()) {
+  const images = styleMedia(style, assetContentUrl);
+  const openViewer = useViewer(images);
+  if (!bible.trim() && !guide.trim() && images.length === 0) {
     return <Empty>Cet univers n’a pas encore de direction artistique écrite.</Empty>;
   }
   return (
     <div className="flex max-w-prose flex-col gap-4 text-sm leading-relaxed">
       {bible.trim() && <p className="text-base whitespace-pre-line">{bible.trim()}</p>}
       {guide.trim() && <p className="whitespace-pre-line text-ink-muted">{guide.trim()}</p>}
+      {images.length > 0 && (
+        <ul className="flex flex-wrap gap-3" aria-label="Images de style">
+          {images.map((image, i) => (
+            <li key={image.id} data-testid="style-image">
+              <Zoomable label={image.label} onOpen={() => openViewer(i)}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- presigned media URLs */}
+                <img
+                  src={image.src}
+                  alt={image.label}
+                  className="block h-48 w-auto rounded-chip"
+                  draggable={false}
+                />
+              </Zoomable>
+            </li>
+          ))}
+        </ul>
+      )}
       {(format || seconds) && (
         <p className="text-ink-muted">
           {[format && `Format ${format}`, seconds && `épisodes de ${seconds} s`]

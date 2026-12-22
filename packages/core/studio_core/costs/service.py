@@ -93,6 +93,9 @@ class CostReport:
     generations: list[GenerationCost]
     entity_names: dict[str, str]
     exploration_titles: dict[str, str]
+    # Paid calls that make no generation (Claude, visual fingerprints), per provider. The
+    # ledger does not say which universe asked: they are those of the whole studio (ST-24).
+    other_calls: dict[str, Totals] = field(default_factory=dict)
 
 
 class CostReporter:
@@ -195,7 +198,30 @@ class CostReporter:
                 for i in costs.values()
                 if i.exploration_id
             },
+            other_calls=await self._other_calls(since),
         )
+
+    async def _other_calls(self, since: datetime) -> dict[str, Totals]:
+        ledger = models.CostLedgerEntry
+        rows = (
+            await self.session.scalars(
+                select(ledger).where(ledger.generation_id.is_(None), ledger.created_at >= since)
+            )
+        ).all()
+        closed = {r.reservation_id for r in rows if r.reservation_id is not None}
+        found: dict[str, Totals] = defaultdict(Totals)
+        for row in rows:
+            totals = found[row.provider]
+            if row.kind == "reservation":
+                totals.estimated_usd += row.usd
+                if row.id not in closed:
+                    totals.reserved_usd += row.usd
+            elif row.kind == "settlement":
+                totals.generations += 1
+                totals.settled[row.basis] += row.usd
+            elif row.kind == "adjustment":
+                totals.adjusted[row.basis] += row.usd
+        return dict(found)
 
 
 # ------------------------------------------------------------------ repricing

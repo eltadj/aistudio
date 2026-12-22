@@ -129,7 +129,7 @@ function checks(complete: boolean): CapsuleCheck[] {
   return [
     {
       key: "anchor",
-      label: "Ancre",
+      label: "Référence officielle",
       required: true,
       needed: 1,
       covered: 1,
@@ -246,7 +246,7 @@ const COMPARISON: IdentityComparison = {
     {
       aspect: "hair",
       verdict: "differs",
-      note: "La mèche tombe à droite ; elle tombe à gauche sur l’ancre.",
+      note: "La mèche tombe à droite ; elle tombe à gauche sur la référence officielle.",
     },
     { aspect: "clothes", verdict: "same", note: "Même col de veste bleu." },
     { aspect: "style", verdict: "same", note: "Même trait et même palette." },
@@ -362,7 +362,7 @@ export function ReviewPanelDemo() {
         identity={null}
         threshold={0.75}
         busy={false}
-        error="La décision n’est pas enregistrée : seule une personne marque une ancre."
+        error="La décision n’est pas enregistrée : seule une personne choisit la référence officielle."
         keyboard={false}
         srcOf={capsuleSrc}
         initial="anchor"

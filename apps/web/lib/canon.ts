@@ -26,7 +26,7 @@ export const KIND_LABELS: Record<string, string> = {
 };
 
 export const ROLE_LABELS: Record<CapsuleItem["role"], string> = {
-  anchor: "ancre",
+  anchor: "officielle",
   view: "vue",
   expression: "expression",
   outfit: "tenue",

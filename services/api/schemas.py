@@ -854,7 +854,8 @@ class ExplorationOut(BaseModel):
     generations: int = Field(description="Generations launched from it")
     cost_usd: float = Field(description="What they cost, settled")
     cover_asset_id: UUID | None = Field(
-        description="Latest kept output, else the latest output not rejected"
+        description="The picture to show: latest kept output, else the latest not rejected; "
+        "a video's poster; null for sounds"
     )
     concept_asset_id: UUID | None = Field(
         description="The entity's main image: the concept chosen in the journey (step 6)"
@@ -1723,6 +1724,11 @@ class CostReportOut(BaseModel):
     by_entity: list[CostGroupOut]
     by_exploration: list[CostGroupOut]
     by_episode: list[CostGroupOut]
+    other_calls: list[CostGroupOut] = Field(
+        description="Paid calls that make no generation (Claude, visual fingerprints), per "
+        "provider, for the whole studio whatever the universe asked; `totals.generations` "
+        "counts the calls. Not in `totals`."
+    )
     generations: list[GenerationCostOut] = Field(description="Most recent first (200 at most)")
 
     @classmethod
@@ -1757,6 +1763,7 @@ class CostReportOut(BaseModel):
             by_entity=groups(r.by_entity, r.entity_names),
             by_exploration=groups(r.by_exploration, r.exploration_titles),
             by_episode=groups(r.by_episode),
+            other_calls=groups(r.other_calls),
             generations=[GenerationCostOut.of(g) for g in r.generations],
         )
 

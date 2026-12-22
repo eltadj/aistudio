@@ -281,18 +281,22 @@ def plan_lab_references(
             reason, phrase = "plaque du lieu", "location plate"
         else:
             anchors = _front_first(i for i in wanted if i.is_anchor)
-            reason = "ancre de face" if entity.kind in _PERSON_KINDS else "ancre"
+            reason = (
+                "référence officielle de face"
+                if entity.kind in _PERSON_KINDS
+                else "référence officielle"
+            )
             phrase = "front anchor" if entity.kind in _PERSON_KINDS else "anchor"
         if anchors:
             first = anchors[0]
             if entity.kind in _PERSON_KINDS and first.view_yaw not in (None, 0):
-                reason, phrase = "ancre", "anchor"
+                reason, phrase = "référence officielle", "anchor"
             picker.take(entity, first, label=f"{entity.name}, {phrase}", reason=reason)
         else:
             problems.append(
                 Problem(
                     "no_anchor",
-                    f"{entity.name} n’a pas encore d’ancre approuvée",
+                    f"{entity.name} n’a pas encore de référence officielle",
                     entity_id=eid,
                 )
             )

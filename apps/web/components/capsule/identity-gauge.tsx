@@ -33,8 +33,8 @@ export function IdentityGauge({
           className="text-[0.6875rem] leading-snug text-ink-muted"
           data-testid="identity-unmeasured"
         >
-          Aucun service d’empreinte n’est branché : aucun score n’est calculé. Comparez l’image aux
-          ancres à côté, ou demandez à Claude de décrire les différences.
+          Aucun service d’empreinte n’est branché : aucun score n’est calculé. Comparez l’image à la
+          référence officielle à côté, ou demandez à Claude de décrire les différences.
         </p>
       </div>
     );
@@ -65,7 +65,7 @@ export function IdentityGauge({
           ? { "aria-hidden": true }
           : {
               role: "meter",
-              "aria-label": "Identité par rapport aux ancres",
+              "aria-label": "Ressemblance avec la référence officielle",
               "aria-valuemin": 0,
               "aria-valuemax": 1,
               "aria-valuenow": identity,
@@ -86,7 +86,8 @@ export function IdentityGauge({
       </div>
       {below && (
         <span className="text-[0.6875rem] text-danger" data-testid="identity-below">
-          Sous le seuil ({formatScore(threshold)}) : cette image ressemble peu aux ancres.
+          Sous le seuil ({formatScore(threshold)}) : cette image ressemble peu à la référence
+          officielle.
         </span>
       )}
     </div>

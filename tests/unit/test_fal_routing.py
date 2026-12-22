@@ -142,6 +142,19 @@ def test_image_to_video_requires_its_image() -> None:
         ("prompt tag @Image3 has no media (2 image(s) given)", "référence qui n’est pas jointe"),
         ("fal.muse-video-2 takes no reference video for a new video: edit", "vidéo de référence"),
         ("content_policy_violation: flagged", "refusé le contenu"),
+        # The sentences of https://docs.fal.ai/errors, with and without the error type.
+        (
+            "fal.nano-banana-3: POST /google/nano-banana-3 -> 422: The content could not be "
+            "processed because it contained material flagged by a content checker.",
+            "refusé le contenu",
+        ),
+        (
+            "no_media_generated: The model did not generate the expected output for this prompt.",
+            "rien produit",
+        ),
+        ("file_download_error: File download error", "pas pu lire une des images"),
+        ("image_too_small: Image too small", "taille acceptée"),
+        ("fal platform API unreachable: connection reset", "ne répond pas"),
     ],
 )
 def test_known_failures_are_explained_in_french_with_a_fix(message: str, title: str) -> None:

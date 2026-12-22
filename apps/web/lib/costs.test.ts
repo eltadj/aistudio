@@ -2,15 +2,18 @@ import { describe, expect, it } from "vitest";
 import { sinceOf } from "./cost-queries";
 import {
   type CostReport,
+  backendName,
   correctionsUsd,
   dayLabel,
   groupingOf,
   groupsOf,
+  otherCalls,
   periodOf,
   repricingDelta,
   signedUsd,
 } from "./costs";
 import { formatUsd } from "./format";
+import type { Model } from "./lab";
 
 const totals = (over: Partial<CostReport["totals"]> = {}): CostReport["totals"] => ({
   generations: 1,
@@ -50,10 +53,24 @@ describe("costs", () => {
       by_entity: [],
       by_exploration: [],
       by_episode: [],
+      other_calls: [
+        { key: "claude", label: "claude", totals: totals({ spent_usd: 0.03, generations: 5 }) },
+        { key: "embed", label: "embed", totals: totals({ spent_usd: 0.01, generations: 1 }) },
+      ],
       generations: [],
     } satisfies CostReport;
     expect(groupsOf(report, "model")).toEqual([group]);
     expect(groupsOf(report, "day")).toEqual([]);
+    // What Claude cost is said apart: it belongs to no generation (ST-24).
+    expect(otherCalls(report).usd).toBeCloseTo(0.04);
+    expect(otherCalls(report).calls).toBe(6);
+  });
+
+  it("names a back end as the composer names its model", () => {
+    const model = { backend_id: "fal.nano-banana-3", label: "Nano Banana 3 (fal)", model: "x" };
+    const models = [{ ...model, fake: false }] as unknown as Model[];
+    expect(backendName("fal.nano-banana-3", models)).toBe("Nano Banana 3 (fal)");
+    expect(backendName("fal.gone", models)).toBe("fal.gone");
   });
 
   it("totals what a repricing would write", () => {

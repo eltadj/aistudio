@@ -13,6 +13,8 @@ export interface JourneyFacts {
   /** A profile was applied. */
   profiled: boolean;
   images: number;
+  /** Images launched and not there yet. */
+  coming: number;
   kept: number;
   /** Images in the comparison. */
   comparing: number;
@@ -22,6 +24,8 @@ export interface JourneyFacts {
   sheet: { total: number; made: number; validated: number; waiting: string[]; running: boolean };
   references: { approved: number; candidates: number };
   voice: boolean;
+  /** Some model can make a voice here. */
+  voiceModel: boolean;
   /** Voices were proposed and wait to be listened to. */
   voices: number;
   /** The last check of the identity card, or null before any. */
@@ -57,6 +61,12 @@ function progress(f: JourneyFacts): { done: string; left: string } {
             left: "Demandez-la à Claude, corrigez-la, puis appliquez-la.",
           };
     case "concepts":
+      if (f.images === 0 && f.coming > 0) {
+        return {
+          done: count(f.coming, "image en cours", "images en cours"),
+          left: "Elles apparaissent ici dès qu’elles sont prêtes.",
+        };
+      }
       if (f.images === 0) {
         return {
           done: "Aucune image pour l’instant",
@@ -74,7 +84,8 @@ function progress(f: JourneyFacts): { done: string; left: string } {
       return {
         done:
           count(f.images, "image", "images") +
-          (f.kept ? `, ${count(f.kept, "gardée", "gardées")}` : ""),
+          (f.kept ? `, ${count(f.kept, "gardée", "gardées")}` : "") +
+          (f.coming ? `, ${f.coming} en cours` : ""),
         left: place
           ? "Le concept choisi sert de base à toutes les perspectives."
           : "Le concept choisi sert de base à la planche : vues et expressions.",
@@ -121,6 +132,12 @@ function progress(f: JourneyFacts): { done: string; left: string } {
       if (!f.voice && f.voices > 0) {
         return { done: "Des voix à écouter", left: "Choisissez la sienne, ou refaites-en." };
       }
+      if (!f.voice && !f.voiceModel) {
+        return {
+          done: "La voix viendra plus tard",
+          left: "Les images et les vidéos n’en ont pas besoin.",
+        };
+      }
       return {
         done: f.voice ? "La voix est choisie" : "La voix est facultative",
         left: f.voice ? "Elle fait partie de son identité." : "Vous pourrez la choisir plus tard.",
@@ -149,7 +166,7 @@ function progress(f: JourneyFacts): { done: string; left: string } {
 }
 
 /** What Claude offers at this step (ST-23), in one sentence; each is something it does here. */
-function offer(f: JourneyFacts): string {
+function offer(f: JourneyFacts): string | undefined {
   const place = f.kind === "location";
   switch (railEntry(f.step, f.kind).key) {
     case "describe":
@@ -176,7 +193,9 @@ function offer(f: JourneyFacts): string {
     case "references":
       return "Claude peut comparer une image aux références validées.";
     case "voice":
-      return "Claude propose une description de voix et une réplique d’essai.";
+      return f.voiceModel
+        ? "Claude propose une description de voix et une réplique d’essai."
+        : undefined;
     case "capsule":
       return "Claude s’appuiera sur ces images dans chaque scène.";
     default:
@@ -187,6 +206,6 @@ function offer(f: JourneyFacts): string {
 }
 
 /** The words of the bar: what is done, what remains, what Claude offers. */
-export function journeyFacts(f: JourneyFacts): { done: string; left: string; claude: string } {
+export function journeyFacts(f: JourneyFacts): { done: string; left: string; claude?: string } {
   return { ...progress(f), claude: offer(f) };
 }

@@ -32,15 +32,18 @@ import {
   type GenerationCost,
   PERIODS,
   PRICE_CHECK_LABEL,
+  backendName,
   correctionsUsd,
   dayLabel,
   groupingOf,
   groupsOf,
+  otherCalls,
   periodOf,
   repricingDelta,
   signedUsd,
 } from "@/lib/costs";
 import { formatUsd } from "@/lib/format";
+import { useCapabilities } from "@/lib/lab-queries";
 import { useUniverses } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -59,7 +62,9 @@ export function CostsScreen() {
   const params = useSearchParams();
   const { universe, universeId } = useFrame();
   const universeName = useUniverses().data?.find((u) => u.slug === universe)?.name;
-  const allUniverses = params.get("scope") === "all";
+  const models = useCapabilities().data ?? [];
+  // Before the first universe there is nothing to narrow to.
+  const allUniverses = params.get("scope") === "all" || !universe;
   const days = periodOf(params.get("days"));
   const grouping = groupingOf(params.get("by"));
   const report = useCostReport(allUniverses ? null : universeId, days);
@@ -78,18 +83,20 @@ export function CostsScreen() {
         <div>
           <h1 className="text-2xl font-semibold">Coûts</h1>
           <p className="mt-1 text-sm text-ink-muted">
-            {allUniverses ? "Tous les univers" : (universeName ?? "Univers courant")} · ce que
-            chaque génération a coûté, et sur quoi repose chaque montant.
+            {allUniverses ? "Tous les univers" : (universeName ?? "Cet univers")} · ce que chaque
+            génération a coûté, et sur quoi repose chaque montant.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setParam("scope", allUniverses ? null : "all")}
-          >
-            {allUniverses ? "Cet univers seulement" : "Tous les univers"}
-          </Button>
+          {universe && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setParam("scope", allUniverses ? null : "all")}
+            >
+              {allUniverses ? "Cet univers seulement" : "Tous les univers"}
+            </Button>
+          )}
           <div role="group" aria-label="Période" className="flex rounded-chip border border-line">
             {PERIODS.map((p) => (
               <button
@@ -116,7 +123,7 @@ export function CostsScreen() {
       )}
       {report.data ? (
         <>
-          <CostKpis totals={report.data.totals} />
+          <CostKpis totals={report.data.totals} other={otherCalls(report.data)} />
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <div className="min-w-0 space-y-8">
               <section aria-labelledby="costs-breakdown" className="space-y-3">
@@ -137,13 +144,25 @@ export function CostsScreen() {
                     </TabsList>
                   </Tabs>
                 </div>
-                <GroupTable groups={groupsOf(report.data, grouping)} day={grouping === "day"} />
+                <GroupTable
+                  groups={groupsOf(report.data, grouping)}
+                  nameOf={(g) =>
+                    grouping === "day"
+                      ? dayLabel(g.key)
+                      : grouping === "model"
+                        ? backendName(g.key, models)
+                        : g.label
+                  }
+                />
               </section>
               <section aria-labelledby="costs-generations" className="space-y-3">
                 <h2 id="costs-generations" className="text-sm font-medium">
                   Générations récentes
                 </h2>
-                <CostGenerationList items={report.data.generations} />
+                <CostGenerationList
+                  items={report.data.generations}
+                  modelOf={(id) => backendName(id, models)}
+                />
               </section>
             </div>
             <aside className="space-y-4">
@@ -164,7 +183,14 @@ export function CostsScreen() {
   );
 }
 
-export function CostKpis({ totals }: { totals: CostTotals }) {
+export function CostKpis({
+  totals,
+  other,
+}: {
+  totals: CostTotals;
+  /** What Claude and the other calls outside a generation cost, for the whole studio. */
+  other: { usd: number; calls: number };
+}) {
   const corrections = correctionsUsd(totals);
   const tiles = [
     {
@@ -186,6 +212,12 @@ export function CostKpis({ totals }: { totals: CostTotals }) {
       hint: `dont ${formatUsd(totals.provider_usd)} confirmés par le fournisseur`,
     },
     {
+      id: "claude",
+      label: "Claude",
+      value: formatUsd(other.usd),
+      hint: `${other.calls} appel${other.calls > 1 ? "s" : ""}, tous univers, en plus des générations`,
+    },
+    {
       id: "corrections",
       label: "Corrections",
       value: signedUsd(corrections, formatUsd),
@@ -193,7 +225,7 @@ export function CostKpis({ totals }: { totals: CostTotals }) {
     },
   ];
   return (
-    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       {tiles.map((t) => (
         <div
           key={t.id}
@@ -209,7 +241,13 @@ export function CostKpis({ totals }: { totals: CostTotals }) {
   );
 }
 
-function GroupTable({ groups, day }: { groups: CostGroup[]; day: boolean }) {
+function GroupTable({
+  groups,
+  nameOf,
+}: {
+  groups: CostGroup[];
+  nameOf: (group: CostGroup) => string;
+}) {
   if (groups.length === 0) {
     return <p className="text-sm text-ink-muted">Aucune génération sur cette période.</p>;
   }
@@ -229,7 +267,7 @@ function GroupTable({ groups, day }: { groups: CostGroup[]; day: boolean }) {
         <tbody>
           {groups.map((g) => (
             <tr key={g.key || "none"} className="border-t border-line">
-              <td className="px-3 py-2">{day ? dayLabel(g.key) : g.label}</td>
+              <td className="px-3 py-2">{nameOf(g)}</td>
               <td className="px-3 py-2 text-right tabular-nums">{g.totals.generations}</td>
               <td className="px-3 py-2 text-right tabular-nums text-ink-muted">
                 {formatUsd(g.totals.estimated_usd)}
@@ -266,7 +304,13 @@ export function BasisBadge({ basis }: { basis: string }) {
   );
 }
 
-export function CostGenerationList({ items }: { items: GenerationCost[] }) {
+export function CostGenerationList({
+  items,
+  modelOf = (id) => id,
+}: {
+  items: GenerationCost[];
+  modelOf?: (backendId: string) => string;
+}) {
   if (items.length === 0) {
     return <p className="text-sm text-ink-muted">Aucune génération sur cette période.</p>;
   }
@@ -284,7 +328,7 @@ export function CostGenerationList({ items }: { items: GenerationCost[] }) {
             <Icon aria-hidden="true" className="size-4 text-ink-muted" />
             <span className="min-w-0 flex-1 truncate">
               {g.entity_name ?? g.exploration_title ?? "Sans exploration"}
-              <span className="text-ink-muted"> · {g.backend_id}</span>
+              <span className="text-ink-muted"> · {modelOf(g.backend_id)}</span>
             </span>
             <time className="text-xs text-ink-muted tabular-nums" dateTime={g.created_at}>
               {new Date(g.created_at).toLocaleString("fr-FR", {
@@ -352,8 +396,8 @@ function PriceCheckCard() {
   return (
     <Card title="Tarifs" icon={Scale} testId="price-check">
       <p className="text-xs text-ink-muted">
-        Les estimations viennent de config/pricing.yaml (tarifs datés, promotions). Comparez-les
-        avec les prix que fal publie aujourd’hui : la vérification est gratuite.
+        Les estimations suivent les tarifs enregistrés dans le studio (datés, promotions comprises).
+        Comparez-les avec les prix que fal publie aujourd’hui : la vérification est gratuite.
       </p>
       <Button variant="outline" size="sm" disabled={check.isPending} onClick={() => check.mutate()}>
         <RefreshCw aria-hidden="true" className={cn(check.isPending && "animate-spin")} />

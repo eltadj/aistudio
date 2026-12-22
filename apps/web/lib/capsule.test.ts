@@ -82,7 +82,7 @@ describe("references by role", () => {
     const gone = view(90, { id: "gone", status: "retired" });
     const groups = groupByRole([smile, back, right, gone, front, anchor, left]);
     expect(groups.map((g) => [g.role, g.label, g.items.map((i) => i.id)])).toEqual([
-      ["anchor", "Ancres", ["anchor"]],
+      ["anchor", "Référence officielle", ["anchor"]],
       ["view", "Vues", ["front", "left", "right", "back"]],
       ["expression", "Expressions", ["smile"]],
     ]);
@@ -90,7 +90,9 @@ describe("references by role", () => {
 
   it("names a reference by role, angle, expression and outfit", () => {
     expect(referenceLabel(view(-45))).toBe("Vue · Trois-quarts gauche");
-    expect(referenceLabel(view(0, { is_anchor: true, status: "approved" }))).toBe("Ancre · Face");
+    expect(referenceLabel(view(0, { is_anchor: true, status: "approved" }))).toBe(
+      "Officielle · Face",
+    );
     expect(
       referenceLabel(
         item({

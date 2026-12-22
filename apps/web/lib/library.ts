@@ -131,7 +131,7 @@ export function capsuleLine(
   const parts: string[] = [];
   if (entity.references) {
     parts.push(`${entity.references} réf.`);
-    if (entity.anchors) parts.push(`${entity.anchors} ancre${entity.anchors > 1 ? "s" : ""}`);
+    if (entity.anchors) parts.push(`${entity.anchors} officielle${entity.anchors > 1 ? "s" : ""}`);
   } else {
     parts.push("Aucune référence");
   }

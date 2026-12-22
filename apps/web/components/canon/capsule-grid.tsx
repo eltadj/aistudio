@@ -80,8 +80,8 @@ export function CapsuleGrid({
         return (
           <>
             {capsule?.is_anchor && (
-              <span className="absolute top-1 left-1 rounded-chip bg-amber-400 px-1.5 py-0.5 text-[10px] font-semibold text-canvas uppercase">
-                Ancre
+              <span className="absolute top-1 left-1 rounded-chip bg-candidate px-1.5 py-0.5 text-[10px] font-semibold text-canvas uppercase">
+                Officielle
               </span>
             )}
             {capsule?.status === "candidate" && (

@@ -26,6 +26,11 @@ _SENSITIVE_KEY = re.compile(
 )
 
 
+def _is_count(key: str, value: Any) -> bool:
+    """`input_tokens=1200` is what a call used, not a credential (ST-24)."""
+    return key.lower().endswith("tokens") and isinstance(value, int | float)
+
+
 class SecretRedactor:
     """structlog processor masking sensitive keys and known secret values."""
 
@@ -38,7 +43,7 @@ class SecretRedactor:
         self._secrets = sorted({s for s in secrets if s}, key=len, reverse=True)
 
     def _clean(self, value: Any, key: str | None = None) -> Any:
-        if key is not None and _SENSITIVE_KEY.search(key):
+        if key is not None and _SENSITIVE_KEY.search(key) and not _is_count(key, value):
             return REDACTED
         if isinstance(value, str):
             for secret in self._secrets:

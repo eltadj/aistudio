@@ -176,7 +176,7 @@ export function ReviewPanel({
         src: srcOf(item.asset, "full"),
       },
       ...anchors.map((a, n) => ({
-        ...assetMedia(a, `Ancre ${n + 1}`),
+        ...assetMedia(a, `Référence officielle ${n + 1}`),
         src: srcOf(a, "full"),
         thumbSrc: srcOf(a, "thumb"),
       })),
@@ -258,17 +258,23 @@ export function ReviewPanel({
       data-anchor={String(item.is_anchor)}
       className="flex flex-wrap gap-4 rounded-card border border-line bg-panel p-4"
     >
-      <aside aria-label="Ancres approuvées" className="flex w-28 shrink-0 flex-col gap-2">
-        <h3 className="text-xs font-medium text-ink-muted">Ancres (référence officielle)</h3>
+      <aside aria-label="Références officielles" className="flex w-28 shrink-0 flex-col gap-2">
+        <h3 className="text-xs font-medium text-ink-muted">Référence officielle</h3>
         {anchors.length === 0 ? (
           <p className="text-[0.6875rem] leading-snug text-ink-muted">
-            Aucune ancre approuvée. Marquez la première avec <Key>Maj</Key> <Key>A</Key>.
+            Aucune pour l’instant. Choisissez la première avec <Key>Maj</Key> <Key>A</Key>.
           </p>
         ) : (
           <ul className="flex flex-col gap-2">
             {anchors.slice(0, 3).map((a) => (
               <li key={a.id} data-testid="review-anchor">
-                <RefImage asset={a} alt="Ancre" height={112} maxWidth={112} srcOf={srcOf} />
+                <RefImage
+                  asset={a}
+                  alt="Référence officielle"
+                  height={112}
+                  maxWidth={112}
+                  srcOf={srcOf}
+                />
               </li>
             ))}
           </ul>
@@ -304,7 +310,7 @@ export function ReviewPanel({
               {item.is_anchor && (
                 <span className="inline-flex items-center gap-1 rounded-chip bg-candidate px-1.5 py-0.5 text-[0.6875rem] font-semibold text-canvas">
                   <Anchor aria-hidden="true" className="size-3" />
-                  Ancre
+                  Officielle
                 </span>
               )}
               {position && (
@@ -328,13 +334,13 @@ export function ReviewPanel({
             {anchoring ? (
               <div
                 role="alertdialog"
-                aria-label="Confirmer l’ancre"
+                aria-label="Confirmer la référence officielle"
                 data-testid="anchor-confirm"
                 className="flex flex-col gap-2 rounded-chip border border-candidate/50 bg-candidate-soft p-3"
               >
                 <p className="text-xs text-ink">
-                  Une ancre fixe l’identité du personnage : les autres références et les futures
-                  générations seront comparées à elle. Seule une personne peut la marquer.
+                  La référence officielle fixe l’identité : les autres images et les futures
+                  générations seront comparées à elle. Vous seul pouvez en décider.
                 </p>
                 <div className="flex gap-2">
                   <Button
@@ -347,7 +353,7 @@ export function ReviewPanel({
                     }}
                   >
                     <Anchor aria-hidden="true" />
-                    Marquer comme ancre
+                    En faire la référence officielle
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => setAnchoring(false)}>
                     Annuler
@@ -393,7 +399,7 @@ export function ReviewPanel({
                     data-testid="review-approve"
                   >
                     <Check aria-hidden="true" />
-                    {asAnchor ? "Approuver comme ancre" : "Approuver"} <Key>A</Key>
+                    {asAnchor ? "Approuver comme référence officielle" : "Approuver"} <Key>A</Key>
                   </Button>
                 )}
                 {canReject && (
@@ -416,7 +422,7 @@ export function ReviewPanel({
                     data-testid="review-anchor-button"
                   >
                     <Anchor aria-hidden="true" />
-                    Ancre <Key>Maj</Key>
+                    Référence officielle <Key>Maj</Key>
                     <Key>A</Key>
                   </Button>
                 )}

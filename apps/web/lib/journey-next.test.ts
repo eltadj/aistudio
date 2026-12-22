@@ -8,6 +8,7 @@ const facts = (patch: Partial<JourneyFacts>): JourneyFacts => ({
   described: true,
   profiled: true,
   images: 4,
+  coming: 0,
   kept: 1,
   comparing: 0,
   concept: true,
@@ -15,6 +16,7 @@ const facts = (patch: Partial<JourneyFacts>): JourneyFacts => ({
   sheet: { total: 12, made: 12, validated: 7, waiting: [], running: false },
   references: { approved: 7, candidates: 0 },
   voice: false,
+  voiceModel: true,
   voices: 0,
   check: null,
   inCanon: false,
@@ -28,6 +30,8 @@ const said = (patch: Partial<JourneyFacts>) => {
 describe("the bar at the foot of a journey", () => {
   it("counts the concepts, then points at the one chosen", () => {
     expect(said({ images: 0 })).toMatch(/^Aucune image pour l’instant/);
+    expect(said({ images: 0, coming: 2 })).toMatch(/^2 images en cours \| Elles apparaissent/);
+    expect(said({ coming: 1 })).toMatch(/^4 images, 1 gardée, 1 en cours \|/);
     expect(said({})).toMatch(/^4 images, 1 gardée \| Le concept choisi/);
     expect(said({ images: 1, kept: 0 })).toMatch(/^1 image \|/);
     expect(said({ onConcept: true })).toBe("C’est votre concept | La planche part de lui.");
@@ -54,9 +58,9 @@ describe("the bar at the foot of a journey", () => {
 
   it("says what the identity card lacks, then that it is complete", () => {
     expect(said({ step: 12 })).toContain("Vérifiez que rien ne manque");
-    expect(said({ step: 12, check: { complete: false, missing: ["Ancre", "Vues"] } })).toContain(
-      "Il manque : Ancre, Vues",
-    );
+    expect(
+      said({ step: 12, check: { complete: false, missing: ["Référence officielle", "Vues"] } }),
+    ).toContain("Il manque : Référence officielle, Vues");
     expect(said({ step: 12, check: { complete: true, missing: [] } })).toBe(
       "Tout y est | Arthur Penn sera reconnaissable dans chaque scène.",
     );
@@ -73,5 +77,13 @@ describe("the bar at the foot of a journey", () => {
       for (let step = 2; step <= 14; step++)
         expect(journeyFacts(facts({ kind, step })).claude).toMatch(/^(Claude|Chaque image)/);
     expect(journeyFacts(facts({ kind: "location", images: 0 })).claude).toContain("directions");
+  });
+
+  it("does not ask for a voice where nothing can make one", () => {
+    const without = journeyFacts(facts({ step: 11, voiceModel: false }));
+    expect(without.done).toBe("La voix viendra plus tard");
+    expect(without.claude).toBeUndefined();
+    expect(said({ step: 11 })).toContain("La voix est facultative");
+    expect(said({ step: 11, voice: true, voiceModel: false })).toContain("La voix est choisie");
   });
 });

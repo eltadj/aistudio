@@ -174,7 +174,7 @@ async def test_a_prompt_gets_its_references_with_reasons_and_tags(
     ]
     a = {k: str(v) for k, v in w.assets.items()}
     assert rows == [
-        ("@Image1", a["mira_front"], "auto", "canonical", "ancre de face", "Mira"),
+        ("@Image1", a["mira_front"], "auto", "canonical", "référence officielle de face", "Mira"),
         (
             "@Image2",
             a["mira_left"],
@@ -183,7 +183,7 @@ async def test_a_prompt_gets_its_references_with_reasons_and_tags(
             "vue la plus proche du trois-quarts gauche",
             "Mira",
         ),
-        ("@Image3", a["zoe_front"], "auto", "approved", "ancre de face", "Zoé"),
+        ("@Image3", a["zoe_front"], "auto", "approved", "référence officielle de face", "Zoé"),
         ("@Image4", str(sketch.id), "manual", "temporary", "déposée dans le prompt", None),
         # The complement, while 2 places stay free (config/lab_presets.yaml, margin).
         ("@Image5", a["mira_right"], "auto", "canonical", "autre angle approuvé", "Mira"),

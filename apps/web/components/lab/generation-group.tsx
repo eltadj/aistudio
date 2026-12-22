@@ -189,12 +189,20 @@ export function OutputCard({
   );
 }
 
+const UNEXPECTED = {
+  title: "le fournisseur a donné une réponse inattendue.",
+  hint: "Relancez. Si cela se répète, transmettez le détail technique.",
+};
+
 function StatusLine({ generation }: { generation: Generation }) {
   const g = generation;
   if (g.status === "failed" || g.status === "budget_blocked") {
     const budget = g.status === "budget_blocked";
     const Icon = budget ? Wallet : CircleAlert;
-    const explained = g.error?.title ?? null;
+    // A budget message is the studio's own words; an unknown refusal of a provider is not, it
+    // stays folded (ST-24).
+    const explained = g.error?.title ?? (budget ? null : UNEXPECTED.title);
+    const hint = g.error?.hint ?? (g.error && !budget && !g.error.title ? UNEXPECTED.hint : null);
     return (
       <div role="status" data-testid="generation-failure" className="flex flex-col gap-1 text-xs">
         <p className={cn("flex items-center gap-1.5", budget ? "text-cost" : "text-danger")}>
@@ -202,9 +210,9 @@ function StatusLine({ generation }: { generation: Generation }) {
           {JOB_STATUS_LABELS[g.status]}
           {g.error ? ` : ${explained ?? g.error.message}` : ""}
         </p>
-        {g.error?.hint && (
+        {hint && (
           <p data-testid="generation-failure-hint" className="pl-5 text-ink">
-            {g.error.hint}
+            {hint}
           </p>
         )}
         {explained && g.error && (
@@ -302,10 +310,14 @@ export function GenerationGroup({
             {video}
           </span>
         )}
-        <CostChip
-          usd={settled ? g.cost_usd : g.estimated_usd}
-          state={settled ? "settled" : "estimate"}
-        />
+        {isActive(g) || settled || g.cost_usd > 0 ? (
+          <CostChip
+            usd={isActive(g) ? g.estimated_usd : g.cost_usd}
+            state={isActive(g) ? "estimate" : "settled"}
+          />
+        ) : (
+          <span data-testid="generation-unpaid">Rien de réglé</span>
+        )}
         <time dateTime={g.created_at} title={modelName} className="tabular-nums">
           {formatClock(g.created_at)}
         </time>

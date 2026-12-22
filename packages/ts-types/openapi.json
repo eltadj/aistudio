@@ -2536,6 +2536,14 @@
             "title": "Generations",
             "type": "array"
           },
+          "other_calls": {
+            "description": "Paid calls that make no generation (Claude, visual fingerprints), per provider, for the whole studio whatever the universe asked; `totals.generations` counts the calls. Not in `totals`.",
+            "items": {
+              "$ref": "#/components/schemas/CostGroupOut"
+            },
+            "title": "Other Calls",
+            "type": "array"
+          },
           "since": {
             "format": "date-time",
             "title": "Since",
@@ -2553,6 +2561,7 @@
           "by_entity",
           "by_exploration",
           "by_episode",
+          "other_calls",
           "generations"
         ],
         "title": "CostReportOut",
@@ -3983,7 +3992,7 @@
                 "type": "null"
               }
             ],
-            "description": "Latest kept output, else the latest output not rejected",
+            "description": "The picture to show: latest kept output, else the latest not rejected; a video's poster; null for sounds",
             "title": "Cover Asset Id"
           },
           "created_at": {

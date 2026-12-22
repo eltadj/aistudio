@@ -242,7 +242,7 @@ class FalBackend(HttpBackend):
         return JobStatus(
             state=JobState.FAILED,
             error_code=code,
-            error_message=message or "job failed",
+            error_message=": ".join(p for p in (code_name, message) if p) or "job failed",
             retryable=code in _RETRYABLE,
             raw=dict(data),
         )

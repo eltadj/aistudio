@@ -288,9 +288,9 @@ test("vertical slice: from a description to a 6 s video, every paid step priced 
   await page.getByTestId("propose-references").click();
   const board = page.getByTestId("reference-board");
   await expect(board).toHaveAttribute("data-candidates", String(cellCount + 1));
-  await expect(page.getByTestId("review-label")).toHaveText(/^Ancre/);
+  await expect(page.getByTestId("review-label")).toHaveText(/^Officielle/);
   await page.keyboard.press("a");
-  await page.getByRole("button", { name: "Marquer comme ancre" }).click();
+  await page.getByRole("button", { name: "En faire la référence officielle" }).click();
   for (let left = cellCount; left > 0; left--) {
     await expect(board).toHaveAttribute("data-candidates", String(left));
     await expect(page.getByTestId("review-approve")).toBeEnabled();

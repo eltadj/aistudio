@@ -15,7 +15,7 @@ export function WorldTimeScrubber({
 }) {
   const [min, max] = range;
   return (
-    <div className="rounded-xl border border-neutral-800 bg-neutral-900/50 p-4">
+    <div className="rounded-card border border-line bg-panel p-4">
       <div className="flex items-center gap-4">
         <label htmlFor="story-time" className="text-sm font-medium">
           Épisode
@@ -30,7 +30,7 @@ export function WorldTimeScrubber({
           list="story-time-stops"
           aria-valuetext={`fin de l'épisode ${value}`}
           onChange={(e) => onChange(Number(e.target.value))}
-          className="flex-1 accent-amber-400"
+          className="flex-1 accent-ink"
         />
         <output
           htmlFor="story-time"
@@ -54,7 +54,7 @@ export function WorldTimeScrubber({
               type="button"
               onClick={() => onChange(s)}
               aria-pressed={s === value}
-              className={`rounded px-2 py-0.5 font-mono ${s === value ? "bg-amber-400 text-neutral-950" : "bg-neutral-800 hover:bg-neutral-700"}`}
+              className={`rounded px-2 py-0.5 font-mono ${s === value ? "bg-ink text-canvas" : "bg-raised hover:bg-overlay"}`}
             >
               ép. {s}
             </button>

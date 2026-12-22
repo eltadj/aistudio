@@ -4,7 +4,7 @@
 or the provider's answer) and returns a short French sentence saying what went wrong and a
 hint saying what to do. The technical message is kept alongside, never replaced: it is what
 a person sends when something still goes wrong. Unknown messages return None: the interface
-then shows the technical message as it is.
+then says so, with the technical message folded.
 """
 
 from __future__ import annotations
@@ -75,9 +75,24 @@ _RULES: list[tuple[re.Pattern[str], str, str]] = [
         "transmettez le détail technique.",
     ),
     (
-        re.compile(r"content[_ ]policy|policy violation|safety", re.I),
+        re.compile(r"content[_ ]policy|policy violation|safety|flagged by", re.I),
         "Le fournisseur a refusé le contenu demandé.",
         "Reformulez la description (violence, nudité, personnes réelles, marques) puis relancez.",
+    ),
+    (
+        re.compile(r"no_media_generated|did not generate the expected output", re.I),
+        "Le modèle n’a rien produit pour cette description.",
+        "Précisez ce que l’on doit voir, puis relancez.",
+    ),
+    (
+        re.compile(r"file_download_error|image_load_error|image load error", re.I),
+        "Le fournisseur n’a pas pu lire une des images jointes.",
+        "Relancez. Si cela se répète, remplacez l’image de référence.",
+    ),
+    (
+        re.compile(r"image_too_(small|large)|image too (small|large)|file_too_large", re.I),
+        "Une image jointe n’a pas une taille acceptée par le modèle.",
+        "Remplacez-la par une image plus grande si elle est minuscule, plus légère sinon.",
     ),
     (
         re.compile(r"rate[_ ]limit|too many requests|\b429\b", re.I),
@@ -85,7 +100,7 @@ _RULES: list[tuple[re.Pattern[str], str, str]] = [
         "Relancez dans une minute ; le studio réessaie déjà seul quelques fois.",
     ),
     (
-        re.compile(r"overloaded|unavailable|timeout|timed out|\b50[234]\b", re.I),
+        re.compile(r"overloaded|unavailable|unreachable|timeout|timed out|\b50[234]\b", re.I),
         "Le fournisseur ne répond pas ou est saturé.",
         "Relancez dans quelques minutes. Une génération échouée n’est pas facturée.",
     ),
@@ -94,12 +109,13 @@ _RULES: list[tuple[re.Pattern[str], str, str]] = [
             r"\b401\b|\b403\b|unauthori[sz]ed|forbidden|invalid key|FAL_KEY is not set", re.I
         ),
         "La clé du fournisseur est absente ou refusée.",
-        "Vérifiez la clé dans les secrets du serveur (docs/deploy.md), puis relancez.",
+        "Vérifiez la clé dans les secrets du serveur, puis relancez.",
     ),
     (
         re.compile(r"budget", re.I),
         "Le budget prévu ne permet pas cette génération.",
-        "Réduisez le nombre d’images ou la durée, ou relevez le plafond dans Coûts.",
+        "Réduisez le nombre d’images ou la durée. Le budget du jour repart à zéro demain ; "
+        "le plafond se change dans les réglages du serveur.",
     ),
 ]
 

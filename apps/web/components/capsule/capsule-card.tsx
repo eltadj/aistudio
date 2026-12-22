@@ -250,7 +250,7 @@ function Measured({
       <dt className="text-ink-muted">{measured ? "Comparée à" : "Serait comparée à"}</dt>
       <dd>
         {compared.length === 0 ? (
-          <span className="text-ink-muted">aucune ancre : marquez-en une.</span>
+          <span className="text-ink-muted">aucune référence officielle : choisissez-en une.</span>
         ) : (
           <ul className="flex flex-wrap items-end gap-2" data-testid="coherence-compared">
             {compared.map((item) => (
@@ -266,8 +266,10 @@ function Measured({
             ))}
             <li className="text-ink-muted">
               {build.coherence.reference === "candidate_anchors"
-                ? "ancre encore candidate"
-                : "ancres approuvées"}
+                ? "référence officielle encore à valider"
+                : compared.length > 1
+                  ? "références officielles"
+                  : "référence officielle"}
             </li>
           </ul>
         )}
@@ -283,8 +285,8 @@ function Measured({
 }
 
 const REFERENCE_NAMES = {
-  anchors: "aux ancres approuvées",
-  candidate_anchors: "aux ancres encore candidates",
+  anchors: "aux références officielles",
+  candidate_anchors: "aux références officielles encore à valider",
 } as const;
 
 /**
@@ -392,13 +394,13 @@ export function CapsuleCard({
                   {build.coherence.model === null ? (
                     <p className="text-xs text-ink" data-testid="coherence-unmeasured">
                       Aucun service d’empreinte n’est branché ici : aucun score n’est calculé.
-                      Comparez chaque référence aux ancres côte à côte dans la planche des
-                      références, ou demandez à Claude de décrire les différences (payant, estimé
+                      Comparez chaque référence à la référence officielle, côte à côte dans la
+                      planche, ou demandez à Claude de décrire les différences (payant, estimé
                       avant).
                     </p>
                   ) : build.coherence.reference === null ? (
                     <p className="text-xs text-ink-muted">
-                      Marquez une ancre pour mesurer la cohérence.
+                      Choisissez une référence officielle pour mesurer la cohérence.
                     </p>
                   ) : (
                     <>

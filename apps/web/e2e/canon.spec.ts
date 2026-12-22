@@ -75,7 +75,7 @@ test("anchors are flagged in the capsule grid", async ({ page }) => {
   const items = page.getByTestId("gallery-item");
   await expect(items).toHaveCount(2);
   // Anchors come first and carry the badge.
-  await expect(items.first()).toContainText("Ancre");
-  await expect(items.first()).toContainText("ancre · 0° · yellow-raincoat");
-  await expect(items.last()).not.toContainText("Ancre");
+  await expect(items.first()).toContainText("Officielle");
+  await expect(items.first()).toContainText("officielle · 0° · yellow-raincoat");
+  await expect(items.last()).not.toContainText("Officielle");
 });

@@ -38,6 +38,7 @@ import {
   outputLabel,
   outputMedia,
   parseGalleryParams,
+  pendingOutputs,
 } from "@/lib/lab";
 import {
   useCapabilities,
@@ -67,7 +68,7 @@ import { useUniverseBySlug } from "@/lib/queries";
 import { PLACE_FRAME } from "@/lib/directions";
 import { type SelectedItem, clickIntent, mediaSelection } from "@/lib/selection";
 import { isTypingTarget } from "@/lib/shortcuts";
-import { designs as voiceDesigns } from "@/lib/voice";
+import { canDesignVoice, designs as voiceDesigns } from "@/lib/voice";
 import { cn } from "@/lib/utils";
 import { replaceUrl } from "@/lib/url";
 import { Composer } from "./composer";
@@ -629,6 +630,7 @@ export function ExplorationScreen({
         (e?.brief.asset_ids?.length ?? 0) > 0,
       profiled: (latestProfile?.revision ?? 1) > 1,
       images: outputs.length,
+      coming: concepts.reduce((n, g) => n + pendingOutputs(g), 0),
       kept: outputs.filter((o) => o.output.state === "kept").length,
       comparing: compared.length,
       concept: chosenId !== null,
@@ -645,6 +647,7 @@ export function ExplorationScreen({
         candidates: references.filter((i) => i.status === "candidate").length,
       },
       voice: voiceChosen,
+      voiceModel: canDesignVoice(models),
       voices: voicesProposed,
       check: build.data
         ? {

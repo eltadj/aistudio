@@ -144,15 +144,18 @@ function Demo({
   designs,
   chosen: initial,
   error = null,
+  available = true,
 }: {
   designs: Generation[];
   chosen: CapsuleItem | null;
   error?: string | null;
+  available?: boolean;
 }) {
   const [chosen, setChosen] = useState(initial);
   const [line, setLine] = useState(LINE);
   return (
     <VoiceStepView
+      available={available}
       editorKey="demo"
       description={DESCRIPTION}
       onDescription={noop}
@@ -180,6 +183,7 @@ export function VoiceStepDemo() {
       <Demo designs={[]} chosen={null} />
       <Demo designs={[RUNNING, DONE]} chosen={CHOSEN} />
       <Demo designs={[FAILED]} chosen={null} error="Plafond du Lab atteint." />
+      <Demo designs={[]} chosen={null} available={false} />
     </div>
   );
 }

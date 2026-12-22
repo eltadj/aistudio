@@ -11,7 +11,7 @@ yaw_tolerance_deg: 22
 # (config/lab_presets.yaml) and say which cells are missing ("Générer les manquants").
 checklists:
   character:
-    - { key: anchor, label: Ancre, anchor: true, min: 1, required: true }
+    - { key: anchor, label: Référence officielle, anchor: true, min: 1, required: true }
     - { key: views, label: Vues, role: view, sheet_set: views, match: view_yaw, required: true }
     - key: expressions
       label: Expressions
@@ -23,7 +23,7 @@ checklists:
     - { key: voice, label: Voix, role: voice, min: 1, required: false }
   # A place (ST-20): an anchor (the chosen concept), its perspectives, its named fixed elements.
   location:
-    - { key: anchor, label: Ancre, anchor: true, min: 1, required: true }
+    - { key: anchor, label: Référence officielle, anchor: true, min: 1, required: true }
     - key: perspectives
       label: Perspectives
       role: view

@@ -18,7 +18,7 @@ export function QueryState<T>({
   }
   if (query.isError) {
     return (
-      <p role="alert" className="text-sm text-red-400">
+      <p role="alert" className="text-sm text-danger">
         Impossible de charger les {label} : {query.error.message}
       </p>
     );

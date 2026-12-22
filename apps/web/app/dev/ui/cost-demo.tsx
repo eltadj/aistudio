@@ -93,7 +93,7 @@ const ROWS: GenerationCost[] = [
 export function CostDemo() {
   return (
     <div className="max-w-4xl space-y-4">
-      <CostKpis totals={TOTALS} />
+      <CostKpis totals={TOTALS} other={{ usd: 0.0306, calls: 5 }} />
       <div className="flex flex-wrap items-center gap-2">
         {["estimate", "provider", "fake", "repricing", "reconciliation"].map((b) => (
           <BasisBadge key={b} basis={b} />

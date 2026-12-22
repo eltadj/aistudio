@@ -36,6 +36,17 @@ def test_json_logs_with_bound_ids_and_redaction() -> None:
     assert "episode_id" not in second  # context is unbound on exit
 
 
+def test_token_counts_are_readable_and_tokens_are_not() -> None:
+    stream = io.StringIO()
+    configure_logging("INFO", stream=stream)
+    get_logger("t").info(
+        "llm.answered", input_tokens=1200, output_tokens=80, token="abc", tokens="x"
+    )
+    (line,) = _lines(stream)
+    assert (line["input_tokens"], line["output_tokens"]) == (1200, 80)
+    assert (line["token"], line["tokens"]) == (REDACTED, REDACTED)
+
+
 def test_stdlib_logging_is_rendered_as_json() -> None:
     stream = io.StringIO()
     configure_logging("INFO", secrets=["pw-123456"], stream=stream)

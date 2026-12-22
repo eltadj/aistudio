@@ -502,10 +502,10 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
 
   // The candidate anchor comes first: A asks for the confirmation an anchor needs.
   await expect(panel).toHaveAttribute("data-anchor", "false");
-  await expect(page.getByTestId("review-label")).toHaveText(/^Ancre/);
+  await expect(page.getByTestId("review-label")).toHaveText(/^Officielle/);
   await page.keyboard.press("a");
   await expect(page.getByTestId("anchor-confirm")).toBeVisible();
-  await page.getByRole("button", { name: "Marquer comme ancre" }).click();
+  await page.getByRole("button", { name: "En faire la référence officielle" }).click();
   await expect(board).toHaveAttribute("data-approved", "2");
   // Claude's reading of the first view beside the anchor: estimated, launched by a person,
   // aspect by aspect and without a score (ST-17); the decision stays with the keyboard below.

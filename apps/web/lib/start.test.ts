@@ -5,6 +5,7 @@ import {
   formErrors,
   greeting,
   nextSlug,
+  styleMedia,
   universeBody,
   universeSlug,
   universeStyle,
@@ -67,8 +68,20 @@ describe("the universe form", () => {
       format: "16:9",
       episode_s: 90,
       guide: "gouache, néons verts",
-      anchors: [{ asset_id: "a1", sha256: image.sha256 }],
+      anchors: [image],
     });
+  });
+
+  it("shows the style images of a universe again, at their frame when it is known", () => {
+    const image = { asset_id: "a1", sha256: "f".repeat(64), width: 832, height: 1216 };
+    const style = universeStyle({ ...EMPTY_FORM, styleImages: [image] });
+    expect(styleMedia(style, (id) => `/m/${id}`)).toMatchObject([
+      { id: "a1", src: "/m/a1", label: "Image de style 1", width: 832, height: 1216 },
+    ]);
+    // A universe made before ST-24 kept no size.
+    const old = { anchors: [{ asset_id: "a1", sha256: image.sha256 }] };
+    expect(styleMedia(old, String)).toMatchObject([{ id: "a1", width: null, height: null }]);
+    expect(styleMedia({ format: "9:16" }, String)).toEqual([]);
   });
 
   it("sends the slug, the trimmed name and the logline as the bible's first line", () => {

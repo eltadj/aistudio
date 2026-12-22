@@ -186,7 +186,7 @@ export function ReferenceBoard({
                         {item.is_anchor && (
                           <span className="absolute top-1 left-1 inline-flex items-center gap-0.5 rounded-chip bg-candidate px-1 text-[10px] font-semibold text-canvas uppercase">
                             <Anchor aria-hidden="true" className="size-2.5" />
-                            Ancre
+                            Officielle
                           </span>
                         )}
                         {score && (
@@ -247,6 +247,7 @@ export function MeasureButton({
         label={estimate.data?.model === null && unmeasuredLabel ? unmeasuredLabel : label}
         testId={testId}
         quiet={quiet}
+        free={estimate.data?.model === null}
         estimate={estimate.data}
         estimating={estimate.isFetching}
         disabledReason={estimate.isError ? estimate.error.message : null}

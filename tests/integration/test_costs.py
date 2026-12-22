@@ -279,3 +279,26 @@ async def test_catalogue_and_estimate_say_where_the_price_comes_from(
     fake = models_["fake.image"]
     assert fake["price"] is None
     # Real back ends are listed only with their key; the price is checked in test_pricing.
+
+
+async def test_calls_that_make_no_generation_are_reported_apart(
+    app: FastAPI, api: httpx.AsyncClient, db: Database
+) -> None:
+    """ST-24: what Claude cost was in the ledger and nowhere on the Costs page."""
+    g = guard(app, db)
+    before = {o["key"]: o for o in (await api.get("/costs")).json()["other_calls"]}
+    provider = f"claude-test-{uuid.uuid4().hex[:6]}"
+    assert provider not in before
+    answered = await g.reserve(provider=provider, usd="0.16", units=1, unit="tokens", scope="lab")
+    await g.settle(answered.id, "0.0123")
+    refused = await g.reserve(provider=provider, usd="0.10", units=1, unit="tokens", scope="lab")
+    await g.release(refused.id)
+    await g.reserve(provider=provider, usd="0.05", units=1, unit="tokens", scope="lab")
+
+    report = (await api.get("/costs")).json()
+    (mine,) = [o for o in report["other_calls"] if o["key"] == provider]
+    totals = mine["totals"]
+    assert totals["generations"] == 1
+    assert totals["spent_usd"] == pytest.approx(0.0123)
+    assert totals["reserved_usd"] == pytest.approx(0.05)
+    assert provider not in {m["key"] for m in report["by_model"]}  # not a generation

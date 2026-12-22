@@ -36,7 +36,7 @@ export const ROLE_ORDER: readonly CapsuleRole[] = [
 
 /** Group titles (plural). */
 export const ROLE_GROUPS: Record<CapsuleRole, string> = {
-  anchor: "Ancres",
+  anchor: "Référence officielle",
   view: "Vues",
   expression: "Expressions",
   outfit: "Tenues",
@@ -50,7 +50,7 @@ export const ROLE_GROUPS: Record<CapsuleRole, string> = {
 
 /** One reference's name (singular). */
 export const ROLE_NAMES: Record<CapsuleRole, string> = {
-  anchor: "Ancre",
+  anchor: "Officielle",
   view: "Vue",
   expression: "Expression",
   outfit: "Tenue",
@@ -101,7 +101,7 @@ export function referenceLabel(
   item: Pick<CapsuleItem, "role" | "is_anchor" | "view_yaw" | "attrs" | "outfit_slug" | "tags">,
 ): string {
   const parts: string[] = [
-    item.is_anchor && item.role !== "anchor" ? "Ancre" : ROLE_NAMES[item.role],
+    item.is_anchor && item.role !== "anchor" ? "Officielle" : ROLE_NAMES[item.role],
   ];
   if (item.view_yaw !== null && item.view_yaw !== undefined) {
     parts.push(sidedYaw(item.view_yaw));
@@ -344,7 +344,7 @@ const CHARACTER_ROLES: AddRole[] = [
   { role: "expression", label: "Expression", asks: "expression" },
   { role: "outfit", label: "Tenue", asks: null },
   { role: "detail", label: "Détail", asks: null },
-  { role: "anchor", label: "Ancre (référence officielle)", asks: null },
+  { role: "anchor", label: "Référence officielle", asks: null },
   { role: "style", label: "Style", asks: null },
 ];
 
@@ -352,14 +352,14 @@ const LOCATION_ROLES: AddRole[] = [
   { role: "plate", label: "Plan du lieu", asks: null },
   { role: "view", label: "Perspective", asks: "yaw" },
   { role: "detail", label: "Élément fixe", asks: null },
-  { role: "anchor", label: "Ancre (référence officielle)", asks: null },
+  { role: "anchor", label: "Référence officielle", asks: null },
   { role: "style", label: "Style", asks: null },
 ];
 
 const OTHER_ROLES: AddRole[] = [
   { role: "view", label: "Vue", asks: "yaw" },
   { role: "detail", label: "Détail", asks: null },
-  { role: "anchor", label: "Ancre (référence officielle)", asks: null },
+  { role: "anchor", label: "Référence officielle", asks: null },
   { role: "style", label: "Style", asks: null },
 ];
 

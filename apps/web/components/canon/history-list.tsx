@@ -8,10 +8,7 @@ export function HistoryList({ events, names }: { events: StoredEvent[]; names: N
   return (
     <ol data-testid="entity-history" className="space-y-1 text-sm">
       {events.map((e) => (
-        <li
-          key={e.id}
-          className="grid grid-cols-[7rem_1fr_auto] gap-3 border-t border-neutral-800 py-1.5"
-        >
+        <li key={e.id} className="grid grid-cols-[7rem_1fr_auto] gap-3 border-t border-line py-1.5">
           <span className="font-mono text-xs text-ink-muted">{storyTimeLabel(e.at)}</span>
           <span className={e.superseded_by ? "text-ink-muted line-through" : ""}>
             {describeEvent(e.event, names)}

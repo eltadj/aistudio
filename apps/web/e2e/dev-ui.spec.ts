@@ -154,7 +154,7 @@ test.describe("component gallery", () => {
     await expect(chips.nth(1)).toContainText("manuel");
     await expect(chips.nth(2)).toContainText("cette génération");
     await expect(chips.nth(3)).toContainText("épinglée");
-    await expect(chips.nth(0)).toHaveAttribute("title", /Ancre d'identité/);
+    await expect(chips.nth(0)).toHaveAttribute("title", /Référence officielle/);
   });
 
   test("selection: the context chip follows the demo grid", async ({ page }) => {
@@ -278,7 +278,7 @@ test.describe("component gallery", () => {
     expect(await centreColour(laverie)).toBe("#2f6f8f");
     const landscape = (await laverie.boundingBox())!;
     expect(landscape.width / landscape.height).toBeCloseTo(16 / 9, 1);
-    await expect(cards.filter({ hasText: "Mira" })).toContainText("14 réf. · 2 ancres");
+    await expect(cards.filter({ hasText: "Mira" })).toContainText("14 réf. · 2 officielles");
     await expect(cards.filter({ hasText: "Zoé" })).toContainText("2 réf. · 4 à valider");
     await expect(cards.filter({ hasText: "Nouveau personnage" })).toHaveClass(/border-dashed/);
 
@@ -883,7 +883,7 @@ test.describe("component gallery: add to references", () => {
       "Plan du lieu",
       "Perspective",
       "Élément fixe",
-      "Ancre (référence officielle)",
+      "Référence officielle",
       "Style",
     ]);
     await expect(place.getByTestId("add-reference-active")).toContainText("(0)");
@@ -908,7 +908,11 @@ test.describe("component gallery: voice", () => {
     page,
   }) => {
     const steps = page.getByTestId("section-journey-voice").getByTestId("voice-step");
-    await expect(steps).toHaveCount(3);
+    await expect(steps).toHaveCount(4);
+    // Without a voice service the step says so and asks for nothing (ST-24).
+    const without = steps.nth(3);
+    await expect(without.getByTestId("voice-unavailable")).toContainText("sans voix");
+    await expect(without.getByRole("button")).toHaveCount(0);
 
     const empty = steps.nth(0);
     await expect(empty.getByTestId("voice-empty")).toBeVisible();

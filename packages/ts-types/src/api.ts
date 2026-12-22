@@ -2705,6 +2705,11 @@ export interface components {
              */
             generations: components["schemas"]["GenerationCostOut"][];
             /**
+             * Other Calls
+             * @description Paid calls that make no generation (Claude, visual fingerprints), per provider, for the whole studio whatever the universe asked; `totals.generations` counts the calls. Not in `totals`.
+             */
+            other_calls: components["schemas"]["CostGroupOut"][];
+            /**
              * Since
              * Format: date-time
              */
@@ -3329,7 +3334,7 @@ export interface components {
             cost_usd: number;
             /**
              * Cover Asset Id
-             * @description Latest kept output, else the latest output not rejected
+             * @description The picture to show: latest kept output, else the latest not rejected; a video's poster; null for sounds
              */
             cover_asset_id: string | null;
             /**

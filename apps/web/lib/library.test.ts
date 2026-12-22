@@ -95,9 +95,11 @@ describe("library cards", () => {
   });
 
   it("says what backs the entity", () => {
-    expect(capsuleLine({ references: 14, anchors: 2, candidates: 0 })).toBe("14 réf. · 2 ancres");
+    expect(capsuleLine({ references: 14, anchors: 2, candidates: 0 })).toBe(
+      "14 réf. · 2 officielles",
+    );
     expect(capsuleLine({ references: 1, anchors: 1, candidates: 3 })).toBe(
-      "1 réf. · 1 ancre · 3 à valider",
+      "1 réf. · 1 officielle · 3 à valider",
     );
     expect(capsuleLine({ references: 0, anchors: 0, candidates: 0 })).toBe("Aucune référence");
   });

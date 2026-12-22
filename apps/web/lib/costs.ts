@@ -1,5 +1,6 @@
 /** S17 Costs (docs/plan.md 17.5; ST-12): what the ledger rests on, in words. */
 import type { components } from "@studio/ts-types/api";
+import { type Model, modelLabel } from "./lab";
 
 export type CostReport = components["schemas"]["CostReportOut"];
 export type CostTotals = components["schemas"]["CostTotalsOut"];
@@ -20,9 +21,9 @@ export const BASIS_LABEL: Record<string, string> = {
 
 export const BASIS_HINT: Record<string, string> = {
   estimate:
-    "Réglé au montant estimé avec config/pricing.yaml : le fournisseur n’a pas donné son chiffre. Le rapprochement avec sa facturation le confirme ou le corrige.",
-  provider: "Le fournisseur a indiqué le coût exact de l’appel (par exemple usage.cost de fal).",
-  fake: "Back end de test : aucun appel payant.",
+    "Réglé au montant estimé d’après nos tarifs : le fournisseur n’a pas donné son chiffre. Le rapprochement avec sa facturation le confirme ou le corrige.",
+  provider: "Le fournisseur a indiqué le coût exact de l’appel.",
+  fake: "Modèle de test : aucun appel payant.",
   repricing: "Correction écrite parce que le tarif appliqué à l’époque était faux.",
   reconciliation: "Correction écrite d’après la facturation du fournisseur.",
 };
@@ -75,6 +76,26 @@ export function groupsOf(report: CostReport, grouping: Grouping): CostGroup[] {
     day: report.by_day,
   };
   return map[grouping];
+}
+
+/** A back end by the name the composer gives its model; its id when it left the catalogue. */
+export function backendName(id: string, models: readonly Model[]): string {
+  const model = models.find((m) => m.backend_id === id);
+  return model ? modelLabel(model) : id;
+}
+
+/** What the calls outside a generation cost together, and how many there were (ST-24). */
+export function otherCalls(report: Pick<CostReport, "other_calls">): {
+  usd: number;
+  calls: number;
+} {
+  return report.other_calls.reduce(
+    (sum, g) => ({
+      usd: sum.usd + g.totals.spent_usd,
+      calls: sum.calls + g.totals.generations,
+    }),
+    { usd: 0, calls: 0 },
+  );
 }
 
 /** Corrections in a group, all bases together. */

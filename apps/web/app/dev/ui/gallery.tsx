@@ -541,7 +541,7 @@ export function Gallery() {
             role="identity"
             source="auto"
             scope="canonical"
-            reason="Ancre d'identité, la plus proche de l'angle demandé"
+            reason="Référence officielle, la plus proche de l'angle demandé"
           />
           <RefChip
             assetId="a2"

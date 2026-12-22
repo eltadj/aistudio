@@ -84,7 +84,7 @@ test("Mira and Gus are cards with the Canon badge, Mira with her image", async (
   expect(await centreColour(image)).toBe("#e0a020");
   const box = (await image.boundingBox())!;
   expect(box.width / box.height).toBeCloseTo(768 / 1024, 2);
-  await expect(card(page, "Mira")).toContainText("Personnage · 3 réf. · 1 ancre");
+  await expect(card(page, "Mira")).toContainText("Personnage · 3 réf. · 1 officielle");
   await expect(card(page, "Mira").locator('[data-slot="tag-chip"]')).toHaveText([
     "raincoat",
     "curly hair",
