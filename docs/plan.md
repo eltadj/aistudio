@@ -2756,7 +2756,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | --- | --- | --- |
 | M4-01 | `lower_story` via l’agent cinématographe (FakeLLM en test) | Somme des durées = cible ± 2 s ; chaque réplique dans un plan. État : livré le 22 décembre 2026 |
 | M4-02 | `derive_contracts` | Le bandage gauche de Mira devient un prédicat sur chaque plan où elle apparaît. État : livré le 22 décembre 2026 |
-| M4-03 | `group_units` | Tests par propriétés : aucune unité > durée max ; ordre et couverture des plans conservés |
+| M4-03 | `group_units` | Tests par propriétés : aucune unité > durée max ; ordre et couverture des plans conservés. État : livré le 22 décembre 2026 |
 | M4-04 *(révisé)* | `plan_references` (rules-1) avec capsule en vigueur au `story_pos` et `reference_overrides` (`PUT /generation-units/{id}/reference-overrides`) | Contraintes dures respectées ; taille ≤ limite ; résultat déterministe ; une surcharge invalide seulement son unité ; une capsule v2 publiée à l’ép. 20 n’affecte pas l’ép. 19 |
 | M4-05 *(révisé)* | Dialecte Muse (Jinja2), numérotation des balises, sortie en `GenerationSpec` | Snapshots ; chaque `@ImageN` a son média ; la spec produite est acceptée par `build` des deux back ends Muse |
 | M4-06 | `cache_key`, `artifacts`, `artifact_edges`, `invalidate` | Modifier une réplique invalide seulement son unité et ses descendants |

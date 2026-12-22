@@ -154,3 +154,4 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-22 · M4-01 · Un script dont les répliques ne tiennent pas dans la durée visée est refusé avant l’appel payant (débit estimé à 14 caractères par seconde, à calibrer).
 - 2026-12-22 · M4-02 · Les prédicats tirés du canon portent un identifiant en `<plan>.auto.` et sont recalculés à chaque compilation ; ceux qu’une personne ajoute restent. Les répliques vont dans `post`, le reste dans `invariants`. Un accessoire tenu mais non placé dans le plan compte peu (`low`) : il peut être dans une poche.
 - 2026-12-22 · M4-02 · `lint_shots` lit les règles du canon plan par plan et refuse ce qui n’est pas encore dans le canon à cet instant (`not-in-canon-yet`).
+- 2026-12-22 · M4-03 · Une unité ne passe jamais d’une scène à l’autre, même dans le même lieu (la lumière change). Les groupes d’un épisode déjà découpé sont gardés tant qu’ils tiennent (`keep`) : changer un plan ne déplace pas les autres dans d’autres clips.
