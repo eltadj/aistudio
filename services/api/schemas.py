@@ -1350,6 +1350,9 @@ class ConceptOut(BaseModel):
 
 class SheetEstimateIn(_In):
     backend_id: str = Field(min_length=1)
+    video_backend_id: str | None = Field(
+        default=None, min_length=1, description="For the sets of clips; default: the first"
+    )
     sets: list[SheetSetRequest] = Field(
         default=[], max_length=10, description="Default: every set of the entity's kind"
     )
@@ -1357,6 +1360,9 @@ class SheetEstimateIn(_In):
 
 class SheetIn(_In):
     backend_id: str = Field(min_length=1)
+    video_backend_id: str | None = Field(
+        default=None, min_length=1, description="For the sets of clips; default: the first"
+    )
     sets: list[SheetSetRequest] = Field(min_length=1, max_length=10)
     confirm_usd: float | None = Field(
         default=None, ge=0, description="Required, ≥ the total, above confirm_above_usd"
@@ -1368,8 +1374,9 @@ class SheetSetOut(BaseModel):
     label: str
     cells: list[SheetCellOut]
     free: str | None = Field(
-        description="What an added cell names (expression, pose); null when it takes none"
+        description="What an added cell names (expression, pose, motion); null when it takes none"
     )
+    media: Literal["image", "video"] = "image"
     estimated_usd: float | None = Field(
         description="Its generations, one per cell; null when not asked"
     )
@@ -1379,7 +1386,9 @@ class SheetEstimateOut(BaseModel):
     """Step 7: the cost of each set asked and their total, against the caps."""
 
     concept_asset_id: UUID = Field(description="The identity reference of every set")
-    available: list[SheetSetOut] = Field(description="Every set of the kind (preset cells)")
+    available: list[SheetSetOut] = Field(
+        description="Every set of the kind a model can make here (preset cells)"
+    )
     sets: list[SheetSetOut] = Field(description="The sets asked, priced")
     estimated_usd: float = Field(description="Their total: the amount a launch would reserve")
     caps: list[CapUsageOut]

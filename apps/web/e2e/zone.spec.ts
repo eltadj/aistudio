@@ -170,7 +170,7 @@ test("a moment and a lasso on a video go as words, with the zone shown from clos
     [0.5, 0.5],
   ]);
   await expect(viewer.getByTestId("zone-precision")).toContainText("ne lit pas les contours");
-  await viewer.getByRole("textbox", { name: "Ce qui change dans la zone" }).click();
+  await viewer.getByRole("textbox", { name: "Ce qui change dans la vidéo" }).click();
   await page.keyboard.type("a red hat");
   await expect(viewer.getByTestId("zone-launch")).toBeEnabled({ timeout: 15_000 });
   await viewer.getByTestId("zone-launch").click();

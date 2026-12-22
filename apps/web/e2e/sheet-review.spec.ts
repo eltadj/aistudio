@@ -146,7 +146,8 @@ test("validated images stay whatever is made again, and the whole sheet can be v
   // One gesture for the rest.
   await expect(page.getByTestId("validate-all")).toHaveText("Tout valider (9)");
   await page.getByTestId("validate-all").click();
-  await expect(approved(page)).toHaveCount(IMAGES);
+  // One request after the other: nine of them.
+  await expect(approved(page)).toHaveCount(IMAGES, { timeout: 30_000 });
   await expect(page.getByTestId("sheet-kept")).toHaveText("12");
   await expect(page.getByTestId("next-done")).toHaveText("12 images validées sur 12");
   await expect(page.getByTestId("validate-all")).toHaveCount(0);

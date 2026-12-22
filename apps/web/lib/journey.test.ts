@@ -287,6 +287,7 @@ describe("sheet", () => {
     {
       set: "views",
       label: "Vues",
+      media: "image" as const,
       free: null,
       estimated_usd: null,
       cells: [cell("front", "Face", 0), cell("back", "Dos", 180)],
@@ -466,8 +467,22 @@ describe("sheet", () => {
       { set: "expressions", extra: ["malicieux"], only: [] },
     ]);
     const priced = [
-      { set: "views", label: "Vues", cells: [], free: null, estimated_usd: 0.24 },
-      { set: "poses", label: "Poses", cells: [], free: "pose", estimated_usd: 0.2 },
+      {
+        set: "views",
+        label: "Vues",
+        cells: [],
+        media: "image" as const,
+        free: null,
+        estimated_usd: 0.24,
+      },
+      {
+        set: "poses",
+        label: "Poses",
+        cells: [],
+        media: "image" as const,
+        free: "pose",
+        estimated_usd: 0.2,
+      },
     ];
     expect(tickedTotal(priced, ["views", "poses"])).toBeCloseTo(0.44);
     expect(tickedTotal(priced, [])).toBe(0);
@@ -478,7 +493,7 @@ describe("edit spec", () => {
   it("keeps the parent's prompt and references and the parameters an edit takes", () => {
     const parent = {
       ir_version: "1",
-      media: "image",
+      media: "image" as const,
       operator: "generate",
       backend_id: "fake.image",
       prompt: "Arthur",

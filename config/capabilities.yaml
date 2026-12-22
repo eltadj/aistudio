@@ -25,6 +25,7 @@ models:
       last_frame: false
       seed: false
       audio_out: true
+      reference_videos: true
     output_retention_days: 30
     concurrency: 4 # à calibrer against the quotas
     prompt_dialect: muse_video
@@ -46,6 +47,7 @@ models:
     label: "Muse Video 2 (fal)"
     adapter: studio_core.providers.fal_muse:FalMuseVideoBackend
     model: meta/muse-video-2
+    supports: { reference_videos: false } # its reference-to-video route takes images and sounds only
     secret: FAL_KEY
 
   # The default image model (ST-13): first image entry, so pickers offer it first.
@@ -171,7 +173,7 @@ models:
     duration_s: { min: 4, max: 30 }
     ratios: ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"]
     fps: 24
-    supports: { edit: true, continue: true, seed: true, audio_out: true }
+    supports: { edit: true, continue: true, seed: true, audio_out: true, reference_videos: true }
     cost_usd_per_s: 0.0
     concurrency: 8
     poll_interval_s: 0.01

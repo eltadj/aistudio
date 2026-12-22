@@ -10150,6 +10150,19 @@
             "maxItems": 10,
             "title": "Sets",
             "type": "array"
+          },
+          "video_backend_id": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For the sets of clips; default: the first",
+            "title": "Video Backend Id"
           }
         },
         "required": [
@@ -10162,7 +10175,7 @@
         "description": "Step 7: the cost of each set asked and their total, against the caps.",
         "properties": {
           "available": {
-            "description": "Every set of the kind (preset cells)",
+            "description": "Every set of the kind a model can make here (preset cells)",
             "items": {
               "$ref": "#/components/schemas/SheetSetOut"
             },
@@ -10263,6 +10276,19 @@
             "minItems": 1,
             "title": "Sets",
             "type": "array"
+          },
+          "video_backend_id": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For the sets of clips; default: the first",
+            "title": "Video Backend Id"
           }
         },
         "required": [
@@ -10325,11 +10351,20 @@
                 "type": "null"
               }
             ],
-            "description": "What an added cell names (expression, pose); null when it takes none",
+            "description": "What an added cell names (expression, pose, motion); null when it takes none",
             "title": "Free"
           },
           "label": {
             "title": "Label",
+            "type": "string"
+          },
+          "media": {
+            "default": "image",
+            "enum": [
+              "image",
+              "video"
+            ],
+            "title": "Media",
             "type": "string"
           },
           "set": {

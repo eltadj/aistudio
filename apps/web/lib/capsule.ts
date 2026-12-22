@@ -111,7 +111,8 @@ export function referenceLabel(
   if (item.outfit_slug) parts.push(item.outfit_slug);
   // A view or a detail of a place has no angle: its sheet cell named it, last tag (ST-23).
   const named = item.tags.at(-1);
-  if (parts.length === 1 && named && (item.role === "view" || item.role === "detail")) {
+  const saysMore = item.role === "view" || item.role === "detail" || item.role === "motion";
+  if (parts.length === 1 && named && saysMore) {
     parts.push(named.charAt(0).toLocaleUpperCase("fr") + named.slice(1));
   }
   return parts.join(" · ");
@@ -363,8 +364,12 @@ const OTHER_ROLES: AddRole[] = [
   { role: "style", label: "Style", asks: null },
 ];
 
-/** The roles an image can take for an entity of `kind`, the usual one first. */
-export function addRoles(kind: string): AddRole[] {
+/** What a clip becomes (L2-08): how the character moves. */
+const CLIP_ROLES: AddRole[] = [{ role: "motion", label: "Mouvement", asks: null }];
+
+/** The roles an image (or a clip) can take for an entity of `kind`, the usual one first. */
+export function addRoles(kind: string, media: "image" | "video" = "image"): AddRole[] {
+  if (media === "video") return CLIP_ROLES;
   if (kind === "character" || kind === "creature") return CHARACTER_ROLES;
   if (kind === "location") return LOCATION_ROLES;
   return OTHER_ROLES;

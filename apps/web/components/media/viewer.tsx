@@ -331,7 +331,7 @@ function ViewerBody({
             onClick={toggleZone}
           >
             <SquareDashedMousePointer aria-hidden="true" />
-            Modifier une zone
+            {item.kind === "video" ? "Modifier la vidéo" : "Modifier une zone"}
           </Button>
         )}
         {several && (

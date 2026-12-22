@@ -73,8 +73,11 @@ def test_committed_capabilities_load() -> None:
     fal = caps.get("fal.muse-video-2")
     assert fal.adapter.endswith("fal_muse:FalMuseVideoBackend")
     assert fal.model == "meta/muse-video-2"
-    own = {"backend_id", "adapter", "model", "secret", "cost_usd_per_s", "label"}
+    own = {"backend_id", "adapter", "model", "secret", "cost_usd_per_s", "label", "supports"}
     assert fal.model_dump(exclude=own) == meta.model_dump(exclude=own)
+    # A nested mapping merges: fal only says that a new video takes no reference video (L2-08).
+    assert meta.supports.reference_videos and not fal.supports.reference_videos
+    assert fal.supports == meta.supports.model_copy(update={"reference_videos": False})
     # Prices come from pricing.yaml, per back end (ST-12): fal's published 0.08 $/s.
     assert (fal.cost_usd_per_s, meta.cost_usd_per_s) == (0.08, 0.16)
     assert (meta.secret, fal.secret) == ("META_MODEL_API_KEY", "FAL_KEY")

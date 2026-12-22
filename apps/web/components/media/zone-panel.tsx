@@ -38,7 +38,8 @@ export function editModels(models: readonly Model[], kind: "image" | "video"): M
 
 /**
  * Change part of an image or a video (docs/plan.md S6, L2-03): the zone drawn on it, for a
- * video the moment too, what to put there, and the price. The result is a new version next to
+ * video the moment too, or all of it (someone else making the movement of a motion reference,
+ * L2-08), what to put there, and the price. The result is a new version next to
  * the source, which is never modified.
  */
 export function ZonePanel({
@@ -70,7 +71,8 @@ export function ZonePanel({
   const files = useZoneFiles(item, zone.points, { crop: !masked, atMs: zone.atMs });
   const region = regionOf(zone.points, files.data?.mask.id ?? null, zone.range);
   const written = !isEmptyPrompt(prompt);
-  const ready = Boolean(model && written && region && (!drawn || files.data));
+  // A video may change as a whole: the movement stays, what is written changes (L2-08).
+  const ready = Boolean(model && written && (region || video) && (!drawn || files.data));
   const settled = useDebounced(prompt);
   const crop = files.data?.crop;
   const explorationId = modeContext?.kind === "exploration" ? modeContext.id : null;
@@ -135,6 +137,7 @@ export function ZonePanel({
     }
   };
 
+  const title = video ? "Modifier la vidéo" : "Modifier une zone";
   const failure = files.error ?? plan.error ?? estimate.error ?? open.error ?? launch.error;
   const reason = !catalog.data
     ? "Chargement…"
@@ -142,10 +145,8 @@ export function ZonePanel({
       ? video
         ? "Aucun modèle disponible ne modifie une vidéo."
         : "Aucun modèle disponible ne modifie une image."
-      : !region
-        ? video
-          ? "Dessinez une zone ou choisissez un passage."
-          : "Dessinez la zone à changer."
+      : !region && !video
+        ? "Dessinez la zone à changer."
         : !written
           ? "Écrivez ce qui doit changer."
           : (plan.data?.problems.find((p) => p.blocking)?.message ?? null);
@@ -153,13 +154,13 @@ export function ZonePanel({
 
   return (
     <aside
-      aria-label="Modifier une zone"
+      aria-label={title}
       data-testid="zone-panel"
       data-zone={files.data ? "ready" : drawn ? "preparing" : "empty"}
       className="flex w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l border-line bg-panel p-4 text-sm"
     >
       <header className="flex items-center gap-2">
-        <h2 className="mr-auto font-semibold">Modifier une zone</h2>
+        <h2 className="mr-auto font-semibold">{title}</h2>
         <Button
           variant="ghost"
           size="icon-xs"
@@ -171,7 +172,9 @@ export function ZonePanel({
       </header>
 
       <section className="flex flex-col gap-2">
-        <h3 className="text-xs text-ink-muted">1. Dessinez sur {video ? "la vidéo" : "l’image"}</h3>
+        <h3 className="text-xs text-ink-muted">
+          {video ? "1. Dessinez une zone, ou gardez toute la vidéo" : "1. Dessinez sur l’image"}
+        </h3>
         <div className="flex items-center gap-1" role="group" aria-label="Forme de la zone">
           {SHAPES.map(({ value, label, Icon }) => (
             <button
@@ -219,8 +222,12 @@ export function ZonePanel({
       <section className="flex flex-col gap-2">
         <h3 className="text-xs text-ink-muted">2. Dites ce qui change</h3>
         <PromptEditor
-          label="Ce qui change dans la zone"
-          placeholder="Remplace le chapeau par un bonnet rouge…"
+          label={video ? "Ce qui change dans la vidéo" : "Ce qui change dans la zone"}
+          placeholder={
+            video
+              ? "Le même mouvement, avec @…, en imperméable jaune…"
+              : "Remplace le chapeau par un bonnet rouge…"
+          }
           onChange={setPrompt}
         />
       </section>

@@ -187,6 +187,10 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   `generations.sheet` (sets `audition`, `dialogue`): a reader of sheets that wants images skips `media == "audio"`.
   Several generations launched together go through `services/api/launching.py`. A paid button over an estimate query is
   `components/lab/paid-button.tsx`; sounds in a row are `lib/sequence.ts`, one at a time (`lib/now-playing.ts`).
+  Motion references (L2-08, ADR 0011): a sheet set may make clips (`media: video`, `duration_s`, `references` in
+  `config/lab_presets.yaml`), role `motion`, checked by `lab/motion.py` on promotion; never test « a sheet is images » by
+  the media of one set, read `SheetSetOut.media`. `supports.reference_videos` says a NEW video takes a reference video
+  (fal: no; replay a movement by editing the whole clip, « Modifier la vidéo »).
   Workspace (ST-21, mockups in `docs/ux/st-21`): the chosen image is the stage (`lab/inspector.tsx`, `CellStage` for a
   sheet), its technical details folded; the composer is docked. A journey shows phases (`journeyPhases(kind)`,
   `JourneyPhases` and `JourneyViews`) and one `NextBar` (what is done, what is left, the one next action; words in

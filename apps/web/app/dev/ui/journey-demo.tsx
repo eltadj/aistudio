@@ -405,6 +405,43 @@ const CANCELLED_BOARD: SheetBoard = {
   old: [],
 };
 
+/** A set of clips (L2-08): the walk validated, the turn to look at. */
+const MOTION_BOARD: SheetBoard = {
+  latestSheetId: "s-5",
+  running: false,
+  sets: [
+    {
+      set: "motions",
+      label: "Mouvements",
+      cells: (["marche", "demi-tour"] as const).map((label, i) => {
+        const still = output(`g-motion-${i}`, i + 1, "new");
+        const clip = {
+          ...still,
+          asset: {
+            ...still.asset,
+            kind: "video" as const,
+            duration_ms: 4000,
+            width: 720,
+            height: 1280,
+          },
+        };
+        return cellOf(
+          "motions",
+          i === 0 ? "walk" : "turn",
+          label,
+          { ir_version: "1", pose: label },
+          {
+            output: clip,
+            versions: [clip],
+            ...(i === 0 ? { chosen: true, reference: "approved" as const } : {}),
+          },
+        );
+      }),
+    },
+  ],
+  old: [],
+};
+
 const OLD_IMAGES: OldSheetImage[] = YAWS.slice(0, 3).map(([key, label], i) => ({
   set: "views",
   setLabel: "Vues",
@@ -480,6 +517,16 @@ export function SheetProgressDemo() {
           },
         }}
         validateAll={{ cells: 2, every: false, busy: false, onValidate: noop }}
+      />
+      <SheetProgress
+        sheetId="s-5"
+        board={MOTION_BOARD}
+        paused={false}
+        busy={false}
+        error={null}
+        onSignal={noop}
+        srcOf={outputSrc}
+        actions={{ ...ACTIONS, cellUsd: { motions: 0.32 } }}
       />
       <OldSheets images={OLD_IMAGES} busy={false} onKeep={noop} srcOf={outputSrc} />
     </div>

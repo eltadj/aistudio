@@ -277,15 +277,40 @@ class SheetSetPreset(BaseModel):
     label: str = Field(min_length=1)
     prompt: str = Field(min_length=1)
     framing: SheetFramingName | None = None
-    # The field of cells a person adds; "element" names a fixed element of a place (ST-20).
-    free: Literal["expression", "pose", "element"] | None = None
+    # The field of cells a person adds; "element" names a fixed element of a place (ST-20),
+    # "motion" says what the character does (L2-08).
+    free: Literal["expression", "pose", "element", "motion"] | None = None
     # Capsule role of its images when they become references (step 10).
-    role: Literal["view", "expression", "outfit", "detail", "plate"] = "view"
+    role: Literal["view", "expression", "outfit", "detail", "plate", "motion"] = "view"
+    # A set of clips (L2-08): one short video per cell, of `duration_s`.
+    media: Literal["image", "video"] = "image"
+    duration_s: int | None = Field(default=None, ge=1)
+    # Images sent with each cell: the concept, then the entity's approved views.
+    references: int = Field(default=1, ge=1)
     cells: list[SheetCellPreset] = Field(min_length=1, max_length=10)
     # Asked when the model takes this ratio (a place is wide); else the model's default.
     ratio: str | None = Field(default=None, pattern=r"^\d+:\d+$")
     # The approved reference carries the cell's name as a tag (a named fixed element).
     tag_cells: bool = False
+
+    @model_validator(mode="after")
+    def _clip(self) -> SheetSetPreset:
+        if (self.media == "video") != (self.duration_s is not None):
+            raise ValueError(f"set {self.label!r}: a video set, and only one, has a duration_s")
+        if (self.media == "video") != (self.role == "motion"):
+            raise ValueError(f"set {self.label!r}: a motion reference is a video")
+        return self
+
+
+class MotionConfig(BaseModel):
+    """What a clip must be to serve as a motion reference (L2-08): what the video models take
+    as an input. Its frame is one of their output sizes."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    min_s: float = Field(default=4, gt=0)
+    max_s: float = Field(default=30, gt=0)
+    fps: float = Field(default=24, gt=0)
 
 
 class LabPresetsConfig(BaseModel):
@@ -304,6 +329,13 @@ class LabPresetsConfig(BaseModel):
         "no split panels, no text.",
         min_length=1,
     )
+    # Closes the prompt of a clip instead.
+    sheet_single_clip: str = Field(
+        default="One continuous shot of one character only, fixed camera: no cut, no split "
+        "screen, no text, no speech, no music.",
+        min_length=1,
+    )
+    motion: MotionConfig = MotionConfig()
     sheet_checks: SheetChecksConfig = SheetChecksConfig()
     # The single-image rule of another kind of entity (a place: no character in it).
     sheet_single_image_by_kind: dict[str, str] = {}

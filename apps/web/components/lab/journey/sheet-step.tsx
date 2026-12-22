@@ -6,6 +6,7 @@ import {
   Ban,
   Check,
   Images,
+  Maximize2,
   Pause,
   Play,
   Plus,
@@ -13,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { ClipMark } from "@/components/media/clip-mark";
 import { Zoomable } from "@/components/media/zoomable";
 import { CostChip } from "@/components/studio/cost-chip";
 import { TagChip } from "@/components/studio/tag-chip";
@@ -77,7 +79,11 @@ const FREE_PLACEHOLDERS: Record<string, string> = {
   expression: "expression libre",
   pose: "pose libre",
   element: "nommer un élément fixe",
+  motion: "mouvement libre",
 };
+
+/** What is made for a cell: an image, or a clip (L2-08). */
+const isClip = (asset: Pick<GenerationOutput["asset"], "kind">) => asset.kind === "video";
 
 const STATE_LABELS: Record<CellState, string> = {
   waiting: "En attente",
@@ -228,6 +234,7 @@ function Cell({
             className={cn("size-full object-contain", making && "opacity-40")}
           />
         )}
+        {o && isClip(o.asset) && <ClipMark durationMs={o.asset.duration_ms} />}
         {!o && !making && (
           <AlertTriangle
             aria-hidden="true"
@@ -250,7 +257,13 @@ function Cell({
           <button
             type="button"
             aria-label={`${doubtful ? "Vérifier" : "Valider"} ${cell.label}`}
-            title={doubtful ? "Regarder avant de valider" : "Valider cette image"}
+            title={
+              doubtful
+                ? "Regarder avant de valider"
+                : isClip(o.asset)
+                  ? "Valider cette vidéo"
+                  : "Valider cette image"
+            }
             disabled={actions.busy || pending}
             data-testid={doubtful ? "cell-check" : "cell-validate"}
             onClick={() => (doubtful ? onSelect() : actions.validate(targetOf(cell), o))}
@@ -335,7 +348,25 @@ function CellStage({
         className="relative flex max-h-[clamp(13rem,calc(100dvh-30rem),46vh)] w-full items-center justify-center overflow-hidden rounded-card bg-panel"
         style={{ aspectRatio: String(cellRatio(cell)) }}
       >
-        {o ? (
+        {o && isClip(o.asset) ? (
+          <video
+            key={o.id}
+            // In the gallery the picture is inline: a poster alone.
+            src={srcOf?.(o) ? undefined : assetContentUrl(o.asset.id)}
+            poster={
+              srcOf?.(o) ??
+              (o.asset.thumbnail_asset_id ? assetContentUrl(o.asset.thumbnail_asset_id) : undefined)
+            }
+            aria-label={cell.label}
+            controls
+            loop
+            muted
+            playsInline
+            preload="metadata"
+            data-testid="cell-stage-video"
+            className="size-full object-contain"
+          />
+        ) : o ? (
           <Zoomable label={cell.label} onOpen={onOpen} className="size-full">
             {/* eslint-disable-next-line @next/next/no-img-element -- presigned media URLs */}
             <img
@@ -451,7 +482,7 @@ function CellStage({
                   title={
                     price === undefined
                       ? "Le prix n’est pas encore connu"
-                      : `Refaire cette image : environ ${formatUsd(price)}`
+                      : `Refaire : environ ${formatUsd(price)}`
                   }
                   disabled={actions.busy || pending || making || price === undefined}
                   onClick={() => actions.regenerate?.(cell)}
@@ -464,13 +495,19 @@ function CellStage({
               <Button
                 variant="outline"
                 data-testid="stage-replace"
-                title="Prendre une autre image de l’exploration"
+                title="En prendre une autre de l’exploration"
                 disabled={actions.busy || pending}
                 onClick={() => actions.replace(cell)}
               >
                 <Images aria-hidden="true" />
                 Remplacer
               </Button>
+              {o && isClip(o.asset) && (
+                <Button variant="outline" data-testid="stage-open" onClick={onOpen}>
+                  <Maximize2 aria-hidden="true" />
+                  Agrandir
+                </Button>
+              )}
               {cell.chosen && o?.id === cell.output?.id && (
                 <Button
                   variant="ghost"
@@ -611,7 +648,7 @@ export function SheetStep({
   const library = useMemo(
     () =>
       generations
-        .filter((g) => g.media === "image")
+        .filter((g) => g.media === "image" || g.media === "video")
         .flatMap((g) => g.outputs.filter((o) => o.state !== "rejected").map((o) => ({ o, g }))),
     [generations],
   );
@@ -776,7 +813,9 @@ export function SheetStep({
   ) : replacing ? (
     <ReplacePanel
       cell={replacing}
-      library={library}
+      library={library.filter(
+        ({ g }) => g.media === (available.find((s) => s.set === replacing.set)?.media ?? "image"),
+      )}
       busy={working.size > 0}
       onTake={(output) => void validate(targetOf(replacing), output)}
       onClose={() => setReplacing(null)}
@@ -1061,9 +1100,7 @@ function ReplacePanel({
       className="flex flex-col gap-2 rounded-card border border-line bg-panel p-3"
     >
       <header className="flex items-center gap-2">
-        <h3 className="mr-auto text-sm font-semibold">
-          Quelle image prendre pour « {cell.label} » ?
-        </h3>
+        <h3 className="mr-auto text-sm font-semibold">Que prendre pour « {cell.label} » ?</h3>
         <Button variant="ghost" size="sm" onClick={onClose}>
           Fermer
         </Button>
@@ -1088,7 +1125,7 @@ function ReplacePanel({
               >
                 <Thumb
                   src={assetContentUrl(o.asset.thumbnail_asset_id ?? o.asset.id)}
-                  alt="Image de l’exploration"
+                  alt={g.media === "video" ? "Vidéo de l’exploration" : "Image de l’exploration"}
                   seed={o.id}
                   ratio={String(
                     mediaRatio({ kind: "image", width: o.asset.width, height: o.asset.height }),
@@ -1290,7 +1327,7 @@ export function SheetProgress({
           <span className="font-medium text-ink tabular-nums" data-testid="sheet-count">
             {progress.done}/{progress.total}
           </span>{" "}
-          images prêtes,{" "}
+          prêtes,{" "}
           <span className="font-medium text-ink tabular-nums" data-testid="sheet-kept">
             {validated}
           </span>{" "}

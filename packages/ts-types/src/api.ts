@@ -6231,6 +6231,11 @@ export interface components {
              * @default []
              */
             sets: components["schemas"]["SheetSetRequest"][];
+            /**
+             * Video Backend Id
+             * @description For the sets of clips; default: the first
+             */
+            video_backend_id?: string | null;
         };
         /**
          * SheetEstimateOut
@@ -6239,7 +6244,7 @@ export interface components {
         SheetEstimateOut: {
             /**
              * Available
-             * @description Every set of the kind (preset cells)
+             * @description Every set of the kind a model can make here (preset cells)
              */
             available: components["schemas"]["SheetSetOut"][];
             /** Blocking */
@@ -6281,6 +6286,11 @@ export interface components {
             confirm_usd?: number | null;
             /** Sets */
             sets: components["schemas"]["SheetSetRequest"][];
+            /**
+             * Video Backend Id
+             * @description For the sets of clips; default: the first
+             */
+            video_backend_id?: string | null;
         };
         /** SheetOut */
         SheetOut: {
@@ -6306,11 +6316,17 @@ export interface components {
             estimated_usd: number | null;
             /**
              * Free
-             * @description What an added cell names (expression, pose); null when it takes none
+             * @description What an added cell names (expression, pose, motion); null when it takes none
              */
             free: string | null;
             /** Label */
             label: string;
+            /**
+             * Media
+             * @default image
+             * @enum {string}
+             */
+            media: "image" | "video";
             /** Set */
             set: string;
         };

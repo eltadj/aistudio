@@ -47,7 +47,7 @@ from services.api.schemas import (
     SheetSetOut,
     SheetSignalOut,
 )
-from studio_core.config import LabPresetsConfig
+from studio_core.config import LabPresetsConfig, SheetSetPreset
 from studio_core.db import models
 from studio_core.errors import (
     Forbidden,
@@ -80,12 +80,13 @@ def _presets(request: Request) -> LabPresetsConfig:
     return presets
 
 
-def _set_out(sheet_set: SheetSet, usd: Decimal | None, free: str | None) -> SheetSetOut:
+def _set_out(sheet_set: SheetSet, usd: Decimal | None, preset: SheetSetPreset) -> SheetSetOut:
     return SheetSetOut(
         set=sheet_set.key,
         label=sheet_set.label,
         cells=[SheetCellOut(key=c.key, label=c.label, attrs=c.attrs) for c in sheet_set.cells],
-        free=free,
+        free=preset.free,
+        media=preset.media,
         estimated_usd=None if usd is None else float(usd),
     )
 
@@ -116,21 +117,28 @@ async def estimate_sheet(
     presets = _presets(request)
     exploration = await ExplorationService(session, ui).get(exploration_id)
     sheets = CharacterSheetService(session, service, presets)
-    kind_sets = sheet_sets(presets, exploration.kind)
+    kind_sets = {
+        key: preset
+        for key, preset in sheet_sets(presets, exploration.kind).items()
+        if sheets.makes(preset)  # no video model here: no clips to offer
+    }
     asked = body.sets or [SheetSetRequest(set=key) for key in kind_sets]
-    planned = await sheets.plan(exploration, asked, body.backend_id)
+    planned = await sheets.plan(
+        exploration, asked, body.backend_id, video_backend_id=body.video_backend_id
+    )
     estimate = await _estimate(guard, planned, ui.confirm_above_usd)
     context = await sheets.context(exploration)
     blocking = estimate.blocking
     return SheetEstimateOut(
         concept_asset_id=context.concept.id,
         available=[
-            _set_out(
-                expand_set(presets, exploration.kind, SheetSetRequest(set=key)), None, preset.free
-            )
+            _set_out(expand_set(presets, exploration.kind, SheetSetRequest(set=key)), None, preset)
             for key, preset in kind_sets.items()
         ],
-        sets=[_set_out(p.sheet_set, p.usd, kind_sets[p.sheet_set.key].free) for p in planned],
+        sets=[
+            _set_out(p.sheet_set, p.usd, sheet_sets(presets, exploration.kind)[p.sheet_set.key])
+            for p in planned
+        ],
         estimated_usd=float(estimate.usd),
         caps=[CapUsageOut.of(c) for c in estimate.caps],
         blocking=None if blocking is None else blocking.scope,
@@ -169,7 +177,9 @@ async def launch_sheet(
     explorations = ExplorationService(session, ui)
     exploration = await explorations.get(exploration_id, lock=True)
     sheets = CharacterSheetService(session, service, _presets(request))
-    planned = await sheets.plan(exploration, body.sets, body.backend_id)
+    planned = await sheets.plan(
+        exploration, body.sets, body.backend_id, video_backend_id=body.video_backend_id
+    )
     estimate = await _estimate(guard, planned, ui.confirm_above_usd)
     check_launch(estimate, body.confirm_usd)
     sheet_id, generations = await sheets.create(exploration, planned, created_by=user)

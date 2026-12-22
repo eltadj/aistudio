@@ -40,6 +40,7 @@ from studio_core.db import models
 from studio_core.errors import InvalidInput, NotFound
 from studio_core.ir import CapsuleManifest, EntityRef, ReferenceAttrs, ReferenceItem, RefRole
 from studio_core.lab.generations import merge_attrs, split_attrs
+from studio_core.lab.motion import check_motion
 from studio_core.lab.sheets import SheetCell, SheetSetRequest, expand_set, sheet_sets
 from studio_core.logging import get_logger
 from studio_core.providers.budget import BudgetGuard, Estimate
@@ -547,6 +548,10 @@ class PromotionService:
             if output.state == "new":
                 output.state = "kept"
             return await capsules.approve_in_place(existing, actor=actor)
+        if role == "motion":
+            asset = await self.session.get(models.Asset, output.asset_id)
+            assert asset is not None  # foreign key
+            check_motion(asset, self.presets.motion)
         item = await capsules.add(
             entity.id,
             output.asset_id,

@@ -5,6 +5,8 @@ A sheet starts from the concept chosen at step 6 (the draft's main image). Each 
 (ADR 0008): the base prompt, the concept as identity reference, the set's phrase, the cell's
 phrase and the single-image rule. The cell gives its metadata to that image
 (`generations.sheet`, ADR 0005), so a view arrives with its angle already filled in.
+A set of clips (`media: video`, L2-08) shows how a character moves: the same cells, each a short
+video from the concept and the approved views, that become `motion` references.
 CharacterSheetWorkflow runs the generations one after the other. A person then keeps, replaces
 or regenerates each cell (`sheet_choices`); a generation of several cells is an old sheet whose
 images are never given a cell without a person.
@@ -23,7 +25,7 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.config import LabPresetsConfig, SheetSetPreset
@@ -38,6 +40,13 @@ from studio_core.lab.references import render_prompt
 from studio_core.providers.params import ParamSpec, check_params, framed_like
 
 FREE_CELL_MAX = 40  # characters of a cell a person adds
+# What an added cell asks for, by the set's free field.
+_FREE_PROMPTS = {
+    "expression": "{text} expression",
+    "pose": "{text} pose",
+    "element": "close-up of the {text}",
+    "motion": "{text}",
+}
 _STALE_TAG = re.compile(r"@(Image|Video|Audio)\d+")
 
 
@@ -99,6 +108,7 @@ class SheetContext:
     entity: models.Entity
     concept: models.Asset
     base: str  # the base prompt, rendered
+    views: tuple[models.Asset, ...] = ()  # the entity's approved views, front first
 
 
 def sheet_sets(presets: LabPresetsConfig, kind: str) -> dict[str, SheetSetPreset]:
@@ -174,10 +184,10 @@ def expand_set(presets: LabPresetsConfig, kind: str, request: SheetSetRequest) -
             SheetCell(
                 key=f"free_{len(cells) + 1}",
                 label=text,
-                prompt=f"close-up of the {text}" if field == "element" else f"{text} {field}",
+                prompt=_FREE_PROMPTS[field or ""].format(text=text),
                 attrs=ReferenceAttrs(
                     expression=text if field == "expression" else None,
-                    pose=text if field == "pose" else None,
+                    pose=text if field in ("pose", "motion") else None,
                     framing=preset.framing,
                     preset=f"{request.set}.free",
                 ),
@@ -186,9 +196,13 @@ def expand_set(presets: LabPresetsConfig, kind: str, request: SheetSetRequest) -
     return SheetSet(key=request.set, label=preset.label, cells=cells)
 
 
-def cell_prompt(base: str, name: str, preset_prompt: str, cell: SheetCell, single: str) -> str:
-    """The provider text of one cell: who (@Image1 is the concept), the set, this cell only."""
-    parts = [base, f"{name} as in @Image1.", f"{preset_prompt}.", f"{cell.prompt}.", single]
+def cell_prompt(
+    base: str, name: str, preset_prompt: str, cell: SheetCell, single: str, *, images: int = 1
+) -> str:
+    """The provider text of one cell: who (@Image1 is the concept, the next ones the approved
+    views), the set, this cell only."""
+    who = ", ".join(f"@Image{n}" for n in range(1, images + 1))
+    parts = [base, f"{name} as in {who}.", f"{preset_prompt}.", f"{cell.prompt}.", single]
     return " ".join(" ".join(p for p in parts if p).split())
 
 
@@ -226,7 +240,34 @@ class CharacterSheetService:
         concept = await self.session.get(models.Asset, entity.thumbnail_asset_id)
         if concept is None or concept.kind != "image":
             raise InvalidStateTransition("the draft's main image is not an image")
-        return SheetContext(entity=entity, concept=concept, base=await self._base(exploration))
+        return SheetContext(
+            entity=entity,
+            concept=concept,
+            base=await self._base(exploration),
+            views=await self._views(entity.id, concept.id),
+        )
+
+    async def _views(self, entity_id: UUID, concept_id: UUID) -> tuple[models.Asset, ...]:
+        """The approved views in the usual look, the closest to the front first."""
+        ci, a = models.CapsuleItem, models.Asset
+        rows = await self.session.scalars(
+            select(a)
+            .join(ci, ci.asset_id == a.id)
+            .where(
+                ci.entity_id == entity_id,
+                ci.status == "approved",
+                ci.role.in_(("anchor", "view")),
+                ci.outfit_slug.is_(None),
+                a.kind == "image",
+                a.id != concept_id,
+            )
+            .order_by(func.abs(ci.view_yaw).nulls_last(), ci.created_at, ci.id)
+        )
+        return tuple(dict.fromkeys(rows))
+
+    def makes(self, preset: SheetSetPreset) -> bool:
+        """A model that makes this set's media can run here."""
+        return bool(self.generations.backends.usable(preset.media))
 
     async def _base(self, exploration: models.Exploration) -> str:
         """The prompt that made the concept, else the profile's generation prompt."""
@@ -280,48 +321,83 @@ class CharacterSheetService:
     def spec(
         self, context: SheetContext, sheet_set: SheetSet, cell: SheetCell, backend_id: str
     ) -> GenerationSpec:
-        """One image for one cell, framed like the concept when the model takes a ratio."""
+        """One image (or clip) for one cell, framed like the concept when the model takes a
+        ratio. A set may send the approved views along (a turn shows every side)."""
         caps = self.generations.backends.capabilities(backend_id)
-        if caps.kind != "image":
-            raise InvalidInput(f"{backend_id} does not make images", field="backend_id")
         preset = sheet_sets(self.presets, context.entity.kind)[sheet_set.key]
-        params = check_params(caps.params, framing_params(preset, caps.params), "generate").params
-        concept = SpecReference(
-            item=ReferenceItem(
-                asset_id=context.concept.id,
-                sha256=context.concept.sha256,
-                media="image",
-                role=RefRole.IDENTITY,
-                entity=EntityRef(entity_id=context.entity.id, slug=context.entity.slug),
-                label=f"{context.entity.name}, concept",
-                reason="sheet: the chosen concept is the identity reference",
-            ),
-            source="pinned",
-            scope="temporary",  # rescoped by the server when priced
-        )
+        if caps.kind != preset.media:
+            raise InvalidInput(
+                f"{backend_id} does not make {preset.media}s",
+                field="backend_id" if preset.media == "image" else "video_backend_id",
+            )
+        asked = framing_params(preset, caps.params)
+        if preset.duration_s is not None:
+            shortest = caps.duration_s.min if caps.duration_s else preset.duration_s
+            asked["duration"] = max(preset.duration_s, shortest)
+        params = check_params(caps.params, asked, "generate").params
+        views = context.views[: min(preset.references, caps.max_ref_images) - 1]
+        references = [
+            SpecReference(
+                item=ReferenceItem(
+                    asset_id=asset.id,
+                    sha256=asset.sha256,
+                    media="image",
+                    role=RefRole.IDENTITY,
+                    entity=EntityRef(entity_id=context.entity.id, slug=context.entity.slug),
+                    label=f"{context.entity.name}, {label}",
+                    reason=reason,
+                ),
+                source="pinned",
+                scope="temporary",  # rescoped by the server when priced
+            )
+            for asset, label, reason in [
+                (
+                    context.concept,
+                    "concept",
+                    "sheet: the chosen concept is the identity reference",
+                ),
+                *((v, "view", "sheet: an approved view") for v in views),
+            ]
+        ]
         text = cell_prompt(
             context.base,
             context.entity.name,
             preset.prompt,
             cell,
-            self.presets.single_image(context.entity.kind),
+            self.presets.single_image(context.entity.kind)
+            if preset.media == "image"
+            else self.presets.sheet_single_clip,
+            images=len(references),
         )
         return GenerationSpec(
-            media="image",
+            media=preset.media,
             operator="generate",
             backend_id=backend_id,
             prompt=text,
-            references=[concept],
+            references=references,
             params=params,
             n_outputs=1,
             dialect=f"sheet.{sheet_set.key}",
         )
+
+    def _model(self, preset: SheetSetPreset, backend_id: str, video_backend_id: str | None) -> str:
+        """The model of a set: a set of clips takes the video model asked, else the first."""
+        if preset.media == "image":
+            return backend_id
+        if video_backend_id is not None:
+            return video_backend_id
+        usable = self.generations.backends.usable("video")
+        if not usable:
+            raise InvalidInput("no video model can run here", field="sets")
+        return usable[0].backend_id
 
     async def plan(
         self,
         exploration: models.Exploration,
         requests: Sequence[SheetSetRequest],
         backend_id: str,
+        *,
+        video_backend_id: str | None = None,
     ) -> list[PlannedSet]:
         """Each cell of each set built into its exact request and priced (nothing written)."""
         if not requests:
@@ -333,12 +409,12 @@ class CharacterSheetService:
         planned = []
         for request in requests:
             sheet_set = expand_set(self.presets, exploration.kind, request)
+            preset = sheet_sets(self.presets, exploration.kind)[request.set]
+            model = self._model(preset, backend_id, video_backend_id)
             cells = [
                 PlannedCell(
                     cell=cell,
-                    priced=await self.generations.price(
-                        self.spec(context, sheet_set, cell, backend_id)
-                    ),
+                    priced=await self.generations.price(self.spec(context, sheet_set, cell, model)),
                 )
                 for cell in sheet_set.cells
             ]

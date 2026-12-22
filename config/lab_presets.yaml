@@ -83,6 +83,30 @@ sheets:
         - { key: run, label: course, prompt: running, pose: run }
         - { key: sit, label: assis, prompt: sitting, pose: sit }
         - { key: point, label: désigne, prompt: pointing forward, pose: point }
+    # Motion references (L2-08): short clips of how the character moves. A video model takes
+    # them as an input, so they last at least 4 s, in one of its frames.
+    motions:
+      label: Mouvements
+      role: motion
+      media: video
+      duration_s: 4
+      references: 6 # the concept, then the approved views: a turn shows every side
+      prompt: >-
+        full body in frame from head to feet at all times, plain light background, natural
+        movement at a constant pace
+      framing: wide
+      ratio: "9:16"
+      free: motion
+      tag_cells: true
+      cells:
+        - key: walk
+          label: marche
+          prompt: walks toward the camera then stops, as the character always walks
+          pose: walk
+        - key: turn
+          label: demi-tour
+          prompt: standing still, slowly turns all the way around and faces the camera again
+          pose: turn
   # A place (ST-20): coherent perspectives of the same place, then its fixed elements, each
   # named by a person; the name goes with the approved reference. Its lights (L2-01) are its
   # plates: the same wide view at each time of day, for the scenes that happen then.

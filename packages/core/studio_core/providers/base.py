@@ -175,6 +175,9 @@ class Supports(_Frozen):
     upscale: bool = False
     voice_design: bool = False
     tts: bool = False  # speaks a line with a voice (a voice-design entry may not)
+    # A new video takes reference videos (motion). `max_ref_videos` alone also counts the ones
+    # an edit takes with its source: some routes accept them there only (ADR 0011).
+    reference_videos: bool = False
     voice_clip: bool = False  # tts: the voice is an audio reference, not an id (ADR 0010)
 
 

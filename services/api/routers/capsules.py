@@ -86,6 +86,7 @@ from studio_core.lab.capsule_build import (
 )
 from studio_core.lab.generations import merge_attrs
 from studio_core.lab.identity import IdentityService
+from studio_core.lab.motion import check_motion
 from studio_core.lab.versions import CapsuleVersions
 from studio_core.lab.wardrobe import wardrobe
 
@@ -136,6 +137,7 @@ async def list_capsule(
 async def add_reference(
     entity_id: UUID,
     body: CapsuleItemIn,
+    request: Request,
     session: SessionDep,
     actor: ActorDep,
     idem: IdempotencyDep,
@@ -150,6 +152,8 @@ async def add_reference(
         if body.attrs is not None
         else None
     )
+    if body.role == "motion" and (asset := await session.get(models.Asset, body.asset_id)):
+        check_motion(asset, _presets(request).motion)
     yaw = body.view_yaw if body.view_yaw is not None else (attrs or {}).get("view_yaw")
     existing = await service.live(entity_id, body.asset_id, body.role) if body.approve else None
     item = existing or await service.add(

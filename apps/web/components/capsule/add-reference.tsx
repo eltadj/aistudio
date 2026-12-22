@@ -43,7 +43,7 @@ export function AddReferenceForm({
   onSubmit,
   onClose,
 }: {
-  media: Pick<MediaItem, "label" | "src">;
+  media: Pick<MediaItem, "label" | "src"> & Partial<Pick<MediaItem, "kind">>;
   targets: readonly ReferenceTarget[];
   initialEntityId?: string | null;
   /** The approved references of the entity picked; undefined while they load. */
@@ -63,7 +63,8 @@ export function AddReferenceForm({
       : (targets[0]?.id ?? ""),
   );
   const entity = targets.find((t) => t.id === entityId);
-  const roles = addRoles(entity?.kind ?? "character");
+  const clip = media.kind === "video";
+  const roles = addRoles(entity?.kind ?? "character", clip ? "video" : "image");
   const [roleKey, setRoleKey] = useState<string>(roles[0]!.role);
   const role = roles.find((r) => r.role === roleKey) ?? roles[0]!;
   const [yaw, setYaw] = useState(0);
@@ -71,7 +72,8 @@ export function AddReferenceForm({
   const pick = (id: string) => {
     setEntityId(id);
     // Another kind has other roles: back to its usual one.
-    setRoleKey(addRoles(targets.find((t) => t.id === id)?.kind ?? "character")[0]!.role);
+    const kind = targets.find((t) => t.id === id)?.kind ?? "character";
+    setRoleKey(addRoles(kind, clip ? "video" : "image")[0]!.role);
     onEntityChange?.(id);
   };
   return (
@@ -89,7 +91,7 @@ export function AddReferenceForm({
         </Button>
       </header>
       <p className="truncate text-xs text-ink-muted" title={media.label}>
-        Image : {media.label}
+        {clip ? "Vidéo" : "Image"} : {media.label}
       </p>
       {targets.length === 0 ? (
         <p className="text-xs text-ink-muted" data-testid="add-reference-empty">
@@ -175,7 +177,9 @@ export function AddReferenceForm({
               </ul>
             )}
             <span className="text-[0.6875rem] text-ink-muted">
-              Elles partent avec chaque génération qui mentionne @{entity?.name ?? "l’entité"}.
+              {clip
+                ? "Un mouvement ne part pas tout seul : on le choisit dans les références d’une vidéo, ou on le modifie pour le rejouer."
+                : `Elles partent avec chaque génération qui mentionne @${entity?.name ?? "l’entité"}.`}
             </span>
           </div>
           {error && (
@@ -220,10 +224,11 @@ export function AddReferenceForm({
   );
 }
 
-/** The viewer's « Ajouter aux références » button and its form, for an image it shows. */
+/** The viewer's « Ajouter aux références » button and its form, for an image or a clip it
+ * shows; a clip becomes a motion reference (L2-08), checked by the server. */
 export function AddReference({ media }: { media: MediaItem }) {
   const [open, setOpen] = useState(false);
-  if (media.kind !== "image" || !media.assetId) return null;
+  if (media.kind === "audio" || !media.assetId) return null;
   return (
     <div className="relative">
       <Button
@@ -248,7 +253,9 @@ export function AddReference({ media }: { media: MediaItem }) {
 function ConnectedForm({ media, onClose }: { media: MediaItem; onClose: () => void }) {
   const { universeId } = useFrame();
   const targets = useReferenceTargets(universeId);
-  const list = targets.data ?? [];
+  const list = (targets.data ?? []).filter(
+    (t) => media.kind !== "video" || t.kind === "character" || t.kind === "creature",
+  );
   const first =
     media.entityId && list.some((t) => t.id === media.entityId) ? media.entityId : list[0]?.id;
   const [entityId, setEntityId] = useState<string | null>(null);

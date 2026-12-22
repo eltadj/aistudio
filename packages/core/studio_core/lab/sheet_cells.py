@@ -152,8 +152,9 @@ class SheetCellService:
         if row is None or row[1].exploration_id != exploration.id:
             raise NotFound(f"output {output_id} is not an image of this exploration")
         output, generation = row
-        if generation.media != "image":
-            raise InvalidInput("a sheet cell takes an image", field="output_id")
+        preset = sheet_sets(self.presets, exploration.kind)[set_key]
+        if generation.media != preset.media:
+            raise InvalidInput(f"this sheet cell takes a {preset.media}", field="output_id")
         if output.state == "rejected":
             raise InvalidInput("a rejected image cannot take a cell", field="output_id")
         issues = output_issues(output, generation)

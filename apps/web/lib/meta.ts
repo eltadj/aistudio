@@ -20,6 +20,7 @@ export const POSES: Choice[] = [
   { value: "run", label: "Course" },
   { value: "sit", label: "Assis" },
   { value: "point", label: "Désigne" },
+  { value: "turn", label: "Demi-tour" },
 ];
 
 export const LIGHTINGS: Choice[] = [

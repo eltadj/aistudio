@@ -28,7 +28,7 @@ from studio_core.lab.launcher import TemporalLauncher
 from studio_core.lab.runner import LabDeps
 from studio_core.media import MediaTools
 from studio_core.providers.budget import BudgetGuard
-from studio_core.providers.fake import FakeImageBackend
+from studio_core.providers.fake import FakeImageBackend, FakeVideoBackend
 from tests.conftest import make_settings, make_token
 from tests.workflows.test_lab_api_temporal import ASSETS, CAPS, CONFIG, FAST, finished
 
@@ -38,7 +38,10 @@ VIEW_YAWS = [0, -45, 45, -90, 90, 180]
 
 def pool(latency_s: float = 0.0) -> BackendPool:
     image = FakeImageBackend(CAPS.get("fake.image"), cost_usd_per_image=0.04, latency_s=latency_s)
-    return BackendPool(CAPS, include_fakes=True, adapters={"fake.image": image})
+    video = FakeVideoBackend(CAPS.get("fake.video"), cost_usd_per_s=0.05, latency_s=latency_s)
+    return BackendPool(
+        CAPS, include_fakes=True, adapters={"fake.image": image, "fake.video": video}
+    )
 
 
 def key() -> dict[str, str]:
@@ -132,10 +135,12 @@ async def test_a_sheet_makes_views_with_their_angle_and_expressions(
             ("views", 6),
             ("expressions", 6),
             ("poses", 5),
+            ("motions", 2),
         ]
-        assert [s["free"] for s in estimate["available"]] == [None, "expression", "pose"]
-        assert [s["estimated_usd"] for s in estimate["sets"]] == [0.24, 0.24, 0.2]
-        assert estimate["estimated_usd"] == 0.68 and not estimate["requires_confirmation"]
+        assert [s["free"] for s in estimate["available"]] == [None, "expression", "pose", "motion"]
+        assert [s["media"] for s in estimate["available"]] == ["image"] * 3 + ["video"]
+        assert [s["estimated_usd"] for s in estimate["sets"]] == [0.24, 0.24, 0.2, 0.4]
+        assert estimate["estimated_usd"] == 1.08
 
         sets = [{"set": "views"}, {"set": "expressions", "extra": ["malicieux"]}]
         r = await api.post(
@@ -182,6 +187,81 @@ async def test_a_sheet_makes_views_with_their_angle_and_expressions(
         ]
         feed = (await api.get("/generations", params={"exploration_id": arthur["id"]})).json()
         assert sum(1 for g in feed["items"] if g["sheet"]) == 13
+
+
+async def test_a_set_of_clips_gives_motion_references(
+    db: Database, object_store: ObjectStore, temporal_client: Client, migrated_url: str
+) -> None:
+    """L2-08: walk and turn as short videos from the concept and the approved views; a person
+    approves one in its cell and it becomes a `motion` reference, never an identity image."""
+    async with studio(db, object_store, temporal_client, migrated_url) as api:
+        arthur = await with_concept(api)
+        base = f"/explorations/{arthur['id']}/character-sheet"
+        r = await api.post(
+            base,
+            json={
+                "backend_id": "fake.image",
+                "sets": [{"set": "views", "only": ["front", "back"]}],
+            },
+            headers=key(),
+        )
+        views = [await finished(api, g["id"]) for g in r.json()["generations"]]
+        for cell, view in zip(("front", "back"), views, strict=True):
+            r = await api.post(
+                f"{base}/cells/views/{cell}/approve",
+                json={"output_id": view["outputs"][0]["id"], "confirm": True},
+            )
+            assert r.status_code == 200, r.text
+
+        sets = [{"set": "motions", "extra": ["salue de la main"]}]
+        r = await api.post(f"{base}/estimate", json={"backend_id": "fake.image", "sets": sets})
+        assert r.json()["estimated_usd"] == 0.6, r.text  # three clips of 4 s at 0.05 $/s
+        r = await api.post(
+            base, json={"backend_id": "fake.image", "sets": sets, "confirm_usd": 1}, headers=key()
+        )
+        assert r.status_code == 202, r.text
+        clips = [await finished(api, g["id"]) for g in r.json()["generations"]]
+        assert [(g["media"], g["backend_id"], g["status"]) for g in clips] == [
+            ("video", "fake.video", "completed")
+        ] * 3
+        assert [g["sheet"]["cells"][0]["label"] for g in clips] == [
+            "marche",
+            "demi-tour",
+            "salue de la main",
+        ]
+        # The concept first, then the approved views; the text names them.
+        images = [ref["item"]["asset_id"] for ref in clips[1]["spec"]["references"]]
+        assert images == [
+            arthur["concept_asset_id"],
+            *(v["outputs"][0]["asset"]["id"] for v in views),
+        ]
+        prompt = clips[1]["spec"]["prompt"]
+        assert "Arthur as in @Image1, @Image2, @Image3." in prompt
+        assert "turns all the way around" in prompt and "no cut" in prompt
+        turn = clips[1]["outputs"][0]
+        assert turn["asset"]["kind"] == "video" and turn["asset"]["duration_ms"] >= 4000 - 42
+        assert (turn["asset"]["width"], turn["asset"]["height"]) == (720, 1280)
+
+        # A clip takes no image cell, an image no clip cell.
+        for set_key, cell, output in (
+            ("views", "front", turn),
+            ("motions", "turn", views[0]["outputs"][0]),
+        ):
+            r = await api.put(
+                f"{base}/cells/{set_key}/{cell}", json={"output_id": output["id"], "confirm": True}
+            )
+            assert r.status_code == 422, r.text
+        r = await api.post(
+            f"{base}/cells/motions/turn/approve", json={"output_id": turn["id"], "confirm": False}
+        )
+        assert r.status_code == 200, r.text
+        item = r.json()["item"]
+        assert (item["role"], item["status"], item["asset"]["kind"]) == (
+            "motion",
+            "approved",
+            "video",
+        )
+        assert item["tags"] == ["demi-tour"] and item["attrs"]["pose"] == "turn"
 
 
 async def test_a_sheet_is_paused_then_cancelled(

@@ -114,7 +114,9 @@ async def plan_prompt(
     reserved = 1 if caps.kind == "image" and operator in SOURCE_OPERATORS else 0
     limits = Limits(
         images=max(0, caps.max_ref_images - reserved),
-        videos=caps.max_ref_videos,
+        videos=caps.max_ref_videos
+        if operator in SOURCE_OPERATORS or caps.supports.reference_videos
+        else 0,
         audios=caps.max_ref_audios,
     )
     plan = plan_lab_references(

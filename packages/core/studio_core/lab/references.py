@@ -569,6 +569,14 @@ def apply_overrides(
     return unique
 
 
+_NOT_TAKEN = {
+    "image": "Ce modèle ne prend pas d’image de référence : retirez-la.",
+    "video": "Ce modèle ne prend pas de vidéo de référence pour une nouvelle vidéo : retirez-la, "
+    "ou modifiez la vidéo elle-même pour garder son mouvement.",
+    "audio": "Ce modèle ne prend pas de son de référence : retirez-le.",
+}
+
+
 def _check(
     references: Sequence[SpecReference], limits: Limits, entities: Sequence[MentionedEntity]
 ) -> list[Problem]:
@@ -579,7 +587,9 @@ def _check(
         ("audio", limits.audios),
     ):
         count = sum(1 for r in references if r.item.media == media)
-        if count > limit:
+        if count and limit == 0:
+            problems.append(Problem("not_taken", _NOT_TAKEN[media], blocking=True))
+        elif count > limit:
             problems.append(
                 Problem(
                     "over_limit",

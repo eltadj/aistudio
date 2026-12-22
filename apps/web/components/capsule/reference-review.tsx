@@ -6,6 +6,7 @@ import { LifecycleBadge } from "@/components/studio/lifecycle-badge";
 import { TagChip } from "@/components/studio/tag-chip";
 import { Thumb } from "@/components/studio/thumb";
 import { Button } from "@/components/ui/button";
+import { ClipMark } from "@/components/media/clip-mark";
 import { Zoomable } from "@/components/media/zoomable";
 import { assetContentUrl } from "@/lib/browser-api";
 import { type CapsuleItem, REJECT_REASONS, referenceLabel, reviewKey } from "@/lib/capsule";
@@ -26,7 +27,8 @@ export function assetRatio(asset: Pick<Asset, "width" | "height">): number {
   return mediaRatio({ kind: "image", width: asset.width, height: asset.height });
 }
 
-/** A reference's image at its real ratio, `height` pixels high. */
+/** A reference at its real ratio, `height` pixels high: its image, or a clip (L2-08), a still
+ * as a thumbnail and playing at full size. */
 export function RefImage({
   asset,
   alt,
@@ -50,11 +52,27 @@ export function RefImage({
 }) {
   const ratio = assetRatio(asset);
   const box = maxWidth ? fitBox(ratio, maxWidth, height) : { width: height * ratio, height };
+  const place = { height: Math.round(box.height), width: Math.round(box.width) };
+  const clip = asset.kind === "video";
+  if (clip && size === "full") {
+    return (
+      <video
+        src={srcOf(asset, "full")}
+        poster={srcOf(asset, "thumb")}
+        aria-label={alt}
+        controls
+        loop
+        muted
+        playsInline
+        preload="metadata"
+        style={place}
+        data-testid="reference-video"
+        className={cn("block shrink-0 rounded-chip object-contain", className)}
+      />
+    );
+  }
   const picture = (
-    <span
-      className="block shrink-0"
-      style={{ height: Math.round(box.height), width: Math.round(box.width) }}
-    >
+    <span className="relative block shrink-0" style={place}>
       <Thumb
         src={srcOf(asset, size)}
         alt={alt}
@@ -62,6 +80,7 @@ export function RefImage({
         ratio={String(ratio)}
         className={cn("h-full w-full object-contain", className)}
       />
+      {clip && height >= 56 && <ClipMark durationMs={asset.duration_ms} />}
     </span>
   );
   return onOpen ? (
@@ -73,14 +92,14 @@ export function RefImage({
   );
 }
 
-/** Opens the viewer on a reference among `items` (their images, in order), with the
+/** Opens the viewer on a reference among `items` (their images and clips, in order), with the
  * actions that apply to the one shown. */
 export function useOpenReferences(
   items: readonly CapsuleItem[],
   srcOf: AssetSrc = storedSrc,
   actions?: ViewerActions,
 ) {
-  const images = items.filter((i) => i.asset.kind === "image");
+  const images = items.filter((i) => i.asset.kind !== "audio");
   const openViewer = useViewer(
     images.map((i) => ({
       ...assetMedia(i.asset, referenceLabel(i), i.id),

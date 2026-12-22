@@ -548,3 +548,21 @@ def test_tags_are_numbered_per_media() -> None:
         "@Audio1",
         "@Video2",
     ]
+
+
+def test_a_reference_the_model_never_takes_is_said_before_the_estimate() -> None:
+    """L2-08: fal makes a new video from images and sounds only."""
+    clip = ReferenceItem(
+        asset_id=uid(900),
+        sha256=f"{900:064x}",
+        media="video",
+        role=RefRole.MOTION,
+        label="marche",
+        reason="choisie à la main",
+    )
+    override = [ReferenceOverride(op="add", item=clip)]
+    refused = plan([MIRA], limits=Limits(images=4, videos=0, audios=0), overrides=override)
+    assert [(p.code, p.blocking) for p in refused.problems] == [("not_taken", True)]
+    assert "modifiez la vidéo elle-même" in refused.problems[0].message
+    taken = plan([MIRA], limits=Limits(images=4, videos=1, audios=0), overrides=override)
+    assert taken.problems == [] and taken.count("video") == 1
