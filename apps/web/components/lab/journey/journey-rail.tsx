@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, Sparkles } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { journeyPhases, phaseIndex, railEntry } from "@/lib/journey";
 import { cn } from "@/lib/utils";
+import { useNextSlot } from "./next-slot";
 
 /**
  * The phases of the journey (docs/plan.md 17.7, S5; ST-21): four or five names, those already
@@ -128,9 +129,15 @@ export interface NextAction {
   done: string;
   /** What remains, or what the action will do. */
   left: string;
+  /** What Claude offers at this step. */
+  claude?: string;
   /** The one thing to do next; none at the end of the journey. */
   action?: {
     label: string;
+    /** What it says when the step has something to do first: « Passer sans fiche ». */
+    skipLabel?: string;
+    /** Something else on the screen comes first (a question to answer). */
+    quiet?: boolean;
     onClick: () => void;
     disabled?: boolean;
     testId?: string;
@@ -142,9 +149,12 @@ export interface NextAction {
 /**
  * The bar at the foot of every step (ST-21, audit #1 and #4): what is done, what remains, and
  * the one next action. It is always there, so the journey never leaves a person looking for a
- * button.
+ * button. When the step has something to do first (a paid launch, an approval), that action is
+ * the main button, through `NextSlot`, and moving on steps back beside it (ST-23).
  */
 export function NextBar({ next, children }: { next: NextAction; children?: ReactNode }) {
+  const slot = useNextSlot();
+  const later = Boolean(next.action && (slot?.claimed || next.action.quiet));
   return (
     <footer
       data-testid="next-bar"
@@ -157,20 +167,36 @@ export function NextBar({ next, children }: { next: NextAction; children?: React
         <p className="text-sm text-ink-muted" data-testid="next-left">
           {next.left}
         </p>
+        {next.claude && (
+          <p
+            className="mt-0.5 flex items-center gap-1 text-xs text-claude-ink"
+            data-testid="next-claude"
+          >
+            <Sparkles aria-hidden="true" className="size-3 shrink-0" />
+            {next.claude}
+          </p>
+        )}
       </div>
       {children}
+      {next.action && !later && !next.action.disabled && (
+        <span className="text-xs text-ink-muted" data-testid="next-cost">
+          Gratuit
+        </span>
+      )}
       {next.action && (
         <Button
           size="lg"
+          variant={later ? "ghost" : undefined}
           data-testid={next.action.testId ?? "journey-next"}
           data-step={next.action.step}
           disabled={next.action.disabled}
           onClick={next.action.onClick}
         >
-          {next.action.label}
-          <ArrowRight aria-hidden="true" />
+          {(later && next.action.skipLabel) || next.action.label}
+          {!later && <ArrowRight aria-hidden="true" />}
         </Button>
       )}
+      <div ref={slot?.setNode} data-testid="next-slot" className="flex items-center empty:hidden" />
     </footer>
   );
 }

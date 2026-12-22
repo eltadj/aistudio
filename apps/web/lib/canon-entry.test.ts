@@ -90,10 +90,10 @@ describe("diff card", () => {
         detail: "Personnage · arthur-penn · « Arthur Penn » · noyau (3 attributs)",
       },
       { type: "SurfaceAttributeSet", detail: "Tenue : mustard jumper" },
-      { type: "CapsuleVersionPublished", detail: "v1 · 9 références · manifeste 7c1e2f9a…" },
+      { type: "CapsuleVersionPublished", detail: "v1 · 9 références" },
     ]);
     const [, , published] = diffLines(changeSet().ops);
-    expect(published!.detail).toBe("v1 · manifeste 7c1e2f9a…");
+    expect(published!.detail).toBe("v1");
     expect(diffLines([{ event: { type: "Moved" } }])).toEqual([{ type: "Moved", detail: "" }]);
   });
 

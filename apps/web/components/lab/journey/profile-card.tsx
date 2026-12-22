@@ -18,6 +18,7 @@ import {
 } from "@/lib/journey";
 import { toApiPromptDoc } from "@/lib/prompt-doc";
 import { cn } from "@/lib/utils";
+import { NextButton, NextSlot } from "./next-slot";
 
 const INPUT =
   "h-7 w-full min-w-0 rounded-chip border border-line-strong bg-raised px-2 text-sm text-ink placeholder:text-ink-muted disabled:opacity-60";
@@ -296,10 +297,17 @@ export function ProfileCard({
       </div>
       <footer className="flex flex-wrap items-end justify-between gap-2 border-t border-claude/30 pt-3">
         <div className="flex gap-2">
-          <Button data-testid="profile-apply" disabled={disabled || applying} onClick={apply}>
-            <Check aria-hidden="true" />
-            {applying ? "Application…" : "Appliquer"}
-          </Button>
+          <NextSlot when={claude}>
+            <NextButton
+              variant={claude ? undefined : "outline"}
+              data-testid="profile-apply"
+              disabled={disabled || applying}
+              onClick={apply}
+            >
+              <Check aria-hidden="true" />
+              {applying ? "Application…" : claude ? "Appliquer la fiche" : "Appliquer"}
+            </NextButton>
+          </NextSlot>
           {onIgnore && (
             <Button variant="ghost" disabled={applying} onClick={onIgnore}>
               Ignorer

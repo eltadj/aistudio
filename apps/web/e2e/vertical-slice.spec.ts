@@ -171,7 +171,7 @@ test("vertical slice: from a description to a 6 s video, every paid step priced 
   await expect(profile.getByRole("textbox", { name: "Nom", exact: true })).toHaveValue(
     "Arthur Penn",
   );
-  await profile.getByTestId("profile-apply").click();
+  await page.getByTestId("profile-apply").click();
   await expect(page).toHaveURL(/[?&]step=4/);
 
   // 3 · Four concepts, priced then launched; two compared; the first chosen.

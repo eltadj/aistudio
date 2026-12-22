@@ -35,7 +35,7 @@ from studio_core.ir.lab import GenerationSpec, ReferenceAttrs, SpecReference
 from studio_core.ir.prompt import MentionSegment, PromptDoc
 from studio_core.lab.generations import GenerationService, Priced
 from studio_core.lab.references import render_prompt
-from studio_core.providers.params import ParamSpec, check_params
+from studio_core.providers.params import ParamSpec, check_params, framed_like
 
 FREE_CELL_MAX = 40  # characters of a cell a person adds
 _STALE_TAG = re.compile(r"@(Image|Video|Audio)\d+")
@@ -191,11 +191,12 @@ def cell_prompt(base: str, name: str, preset_prompt: str, cell: SheetCell, singl
 
 
 def framing_params(preset: SheetSetPreset, params: Mapping[str, ParamSpec]) -> dict[str, Any]:
-    """The set's ratio when the model takes it, else nothing (the model's default)."""
-    takes = params.get("ratio")
-    if preset.ratio is None or takes is None or preset.ratio not in (takes.values or []):
+    """The model's frame closest to the set's ratio, as a ratio or as a size (ST-23); nothing
+    when the set asks for none or the model lets nobody choose."""
+    if preset.ratio is None:
         return {}
-    return {"ratio": preset.ratio}
+    width, height = (int(side) for side in preset.ratio.split(":"))
+    return dict(framed_like(params, width, height, "generate"))
 
 
 class CharacterSheetService:

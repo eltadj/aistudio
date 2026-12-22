@@ -227,12 +227,15 @@ export function MeasureButton({
   label,
   unmeasuredLabel,
   testId,
+  quiet,
 }: {
   entityId: string;
   label: string;
   /** The label when no embedder is configured: the check then gives no score (ST-17). */
   unmeasuredLabel?: string;
   testId: string;
+  /** Not the main action of the screen. */
+  quiet?: boolean;
 }) {
   const estimate = useBuildEstimate(entityId);
   const build = useBuildCapsule(entityId);
@@ -243,6 +246,7 @@ export function MeasureButton({
       <LaunchButton
         label={estimate.data?.model === null && unmeasuredLabel ? unmeasuredLabel : label}
         testId={testId}
+        quiet={quiet}
         estimate={estimate.data}
         estimating={estimate.isFetching}
         disabledReason={estimate.isError ? estimate.error.message : null}

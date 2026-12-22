@@ -159,7 +159,10 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   Workspace (ST-21, mockups in `docs/ux/st-21`): the chosen image is the stage (`lab/inspector.tsx`, `CellStage` for a
   sheet), its technical details folded; the composer is docked. A journey shows phases (`journeyPhases(kind)`,
   `JourneyPhases` and `JourneyViews`) and one `NextBar` (what is done, what is left, the one next action; words in
-  `lib/journey-next.ts`): never add a « Continuer » inside a step. A launch shows through `showLaunched`
+  `lib/journey-next.ts`): never add a « Continuer » inside a step. One main button per screen (ST-23): a step puts
+  its own action in the bar with `NextSlot` (`journey/next-slot.tsx`), other launches are `quiet`;
+  `e2e/creator-journeys.spec.ts` checks it at every step of both journeys, by clicks only. A change of view in the
+  same page goes through `replaceUrl` (`lib/url.ts`), never `router.replace`. A launch shows through `showLaunched`
   (`lib/lab-queries.ts`): never await a list refresh in a launch mutation. Library views: `LIBRARY_VIEWS`. No milestone
   name or internal word (job, change set, manifest) on screen outside « Détails techniques ».
   Design tokens live in `apps/web/app/globals.css`; reuse `components/studio` (LifecycleBadge,

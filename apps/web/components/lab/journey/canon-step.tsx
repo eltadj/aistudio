@@ -40,6 +40,7 @@ import type { Lifecycle } from "@/lib/lifecycle";
 import { useGoldenRecord } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { NextButton, NextSlot } from "./next-slot";
 
 /** Branch of the published canon; episode branches arrive with episodes (M5). */
 const MAIN = "main";
@@ -141,6 +142,7 @@ export function CanonStepView({
   onReject,
   onEdit,
   onExperiment,
+  onTestVideo,
   onBack,
   place = false,
 }: {
@@ -168,6 +170,8 @@ export function CanonStepView({
   onReject: (reason: string) => void;
   onEdit: () => void;
   onExperiment: () => void;
+  /** A new exploration open on a video with the character (ST-23); nothing is launched. */
+  onTestVideo: () => void;
   onBack: () => void;
 }) {
   const episodeId = useId();
@@ -243,19 +247,21 @@ export function CanonStepView({
               <ArrowLeft aria-hidden="true" />
               Revoir la carte d’identité
             </Button>
-            <div className="flex items-center gap-3">
-              <span className="text-xs text-ink-muted">
-                Gratuit · une personne approuve ensuite
-              </span>
-              <Button
-                data-testid="propose-canon"
-                disabled={disabled || blocked !== null || busy !== null}
-                onClick={onPropose}
-              >
-                <Stamp aria-hidden="true" />
-                {busy === "propose" ? "Proposition…" : "Proposer au canon"}
-              </Button>
-            </div>
+            <NextSlot>
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-ink-muted">
+                  Gratuit · une personne approuve ensuite
+                </span>
+                <NextButton
+                  data-testid="propose-canon"
+                  disabled={disabled || blocked !== null || busy !== null}
+                  onClick={onPropose}
+                >
+                  <Stamp aria-hidden="true" />
+                  {busy === "propose" ? "Proposition…" : "Proposer au canon"}
+                </NextButton>
+              </div>
+            </NextSlot>
           </div>
         </div>
       )}
@@ -319,14 +325,19 @@ export function CanonStepView({
               >
                 Modifier
               </Button>
-              <Button
-                data-testid="approve-canon"
-                disabled={disabled || busy !== null}
-                onClick={onApprove}
-              >
-                <Stamp aria-hidden="true" />
-                {busy === "approve" ? "Entrée au canon…" : "Approuver et faire entrer au canon"}
-              </Button>
+              <NextSlot>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs text-ink-muted">Gratuit</span>
+                  <NextButton
+                    data-testid="approve-canon"
+                    disabled={disabled || busy !== null}
+                    onClick={onApprove}
+                  >
+                    <Stamp aria-hidden="true" />
+                    {busy === "approve" ? "Entrée au canon…" : "Approuver et faire entrer au canon"}
+                  </NextButton>
+                </div>
+              </NextSlot>
             </div>
           )}
         </div>
@@ -343,7 +354,7 @@ export function CanonStepView({
                   : `${name} est approuvé sur ${last?.branch ?? "sa branche"}`}
               </p>
               <p className="text-xs text-ink-muted">
-                {capsuleVersion !== null && `Capsule v${capsuleVersion}. `}
+                {capsuleVersion !== null && `Carte d’identité v${capsuleVersion}. `}
                 Mentionnez @{name} partout. Le Lab ne le modifie plus directement : chaque essai
                 part d’un nouveau brouillon.
               </p>
@@ -355,17 +366,34 @@ export function CanonStepView({
                 Ouvrir la fiche
               </Link>
             </Button>
-            {place ? (
-              <Button data-testid="use-in-scene" disabled={busy !== null} onClick={onExperiment}>
-                <Clapperboard aria-hidden="true" />
-                Utiliser dans une scène
-              </Button>
-            ) : (
-              <Button data-testid="experiment-with" disabled={busy !== null} onClick={onExperiment}>
+            {!place && (
+              <Button
+                variant="outline"
+                data-testid="experiment-with"
+                disabled={busy !== null}
+                onClick={onExperiment}
+              >
                 <FlaskConical aria-hidden="true" />
                 Expérimenter avec {name}
               </Button>
             )}
+            <NextSlot>
+              {place ? (
+                <NextButton
+                  data-testid="use-in-scene"
+                  disabled={busy !== null}
+                  onClick={onExperiment}
+                >
+                  <Clapperboard aria-hidden="true" />
+                  Utiliser dans une scène
+                </NextButton>
+              ) : (
+                <NextButton data-testid="test-video" disabled={busy !== null} onClick={onTestVideo}>
+                  <Clapperboard aria-hidden="true" />
+                  Préparer une vidéo test
+                </NextButton>
+              )}
+            </NextSlot>
           </div>
         </div>
       )}
@@ -475,6 +503,17 @@ export function CanonStep({
       }
       onReject={(reason) => changeSetId && reject.mutate({ changeSetId, reason })}
       onEdit={() => changeSetId && reject.mutate({ changeSetId, reason: EDIT_REASON })}
+      onTestVideo={() =>
+        experiment.mutate(
+          {
+            id: entity.id,
+            slug: entity.slug,
+            name: entity.name,
+            title: `Vidéo test · ${entity.name}`,
+          },
+          { onSuccess: (x) => router.push(`/u/${universeSlug}/lab/${x.id}?media=video`) },
+        )
+      }
       onExperiment={() =>
         experiment.mutate(
           {

@@ -155,6 +155,7 @@ function Demo({
       onReject={noop}
       onEdit={noop}
       onExperiment={noop}
+      onTestVideo={noop}
       onBack={noop}
     />
   );

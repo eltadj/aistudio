@@ -22,6 +22,8 @@ export interface JourneyFacts {
   sheet: { total: number; made: number; validated: number; waiting: string[]; running: boolean };
   references: { approved: number; candidates: number };
   voice: boolean;
+  /** Voices were proposed and wait to be listened to. */
+  voices: number;
   /** The last check of the identity card, or null before any. */
   check: { complete: boolean; missing: string[] } | null;
   inCanon: boolean;
@@ -38,7 +40,8 @@ export function listed(names: readonly string[]): string {
 
 const count = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
-export function journeyFacts(f: JourneyFacts): { done: string; left: string } {
+/** What is done and what remains, for the step. */
+function progress(f: JourneyFacts): { done: string; left: string } {
   const place = f.kind === "location";
   switch (railEntry(f.step, f.kind).key) {
     case "describe":
@@ -115,6 +118,9 @@ export function journeyFacts(f: JourneyFacts): { done: string; left: string } {
           : "Elles accompagneront chaque nouvelle image.",
       };
     case "voice":
+      if (!f.voice && f.voices > 0) {
+        return { done: "Des voix à écouter", left: "Choisissez la sienne, ou refaites-en." };
+      }
       return {
         done: f.voice ? "La voix est choisie" : "La voix est facultative",
         left: f.voice ? "Elle fait partie de son identité." : "Vous pourrez la choisir plus tard.",
@@ -140,4 +146,47 @@ export function journeyFacts(f: JourneyFacts): { done: string; left: string } {
             left: "Au canon, toute modification passera par votre accord.",
           };
   }
+}
+
+/** What Claude offers at this step (ST-23), in one sentence; each is something it does here. */
+function offer(f: JourneyFacts): string {
+  const place = f.kind === "location";
+  switch (railEntry(f.step, f.kind).key) {
+    case "describe":
+      return "Claude écrira la fiche à partir de votre idée.";
+    case "structure":
+      return f.profiled
+        ? "Claude a préparé le prompt des premières images."
+        : place
+          ? "Claude propose un nom, une architecture, des matières et des interdits."
+          : "Claude propose un nom, des traits permanents, des couleurs et des interdits.";
+    case "concepts":
+      if (f.images > 0) return "Claude peut changer un détail de l’image affichée.";
+      return place
+        ? "Claude propose des directions vraiment différentes."
+        : "Claude a préparé le prompt à partir de la fiche.";
+    case "compare":
+      return "Claude peut comparer ces images et dire laquelle garder.";
+    case "sheet":
+      return f.sheet.total === 0
+        ? "Chaque image part du concept : Claude n’a rien à deviner."
+        : "Claude peut changer un détail de l’image affichée.";
+    case "tags":
+      return "Claude propose des étiquettes pour l’image choisie.";
+    case "references":
+      return "Claude peut comparer une image aux références validées.";
+    case "voice":
+      return "Claude propose une description de voix et une réplique d’essai.";
+    case "capsule":
+      return "Claude s’appuiera sur ces images dans chaque scène.";
+    default:
+      return f.inCanon
+        ? "Claude connaît maintenant son identité et son histoire."
+        : "Claude pourra ensuite l’employer dans vos scènes.";
+  }
+}
+
+/** The words of the bar: what is done, what remains, what Claude offers. */
+export function journeyFacts(f: JourneyFacts): { done: string; left: string; claude: string } {
+  return { ...progress(f), claude: offer(f) };
 }

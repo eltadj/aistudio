@@ -9,7 +9,17 @@ export type SubjectKind = "character" | "location" | "other";
 export interface CopilotContext {
   items: readonly Pick<SelectedItem, "kind" | "media">[];
   subject: SubjectKind | null;
+  /** The step of a journey on screen; undefined elsewhere. */
+  view?: string;
 }
+
+/** At the steps that are not about an image, what helps there comes first (ST-23). */
+const AT_STEP: Record<string, readonly string[]> = {
+  describe: ["Aide-moi à préciser mon idée", "Pose-moi trois questions"],
+  structure: ["Aide-moi à préciser mon idée", "Pose-moi trois questions"],
+  voice: ["Quelle voix lui irait ?", "Écris-lui une réplique"],
+  canon: ["Imagine une première scène", "Résume ce qui ne change jamais"],
+};
 
 const ABOUT_IMAGE: Record<SubjectKind, readonly string[]> = {
   character: ["Change sa veste", "Montre-le de profil", "Anime cette image"],
@@ -17,7 +27,9 @@ const ABOUT_IMAGE: Record<SubjectKind, readonly string[]> = {
   other: ["Change la lumière", "Crée une autre version", "Anime cette image"],
 };
 
-export function suggestions({ items, subject }: CopilotContext): string[] {
+export function suggestions({ items, subject, view }: CopilotContext): string[] {
+  const here = view ? AT_STEP[view] : undefined;
+  if (here) return [...here];
   const media = items.filter((i) => i.kind !== "entity" && i.media !== "audio");
   if (media.length > 1) return ["Compare ces images", "Laquelle garder, et pourquoi ?"];
   if (media.length === 1) {

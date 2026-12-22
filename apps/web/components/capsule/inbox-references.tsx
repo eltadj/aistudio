@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, useMemo, useState } from "react";
 import { LifecycleBadge } from "@/components/studio/lifecycle-badge";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { useApproveReference, useInboxReferences, useRetireReference } from "@/l
 import { isLifecycle } from "@/lib/lifecycle";
 import { useUniverses } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+import { replaceUrl } from "@/lib/url";
 import { IdentityAnalysis } from "./identity-analysis";
 import { type AssetSrc, RefImage, ReviewPanel, storedSrc } from "./reference-review";
 
@@ -163,7 +164,6 @@ export function InboxReferencesView({
 /** The inbox's references, with their data and decisions; `?universe=` (a slug) keeps one
  * universe's candidates. */
 export function InboxReferences() {
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const universes = useUniverses();
@@ -185,7 +185,7 @@ export function InboxReferences() {
     else query.delete("universe");
     const s = query.toString();
     setPicked(null);
-    router.replace(`${pathname}${s ? `?${s}` : ""}`, { scroll: false });
+    replaceUrl(`${pathname}${s ? `?${s}` : ""}`);
   };
   const filter = (
     <label className="flex items-center gap-2 text-xs text-ink-muted">

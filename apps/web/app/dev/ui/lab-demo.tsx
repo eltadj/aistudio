@@ -231,6 +231,25 @@ const DELIVERY = (lost: boolean): Delivery => ({
   ],
 });
 
+/** A character of the canon brings its whole identity card: one line until unfolded (ST-23). */
+const MANY: ReferencePlan = {
+  ...PLAN,
+  problems: [],
+  limits: { ...PLAN.limits, images: 20 },
+  references: Array.from({ length: 13 }, (_, i) => {
+    const base = PLAN.references[0]!;
+    const colour = (0x5a4632 + i * 0x0b1407).toString(16).padStart(6, "0");
+    return {
+      ...base,
+      tag: `@Image${i + 1}`,
+      reference: {
+        ...base.reference,
+        item: { ...base.reference.item, asset_id: `ref-many-${colour}` },
+      },
+    };
+  }),
+};
+
 export function ReferenceTrayDemo() {
   const thumb = (r: PlannedReference) =>
     solid(REF_COLOURS[r.reference.item.asset_id] ?? "#888888", 96, 128);
@@ -273,6 +292,18 @@ export function ReferenceTrayDemo() {
         onUpload={noop}
         onReset={noop}
         thumbnailSrc={thumb}
+      />
+      <ReferenceTray
+        plan={MANY}
+        pending={false}
+        error={null}
+        edited={false}
+        uploading={false}
+        uploadError={null}
+        onRemove={noop}
+        onUpload={noop}
+        onReset={noop}
+        thumbnailSrc={(r) => solid(`#${r.reference.item.asset_id.slice(-6)}`, 96, 128)}
       />
     </div>
   );

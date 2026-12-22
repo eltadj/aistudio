@@ -100,11 +100,14 @@ jobs:
           retention-days: 7
       # Every medium the vertical slice produced, on one page, for a human glance
       # (docs/plan.md 19.6).
+      # and one capture per step of the two creator journeys (ST-23).
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: contact-sheet
-          path: apps/web/test-results/**/contact-sheet.png
+          path: |
+            apps/web/test-results/**/contact-sheet.png
+            apps/web/test-results/**/journey-*.png
           if-no-files-found: warn
           retention-days: 14
 

@@ -306,7 +306,11 @@ export function ClaudePanel() {
           data-testid="claude-suggestions"
           className="flex flex-wrap gap-1"
         >
-          {suggestions({ items: selection, subject: subject?.kind ?? null }).map((text) => (
+          {suggestions({
+            items: selection,
+            subject: subject?.kind ?? null,
+            view: modeContext?.view,
+          }).map((text) => (
             <li key={text}>
               <button
                 type="button"

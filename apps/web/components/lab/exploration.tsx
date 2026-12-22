@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { animatePrompt, parseAnimate, withAnimate } from "@/lib/animate";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@/components/frame/frame-provider";
@@ -64,9 +64,12 @@ import {
 import { useChooseConcept, useProfiles, useSheetChoices } from "@/lib/journey-queries";
 import { isEmptyPrompt } from "@/lib/prompt-doc";
 import { useUniverseBySlug } from "@/lib/queries";
+import { PLACE_FRAME } from "@/lib/directions";
 import { type SelectedItem, clickIntent, mediaSelection } from "@/lib/selection";
 import { isTypingTarget } from "@/lib/shortcuts";
+import { designs as voiceDesigns } from "@/lib/voice";
 import { cn } from "@/lib/utils";
+import { replaceUrl } from "@/lib/url";
 import { Composer } from "./composer";
 import { GenerationGroup } from "./generation-group";
 import { Inspector } from "./inspector";
@@ -76,6 +79,7 @@ import { CompareStep } from "./journey/compare-step";
 import { DescribeStep } from "./journey/describe-step";
 import { DirectionsPanel } from "./journey/directions-panel";
 import { JourneyPhases, JourneyViews, NextBar, type NextAction } from "./journey/journey-rail";
+import { NextSlotProvider } from "./journey/next-slot";
 import { ProfileStep } from "./journey/profile-step";
 import { ReferencesStep } from "./journey/references-step";
 import { VoiceStep } from "./journey/voice-step";
@@ -98,9 +102,6 @@ function Notice({ children }: { children: ReactNode }) {
   );
 }
 
-/** A place is wide: its images and videos open on the widest common format (ST-22). */
-const PLACE_FRAME = { width: 16, height: 9 };
-
 /**
  * `/u/[universe]/lab/[exploration]` (docs/plan.md 17.5, S4): the composer, the gallery grouped
  * by generation, and the inspector of the selected output. The gallery filter and the selected
@@ -119,22 +120,26 @@ export function ExplorationScreen({
   universeSlug: string;
   explorationId: string;
 }) {
-  const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams().toString();
-  const { filter, output: outputParam } = useMemo(
+  const { filter, output: outputInUrl } = useMemo(
     () => parseGalleryParams(new URLSearchParams(search)),
     [search],
   );
+  // The image picked counts at once, before the address follows (ST-23): « Choisir ce concept »
+  // clicked right after must act on it. Forgotten as soon as the address has changed.
+  const [picking, setPicking] = useState<{ from: string | null; to: string | null } | null>(null);
+  if (picking && picking.from !== outputInUrl) setPicking(null);
+  const outputParam = picking ? picking.to : outputInUrl;
   // « Animer cette image » (ST-11): the composer opens on a video of this image.
   const animate = useMemo(() => parseAnimate(new URLSearchParams(search)), [search]);
   const animateImage = useCallback(
-    (assetId: string) =>
-      router.replace(`${pathname}${withAnimate(search, assetId)}`, { scroll: false }),
-    [router, pathname, search],
+    (assetId: string) => replaceUrl(`${pathname}${withAnimate(search, assetId)}`),
+    [pathname, search],
   );
   const setGallery = useCallback(
     (nextFilter: GalleryFilter, nextOutput: string | null) => {
+      setPicking(nextOutput === outputInUrl ? null : { from: outputInUrl, to: nextOutput });
       // The journey's step and comparison stay in the query.
       const params = new URLSearchParams(search);
       params.delete("state");
@@ -143,9 +148,9 @@ export function ExplorationScreen({
         params.set(k, v),
       );
       const query = params.toString();
-      router.replace(`${pathname}${query ? `?${query}` : ""}`, { scroll: false });
+      replaceUrl(`${pathname}${query ? `?${query}` : ""}`);
     },
-    [router, pathname, search],
+    [pathname, search, outputInUrl],
   );
 
   const universe = useUniverseBySlug(universeSlug);
@@ -163,13 +168,12 @@ export function ExplorationScreen({
   const showGallery = !journey || step === 4;
   const goTo = useCallback(
     (next: number, drop: readonly string[] = []) =>
-      router.replace(`${pathname}${withStep(search, next, drop)}`, { scroll: false }),
-    [router, pathname, search],
+      replaceUrl(`${pathname}${withStep(search, next, drop)}`),
+    [pathname, search],
   );
   const setCompare = useCallback(
-    (ids: readonly string[]) =>
-      router.replace(`${pathname}${withCompare(search, ids)}`, { scroll: false }),
-    [router, pathname, search],
+    (ids: readonly string[]) => replaceUrl(`${pathname}${withCompare(search, ids)}`),
+    [pathname, search],
   );
   // Every step shown is recorded (once per step), so the journey reopens there.
   const recordStep = update.mutate;
@@ -251,6 +255,8 @@ export function ExplorationScreen({
     ? (latestProfile?.profile.name ?? title ?? null)
     : null;
   const subjectKind = kind === "character" || kind === "location" ? kind : "other";
+  // Null outside a journey: a free exploration has no step.
+  const view = journey ? railEntry(step, kind).key : undefined;
   useEffect(() => {
     if (title === undefined || mode === undefined) return;
     setModeContext({
@@ -258,15 +264,15 @@ export function ExplorationScreen({
       id: explorationId,
       name: title,
       subject: subjectName === null ? null : { name: subjectName, kind: subjectKind },
+      view,
       mode,
       onChange: (next) => changeMode({ mode: next }),
     });
     return () => setModeContext(null);
-  }, [explorationId, title, subjectName, subjectKind, mode, changeMode, setModeContext]);
+  }, [explorationId, title, subjectName, subjectKind, view, mode, changeMode, setModeContext]);
 
   // What the step shows in large is what Claude sees while nothing is picked (ST-22): the image
   // on the stage, the ones compared, the chosen concept; the sheet sets its own cell.
-  const view = railEntry(step, kind).key;
   const chosenConcept = exploration.data?.concept_asset_id ?? null;
   const onScreen = useMemo<SelectedItem[] | null>(() => {
     if (view === "sheet" && !showGallery) return null;
@@ -349,7 +355,7 @@ export function ExplorationScreen({
   // A new generation leads the gallery: the "all" view shows it at once.
   const launched = () => {
     if (filter !== "all") setGallery("all", null);
-    else if (animate) router.replace(`${pathname}${withAnimate(search, null)}`, { scroll: false });
+    else if (animate) replaceUrl(`${pathname}${withAnimate(search, null)}`);
   };
 
   useEffect(() => {
@@ -556,7 +562,7 @@ export function ExplorationScreen({
           ? "Aucune image gardée pour l’instant."
           : filter === "rejected"
             ? "Aucune image rejetée."
-            : "Vos images apparaîtront ici. Écrivez un prompt ci-dessous, mentionnez un personnage ou un lieu avec @, puis « Générer »."}
+            : "Vos images et vidéos apparaîtront ici. Écrivez un prompt ci-dessous, mentionnez un personnage ou un lieu avec @, puis « Générer »."}
       </Notice>
     );
   } else {
@@ -610,6 +616,9 @@ export function ExplorationScreen({
   const onConcept = Boolean(selected && chosenId && selected.asset.id === chosenId);
   const cells = sheet.sets.flatMap((set) => set.cells);
   const references = capsule.data ?? [];
+  const voiceChosen = references.some((i) => i.role === "voice" && i.status === "approved");
+  const voicesProposed = voiceDesigns(generations).length;
+  const waiting = cells.filter((c) => c.output && c.reference !== "approved").map((c) => c.label);
   const nextBar = (): NextAction => {
     const facts = journeyFacts({
       step,
@@ -628,14 +637,15 @@ export function ExplorationScreen({
         total: cells.length,
         made: cells.filter((c) => c.output).length,
         validated: cells.filter((c) => c.reference === "approved").length,
-        waiting: cells.filter((c) => c.output && c.reference !== "approved").map((c) => c.label),
+        waiting,
         running: sheet.running,
       },
       references: {
         approved: references.filter((i) => i.status === "approved").length,
         candidates: references.filter((i) => i.status === "candidate").length,
       },
-      voice: references.some((i) => i.role === "voice" && i.status === "approved"),
+      voice: voiceChosen,
+      voices: voicesProposed,
       check: build.data
         ? {
             complete: build.data.complete,
@@ -660,9 +670,14 @@ export function ExplorationScreen({
       case "describe":
         return { ...facts, action: move("Passer à la fiche", 3) };
       case "structure":
-        return { ...facts, action: move("Passer aux images", 4) };
+        return {
+          ...facts,
+          action: { ...move("Passer aux images", 4), skipLabel: "Passer sans fiche" },
+        };
       case "concepts":
         if (onConcept) return { ...facts, action: move("Continuer", 7) };
+        // Nothing to choose yet: the prompt, or Claude's directions, are the thing to do.
+        if (outputs.length === 0) return facts;
         return {
           ...facts,
           action: {
@@ -677,9 +692,39 @@ export function ExplorationScreen({
       case "compare":
         return { ...facts, action: chosenId ? move("Continuer", 7) : undefined };
       case "sheet":
-        return { ...facts, action: chosenId ? onward : move("Choisir un concept", 4) };
+        return {
+          ...facts,
+          action:
+            chosenId && onward
+              ? {
+                  ...onward,
+                  skipLabel: cells.length ? "Continuer ainsi" : "Passer cette étape",
+                  // Images are arriving or wait for an answer: that comes first.
+                  quiet: sheet.running || waiting.length > 0,
+                }
+              : move("Choisir un concept", 4),
+        };
       case "capsule":
-        return { ...facts, action: move("Faire entrer au canon", 13, "capsule-to-canon") };
+        return {
+          ...facts,
+          action: {
+            ...move("Faire entrer au canon", 13, "capsule-to-canon"),
+            skipLabel: "Continuer ainsi",
+            // « Ce concept est-il la référence officielle ? » comes first.
+            quiet:
+              references.some((i) => i.role === "anchor" && i.status === "candidate") &&
+              !references.some((i) => i.is_anchor && i.status === "approved"),
+          },
+        };
+      case "voice":
+        return {
+          ...facts,
+          action: onward && {
+            ...onward,
+            skipLabel: "Passer sans voix",
+            quiet: voicesProposed > 0 && !voiceChosen,
+          },
+        };
       case "canon":
         return facts;
       default:
@@ -727,210 +772,218 @@ export function ExplorationScreen({
   const staged = showGallery && selected !== null;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 flex-col gap-2 px-6 pt-4 pb-3">
-        <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Button asChild variant="ghost" size="icon" aria-label="Retour au Creative Lab">
-            <Link href={`/u/${universeSlug}/lab`}>
-              <ArrowLeft aria-hidden="true" />
-            </Link>
-          </Button>
-          <h1 className="min-w-0 truncate text-xl font-semibold" data-testid="exploration-title">
-            {e?.title ?? "…"}
-          </h1>
-          {e && (
-            <p className="text-sm text-ink-muted" data-testid="exploration-kind">
-              {EXPLORATION_KIND_LABELS[e.kind]}
-              {archived && " · archivé"}
+    <NextSlotProvider>
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="flex shrink-0 flex-col gap-2 px-6 pt-4 pb-3">
+          <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Button asChild variant="ghost" size="icon" aria-label="Retour au Creative Lab">
+              <Link href={`/u/${universeSlug}/lab`}>
+                <ArrowLeft aria-hidden="true" />
+              </Link>
+            </Button>
+            <h1 className="min-w-0 truncate text-xl font-semibold" data-testid="exploration-title">
+              {e?.title ?? "…"}
+            </h1>
+            {e && (
+              <p className="text-sm text-ink-muted" data-testid="exploration-kind">
+                {EXPLORATION_KIND_LABELS[e.kind]}
+                {archived && " · archivé"}
+              </p>
+            )}
+            {e && (
+              <Button
+                variant="ghost"
+                size={archived ? "sm" : "icon"}
+                aria-label={archived ? undefined : "Archiver"}
+                title={archived ? undefined : "Archiver"}
+                disabled={update.isPending}
+                onClick={() => update.mutate({ status: archived ? "active" : "archived" })}
+              >
+                {archived ? <ArchiveRestore aria-hidden="true" /> : <Archive aria-hidden="true" />}
+                {archived && "Restaurer"}
+              </Button>
+            )}
+            <span className="flex-1" />
+            {!journey && filters}
+            {journey && e && (
+              <JourneyPhases
+                step={step}
+                kind={kind}
+                reached={e.step ?? step}
+                onStep={(next) => goTo(next)}
+              />
+            )}
+          </header>
+          {journey && e && (
+            <JourneyViews step={step} kind={kind} onStep={(next) => goTo(next)}>
+              {filters}
+            </JourneyViews>
+          )}
+          {(update.isError || setOutput.isError || chooseConcept.isError) && (
+            <p role="alert" className="text-sm text-danger">
+              {chooseConcept.isError && "Le concept n’est pas choisi : "}
+              {(update.error ?? setOutput.error ?? chooseConcept.error)?.message}
             </p>
           )}
-          {e && (
-            <Button
-              variant="ghost"
-              size={archived ? "sm" : "icon"}
-              aria-label={archived ? undefined : "Archiver"}
-              title={archived ? undefined : "Archiver"}
-              disabled={update.isPending}
-              onClick={() => update.mutate({ status: archived ? "active" : "archived" })}
-            >
-              {archived ? <ArchiveRestore aria-hidden="true" /> : <Archive aria-hidden="true" />}
-              {archived && "Restaurer"}
-            </Button>
-          )}
-          <span className="flex-1" />
-          {!journey && filters}
-          {journey && e && (
-            <JourneyPhases
-              step={step}
-              kind={kind}
-              reached={e.step ?? step}
-              onStep={(next) => goTo(next)}
-            />
-          )}
-        </header>
-        {journey && e && (
-          <JourneyViews step={step} kind={kind} onStep={(next) => goTo(next)}>
-            {filters}
-          </JourneyViews>
-        )}
-        {(update.isError || setOutput.isError || chooseConcept.isError) && (
-          <p role="alert" className="text-sm text-danger">
-            {chooseConcept.isError && "Le concept n’est pas choisi : "}
-            {(update.error ?? setOutput.error ?? chooseConcept.error)?.message}
-          </p>
-        )}
-      </div>
+        </div>
 
-      <div className="flex min-h-0 flex-1 px-6">
-        {staged && (
-          <>
-            <div className="min-h-0 shrink-0 pb-4" style={{ width: `${frame.stageWidth}%` }}>
-              <Inspector
-                output={selected}
-                explorationId={explorationId}
-                models={models}
-                onKeep={(o) => decide(o, "kept")}
-                onReject={(o) => decide(o, "rejected")}
-                onRate={rate}
-                onOpen={open}
-                onSelect={select}
-                onLaunched={launched}
-                variationOpen={variationOpen}
-                onVariationOpen={setVariationOpen}
-                onAnimate={(o) => animateImage(o.asset.id)}
-              />
-            </div>
-            <Splitter
-              label="Largeur de l’image choisie"
-              testId="stage-resize"
-              value={frame.stageWidth}
-              min={STAGE_WIDTH.min}
-              max={STAGE_WIDTH.max}
-              step={2}
-              perPixel={(handle) => 100 / (handle.parentElement?.clientWidth || 1000)}
-              onChange={setStageWidth}
-            />
-          </>
-        )}
-        <section
-          aria-label={showGallery ? "Images" : railEntry(step, kind).label}
-          data-testid="work-area"
-          // Focusable: it scrolls, and may hold nothing focusable.
-          tabIndex={0}
-          className="-mx-1 flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto px-1 pt-1 pb-5 outline-none"
-        >
-          {showGallery ? (
+        <div className="flex min-h-0 flex-1 px-6">
+          {staged && (
             <>
-              {journey && kind === "location" && e && (
-                <DirectionsPanel
-                  exploration={e}
+              <div className="min-h-0 shrink-0 pb-4" style={{ width: `${frame.stageWidth}%` }}>
+                <Inspector
+                  output={selected}
+                  explorationId={explorationId}
                   models={models}
-                  disabled={archived}
-                  onLaunched={() => setGallery("all", null)}
+                  onKeep={(o) => decide(o, "kept")}
+                  onReject={(o) => decide(o, "rejected")}
+                  onRate={rate}
+                  onOpen={open}
+                  onSelect={select}
+                  onLaunched={launched}
+                  variationOpen={variationOpen}
+                  onVariationOpen={setVariationOpen}
+                  onAnimate={(o) => animateImage(o.asset.id)}
                 />
-              )}
-              {gallery}
+              </div>
+              <Splitter
+                label="Largeur de l’image choisie"
+                testId="stage-resize"
+                value={frame.stageWidth}
+                min={STAGE_WIDTH.min}
+                max={STAGE_WIDTH.max}
+                step={2}
+                perPixel={(handle) => 100 / (handle.parentElement?.clientWidth || 1000)}
+                onChange={setStageWidth}
+              />
             </>
-          ) : (
-            journey && e && stepPanel(e)
           )}
-        </section>
-      </div>
+          <section
+            aria-label={showGallery ? "Images" : railEntry(step, kind).label}
+            data-testid="work-area"
+            // Focusable: it scrolls, and may hold nothing focusable.
+            tabIndex={0}
+            className="-mx-1 flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto px-1 pt-1 pb-5 outline-none"
+          >
+            {showGallery ? (
+              <>
+                {journey && kind === "location" && e && (
+                  <DirectionsPanel
+                    exploration={e}
+                    models={models}
+                    disabled={archived}
+                    started={concepts.length > 0}
+                    onLaunched={() => setGallery("all", null)}
+                  />
+                )}
+                {gallery}
+              </>
+            ) : (
+              journey && e && stepPanel(e)
+            )}
+          </section>
+        </div>
 
-      {showGallery && universe.data && e && !composerReady && (
-        <div
-          aria-hidden="true"
-          className="h-28 shrink-0 animate-pulse border-t border-line bg-panel"
-        />
-      )}
-      {showGallery && universe.data && e && composerReady && (
-        <Composer
-          key={
-            animate ? `animate:${animate}` : journey ? (latestProfile?.id ?? "none") : "composer"
-          }
-          universeId={universe.data.id}
-          explorationId={explorationId}
-          disabled={archived}
-          onLaunched={launched}
-          initialPrompt={animate ? animatePrompt(animate) : journey ? profilePrompt : openingPrompt}
-          initialMedia={animate ? "video" : "image"}
-          frameOf={animated ?? (kind === "location" ? PLACE_FRAME : null)}
-          roomy={feed.isSuccess && concepts.length === 0 && filter === "all"}
-        />
-      )}
-      {journey && e && <NextBar next={nextBar()}>{compareButton}</NextBar>}
-      <Viewer
-        items={outputs.map((o) => outputMedia(o.output, o.total))}
-        index={viewerIndex}
-        onIndexChange={(i) => {
-          setViewerIndex(i);
-          const id = ids[i];
-          if (id) select(id);
-        }}
-        onClose={() => setViewerIndex(null)}
-        actions={(item) => {
-          const found = outputs.find((o) => o.output.id === item.id)?.output;
-          if (!found) return null;
-          return (
-            <div className="flex items-center gap-1" role="group" aria-label="Décision">
-              {found.state !== "kept" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  data-testid="viewer-keep"
-                  onClick={() => decide(found, "kept")}
-                >
-                  <Check aria-hidden="true" />
-                  Garder
-                </Button>
-              )}
-              {found.state !== "rejected" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  data-testid="viewer-reject"
-                  onClick={() => decide(found, "rejected")}
-                >
-                  <X aria-hidden="true" />
-                  Rejeter
-                </Button>
-              )}
-              {found.asset.kind === "image" && (
-                <>
+        {showGallery && universe.data && e && !composerReady && (
+          <div
+            aria-hidden="true"
+            className="h-28 shrink-0 animate-pulse border-t border-line bg-panel"
+          />
+        )}
+        {showGallery && universe.data && e && composerReady && (
+          <Composer
+            key={
+              animate ? `animate:${animate}` : journey ? (latestProfile?.id ?? "none") : "composer"
+            }
+            universeId={universe.data.id}
+            explorationId={explorationId}
+            disabled={archived}
+            onLaunched={launched}
+            initialPrompt={
+              animate ? animatePrompt(animate) : journey ? profilePrompt : openingPrompt
+            }
+            initialMedia={
+              animate || new URLSearchParams(search).get("media") === "video" ? "video" : "image"
+            }
+            frameOf={animated ?? (kind === "location" ? PLACE_FRAME : null)}
+            roomy={feed.isSuccess && concepts.length === 0 && filter === "all"}
+            quiet={journey && (kind === "location" || concepts.length > 0)}
+          />
+        )}
+        {journey && e && <NextBar next={nextBar()}>{compareButton}</NextBar>}
+        <Viewer
+          items={outputs.map((o) => outputMedia(o.output, o.total))}
+          index={viewerIndex}
+          onIndexChange={(i) => {
+            setViewerIndex(i);
+            const id = ids[i];
+            if (id) select(id);
+          }}
+          onClose={() => setViewerIndex(null)}
+          actions={(item) => {
+            const found = outputs.find((o) => o.output.id === item.id)?.output;
+            if (!found) return null;
+            return (
+              <div className="flex items-center gap-1" role="group" aria-label="Décision">
+                {found.state !== "kept" && (
                   <Button
                     size="sm"
                     variant="outline"
-                    data-testid="viewer-variation"
-                    onClick={() => {
-                      setViewerIndex(null);
-                      select(found.id);
-                      setVariationOpen(true);
-                    }}
+                    data-testid="viewer-keep"
+                    onClick={() => decide(found, "kept")}
                   >
-                    <Shuffle aria-hidden="true" />
-                    Variation
+                    <Check aria-hidden="true" />
+                    Garder
                   </Button>
+                )}
+                {found.state !== "rejected" && (
                   <Button
                     size="sm"
                     variant="outline"
-                    data-testid="viewer-animate"
-                    onClick={() => {
-                      setViewerIndex(null);
-                      animateImage(found.asset.id);
-                    }}
+                    data-testid="viewer-reject"
+                    onClick={() => decide(found, "rejected")}
                   >
-                    <Clapperboard aria-hidden="true" />
-                    Animer cette image
+                    <X aria-hidden="true" />
+                    Rejeter
                   </Button>
-                  <AddReference media={{ ...item, entityId: exploration.data?.entity_id }} />
-                </>
-              )}
-            </div>
-          );
-        }}
-        hasMore={feed.hasNextPage}
-        onLoadMore={() => void feed.fetchNextPage()}
-      />
-    </div>
+                )}
+                {found.asset.kind === "image" && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      data-testid="viewer-variation"
+                      onClick={() => {
+                        setViewerIndex(null);
+                        select(found.id);
+                        setVariationOpen(true);
+                      }}
+                    >
+                      <Shuffle aria-hidden="true" />
+                      Variation
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      data-testid="viewer-animate"
+                      onClick={() => {
+                        setViewerIndex(null);
+                        animateImage(found.asset.id);
+                      }}
+                    >
+                      <Clapperboard aria-hidden="true" />
+                      Animer cette image
+                    </Button>
+                    <AddReference media={{ ...item, entityId: exploration.data?.entity_id }} />
+                  </>
+                )}
+              </div>
+            );
+          }}
+          hasMore={feed.hasNextPage}
+          onLoadMore={() => void feed.fetchNextPage()}
+        />
+      </div>
+    </NextSlotProvider>
   );
 }

@@ -31,4 +31,11 @@ describe("suggestions", () => {
       suggestions({ items: [{ kind: "output", media: "audio" }], subject: "character" }),
     ).toContain("Propose 3 variantes");
   });
+
+  it("helps with the step on screen where it is not about an image", () => {
+    const at = (view: string) => suggestions({ items: [image], subject: "character", view });
+    expect(at("voice")[0]).toBe("Quelle voix lui irait ?");
+    expect(at("describe")).toContain("Pose-moi trois questions");
+    expect(at("sheet")).toContain("Change sa veste");
+  });
 });

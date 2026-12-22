@@ -3,6 +3,7 @@
 import { Sparkles } from "lucide-react";
 import { CostChip } from "@/components/studio/cost-chip";
 import { Button } from "@/components/ui/button";
+import { NextButton } from "./journey/next-slot";
 import { formatUsd } from "@/lib/format";
 import type { Estimate as GenerationEstimate } from "@/lib/lab";
 
@@ -40,6 +41,7 @@ export function LaunchButton({
   onConfirm,
   onCancel,
   testId,
+  quiet = false,
 }: {
   label: string;
   estimate: Estimate | undefined;
@@ -53,6 +55,8 @@ export function LaunchButton({
   onConfirm: (usd: number) => void;
   onCancel: () => void;
   testId?: string;
+  /** Not the main action of the screen: an outlined button. */
+  quiet?: boolean;
 }) {
   const blocked = blockedReason(estimate);
   const reason = disabledReason ?? blocked;
@@ -86,7 +90,8 @@ export function LaunchButton({
             state={estimating || !estimate ? "pending" : "estimate"}
           />
         </span>
-        <Button
+        <NextButton
+          variant={quiet ? "outline" : undefined}
           onClick={onRequest}
           disabled={!ready}
           title={reason ?? undefined}
@@ -95,7 +100,7 @@ export function LaunchButton({
         >
           <Sparkles aria-hidden="true" />
           {launching ? "Lancement…" : label}
-        </Button>
+        </NextButton>
       </div>
       {reason && (
         <span id={testId ? `${testId}-why` : undefined} className="text-[0.6875rem] text-ink-muted">

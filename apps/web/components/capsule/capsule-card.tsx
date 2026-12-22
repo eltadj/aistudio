@@ -181,7 +181,11 @@ function ApprovedReferences({
                 data-item-id={i.id}
                 data-asset-id={i.asset.id}
                 data-outside={String(off)}
-                className="flex max-w-32 flex-col items-start gap-1"
+                className={cn(
+                  "flex flex-col items-start gap-1",
+                  // The words wrap under the image, at its width.
+                  i.asset.kind === "image" && "w-min",
+                )}
               >
                 {i.asset.kind === "image" ? (
                   <RefImage
@@ -204,7 +208,7 @@ function ApprovedReferences({
                     className="rounded-chip border border-line-strong px-1 text-[0.6875rem] text-ink-muted"
                     title="Dans la capsule, mais ne remplit aucune ligne de la liste de contrôle (angle ou expression manquant)"
                   >
-                    hors liste
+                    en plus
                   </span>
                 )}
               </li>

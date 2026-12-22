@@ -24,6 +24,7 @@ import {
 import { useCreateExploration, useExplorations } from "@/lib/lab-queries";
 import { useUniverseBySlug } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+import { replaceUrl } from "@/lib/url";
 import { ExplorationCard, ExplorationCardSkeleton } from "./exploration-card";
 
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-4";
@@ -122,15 +123,13 @@ function NewExplorationMenu({
  * first, filtered by kind and by state. The filters are the URL's query.
  */
 export function Explorations({ universeSlug }: { universeSlug: string }) {
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const search = params.toString();
   const filters = useMemo(() => parseExplorationFilters(new URLSearchParams(search)), [search]);
   const setFilters = useCallback(
-    (next: ExplorationFilters) =>
-      router.replace(`${pathname}${explorationFiltersToSearch(next)}`, { scroll: false }),
-    [router, pathname],
+    (next: ExplorationFilters) => replaceUrl(`${pathname}${explorationFiltersToSearch(next)}`),
+    [pathname],
   );
 
   const universe = useUniverseBySlug(universeSlug);

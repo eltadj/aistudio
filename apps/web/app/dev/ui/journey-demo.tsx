@@ -109,6 +109,7 @@ export function PlaceJourneyDemo() {
         next={{
           done: "4 images, 1 gardée",
           left: "Le concept choisi sert de base à toutes les perspectives.",
+          claude: "Claude peut changer un détail de l’image affichée.",
           action: { label: "Choisir ce concept", onClick: noop },
         }}
       />

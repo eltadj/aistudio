@@ -498,8 +498,8 @@ async def test_a_place_gets_its_perspectives_named_fixed_elements_and_a_complete
             "approved",
             "view" if sheet_set == "perspectives" else "detail",
         )
-        # Only a fixed element carries its name.
-        assert item["tags"] == ([label] if sheet_set == "elements" else [])
+        # Each perspective and fixed element carries its name (ST-23).
+        assert item["tags"] == [label]
     [anchor] = await capsule(lab, eid, role="anchor")
     r = await lab.api.post(
         f"/capsule-items/{anchor['id']}/approve", json={"anchor": True}, headers=key()

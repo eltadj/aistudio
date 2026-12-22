@@ -62,6 +62,8 @@ test("G then a letter reaches the seven spaces from the keyboard", async ({ page
 });
 
 test("⌘K opens the palette; keys typed in a field are not shortcuts", async ({ page }) => {
+  // The spaces of a universe open once it is known, in the first moments of the page.
+  await expect(rail(page).getByRole("link", { name: "Bibliothèque", exact: true })).toBeVisible();
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Palette de commandes" });
   await expect(palette).toBeVisible();

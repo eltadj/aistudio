@@ -65,6 +65,7 @@ import { cn } from "@/lib/utils";
 import { isTypingTarget } from "@/lib/shortcuts";
 import { useViewer, useViewerStore } from "@/lib/viewer";
 import { LaunchButton } from "../launch-button";
+import { NextSlot } from "./next-slot";
 
 /** Sets ticked when the step opens, if the kind has them (docs/plan.md S5 wireframe). */
 const DEFAULT_SETS = ["views", "expressions", "perspectives", "elements"];
@@ -364,7 +365,7 @@ function CellStage({
               onClick={() => actions.clear(target)}
             >
               <X aria-hidden="true" />
-              Ne plus garder
+              Ne plus valider
             </Button>
           )}
         </div>
@@ -636,7 +637,7 @@ export function SheetStep({
             src={assetContentUrl(concept)}
             alt="Concept choisi"
             seed={concept}
-            ratio="3 / 4"
+            ratio={exploration.kind === "location" ? "16 / 9" : "3 / 4"}
             className="w-12"
           />
           <h2 className="mr-auto text-base font-semibold">
@@ -741,26 +742,28 @@ export function SheetStep({
         </ul>
         <footer className="flex flex-wrap items-end justify-between gap-3 border-t border-line pt-3">
           <span className="text-sm text-ink-muted" data-testid="sheet-total">
-            Total ≈{" "}
+            Total{" "}
             <CostChip
               usd={selected.data?.estimated_usd ?? tickedTotal(prices, chosen)}
               state={selected.isFetching ? "pending" : "estimate"}
             />
           </span>
-          <LaunchButton
-            label="Lancer les images"
-            testId="launch-sheet"
-            estimate={chosen.length ? selected.data : undefined}
-            estimating={selected.isFetching}
-            disabledReason={reason}
-            launching={launch.isPending}
-            confirming={confirming}
-            onRequest={() =>
-              selected.data?.requires_confirmation ? setConfirming(true) : send(null)
-            }
-            onConfirm={(usd) => send(usd)}
-            onCancel={() => setConfirming(false)}
-          />
+          <NextSlot when={setup}>
+            <LaunchButton
+              label="Lancer les images"
+              testId="launch-sheet"
+              estimate={chosen.length ? selected.data : undefined}
+              estimating={selected.isFetching}
+              disabledReason={reason}
+              launching={launch.isPending}
+              confirming={confirming}
+              onRequest={() =>
+                selected.data?.requires_confirmation ? setConfirming(true) : send(null)
+              }
+              onConfirm={(usd) => send(usd)}
+              onCancel={() => setConfirming(false)}
+            />
+          </NextSlot>
         </footer>
         {launch.isError && (
           <p role="alert" className="text-xs text-danger">
@@ -1018,7 +1021,7 @@ export function SheetProgress({
           <span className="font-medium text-ink tabular-nums" data-testid="sheet-kept">
             {kept}
           </span>{" "}
-          gardée{kept > 1 ? "s" : ""}
+          validée{kept > 1 ? "s" : ""}
         </p>
         {onAdd && !running && (
           <Button variant="outline" data-testid="sheet-add" onClick={onAdd}>
@@ -1034,7 +1037,9 @@ export function SheetProgress({
             onClick={relaunch.onRelaunch}
           >
             <RefreshCw aria-hidden="true" />
-            Refaire les {relaunch.cells} non gardées
+            {relaunch.cells > 1
+              ? `Refaire les ${relaunch.cells} non validées`
+              : "Refaire la non validée"}
             {relaunch.usd !== null && <CostChip usd={relaunch.usd} state="estimate" />}
           </Button>
         )}

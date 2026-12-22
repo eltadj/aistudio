@@ -81,6 +81,7 @@ sheets:
       prompt: the same place, empty of characters, same architecture, materials and light
       framing: wide
       ratio: "16:9"
+      tag_cells: true
       cells:
         - { key: establishing, label: plan d’ensemble, prompt: wide establishing shot }
         - { key: reverse, label: contrechamp, prompt: "reverse angle, looking back the other way" }

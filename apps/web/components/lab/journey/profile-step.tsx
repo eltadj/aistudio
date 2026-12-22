@@ -18,6 +18,7 @@ import {
 import type { Exploration } from "@/lib/lab";
 import { emptyPromptDoc, isEmptyPrompt, toApiPromptDoc } from "@/lib/prompt-doc";
 import { LaunchButton } from "../launch-button";
+import { NextSlot } from "./next-slot";
 import { ProfileCard } from "./profile-card";
 
 interface Proposal {
@@ -94,6 +95,7 @@ export function ProfileStep({
           : null;
   const structureButton = (label: string) => (
     <LaunchButton
+      quiet={proposal !== null || applied !== null}
       label={label}
       testId="structure"
       estimate={estimate.data}
@@ -190,7 +192,7 @@ export function ProfileStep({
               reconnaissable, ses couleurs et ce qu’il ne faut jamais faire. Vous corrigez, puis
               vous appliquez ; rien n’est enregistré avant.
             </p>
-            {structureButton("Faire la fiche avec Claude")}
+            <NextSlot>{structureButton("Faire la fiche avec Claude")}</NextSlot>
           </section>
         )}
         {slugKept && !proposal && (

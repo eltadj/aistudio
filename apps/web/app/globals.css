@@ -79,6 +79,11 @@ body {
   outline-offset: 2px;
 }
 
+/* A prompt box is framed by its editor (`focus-within`), not by its text. */
+.tiptap:focus-visible {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

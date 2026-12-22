@@ -1,6 +1,6 @@
 "use client";
 
-import { Anchor } from "lucide-react";
+import { Anchor, ArrowLeft } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CapsuleCard } from "@/components/capsule/capsule-card";
 import { MeasureButton } from "@/components/capsule/reference-board";
@@ -17,6 +17,7 @@ import { assetContentUrl } from "@/lib/browser-api";
 import { useLaunchSheet, useSheetEstimate } from "@/lib/journey-queries";
 import type { Exploration, Model } from "@/lib/lab";
 import { LaunchButton } from "../launch-button";
+import { NextButton, NextSlot } from "./next-slot";
 
 /** « Générer les manquants »: the sheet again, only the cells the checklist lacks. */
 function GenerateMissing({
@@ -156,6 +157,10 @@ export function CapsuleStep({
   }, [free, last, check]);
   const anchor = items.find((i) => i.role === "anchor" && i.status === "candidate");
   const anchored = items.some((i) => i.is_anchor && i.status === "approved");
+  const stale = last !== null && board.isSuccess && staleBuild(last, items);
+  // One thing at a time (ST-23): the official reference, then the check, then what it lacks.
+  const official = Boolean(anchor && !anchored);
+  const unchecked = !last || stale;
 
   if (!entityId) {
     return (
@@ -166,12 +171,21 @@ export function CapsuleStep({
   }
   return (
     <div className="flex flex-col gap-4" data-testid="capsule-step">
-      {anchor && !anchored && <MakeOfficial item={anchor} disabled={disabled} />}
+      {anchor && official && <MakeOfficial item={anchor} disabled={disabled} />}
       <CapsuleCard
         build={last}
         items={items}
-        stale={last !== null && board.isSuccess && staleBuild(last, items)}
-        measure={<MeasureButton entityId={entityId} label="Vérifier" testId="check-capsule" />}
+        stale={stale}
+        measure={
+          <NextSlot when={!official && unchecked}>
+            <MeasureButton
+              entityId={entityId}
+              label="Vérifier"
+              testId="check-capsule"
+              quiet={official || !unchecked}
+            />
+          </NextSlot>
+        }
         generate={
           last && missingCount(request) > 0 ? (
             <GenerateMissing
@@ -184,6 +198,14 @@ export function CapsuleStep({
           ) : null
         }
       />
+      {!official && last && !stale && !last.complete && (
+        <NextSlot>
+          <NextButton data-testid="complete-sheet" onClick={onGenerated}>
+            <ArrowLeft aria-hidden="true" />
+            Compléter la planche
+          </NextButton>
+        </NextSlot>
+      )}
     </div>
   );
 }

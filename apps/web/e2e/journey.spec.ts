@@ -148,7 +148,7 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   await card
     .getByRole("textbox", { name: "Logline" })
     .fill("Veilleur de nuit qui parle aux sèche-linge");
-  await card.getByTestId("profile-apply").click();
+  await page.getByTestId("profile-apply").click();
   await expect(page).toHaveURL(/[?&]step=4/);
   await expect(page.getByTestId("exploration-title")).toHaveText("Arthur Penn");
   const profiles = await api<{ items: { revision: number; profile: { logline: string } }[] }>(
@@ -342,8 +342,8 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
       ["three_quarter_left", views.find((v) => v.key === "three_quarter_left")!.output.id],
     ].sort(),
   );
-  // « Refaire les cases non gardées » offers the four others, priced.
-  await expect(page.getByTestId("relaunch-unkept")).toContainText("4 non gardées");
+  // « Refaire les non validées » offers the four others, priced.
+  await expect(page.getByTestId("relaunch-unkept")).toContainText("4 non validées");
   for (const key of ["three_quarter_left", "profile_left"]) {
     await show(key);
     await stage.getByTestId("stage-clear").click();
@@ -737,7 +737,7 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   await expect(ops.first()).toContainText("arthur-penn · « Arthur Penn »");
   await expect(ops.last()).toHaveAttribute("data-type", "CapsuleVersionPublished");
   // The version it publishes is the manifest checked at step 12: same references, same bytes.
-  await expect(ops.last()).toContainText(`v1 · 9 références · manifeste ${finalSha.slice(0, 8)}`);
+  await expect(ops.last()).toContainText("v1 · 9 références");
   await expect(page.getByTestId("canon-start")).toHaveText("épisode 0 (fondateur)");
   await expect(page.getByTestId("canon-lint")).toContainText("Aucun conflit");
   const entityId = (exploration as unknown as { entity_id: string }).entity_id;
@@ -812,7 +812,9 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   expect((await auto.evaluateAll((n) => n.map((e) => e.dataset.assetId!))).sort()).toEqual(
     images.map((i) => i.asset_id).sort(),
   );
-  // Each reason (the chip's tooltip) names the capsule version it comes from.
+  // Folded on one line (ST-23); unfolded, each reason (the chip's tooltip) names the capsule
+  // version it comes from.
+  await page.getByTestId("reference-fold").click();
   await expect(auto.locator('[title$="· capsule v1"]')).toHaveCount(images.length);
   await expect(page.getByTestId("launch")).toHaveText(/Générer la vidéo/);
   await expect(page.getByTestId("launch")).toBeEnabled();

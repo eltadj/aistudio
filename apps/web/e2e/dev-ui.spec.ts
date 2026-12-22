@@ -355,6 +355,14 @@ test.describe("component gallery: Creative Lab", () => {
     await expect(lossy.locator('[data-lost="true"]')).toHaveCount(1);
     await expect(lossy.locator('[data-lost="true"]')).toHaveAttribute("data-tag", "@Image3");
     await expect(lossy.locator('[data-lost="true"]')).toContainText("ne part pas");
+    // ST-23: a whole identity card takes one line until it is unfolded.
+    const many = section.getByTestId("reference-tray").nth(3);
+    await expect(many.getByTestId("planned-reference")).toHaveCount(13);
+    await expect(many.locator('[data-slot="ref-chip"]')).toHaveCount(0);
+    await many.getByTestId("reference-fold").click();
+    await expect(many.locator('[data-slot="ref-chip"]')).toHaveCount(13);
+    await many.getByRole("button", { name: "Replier" }).click();
+    await expect(many.locator('[data-slot="ref-chip"]')).toHaveCount(0);
 
     const launch = section.getByRole("button", { name: "Générer" });
     await expect(launch).toHaveCount(4);
@@ -593,7 +601,7 @@ test.describe("component gallery: guided journey", () => {
     await page.keyboard.press("Escape");
     await expect(viewer).toBeHidden();
     await expect(progress.nth(1).getByTestId("relaunch-unkept")).toContainText(
-      "Refaire les 11 non gardées",
+      "Refaire les 11 non validées",
     );
     await expect(progress.nth(2).getByRole("button", { name: "Reprendre" })).toBeVisible();
     await expect(progress.nth(3).locator('[data-state="cancelled"]')).toHaveCount(4);
@@ -733,7 +741,7 @@ test.describe("component gallery: references and capsule", () => {
       .nth(1)
       .locator('[data-testid="capsule-approved-item"][data-outside="true"]');
     await expect(outside).toHaveCount(1);
-    await expect(outside).toContainText("hors liste");
+    await expect(outside).toContainText("en plus");
 
     const incomplete = cards.nth(1);
     await expect(incomplete.getByTestId("capsule-checklist")).toHaveAttribute(
@@ -969,7 +977,7 @@ test.describe("component gallery: canon entry", () => {
     await expect(ops.nth(0)).toHaveAttribute("data-type", "EntityCreated");
     await expect(ops.nth(0)).toContainText("arthur-penn · « Arthur Penn »");
     await expect(ops.nth(1)).toContainText("Tenue : pull moutarde");
-    await expect(ops.nth(2)).toContainText("v1 · 9 références · manifeste 7c1e2f9a");
+    await expect(ops.nth(2)).toContainText("v1 · 9 références");
     const lint = review.getByTestId("canon-lint");
     await expect(lint).toContainText("Manque accepté : Expressions");
     await expect(lint).toContainText("Archie");

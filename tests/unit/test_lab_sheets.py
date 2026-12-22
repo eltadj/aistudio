@@ -98,13 +98,21 @@ def test_metadata_edits_keep_what_was_detected() -> None:
     assert merge_attrs({}, ReferenceAttrs()) == {}
 
 
-def test_a_place_is_framed_wide_when_the_model_takes_the_ratio() -> None:
-    """ST-20: a character's sheet keeps the model's default."""
+def test_a_place_is_framed_as_wide_as_the_model_allows() -> None:
+    """ST-20, ST-23: as a ratio or as a size; a character's sheet keeps the model's default."""
     ratio = ParamSpec(type="enum", values=["3:4", "16:9"], default="3:4", label="Format")
     portrait = ratio.model_copy(update={"values": ["3:4", "1:1"]})
     perspectives = PRESETS.sheets["location"]["perspectives"]
     assert framing_params(perspectives, {"ratio": ratio}) == {"ratio": "16:9"}
-    assert framing_params(perspectives, {"ratio": portrait}) == {}
+    assert framing_params(perspectives, {"ratio": portrait}) == {"ratio": "1:1"}
+    size = ParamSpec(
+        type="enum",
+        values=["832x1216", "1024x1024", "1280x720"],
+        default="832x1216",
+        label="Taille",
+    )
+    assert framing_params(perspectives, {"size": size}) == {"size": "1280x720"}
+    assert framing_params(PRESETS.sheets["character"]["views"], {"size": size}) == {}
     assert framing_params(perspectives, {}) == {}
     assert framing_params(PRESETS.sheets["character"]["views"], {"ratio": ratio}) == {}
 

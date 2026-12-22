@@ -10,7 +10,7 @@ import {
   RefreshCw,
   Scale,
 } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useFrame } from "@/components/frame/frame-provider";
 import { CostChip } from "@/components/studio/cost-chip";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,7 @@ import { formatUsd } from "@/lib/format";
 import { useUniverses } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { replaceUrl } from "@/lib/url";
 
 const MEDIA_ICON = { video: Film, image: ImageIcon, voice: Mic, audio: Mic } as const;
 
@@ -54,7 +55,6 @@ function errorText(error: unknown): string {
 
 /** S17 Costs: estimated, reserved and billed, per object; prices and corrections (ST-12). */
 export function CostsScreen() {
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const { universe, universeId } = useFrame();
@@ -69,7 +69,7 @@ export function CostsScreen() {
     if (value === null) next.delete(name);
     else next.set(name, value);
     const query = next.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    replaceUrl(query ? `${pathname}?${query}` : pathname);
   };
 
   return (

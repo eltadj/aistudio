@@ -98,7 +98,7 @@ function choiceLabel(choices: readonly { value: string; label: string }[], value
 
 /** The caption of a reference: role, angle (or expression, pose), outfit. */
 export function referenceLabel(
-  item: Pick<CapsuleItem, "role" | "is_anchor" | "view_yaw" | "attrs" | "outfit_slug">,
+  item: Pick<CapsuleItem, "role" | "is_anchor" | "view_yaw" | "attrs" | "outfit_slug" | "tags">,
 ): string {
   const parts: string[] = [
     item.is_anchor && item.role !== "anchor" ? "Ancre" : ROLE_NAMES[item.role],
@@ -109,6 +109,11 @@ export function referenceLabel(
   if (item.attrs.expression) parts.push(choiceLabel(EXPRESSIONS, item.attrs.expression));
   if (item.attrs.pose) parts.push(choiceLabel(POSES, item.attrs.pose));
   if (item.outfit_slug) parts.push(item.outfit_slug);
+  // A view or a detail of a place has no angle: its sheet cell named it, last tag (ST-23).
+  const named = item.tags.at(-1);
+  if (parts.length === 1 && named && (item.role === "view" || item.role === "detail")) {
+    parts.push(named.charAt(0).toLocaleUpperCase("fr") + named.slice(1));
+  }
   return parts.join(" · ");
 }
 

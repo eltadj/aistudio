@@ -31,6 +31,7 @@ import {
   voiceSpec,
 } from "@/lib/voice";
 import { LaunchButton } from "../launch-button";
+import { NextSlot } from "./next-slot";
 
 const PLAYER_HEIGHT = 40;
 /** Designs shown, latest first: older ones stay in the gallery. */
@@ -102,11 +103,6 @@ function DesignBlock({
                 >
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-xs font-medium">Voix {output.index + 1}</span>
-                    {voiceId && (
-                      <span className="truncate font-mono text-[0.6875rem] text-ink-muted">
-                        {voiceId}
-                      </span>
-                    )}
                   </div>
                   <AudioPlayer
                     src={srcOf(output.asset.id)}
@@ -248,7 +244,7 @@ export function VoiceStepView({
       </label>
       <div className="flex flex-wrap items-center justify-end gap-2">
         {claude}
-        {design}
+        <NextSlot when={!chosen && designs.length === 0}>{design}</NextSlot>
       </div>
       {error && (
         <p role="alert" className="text-xs text-danger">
@@ -331,6 +327,8 @@ export function VoiceStep({
   const chosen = chosenVoice(board.data ?? []);
   const choose = useChooseVoice(exploration.id);
 
+  const designs = voiceDesigns(generations);
+
   const sendDesign = (usd: number | null) =>
     model &&
     !blocked &&
@@ -377,6 +375,7 @@ export function VoiceStep({
         entityId ? (
           <LaunchButton
             label="Proposer avec Claude"
+            quiet
             testId="voice-brief"
             estimate={briefEstimate.data}
             estimating={briefEstimate.isFetching}
@@ -400,6 +399,7 @@ export function VoiceStep({
       design={
         <LaunchButton
           label="Concevoir 3 voix"
+          quiet={chosen !== null || designs.length > 0}
           testId="design-voices"
           estimate={blocked ? undefined : estimate.data}
           estimating={estimate.isFetching}
@@ -413,7 +413,7 @@ export function VoiceStep({
           onCancel={() => setConfirming(null)}
         />
       }
-      designs={voiceDesigns(generations)}
+      designs={designs}
       chosen={chosen}
       choosing={choose.isPending ? (choose.variables ?? null) : null}
       error={error}

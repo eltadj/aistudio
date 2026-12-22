@@ -32,6 +32,8 @@ export interface ModeContext {
   name: string;
   /** What it is about, known to Claude without a mention (ST-22). */
   subject?: { name: string; kind: "character" | "location" | "other" } | null;
+  /** The step of a journey on screen (`railEntry(step).key`), for what to ask there (ST-23). */
+  view?: string;
   mode: "director" | "copilot" | "autopilot";
   onChange: (mode: ModeContext["mode"]) => void;
 }

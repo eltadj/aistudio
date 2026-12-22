@@ -97,7 +97,6 @@ export function diffLines(
       case "CapsuleVersionPublished": {
         const parts = [`v${String(event.version)}`];
         if (references !== undefined) parts.push(plural(references, "référence", "références"));
-        parts.push(`manifeste ${String(event.manifest_sha256).slice(0, 8)}…`);
         return { type, detail: parts.join(" · ") };
       }
       default:

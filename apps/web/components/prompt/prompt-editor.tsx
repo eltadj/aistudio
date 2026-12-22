@@ -381,7 +381,7 @@ export function PromptEditor({
   return (
     <div
       className={cn(
-        "relative rounded-chip border border-line bg-raised focus-within:border-ink-muted",
+        "relative rounded-chip border border-line bg-raised focus-within:border-ink",
         disabled && "opacity-60",
         className,
       )}

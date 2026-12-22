@@ -100,6 +100,7 @@ export function Composer({
   initialMedia = "image",
   frameOf = null,
   roomy = false,
+  quiet = false,
 }: {
   universeId: string;
   explorationId: string;
@@ -114,6 +115,8 @@ export function Composer({
   onLaunched?: (generation: Generation) => void;
   /** Nothing made yet: the prompt is the work, it gets more room. */
   roomy?: boolean;
+  /** The bar of the journey holds the main action (ST-23). */
+  quiet?: boolean;
 }) {
   const [prompt, setPrompt] = useState<PromptDoc>(() => initialPrompt ?? emptyPromptDoc());
   const [media, setMedia] = useState<ComposerMedia>(initialMedia);
@@ -307,6 +310,7 @@ export function Composer({
         <LaunchButton
           label={media === "video" ? "Générer la vidéo" : "Générer"}
           testId="launch"
+          quiet={quiet}
           estimate={body ? estimate.data : undefined}
           estimating={body !== null && !estimateCurrent && !estimate.isError}
           disabledReason={disabledReason}

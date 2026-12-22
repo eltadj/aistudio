@@ -2,7 +2,7 @@
 
 import { AtSign } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { EntityReferences } from "@/components/capsule/reference-board";
 import { CapsuleGrid } from "@/components/canon/capsule-grid";
@@ -23,6 +23,7 @@ import { episodeRange, episodeStops, type Names } from "@/lib/canon";
 import { initials, isEntityKind, kindName } from "@/lib/entity";
 import { useViewer } from "@/lib/viewer";
 import { type LibraryEntity, capsuleLine, thumbnailRatio, thumbnailUrl } from "@/lib/library";
+import { replaceUrl } from "@/lib/url";
 import {
   useCapsule,
   useEntities,
@@ -166,7 +167,6 @@ export function EntitySheet({
   universeSlug: string;
   entitySlug: string;
 }) {
-  const router = useRouter();
   const pathname = usePathname();
   const tab = tabOf(useSearchParams().get("tab"));
   const universe = useUniverseBySlug(universeSlug);
@@ -210,9 +210,7 @@ export function EntitySheet({
       <Tabs
         value={tab}
         onValueChange={(next) =>
-          router.replace(next === "identity" ? pathname : `${pathname}?tab=${next}`, {
-            scroll: false,
-          })
+          replaceUrl(next === "identity" ? pathname : `${pathname}?tab=${next}`)
         }
       >
         <TabsList aria-label="Fiche de l'entité">

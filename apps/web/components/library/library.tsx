@@ -21,6 +21,7 @@ import {
   parseFilters,
 } from "@/lib/library";
 import { useLibrary, useUniverseBySlug } from "@/lib/queries";
+import { replaceUrl } from "@/lib/url";
 import { CARD_WALL, EntityCard, EntityCardSkeleton } from "./entity-card";
 import { LibraryFilterBar } from "./library-filters";
 
@@ -85,7 +86,6 @@ function NewEntityMenu({ universeId, slug }: { universeId?: string; slug: string
  * by kind, lifecycle, tags and text. The filters are the URL's query.
  */
 export function Library({ universeSlug }: { universeSlug: string }) {
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const search = params.toString();
@@ -94,9 +94,9 @@ export function Library({ universeSlug }: { universeSlug: string }) {
     (next: LibraryFilters) => {
       // A search typed just before opening a card must not bring the user back here.
       if (window.location.pathname !== pathname) return;
-      router.replace(`${pathname}${filtersToSearch(next)}`, { scroll: false });
+      replaceUrl(`${pathname}${filtersToSearch(next)}`);
     },
-    [router, pathname],
+    [pathname],
   );
 
   const universe = useUniverseBySlug(universeSlug);

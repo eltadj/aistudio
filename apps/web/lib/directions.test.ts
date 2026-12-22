@@ -35,8 +35,8 @@ describe("directions of a place", () => {
       params: { ratio: "16:9" },
       n_outputs: 1,
     });
-    // A ratio the model does not take is left out.
-    expect(directionSpec(model(["3:4"]), { prompt: "x" }).params).toEqual({});
+    // A model without this ratio: the widest it has.
+    expect(directionSpec(model(["3:4", "4:3"]), { prompt: "x" }).params).toEqual({ ratio: "4:3" });
   });
 
   it("prices the kept directions together", () => {

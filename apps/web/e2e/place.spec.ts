@@ -94,7 +94,7 @@ test("Nouveau lieu, from its description to a scene: permanent features, four di
   await expect(card).toContainText("Architecture");
   await expect(card).not.toContainText("Visage");
   await expect(card.getByRole("textbox", { name: "Personnalité" })).toHaveCount(0);
-  await card.getByTestId("profile-apply").click();
+  await page.getByTestId("profile-apply").click();
   await step(page, "concepts");
 
   // Concepts: four directions, one put aside; one image for each of the three others.
@@ -186,7 +186,7 @@ test("Nouveau lieu, from its description to a scene: permanent features, four di
   ).toEqual([["comptoir en zinc"], ["porte"]]);
 
   // Canon: the concept becomes the official reference in one gesture, then the checklist.
-  await expect(page.getByTestId("journey-next")).toHaveText("Passer au canon");
+  await expect(page.getByTestId("journey-next")).toHaveText("Continuer ainsi");
   await page.getByTestId("journey-next").click();
   await step(page, "capsule");
   await page.getByTestId("make-official").getByRole("button", { name: "Oui, c’est lui" }).click();

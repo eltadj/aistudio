@@ -15,6 +15,7 @@ const facts = (patch: Partial<JourneyFacts>): JourneyFacts => ({
   sheet: { total: 12, made: 12, validated: 7, waiting: [], running: false },
   references: { approved: 7, candidates: 0 },
   voice: false,
+  voices: 0,
   check: null,
   inCanon: false,
   ...patch,
@@ -65,5 +66,12 @@ describe("the bar at the foot of a journey", () => {
   it("lists three names, then counts", () => {
     expect(listed(["a", "b", "c"])).toBe("a, b, c");
     expect(listed(["a", "b", "c", "d"])).toBe("a, b, c et 1 autre");
+  });
+
+  it("says at every step what Claude offers", () => {
+    for (const kind of ["character", "location"])
+      for (let step = 2; step <= 14; step++)
+        expect(journeyFacts(facts({ kind, step })).claude).toMatch(/^(Claude|Chaque image)/);
+    expect(journeyFacts(facts({ kind: "location", images: 0 })).claude).toContain("directions");
   });
 });
