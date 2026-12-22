@@ -1,57 +1,211 @@
-"""M3-04: prompt dialects (compiler/dialects). The compiler (M4) renders a generation unit
-with the dialect named by the model, then puts the text in GenerationSpec.prompt."""
+"""M3-04 and M4-05: prompt dialects (compiler/dialects) and `emit`. Acceptance: snapshots;
+every @ImageN has its media; both Muse back ends build the spec."""
 
 from __future__ import annotations
 
-import pytest
+import re
+from pathlib import Path
 
-from studio_core.compiler.dialects import render_prompt, timeline
+import pytest
+from pydantic import SecretStr
+
+from studio_core.compiler.contracts import derive_contracts
+from studio_core.compiler.dialects import UnitWords, render_prompt, timeline
+from studio_core.compiler.emit import emit, tagged
 from studio_core.errors import ConfigError
-from studio_core.ir.generation import ReferenceItem, RefRole
-from studio_core.providers.base import ResolvedReference, ResolvedReferences
-from tests.factories import LAUNDROMAT, MIRA, asset_uuid
+from studio_core.ir import CameraSpec, DialogueLine, Framing, Placement, ShotContract, ShotIR
+from studio_core.ir.generation import GenerationUnitIR, ReferenceItem, RefRole
+from studio_core.ir.lab import SpecReference
+from studio_core.ledger.projections import ActiveCondition, EntityState, WorldState
+from studio_core.providers.fal_muse import FalMuseVideoBackend
+from studio_core.providers.meta_muse_video import MetaMuseVideoBackend
+from studio_core.providers.registry import load_capabilities
+from tests.factories import GUS, LAUNDROMAT, MIRA, RED_SOCK, asset_uuid, resolve, shot
 from tests.factories import generation_unit as unit
 from tests.snapshots import assert_snapshot
 
+REGISTRY = load_capabilities(Path(__file__).resolve().parents[2] / "config")
 
-def refs() -> ResolvedReferences:
-    def ref(media: str, i: int, role: RefRole, entity=MIRA) -> ResolvedReference:  # type: ignore[no-untyped-def]
-        return ResolvedReference(
-            item=ReferenceItem(
-                asset_id=asset_uuid(media, i),
-                sha256=f"{i:064x}",
-                media=media,  # type: ignore[arg-type]
-                role=role,
-                entity=entity,
-                label=f"{media}-{i}",
-                reason="test",
-            ),
-            url=f"https://cdn.test/{media}/{i}",
-        )
 
-    return ResolvedReferences(
-        items=[
-            ref("image", 0, RefRole.IDENTITY),
-            ref("image", 1, RefRole.LOCATION_PLATE, LAUNDROMAT),
-            ref("image", 2, RefRole.STYLE, None),
-            ref("audio", 0, RefRole.VOICE),
-        ]
+def reference(media: str, i: int, role: RefRole, entity=MIRA) -> SpecReference:  # type: ignore[no-untyped-def]
+    return SpecReference(
+        item=ReferenceItem(
+            asset_id=asset_uuid(media, i),
+            sha256=f"{i:064x}",
+            media=media,  # type: ignore[arg-type]
+            role=role,
+            entity=entity,
+            label=f"{media}-{i}",
+            reason="test",
+        ),
+        source="auto",
+        scope="canonical",
     )
 
 
+def refs() -> list[SpecReference]:
+    return [
+        reference("image", 0, RefRole.IDENTITY),
+        reference("image", 1, RefRole.LOCATION_PLATE, LAUNDROMAT),
+        reference("image", 2, RefRole.STYLE, None),
+        reference("audio", 0, RefRole.VOICE),
+    ]
+
+
+def scene() -> GenerationUnitIR:
+    """Two shots of one clip: Mira, bandaged and in her raincoat, then Gus with her."""
+    bandage = ActiveCondition(condition="bandage", body_part="hand", side="left", since_pos=1)
+    wet = ActiveCondition(condition="wet", since_pos=1)
+
+    def world(pos: int) -> WorldState:
+        later = pos == second.time.pos
+        mira = EntityState(
+            entity_id=MIRA.entity_id,
+            exists=True,
+            kind="character",
+            slug="mira",
+            outfit="yellow-raincoat",
+            conditions=(bandage, wet) if later else (bandage,),
+        )
+        sock = EntityState(
+            entity_id=RED_SOCK.entity_id,
+            exists=True,
+            kind="prop",
+            slug="red-sock",
+            holder_id=GUS.entity_id,
+        )
+        return WorldState(entities={MIRA.entity_id: mira, RED_SOCK.entity_id: sock})
+
+    def made(n: int, seconds: float, **changes: object) -> ShotIR:
+        return shot(n, duration_s=seconds).model_copy(
+            update={"contract": ShotContract(), "dialogue": [], **changes}
+        )
+
+    first = made(1, 4, intent="She is not sure yet.")
+    second = made(
+        2,
+        6.5,
+        description="Gus offers the sock to Mira.",
+        intent="",
+        camera=CameraSpec(framing=Framing.WS, yaw_deg=100, pitch_deg=-20),
+        placements=[
+            Placement(entity=GUS, facing="right", action="holds out the sock"),
+            Placement(entity=RED_SOCK),
+            Placement(entity=MIRA, facing="away"),
+        ],
+        dialogue=[
+            DialogueLine(line_id="l1", speaker=MIRA, text="C'est elle !", delivery="whispered"),
+            DialogueLine(line_id="l2", speaker=GUS, text="Blorp."),
+        ],
+    )
+    shots = derive_contracts([first, second], world)
+    return GenerationUnitIR(
+        unit_id="ep14.uB",
+        shot_ids=[s.shot_id for s in shots],
+        duration_s=11,
+        aspect="9:16",
+        shots=shots,
+        previous_unit_id="ep14.uA",
+    )
+
+
+WORDS = UnitWords(
+    names={MIRA.entity_id: "Mira", GUS.entity_id: "Gus", LAUNDROMAT.entity_id: "Laverie Lunaire"},
+    looks={GUS.entity_id: "a round blue slime with two eyes"},
+    things={"yellow-raincoat": "the yellow raincoat", "red-sock": "the red sock"},
+    light="night",
+    weather="rain on the windows",
+    style="Soft watercolour, thick outlines.",
+    several="Mira and Gus are different people.",
+)
+
+
+def cast_refs() -> list[SpecReference]:
+    return [
+        reference("image", 0, RefRole.IDENTITY),
+        reference("image", 1, RefRole.DETAIL),
+        reference("image", 2, RefRole.PROP, RED_SOCK),
+        reference("image", 3, RefRole.LOCATION_PLATE, LAUNDROMAT),
+        reference("image", 4, RefRole.CONTINUITY, None),
+        reference("image", 5, RefRole.STYLE, None),
+        reference("audio", 0, RefRole.VOICE, GUS),
+    ]
+
+
 def test_muse_video_dialect_snapshot() -> None:
-    text = render_prompt("muse_video", unit(), refs())
+    text = render_prompt("muse_video", unit(), tagged(refs()))
     lines = text.splitlines()
-    assert lines[0] == "Shot 1, 0-2s: medium close-up, slow push-in."
+    assert lines[0] == "Shot 1, 0-2s: medium close-up, three-quarter left view, slow push-in."
     assert "Mira @Image1 raises the scarf." in text
+    assert "Mira: bandage on the left hand." in text
     assert "Setting: Laundromat @Image2." in text
     assert 'Mira, voice @Audio1: "That\'s the sock!"' in text
-    assert lines[-1] == "Style: @Image3. Keep every character exactly as in their reference images."
+    assert lines[-1].startswith("Keep every character exactly as in their reference images.")
     assert all(line == line.strip() and "  " not in line for line in lines)
     assert_snapshot("dialects/muse_video", {"prompt": text})
+
+
+def test_a_scene_says_what_the_canon_wants_seen() -> None:
+    text = render_prompt("muse_video", scene(), tagged(cast_refs()), WORDS)
+    assert text.splitlines()[0] == (
+        "Start exactly from the frame @Image5 and carry the movement on."
+    )
+    assert "Mira: wearing the yellow raincoat, bandage on the left hand." in text
+    assert "Mira: wearing the yellow raincoat, bandage on the left hand, wet." in text
+    assert "Gus: holding the red sock." in text
+    # Gus has no image: his look in words. The sock has one.
+    assert "Gus (a round blue slime with two eyes) holds out the sock, facing right." in text
+    assert "Red Sock @Image3." in text and "Mira @Image1 @Image2, facing away" in text
+    assert "wide shot, right profile, high angle." in text
+    assert "Setting: Laverie Lunaire @Image4, night, rain on the windows." in text
+    assert 'Mira, whispered: "C\'est elle !"' in text and 'Gus, voice @Audio1: "Blorp."' in text
+    assert "Soft watercolour" in text and "different people" in text
+    assert_snapshot("dialects/muse_video_scene", {"prompt": text})
+
+
+def test_a_look_is_said_once_while_it_holds() -> None:
+    first, second = timeline(unit())
+    assert (first.looks, second.looks) == (("Mira: bandage on the left hand",), ())
+    healed = unit()
+    healed = healed.model_copy(
+        update={
+            "shots": [
+                healed.shots[0],
+                healed.shots[1].model_copy(update={"contract": ShotContract()}),
+            ]
+        }
+    )
+    assert timeline(healed)[1].looks == ("Mira: back to their usual look",)
+
+
+@pytest.mark.parametrize("backend_id", ["meta.muse-video-2", "fal.muse-video-2"])
+def test_both_muse_back_ends_build_the_spec(backend_id: str) -> None:
+    model = REGISTRY.get(backend_id)
+    spec = emit(scene(), cast_refs(), model, planner_version="rules-1", words=WORDS)
+    assert spec.params == {"duration": 11, "ratio": "9:16"}
+    assert (spec.dialect, spec.planner_version) == ("muse_video", "rules-1")
+    # Every tag of the prompt has its media, and every media a tag that says what it is.
+    for media, tag in (("image", "Image"), ("audio", "Audio")):
+        count = sum(r.item.media == media for r in spec.references)
+        assert {int(n) for n in re.findall(rf"@{tag}(\d+)", spec.prompt)} == set(
+            range(1, count + 1)
+        )
+    adapter = MetaMuseVideoBackend if backend_id.startswith("meta") else FalMuseVideoBackend
+    backend = adapter(model, api_key=SecretStr("k"))
+    request = backend.build(spec, resolve(spec))
+    body = str(request.body)
+    for ref in spec.references:
+        assert f"https://cdn.test/{ref.item.asset_id}" in body
+    assert "carry the movement on" in body
+
+
+def test_a_model_without_a_dialect_cannot_film() -> None:
+    model = REGISTRY.get("fal.muse-video-2").model_copy(update={"prompt_dialect": None})
+    with pytest.raises(ConfigError, match="no prompt dialect"):
+        emit(unit(), refs(), model, planner_version="rules-1")
 
 
 def test_timeline_and_unknown_dialect() -> None:
     assert [(t.start_s, t.end_s) for t in timeline(unit())] == [(0.0, 2.0), (2.0, 6.0)]
     with pytest.raises(ConfigError, match="unknown prompt dialect"):
-        render_prompt("nope", unit(), refs())
+        render_prompt("nope", unit(), tagged(refs()))

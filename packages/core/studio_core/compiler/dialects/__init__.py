@@ -1,16 +1,24 @@
 """Prompt dialects: one Jinja2 template per provider family (`prompt_dialect` in
-config/capabilities.yaml). Rendering is pure, so prompts are snapshot-tested."""
+config/capabilities.yaml). Rendering is pure, so prompts are snapshot-tested.
+
+A unit says what is shown; its contracts say what the canon wants seen (outfit, bandage,
+what is held); `UnitWords` brings what the unit does not carry: the names of the canon, the
+light of the scene, the art direction."""
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
+from uuid import UUID
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, TemplateNotFound
 
+from studio_core.compiler.contracts import condition_words
 from studio_core.errors import ConfigError
+from studio_core.ir.base import EntityRef
 from studio_core.ir.generation import GenerationUnitIR
 from studio_core.ir.shot import ShotIR
 from studio_core.providers.base import ResolvedReferences
@@ -35,10 +43,64 @@ HUMAN = {
 
 
 @dataclass(frozen=True)
+class UnitWords:
+    """What a prompt says beyond the shots."""
+
+    names: Mapping[UUID, str] = field(default_factory=dict)  # canon names, by entity
+    looks: Mapping[UUID, str] = field(default_factory=dict)  # one line each, for want of images
+    things: Mapping[str, str] = field(default_factory=dict)  # slug -> name (outfits, props)
+    light: str = ""  # "night", "dawn"
+    weather: str = ""
+    style: str = ""  # the art direction of the universe, in words
+    several: str = ""  # said when several people share the clip
+
+    def name(self, entity: EntityRef) -> str:
+        return self.names.get(entity.entity_id) or _name(entity.slug)
+
+    def thing(self, slug: str) -> str:
+        return self.things.get(slug) or slug.replace("-", " ")
+
+
+@dataclass(frozen=True)
 class TimedShot:
     shot: ShotIR
     start_s: float
     end_s: float
+    angle: str = ""  # where the camera stands, when it is not facing the subject
+    looks: tuple[str, ...] = ()  # what the canon wants seen, said when it is new
+
+
+def _angle(shot: ShotIR) -> str:
+    """The camera in words; facing the subject at eye level says nothing."""
+    yaw, pitch = shot.camera.yaw_deg, shot.camera.pitch_deg
+    side, turn = ("left" if yaw < 0 else "right"), abs(yaw)
+    parts = []
+    if turn > 157:
+        parts.append("seen from behind")
+    elif turn > 112:
+        parts.append(f"seen from behind, over the {side} side")
+    elif turn > 67:
+        parts.append(f"{side} profile")
+    elif turn > 22:
+        parts.append(f"three-quarter {side} view")
+    if abs(pitch) >= 15:
+        parts.append("high angle" if pitch < 0 else "low angle")
+    return ", ".join(parts)
+
+
+def _look_of(shot: ShotIR, entity: EntityRef, words: UnitWords) -> str:
+    """What the contract wants seen: "wearing yellow raincoat, bandage on the left hand"."""
+    said = []
+    for p in shot.contract.invariants:
+        if p.subject != entity:
+            continue
+        if p.kind == "wears":
+            said.append(f"wearing {words.thing(p.value)}")
+        elif p.kind == "condition":
+            said.append(condition_words(p.value))
+        elif p.kind == "holds" and p.severity != "low":
+            said.append(f"holding {words.thing(p.value)}")
+    return ", ".join(said)
 
 
 def _human(value: object) -> str:
@@ -62,23 +124,47 @@ def _environment() -> Environment:
         autoescape=False,  # plain-text prompts, never HTML
         keep_trailing_newline=False,
     )
-    env.filters.update(human=_human, name=_name, seconds=_seconds)
+    env.filters.update(human=_human, seconds=_seconds)
     return env
 
 
-def timeline(unit: GenerationUnitIR) -> list[TimedShot]:
-    out, start = [], 0.0
+def timeline(unit: GenerationUnitIR, words: UnitWords | None = None) -> list[TimedShot]:
+    """The shots with their times. What somebody looks like is said at the first shot they
+    are in, then only when it changes (the rain has wet them, the bandage is off)."""
+    words = words or UnitWords()
+    out: list[TimedShot] = []
+    start, known = 0.0, dict[UUID, str]()
     for shot in unit.shots:
-        out.append(TimedShot(shot=shot, start_s=start, end_s=start + shot.duration_s))
+        looks = []
+        for ref in dict.fromkeys(p.entity for p in shot.placements):
+            look = _look_of(shot, ref, words)
+            if known.get(ref.entity_id, "") != look:
+                looks.append(f"{words.name(ref)}: {look or 'back to their usual look'}")
+            known[ref.entity_id] = look
+        out.append(
+            TimedShot(
+                shot=shot,
+                start_s=start,
+                end_s=start + shot.duration_s,
+                angle=_angle(shot),
+                looks=tuple(looks),
+            )
+        )
         start += shot.duration_s
     return out
 
 
-def render_prompt(dialect: str, unit: GenerationUnitIR, refs: ResolvedReferences) -> str:
+def render_prompt(
+    dialect: str,
+    unit: GenerationUnitIR,
+    refs: ResolvedReferences,
+    words: UnitWords | None = None,
+) -> str:
+    words = words or UnitWords()
     try:
         template = _environment().get_template(f"{dialect}.j2")
     except TemplateNotFound:
         raise ConfigError(f"unknown prompt dialect {dialect!r}") from None
-    text = template.render(unit=unit, refs=refs, timeline=timeline(unit))
+    text = template.render(unit=unit, refs=refs, words=words, timeline=timeline(unit, words))
     lines = [re.sub(r"[ \t]+", " ", line).strip() for line in text.splitlines()]
     return "\n".join(line for line in lines if line)

@@ -1,11 +1,21 @@
 {#- Muse Video 2 prompt (docs/plan.md, section 10): one block per shot of the unit.
     Tags come from `refs` and are numbered per media in array order (@Image1, @Video1…). -#}
-{% for t in timeline -%}
-Shot {{ loop.index }}, {{ t.start_s | seconds }}-{{ t.end_s | seconds }}s: {{ t.shot.camera.framing | human }}{% if t.shot.camera.move != "static" %}, {{ t.shot.camera.move | human }}{% endif %}.
+{% set frame = refs.tags_for_role("continuity") %}{% if frame %}Start exactly from the frame {{ frame }} and carry the movement on.{% endif %}
+
+{% for t in timeline %}
+Shot {{ loop.index }}, {{ t.start_s | seconds }}-{{ t.end_s | seconds }}s: {{ t.shot.camera.framing | human }}{% if t.angle %}, {{ t.angle }}{% endif %}{% if t.shot.camera.move != "static" %}, {{ t.shot.camera.move | human }}{% endif %}.
 {{ t.shot.description }}
-{% for p in t.shot.placements %}{% set tags = refs.tags_for(p.entity) %}{{ p.entity.slug | name }}{% if tags %} {{ tags }}{% endif %}{% if p.action %} {{ p.action }}{% endif %}. {% endfor %}
-{% set setting = refs.tags_for(t.shot.location) %}Setting: {{ t.shot.location.slug | name }}{% if setting %} {{ setting }}{% endif %}.
-{% for line in t.shot.dialogue %}{% set voice = refs.voice_tag(line.speaker) %}{{ line.speaker.slug | name }}{% if line.delivery %}, {{ line.delivery }}{% endif %}{% if voice %}, voice {{ voice }}{% endif %}: "{{ line.text }}"
+{% for p in t.shot.placements %}{% set tags = refs.tags_for(p.entity) %}{{ words.name(p.entity) }}{% if tags %} {{ tags }}{% elif words.looks.get(p.entity.entity_id) %} ({{ words.looks[p.entity.entity_id] }}){% endif %}{% if p.action %} {{ p.action }}{% endif %}{% if p.facing in ("left", "right") %}, facing {{ p.facing }}{% elif p.facing == "away" %}, facing away from the camera{% endif %}. {% endfor %}
+
+{% for look in t.looks %}{{ look }}. {% endfor %}
+
+{% set setting = refs.tags_for(t.shot.location) %}Setting: {{ words.name(t.shot.location) }}{% if setting %} {{ setting }}{% elif words.looks.get(t.shot.location.entity_id) %} ({{ words.looks[t.shot.location.entity_id] }}){% endif %}{% if words.light %}, {{ words.light }}{% endif %}{% if words.weather %}, {{ words.weather }}{% endif %}.
+{% if t.shot.intent %}The viewer must get: {{ t.shot.intent }}{% endif %}
+
+{% for line in t.shot.dialogue %}{% set voice = refs.voice_tag(line.speaker) %}{{ words.name(line.speaker) }}{% if line.delivery %}, {{ line.delivery }}{% endif %}{% if voice %}, voice {{ voice }}{% endif %}: "{{ line.text }}"
 {% endfor %}
-{% endfor -%}
-{% set style = refs.tags_for_role("style") %}{% if style %}Style: {{ style }}. {% endif %}Keep every character exactly as in their reference images.
+{% endfor %}
+{% set style = refs.tags_for_role("style") %}{% if style or words.style %}Style: {% if style %}{{ style }}, only its line, colours, light and texture, never its subject. {% endif %}{{ words.style }}{% endif %}
+
+{{ words.several }}
+Keep every character exactly as in their reference images. No captions, no written text.
