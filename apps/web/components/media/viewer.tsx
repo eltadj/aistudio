@@ -45,8 +45,12 @@ import { Thumb } from "@/components/studio/thumb";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { downloadUrl } from "@/lib/viewer";
+import type { FrameCallbackVideo } from "@/lib/paired-player";
 import { NO_ZONE, type Zone, withBound } from "@/lib/zone";
 import { AudioPlayer } from "./audio-player";
+import { CompareChanges } from "./compare-changes";
+import { CompareStage } from "./compare-stage";
+import { IconButton, useSize, useVideoKeys } from "./viewer-parts";
 import { ZoneLayer } from "./zone-layer";
 import { ZonePanel } from "./zone-panel";
 
@@ -59,7 +63,8 @@ const KIND_LABELS: Record<MediaItem["kind"], string> = {
 /**
  * Full-screen viewer (docs/plan.md S6, ST-18): zoom and pan for images, frame by frame for
  * videos, waveform for audio, an information panel, ← → through the items, F for the whole
- * screen, C to pin an item and compare it side by side with the next ones, G for all the
+ * screen, C to pin an item and compare it with the next ones (side by side or behind a wipe, two
+ * videos on one clock, and what changes between them, L2-04), G for all the
  * items at once (a whole sheet, then one cell), and the download of the stored file. « Modifier
  * une zone » (Z, L2-03) draws on a stored image or video and launches its edit.
  */
@@ -72,6 +77,7 @@ export function Viewer({
   onLoadMore,
   onCloseAutoFocus,
   actions,
+  compareWith = null,
 }: {
   items: readonly MediaItem[];
   index: number | null;
@@ -82,12 +88,20 @@ export function Viewer({
   onCloseAutoFocus?: (event: Event) => void;
   /** What can be done with the item shown (« Animer cette image »…), in the header. */
   actions?: (item: MediaItem) => ReactNode;
+  /** Opens on the comparison of this item with the one shown. */
+  compareWith?: string | null;
 }) {
   const item = index !== null ? items[index] : undefined;
   const [info, setInfo] = useState(true);
   const [pinned, setPinned] = useState<string | null>(null);
   const [grid, setGrid] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [opened, setOpened] = useState(false);
+  if (opened !== (index !== null)) {
+    // Opening starts from the comparison asked for, or none.
+    setOpened(index !== null);
+    if (index !== null) setPinned(compareWith);
+  }
   const content = useRef<HTMLDivElement>(null);
   const atEnd = index !== null && index >= items.length - 1;
   const pinnedItem = pinned ? items.find((i) => i.id === pinned) : undefined;
@@ -146,6 +160,11 @@ export function Viewer({
           data-item-id={item?.id}
           aria-describedby={undefined}
           onKeyDown={onKeyDown}
+          onOpenAutoFocus={(event) => {
+            // The viewer itself, not its first button: Space plays at once.
+            event.preventDefault();
+            content.current?.focus();
+          }}
           onCloseAutoFocus={onCloseAutoFocus}
           onEscapeKeyDown={(event) => {
             // Escape in a text closes the mention list, not the viewer with what was written.
@@ -169,6 +188,7 @@ export function Viewer({
               onToggleFullscreen={toggleFullscreen}
               several={items.length > 1}
               pinned={pinnedItem ?? null}
+              compared={!grid && comparing ? comparing : null}
               onTogglePin={togglePin}
               grid={grid}
               onToggleGrid={() => setGrid((v) => !v)}
@@ -207,6 +227,7 @@ function ViewerBody({
   onToggleFullscreen,
   several,
   pinned,
+  compared,
   onTogglePin,
   grid,
   onToggleGrid,
@@ -226,6 +247,8 @@ function ViewerBody({
   several: boolean;
   /** The item pinned for the comparison (shown on the left of the next ones). */
   pinned: MediaItem | null;
+  /** The item shown beside this one: the panel then says what changes between them. */
+  compared: MediaItem | null;
   onTogglePin: () => void;
   grid: boolean;
   onToggleGrid: () => void;
@@ -405,27 +428,11 @@ function ViewerBody({
             onLaunched={onClose}
           />
         ) : (
-          info && <InfoPanel item={item} />
+          info && (compared ? <CompareChanges a={compared} b={item} /> : <InfoPanel item={item} />)
         )}
       </div>
     </div>
   );
-}
-
-/** Size of an element, kept up to date. */
-function useSize<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
-  useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, size] as const;
 }
 
 function ImageStage({
@@ -522,13 +529,6 @@ function ImageStage({
   );
 }
 
-type FrameCallbackVideo = HTMLVideoElement & {
-  requestVideoFrameCallback?: (
-    callback: (now: number, metadata: { mediaTime: number }) => void,
-  ) => number;
-  cancelVideoFrameCallback?: (handle: number) => void;
-};
-
 function VideoStage({
   item,
   zone,
@@ -543,6 +543,9 @@ function VideoStage({
   const fps = item.fps ?? DEFAULT_FPS;
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
+  // Where the slider was put, until that frame shows: without it the slider would jump back
+  // and send its old position again.
+  const [wanted, setWanted] = useState<number | null>(null);
   const [duration, setDuration] = useState(item.durationMs ? item.durationMs / 1000 : 0);
   const box = fitBox(mediaRatio(item), size.width, Math.max(0, size.height - 56));
   const frames = Math.max(1, Math.round(duration * fps));
@@ -574,17 +577,10 @@ function VideoStage({
     node.currentTime = stepFrame(node.currentTime, fps, steps, node.duration || duration);
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest("input")) return;
-    if (event.key === " ") toggle();
-    else if (event.key === ",") step(-1);
-    else if (event.key === ".") step(1);
-    else return;
-    event.preventDefault();
-  };
+  useVideoKeys({ toggle, step });
 
   return (
-    <div ref={ref} className="flex h-full w-full flex-col items-center" onKeyDown={onKeyDown}>
+    <div ref={ref} className="flex h-full w-full flex-col items-center">
       <div className="flex min-h-0 w-full flex-1 items-center justify-center">
         <div className="relative" style={{ width: box.width, height: box.height }}>
           <video
@@ -600,7 +596,10 @@ function VideoStage({
             onTimeUpdate={(e) => {
               if (!video.current?.requestVideoFrameCallback) setTime(e.currentTarget.currentTime);
             }}
-            onSeeked={(e) => setTime(e.currentTarget.currentTime)}
+            onSeeked={(e) => {
+              setTime(e.currentTarget.currentTime);
+              setWanted(null);
+            }}
             onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
             className="block h-full w-full bg-black object-contain"
           />
@@ -634,9 +633,11 @@ function VideoStage({
           min={0}
           max={duration || 0}
           step={1 / fps}
-          value={Math.min(time, duration || 0)}
+          value={Math.min(wanted ?? time, duration || 0)}
           onChange={(e) => {
-            if (video.current) video.current.currentTime = Number(e.target.value);
+            if (!video.current) return;
+            video.current.currentTime = Number(e.target.value);
+            setWanted(Number(e.target.value));
           }}
           className="min-w-0 flex-1 accent-ink"
         />
@@ -661,56 +662,6 @@ function VideoStage({
           {formatDuration(time * 1000)} · image {Math.min(frameAt(time, fps) + 1, frames)}/{frames}
         </span>
       </div>
-    </div>
-  );
-}
-
-/** One item fitted in its box, without zoom: a pane of the comparison. */
-function Pane({ item, tag }: { item: MediaItem; tag: string }) {
-  const [ref, size] = useSize<HTMLDivElement>();
-  const box = fitBox(mediaRatio(item), size.width, Math.max(0, size.height - 24));
-  return (
-    <figure
-      data-testid="viewer-compare-pane"
-      data-item-id={item.id}
-      className="flex min-w-0 flex-1 flex-col items-center gap-1"
-    >
-      <div ref={ref} className="flex min-h-0 w-full flex-1 items-center justify-center">
-        {size.width > 0 &&
-          (item.kind === "video" ? (
-            <video
-              src={item.src}
-              poster={item.thumbSrc ?? undefined}
-              controls
-              playsInline
-              preload="auto"
-              style={{ width: box.width, height: box.height }}
-              className="block bg-black object-contain"
-            />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element -- presigned media URLs, sized by ratio
-            <img
-              src={item.src}
-              alt={item.label}
-              draggable={false}
-              style={{ width: box.width, height: box.height }}
-              className="block object-contain select-none"
-            />
-          ))}
-      </div>
-      <figcaption className="h-5 truncate text-xs text-ink-muted">
-        <span className="font-semibold text-ink">{tag}</span> · {item.label}
-      </figcaption>
-    </figure>
-  );
-}
-
-/** The pinned item on the left, the one navigated to on the right (C to stop). */
-function CompareStage({ a, b }: { a: MediaItem; b: MediaItem }) {
-  return (
-    <div data-testid="viewer-compare" className="flex h-full w-full gap-4">
-      <Pane item={a} tag="A" />
-      <Pane item={b} tag="B" />
     </div>
   );
 }
@@ -791,40 +742,6 @@ function InfoPanel({ item }: { item: MediaItem }) {
         ))}
       </dl>
     </aside>
-  );
-}
-
-function IconButton({
-  label,
-  shortcut,
-  onClick,
-  disabled,
-  pressed,
-  children,
-  ...rest
-}: {
-  label: string;
-  shortcut?: string;
-  onClick?: () => void;
-  disabled?: boolean;
-  pressed?: boolean;
-  children: ReactNode;
-  "data-testid"?: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-keyshortcuts={shortcut}
-      aria-pressed={pressed}
-      title={label}
-      onClick={onClick}
-      disabled={disabled}
-      className="flex size-8 items-center justify-center rounded-chip text-ink-muted hover:bg-raised hover:text-ink disabled:opacity-40 aria-pressed:bg-raised aria-pressed:text-ink [&_svg]:pointer-events-none"
-      {...rest}
-    >
-      {children}
-    </button>
   );
 }
 

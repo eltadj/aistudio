@@ -161,6 +161,10 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   F full screen, C side by side, G whole set, download through `?download=true`.
   « Modifier une zone » (L2-03, `media/zone-panel.tsx`, drawing in `lib/zone.ts`) sends a `Region`: the server checks the
   mask against its source and words it for a model without masks (`GenerationService.price`, `region_fallback`).
+  Two media are compared in the viewer too (L2-04): `media/compare-stage.tsx` (side by side or wipe; one `PairedPlayer`,
+  `lib/paired-player.ts`, for two videos) and `media/compare-changes.tsx` (`lib/compare.ts`: prompt, references, settings).
+  Any image has at most one vector per model (`asset_embeddings`, ADR 0009, `assets/vectors.py`); its likeness to an
+  entity's official references is `lab/identity.py` (`POST /entities/{id}/identity`, estimate first).
   An entity's card shows its thumbnail, the viewer its full image (`image_asset_id`).
   The viewer's « Ajouter aux références » (ST-19, `components/capsule/add-reference.tsx`) sends `approve: true`
   on promote (a Lab output) or on `POST /entities/{id}/capsule` (any asset): added and approved by a person at once.

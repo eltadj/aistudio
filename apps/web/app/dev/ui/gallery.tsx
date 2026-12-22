@@ -67,6 +67,7 @@ import {
   ReviewPanelDemo,
 } from "./capsule-demo";
 import { WardrobeDemo } from "./wardrobe-demo";
+import { CompareChangesDemo } from "./compare-demo";
 import { ZoneDemo } from "./zone-demo";
 
 // Frozen data: fixed ids and values, so every render (and every capture) is identical.
@@ -858,6 +859,14 @@ export function Gallery() {
         note="Dessinée sur l’image ou la vidéo dans la visionneuse (Z) : ce qui est hors de la zone s’assombrit. Le contour devient un masque de la taille de la source."
       >
         <ZoneDemo />
+      </Section>
+
+      <Section
+        id="compare"
+        title="Comparer deux résultats"
+        note="Le panneau de la visionneuse quand deux médias sont côte à côte (C) : ce qui change dans la demande, les références et les réglages, puis la ressemblance aux références officielles, mesurée ou dite non mesurée."
+      >
+        <CompareChangesDemo />
       </Section>
 
       <Section

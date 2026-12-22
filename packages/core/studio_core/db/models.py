@@ -356,6 +356,27 @@ class CapsuleItem(Base):
     scores: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
 
 
+class AssetEmbedding(Base):
+    """The vector of an image by one model, whatever the image is used for (ADR 0009)."""
+
+    __tablename__ = "asset_embeddings"
+    __table_args__ = (
+        Index(
+            "asset_embeddings_vector_idx",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        UUID, _fk("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    model: Mapped[str] = mapped_column(Text, primary_key=True)
+    embedding: Mapped[list[float]] = mapped_column(Vector(1024), nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+
+
 class Stage(Base):
     __tablename__ = "stages"
     __table_args__ = (UniqueConstraint("location_entity_id", "version"),)

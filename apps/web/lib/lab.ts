@@ -389,6 +389,7 @@ export function outputMedia(output: GenerationOutput, total: number): MediaItem 
   return {
     ...assetMedia(output.asset, outputLabel(output.index, total, output.asset.kind), output.id),
     outputId: output.id,
+    generationId: output.generation_id,
   };
 }
 

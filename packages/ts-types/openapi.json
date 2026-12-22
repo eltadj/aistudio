@@ -198,6 +198,32 @@
         "title": "AssetOut",
         "type": "object"
       },
+      "AssetScoreOut": {
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "below": {
+            "description": "Under identity_threshold: flagged",
+            "title": "Below",
+            "type": "boolean"
+          },
+          "identity": {
+            "description": "Cosine similarity to the references' centroid",
+            "title": "Identity",
+            "type": "number"
+          }
+        },
+        "required": [
+          "asset_id",
+          "identity",
+          "below"
+        ],
+        "title": "AssetScoreOut",
+        "type": "object"
+      },
       "AssetUrlOut": {
         "properties": {
           "expires_at": {
@@ -5708,6 +5734,169 @@
           "note"
         ],
         "title": "IdentityAspectOut",
+        "type": "object"
+      },
+      "IdentityEstimateOut": {
+        "description": "What measuring these images would reserve (nothing for those already measured).",
+        "properties": {
+          "blocking": {
+            "anyOf": [
+              {
+                "enum": [
+                  "episode",
+                  "lab",
+                  "daily"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocking"
+          },
+          "caps": {
+            "items": {
+              "$ref": "#/components/schemas/CapUsageOut"
+            },
+            "title": "Caps",
+            "type": "array"
+          },
+          "confirm_above_usd": {
+            "title": "Confirm Above Usd",
+            "type": "number"
+          },
+          "estimated_usd": {
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Embedder; null when none is configured: no score",
+            "title": "Model"
+          },
+          "requires_confirmation": {
+            "title": "Requires Confirmation",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "model",
+          "estimated_usd",
+          "caps",
+          "blocking",
+          "requires_confirmation",
+          "confirm_above_usd"
+        ],
+        "title": "IdentityEstimateOut",
+        "type": "object"
+      },
+      "IdentityIn": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_ids": {
+            "description": "Images to measure",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Asset Ids",
+            "type": "array"
+          },
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          }
+        },
+        "required": [
+          "asset_ids"
+        ],
+        "title": "IdentityIn",
+        "type": "object"
+      },
+      "IdentityOut": {
+        "description": "How close images are to an entity's official references (L2-04).",
+        "properties": {
+          "compared_with": {
+            "description": "The assets measured against",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Compared With",
+            "type": "array"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Embedder; null when none is configured: no score",
+            "title": "Model"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "enum": [
+                  "anchors",
+                  "approved"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What they are compared with; null when the entity has no reference yet",
+            "title": "Reference"
+          },
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/AssetScoreOut"
+            },
+            "title": "Scores",
+            "type": "array"
+          },
+          "threshold": {
+            "title": "Threshold",
+            "type": "number"
+          }
+        },
+        "required": [
+          "model",
+          "threshold",
+          "reference",
+          "compared_with",
+          "scores",
+          "cost_usd"
+        ],
+        "title": "IdentityOut",
         "type": "object"
       },
       "ImprovePromptIn": {
@@ -14499,6 +14688,148 @@
         "summary": "History",
         "tags": [
           "entities"
+        ]
+      }
+    },
+    "/api/v1/entities/{entity_id}/identity": {
+      "post": {
+        "description": "How close images are to the entity's official references. An image not measured yet\nis embedded (paid, reserved through BudgetGuard in the Lab scope), once for all.",
+        "operationId": "measure_identity_api_v1_entities__entity_id__identity_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Measure Identity",
+        "tags": [
+          "capsules"
+        ]
+      }
+    },
+    "/api/v1/entities/{entity_id}/identity/estimate": {
+      "post": {
+        "description": "What measuring these images would cost now (nothing is written).",
+        "operationId": "estimate_identity_api_v1_entities__entity_id__identity_estimate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityEstimateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Estimate Identity",
+        "tags": [
+          "capsules"
         ]
       }
     },

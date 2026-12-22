@@ -872,6 +872,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entities/{entity_id}/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Measure Identity
+         * @description How close images are to the entity's official references. An image not measured yet
+         *     is embedded (paid, reserved through BudgetGuard in the Lab scope), once for all.
+         */
+        post: operations["measure_identity_api_v1_entities__entity_id__identity_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/entities/{entity_id}/identity/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Identity
+         * @description What measuring these images would cost now (nothing is written).
+         */
+        post: operations["estimate_identity_api_v1_entities__entity_id__identity_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entities/{entity_id}/outfits": {
         parameters: {
             query?: never;
@@ -1694,6 +1735,24 @@ export interface components {
             thumbnail_asset_id: string | null;
             /** Width */
             width: number | null;
+        };
+        /** AssetScoreOut */
+        AssetScoreOut: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /**
+             * Below
+             * @description Under identity_threshold: flagged
+             */
+            below: boolean;
+            /**
+             * Identity
+             * @description Cosine similarity to the references' centroid
+             */
+            identity: number;
         };
         /** AssetUrlOut */
         AssetUrlOut: {
@@ -4041,6 +4100,67 @@ export interface components {
              * @enum {string}
              */
             verdict: "same" | "differs" | "unclear";
+        };
+        /**
+         * IdentityEstimateOut
+         * @description What measuring these images would reserve (nothing for those already measured).
+         */
+        IdentityEstimateOut: {
+            /** Blocking */
+            blocking: ("episode" | "lab" | "daily") | null;
+            /** Caps */
+            caps: components["schemas"]["CapUsageOut"][];
+            /** Confirm Above Usd */
+            confirm_above_usd: number;
+            /** Estimated Usd */
+            estimated_usd: number;
+            /**
+             * Model
+             * @description Embedder; null when none is configured: no score
+             */
+            model: string | null;
+            /** Requires Confirmation */
+            requires_confirmation: boolean;
+        };
+        /** IdentityIn */
+        IdentityIn: {
+            /**
+             * Asset Ids
+             * @description Images to measure
+             */
+            asset_ids: string[];
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+        };
+        /**
+         * IdentityOut
+         * @description How close images are to an entity's official references (L2-04).
+         */
+        IdentityOut: {
+            /**
+             * Compared With
+             * @description The assets measured against
+             */
+            compared_with: string[];
+            /** Cost Usd */
+            cost_usd: number;
+            /**
+             * Model
+             * @description Embedder; null when none is configured: no score
+             */
+            model: string | null;
+            /**
+             * Reference
+             * @description What they are compared with; null when the entity has no reference yet
+             */
+            reference: ("anchors" | "approved") | null;
+            /** Scores */
+            scores: components["schemas"]["AssetScoreOut"][];
+            /** Threshold */
+            threshold: number;
         };
         /** ImprovePromptIn */
         ImprovePromptIn: {
@@ -8505,6 +8625,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_EventOut_"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    measure_identity_api_v1_entities__entity_id__identity_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    estimate_identity_api_v1_entities__entity_id__identity_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityEstimateOut"];
                 };
             };
             /** @description Client error */

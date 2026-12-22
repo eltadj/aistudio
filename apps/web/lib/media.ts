@@ -21,6 +21,8 @@ export interface MediaItem {
   assetId?: string | null;
   /** The Lab output it is, when it is one: added to the references with its metadata. */
   outputId?: string | null;
+  /** The generation that made it, when known: the comparison reads its prompt and settings. */
+  generationId?: string | null;
   /** The entity it shows, when known: « Ajouter aux références » proposes it first. */
   entityId?: string | null;
 }

@@ -38,6 +38,7 @@ from services.api.pagination import (
 from services.api.routers.entities import get_entity
 from services.api.schemas import (
     AssetOut,
+    AssetScoreOut,
     CanonEntryOut,
     CanonizeIn,
     CapsuleApproveIn,
@@ -53,6 +54,9 @@ from services.api.schemas import (
     CapUsageOut,
     ChangeSetOut,
     CoherenceOut,
+    IdentityEstimateOut,
+    IdentityIn,
+    IdentityOut,
     InboxEntityOut,
     InboxReferenceOut,
     ItemScoreOut,
@@ -74,6 +78,7 @@ from studio_core.lab.capsule_build import (
     identity_scores,
 )
 from studio_core.lab.generations import merge_attrs
+from studio_core.lab.identity import IdentityService
 from studio_core.lab.wardrobe import wardrobe
 
 router = APIRouter(tags=["capsules"], dependencies=[Depends(require_user)])
@@ -367,6 +372,75 @@ async def build_capsule(
     that have no vector yet (paid, reserved through BudgetGuard in the Lab scope)."""
     builder = _builder(request, session, assets, budget, ui)
     return _build_out(await builder.build(entity_id, confirm_usd=body.confirm_usd))
+
+
+def _identity(
+    request: Request,
+    session: AsyncSession,
+    assets: AssetServiceDep,
+    budget: BudgetGuardDep,
+    ui: UiConfigDep,
+) -> IdentityService:
+    return IdentityService(
+        session,
+        store=assets.store,
+        capsules=request.app.state.capsules_config,
+        embedder=request.app.state.embedder,
+        budget=budget,
+        confirm_above_usd=ui.confirm_above_usd,
+    )
+
+
+@router.post("/entities/{entity_id}/identity/estimate", response_model=IdentityEstimateOut)
+async def estimate_identity(
+    entity_id: UUID,
+    body: IdentityIn,
+    request: Request,
+    session: SessionDep,
+    assets: AssetServiceDep,
+    budget: BudgetGuardDep,
+    ui: UiConfigDep,
+) -> IdentityEstimateOut:
+    """What measuring these images would cost now (nothing is written)."""
+    service = _identity(request, session, assets, budget, ui)
+    estimate = await service.estimate(entity_id, body.asset_ids)
+    blocking = estimate.blocking
+    return IdentityEstimateOut(
+        model=service.embedder.model if service.embedder else None,
+        estimated_usd=float(estimate.usd),
+        caps=[CapUsageOut.of(c) for c in estimate.caps],
+        blocking=None if blocking is None else blocking.scope,
+        requires_confirmation=estimate.requires_confirmation,
+        confirm_above_usd=float(estimate.confirm_above_usd),
+    )
+
+
+@router.post("/entities/{entity_id}/identity", response_model=IdentityOut)
+async def measure_identity(
+    entity_id: UUID,
+    body: IdentityIn,
+    request: Request,
+    session: SessionDep,
+    assets: AssetServiceDep,
+    budget: BudgetGuardDep,
+    ui: UiConfigDep,
+) -> IdentityOut:
+    """How close images are to the entity's official references. An image not measured yet
+    is embedded (paid, reserved through BudgetGuard in the Lab scope), once for all."""
+    check = await _identity(request, session, assets, budget, ui).compare(
+        entity_id, body.asset_ids, confirm_usd=body.confirm_usd
+    )
+    return IdentityOut(
+        model=check.model,
+        threshold=check.threshold,
+        reference=check.reference,
+        compared_with=check.compared_with,
+        scores=[
+            AssetScoreOut(asset_id=s.asset_id, identity=s.identity, below=s.below)
+            for s in check.scores
+        ],
+        cost_usd=float(check.cost_usd),
+    )
 
 
 def _entry_out(entity_id: UUID, entry: CanonEntry) -> CanonEntryOut:

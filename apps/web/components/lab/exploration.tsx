@@ -248,6 +248,7 @@ export function ExplorationScreen({
     [animate, generations],
   );
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [compareWith, setCompareWith] = useState<string | null>(null);
   const [variationOpen, setVariationOpen] = useState(false);
 
   // The mode selector of the top bar belongs to this exploration while it is open.
@@ -749,6 +750,23 @@ export function ExplorationScreen({
         return { ...facts, action: onward };
     }
   };
+  // Two results picked (⌘/Ctrl click): the viewer opens on them, one beside the other (L2-04).
+  const pickedPair = pickedItems.flatMap((i) => (ids.includes(i.id) ? [i.id] : []));
+  const compareTwo = showGallery && pickedPair.length === 2 && (
+    <Button
+      variant="outline"
+      size="sm"
+      data-testid="compare-two"
+      onClick={() => {
+        const [first, second] = [...pickedPair].sort((x, y) => ids.indexOf(x) - ids.indexOf(y));
+        setCompareWith(first!);
+        setViewerIndex(ids.indexOf(second!));
+      }}
+    >
+      <Columns2 aria-hidden="true" />
+      Comparer les deux
+    </Button>
+  );
   const compareButton = journey && step === 4 && compareIds.length > 0 && (
     <Button
       variant="outline"
@@ -822,6 +840,7 @@ export function ExplorationScreen({
               </Button>
             )}
             <span className="flex-1" />
+            {!journey && compareTwo}
             {!journey && filters}
             {journey && e && (
               <JourneyPhases
@@ -834,6 +853,7 @@ export function ExplorationScreen({
           </header>
           {journey && e && (
             <JourneyViews step={step} kind={kind} onStep={(next) => goTo(next)}>
+              {compareTwo}
               {filters}
             </JourneyViews>
           )}
@@ -931,14 +951,21 @@ export function ExplorationScreen({
         )}
         {journey && e && <NextBar next={nextBar()}>{compareButton}</NextBar>}
         <Viewer
-          items={outputs.map((o) => outputMedia(o.output, o.total))}
+          items={outputs.map((o) => ({
+            ...outputMedia(o.output, o.total),
+            entityId: exploration.data?.entity_id,
+          }))}
           index={viewerIndex}
           onIndexChange={(i) => {
             setViewerIndex(i);
             const id = ids[i];
             if (id) select(id);
           }}
-          onClose={() => setViewerIndex(null)}
+          onClose={() => {
+            setViewerIndex(null);
+            setCompareWith(null);
+          }}
+          compareWith={compareWith}
           actions={(item) => {
             const found = outputs.find((o) => o.output.id === item.id)?.output;
             if (!found) return null;
@@ -993,7 +1020,7 @@ export function ExplorationScreen({
                       <Clapperboard aria-hidden="true" />
                       Animer cette image
                     </Button>
-                    <AddReference media={{ ...item, entityId: exploration.data?.entity_id }} />
+                    <AddReference media={item} />
                   </>
                 )}
               </div>

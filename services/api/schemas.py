@@ -631,6 +631,43 @@ class CapsuleBuildOut(BaseModel):
     cost_usd: float = Field(description="What embedding them cost (cost_ledger, Lab scope)")
 
 
+class IdentityIn(_In):
+    asset_ids: list[UUID] = Field(min_length=1, max_length=8, description="Images to measure")
+    confirm_usd: float | None = Field(
+        default=None, ge=0, description="Required, ≥ the estimate, above confirm_above_usd"
+    )
+
+
+class IdentityEstimateOut(BaseModel):
+    """What measuring these images would reserve (nothing for those already measured)."""
+
+    model: str | None = Field(description="Embedder; null when none is configured: no score")
+    estimated_usd: float
+    caps: list[CapUsageOut]
+    blocking: Literal["episode", "lab", "daily"] | None
+    requires_confirmation: bool
+    confirm_above_usd: float
+
+
+class AssetScoreOut(BaseModel):
+    asset_id: UUID
+    identity: float = Field(description="Cosine similarity to the references' centroid")
+    below: bool = Field(description="Under identity_threshold: flagged")
+
+
+class IdentityOut(BaseModel):
+    """How close images are to an entity's official references (L2-04)."""
+
+    model: str | None = Field(description="Embedder; null when none is configured: no score")
+    threshold: float
+    reference: Literal["anchors", "approved"] | None = Field(
+        description="What they are compared with; null when the entity has no reference yet"
+    )
+    compared_with: list[UUID] = Field(description="The assets measured against")
+    scores: list[AssetScoreOut]
+    cost_usd: float
+
+
 class InboxEntityOut(BaseModel):
     id: UUID
     universe_id: UUID
