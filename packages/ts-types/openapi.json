@@ -4976,6 +4976,332 @@
         "title": "Framing",
         "type": "string"
       },
+      "GalleryFilters": {
+        "additionalProperties": false,
+        "description": "What the gallery is asked for, as its URL says it.",
+        "properties": {
+          "cost_max": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Max"
+          },
+          "cost_min": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Min"
+          },
+          "entity": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Entity",
+            "type": "array"
+          },
+          "media": {
+            "default": [],
+            "items": {
+              "enum": [
+                "image",
+                "video",
+                "audio"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Media",
+            "type": "array"
+          },
+          "model": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Model",
+            "type": "array"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "enum": [
+                  "today",
+                  "week",
+                  "month"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "q": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Q",
+            "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "state": {
+            "default": "all",
+            "enum": [
+              "all",
+              "new",
+              "kept",
+              "rejected"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Included",
+            "title": "Until"
+          },
+          "use": {
+            "anyOf": [
+              {
+                "enum": [
+                  "free",
+                  "proposed",
+                  "reference"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use"
+          }
+        },
+        "title": "GalleryFilters",
+        "type": "object"
+      },
+      "GalleryItemOut": {
+        "description": "One output of the universe's gallery (S11), with where it comes from.",
+        "properties": {
+          "backend_id": {
+            "title": "Backend Id",
+            "type": "string"
+          },
+          "cost_usd": {
+            "description": "Its share of what the generation cost",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The entity its exploration makes",
+            "title": "Entity Id"
+          },
+          "entity_ids": {
+            "description": "Every entity it is about, mentions included",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Entity Ids",
+            "type": "array"
+          },
+          "exploration_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exploration Id"
+          },
+          "exploration_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exploration Title"
+          },
+          "likeness": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "« Plus comme celle-ci », by image: cosine",
+            "title": "Likeness"
+          },
+          "media": {
+            "enum": [
+              "image",
+              "video",
+              "audio"
+            ],
+            "title": "Media",
+            "type": "string"
+          },
+          "output": {
+            "$ref": "#/components/schemas/GenerationOutputOut"
+          },
+          "prompt": {
+            "description": "What was asked: the words sent, or the change asked for",
+            "title": "Prompt",
+            "type": "string"
+          },
+          "use": {
+            "description": "reference: approved in a capsule; proposed: a candidate",
+            "enum": [
+              "free",
+              "proposed",
+              "reference"
+            ],
+            "title": "Use",
+            "type": "string"
+          }
+        },
+        "required": [
+          "output",
+          "media",
+          "prompt",
+          "backend_id",
+          "exploration_id",
+          "exploration_title",
+          "entity_id",
+          "entity_ids",
+          "use",
+          "cost_usd",
+          "likeness"
+        ],
+        "title": "GalleryItemOut",
+        "type": "object"
+      },
+      "GalleryModelOut": {
+        "properties": {
+          "backend_id": {
+            "title": "Backend Id",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "backend_id",
+          "count"
+        ],
+        "title": "GalleryModelOut",
+        "type": "object"
+      },
+      "GalleryPageOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GalleryItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "models": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GalleryModelOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Models that made something here, whatever the filters; first page only",
+            "title": "Models"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many match; on the first page only",
+            "title": "Total"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "models"
+        ],
+        "title": "GalleryPageOut",
+        "type": "object"
+      },
       "GenerationCardOut": {
         "additionalProperties": false,
         "properties": {
@@ -10498,6 +10824,66 @@
         "title": "RulesOut",
         "type": "object"
       },
+      "SavedFilterIn": {
+        "additionalProperties": false,
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/GalleryFilters"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "filters"
+        ],
+        "title": "SavedFilterIn",
+        "type": "object"
+      },
+      "SavedFilterOut": {
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/GalleryFilters"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "filters"
+        ],
+        "title": "SavedFilterOut",
+        "type": "object"
+      },
+      "SavedFiltersOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SavedFilterOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SavedFiltersOut",
+        "type": "object"
+      },
       "SheetCellApprovalOut": {
         "description": "A cell approved in one gesture (ST-15): the image kept, its approved reference, and the\nreferences the cell held before, now retired.",
         "properties": {
@@ -10935,6 +11321,130 @@
           "running"
         ],
         "title": "SheetSignalOut",
+        "type": "object"
+      },
+      "SimilarEstimateOut": {
+        "properties": {
+          "blocking": {
+            "anyOf": [
+              {
+                "enum": [
+                  "episode",
+                  "lab",
+                  "daily",
+                  "envelope"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocking"
+          },
+          "caps": {
+            "items": {
+              "$ref": "#/components/schemas/CapUsageOut"
+            },
+            "title": "Caps",
+            "type": "array"
+          },
+          "estimated_usd": {
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "method": {
+            "description": "image: by their vectors; words: who is in it and what was asked (free)",
+            "enum": [
+              "image",
+              "words"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "requires_confirmation": {
+            "title": "Requires Confirmation",
+            "type": "boolean"
+          },
+          "source": {
+            "$ref": "#/components/schemas/GalleryItemOut",
+            "description": "The output the others are compared with"
+          },
+          "to_read": {
+            "description": "Images never read yet: embedded once, then free",
+            "title": "To Read",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "method",
+          "source",
+          "to_read",
+          "estimated_usd",
+          "caps",
+          "blocking",
+          "requires_confirmation"
+        ],
+        "title": "SimilarEstimateOut",
+        "type": "object"
+      },
+      "SimilarIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "output_id": {
+            "format": "uuid",
+            "title": "Output Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "output_id"
+        ],
+        "title": "SimilarIn",
+        "type": "object"
+      },
+      "SimilarOut": {
+        "properties": {
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "items": {
+            "description": "Closest first, without the output itself",
+            "items": {
+              "$ref": "#/components/schemas/GalleryItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "method": {
+            "enum": [
+              "image",
+              "words"
+            ],
+            "title": "Method",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "items",
+          "cost_usd"
+        ],
+        "title": "SimilarOut",
         "type": "object"
       },
       "SpeakerIn": {
@@ -19074,6 +19584,124 @@
         ]
       }
     },
+    "/api/v1/gallery/similar": {
+      "post": {
+        "description": "The outputs of the same universe most like this one, closest first.",
+        "operationId": "similar_api_v1_gallery_similar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimilarIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Similar",
+        "tags": [
+          "gallery"
+        ]
+      }
+    },
+    "/api/v1/gallery/similar/estimate": {
+      "post": {
+        "description": "How « Plus comme celle-ci » would compare, and what it would pay. Nothing is written.",
+        "operationId": "estimate_similar_api_v1_gallery_similar_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimilarIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarEstimateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Estimate Similar",
+        "tags": [
+          "gallery"
+        ]
+      }
+    },
     "/api/v1/generation-outputs/bulk": {
       "post": {
         "description": "Grouped edit of a selection (step 9): add and remove tags, set metadata fields, keep\nor reject. All or nothing; an added tag leaves the suggestions.",
@@ -20322,6 +20950,59 @@
         ]
       }
     },
+    "/api/v1/saved-filters/{filter_id}": {
+      "delete": {
+        "operationId": "forget_filter_api_v1_saved_filters__filter_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "filter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Filter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Forget Filter",
+        "tags": [
+          "gallery"
+        ]
+      }
+    },
     "/api/v1/stream": {
       "get": {
         "description": "`generation.updated`, `output.added`, `entity.updated`, `job.progress` and\n`autopilot.stopped` notices of a universe (and global ones), as they are committed.\nThe stream ends after `stream.max_s`; the browser reconnects by itself.",
@@ -21566,6 +22247,301 @@
         ]
       }
     },
+    "/api/v1/universes/{universe_id}/gallery": {
+      "get": {
+        "description": "Every output of the universe, most recent first.",
+        "operationId": "list_gallery_api_v1_universes__universe_id__gallery_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Mentioned or made: every one of them",
+            "in": "query",
+            "name": "entity_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mentioned or made: every one of them",
+              "title": "Entity Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "media",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "image",
+                      "video",
+                      "audio"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Media"
+            }
+          },
+          {
+            "description": "Default: new and kept",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "new",
+                      "kept",
+                      "rejected"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default: new and kept",
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "backend_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Backend Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "use",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "free",
+                      "proposed",
+                      "reference"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Use"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cost_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cost Min"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cost_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cost Max"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "description": "Excluded",
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Excluded",
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Opaque cursor from the previous page's next_cursor",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous page's next_cursor",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Page size (≤ 200)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size (≤ 200)",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalleryPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Gallery",
+        "tags": [
+          "gallery"
+        ]
+      }
+    },
     "/api/v1/universes/{universe_id}/rules": {
       "get": {
         "operationId": "read_rules_api_v1_universes__universe_id__rules_get",
@@ -21712,6 +22688,157 @@
         "summary": "Write Rules",
         "tags": [
           "universes"
+        ]
+      }
+    },
+    "/api/v1/universes/{universe_id}/saved-filters": {
+      "get": {
+        "operationId": "list_saved_api_v1_universes__universe_id__saved_filters_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedFiltersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Saved",
+        "tags": [
+          "gallery"
+        ]
+      },
+      "post": {
+        "operationId": "save_filter_api_v1_universes__universe_id__saved_filters_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedFilterIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedFilterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The name is taken"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Filter",
+        "tags": [
+          "gallery"
         ]
       }
     },

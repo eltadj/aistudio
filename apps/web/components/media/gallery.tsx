@@ -21,6 +21,8 @@ import { Viewer } from "./viewer";
 
 const GAP = 12;
 const CAPTION = 28;
+/** Room around the cells for the outline of a selected one, which the scroller would cut. */
+const EDGE = 4;
 
 /**
  * A virtualised grid of media (docs/plan.md 17.13): only the visible rows are in the DOM, the
@@ -38,6 +40,8 @@ export function Gallery({
   cellRatio = 3 / 4,
   overlay,
   caption,
+  onOpen,
+  status,
   className,
 }: {
   items: readonly MediaItem[];
@@ -54,6 +58,10 @@ export function Gallery({
   cellRatio?: number;
   overlay?: (item: MediaItem) => ReactNode;
   caption?: (item: MediaItem) => ReactNode;
+  /** Opens an item elsewhere (the studio's viewer, with its actions) than in the grid's own. */
+  onOpen?: (index: number) => void;
+  /** Said under the grid in place of the count of what is loaded. */
+  status?: ReactNode;
   className?: string;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -68,8 +76,8 @@ export function Gallery({
   useLayoutEffect(() => {
     const node = scroller.current;
     if (!node) return;
-    setWidth(node.clientWidth);
-    const observer = new ResizeObserver(() => setWidth(node.clientWidth));
+    setWidth(node.clientWidth - 2 * EDGE);
+    const observer = new ResizeObserver(() => setWidth(node.clientWidth - 2 * EDGE));
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
@@ -113,10 +121,11 @@ export function Gallery({
     rendered: { first: firstRow * columns, last: (lastRow + 1) * columns - 1 },
   });
 
+  const show = onOpen ?? setViewing;
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === " " && items[focused]) {
       event.preventDefault();
-      setViewing(focused);
+      show(focused);
       return;
     }
     listProps.onKeyDown(event);
@@ -131,7 +140,7 @@ export function Gallery({
         aria-label={label}
         data-testid="gallery"
         data-columns={columns}
-        className={cn("relative h-[70vh] overflow-y-auto", className)}
+        className={cn("relative -mx-1 -mt-1 mb-2 h-[70vh] overflow-y-auto p-1", className)}
       >
         <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
           {rows.map((row) => (
@@ -159,7 +168,7 @@ export function Gallery({
                     aria-setsize={hasMore ? -1 : items.length}
                     data-testid="gallery-item"
                     data-index={index}
-                    onDoubleClick={() => setViewing(index)}
+                    onDoubleClick={() => show(index)}
                     style={{ width: cellWidth }}
                     className={cn(
                       "h-fit cursor-pointer rounded-chip select-none",
@@ -193,7 +202,8 @@ export function Gallery({
       <p role="status" className="text-xs text-ink-muted" data-testid="gallery-status">
         {loadingMore
           ? "Chargement de la suite…"
-          : `${items.length}${hasMore ? "+" : ""} élément${items.length > 1 ? "s" : ""} · Espace ou double clic pour agrandir`}
+          : (status ??
+            `${items.length}${hasMore ? "+" : ""} élément${items.length > 1 ? "s" : ""} · Espace ou double clic pour agrandir`)}
       </p>
       <Viewer
         items={items}

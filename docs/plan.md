@@ -1893,6 +1893,9 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | POST | `/explorations/{id}/lines/estimate`, `/explorations/{id}/lines` | Faire parler des voix : la même réplique par quatre voix au plus (`audition`) ou un dialogue (`dialogue`). Une génération par réplique, prix d’abord ; `group_id` + `index` redisent une seule réplique à sa place | L2-07 |
 | POST | `/assist/voice-dialogue` | Claude écrit un échange entre deux voix (2 à 12 répliques) : une proposition | L2-07 |
 | POST | `/generation-outputs/bulk` | Édition groupée `{output_ids, add_tags, remove_tags, attrs, state}` (200 sorties au plus) | L1-07 |
+| GET | `/universes/{id}/gallery` | Tout ce qu’un univers a produit : `entity_id`, `media`, `state`, `use` (`free`, `proposed`, `reference`), `backend_id`, `cost_min`, `cost_max`, `since`, `until`, `q` ; total et modèles sur la première page | L2-11 |
+| POST | `/gallery/similar/estimate`, `/gallery/similar` | « Plus comme celle-ci » `{output_id, confirm_usd}` : par l’image si un embedder est configuré (images à lire, prix), sinon par les mots, gratuit | L2-11 |
+| GET, POST, DELETE | `/universes/{id}/saved-filters`, `/saved-filters/{id}` | Filtres enregistrés `{name, filters}` ; 409 si le nom est pris | L2-11 |
 | POST | `/assist/structure-profile`, `/assist/improve-prompt`, `/assist/suggest-tags`, `/assist/voice-brief` | Actions Claude ponctuelles, réponse typée (FakeLLM en test) | L1-05 |
 | POST | `/assist/style-directions`, `/assist/style-guide` | Quatre styles pour l’univers, un axe chacun (trait, couleurs, lumière, matière), et le guide écrit à partir des images choisies : des propositions, rien n’est enregistré | L2-06 |
 | PUT | `/universes/{id}/style` | Adopter le style officiel : une à trois images dans l’ordre `{anchors, guide}` (personne seulement) | L2-06 |
@@ -2745,7 +2748,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | L2-08 | Références de mouvement : courtes vidéos (marche, demi-tour) avec le personnage → rôle `motion` | Vidéo ≥ 4 s, format conforme, promue en `motion`. État : livré le 22 décembre 2026 |
 | L2-09 | Modes et interruptions : sélecteur, enveloppe (réservée aussi par `BudgetGuard`), `LabAutopilotWorkflow`, arrêts sur incertitude, `POST /workflows/{id}/signal` (`pause`, `resume`, `cancel`, `amend`, `set_mode`), contrôles du tiroir de jobs | Test de workflow : l’Autopilot s’arrête à la validation des références et à 80 % de l’enveloppe ; `pause` ne soumet plus de job ; `amend` change le prompt de la génération suivante. État : livré le 22 décembre 2026 (ADR 0012) |
 | L2-10 | Démarrage et accueil : création d’univers (format, direction artistique avec images de style), import de l’univers de démo depuis l’interface (`POST /universes/demo`), accueil S1 | Playwright depuis une base vide : créer un univers → l’accueil propose « Nouveau personnage » ; l’import de démo est idempotent |
-| L2-11 | Galerie globale : filtres (entité mentionnée, modèle, état, coût, date), filtres enregistrés, actions groupées, « plus comme celle-ci » (pgvector) | Intégration : la recherche par similarité renvoie d’abord les sorties du même personnage (embedder factice) |
+| L2-11 | Galerie globale : filtres (entité mentionnée, modèle, état, coût, date), filtres enregistrés, actions groupées, « plus comme celle-ci » (pgvector) | Intégration : la recherche par similarité renvoie d’abord les sorties du même personnage (embedder factice). État : livré le 22 décembre 2026 (ADR 0013) |
 
 ### M4 — Compilateur (semaines 6 et 7)
 

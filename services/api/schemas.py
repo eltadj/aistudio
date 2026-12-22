@@ -48,6 +48,7 @@ from studio_core.lab.explorations import (
     ExplorationSummary,
     Mode,
 )
+from studio_core.lab.gallery import GalleryItem
 from studio_core.lab.generations import Priced, split_attrs
 from studio_core.lab.orchestration import lab_autopilot_workflow_id
 from studio_core.lab.sheet_checks import doubts
@@ -1227,6 +1228,116 @@ class GenerationOutputOut(BaseModel):
             note=o.note,
             created_at=o.created_at,
         )
+
+
+GalleryUse = Literal["free", "proposed", "reference"]
+
+
+class GalleryItemOut(BaseModel):
+    """One output of the universe's gallery (S11), with where it comes from."""
+
+    output: GenerationOutputOut
+    media: Literal["image", "video", "audio"]
+    prompt: str = Field(description="What was asked: the words sent, or the change asked for")
+    backend_id: str
+    exploration_id: UUID | None
+    exploration_title: str | None
+    entity_id: UUID | None = Field(description="The entity its exploration makes")
+    entity_ids: list[UUID] = Field(description="Every entity it is about, mentions included")
+    use: GalleryUse = Field(description="reference: approved in a capsule; proposed: a candidate")
+    cost_usd: float = Field(description="Its share of what the generation cost")
+    likeness: float | None = Field(description="« Plus comme celle-ci », by image: cosine")
+
+    @classmethod
+    def of(cls, item: GalleryItem, output: GenerationOutputOut) -> GalleryItemOut:
+        g, e = item.generation, item.exploration
+        return cls(
+            output=output,
+            media=cast(Any, g.media),
+            prompt=g.instruction or str(g.spec.get("prompt") or ""),
+            backend_id=g.backend_id,
+            exploration_id=g.exploration_id,
+            exploration_title=None if e is None else e.title,
+            entity_id=None if e is None else e.entity_id,
+            entity_ids=list(item.entity_ids),
+            use=item.use,
+            cost_usd=float(item.cost_usd),
+            likeness=item.likeness,
+        )
+
+
+class GalleryModelOut(BaseModel):
+    backend_id: str
+    count: int
+
+
+class GalleryPageOut(BaseModel):
+    items: list[GalleryItemOut]
+    next_cursor: str | None = None
+    total: int | None = Field(description="How many match; on the first page only")
+    models: list[GalleryModelOut] | None = Field(
+        description="Models that made something here, whatever the filters; first page only"
+    )
+
+
+class SimilarIn(_In):
+    output_id: UUID
+    confirm_usd: float | None = Field(
+        default=None, ge=0, description="Required, ≥ the estimate, above confirm_above_usd"
+    )
+
+
+class SimilarEstimateOut(BaseModel):
+    method: Literal["image", "words"] = Field(
+        description="image: by their vectors; words: who is in it and what was asked (free)"
+    )
+    source: GalleryItemOut = Field(description="The output the others are compared with")
+    to_read: int = Field(description="Images never read yet: embedded once, then free")
+    estimated_usd: float
+    caps: list[CapUsageOut]
+    blocking: Literal["episode", "lab", "daily", "envelope"] | None
+    requires_confirmation: bool
+
+
+class SimilarOut(BaseModel):
+    method: Literal["image", "words"]
+    items: list[GalleryItemOut] = Field(description="Closest first, without the output itself")
+    cost_usd: float
+
+
+class GalleryFilters(_In):
+    """What the gallery is asked for, as its URL says it."""
+
+    entity: list[UUID] = Field(default=[], max_length=10)
+    media: list[Literal["image", "video", "audio"]] = Field(default=[], max_length=3)
+    state: Literal["all", "new", "kept", "rejected"] = "all"
+    model: list[str] = Field(default=[], max_length=20)
+    use: GalleryUse | None = None
+    cost_min: float | None = Field(default=None, ge=0)
+    cost_max: float | None = Field(default=None, ge=0)
+    period: Literal["today", "week", "month"] | None = None
+    since: date | None = None
+    until: date | None = Field(default=None, description="Included")
+    q: str = Field(default="", max_length=200)
+
+
+class SavedFilterIn(_In):
+    name: str = Field(min_length=1, max_length=80, pattern=r"\S")
+    filters: GalleryFilters
+
+
+class SavedFilterOut(BaseModel):
+    id: UUID
+    name: str
+    filters: GalleryFilters
+
+    @classmethod
+    def of(cls, row: models.SavedFilter) -> SavedFilterOut:
+        return cls(id=row.id, name=row.name, filters=GalleryFilters.model_validate(row.filters))
+
+
+class SavedFiltersOut(BaseModel):
+    items: list[SavedFilterOut]
 
 
 class SheetCellOut(BaseModel):

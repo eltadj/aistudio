@@ -382,6 +382,7 @@ export function useBulkOutputs() {
       add_tags?: string[];
       remove_tags?: string[];
       attrs?: Partial<OutputAttrs>;
+      state?: "new" | "kept" | "rejected";
     }) =>
       unwrap(
         await browserApi.POST("/api/v1/generation-outputs/bulk", {
@@ -391,6 +392,7 @@ export function useBulkOutputs() {
             add_tags: body.add_tags ?? [],
             remove_tags: body.remove_tags ?? [],
             attrs: body.attrs ? { ...body.attrs, ir_version: "1" } : undefined,
+            state: body.state,
           },
         }),
       ),

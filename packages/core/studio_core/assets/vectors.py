@@ -46,6 +46,25 @@ class AssetVectors:
         found.update({a: [float(x) for x in v] for a, v in rows})
         return found
 
+    async def gather(self, asset_ids: Collection[uuid.UUID]) -> None:
+        """Copy the vectors kept on references to `asset_embeddings`, where a search orders by
+        distance. Nothing is embedded."""
+        ae, ci = models.AssetEmbedding, models.CapsuleItem
+        rows = (
+            select(ci.asset_id, ci.embedding_model, ci.embedding)
+            .distinct(ci.asset_id)
+            .where(
+                ci.asset_id.in_(asset_ids),
+                ci.embedding.is_not(None),
+                ci.embedding_model == self.model,
+            )
+        )
+        await self.session.execute(
+            insert(ae)
+            .from_select(["asset_id", "model", "embedding"], rows)
+            .on_conflict_do_nothing()
+        )
+
     async def missing(self, asset_ids: Collection[uuid.UUID]) -> list[uuid.UUID]:
         known = await self.known(asset_ids)
         return [a for a in dict.fromkeys(asset_ids) if a not in known]

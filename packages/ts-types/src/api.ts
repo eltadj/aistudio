@@ -1410,6 +1410,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gallery/similar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Similar
+         * @description The outputs of the same universe most like this one, closest first.
+         */
+        post: operations["similar_api_v1_gallery_similar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gallery/similar/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Similar
+         * @description How « Plus comme celle-ci » would compare, and what it would pay. Nothing is written.
+         */
+        post: operations["estimate_similar_api_v1_gallery_similar_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/generation-outputs/bulk": {
         parameters: {
             query?: never;
@@ -1710,6 +1750,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/saved-filters/{filter_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget Filter */
+        delete: operations["forget_filter_api_v1_saved_filters__filter_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stream": {
         parameters: {
             query?: never;
@@ -1889,6 +1946,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/universes/{universe_id}/gallery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Gallery
+         * @description Every output of the universe, most recent first.
+         */
+        get: operations["list_gallery_api_v1_universes__universe_id__gallery_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/universes/{universe_id}/rules": {
         parameters: {
             query?: never;
@@ -1905,6 +1982,24 @@ export interface paths {
          */
         put: operations["write_rules_api_v1_universes__universe_id__rules_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/universes/{universe_id}/saved-filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Saved */
+        get: operations["list_saved_api_v1_universes__universe_id__saved_filters_get"];
+        put?: never;
+        /** Save Filter */
+        post: operations["save_filter_api_v1_universes__universe_id__saved_filters_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4237,6 +4332,126 @@ export interface components {
          * @enum {string}
          */
         Framing: "extreme_close_up" | "close_up" | "medium_close_up" | "medium" | "medium_wide" | "wide" | "insert";
+        /**
+         * GalleryFilters
+         * @description What the gallery is asked for, as its URL says it.
+         */
+        GalleryFilters: {
+            /** Cost Max */
+            cost_max?: number | null;
+            /** Cost Min */
+            cost_min?: number | null;
+            /**
+             * Entity
+             * @default []
+             */
+            entity: string[];
+            /**
+             * Media
+             * @default []
+             */
+            media: ("image" | "video" | "audio")[];
+            /**
+             * Model
+             * @default []
+             */
+            model: string[];
+            /** Period */
+            period?: ("today" | "week" | "month") | null;
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+            /** Since */
+            since?: string | null;
+            /**
+             * State
+             * @default all
+             * @enum {string}
+             */
+            state: "all" | "new" | "kept" | "rejected";
+            /**
+             * Until
+             * @description Included
+             */
+            until?: string | null;
+            /** Use */
+            use?: ("free" | "proposed" | "reference") | null;
+        };
+        /**
+         * GalleryItemOut
+         * @description One output of the universe's gallery (S11), with where it comes from.
+         */
+        GalleryItemOut: {
+            /** Backend Id */
+            backend_id: string;
+            /**
+             * Cost Usd
+             * @description Its share of what the generation cost
+             */
+            cost_usd: number;
+            /**
+             * Entity Id
+             * @description The entity its exploration makes
+             */
+            entity_id: string | null;
+            /**
+             * Entity Ids
+             * @description Every entity it is about, mentions included
+             */
+            entity_ids: string[];
+            /** Exploration Id */
+            exploration_id: string | null;
+            /** Exploration Title */
+            exploration_title: string | null;
+            /**
+             * Likeness
+             * @description « Plus comme celle-ci », by image: cosine
+             */
+            likeness: number | null;
+            /**
+             * Media
+             * @enum {string}
+             */
+            media: "image" | "video" | "audio";
+            output: components["schemas"]["GenerationOutputOut"];
+            /**
+             * Prompt
+             * @description What was asked: the words sent, or the change asked for
+             */
+            prompt: string;
+            /**
+             * Use
+             * @description reference: approved in a capsule; proposed: a candidate
+             * @enum {string}
+             */
+            use: "free" | "proposed" | "reference";
+        };
+        /** GalleryModelOut */
+        GalleryModelOut: {
+            /** Backend Id */
+            backend_id: string;
+            /** Count */
+            count: number;
+        };
+        /** GalleryPageOut */
+        GalleryPageOut: {
+            /** Items */
+            items: components["schemas"]["GalleryItemOut"][];
+            /**
+             * Models
+             * @description Models that made something here, whatever the filters; first page only
+             */
+            models: components["schemas"]["GalleryModelOut"][] | null;
+            /** Next Cursor */
+            next_cursor?: string | null;
+            /**
+             * Total
+             * @description How many match; on the first page only
+             */
+            total: number | null;
+        };
         /** GenerationCardOut */
         GenerationCardOut: {
             /** Backend Id */
@@ -6539,6 +6754,28 @@ export interface components {
             /** Yaml */
             yaml: string;
         };
+        /** SavedFilterIn */
+        SavedFilterIn: {
+            filters: components["schemas"]["GalleryFilters"];
+            /** Name */
+            name: string;
+        };
+        /** SavedFilterOut */
+        SavedFilterOut: {
+            filters: components["schemas"]["GalleryFilters"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** SavedFiltersOut */
+        SavedFiltersOut: {
+            /** Items */
+            items: components["schemas"]["SavedFilterOut"][];
+        };
         /**
          * SheetCellApprovalOut
          * @description A cell approved in one gesture (ST-15): the image kept, its approved reference, and the
@@ -6751,6 +6988,58 @@ export interface components {
              * @enum {string}
              */
             signal: "pause" | "resume" | "cancel";
+        };
+        /** SimilarEstimateOut */
+        SimilarEstimateOut: {
+            /** Blocking */
+            blocking: ("episode" | "lab" | "daily" | "envelope") | null;
+            /** Caps */
+            caps: components["schemas"]["CapUsageOut"][];
+            /** Estimated Usd */
+            estimated_usd: number;
+            /**
+             * Method
+             * @description image: by their vectors; words: who is in it and what was asked (free)
+             * @enum {string}
+             */
+            method: "image" | "words";
+            /** Requires Confirmation */
+            requires_confirmation: boolean;
+            /** @description The output the others are compared with */
+            source: components["schemas"]["GalleryItemOut"];
+            /**
+             * To Read
+             * @description Images never read yet: embedded once, then free
+             */
+            to_read: number;
+        };
+        /** SimilarIn */
+        SimilarIn: {
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /**
+             * Output Id
+             * Format: uuid
+             */
+            output_id: string;
+        };
+        /** SimilarOut */
+        SimilarOut: {
+            /** Cost Usd */
+            cost_usd: number;
+            /**
+             * Items
+             * @description Closest first, without the output itself
+             */
+            items: components["schemas"]["GalleryItemOut"][];
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "image" | "words";
         };
         /** SpeakerIn */
         SpeakerIn: {
@@ -11415,6 +11704,94 @@ export interface operations {
             };
         };
     };
+    similar_api_v1_gallery_similar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimilarIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    estimate_similar_api_v1_gallery_similar_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimilarIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarEstimateOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     update_outputs_api_v1_generation_outputs_bulk_post: {
         parameters: {
             query?: never;
@@ -12095,6 +12472,46 @@ export interface operations {
             };
         };
     };
+    forget_filter_api_v1_saved_filters__filter_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     stream_api_v1_stream_get: {
         parameters: {
             query?: {
@@ -12675,6 +13092,66 @@ export interface operations {
             };
         };
     };
+    list_gallery_api_v1_universes__universe_id__gallery_get: {
+        parameters: {
+            query?: {
+                /** @description Mentioned or made: every one of them */
+                entity_id?: string[] | null;
+                media?: ("image" | "video" | "audio")[] | null;
+                /** @description Default: new and kept */
+                state?: ("new" | "kept" | "rejected")[] | null;
+                backend_id?: string[] | null;
+                use?: ("free" | "proposed" | "reference")[] | null;
+                cost_min?: number | string | null;
+                cost_max?: number | string | null;
+                since?: string | null;
+                /** @description Excluded */
+                until?: string | null;
+                q?: string;
+                /** @description Opaque cursor from the previous page's next_cursor */
+                cursor?: string | null;
+                /** @description Page size (≤ 200) */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalleryPageOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     read_rules_api_v1_universes__universe_id__rules_get: {
         parameters: {
             query?: never;
@@ -12743,6 +13220,104 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RulesOut"];
                 };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_saved_api_v1_universes__universe_id__saved_filters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedFiltersOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    save_filter_api_v1_universes__universe_id__saved_filters_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedFilterIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedFilterOut"];
+                };
+            };
+            /** @description The name is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Client error */
             "4XX": {

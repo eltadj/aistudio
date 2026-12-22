@@ -476,6 +476,12 @@ class Generation(Base):
         Index("generations_exploration_idx", "exploration_id", text("created_at DESC")),
         Index("generations_status_idx", "status"),
         Index(
+            "generations_mentions_idx",
+            "prompt_doc",
+            postgresql_using="gin",
+            postgresql_ops={"prompt_doc": "jsonb_path_ops"},
+        ),
+        Index(
             "generations_sheet_idx",
             text("(sheet->>'sheet_id')"),
             postgresql_where=text("sheet IS NOT NULL"),
@@ -557,6 +563,27 @@ class GenerationOutput(Base):
     attrs: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
     scores: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
     note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class SavedFilter(Base):
+    """Filters a person keeps under a name (L2-11, ADR 0013)."""
+
+    __tablename__ = "saved_filters"
+    __table_args__ = (
+        CheckConstraint(_in("screen", ("gallery",)), name="saved_filters_screen_check"),
+        CheckConstraint("length(btrim(name)) between 1 and 80", name="saved_filters_name_check"),
+        UniqueConstraint("universe_id", "screen", "name", name="saved_filters_name_key"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    universe_id: Mapped[uuid.UUID] = mapped_column(
+        UUID, _fk("universes.id", ondelete="CASCADE"), nullable=False
+    )
+    screen: Mapped[str] = mapped_column(Text, nullable=False, server_default="gallery")
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    filters: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_by: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = _created_at()
 
 

@@ -25,7 +25,7 @@ function Count({ n }: { n: number | undefined }) {
   return <span className="text-xs text-ink-muted tabular-nums">{n ?? 0}</span>;
 }
 
-function Toggle({
+export function Toggle({
   pressed,
   onClick,
   children,
@@ -59,7 +59,17 @@ function Toggle({
 }
 
 /** The search box: typed text reaches `onSearch` after a short pause. */
-function SearchBox({ value, onSearch }: { value: string; onSearch: (q: string) => void }) {
+export function SearchBox({
+  value,
+  onSearch,
+  label = "Rechercher une entité",
+  placeholder = "Nom, résumé, tag…",
+}: {
+  value: string;
+  onSearch: (q: string) => void;
+  label?: string;
+  placeholder?: string;
+}) {
   const [text, setText] = useState(value);
   // The URL wins when it changes from elsewhere (filters cleared, back button).
   const [shown, setShown] = useState(value);
@@ -75,14 +85,14 @@ function SearchBox({ value, onSearch }: { value: string; onSearch: (q: string) =
 
   return (
     <label className="relative block w-64">
-      <span className="sr-only">Rechercher une entité</span>
+      <span className="sr-only">{label}</span>
       <Search
         aria-hidden="true"
         className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-muted"
       />
       <input
         type="search"
-        placeholder="Nom, résumé, tag…"
+        placeholder={placeholder}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {

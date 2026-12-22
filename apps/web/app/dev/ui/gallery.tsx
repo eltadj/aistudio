@@ -67,6 +67,7 @@ import {
   ReferenceBoardDemo,
   ReviewPanelDemo,
 } from "./capsule-demo";
+import { LibraryGalleryDemo } from "./library-gallery-demo";
 import { WardrobeDemo } from "./wardrobe-demo";
 import { CompareChangesDemo } from "./compare-demo";
 import { StyleDemo } from "./style-demo";
@@ -854,6 +855,14 @@ export function Gallery() {
         note="Reprise d’un personnage et d’une exploration libre ; actions rapides, l’une en cours d’ouverture ; rien à valider, 50+ références et une entrée au canon, chargement."
       >
         <HomePartsDemo />
+      </Section>
+
+      <Section
+        id="library-gallery"
+        title="Galerie de l’univers"
+        note="Filtres enregistrés et en cours ; grille avec ce qui est gardé, rejeté ou sert de référence ; barre d’actions d’une sélection de deux ; « Plus comme celle-ci » avant lecture (prix) et après."
+      >
+        <LibraryGalleryDemo />
       </Section>
 
       <Section

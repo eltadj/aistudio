@@ -37,6 +37,7 @@ const SECTIONS = [
   "autopilot",
   "start-form",
   "home",
+  "library-gallery",
   "wardrobe",
   "zone",
   "compare",

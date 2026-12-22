@@ -30,6 +30,7 @@ from services.api.routers import (
     drafts,
     entities,
     explorations,
+    gallery,
     generations,
     health,
     mentions,
@@ -180,6 +181,7 @@ def create_app(
     api.include_router(drafts.router)
     api.include_router(explorations.router)
     api.include_router(generations.router)
+    api.include_router(gallery.router)
     api.include_router(sheets.router)
     api.include_router(voices.router)
     api.include_router(autopilot.router)

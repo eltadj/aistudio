@@ -79,7 +79,7 @@ async def _estimate(guard: BudgetGuard, priced: Priced, confirm_above_usd: Decim
     return await guard.estimate(priced.request, confirm_above_usd=confirm_above_usd, scope="lab")
 
 
-async def _outputs_out(
+async def outputs_out(
     session: AsyncSession, outputs: Sequence[models.GenerationOutput]
 ) -> list[GenerationOutputOut]:
     ids = {o.asset_id for o in outputs}
@@ -210,7 +210,7 @@ async def list_generations(
         limit=limit,
     )
     page = items[:limit]
-    outs = await _outputs_out(session, [o for item in page for o in item.outputs])
+    outs = await outputs_out(session, [o for item in page for o in item.outputs])
     by_generation: dict[UUID, list[GenerationOutputOut]] = {}
     for out in outs:
         by_generation.setdefault(out.generation_id, []).append(out)
@@ -232,7 +232,7 @@ async def get_generation(
     generation = await service.get(generation_id)
     outputs = (await service.outputs([generation_id])).get(generation_id, [])
     return GenerationDetailOut.detail(
-        generation, await _outputs_out(session, outputs), await service.children(generation_id)
+        generation, await outputs_out(session, outputs), await service.children(generation_id)
     )
 
 
@@ -264,7 +264,7 @@ async def cancel_generation(
             await runner.finish(generation_id, "cancelled")  # no workflow: end it here
         await session.refresh(generation)
     outputs = (await service.outputs([generation_id])).get(generation_id, [])
-    out = GenerationOut.of(generation, await _outputs_out(session, outputs))
+    out = GenerationOut.of(generation, await outputs_out(session, outputs))
     return await idem.respond(session, 202, out)
 
 
@@ -291,7 +291,7 @@ async def update_output(
         attrs=body.attrs,
         note=body.note if "note" in given else UNSET,
     )
-    [out] = await _outputs_out(session, [output])
+    [out] = await outputs_out(session, [output])
     return await idem.respond(session, 200, out)
 
 
@@ -356,5 +356,5 @@ async def update_outputs(
         attrs=body.attrs,
         state=body.state,
     )
-    out = OutputsBulkOut(items=await _outputs_out(session, outputs))
+    out = OutputsBulkOut(items=await outputs_out(session, outputs))
     return await idem.respond(session, 200, out)

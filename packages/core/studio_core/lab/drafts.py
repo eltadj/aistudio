@@ -26,6 +26,8 @@ from studio_core.errors import AlreadyExists, InvalidInput, InvalidStateTransiti
 from studio_core.ir import EntityProfile, PromptDoc
 from studio_core.realtime import StreamEvent, publish
 
+# Pages of the library that are not an entity (`/library/gallery`).
+RESERVED_SLUGS = frozenset({"gallery"})
 DRAFT_SLUG_PREFIX = "draft-"
 _SLUG_CHARS = string.ascii_lowercase + string.digits
 _SLUG_LENGTH = 6
@@ -198,7 +200,9 @@ class EntityDraftService:
     async def _free_slug(self, entity: models.Entity, slug: str) -> str:
         if len(slug) > SLUG_MAX or not SLUG_PATTERN.match(slug):
             raise InvalidInput(f"'{slug}' is not a slug (a-z, 0-9 and dashes, {SLUG_MAX} at most)")
-        if await self._slug_taken(entity.universe_id, slug, but=entity.id):
+        if slug in RESERVED_SLUGS or await self._slug_taken(
+            entity.universe_id, slug, but=entity.id
+        ):
             raise AlreadyExists(f"an entity with slug '{slug}' already exists", slug=slug)
         return slug
 

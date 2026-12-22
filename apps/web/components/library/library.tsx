@@ -25,6 +25,7 @@ import { useLibrary, useUniverseBySlug } from "@/lib/queries";
 import { replaceUrl } from "@/lib/url";
 import { CARD_WALL, EntityCard, EntityCardSkeleton } from "./entity-card";
 import { LibraryFilterBar } from "./library-filters";
+import { LibraryTabs } from "./library-tabs";
 
 /** What « Nouveau » creates here. */
 const CREATABLE_KINDS = ["character", "location", "prop", "outfit"] as const;
@@ -186,7 +187,10 @@ export function Library({ universeSlug }: { universeSlug: string }) {
   return (
     <div className="space-y-6 p-8">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Bibliothèque</h1>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <h1 className="text-2xl font-semibold">Bibliothèque</h1>
+          <LibraryTabs universeSlug={universeSlug} current="entities" />
+        </div>
         <NewEntityMenu universeId={universe.data?.id} slug={universeSlug} />
       </header>
       <LibraryFilterBar filters={filters} facets={facets} onChange={setFilters} />

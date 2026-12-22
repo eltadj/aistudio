@@ -22,6 +22,13 @@ mentions: # the @ picker and the ⌘K palette (GET /mentions)
 library: # the library grid (GET /universes/{id}/entities)
   tag_facets: 50 # tags offered in the filter at most, most used first
   described_from: 3 # the search looks into summaries and tags from this many characters
+gallery: # the gallery of a universe (L2-11), "à calibrer"
+  similar_pool: 400 # « Plus comme celle-ci » compares the latest outputs, this many at most
+  similar_results: 60 # shown at most, closest first
+  similar_words: # what counts when images are not compared (no embedder, a video, a sound)
+    entities: 0.6
+    words: 0.3
+    cell: 0.1
 drafts: # POST /universes/{id}/drafts without a name
   fallback_name: Sans nom
   default_names:

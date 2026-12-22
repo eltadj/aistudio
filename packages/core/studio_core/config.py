@@ -140,6 +140,24 @@ class LibraryConfig(BaseModel):
     described_from: int = Field(default=3, ge=1, le=20)
 
 
+class SimilarWords(BaseModel):
+    """What counts between two outputs compared without their images."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    entities: float = Field(default=0.6, ge=0)
+    words: float = Field(default=0.3, ge=0)
+    cell: float = Field(default=0.1, ge=0)
+
+
+class GalleryConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    similar_pool: int = Field(default=400, ge=1, le=5000)
+    similar_results: int = Field(default=60, ge=1, le=200)
+    similar_words: SimilarWords = Field(default_factory=SimilarWords)
+
+
 class DraftsConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -204,6 +222,7 @@ class UiConfig(BaseModel):
     autopilot: AutopilotConfig = Field(default_factory=AutopilotConfig)
     mentions: MentionsConfig = Field(default_factory=MentionsConfig)
     library: LibraryConfig = Field(default_factory=LibraryConfig)
+    gallery: GalleryConfig = Field(default_factory=GalleryConfig)
     drafts: DraftsConfig = Field(default_factory=DraftsConfig)
     explorations: ExplorationsConfig = Field(default_factory=ExplorationsConfig)
     stream: StreamConfig = Field(default_factory=StreamConfig)
