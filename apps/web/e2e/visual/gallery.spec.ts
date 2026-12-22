@@ -36,6 +36,8 @@ const SECTIONS = [
   "claude-cards",
   "start-form",
   "home",
+  "wardrobe",
+  "zone",
   "release-notice",
   "costs",
 ] as const;

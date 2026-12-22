@@ -4842,6 +4842,17 @@
             ],
             "title": "Provider Job Id"
           },
+          "region": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Region"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The zone a person drew (L2-03), also when the model took it as words"
+          },
           "request": {
             "anyOf": [
               {
@@ -4955,6 +4966,7 @@
           "request",
           "request_hash",
           "provider_job_id",
+          "region",
           "children"
         ],
         "title": "GenerationDetailOut",
@@ -6201,6 +6213,19 @@
             "title": "Id",
             "type": "string"
           },
+          "image_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The full image behind the thumbnail, for the viewer",
+            "title": "Image Asset Id"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -6291,6 +6316,7 @@
           "tags",
           "thumbnail_asset_id",
           "created_at",
+          "image_asset_id",
           "thumbnail_width",
           "thumbnail_height",
           "references",

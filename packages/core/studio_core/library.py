@@ -37,6 +37,8 @@ class CapsuleSummary:
     """What an entity's capsule says about it on a card."""
 
     thumbnail_asset_id: UUID | None = None
+    # The full image behind the thumbnail: what the viewer opens, downloads and edits (L2-03).
+    image_asset_id: UUID | None = None
     # Size of the reference the thumbnail shows (a derived thumbnail keeps its ratio).
     thumbnail_width: int | None = None
     thumbnail_height: int | None = None
@@ -109,6 +111,7 @@ async def entity_summaries(
             summary = replace(
                 summary,
                 thumbnail_asset_id=thumbnail,
+                image_asset_id=_image_of(image),
                 thumbnail_width=image.width,
                 thumbnail_height=image.height,
             )
@@ -130,6 +133,10 @@ def _thumbnail_of(asset: models.Asset) -> UUID | None:
     return asset.id if asset.kind == "image" else None
 
 
+def _image_of(asset: models.Asset) -> UUID | None:
+    return asset.id if asset.kind == "image" else None
+
+
 def _summary(items: list[tuple[models.CapsuleItem, models.Asset]]) -> CapsuleSummary:
     approved = [(item, asset) for item, asset in items if item.status == "approved"]
     thumbnail: UUID | None = None
@@ -142,6 +149,7 @@ def _summary(items: list[tuple[models.CapsuleItem, models.Asset]]) -> CapsuleSum
     tags = Counter(tag for item, _ in approved for tag in dict.fromkeys(item.tags))
     return CapsuleSummary(
         thumbnail_asset_id=thumbnail,
+        image_asset_id=_image_of(shown) if shown else None,
         thumbnail_width=shown.width if shown else None,
         thumbnail_height=shown.height if shown else None,
         tags=tuple(tag for tag, _ in sorted(tags.items(), key=lambda t: (-t[1], fold(t[0])))),

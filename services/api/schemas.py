@@ -35,6 +35,7 @@ from studio_core.ir.lab import (
     Operator,
     ReferenceAttrs,
     ReferenceOverride,
+    Region,
     SpecReference,
 )
 from studio_core.ir.prompt import PromptDoc
@@ -199,6 +200,9 @@ class LibraryEntityOut(EntityOut):
     thumbnail_asset_id: UUID | None = Field(
         description="Image the card draws: the main image, else the capsule's first approved one"
     )
+    image_asset_id: UUID | None = Field(
+        description="The full image behind the thumbnail, for the viewer"
+    )
     thumbnail_width: int | None = Field(description="Size of the image it shows (its ratio)")
     thumbnail_height: int | None
     tags: list[str] = Field(description="Its own tags, then its references', most used first")
@@ -219,6 +223,7 @@ class LibraryEntityOut(EntityOut):
         }
         return cls(
             **base,
+            image_asset_id=c.image_asset_id,
             thumbnail_width=c.thumbnail_width,
             thumbnail_height=c.thumbnail_height,
             references=c.references,
@@ -1140,6 +1145,9 @@ class GenerationDetailOut(GenerationOut):
     )
     request_hash: str | None = Field(description="sha256 of the canonical request")
     provider_job_id: str | None
+    region: Region | None = Field(
+        description="The zone a person drew (L2-03), also when the model took it as words"
+    )
     children: list[UUID] = Field(description="Generations made from this one")
 
     @classmethod
@@ -1155,6 +1163,7 @@ class GenerationDetailOut(GenerationOut):
             request=g.request,
             request_hash=g.request_hash,
             provider_job_id=g.provider_job_id,
+            region=None if g.region is None else Region.model_validate(g.region),
             children=children,
         )
 

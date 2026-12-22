@@ -94,4 +94,10 @@ async def resolve_references(
     if mask_id is not None:
         asset = assets[mask_id]
         mask = _image(asset, await url(asset), "mask")
+        if source is not None and (mask.width, mask.height) != (source.width, source.height):
+            raise InvalidInput(
+                f"the mask is {mask.width}x{mask.height}, its source "
+                f"{source.width}x{source.height}: they must have the same size",
+                field="spec_draft.region.mask_asset_id",
+            )
     return ResolvedReferences(items=items, source=source, mask=mask)

@@ -19,6 +19,7 @@ import {
   shortHash,
   variationSpec,
 } from "@/lib/lab";
+import { formatDuration } from "@/lib/media";
 import {
   type GenerationDetailData as GenerationDetail,
   useEstimate,
@@ -544,6 +545,22 @@ function Origin({
       <div className="flex flex-col gap-1.5 border-t border-line py-2 text-xs">
         <span className="font-medium text-ink">Lignage</span>
         <Lineage detail={detail} output={output} onSelect={onSelect} />
+        {detail.region && (
+          <span className="flex items-center gap-2 text-ink-muted" data-testid="edited-zone">
+            {detail.region.mask_asset_id && (
+              <Thumb
+                src={assetContentUrl(detail.region.mask_asset_id)}
+                alt="Zone modifiée, en blanc"
+                seed={detail.region.mask_asset_id}
+                ratio={`${output.asset.width ?? 1} / ${output.asset.height ?? 1}`}
+                className="h-12 w-auto"
+              />
+            )}
+            Zone modifiée{detail.region.mask_asset_id ? " (en blanc)" : ""}
+            {detail.region.t_end_ms != null &&
+              ` · de ${formatDuration(detail.region.t_start_ms ?? 0)} à ${formatDuration(detail.region.t_end_ms)}`}
+          </span>
+        )}
       </div>
     </div>
   );

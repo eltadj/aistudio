@@ -24,6 +24,7 @@ import { episodeRange, episodeStops, type Names } from "@/lib/canon";
 import { subjectKind } from "@/lib/copilot";
 import { initials, isEntityKind, kindName } from "@/lib/entity";
 import { useViewer } from "@/lib/viewer";
+import { assetContentUrl } from "@/lib/browser-api";
 import { type LibraryEntity, capsuleLine, thumbnailRatio, thumbnailUrl } from "@/lib/library";
 import { replaceUrl } from "@/lib/url";
 import {
@@ -59,14 +60,14 @@ function SheetHeader({ entity }: { entity: LibraryEntity }) {
   const src = thumbnailUrl(entity);
   const ratio = thumbnailRatio(entity);
   const openViewer = useViewer(
-    src && entity.thumbnail_asset_id
+    src && entity.image_asset_id
       ? [
           {
-            id: entity.thumbnail_asset_id,
-            assetId: entity.thumbnail_asset_id,
+            id: entity.image_asset_id,
+            assetId: entity.image_asset_id,
             kind: "image",
             label: entity.name,
-            src,
+            src: assetContentUrl(entity.image_asset_id),
             thumbSrc: src,
             width: entity.thumbnail_width ?? null,
             height: entity.thumbnail_height ?? null,

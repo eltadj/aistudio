@@ -67,6 +67,7 @@ import {
   ReviewPanelDemo,
 } from "./capsule-demo";
 import { WardrobeDemo } from "./wardrobe-demo";
+import { ZoneDemo } from "./zone-demo";
 
 // Frozen data: fixed ids and values, so every render (and every capture) is identical.
 const MIRA: MentionEntity = {
@@ -262,6 +263,7 @@ function card(patch: Partial<LibraryEntity> & Pick<LibraryEntity, "id" | "name">
     created_by: "system",
     lifecycle: "canonical",
     thumbnail_asset_id: null,
+    image_asset_id: null,
     thumbnail_width: null,
     thumbnail_height: null,
     tags: [],
@@ -848,6 +850,14 @@ export function Gallery() {
         note="Chaque tenue dit où elle en est et offre une seule suite : la porter dans une scène, ou continuer à la dessiner."
       >
         <WardrobeDemo />
+      </Section>
+
+      <Section
+        id="zone"
+        title="Zone à modifier"
+        note="Dessinée sur l’image ou la vidéo dans la visionneuse (Z) : ce qui est hors de la zone s’assombrit. Le contour devient un masque de la taille de la source."
+      >
+        <ZoneDemo />
       </Section>
 
       <Section

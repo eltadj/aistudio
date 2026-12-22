@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from studio_core.assets import ObjectStore
 from studio_core.db import models
 from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound, ProviderError
-from studio_core.ir.lab import GenerationSpec, ReferenceAttrs
+from studio_core.ir.lab import GenerationSpec, ReferenceAttrs, Region
 from studio_core.ir.prompt import PromptDoc
 from studio_core.lab.backends import Backend, BackendPool
 from studio_core.lab.delivery import Delivery, delivery
@@ -33,6 +33,7 @@ from studio_core.providers.base import (
     ModelCapabilities,
     ProviderRequest,
     ResolvedReferences,
+    region_fallback,
     video_params,
 )
 from studio_core.providers.pricing import Rate
@@ -116,6 +117,8 @@ class Priced:
     rate: Rate | None = None  # where the price comes from (config/pricing.yaml); none: a fake
     price_unit: str | None = None  # what the provider bills: second, image, 1k_chars, token
     refs: ResolvedReferences | None = None  # with their URLs: where each goes (ST-16)
+    # The zone a person drew, also when the model takes it as words in `instruction` (L2-03).
+    region: Region | None = None
 
     def delivery(self) -> Delivery | None:
         return None if self.refs is None else delivery(self.request, self.refs)
@@ -145,6 +148,14 @@ class FeedItem:
     outputs: list[models.GenerationOutput] = field(default_factory=list)
 
 
+def _same_cell(exploration: models.Exploration, parent: models.Generation) -> dict[str, Any] | None:
+    """An edited sheet image is a new version of its cell (L2-03), as a redone one is."""
+    sheet = parent.sheet or {}
+    if parent.exploration_id != exploration.id or len(sheet.get("cells", [])) != 1:
+        return None
+    return dict(sheet)
+
+
 class GenerationService:
     def __init__(
         self,
@@ -164,8 +175,17 @@ class GenerationService:
         """Check the spec against the model and its assets, and build the exact request."""
         caps = self.backends.capabilities(spec.backend_id)
         backend = self.backends.get(spec.backend_id)
+        region = spec.region
         spec = await rescope(self.session, spec)  # the server says what each reference is
         refs = await resolve_references(self.session, self.store, spec, ttl_s=self.presign_ttl_s)
+        # A zone the model takes as words is stored as it is sent (docs/plan.md 10); its mask,
+        # checked with the rest, stays on the generation's `region`.
+        try:
+            spec = region_fallback(caps, spec)
+        except ProviderError as exc:
+            raise InvalidInput(exc.detail, field="spec_draft.region") from exc
+        if spec.region is None and refs.mask is not None:
+            refs = refs.model_copy(update={"mask": None})
         request = build_request(backend, spec, refs)
         units, unit = billing_units(caps, spec, refs)
         prices = self.backends.registry.prices
@@ -179,6 +199,7 @@ class GenerationService:
             rate=prices.rate(spec.backend_id) if known else None,
             price_unit=prices.get(spec.backend_id).unit if known else None,
             refs=refs,
+            region=region,
         )
 
     # ------------------------------------------------------------------ launch
@@ -198,6 +219,8 @@ class GenerationService:
         if exploration.status != "active":
             raise InvalidStateTransition(f"exploration {exploration.id} is archived")
         spec = priced.spec
+        if source_output_id is None and spec.source_asset_id is not None:
+            source_output_id = await self._output_of(exploration.universe_id, spec.source_asset_id)
         if source_output_id is not None:
             output = await self.session.get(models.GenerationOutput, source_output_id)
             if output is None:
@@ -211,6 +234,8 @@ class GenerationService:
             parent = await self.session.get(models.Generation, parent_generation_id)
             if parent is None or parent.universe_id != exploration.universe_id:
                 raise NotFound(f"generation {parent_generation_id} does not exist in this universe")
+            if sheet is None and spec.operator == "edit" and spec.media == "image":
+                sheet = _same_cell(exploration, parent)
         generation = models.Generation(
             universe_id=exploration.universe_id,
             exploration_id=exploration.id,
@@ -224,7 +249,7 @@ class GenerationService:
             estimated_usd=priced.usd,
             parent_generation_id=parent_generation_id,
             source_output_id=source_output_id,
-            region=None if spec.region is None else spec.region.model_dump(mode="json"),
+            region=None if priced.region is None else priced.region.model_dump(mode="json"),
             instruction=spec.instruction,
             mode=exploration.mode,
             sheet=sheet,
@@ -234,6 +259,19 @@ class GenerationService:
         await self.session.flush()
         await self.session.refresh(generation)
         return generation
+
+    async def _output_of(self, universe_id: UUID, asset_id: UUID) -> UUID | None:
+        """The output whose image or video is edited, when the caller did not say: the lineage
+        is kept wherever the edit starts from (L2-03)."""
+        o, g = models.GenerationOutput, models.Generation
+        found: UUID | None = await self.session.scalar(
+            select(o.id)
+            .join(g, g.id == o.generation_id)
+            .where(o.asset_id == asset_id, g.universe_id == universe_id)
+            .order_by(g.created_at.desc())
+            .limit(1)
+        )
+        return found
 
     async def get(self, generation_id: UUID, *, lock: bool = False) -> models.Generation:
         stmt = select(models.Generation).where(models.Generation.id == generation_id)

@@ -3698,6 +3698,8 @@ export interface components {
             prompt_doc: components["schemas"]["PromptDoc"] | null;
             /** Provider Job Id */
             provider_job_id: string | null;
+            /** @description The zone a person drew (L2-03), also when the model took it as words */
+            region: components["schemas"]["Region"] | null;
             /**
              * Request
              * @description The exact provider request, written before submission
@@ -4287,6 +4289,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Image Asset Id
+             * @description The full image behind the thumbnail, for the viewer
+             */
+            image_asset_id: string | null;
             /** Kind */
             kind: string;
             /**

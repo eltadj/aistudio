@@ -150,10 +150,11 @@ export interface PlanBody {
   prompt_doc: ApiPromptDoc;
   backend_id: string;
   operator: GenerationSpec["operator"];
-  camera_preset: string | null;
+  camera_preset?: string | null;
   /** The look of each mentioned character, when not their usual one (L2-02). */
   outfits: Record<string, string>;
-  exploration_id: string;
+  /** None when asked outside an exploration (a zone edited from the library). */
+  exploration_id?: string;
   overrides: ReferenceOverride[];
 }
 

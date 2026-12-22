@@ -105,6 +105,7 @@ async def test_cards_carry_image_badge_tags_and_counts(
     await reference(db, ids["mira"], ["scarf"], approve=False)
     mira = (await page(api, universe, slug="mira"))["items"][0]
     assert mira["thumbnail_asset_id"] == str(anchor) != str(first)  # anchors first
+    assert mira["image_asset_id"] == str(anchor)  # the full image, for the viewer
     assert (mira["thumbnail_width"], mira["thumbnail_height"]) == (768, 1024)
     # Tags of approved references only, most used first.
     assert mira["tags"] == ["yellow raincoat", "curly hair"]
@@ -196,6 +197,7 @@ async def test_an_entity_s_own_lifecycle_image_and_tags_come_first(
     cards = {e["slug"]: e for e in (await page(api, universe, lifecycle="archived"))["items"]}
     assert set(cards) == {"gus"}
     assert cards["gus"]["thumbnail_asset_id"] == str(chosen)
+    assert cards["gus"]["image_asset_id"] == str(chosen)
     assert (cards["gus"]["thumbnail_width"], cards["gus"]["thumbnail_height"]) == (768, 1024)
     body = await page(api, universe)
     assert "gus" not in slugs(body)  # archived is hidden unless asked

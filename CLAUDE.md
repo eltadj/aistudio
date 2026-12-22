@@ -159,6 +159,9 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   Any image or video opens the one viewer (ST-18): `useViewer(items, actions)` from `lib/viewer.ts`
   (`GlobalViewer` is mounted in the frame and in `/dev/ui`), wrapped in `components/media/zoomable.tsx`;
   F full screen, C side by side, G whole set, download through `?download=true`.
+  « Modifier une zone » (L2-03, `media/zone-panel.tsx`, drawing in `lib/zone.ts`) sends a `Region`: the server checks the
+  mask against its source and words it for a model without masks (`GenerationService.price`, `region_fallback`).
+  An entity's card shows its thumbnail, the viewer its full image (`image_asset_id`).
   The viewer's « Ajouter aux références » (ST-19, `components/capsule/add-reference.tsx`) sends `approve: true`
   on promote (a Lab output) or on `POST /entities/{id}/capsule` (any asset): added and approved by a person at once.
   Every kind with a guided journey (character, place, prop) says its words, frame, profile rows and ticked sets in one

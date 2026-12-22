@@ -15,6 +15,7 @@ import {
   SkipBack,
   Shrink,
   SkipForward,
+  SquareDashedMousePointer,
   X,
   ZoomIn,
   ZoomOut,
@@ -41,9 +42,13 @@ import {
   stepFrame,
 } from "@/lib/media";
 import { Thumb } from "@/components/studio/thumb";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { downloadUrl } from "@/lib/viewer";
+import { NO_ZONE, type Zone, withBound } from "@/lib/zone";
 import { AudioPlayer } from "./audio-player";
+import { ZoneLayer } from "./zone-layer";
+import { ZonePanel } from "./zone-panel";
 
 const KIND_LABELS: Record<MediaItem["kind"], string> = {
   image: "Image",
@@ -55,7 +60,8 @@ const KIND_LABELS: Record<MediaItem["kind"], string> = {
  * Full-screen viewer (docs/plan.md S6, ST-18): zoom and pan for images, frame by frame for
  * videos, waveform for audio, an information panel, ← → through the items, F for the whole
  * screen, C to pin an item and compare it side by side with the next ones, G for all the
- * items at once (a whole sheet, then one cell), and the download of the stored file.
+ * items at once (a whole sheet, then one cell), and the download of the stored file. « Modifier
+ * une zone » (Z, L2-03) draws on a stored image or video and launches its edit.
  */
 export function Viewer({
   items,
@@ -117,7 +123,8 @@ export function Viewer({
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
-    if (target.closest("input, [role='slider']")) return;
+    if (target.closest("input, select, textarea, [contenteditable='true'], [role='slider']"))
+      return;
     if (event.key === "ArrowLeft") go(-1);
     else if (event.key === "ArrowRight") go(1);
     else if (event.key === "i") setInfo((v) => !v);
@@ -140,6 +147,11 @@ export function Viewer({
           aria-describedby={undefined}
           onKeyDown={onKeyDown}
           onCloseAutoFocus={onCloseAutoFocus}
+          onEscapeKeyDown={(event) => {
+            // Escape in a text closes the mention list, not the viewer with what was written.
+            if ((event.target as HTMLElement | null)?.closest?.("[contenteditable='true']"))
+              event.preventDefault();
+          }}
           className="fixed inset-0 z-50 flex flex-col text-ink outline-none"
         >
           {item && index !== null && (
@@ -149,6 +161,7 @@ export function Viewer({
               position={`${index + 1} / ${items.length}${hasMore ? "+" : ""}`}
               info={info}
               onToggleInfo={() => setInfo((v) => !v)}
+              onClose={close}
               previous={index > 0 ? () => go(-1) : null}
               next={index < items.length - 1 ? () => go(1) : null}
               actions={actions?.(item)}
@@ -186,6 +199,7 @@ function ViewerBody({
   position,
   info,
   onToggleInfo,
+  onClose,
   previous,
   next,
   actions,
@@ -202,6 +216,7 @@ function ViewerBody({
   position: string;
   info: boolean;
   onToggleInfo: () => void;
+  onClose: () => void;
   previous: (() => void) | null;
   next: (() => void) | null;
   actions?: ReactNode;
@@ -219,12 +234,25 @@ function ViewerBody({
 }) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  // Null: no zone is being drawn.
+  const [zone, setZone] = useState<Zone | null>(null);
+  const zonable =
+    !stage && item.kind !== "audio" && Boolean(item.assetId && item.width && item.height);
+  const drawing = zonable ? zone : null;
+  const toggleZone = () => setZone((z) => (z ? null : NO_ZONE));
   const setZoomAndRecentre = (z: number) => {
     setZoom(z);
     if (z === 1) setPan({ x: 0, y: 0 });
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    if (target.closest("input, select, textarea, [contenteditable='true']")) return;
+    if (event.key === "z" && zonable && !event.ctrlKey && !event.metaKey) {
+      toggleZone();
+      event.preventDefault();
+      return;
+    }
     if (item.kind !== "image" || stage) return;
     if (event.key === "+" || event.key === "=") setZoomAndRecentre(nextZoom(zoom, 1));
     else if (event.key === "-") setZoomAndRecentre(nextZoom(zoom, -1));
@@ -270,6 +298,19 @@ function ViewerBody({
           </div>
         )}
         {actions}
+        {zonable && (
+          <Button
+            size="sm"
+            variant="outline"
+            aria-keyshortcuts="z"
+            aria-pressed={drawing !== null}
+            data-testid="viewer-zone"
+            onClick={toggleZone}
+          >
+            <SquareDashedMousePointer aria-hidden="true" />
+            Modifier une zone
+          </Button>
+        )}
         {several && (
           <>
             <IconButton
@@ -335,9 +376,13 @@ function ViewerBody({
               pan={pan}
               setPan={setPan}
               setZoom={setZoomAndRecentre}
+              zone={drawing}
+              onZone={setZone}
             />
           )}
-          {!stage && item.kind === "video" && <VideoStage item={item} />}
+          {!stage && item.kind === "video" && (
+            <VideoStage item={item} zone={drawing} onZone={setZone} />
+          )}
           {!stage && item.kind === "audio" && (
             <AudioPlayer
               src={item.src || null}
@@ -351,7 +396,17 @@ function ViewerBody({
         <NavButton label="Média suivant" shortcut="ArrowRight" onClick={next}>
           <ChevronRight className="size-6" />
         </NavButton>
-        {info && <InfoPanel item={item} />}
+        {drawing ? (
+          <ZonePanel
+            item={item}
+            zone={drawing}
+            onZone={setZone}
+            onClose={() => setZone(null)}
+            onLaunched={onClose}
+          />
+        ) : (
+          info && <InfoPanel item={item} />
+        )}
       </div>
     </div>
   );
@@ -379,8 +434,12 @@ function ImageStage({
   pan,
   setPan,
   setZoom,
+  zone,
+  onZone,
 }: {
   item: MediaItem;
+  zone: Zone | null;
+  onZone: (zone: Zone) => void;
   zoom: number;
   pan: { x: number; y: number };
   setPan: (pan: { x: number; y: number }) => void;
@@ -394,7 +453,7 @@ function ImageStage({
     setZoom(nextZoom(zoom, event.deltaY < 0 ? 1 : -1));
   };
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (zoom <= 1) return;
+    if (zoom <= 1 || zone) return;
     drag.current = { x: event.clientX, y: event.clientY, pan };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
@@ -415,10 +474,10 @@ function ImageStage({
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={() => (drag.current = null)}
-      onDoubleClick={() => setZoom(zoom === 1 ? 2 : 1)}
+      onDoubleClick={() => !zone && setZoom(zoom === 1 ? 2 : 1)}
       className={cn(
         "flex h-full w-full items-center justify-center overflow-hidden",
-        zoom > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in",
+        zone ? "" : zoom > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in",
       )}
     >
       {size.width > 0 && !item.src && (
@@ -432,19 +491,32 @@ function ImageStage({
         </span>
       )}
       {size.width > 0 && item.src && (
-        // eslint-disable-next-line @next/next/no-img-element -- presigned media URLs, sized by ratio
-        <img
-          src={item.src}
-          alt={item.label}
-          draggable={false}
-          data-testid="viewer-image"
+        <div
+          className="relative"
           style={{
             width: box.width,
             height: box.height,
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
           }}
-          className="block object-contain select-none"
-        />
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- presigned media URLs, sized by ratio */}
+          <img
+            src={item.src}
+            alt={item.label}
+            draggable={false}
+            data-testid="viewer-image"
+            className="block h-full w-full object-contain select-none"
+          />
+          {zone && (
+            <ZoneLayer
+              width={box.width}
+              height={box.height}
+              shape={zone.shape}
+              points={zone.points}
+              onChange={(points) => onZone({ ...zone, points })}
+            />
+          )}
+        </div>
       )}
     </div>
   );
@@ -457,7 +529,15 @@ type FrameCallbackVideo = HTMLVideoElement & {
   cancelVideoFrameCallback?: (handle: number) => void;
 };
 
-function VideoStage({ item }: { item: MediaItem }) {
+function VideoStage({
+  item,
+  zone,
+  onZone,
+}: {
+  item: MediaItem;
+  zone: Zone | null;
+  onZone: (zone: Zone) => void;
+}) {
   const [ref, size] = useSize<HTMLDivElement>();
   const video = useRef<FrameCallbackVideo>(null);
   const fps = item.fps ?? DEFAULT_FPS;
@@ -506,24 +586,37 @@ function VideoStage({ item }: { item: MediaItem }) {
   return (
     <div ref={ref} className="flex h-full w-full flex-col items-center" onKeyDown={onKeyDown}>
       <div className="flex min-h-0 w-full flex-1 items-center justify-center">
-        <video
-          ref={video}
-          src={item.src}
-          poster={item.thumbSrc ?? undefined}
-          preload="auto"
-          playsInline
-          data-testid="viewer-video"
-          data-frame={frameAt(time, fps)}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          onTimeUpdate={(e) => {
-            if (!video.current?.requestVideoFrameCallback) setTime(e.currentTarget.currentTime);
-          }}
-          onSeeked={(e) => setTime(e.currentTarget.currentTime)}
-          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-          style={{ width: box.width, height: box.height }}
-          className="block bg-black object-contain"
-        />
+        <div className="relative" style={{ width: box.width, height: box.height }}>
+          <video
+            ref={video}
+            src={item.src}
+            poster={item.thumbSrc ?? undefined}
+            preload="auto"
+            playsInline
+            data-testid="viewer-video"
+            data-frame={frameAt(time, fps)}
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onTimeUpdate={(e) => {
+              if (!video.current?.requestVideoFrameCallback) setTime(e.currentTarget.currentTime);
+            }}
+            onSeeked={(e) => setTime(e.currentTarget.currentTime)}
+            onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+            className="block h-full w-full bg-black object-contain"
+          />
+          {zone && (
+            <ZoneLayer
+              width={box.width}
+              height={box.height}
+              shape={zone.shape}
+              points={zone.points}
+              onChange={(points) => {
+                video.current?.pause();
+                onZone({ ...zone, points, atMs: Math.round(time * 1000) });
+              }}
+            />
+          )}
+        </div>
       </div>
       <div className="flex h-14 w-full max-w-3xl items-center gap-2">
         <IconButton label={playing ? "Pause" : "Lecture"} shortcut="Space" onClick={toggle}>
@@ -547,6 +640,23 @@ function VideoStage({ item }: { item: MediaItem }) {
           }}
           className="min-w-0 flex-1 accent-ink"
         />
+        {zone &&
+          (["start", "end"] as const).map((bound) => (
+            <Button
+              key={bound}
+              size="sm"
+              variant="outline"
+              data-testid={`zone-${bound}`}
+              onClick={() =>
+                onZone({
+                  ...zone,
+                  range: withBound(zone.range, bound, Math.round(time * 1000), duration * 1000),
+                })
+              }
+            >
+              {bound === "start" ? "Début ici" : "Fin ici"}
+            </Button>
+          ))}
         <span className="shrink-0 text-xs text-ink-muted tabular-nums" data-testid="viewer-frame">
           {formatDuration(time * 1000)} · image {Math.min(frameAt(time, fps) + 1, frames)}/{frames}
         </span>
