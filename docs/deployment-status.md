@@ -1,6 +1,6 @@
 # État du déploiement réel
 
-Mis à jour le 22 décembre 2026 (ST-90). Ce document décrit ce qui tourne en ligne, ce qui a été vérifié et ce qui reste à tester. Les procédures sont dans [`deploy.md`](deploy.md).
+Mis à jour le 22 décembre 2026 (ST-25). Ce document décrit ce qui tourne en ligne, ce qui a été vérifié et ce qui reste à tester. Les procédures sont dans [`deploy.md`](deploy.md).
 
 Le dépôt est public. Ce document ne contient donc aucun secret, ni les identifiants internes des comptes (projets Google, Neon, Temporal, nom de l’application Fly). Le créateur les garde dans ses tableaux de bord et dans son fichier privé.
 
@@ -8,8 +8,8 @@ Le dépôt est public. Ce document ne contient donc aucun secret, ni les identif
 
 | | Version | État |
 | --- | --- | --- |
-| **En ligne** (console et API) | `b6cf989`, 22 décembre 2026, 15 h 02 UTC | La version stabilisée : tickets ST-01 à ST-24 |
-| Version précédente | `b383122` (M8-07a, 21 décembre) | Pour un retour arrière, voir [`deploy.md`](deploy.md), « Mettre à jour » |
+| **En ligne** (console et API) | `02db4b1`, 22 décembre 2026, 16 h 50 UTC | La version stabilisée (ST-01 à ST-24), et ST-25 : valider et refaire une image de planche, après le [test réel du créateur](audit/2026-12-22-test-reel-planches.md) |
+| Version précédente | `b6cf989` (ST-24, 22 décembre) | Pour un retour arrière, voir [`deploy.md`](deploy.md), « Mettre à jour » |
 
 Le workflow GitHub *Deploy* est configuré : chaque push dont la CI est verte met l’API puis la console en ligne. Ne rien pousser pendant une session de test du créateur, sauf avec `[skip ci]` pour une simple mise à jour de document : une mise en ligne redémarre le worker.
 
@@ -37,6 +37,11 @@ Le workflow GitHub *Deploy* est configuré : chaque push dont la CI est verte me
 - L’API annonce le commit `b6cf989` ; la console de production est au même commit.
 - La page de connexion s’affiche (« Continuer avec Google ») et l’API refuse un visiteur non connecté.
 - Pré-vol (`scripts/preflight.py`) lancé sur Fly par le créateur : aucun échec. Il contrôle en plus le worker à l’écoute, la règle CORS de R2, FFmpeg et les modèles disponibles.
+
+## Vérifié en ligne sur `02db4b1`
+
+- Aucune migration : la base n’est pas modifiée. L’API annonce ce commit et la console de production est au même.
+- La suite complète (serveur, navigateur, répétition de production, captures) est verte en CI sur ce commit. Le parcours des planches n’a pas été rejoué en ligne : il demande la session du créateur.
 
 ## À valider par le créateur, avec les vraies API
 
