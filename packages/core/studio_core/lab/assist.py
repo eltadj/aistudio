@@ -8,6 +8,9 @@
                        matches or differs, aspect by aspect, with no score (ST-17)
     location_directions a place -> directions that really differ (architecture,
                        composition, mood, light), each with its own prompt (ST-20)
+    style_directions   an idea -> looks for the whole universe that really differ (line,
+                       colour, light, texture), each drawing the same scene (L2-06)
+    style_guide        one to three style images (vision) -> the written guide (L2-06)
 
 Each action is prepared (prompt, images, schema, check) without spending, which is what an
 estimate prices; then run through `run_structured` (BudgetGuard, scope `lab`, attempts).
@@ -41,6 +44,7 @@ from studio_core.ir.prompt import MentionSegment, PromptDoc, RefSegment, TextSeg
 from studio_core.ir.shot import Framing
 from studio_core.lab.drafts import clean_tags
 from studio_core.lab.explorations import Mode
+from studio_core.lab.style import STYLE_ANCHORS_MAX, style_facts, style_guide
 from studio_core.lab.wardrobe import wearer_of
 from studio_core.mentions import resolve_prompt
 from studio_core.providers.budget import BudgetGuard
@@ -135,6 +139,27 @@ class DirectionsAnswer(_Answer):
     directions: list[DirectionAnswerItem]
 
 
+StyleAxis = Literal["line", "colour", "light", "texture"]
+
+
+class StyleDirectionAnswerItem(_Answer):
+    axis: StyleAxis
+    title: str
+    pitch: str
+    prompt: str
+
+
+class StyleDirectionsAnswer(_Answer):
+    directions: list[StyleDirectionAnswerItem]
+
+
+STYLE_GUIDE_CHARS = (120, 1500)
+
+
+class StyleGuideAnswer(_Answer):
+    guide: str
+
+
 def _words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z]+", text.casefold()) if len(w) > 2}
 
@@ -178,6 +203,37 @@ class LocationDirection:
     title: str  # in the creator's language
     pitch: str  # in the creator's language
     prompt: str  # English, for the image model
+
+
+@dataclass(frozen=True)
+class StyleDirection:
+    axis: StyleAxis
+    title: str  # in the creator's language
+    pitch: str  # in the creator's language
+    prompt: str  # English, for the image model
+
+
+def _check_directions(
+    items: Sequence[DirectionAnswerItem | StyleDirectionAnswerItem], count: int
+) -> None:
+    """The directions asked for, each on its own axis and really another picture."""
+    errors: list[str] = []
+    if len(items) != count:
+        errors.append(f"directions: {len(items)} given, {count} asked")
+    if len({d.axis for d in items}) < min(len(items), 4):
+        errors.append("directions: each must change a different axis")
+    for i, d in enumerate(items, start=1):
+        errors += _within(f"directions[{i}].prompt", d.prompt, DIRECTION_PROMPT_CHARS)
+        if not d.title.strip() or not d.pitch.strip():
+            errors.append(f"directions[{i}]: a title and a pitch are needed")
+    for i, a in enumerate(items, start=1):
+        for j, b in enumerate(items[i:], start=i + 1):
+            if prompt_overlap(a.prompt, b.prompt) > DIRECTION_OVERLAP_MAX:
+                errors.append(
+                    f"directions {i} and {j} are the same picture: change more than a word"
+                )
+    if errors:
+        raise CheckFailed(errors)
 
 
 @dataclass(frozen=True)
@@ -365,7 +421,7 @@ class AssistService:
             "art_director.md",
             universe={
                 "name": universe.name,
-                "style": {k: v for k, v in sorted(universe.style.items()) if v},
+                "style": style_facts(universe.style),
                 "bible": universe.bible_md[: self.config.assist.bible_chars].strip(),
             },
             mode=mode,
@@ -755,24 +811,7 @@ class AssistService:
 
         def check(answer: DirectionsAnswer) -> list[LocationDirection]:
             items = answer.directions
-            errors: list[str] = []
-            if len(items) != count:
-                errors.append(f"directions: {len(items)} given, {count} asked")
-            axes = {d.axis for d in items}
-            if len(axes) < min(len(items), 4):
-                errors.append("directions: each must change a different axis")
-            for i, d in enumerate(items, start=1):
-                errors += _within(f"directions[{i}].prompt", d.prompt, DIRECTION_PROMPT_CHARS)
-                if not d.title.strip() or not d.pitch.strip():
-                    errors.append(f"directions[{i}]: a title and a pitch are needed")
-            for i, a in enumerate(items, start=1):
-                for j, b in enumerate(items[i:], start=i + 1):
-                    if prompt_overlap(a.prompt, b.prompt) > DIRECTION_OVERLAP_MAX:
-                        errors.append(
-                            f"directions {i} and {j} are the same picture: change more than a word"
-                        )
-            if errors:
-                raise CheckFailed(errors)
+            _check_directions(items, count)
             return [
                 LocationDirection(
                     axis=d.axis,
@@ -794,6 +833,87 @@ class AssistService:
             schema=DirectionsAnswer,
             check=check,
             what=f"{count} directions that each change a different axis",
+        )
+
+    # -------------------------------------------------------------- style (L2-06)
+    async def prepare_style_directions(
+        self, universe_id: UUID, *, idea: str = "", count: int = 4, mode: Mode = "copilot"
+    ) -> Prepared[StyleDirectionsAnswer, list[StyleDirection]]:
+        """Looks for a whole universe: the same scene drawn each time in another style, so
+        that a person compares styles and nothing else."""
+        if not 2 <= count <= DIRECTIONS_MAX:
+            raise InvalidInput(f"between 2 and {DIRECTIONS_MAX} directions", field="count")
+        universe = await self._universe(universe_id)
+        prompt = self.prompts.render(
+            "assist/style_directions.md",
+            name=universe.name,
+            count=count,
+            idea=idea.strip(),
+            prompt_chars=DIRECTION_PROMPT_CHARS,
+            language_name=self.config.assist.creator_language,
+        )
+
+        def check(answer: StyleDirectionsAnswer) -> list[StyleDirection]:
+            _check_directions(answer.directions, count)
+            return [
+                StyleDirection(
+                    axis=d.axis,
+                    title=d.title.strip(),
+                    pitch=d.pitch.strip(),
+                    prompt=" ".join(d.prompt.split()),
+                )
+                for d in answer.directions
+            ]
+
+        return Prepared(
+            action="style_directions",
+            call=self._call(
+                "style_directions",
+                system=await self._art_director(universe, mode),
+                prompt=prompt,
+                metadata={"universe_id": universe.id},
+            ),
+            schema=StyleDirectionsAnswer,
+            check=check,
+            what=f"{count} looks that each change a different axis",
+        )
+
+    async def prepare_style_guide(
+        self, universe_id: UUID, asset_ids: Sequence[UUID], *, mode: Mode = "copilot"
+    ) -> Prepared[StyleGuideAnswer, str]:
+        """The written guide of the images a person is about to adopt: what to repeat in
+        every image of the universe. A proposal, edited then adopted by hand."""
+        if not 1 <= len(asset_ids) <= STYLE_ANCHORS_MAX:
+            raise InvalidInput(f"between 1 and {STYLE_ANCHORS_MAX} images", field="asset_ids")
+        universe = await self._universe(universe_id)
+        images = await self._images(asset_ids)
+        prompt = self.prompts.render(
+            "assist/style_guide.md",
+            name=universe.name,
+            images=len(images),
+            current=style_guide(universe.style),
+            guide_chars=STYLE_GUIDE_CHARS,
+            language_name=self.config.assist.creator_language,
+        )
+
+        def check(answer: StyleGuideAnswer) -> str:
+            guide = answer.guide.strip()
+            if errors := _within("guide", guide, STYLE_GUIDE_CHARS):
+                raise CheckFailed(errors)
+            return guide
+
+        return Prepared(
+            action="style_guide",
+            call=self._call(
+                "style_guide",
+                system=await self._art_director(universe, mode),
+                prompt=prompt,
+                images=images,
+                metadata={"universe_id": universe.id},
+            ),
+            schema=StyleGuideAnswer,
+            check=check,
+            what="a style guide within the length asked",
         )
 
     # -------------------------------------------------------------- compare_identity

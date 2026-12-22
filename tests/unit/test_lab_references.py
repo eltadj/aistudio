@@ -19,8 +19,10 @@ from studio_core.ir.lab import ReferenceOverride, SpecReference
 from studio_core.ir.prompt import MentionSegment, PromptDoc, RefSegment, TextSegment
 from studio_core.lab.references import (
     Candidate,
+    LabReferencePlan,
     Limits,
     MentionedEntity,
+    guidance,
     plan_lab_references,
     render_prompt,
     tags_by_asset,
@@ -287,6 +289,86 @@ def test_temporary_references_push_out_automatic_ones_first() -> None:
     assert result.count("image") == 4
     assert [r.item.asset_id for r in result.references] == [uid(1), uid(500), uid(501), uid(502)]
     assert [p.code for p in result.problems] == ["dropped"]
+
+
+def crowd(n: int, name: str, views: int, kind: str = "character") -> MentionedEntity:
+    """An entity with an official image and `views` other ones, all approved."""
+    first = item(n * 100, role="anchor", yaw=0 if kind == "character" else None, anchor=True)
+    others = [item(n * 100 + i, yaw=(i * 37) % 180, age=i) for i in range(1, views + 1)]
+    return entity(n, name, first, *others, kind=kind)
+
+
+def shares(result: LabReferencePlan) -> dict[str, int]:
+    found: dict[str, int] = {}
+    for r in result.references:
+        who = r.item.entity.slug if r.item.entity else r.item.role.value
+        found[who] = found.get(who, 0) + 1
+    return found
+
+
+def test_several_entities_share_the_places_up_to_a_quota_by_kind() -> None:
+    """L2-06: nobody fills the request alone, whatever the number of approved images."""
+    mira, theo = crowd(2, "Mira", 30), crowd(3, "Theo", 5)
+    place = crowd(4, "Laverie", 6, kind="location")
+    big = Limits(images=20, videos=0, audios=0)
+    result = plan([mira, theo, place], limits=big)
+    assert shares(result) == {
+        "mira": CONFIG.quota["character"],
+        "theo": CONFIG.quota["character"],
+        "laverie": CONFIG.quota["location"],
+    }
+    # Fewer places: dealt in turn, within one image of each other, the margin left free.
+    tight = shares(plan([mira, theo, place], limits=Limits(images=8, videos=0, audios=0)))
+    assert sum(tight.values()) == 8 - CONFIG.margin
+    assert max(tight.values()) - min(tight.values()) <= 1
+    # Alone in the prompt, an entity has no quota.
+    assert shares(plan([mira], limits=big)) == {"mira": 20 - CONFIG.margin}
+
+
+def test_each_entity_keeps_its_official_image_when_the_model_takes_few() -> None:
+    people = [crowd(n, name, 4) for n, name in ((2, "Mira"), (3, "Theo"), (5, "Zoe"))]
+    result = plan(people, limits=Limits(images=3, videos=0, audios=0))
+    assert [r.item.asset_id for r in result.references] == [uid(200), uid(300), uid(500)]
+    assert {p.code for p in result.problems} == {"dropped"}
+    # Fewer images than people: the last one is named, not lost in silence.
+    result = plan(people, limits=Limits(images=2, videos=0, audios=0))
+    assert shares(result) == {"mira": 1, "theo": 1}
+    left = next(p for p in result.problems if p.code == "left_out")
+    assert left.entity_id == uid(1005) and "Zoe" in left.message
+
+
+def test_the_style_of_the_universe_follows_and_leaves_first() -> None:
+    style = [
+        SpecReference(
+            item=ReferenceItem(
+                asset_id=uid(900),
+                sha256=f"{900:064x}",
+                media="image",
+                role=RefRole.STYLE,
+                label="style de l’univers",
+                reason="style de l’univers",
+            ),
+            source="auto",
+            scope="approved",
+        )
+    ]
+    mira, theo = crowd(2, "Mira", 4), crowd(3, "Theo", 4)
+    result = plan([mira, theo], style=style)
+    assert shares(result)["style"] == 1
+    text = guidance(result.references, [mira, theo], [uid(900)], CONFIG)
+    tag = tags_by_asset(result.references)[uid(900)]
+    assert f"art style of {tag}" in text and "Mira and Theo are different people" in text
+    # Removed like any other reference: nothing is said of it any more.
+    removed = plan(
+        [mira],
+        style=style,
+        overrides=[ReferenceOverride(op="remove", target_asset_id=uid(900))],
+    )
+    assert "style" not in shares(removed)
+    assert guidance(removed.references, [mira], [uid(900)], CONFIG) == ""
+    # No room: the style leaves before anyone's only image.
+    tight = plan([mira, theo], style=style, limits=Limits(images=2, videos=0, audios=0))
+    assert shares(tight) == {"mira": 1, "theo": 1}
 
 
 def test_overrides_apply_by_kind_and_may_break_the_margin_not_the_maximum() -> None:

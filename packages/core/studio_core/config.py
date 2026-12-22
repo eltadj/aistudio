@@ -220,6 +220,10 @@ class LabReferencesConfig(BaseModel):
     margin: int = Field(ge=0, le=10)
     near_view_deg: int = Field(ge=0, le=180)
     score: ReferenceScoreWeights
+    quota: dict[str, int]  # by entity kind, when a prompt mentions several entities (L2-06)
+    several_people: str = Field(pattern=r"\{names\}")
+    style_images: int = Field(ge=0, le=3)
+    style_prompt: str = Field(pattern=r"\{tags\}")
 
 
 SheetFramingName = Literal[
@@ -457,6 +461,8 @@ AssistAction = Literal[
     "voice_brief",
     "compare_identity",
     "location_directions",
+    "style_directions",
+    "style_guide",
 ]
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 

@@ -175,7 +175,8 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   Every kind with a guided journey (character, place, prop) says its words, frame, profile rows and ticked sets in one
   table, `lib/journey-words.ts` (L2-01): never test a kind in a screen. Its sheet sets and checklist are its entry in
   `config/lab_presets.yaml` and `config/capsules.yaml`, its profile keys in `assist/structure_profile.md`. A place starts
-  from `assist.location_directions` (one generation per direction, `journey/directions-panel.tsx`); its lights (day,
+  from `assist.location_directions` (one generation per direction, `journey/directions-panel.tsx`, shared with the
+  style explorations of L2-06, whose adoption form is `world/style-editor.tsx` and rules `lab/style.py`); its lights (day,
   dusk, night) become `plate` references with `attrs.lighting`. An outfit (L2-02) is an entity made for someone
   (`brief.wearer_id`): its canon entry also publishes their next capsule version, in force from the chosen story time
   (`published_capsules(…, story_pos=)`, `at` on `POST /references/plan`); the wardrobe is `lab/wardrobe.py`

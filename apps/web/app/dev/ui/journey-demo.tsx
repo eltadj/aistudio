@@ -20,7 +20,7 @@ import {
   type SheetCellView,
   toggleCompare,
 } from "@/lib/journey";
-import type { LocationDirection } from "@/lib/directions";
+import type { Direction } from "@/lib/directions";
 import type { GenerationOutput } from "@/lib/lab";
 import {
   AT,
@@ -62,7 +62,7 @@ export function JourneyRailDemo() {
 }
 
 // ------------------------------------------------------------------ a place (ST-20)
-const DIRECTIONS: LocationDirection[] = [
+const DIRECTIONS: Direction[] = [
   {
     axis: "architecture",
     title: "Brique et vitrine",

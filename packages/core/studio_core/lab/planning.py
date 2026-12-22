@@ -26,11 +26,13 @@ from studio_core.lab.explorations import Brief, ExplorationService
 from studio_core.lab.references import (
     LabReferencePlan,
     Limits,
+    guidance,
     load_mentioned,
     outfits_of,
     plan_lab_references,
     render_prompt,
     scopes_of,
+    style_references,
     temporary_references,
 )
 from studio_core.mentions import resolve_prompt
@@ -84,10 +86,14 @@ async def plan_prompt(
     temporary = await temporary_references(
         session, resolved.prompt.ref_asset_ids(), source="manual", reason="déposée dans le prompt"
     )
+    # A new image follows the universe's style; a video takes it from its characters and places,
+    # an edit from its source, and an exploration of a new style starts from nothing (L2-06).
+    styled = caps.kind == "image" and operator == "generate"
     if exploration_id is not None:
         exploration = await ExplorationService(session, ui).get(exploration_id)
         if exploration.universe_id != universe_id:
             raise NotFound(f"exploration {exploration_id} does not exist in this universe")
+        styled = styled and exploration.kind != "style"
         pinned_items = [ReferenceItem.model_validate(r) for r in exploration.pinned_refs]
         pinned_scopes = await scopes_of(session, (i.asset_id for i in pinned_items))
         temporary += [
@@ -99,6 +105,9 @@ async def plan_prompt(
         temporary += await temporary_references(
             session, imported, source="pinned", reason="importée dans l’exploration"
         )
+
+    universe = await session.get(models.Universe, universe_id) if styled else None
+    style = style_references(universe, presets.references.style_images) if universe else []
 
     added = [o.item for o in overrides if o.item is not None]
     scopes = await scopes_of(session, (i.asset_id for i in added))
@@ -116,6 +125,7 @@ async def plan_prompt(
         config=presets.references,
         outfits=dict(outfits or {}),
         temporary=temporary,
+        style=style,
         overrides=list(overrides),
         scopes=scopes,
     )
@@ -135,8 +145,10 @@ async def plan_prompt(
             )
     names = {e.ref.entity_id: e.name for e in entities}
     wardrobes = {e.ref.entity_id: looks for e in entities if len(looks := outfits_of(e)) > 1}
+    text = render_prompt(resolved.prompt, plan.references, names)
+    said = guidance(plan.references, entities, (r.item.asset_id for r in style), presets.references)
     return PromptPlan(
-        prompt=render_prompt(resolved.prompt, plan.references, names),
+        prompt=f"{text if text[-1] in '.!?…' else text + '.'} {said}" if text and said else text,
         prompt_doc=resolved.prompt,
         plan=plan,
         camera_preset=camera_id,

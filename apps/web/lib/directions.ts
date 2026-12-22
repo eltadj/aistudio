@@ -1,7 +1,7 @@
 /**
- * Directions of a place (ST-20): Claude proposes takes that really differ (architecture,
- * composition, mood, light), each with its own prompt, and each direction kept is one
- * generation. Pure, so unit-tested.
+ * Directions: Claude proposes takes that really differ, each with its own prompt, and each
+ * direction kept is one generation. Of a place (ST-20: architecture, composition, mood, light)
+ * or of the whole universe's style (L2-06: line, colour, light, texture). Pure, so unit-tested.
  */
 import type { components } from "@studio/ts-types/api";
 import { framedLike } from "./animate";
@@ -9,7 +9,19 @@ import { journeyWords } from "./journey-words";
 import { type Estimate, type GenerationSpec, type Model, splitValues } from "./lab";
 
 export type LocationDirection = components["schemas"]["LocationDirectionOut"];
-export type DirectionAxis = LocationDirection["axis"];
+export type StyleDirection = components["schemas"]["StyleDirectionOut"];
+export type Direction = LocationDirection | StyleDirection;
+export type DirectionAxis = Direction["axis"];
+/** What is asked of Claude: the body of both the estimate and the action. */
+export type DirectionsBody =
+  | (Omit<components["schemas"]["LocationDirectionsIn"], "confirm_usd" | "action"> & {
+      action: "location_directions";
+    })
+  | (Omit<components["schemas"]["StyleDirectionsIn"], "confirm_usd" | "action"> & {
+      action: "style_directions";
+    });
+
+type Frame = { width: number; height: number };
 
 /** A place is wide: its images open on the widest common frame, as a ratio or as a size. */
 const PLACE_FRAME = journeyWords("location").frame!;
@@ -19,16 +31,24 @@ export const AXIS_LABELS: Record<DirectionAxis, string> = {
   composition: "Composition",
   mood: "Ambiance",
   light: "Lumière",
+  line: "Trait",
+  colour: "Couleurs",
+  texture: "Matière",
 };
 
 /** Directions asked by default. */
 export const DIRECTIONS = 4;
 
-/** One image of one direction: its prompt alone, wide, the model's other default values. */
-export function directionSpec(model: Model, direction: Pick<LocationDirection, "prompt">) {
+/** One image of one direction: its prompt alone, wide unless another frame is asked, the
+ * model's other default values. */
+export function directionSpec(
+  model: Model,
+  direction: Pick<Direction, "prompt">,
+  frame: Frame = PLACE_FRAME,
+) {
   const { params } = splitValues(model, "generate", {
     n_outputs: 1,
-    ...framedLike(model.params, PLACE_FRAME),
+    ...framedLike(model.params, frame),
   });
   const spec: GenerationSpec = {
     ir_version: "1",

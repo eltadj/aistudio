@@ -1816,7 +1816,7 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | Méthode | Chemin | Rôle |
 | --- | --- | --- |
 | GET, POST | `/universes` | Lister, créer un univers |
-| GET, PATCH | `/universes/{id}` | Lire, modifier bible et style |
+| GET, PATCH | `/universes/{id}` | Lire, modifier bible et style (personne seulement) |
 | GET, POST | `/universes/{id}/entities` | Lister (filtre `kind`), créer une entité via change set |
 | GET | `/entities/{id}` | Golden record avec provenance par attribut |
 | GET | `/entities/{id}/state?episode=&scene=&beat=&branch=` | État projeté à un instant de l’histoire |
@@ -1891,6 +1891,8 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | POST | `/explorations/{id}/voice` | Choisir la voix `{output_id}` (un aperçu de conception) : référence `voice` approuvée, la voix précédente retirée ; humain seulement (403 pour un agent) | L1-09 |
 | POST | `/generation-outputs/bulk` | Édition groupée `{output_ids, add_tags, remove_tags, attrs, state}` (200 sorties au plus) | L1-07 |
 | POST | `/assist/structure-profile`, `/assist/improve-prompt`, `/assist/suggest-tags`, `/assist/voice-brief` | Actions Claude ponctuelles, réponse typée (FakeLLM en test) | L1-05 |
+| POST | `/assist/style-directions`, `/assist/style-guide` | Quatre styles pour l’univers, un axe chacun (trait, couleurs, lumière, matière), et le guide écrit à partir des images choisies : des propositions, rien n’est enregistré | L2-06 |
+| PUT | `/universes/{id}/style` | Adopter le style officiel : une à trois images dans l’ordre `{anchors, guide}` (personne seulement) | L2-06 |
 | POST | `/assist/estimate` | Coût d’une action Claude avant lancement (un essai, et le pire cas), plafonds, confirmation ; Claude n’est pas appelé | L1-05 |
 | POST | `/chat/estimate` | Coût d’un tour du panneau Claude (images de la sélection comprises), plafonds, confirmation ; Claude n’est pas appelé | L1-12 |
 | POST | `/chat` | Un tour : `{universe_id, workspace, exploration_id?, mode, message: PromptDoc, selection: [{kind, id}], confirm_usd}` ; SSE `message` (celui de la personne), `status`, `message` (la réponse et ses cartes) ou `error` (RFC 9457), puis `done`. Lab seulement en v1 | L1-12 |
@@ -2735,7 +2737,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | L2-03 | Modification par zone : rectangle et lasso → masque PNG, consigne → génération `edit` (masque ou repli) ; zone et intervalle sur une vidéo → `edit` | Le masque stocké a la taille de la source ; la requête contient le masque ou le repli textuel ; Playwright : dessiner une zone et lancer l’édition depuis la visionneuse. État : livré le 22 décembre 2026 |
 | L2-04 | Comparaison avancée : lecture vidéo synchronisée, volet A/B, différences de prompt, de références et de paramètres, score d’identité | Playwright : deux vidéos restent synchronisées à ± 1 image après lecture et pause. État : livré le 22 décembre 2026 |
 | L2-05 | Versions et lignage : graphe de lignage d’une sortie, frise des versions d’une entité (profils, capsules), comparaison v1 ↔ v2, « restaurer comme brouillon » | Playwright : comparer v1 et v2 ; intégration : un plan publié pointe toujours vers les SHA-256 de v1. État : livré le 22 décembre 2026 |
-| L2-06 | Scènes à plusieurs personnages et directions artistiques : planificateur multi-entités (quota par entité), explorations `style` → proposition de mise à jour de `universes.style` (humain seulement) | Unitaire : quota respecté ; Playwright : une image de style approuvée devient ancre de style de l’univers |
+| L2-06 | Scènes à plusieurs personnages et directions artistiques : planificateur multi-entités (quota par entité), explorations `style` → proposition de mise à jour de `universes.style` (humain seulement) | Unitaire : quota respecté ; Playwright : une image de style approuvée devient ancre de style de l’univers. État : livré le 22 décembre 2026 |
 | L2-07 | Studio de voix complet : bibliothèque, conception, comparaison de répliques, dialogue à deux voix | Playwright : un dialogue à deux voix se lit dans l’ordre |
 | L2-08 | Références de mouvement : courtes vidéos (marche, demi-tour) avec le personnage → rôle `motion` | Vidéo ≥ 4 s, format conforme, promue en `motion` |
 | L2-09 | Modes et interruptions : sélecteur, enveloppe (réservée aussi par `BudgetGuard`), `LabAutopilotWorkflow`, arrêts sur incertitude, `POST /workflows/{id}/signal` (`pause`, `resume`, `cancel`, `amend`, `set_mode`), contrôles du tiroir de jobs | Test de workflow : l’Autopilot s’arrête à la validation des références et à 80 % de l’enveloppe ; `pause` ne soumet plus de job ; `amend` change le prompt de la génération suivante |

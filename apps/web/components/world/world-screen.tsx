@@ -1,19 +1,23 @@
 "use client";
 
+import { Palette, Pencil } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { type ReactNode, useState } from "react";
 import { CARD_WALL, EntityCard } from "@/components/library/entity-card";
 import { Zoomable } from "@/components/media/zoomable";
 import { Button } from "@/components/ui/button";
 import { assetContentUrl } from "@/lib/browser-api";
-import { describeEvent } from "@/lib/canon";
+import { type Universe, describeEvent } from "@/lib/canon";
 import { LIBRARY_VIEWS } from "@/lib/library";
 import { useEntities, useLibrary, useUniverseBySlug } from "@/lib/queries";
+import { useCreateExploration } from "@/lib/lab-queries";
 import { styleMedia } from "@/lib/start";
+import { styleGuideOf } from "@/lib/style";
 import { cn } from "@/lib/utils";
 import { useViewer } from "@/lib/viewer";
 import { useCanonEvents, useRules } from "@/lib/world-queries";
+import { StyleEditor } from "./style-editor";
 
 /** Tabs of the World Engine: the canon as it stands, then what governs it. */
 export const WORLD_TABS = [
@@ -154,35 +158,68 @@ function Rules({ universeId }: { universeId?: string }) {
   );
 }
 
-function Bible({ bible, style }: { bible: string; style: Record<string, unknown> }) {
-  const guide = typeof style.guide === "string" ? style.guide : "";
+/** The art direction: the bible's words, the official style images and the guide, changed by
+ * hand or from a style exploration (L2-06). */
+function Bible({ universe }: { universe: Universe }) {
+  const router = useRouter();
+  const explore = useCreateExploration(universe.id);
+  const [editing, setEditing] = useState(false);
+  const bible = universe.bible_md;
+  const style = universe.style;
+  const guide = styleGuideOf(style);
   const format = typeof style.format === "string" ? style.format : null;
   const seconds = typeof style.episode_s === "number" ? style.episode_s : null;
   const images = styleMedia(style, assetContentUrl);
   const openViewer = useViewer(images);
-  if (!bible.trim() && !guide.trim() && images.length === 0) {
-    return <Empty>Cet univers n’a pas encore de direction artistique écrite.</Empty>;
+  if (editing) {
+    return (
+      <div className="max-w-3xl">
+        <StyleEditor
+          universe={universe}
+          onDone={() => setEditing(false)}
+          onCancel={() => setEditing(false)}
+        />
+      </div>
+    );
   }
+  const written = Boolean(guide.trim()) || images.length > 0;
   return (
-    <div className="flex max-w-prose flex-col gap-4 text-sm leading-relaxed">
-      {bible.trim() && <p className="text-base whitespace-pre-line">{bible.trim()}</p>}
-      {guide.trim() && <p className="whitespace-pre-line text-ink-muted">{guide.trim()}</p>}
+    <div className="flex max-w-3xl flex-col gap-4 text-sm leading-relaxed">
+      {bible.trim() && <p className="max-w-prose text-base whitespace-pre-line">{bible.trim()}</p>}
+      {!written && (
+        <Empty>
+          Aucun style officiel : explorez-en plusieurs dans le Lab, ou importez vos images.
+        </Empty>
+      )}
       {images.length > 0 && (
         <ul className="flex flex-wrap gap-3" aria-label="Images de style">
           {images.map((image, i) => (
-            <li key={image.id} data-testid="style-image">
+            <li
+              key={image.id}
+              data-testid="style-image"
+              data-asset-id={image.assetId}
+              className="flex w-min flex-col gap-1"
+            >
               <Zoomable label={image.label} onOpen={() => openViewer(i)}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- presigned media URLs */}
                 <img
                   src={image.src}
                   alt={image.label}
-                  className="block h-48 w-auto rounded-chip"
+                  className="block h-48 w-auto max-w-none rounded-chip"
                   draggable={false}
                 />
               </Zoomable>
+              {i === 0 && (
+                <span className="text-xs text-ink-muted">Suivie par chaque nouvelle image</span>
+              )}
             </li>
           ))}
         </ul>
+      )}
+      {guide.trim() && (
+        <p className="max-w-prose whitespace-pre-line" data-testid="world-style-guide">
+          {guide.trim()}
+        </p>
       )}
       {(format || seconds) && (
         <p className="text-ink-muted">
@@ -191,14 +228,38 @@ function Bible({ bible, style }: { bible: string; style: Record<string, unknown>
             .join(" · ")}
         </p>
       )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant={written ? "outline" : undefined}
+          disabled={explore.isPending}
+          data-testid="explore-style"
+          onClick={() =>
+            explore.mutate("style", {
+              onSuccess: (x) => router.push(`/u/${universe.slug}/lab/${x.id}`),
+            })
+          }
+        >
+          <Palette aria-hidden="true" />
+          {written ? "Explorer un autre style" : "Explorer des styles"}
+        </Button>
+        <Button variant="outline" data-testid="edit-style" onClick={() => setEditing(true)}>
+          <Pencil aria-hidden="true" />
+          Modifier le style
+        </Button>
+        {explore.isError && (
+          <p role="alert" className="text-xs text-danger">
+            {explore.error.message}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
 
 /**
  * `/u/[universe]/world` (docs/plan.md 17.5, S12; ST-21): the World Engine as it stands, what is
- * in the canon, what happened, the rules and the art direction. Read-only: the canon changes
- * through an entry a person approves.
+ * in the canon, what happened, the rules and the art direction. The canon changes through
+ * an entry a person approves, the style by hand (L2-06).
  */
 export function WorldScreen({ universeSlug }: { universeSlug: string }) {
   const pathname = usePathname();
@@ -238,7 +299,7 @@ export function WorldScreen({ universeSlug }: { universeSlug: string }) {
         {tab === "canon" && <CanonWall universeId={u?.id} slug={universeSlug} />}
         {tab === "story" && <Story universeId={u?.id} />}
         {tab === "rules" && <Rules universeId={u?.id} />}
-        {tab === "bible" && u && <Bible bible={u.bible_md} style={u.style} />}
+        {tab === "bible" && u && <Bible universe={u} />}
       </div>
     </div>
   );

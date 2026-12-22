@@ -80,7 +80,10 @@ import { CanonStep } from "./journey/canon-step";
 import { CapsuleStep } from "./journey/capsule-step";
 import { CompareStep } from "./journey/compare-step";
 import { DescribeStep } from "./journey/describe-step";
-import { DirectionsPanel } from "./journey/directions-panel";
+import { LocationDirections, StyleDirections } from "./journey/directions-panel";
+import { StyleEditor } from "@/components/world/style-editor";
+import { MAX_STYLE_IMAGES, type StyleImage } from "@/lib/start";
+import { styleFacts, styleImages, universeFrame } from "@/lib/style";
 import { JourneyPhases, JourneyViews, NextBar, type NextAction } from "./journey/journey-rail";
 import { NextSlotProvider } from "./journey/next-slot";
 import { ProfileStep } from "./journey/profile-step";
@@ -206,6 +209,9 @@ export function ExplorationScreen({
 
   const capsule = useCapsuleBoard(journey ? exploration.data?.entity_id : null);
   const build = useLastBuild(journey ? exploration.data?.entity_id : null);
+  // ----- the universe's style (L2-06): looks to compare, then the ones a person adopts
+  const styling = kind === "style";
+  const [adopting, setAdopting] = useState<StyleImage[] | null>(null);
   const { frame, setModeContext, setStageWidth } = useFrame();
 
   // Outside step 4 the journey reads every output not rejected (comparison, sheet, tags).
@@ -579,7 +585,9 @@ export function ExplorationScreen({
           ? "Aucune image gardée pour l’instant."
           : filter === "rejected"
             ? "Aucune image rejetée."
-            : "Vos images et vidéos apparaîtront ici. Écrivez un prompt ci-dessous, mentionnez un personnage ou un lieu avec @, puis « Générer »."}
+            : styling
+              ? "Les styles dessinés apparaîtront ici, côte à côte."
+              : "Vos images et vidéos apparaîtront ici. Écrivez un prompt ci-dessous, mentionnez un personnage ou un lieu avec @, puis « Générer »."}
       </Notice>
     );
   } else {
@@ -750,6 +758,39 @@ export function ExplorationScreen({
         return { ...facts, action: onward };
     }
   };
+  const styleNext = (): NextAction => {
+    const official = styleImages(universe.data?.style);
+    const picked = pickedItems.flatMap((i) => outputs.filter((o) => o.output.id === i.id));
+    const taken = (picked.length > 1 ? picked.map((o) => o.output) : selected ? [selected] : [])
+      .filter((o) => o.asset.kind === "image")
+      .slice(0, MAX_STYLE_IMAGES);
+    const already = taken.length === 1 && official.some((i) => i.asset_id === taken[0]!.asset.id);
+    return {
+      ...styleFacts({
+        images: outputs.length,
+        coming: concepts.reduce((n, g) => n + pendingOutputs(g), 0),
+        official: already,
+        chosen: taken.length,
+      }),
+      action:
+        outputs.length === 0 || adopting
+          ? undefined
+          : {
+              label: taken.length > 1 ? `Adopter ces ${taken.length} images` : "Adopter ce style",
+              testId: "adopt-selected",
+              disabled: archived || already || taken.length === 0,
+              onClick: () =>
+                setAdopting(
+                  taken.map((o) => ({
+                    asset_id: o.asset.id,
+                    sha256: o.asset.sha256,
+                    width: o.asset.width ?? null,
+                    height: o.asset.height ?? null,
+                  })),
+                ),
+            },
+    };
+  };
   // Two results picked (⌘/Ctrl click): the viewer opens on them, one beside the other (L2-04).
   const pickedPair = pickedItems.flatMap((i) => (ids.includes(i.id) ? [i.id] : []));
   const compareTwo = showGallery && pickedPair.length === 2 && (
@@ -904,8 +945,26 @@ export function ExplorationScreen({
           >
             {showGallery ? (
               <>
+                {styling && e && universe.data && adopting && (
+                  <StyleEditor
+                    universe={universe.data}
+                    initial={adopting}
+                    onDone={() => setAdopting(null)}
+                    onCancel={() => setAdopting(null)}
+                  />
+                )}
+                {styling && e && universe.data && !adopting && (
+                  <StyleDirections
+                    exploration={e}
+                    models={models}
+                    disabled={archived}
+                    started={concepts.length > 0}
+                    frame={universeFrame(universe.data.style)}
+                    onLaunched={() => setGallery("all", null)}
+                  />
+                )}
                 {journey && words.directions && e && (
-                  <DirectionsPanel
+                  <LocationDirections
                     exploration={e}
                     models={models}
                     disabled={archived}
@@ -927,7 +986,7 @@ export function ExplorationScreen({
             className="h-28 shrink-0 animate-pulse border-t border-line bg-panel"
           />
         )}
-        {showGallery && universe.data && e && composerReady && (
+        {showGallery && universe.data && e && composerReady && !adopting && (
           <Composer
             key={
               animate ? `animate:${animate}` : journey ? (latestProfile?.id ?? "none") : "composer"
@@ -943,12 +1002,16 @@ export function ExplorationScreen({
             initialMedia={
               animate || new URLSearchParams(search).get("media") === "video" ? "video" : "image"
             }
-            frameOf={animated ?? (journey ? words.frame : null)}
+            frameOf={
+              animated ??
+              (journey ? words.frame : styling ? universeFrame(universe.data.style) : null)
+            }
             roomy={feed.isSuccess && concepts.length === 0 && filter === "all"}
-            quiet={journey && (words.directions || concepts.length > 0)}
+            quiet={styling || (journey && (words.directions || concepts.length > 0))}
           />
         )}
         {journey && e && <NextBar next={nextBar()}>{compareButton}</NextBar>}
+        {styling && e && <NextBar next={styleNext()} />}
         <Viewer
           items={outputs.map((o) => ({
             ...outputMedia(o.output, o.total),

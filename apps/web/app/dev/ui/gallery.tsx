@@ -68,6 +68,7 @@ import {
 } from "./capsule-demo";
 import { WardrobeDemo } from "./wardrobe-demo";
 import { CompareChangesDemo } from "./compare-demo";
+import { StyleDemo } from "./style-demo";
 import { LineageDemo, VersionsDemo } from "./versions-demo";
 import { ZoneDemo } from "./zone-demo";
 
@@ -884,6 +885,14 @@ export function Gallery() {
         note="Sous l’image choisie dans le Lab : à gauche ce qui a servi, à droite ce qui en a été tiré. Trait épais : image retouchée."
       >
         <LineageDemo />
+      </Section>
+
+      <Section
+        id="style"
+        title="Style de l’univers"
+        note="Quatre styles proposés par Claude, une image chacun ; de une à trois deviennent le style officiel, la première accompagne chaque nouvelle image."
+      >
+        <StyleDemo />
       </Section>
 
       <Section

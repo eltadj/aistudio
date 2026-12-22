@@ -10404,6 +10404,234 @@
         "title": "StructureProfileOut",
         "type": "object"
       },
+      "StyleDirectionOut": {
+        "properties": {
+          "axis": {
+            "description": "What this look changes",
+            "enum": [
+              "line",
+              "colour",
+              "light",
+              "texture"
+            ],
+            "title": "Axis",
+            "type": "string"
+          },
+          "pitch": {
+            "description": "What makes it different, in the creator's language",
+            "title": "Pitch",
+            "type": "string"
+          },
+          "prompt": {
+            "description": "English image prompt, one generation",
+            "title": "Prompt",
+            "type": "string"
+          },
+          "title": {
+            "description": "In the creator's language",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "axis",
+          "title",
+          "pitch",
+          "prompt"
+        ],
+        "title": "StyleDirectionOut",
+        "type": "object"
+      },
+      "StyleDirectionsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "style_directions",
+            "default": "style_directions",
+            "title": "Action",
+            "type": "string"
+          },
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "count": {
+            "default": 4,
+            "maximum": 6.0,
+            "minimum": 2.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "idea": {
+            "default": "",
+            "description": "What the creator has in mind",
+            "maxLength": 2000,
+            "title": "Idea",
+            "type": "string"
+          },
+          "mode": {
+            "default": "copilot",
+            "enum": [
+              "director",
+              "copilot",
+              "autopilot"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "universe_id"
+        ],
+        "title": "StyleDirectionsIn",
+        "type": "object"
+      },
+      "StyleDirectionsOut": {
+        "properties": {
+          "attempts": {
+            "description": "Calls made: an invalid answer is sent back to be fixed",
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "description": "Every attempt, as settled in cost_ledger (scope lab)",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "directions": {
+            "items": {
+              "$ref": "#/components/schemas/StyleDirectionOut"
+            },
+            "title": "Directions",
+            "type": "array"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "trace_id": {
+            "description": "Langfuse trace of the calls",
+            "title": "Trace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "attempts",
+          "cost_usd",
+          "trace_id",
+          "directions"
+        ],
+        "title": "StyleDirectionsOut",
+        "type": "object"
+      },
+      "StyleGuideIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "style_guide",
+            "default": "style_guide",
+            "title": "Action",
+            "type": "string"
+          },
+          "asset_ids": {
+            "description": "The style images",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Asset Ids",
+            "type": "array"
+          },
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "mode": {
+            "default": "copilot",
+            "enum": [
+              "director",
+              "copilot",
+              "autopilot"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "universe_id",
+          "asset_ids"
+        ],
+        "title": "StyleGuideIn",
+        "type": "object"
+      },
+      "StyleGuideOut": {
+        "properties": {
+          "attempts": {
+            "description": "Calls made: an invalid answer is sent back to be fixed",
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "description": "Every attempt, as settled in cost_ledger (scope lab)",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "guide": {
+            "description": "Proposed, in the creator's language: a person adopts it",
+            "title": "Guide",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "trace_id": {
+            "description": "Langfuse trace of the calls",
+            "title": "Trace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "attempts",
+          "cost_usd",
+          "trace_id",
+          "guide"
+        ],
+        "title": "StyleGuideOut",
+        "type": "object"
+      },
       "SuggestTagsIn": {
         "additionalProperties": false,
         "properties": {
@@ -10747,6 +10975,43 @@
           }
         },
         "title": "UniversePatch",
+        "type": "object"
+      },
+      "UniverseStyleIn": {
+        "additionalProperties": false,
+        "description": "The art direction a person adopts; what is absent stays (L2-06).",
+        "properties": {
+          "anchors": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 3,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Official style images, in order: the first follows every new Lab image",
+            "title": "Anchors"
+          },
+          "guide": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guide"
+          }
+        },
+        "title": "UniverseStyleIn",
         "type": "object"
       },
       "UploadCompletedOut": {
@@ -11707,6 +11972,8 @@
                     "improve_prompt": "#/components/schemas/ImprovePromptIn",
                     "location_directions": "#/components/schemas/LocationDirectionsIn",
                     "structure_profile": "#/components/schemas/StructureProfileIn",
+                    "style_directions": "#/components/schemas/StyleDirectionsIn",
+                    "style_guide": "#/components/schemas/StyleGuideIn",
                     "suggest_tags": "#/components/schemas/SuggestTagsIn",
                     "voice_brief": "#/components/schemas/VoiceBriefIn"
                   },
@@ -11730,6 +11997,12 @@
                   },
                   {
                     "$ref": "#/components/schemas/LocationDirectionsIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StyleDirectionsIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StyleGuideIn"
                   }
                 ],
                 "title": "Body"
@@ -12048,6 +12321,186 @@
           }
         ],
         "summary": "Structure Profile",
+        "tags": [
+          "assist"
+        ]
+      }
+    },
+    "/api/v1/assist/style-directions": {
+      "post": {
+        "description": "Looks for the whole universe that really differ (line, colour, light, texture), each\ndrawing the same scene with its own prompt (L2-06). Nothing is generated here.",
+        "operationId": "style_directions_api_v1_assist_style_directions_post",
+        "parameters": [
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StyleDirectionsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StyleDirectionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "confirmation_required or budget_exceeded"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "502": {
+            "description": "agent_output_invalid: still invalid after the last attempt"
+          },
+          "503": {
+            "description": "Claude is not configured or unreachable"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Style Directions",
+        "tags": [
+          "assist"
+        ]
+      }
+    },
+    "/api/v1/assist/style-guide": {
+      "post": {
+        "description": "The written guide of one to three style images (vision). A proposal: the universe\nchanges only when a person adopts it (`PUT /universes/{id}/style`).",
+        "operationId": "style_guide_api_v1_assist_style_guide_post",
+        "parameters": [
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StyleGuideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StyleGuideOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "confirmation_required or budget_exceeded"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "502": {
+            "description": "agent_output_invalid: still invalid after the last attempt"
+          },
+          "503": {
+            "description": "Claude is not configured or unreachable"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Style Guide",
         "tags": [
           "assist"
         ]
@@ -18337,6 +18790,7 @@
         ]
       },
       "patch": {
+        "description": "The name, the bible and the style of a universe are a person's decision.",
         "operationId": "update_api_v1_universes__universe_id__patch",
         "parameters": [
           {
@@ -19364,6 +19818,97 @@
           }
         ],
         "summary": "Write Rules",
+        "tags": [
+          "universes"
+        ]
+      }
+    },
+    "/api/v1/universes/{universe_id}/style": {
+      "put": {
+        "description": "Adopt style images and a guide as the universe's official art direction (L2-06): a\nperson's decision, an agent gets 403. The next Lab images follow the first image.",
+        "operationId": "adopt_style_api_v1_universes__universe_id__style_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UniverseStyleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UniverseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Adopt Style",
         "tags": [
           "universes"
         ]

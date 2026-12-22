@@ -190,7 +190,9 @@ async def test_a_prompt_gets_its_references_with_reasons_and_tags(
     ]
     assert (
         plan["prompt"]
-        == "Mira (@Image1 @Image2 @Image5) hands a cup to Zoé (@Image3), like @Image4"
+        == "Mira (@Image1 @Image2 @Image5) hands a cup to Zoé (@Image3), like @Image4. "
+        "Mira and Zoé are different people: give each only the face, hair, build and clothes of "
+        "their own reference images."
     )
     assert plan["limits"] == {"images": 10, "videos": 0, "audios": 0}
     assert (plan["camera_preset"], plan["planner_version"]) == ("three_quarter_left", "rules-1-lab")

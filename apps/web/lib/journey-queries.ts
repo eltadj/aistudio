@@ -14,6 +14,7 @@ import {
 } from "@tanstack/react-query";
 import { ApiError, browserApi, unwrap } from "./browser-api";
 import type { CapsuleItem } from "./capsule";
+import type { Direction, DirectionsBody } from "./directions";
 import {
   type OutputAttrs,
   type Profile,
@@ -54,11 +55,11 @@ export interface VoiceBriefBody {
   mode: "director" | "copilot" | "autopilot";
 }
 
-export interface LocationDirectionsBody {
-  action: "location_directions";
-  entity_id: string;
-  count: number;
-  notes: string;
+/** The guide of the images about to become the universe's style (L2-06). */
+export interface StyleGuideBody {
+  action: "style_guide";
+  universe_id: string;
+  asset_ids: string[];
   mode: "director" | "copilot" | "autopilot";
 }
 
@@ -76,7 +77,8 @@ export function useAssistEstimate(
     | { action: "suggest_tags"; output_ids: string[] }
     | VoiceBriefBody
     | CompareIdentityBody
-    | LocationDirectionsBody
+    | DirectionsBody
+    | StyleGuideBody
     | null,
 ) {
   return useQuery({
@@ -461,18 +463,61 @@ export function isConflict(error: unknown): boolean {
   return error instanceof ApiError && error.status === 409;
 }
 
-// ------------------------------------------------------------------ directions (ST-20)
-/** Claude proposes directions for a place: a proposal, nothing is generated or saved. */
-export function useLocationDirections() {
+// ------------------------------------------------------------------ directions (ST-20, L2-06)
+/** Claude proposes directions for a place or looks for the universe: a proposal, nothing is
+ * generated or saved. */
+export function useDirections() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: LocationDirectionsBody & { confirm_usd: number | null }) =>
+    mutationFn: async (
+      body: DirectionsBody & { confirm_usd: number | null },
+    ): Promise<{ directions: Direction[] }> =>
+      body.action === "style_directions"
+        ? unwrap(
+            await browserApi.POST("/api/v1/assist/style-directions", {
+              params: { header: key() },
+              body,
+            }),
+          )
+        : unwrap(
+            await browserApi.POST("/api/v1/assist/location-directions", {
+              params: { header: key() },
+              body,
+            }),
+          ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["budget"] }),
+  });
+}
+
+// ------------------------------------------------------------------ style (L2-06)
+/** Claude writes the guide of the images given: a proposal, edited then adopted by hand. */
+export function useStyleGuide() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: StyleGuideBody & { confirm_usd: number | null }) =>
       unwrap(
-        await browserApi.POST("/api/v1/assist/location-directions", {
-          params: { header: key() },
+        await browserApi.POST("/api/v1/assist/style-guide", { params: { header: key() }, body }),
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["budget"] }),
+  });
+}
+
+/** The universe's official art direction: a person's decision. */
+export function useAdoptStyle(universeId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { anchors: string[]; guide: string }) =>
+      unwrap(
+        await browserApi.PUT("/api/v1/universes/{universe_id}/style", {
+          params: { path: { universe_id: universeId! }, header: key() },
           body,
         }),
       ),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["budget"] }),
+    // Every composer's references follow the new style.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["universes"] }),
+        queryClient.invalidateQueries({ queryKey: ["references"] }),
+      ]),
   });
 }

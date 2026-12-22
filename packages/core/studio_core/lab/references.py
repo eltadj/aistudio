@@ -3,8 +3,10 @@
 `plan_lab_references` applies the hard constraints of the rules-1 planner to every entity
 the prompt mentions, without story time: the outfit comes from the selector and the camera
 angle from a preset (config/lab_presets.yaml). Then it completes by score, leaving a
-margin, and applies the person's overrides (remove, replace, add, pin). Every reference
-carries its reason, its `source` (auto, manual, pinned) and its `scope` (canonical,
+margin, and applies the person's overrides (remove, replace, add, pin). Several entities share
+the places: a quota per kind, dealt in turn, and each keeps its official image as long as the
+model has room (L2-06). The universe's style image follows, removable like any other. Every
+reference carries its reason, its `source` (auto, manual, pinned) and its `scope` (canonical,
 approved, candidate, temporary). The planning itself is pure and deterministic; loading
 the capsules and the scopes is the only I/O.
 
@@ -35,6 +37,7 @@ from studio_core.ir.generation import ReferenceItem, RefRole
 from studio_core.ir.lab import GenerationSpec, ReferenceOverride, SpecReference
 from studio_core.ir.prompt import MentionSegment, PromptDoc, RefSegment, TextSegment
 from studio_core.lab.manifests import published_capsules
+from studio_core.lab.style import style_anchors
 
 PLANNER_VERSION = "rules-1-lab"
 
@@ -214,6 +217,33 @@ class _Picker:
     def count(self, media: str) -> int:
         return sum(1 for r in self.chosen if r.item.media == media)
 
+    def of(self, entity: MentionedEntity) -> int:
+        """Images chosen for this entity."""
+        return sum(
+            1
+            for r in self.chosen
+            if r.item.media == "image" and r.item.entity is not None and r.item.entity == entity.ref
+        )
+
+    def drop_one(self, media: str) -> bool:
+        """Leaves out the automatic reference missed least: the last one of the entity that
+        has the most, then the style, and an entity's only image last (the last mentioned)."""
+        autos = [r for r in self.chosen if r.item.media == media and r.source == "auto"]
+        if not autos:
+            return False
+
+        def held(ref: SpecReference) -> int:
+            if ref.item.entity is None:
+                return 1
+            return sum(1 for r in autos if r.item.entity == ref.item.entity)
+
+        most = max(held(r) for r in autos)
+        droppable = [r for r in autos if held(r) == most]
+        if most == 1:
+            droppable = [r for r in autos if r.item.entity is None] or droppable
+        self.chosen.remove(droppable[-1])
+        return True
+
     def leaks(self, entity: MentionedEntity, item: Candidate) -> bool:
         """Never two outfits for the same entity."""
         worn = self.outfits.get(entity.ref.entity_id)
@@ -260,6 +290,7 @@ def plan_lab_references(
     config: LabReferencesConfig,
     outfits: Mapping[UUID, str] | None = None,
     temporary: Sequence[SpecReference] = (),
+    style: Sequence[SpecReference] = (),
     overrides: Sequence[ReferenceOverride] = (),
     scopes: Mapping[UUID, Scope] | None = None,
 ) -> LabReferencePlan:
@@ -268,16 +299,27 @@ def plan_lab_references(
     1. Hard constraints, per entity in mention order: a person gets its anchor (front first)
        and the view closest to the camera preset, in its outfit; a prop, an outfit or a
        location gets its anchor (a location its plate first).
-    2. `temporary` references (images dropped in the prompt, pinned imports) follow; if the
-       model's maximum is reached, automatic references are dropped first.
+    2. The universe's `style` images, then `temporary` references (images dropped in the
+       prompt, pinned imports); if the model's maximum is reached, automatic references are
+       dropped first, an entity's only image last.
     3. Complement by score (angle, approval, recency) while `limits.images - margin` is not
-       reached, never a second outfit for an entity.
+       reached, never a second outfit for an entity. Several entities take turns, each up to
+       the quota of its kind.
     4. Overrides, by kind: remove, replace, add, pin. They may break the margin, never the
        model's maximum (a blocking problem), and a second outfit is reported.
     """
     outfits = {k: v for k, v in (outfits or {}).items() if v}
     picker = _Picker(limits=limits, outfits=dict(outfits))
     problems: list[Problem] = []
+    shown = [
+        e
+        for e in entities
+        if e.lifecycle != "archived" and any(i.media == "image" for i in e.items)
+    ]
+
+    def full(entity: MentionedEntity) -> bool:
+        """The quota of an entity that shares the request with others is reached."""
+        return len(shown) > 1 and picker.of(entity) >= config.quota.get(entity.kind, 1)
 
     for entity in entities:
         eid = entity.ref.entity_id
@@ -339,7 +381,7 @@ def plan_lab_references(
                     entity_id=eid,
                 )
             )
-        if entity.kind in _PERSON_KINDS:
+        if entity.kind in _PERSON_KINDS and not full(entity):
             views = [
                 i
                 for i in _nearest(wanted, camera.yaw)
@@ -361,18 +403,28 @@ def plan_lab_references(
                     else "vue la plus proche de face",
                 )
 
-    # 2. Temporary references: the person's own images, kept before automatic ones.
+    # 2. The universe's style, then the person's own images, kept before automatic ones.
+    given = {r.item.asset_id for r in temporary}
+    for ref in style:
+        if not picker.has(ref.item.asset_id) and ref.item.asset_id not in given:
+            picker.chosen.append(ref)
     for ref in temporary:
         if not picker.has(ref.item.asset_id):
             picker.chosen.append(ref)
     dropped = 0
     for media, limit in (("image", limits.images), ("video", limits.videos)):
-        while picker.count(media) > limit:
-            autos = [r for r in picker.chosen if r.item.media == media and r.source == "auto"]
-            if not autos:
-                break
-            picker.chosen.remove(autos[-1])
+        while picker.count(media) > limit and picker.drop_one(media):
             dropped += 1
+    for entity in shown:
+        if dropped and picker.of(entity) == 0:
+            problems.append(
+                Problem(
+                    "left_out",
+                    f"{entity.name} n’a plus d’image dans la requête : le modèle en accepte "
+                    f"{limits.images}. Retirez une référence ou séparez la scène.",
+                    entity_id=entity.ref.entity_id,
+                )
+            )
     if dropped:
         problems.append(
             Problem(
@@ -386,7 +438,7 @@ def plan_lab_references(
         e.ref.entity_id: {i.outfit for i in e.items if i.outfit is not None} for e in entities
     }
     room = limits.images - config.margin
-    candidates: list[tuple[float, MentionedEntity, Candidate]] = []
+    waiting: dict[UUID, list[tuple[float, Candidate]]] = {}
     by_age = sorted(
         {i.approved_at or i.created_at for e in entities for i in e.items}, reverse=True
     )
@@ -394,6 +446,7 @@ def plan_lab_references(
         if entity.lifecycle == "archived":
             continue
         worn = outfits.get(entity.ref.entity_id)
+        ranked = waiting.setdefault(entity.ref.entity_id, [])
         for item in entity.items:
             if item.outfit not in (None, worn):
                 continue  # another outfit would leak
@@ -404,11 +457,20 @@ def plan_lab_references(
                 continue
             if picker.has(item.asset_id):
                 continue
-            candidates.append((_score(item, camera, by_age, config), entity, item))
-    candidates.sort(key=lambda c: (-c[0], str(c[2].asset_id)))
-    for _, entity, item in candidates:
-        if picker.count("image") >= room:
+            ranked.append((_score(item, camera, by_age, config), item))
+        ranked.sort(key=lambda c: (-c[0], str(c[1].asset_id)))
+    while picker.count("image") < room:
+        # The entity with the fewest images takes its best one next; ties: the best score,
+        # then mention order.
+        turn = [
+            (picker.of(e), -waiting[e.ref.entity_id][0][0], n, e)
+            for n, e in enumerate(entities)
+            if waiting.get(e.ref.entity_id) and not full(e)
+        ]
+        if not turn:
             break
+        *_, entity = min(turn, key=lambda t: t[:3])
+        _, item = waiting[entity.ref.entity_id].pop(0)
         label = f"{entity.name}, {item.capsule_role}"
         if item.lighting:
             label += f", {item.lighting} light"
@@ -585,7 +647,50 @@ def render_prompt(
     return " ".join("".join(parts).split())
 
 
+def guidance(
+    references: Sequence[SpecReference],
+    entities: Sequence[MentionedEntity],
+    style_ids: Iterable[UUID],
+    config: LabReferencesConfig,
+) -> str:
+    """What the references need said beside the prompt (L2-06): people shown together stay
+    distinct, and the universe's style image gives its style, never its subject."""
+    tags = tags_by_asset(references)
+    sent = {
+        r.item.entity.entity_id for r in references if r.item.entity and r.item.media != "audio"
+    }
+    people = [e.name for e in entities if e.kind in _PERSON_KINDS and e.ref.entity_id in sent]
+    said = []
+    if len(people) > 1:
+        names = f"{', '.join(people[:-1])} and {people[-1]}"
+        said.append(config.several_people.format(names=names))
+    styles = [tags[i] for i in style_ids if i in tags]
+    if styles:
+        said.append(config.style_prompt.format(tags=" ".join(styles)))
+    return " ".join(said)
+
+
 # ------------------------------------------------------------------ loading (I/O)
+def style_references(universe: models.Universe, count: int) -> list[SpecReference]:
+    """The universe's official style images (`style.anchors`), chosen by a person (L2-06)."""
+    return [
+        SpecReference(
+            item=ReferenceItem(
+                asset_id=anchor.asset_id,
+                sha256=anchor.sha256,
+                media="image",
+                role=RefRole.STYLE,
+                entity=None,
+                label="style de l’univers",
+                reason="style de l’univers",
+            ),
+            source="auto",
+            scope="approved",
+        )
+        for anchor in style_anchors(universe.style)[:count]
+    ]
+
+
 async def scopes_of(session: AsyncSession, asset_ids: Iterable[UUID]) -> dict[UUID, Scope]:
     """What the studio knows of each asset: in an approved capsule item of a canonical
     entity (canonical) or of another (approved), in a candidate item (candidate), else
@@ -608,6 +713,18 @@ async def scopes_of(session: AsyncSession, asset_ids: Iterable[UUID]) -> dict[UU
         )
         if _SCOPE_RANK[scope] < _SCOPE_RANK[found[asset_id]]:
             found[asset_id] = scope
+    # A style image of a universe is a person's choice too (L2-06).
+    unknown = [i for i in ids if found[i] == "temporary"]
+    if unknown:
+        style = models.Universe.style
+        for held in await session.scalars(
+            select(style).where(
+                or_(*(style.contains({"anchors": [{"asset_id": str(i)}]}) for i in unknown))
+            )
+        ):
+            for anchor in style_anchors(held):
+                if anchor.asset_id in unknown:
+                    found[anchor.asset_id] = "approved"
     return found
 
 

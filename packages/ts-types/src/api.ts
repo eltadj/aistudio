@@ -202,6 +202,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assist/style-directions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Style Directions
+         * @description Looks for the whole universe that really differ (line, colour, light, texture), each
+         *     drawing the same scene with its own prompt (L2-06). Nothing is generated here.
+         */
+        post: operations["style_directions_api_v1_assist_style_directions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assist/style-guide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Style Guide
+         * @description The written guide of one to three style images (vision). A proposal: the universe
+         *     changes only when a person adopts it (`PUT /universes/{id}/style`).
+         */
+        post: operations["style_guide_api_v1_assist_style_guide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assist/suggest-tags": {
         parameters: {
             query?: never;
@@ -1579,7 +1621,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update */
+        /**
+         * Update
+         * @description The name, the bible and the style of a universe are a person's decision.
+         */
         patch: operations["update_api_v1_universes__universe_id__patch"];
         trace?: never;
     };
@@ -1692,6 +1737,27 @@ export interface paths {
          *     the universe.
          */
         put: operations["write_rules_api_v1_universes__universe_id__rules_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/universes/{universe_id}/style": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Adopt Style
+         * @description Adopt style images and a guide as the universe's official art direction (L2-06): a
+         *     person's decision, an agent gets 403. The next Lab images follow the first image.
+         */
+        put: operations["adopt_style_api_v1_universes__universe_id__style_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6207,6 +6273,141 @@ export interface components {
              */
             trace_id: string;
         };
+        /** StyleDirectionOut */
+        StyleDirectionOut: {
+            /**
+             * Axis
+             * @description What this look changes
+             * @enum {string}
+             */
+            axis: "line" | "colour" | "light" | "texture";
+            /**
+             * Pitch
+             * @description What makes it different, in the creator's language
+             */
+            pitch: string;
+            /**
+             * Prompt
+             * @description English image prompt, one generation
+             */
+            prompt: string;
+            /**
+             * Title
+             * @description In the creator's language
+             */
+            title: string;
+        };
+        /** StyleDirectionsIn */
+        StyleDirectionsIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "style_directions";
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /**
+             * Count
+             * @default 4
+             */
+            count: number;
+            /**
+             * Idea
+             * @description What the creator has in mind
+             * @default
+             */
+            idea: string;
+            /**
+             * Mode
+             * @default copilot
+             * @enum {string}
+             */
+            mode: "director" | "copilot" | "autopilot";
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
+        /** StyleDirectionsOut */
+        StyleDirectionsOut: {
+            /**
+             * Attempts
+             * @description Calls made: an invalid answer is sent back to be fixed
+             */
+            attempts: number;
+            /**
+             * Cost Usd
+             * @description Every attempt, as settled in cost_ledger (scope lab)
+             */
+            cost_usd: number;
+            /** Directions */
+            directions: components["schemas"]["StyleDirectionOut"][];
+            /** Model */
+            model: string;
+            /**
+             * Trace Id
+             * @description Langfuse trace of the calls
+             */
+            trace_id: string;
+        };
+        /** StyleGuideIn */
+        StyleGuideIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "style_guide";
+            /**
+             * Asset Ids
+             * @description The style images
+             */
+            asset_ids: string[];
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /**
+             * Mode
+             * @default copilot
+             * @enum {string}
+             */
+            mode: "director" | "copilot" | "autopilot";
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
+        /** StyleGuideOut */
+        StyleGuideOut: {
+            /**
+             * Attempts
+             * @description Calls made: an invalid answer is sent back to be fixed
+             */
+            attempts: number;
+            /**
+             * Cost Usd
+             * @description Every attempt, as settled in cost_ledger (scope lab)
+             */
+            cost_usd: number;
+            /**
+             * Guide
+             * @description Proposed, in the creator's language: a person adopts it
+             */
+            guide: string;
+            /** Model */
+            model: string;
+            /**
+             * Trace Id
+             * @description Langfuse trace of the calls
+             */
+            trace_id: string;
+        };
         /** SuggestTagsIn */
         SuggestTagsIn: {
             /**
@@ -6370,6 +6571,19 @@ export interface components {
             style?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /**
+         * UniverseStyleIn
+         * @description The art direction a person adopts; what is absent stays (L2-06).
+         */
+        UniverseStyleIn: {
+            /**
+             * Anchors
+             * @description Official style images, in order: the first follows every new Lab image
+             */
+            anchors?: string[] | null;
+            /** Guide */
+            guide?: string | null;
         };
         /**
          * UploadCompletedOut
@@ -6890,7 +7104,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["StructureProfileIn"] | components["schemas"]["ImprovePromptIn"] | components["schemas"]["SuggestTagsIn"] | components["schemas"]["VoiceBriefIn"] | components["schemas"]["CompareIdentityIn"] | components["schemas"]["LocationDirectionsIn"];
+                "application/json": components["schemas"]["StructureProfileIn"] | components["schemas"]["ImprovePromptIn"] | components["schemas"]["SuggestTagsIn"] | components["schemas"]["VoiceBriefIn"] | components["schemas"]["CompareIdentityIn"] | components["schemas"]["LocationDirectionsIn"] | components["schemas"]["StyleDirectionsIn"] | components["schemas"]["StyleGuideIn"];
             };
         };
         responses: {
@@ -7084,6 +7298,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StructureProfileOut"];
+                };
+            };
+            /** @description confirmation_required or budget_exceeded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description agent_output_invalid: still invalid after the last attempt */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Claude is not configured or unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    style_directions_api_v1_assist_style_directions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StyleDirectionsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleDirectionsOut"];
+                };
+            };
+            /** @description confirmation_required or budget_exceeded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description agent_output_invalid: still invalid after the last attempt */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Claude is not configured or unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    style_guide_api_v1_assist_style_guide_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StyleGuideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleGuideOut"];
                 };
             };
             /** @description confirmation_required or budget_exceeded */
@@ -11159,6 +11509,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RulesOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    adopt_style_api_v1_universes__universe_id__style_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UniverseStyleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UniverseOut"];
                 };
             };
             /** @description Client error */

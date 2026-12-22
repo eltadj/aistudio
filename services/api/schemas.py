@@ -68,6 +68,17 @@ class UniverseIn(_In):
     style: dict[str, Any] = {}
 
 
+class UniverseStyleIn(_In):
+    """The art direction a person adopts; what is absent stays (L2-06)."""
+
+    anchors: list[UUID] | None = Field(
+        default=None,
+        max_length=3,
+        description="Official style images, in order: the first follows every new Lab image",
+    )
+    guide: str | None = Field(default=None, max_length=4000)
+
+
 class UniversePatch(_In):
     name: str | None = Field(default=None, min_length=1)
     bible_md: str | None = None
@@ -1486,6 +1497,21 @@ class LocationDirectionsIn(_AssistIn):
     mode: Mode = "copilot"
 
 
+class StyleDirectionsIn(_AssistIn):
+    action: Literal["style_directions"] = "style_directions"
+    universe_id: UUID
+    idea: str = Field(default="", max_length=2000, description="What the creator has in mind")
+    count: int = Field(default=4, ge=2, le=6)
+    mode: Mode = "copilot"
+
+
+class StyleGuideIn(_AssistIn):
+    action: Literal["style_guide"] = "style_guide"
+    universe_id: UUID
+    asset_ids: list[UUID] = Field(min_length=1, max_length=3, description="The style images")
+    mode: Mode = "copilot"
+
+
 class CompareIdentityIn(_AssistIn):
     action: Literal["compare_identity"] = "compare_identity"
     entity_id: UUID = Field(description="Whose approved references the image is compared with")
@@ -1499,7 +1525,9 @@ AssistIn = Annotated[
     | SuggestTagsIn
     | VoiceBriefIn
     | CompareIdentityIn
-    | LocationDirectionsIn,
+    | LocationDirectionsIn
+    | StyleDirectionsIn
+    | StyleGuideIn,
     Field(discriminator="action"),
 ]
 
@@ -1548,6 +1576,23 @@ class LocationDirectionOut(BaseModel):
 
 class LocationDirectionsOut(AssistRunOut):
     directions: list[LocationDirectionOut]
+
+
+class StyleDirectionOut(BaseModel):
+    axis: Literal["line", "colour", "light", "texture"] = Field(
+        description="What this look changes"
+    )
+    title: str = Field(description="In the creator's language")
+    pitch: str = Field(description="What makes it different, in the creator's language")
+    prompt: str = Field(description="English image prompt, one generation")
+
+
+class StyleDirectionsOut(AssistRunOut):
+    directions: list[StyleDirectionOut]
+
+
+class StyleGuideOut(AssistRunOut):
+    guide: str = Field(description="Proposed, in the creator's language: a person adopts it")
 
 
 class IdentityAspectOut(BaseModel):

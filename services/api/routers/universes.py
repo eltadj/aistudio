@@ -46,10 +46,12 @@ from services.api.schemas import (
     UniverseIn,
     UniverseOut,
     UniversePatch,
+    UniverseStyleIn,
 )
 from studio_core.db import models
 from studio_core.errors import ChangeSetInvalid, InvalidInput, NotFound
 from studio_core.ids import uuid7
+from studio_core.lab.style import StyleService
 from studio_core.ledger.changesets import ChangeSetService
 from studio_core.ledger.events import EntityCreated, EventOp
 from studio_core.ledger.lint.rules import parse_rules, rule_refs
@@ -132,8 +134,13 @@ async def read(universe_id: UUID, session: SessionDep) -> UniverseOut:
 
 @router.patch("/universes/{universe_id}", response_model=UniverseOut)
 async def update(
-    universe_id: UUID, body: UniversePatch, session: SessionDep, idem: IdempotencyDep
+    universe_id: UUID,
+    body: UniversePatch,
+    session: SessionDep,
+    human: HumanDep,
+    idem: IdempotencyDep,
 ) -> JSONResponse:
+    """The name, the bible and the style of a universe are a person's decision."""
     if (replay := await idem.replay(session)) is not None:
         return replay
     universe = await get_universe(session, universe_id)
@@ -142,6 +149,24 @@ async def update(
             raise InvalidInput(f"{field} cannot be null")
         setattr(universe, field, value)
     await session.flush()
+    return await idem.respond(session, 200, UniverseOut.of(universe))
+
+
+@router.put("/universes/{universe_id}/style", response_model=UniverseOut)
+async def adopt_style(
+    universe_id: UUID,
+    body: UniverseStyleIn,
+    session: SessionDep,
+    human: HumanDep,
+    idem: IdempotencyDep,
+) -> JSONResponse:
+    """Adopt style images and a guide as the universe's official art direction (L2-06): a
+    person's decision, an agent gets 403. The next Lab images follow the first image."""
+    if (replay := await idem.replay(session)) is not None:
+        return replay
+    universe = await StyleService(session).adopt(
+        universe_id, anchors=body.anchors, guide=body.guide
+    )
     return await idem.respond(session, 200, UniverseOut.of(universe))
 
 

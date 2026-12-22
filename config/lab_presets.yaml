@@ -20,6 +20,17 @@ references:
     angle: 0.5
     approval: 0.3
     recency: 0.2
+  # Several entities in one prompt (L2-06): the most automatic images each may take, by kind.
+  # They are dealt in turn, so nobody fills the request alone. One entity alone has no quota.
+  quota: { character: 4, creature: 4, location: 3, prop: 2, outfit: 2 }
+  # Added to the provider text when at least two people have images in the request.
+  several_people: >-
+    {names} are different people: give each only the face, hair, build and clothes of their own
+    reference images.
+  # Style images of the universe that follow every new image of the Lab (removable, L2-06).
+  style_images: 1
+  style_prompt: >-
+    Follow only the art style of {tags} (line, colours, light, texture), never its subject.
 
 # Character sheets (17.7, step 7), by entity kind. One generation of one image per cell
 # (ADR 0008): its prompt is the base prompt, the identity reference, the set's `prompt`, the

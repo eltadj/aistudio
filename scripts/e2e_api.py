@@ -316,6 +316,8 @@ def e2e_llm() -> FakeLLM:
         .on(purpose="chat.lab", respond=chat)
         .on(purpose="assist.structure_profile", respond=structure)
         .on(purpose="assist.location_directions", respond=DIRECTIONS)
+        .on(purpose="assist.style_directions", respond=STYLES)
+        .on(purpose="assist.style_guide", respond={"guide": STYLE_GUIDE})
         .on(purpose="assist.suggest_tags", respond=tags)
         .on(
             purpose="assist.voice_brief",
@@ -382,6 +384,44 @@ def contextual(message: str, prompt: str) -> dict[str, Any] | None:
 
 
 # Four directions for a place that each change a different axis (ST-20).
+STYLES = {
+    "directions": [
+        {
+            "axis": "line",
+            "title": "Encre épaisse",
+            "pitch": "Un contour noir irrégulier porte tout le dessin.",
+            "prompt": "A girl folding sheets in a night laundromat, thick uneven black ink "
+            "outlines, flat colour, sparse hatched shadows, comic drawing",
+        },
+        {
+            "axis": "colour",
+            "title": "Gouache nocturne",
+            "pitch": "Deux couleurs seulement : bleu nuit et rose néon.",
+            "prompt": "A girl folding sheets in a night laundromat, gouache masses without any "
+            "outline, limited palette of deep blue and neon pink",
+        },
+        {
+            "axis": "light",
+            "title": "Théâtre d'ombres",
+            "pitch": "Une lampe unique découpe des silhouettes.",
+            "prompt": "Paper silhouettes of a child and washing machines behind a lit screen, "
+            "one hard lamp, long shadows, shadow theatre",
+        },
+        {
+            "axis": "texture",
+            "title": "Pâte à modeler",
+            "pitch": "Tout est modelé à la main, on voit les doigts.",
+            "prompt": "Clay puppets and felt laundry on a tiny handmade set, visible "
+            "fingerprints, stop motion photography, soft daylight",
+        },
+    ]
+}
+STYLE_GUIDE = (
+    "Contour à l'encre noire, irrégulier, plus épais vers le bas. Aplats de couleur sans dégradé : "
+    "bleu nuit, ocre, une touche de rose néon. Lumière basse, ombres hachurées. Grain de papier "
+    "visible. Éviter les reflets lisses et les contours fins."
+)
+
 DIRECTIONS = {
     "directions": [
         {

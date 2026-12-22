@@ -39,6 +39,11 @@ from services.api.schemas import (
     LocationDirectionsOut,
     StructureProfileIn,
     StructureProfileOut,
+    StyleDirectionOut,
+    StyleDirectionsIn,
+    StyleDirectionsOut,
+    StyleGuideIn,
+    StyleGuideOut,
     SuggestedTagsOut,
     SuggestTagsIn,
     SuggestTagsOut,
@@ -127,6 +132,14 @@ async def _prepare(
         case LocationDirectionsIn():
             return await service.prepare_location_directions(
                 body.entity_id, count=body.count, notes=body.notes, mode=body.mode
+            )
+        case StyleDirectionsIn():
+            return await service.prepare_style_directions(
+                body.universe_id, idea=body.idea, count=body.count, mode=body.mode
+            )
+        case StyleGuideIn():
+            return await service.prepare_style_guide(
+                body.universe_id, body.asset_ids, mode=body.mode
             )
 
 
@@ -325,3 +338,46 @@ async def location_directions(
         ],
     )
     return await idem.respond(session, 200, out)
+
+
+@router.post("/assist/style-directions", response_model=StyleDirectionsOut, responses=PROBLEMS)
+async def style_directions(
+    body: StyleDirectionsIn,
+    session: SessionDep,
+    service: AssistServiceDep,
+    backends: BackendsDep,
+    guard: BudgetGuardDep,
+    ui: UiConfigDep,
+    idem: IdempotencyDep,
+) -> JSONResponse:
+    """Looks for the whole universe that really differ (line, colour, light, texture), each
+    drawing the same scene with its own prompt (L2-06). Nothing is generated here."""
+    if (replay := await idem.replay(session)) is not None:
+        return replay
+    run = await _run(body, service, backends, guard, ui.confirm_above_usd)
+    out = StyleDirectionsOut(
+        **_run_fields(run),
+        directions=[
+            StyleDirectionOut(axis=d.axis, title=d.title, pitch=d.pitch, prompt=d.prompt)
+            for d in run.output
+        ],
+    )
+    return await idem.respond(session, 200, out)
+
+
+@router.post("/assist/style-guide", response_model=StyleGuideOut, responses=PROBLEMS)
+async def style_guide(
+    body: StyleGuideIn,
+    session: SessionDep,
+    service: AssistServiceDep,
+    backends: BackendsDep,
+    guard: BudgetGuardDep,
+    ui: UiConfigDep,
+    idem: IdempotencyDep,
+) -> JSONResponse:
+    """The written guide of one to three style images (vision). A proposal: the universe
+    changes only when a person adopts it (`PUT /universes/{id}/style`)."""
+    if (replay := await idem.replay(session)) is not None:
+        return replay
+    run = await _run(body, service, backends, guard, ui.confirm_above_usd)
+    return await idem.respond(session, 200, StyleGuideOut(**_run_fields(run), guide=run.output))

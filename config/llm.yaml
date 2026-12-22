@@ -33,6 +33,10 @@ assist:
     # ST-20: directions for a place that really differ (architecture, composition, mood,
     # light), one generation each.
     location_directions: { agent: art_director, max_tokens: 4000, effort: medium }
+    # L2-06: looks for the whole universe, one generation each; then the written guide of the
+    # style images a person adopts.
+    style_directions: { agent: art_director, max_tokens: 4000, effort: medium }
+    style_guide: { agent: art_director, max_tokens: 4000, effort: medium }
 
 # Claude's panel (POST /chat, ticket L1-12): the art director in the Lab and the library.
 # One turn is one structured answer: a reply and its cards. The images of the selection
