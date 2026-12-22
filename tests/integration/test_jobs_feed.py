@@ -99,7 +99,21 @@ async def test_jobs_lists_running_and_recent_generations_with_their_state(
         db,
         moon_id,
         "failed",
-        error={"code": "provider_error", "message": "Le fournisseur a refusé", "retryable": False},
+        error={"code": "provider_error", "message": "weird: -> 499", "retryable": False},
+    )
+    # Stored before the explanations existed (the creator's real test, ST-26): explained when
+    # read, dated, and nothing to pay.
+    old_failure = await make_generation(
+        db,
+        moon_id,
+        "failed",
+        age=timedelta(hours=23),
+        error={
+            "code": "provider_error",
+            "message": "fal.muse-video-2: GET /requests/x -> 422: Value error, "
+            "At least one reference image or audio clip is required",
+            "retryable": False,
+        },
     )
     done = await make_generation(db, moon_id, "completed", exploration_id=exploration_id, n=2)
     await make_generation(db, other_id, "running")  # another universe
@@ -112,13 +126,18 @@ async def test_jobs_lists_running_and_recent_generations_with_their_state(
         assert r.status_code == 200, r.text
         jobs = r.json()
         by_id = {j["id"]: j for j in jobs}
-        assert list(by_id) == [str(done), str(failed), str(old_running)]
+        assert list(by_id) == [str(done), str(failed), str(old_failure), str(old_running)]
         assert by_id[str(done)]["status"] == "completed"
         assert by_id[str(done)]["label"] == "Image ×2 · Arthur"
         assert by_id[str(done)]["total"] == 2
         assert by_id[str(done)]["done"] == 0
         assert Decimal(by_id[str(done)]["settled_usd"]) == Decimal("0.08")
-        assert by_id[str(failed)]["reason"] == "Le fournisseur a refusé"
+        assert by_id[str(failed)]["reason"].startswith("Le fournisseur a donné une réponse")
+        old = by_id[str(old_failure)]
+        assert old["reason"].startswith("Le modèle n’a reçu aucune image")
+        assert "422" not in old["reason"] and old["settled_usd"] is None
+        launched = datetime.fromisoformat(old["created_at"])
+        assert timedelta(hours=22) < datetime.now(UTC) - launched < timedelta(hours=24)
         assert by_id[str(old_running)]["status"] == "running"
         assert by_id[str(old_running)]["settled_usd"] is None
 

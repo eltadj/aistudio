@@ -5941,6 +5941,19 @@
         "additionalProperties": false,
         "description": "`data` of `generation.updated` and `job.progress`: one card of the jobs drawer.",
         "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was launched",
+            "title": "Created At"
+          },
           "done": {
             "anyOf": [
               {

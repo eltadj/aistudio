@@ -22,6 +22,8 @@ export interface JobView {
   reason?: string | null;
   thumbnailUrl?: string | null;
   resultHref?: string | null;
+  /** When it was launched (ISO). */
+  createdAt?: string | null;
 }
 
 export interface JobAction {
@@ -32,13 +34,15 @@ export interface JobAction {
 /**
  * A job in the drawer (docs/plan.md 17.3 and 17.4): skeleton while queued, animated bar and
  * percentage while running, thumbnail when done, red with the reason on failure, amber when
- * the budget stopped it. Estimated cost first, settled cost once known.
+ * the budget stopped it. Estimated cost first, settled cost once known; what ended without a
+ * result says that nothing was paid.
  */
 export function JobProgress({
   job,
   onPause,
   onCancel,
   actions = [],
+  when,
   className,
 }: {
   job: JobView;
@@ -46,6 +50,8 @@ export function JobProgress({
   onCancel?: () => void;
   /** Ways out of a failure or a budget stop ("Reformuler", "Changer de modèle"). */
   actions?: JobAction[];
+  /** How long ago it was launched, in words. */
+  when?: string | null;
   className?: string;
 }) {
   const phase = jobPhase(job.status);
@@ -83,10 +89,20 @@ export function JobProgress({
           >
             {JOB_STATUS_LABELS[job.status]}
             {counts && ` · ${counts}`}
+            {when && (
+              <span data-testid="job-when" className="text-ink-muted">
+                {" "}
+                · {when}
+              </span>
+            )}
           </p>
         </div>
         {job.settledUsd != null ? (
           <CostChip state="settled" usd={job.settledUsd} />
+        ) : phase === "failed" || phase === "budget" || phase === "cancelled" ? (
+          <span data-testid="job-unpaid" className="shrink-0 text-xs text-ink-muted">
+            Rien de réglé
+          </span>
         ) : job.estimateUsd != null ? (
           <CostChip state="estimate" usd={job.estimateUsd} />
         ) : null}

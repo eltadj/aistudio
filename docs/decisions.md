@@ -122,3 +122,4 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-22 · ST-25 · Une case tient une seule référence : valider une version retire celle qu’une autre version de la même case avait donnée. L’image validée reste en place tant que la personne n’a pas répondu à la nouvelle version ; « Garder l’ancienne » redate le choix (`chosen_at`), sans nouvelle colonne.
 - 2026-12-22 · ST-25 · Le contrôle des doublons compare le détail des images (32 × 32) et ignore les mesures faites avant lui : une image déjà en ligne n’est plus signalée à tort, et n’est pas mesurée de nouveau.
 - 2026-12-22 · ST-25 · « Tout valider » ne prend que les images sans remarque et sans nouvelle version en attente : ce qui est en doute se regarde une par une.
+- 2026-12-22 · ST-26 · « Activité » dit « il y a 23 h » plutôt qu’une heure : le reste du Lab affiche l’heure en UTC, et une durée est juste dans tous les fuseaux. Les échecs du dernier jour y restent, datés, plutôt que d’être cachés.

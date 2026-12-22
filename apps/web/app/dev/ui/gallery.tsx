@@ -636,6 +636,7 @@ export function Gallery() {
             <JobProgress
               key={job.id}
               job={job}
+              when={job.status === "failed" ? "il y a 23 h" : null}
               onPause={noop}
               onCancel={noop}
               actions={

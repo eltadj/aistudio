@@ -46,3 +46,13 @@ export function formatUsdShort(usd: number): string {
   if (!Number.isFinite(usd)) throw new RangeError(`not a finite amount: ${usd}`);
   return Number.isInteger(usd) ? `${usd}${NNBSP}$` : formatUsd(usd);
 }
+
+/** How long ago, in words: "à l’instant", "il y a 5 min", "il y a 23 h", "il y a 3 j". The same
+ * in every time zone, so an old failure is never taken for a new one (ST-26). */
+export function formatAgo(iso: string, now: number): string {
+  const minutes = Math.floor((now - Date.parse(iso)) / 60_000);
+  if (!(minutes >= 1)) return "à l’instant";
+  if (minutes < 60) return `il y a ${minutes} min`;
+  if (minutes < 48 * 60) return `il y a ${Math.floor(minutes / 60)} h`;
+  return `il y a ${Math.floor(minutes / (24 * 60))} j`;
+}

@@ -205,6 +205,12 @@ test.describe("component gallery", () => {
       "settled",
     );
     await expect(jobs.nth(5)).toContainText("refusé la consigne");
+    // An old failure says so, and none looks paid (ST-26).
+    await expect(jobs.nth(5).getByTestId("job-when")).toContainText("il y a 23 h");
+    for (const i of [5, 6, 7]) {
+      await expect(jobs.nth(i).getByTestId("job-unpaid")).toHaveText("Rien de réglé");
+      await expect(jobs.nth(i).locator('[data-slot="cost-chip"]')).toHaveCount(0);
+    }
     await expect(jobs.nth(5).getByRole("button", { name: "Changer de modèle" })).toBeVisible();
     await expect(jobs.nth(6)).toContainText("Plafond du Lab atteint");
 

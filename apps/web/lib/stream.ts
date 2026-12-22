@@ -34,6 +34,7 @@ export interface JobUpdateData {
   settled_usd?: string | null;
   reason?: string | null;
   thumbnail_asset_id?: string | null;
+  created_at?: string | null;
 }
 
 /** Jobs kept in the drawer, newest first. */
@@ -73,6 +74,7 @@ export function toJobView(update: JobUpdateData): JobView {
     settledUsd: money(update.settled_usd),
     reason: update.reason ?? null,
     thumbnailUrl: update.thumbnail_asset_id ? assetContentUrl(update.thumbnail_asset_id) : null,
+    createdAt: update.created_at ?? null,
   };
 }
 

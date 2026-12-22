@@ -173,7 +173,8 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   (`lib/lab-queries.ts`): never await a list refresh in a launch mutation. Library views: `LIBRARY_VIEWS`. No milestone
   name or internal word (job, change set, manifest, back-end id, config file) on screen outside « Détails techniques »;
   an anchor is « référence officielle ». A step whose service is not configured says so and leads on, never a dead button.
-  A provider error reaches the screen through `providers/explain.py` (add the sentence there), its raw text folded.
+  A provider error reaches the screen through `providers/explain.py` (add the sentence there), its raw text folded;
+  « Activité » (`lab/jobs.py`) never shows it, and dates each card (`formatAgo`, ST-26).
   Design tokens live in `apps/web/app/globals.css`; reuse `components/studio` (LifecycleBadge,
   CostChip, RefChip…) and `components/ui` (shadcn/ui style) rather than restyling ad hoc. Show every
   new component state in `/dev/ui`.

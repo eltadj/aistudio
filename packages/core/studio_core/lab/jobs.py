@@ -17,21 +17,34 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.db import models
 from studio_core.ir.lab import GenerationSpec
+from studio_core.providers.explain import explain
 from studio_core.realtime import JobStatus, JobUpdate
 
 MEDIA_LABELS = {"image": "Image", "video": "Vidéo", "audio": "Audio"}
 ACTIVE_STATUSES: tuple[JobStatus, ...] = ("queued", "submitted", "running")
 
 
+# The technical message of an unknown refusal stays folded on the generation's card (ST-24).
+UNEXPECTED_FAILURE = (
+    "Le fournisseur a donné une réponse inattendue. Relancez ; "
+    "le détail technique est sur la génération."
+)
+BUDGET_CODES = ("budget_exceeded",)  # the studio's own words, shown as they are
+
+
 def failure_reason(error: dict[str, Any] | None) -> str | None:
-    """What the jobs drawer says of a failure: the creator's words and the fix when the
-    message is known (ST-10), else the technical message."""
+    """What the jobs drawer says of a failure: the creator's words and the fix (ST-10), read
+    again for a failure stored before they existed (ST-26). Never a technical message."""
     if not error:
         return None
     if error.get("title"):
-        return f"{error['title']} {error.get('hint', '')}".strip()
-    message = error.get("message")
-    return str(message) if message else None
+        return f"{error['title']} {error.get('hint') or ''}".strip()
+    message = str(error.get("message") or "")
+    if explained := explain(message):
+        return f"{explained.title} {explained.hint}"
+    if message and error.get("code") in BUDGET_CODES:
+        return message
+    return UNEXPECTED_FAILURE
 
 
 def job_label(gen: models.Generation, exploration_title: str | None) -> str:
@@ -56,9 +69,11 @@ def job_update(
         done=done,
         total=GenerationSpec.model_validate(gen.spec).n_outputs,
         estimate_usd=gen.estimated_usd,
-        settled_usd=gen.cost_usd if status == "completed" else None,
+        # A failure costs nothing, unless its job was billed all the same.
+        settled_usd=gen.cost_usd if status == "completed" or gen.cost_usd else None,
         reason=reason,
         thumbnail_asset_id=thumbnail_asset_id,
+        created_at=gen.created_at,
     )
 
 

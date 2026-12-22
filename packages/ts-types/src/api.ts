@@ -4150,6 +4150,11 @@ export interface components {
          * @description `data` of `generation.updated` and `job.progress`: one card of the jobs drawer.
          */
         JobUpdate: {
+            /**
+             * Created At
+             * @description When it was launched
+             */
+            created_at?: string | null;
             /** Done */
             done?: number | null;
             /** Estimate Usd */

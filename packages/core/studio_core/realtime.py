@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections.abc import AsyncIterator
+from datetime import datetime
 from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
@@ -74,6 +75,7 @@ class JobUpdate(BaseModel):
     settled_usd: Decimal | None = None
     reason: str | None = None
     thumbnail_asset_id: UUID | None = None
+    created_at: datetime | None = Field(default=None, description="When it was launched")
 
 
 def job_event(universe_id: UUID | None, update: JobUpdate) -> StreamEvent:

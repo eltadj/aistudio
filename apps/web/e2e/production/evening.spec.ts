@@ -349,6 +349,18 @@ test("T1: what fal refuses is said in words, and nothing is paid", async () => {
   );
   await expect(page.getByTestId("generation-failure-hint")).toBeVisible();
   await expect(page.getByTestId("generation-unpaid")).toHaveText("Rien de réglé");
+  // « Activité » says the same, dated: no technical text, no price for what failed (ST-26).
+  await page
+    .getByRole("button", { name: /Activité/ })
+    .first()
+    .click();
+  const card = page.locator('#jobs-drawer [data-slot="job-progress"][data-status="failed"]');
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText("Le fournisseur a refusé le contenu demandé.");
+  await expect(card).not.toContainText(/->|42\d|fal\./);
+  await expect(card.getByTestId("job-unpaid")).toHaveText("Rien de réglé");
+  await expect(card.getByTestId("job-when")).toContainText(/à l’instant|il y a \d+ min/);
+  await page.getByRole("button", { name: "Fermer l’activité" }).click();
 });
 
 test("T1: Coûts counts every cent once, Claude's included, and agrees with fal's billing", async () => {

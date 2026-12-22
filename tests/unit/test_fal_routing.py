@@ -174,6 +174,13 @@ def test_a_failure_stored_on_a_generation_carries_the_explanation() -> None:
     assert stored["message"].startswith("Value error")  # the technical message stays
     assert "aucune image" in stored["title"] and stored["hint"]
     assert failure_reason(stored) == f"{stored['title']} {stored['hint']}"
+    # Stored before the explanations: explained when read (ST-26).
+    old = {"code": failure.code, "message": failure.message, "retryable": False}
+    assert failure_reason(old) == failure_reason(stored)
+    assert "odd" not in (failure_reason({"code": "unknown", "message": "odd -> 499"}) or "")
+    assert failure_reason({"code": "budget_exceeded", "message": "plafond atteint"}) == (
+        "plafond atteint"
+    )
 
 
 async def test_the_api_answers_a_provider_refusal_in_french_with_the_fix() -> None:

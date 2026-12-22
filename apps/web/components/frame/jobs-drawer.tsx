@@ -1,8 +1,10 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { JobProgress } from "@/components/studio/job-progress";
+import { useEffect, useState } from "react";
+import { JobProgress, type JobView } from "@/components/studio/job-progress";
 import { StreamStatus } from "@/components/studio/stream-status";
+import { formatAgo } from "@/lib/format";
 import { jobIsActive } from "@/lib/jobs";
 import { useFrame } from "./frame-provider";
 
@@ -50,9 +52,26 @@ export function JobsDrawer() {
             Les générations lancées apparaissent ici, avec leur progression et leur coût.
           </p>
         ) : (
-          jobs.map((job) => <JobProgress key={job.id} job={job} className="shrink-0" />)
+          // Opened again, it tells the time again.
+          <Jobs key={String(frame.drawerOpen)} jobs={jobs} />
         )}
       </div>
     </section>
   );
+}
+
+function Jobs({ jobs }: { jobs: readonly JobView[] }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  return jobs.map((job) => (
+    <JobProgress
+      key={job.id}
+      job={job}
+      when={job.createdAt ? formatAgo(job.createdAt, now) : null}
+      className="shrink-0"
+    />
+  ));
 }

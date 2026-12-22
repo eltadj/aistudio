@@ -81,6 +81,7 @@ describe("live updates", () => {
       estimate_usd: "0.04",
       settled_usd: "0.035",
       thumbnail_asset_id: "a1",
+      created_at: "2026-12-21T18:16:00Z",
     });
     expect(view).toMatchObject({
       id: "j1",
@@ -89,6 +90,7 @@ describe("live updates", () => {
       estimateUsd: 0.04,
       settledUsd: 0.035,
       thumbnailUrl: "/api/v1/assets/a1/content",
+      createdAt: "2026-12-21T18:16:00Z",
       reason: null,
     });
   });
