@@ -212,7 +212,7 @@ export function EntitySheet({
         </TabsList>
 
         <TabsContent value="identity" className="space-y-3">
-          <h2 className="text-sm font-medium text-ink-muted">Noyau</h2>
+          <h2 className="text-sm font-medium text-ink-muted">Ce qui ne change jamais</h2>
           <QueryState query={record} label="données de l'entité">
             {(data) => <CoreAttributes record={data} history={history.data ?? []} />}
           </QueryState>

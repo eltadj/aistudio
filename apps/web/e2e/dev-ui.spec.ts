@@ -289,10 +289,10 @@ test.describe("component gallery", () => {
     await kind("location").click();
     await expect(kind("location")).toHaveAttribute("aria-pressed", "true");
     await expect(kind("character")).toHaveAttribute("aria-pressed", "false");
-    const draft = section.locator('[data-testid="lifecycle-filter"][data-value="draft"]');
-    await expect(draft).toHaveAttribute("aria-pressed", "false");
-    await draft.click();
-    await expect(draft).toHaveAttribute("aria-pressed", "true");
+    const progress = section.locator('[data-testid="lifecycle-filter"][data-value="progress"]');
+    await expect(progress).toHaveAttribute("aria-pressed", "false");
+    await progress.click();
+    await expect(progress).toHaveAttribute("aria-pressed", "true");
     await section.getByRole("button", { name: "Retirer le tag ciré jaune" }).click();
     await expect(
       section.locator('[data-slot="tag-chip"]').filter({ hasText: "ciré jaune" }),
@@ -341,7 +341,11 @@ test.describe("component gallery: Creative Lab", () => {
     await expect(tray.locator('[data-source="manual"][data-scope="temporary"]')).toHaveCount(1);
     await expect(section.getByTestId("reference-problems")).toContainText("Gus");
     // ST-16: where each reference goes; one that would not go is said.
-    await expect(tray.getByTestId("reference-endpoint")).toContainText("reference-to-video");
+    await expect(tray.getByTestId("reference-endpoint")).toHaveText("Le modèle les reçoit toutes.");
+    await expect(tray.getByTestId("reference-endpoint")).toHaveAttribute(
+      "title",
+      /reference-to-video/,
+    );
     expect(
       await tray
         .getByTestId("planned-reference")
@@ -428,8 +432,19 @@ test.describe("component gallery: guided journey", () => {
     await openGallery(page);
   });
 
-  test("rail: current step, reached steps, every step open; resume cards", async ({ page }) => {
+  test("phases done, current and to come, the views of each; resume cards", async ({ page }) => {
     const section = page.getByTestId("section-journey-rail");
+    const phases = section.getByTestId("journey-phases");
+    await expect(phases).toHaveCount(3);
+    expect(
+      await phases
+        .nth(1)
+        .locator("[data-phase]")
+        .evaluateAll((all) => all.map((p) => (p as HTMLElement).dataset.state)),
+    ).toEqual(["done", "done", "current", "todo", "todo"]);
+    // The journey is not linear: every phase opens.
+    for (const phase of await phases.nth(1).locator("[data-phase]").all())
+      await expect(phase).toBeEnabled();
     const rails = section.getByTestId("journey-rail");
     await expect(rails).toHaveCount(3);
     await expect(rails.nth(0).locator('[aria-current="step"]')).toHaveAttribute(
@@ -440,14 +455,13 @@ test.describe("component gallery: guided journey", () => {
       "data-key",
       "sheet",
     );
-    // Every step of the journey is built (L1-10): none is disabled any more.
-    for (const key of ["tags", "references", "voice", "capsule", "canon"])
+    for (const key of ["tags", "references"])
       await expect(rails.nth(1).locator(`[data-key="${key}"]`)).toBeEnabled();
 
     const cards = section.getByTestId("resume-card");
     await expect(cards).toHaveCount(2);
     await expect(cards.first()).toHaveAttribute("data-step", "7");
-    await expect(cards.first()).toContainText("étape 7/14");
+    await expect(cards.first()).toContainText("Planche · étape 3 sur 5");
     const cover = cards.first().locator("img");
     await cover.scrollIntoViewIfNeeded();
     expect(await centreColour(cover)).toBe("#6f9a8a");
@@ -528,22 +542,25 @@ test.describe("component gallery: guided journey", () => {
     const cell = (key: string) => running.locator(`[data-testid="sheet-cell"][data-key="${key}"]`);
     await expect(cell("front")).toHaveAttribute("data-chosen", "true");
     await expect(cell("front")).toHaveAttribute("data-reference", "approved");
-    await expect(cell("front").getByTestId("cell-reference")).toHaveText("Référence");
-    await expect(cell("front").getByRole("button", { name: /comme référence/ })).toHaveCount(0);
+    await expect(cell("front").getByTestId("cell-reference")).toHaveText("Validée");
+    await expect(cell("front").getByRole("button", { name: /^Valider/ })).toHaveCount(0);
     await expect(
-      cell("three_quarter_left").getByRole("button", {
-        name: "Approuver Trois-quarts gauche comme référence",
-      }),
-    ).toBeVisible();
+      cell("three_quarter_left").getByRole("button", { name: "Valider Trois-quarts gauche" }),
+    ).toBeEnabled();
+    const stage = running.getByTestId("cell-stage");
+    const show = async (key: string) => {
+      await cell(key).getByTestId("cell-select").click();
+      await expect(stage).toHaveAttribute("data-key", key);
+    };
     await expect(cell("three_quarter_right")).toHaveAttribute("data-issues", "several");
-    await expect(cell("three_quarter_right")).toContainText("plusieurs silhouettes");
+    await expect(cell("three_quarter_right").getByTestId("cell-status")).toHaveText("à vérifier");
+    await show("three_quarter_right");
+    await expect(stage.getByTestId("cell-issues")).toContainText("plusieurs silhouettes");
     await expect(cell("profile_left")).toHaveAttribute("data-issues", "duplicate");
-    await expect(cell("profile_left")).toContainText("Nouvelle version…");
-    await cell("three_quarter_left").getByRole("button", { name: "2 versions" }).click();
-    await expect(cell("three_quarter_left").getByTestId("cell-version")).toHaveCount(2);
-    await expect(
-      cell("three_quarter_left").getByRole("button", { name: /^Régénérer/ }),
-    ).toHaveAttribute("title", /environ 0,04/);
+    await expect(cell("profile_left")).toContainText("nouvelle version");
+    await show("three_quarter_left");
+    await expect(stage.getByTestId("cell-version")).toHaveCount(2);
+    await expect(stage.getByTestId("stage-regenerate")).toHaveAttribute("title", /environ 0,04/);
     const firstImage = cell("front").locator("img");
     await firstImage.scrollIntoViewIfNeeded();
     expect(await centreColour(firstImage)).toBe("#8a6fb0");
@@ -552,7 +569,8 @@ test.describe("component gallery: guided journey", () => {
     // C sets it beside another, G shows the whole sheet.
     const left = cell("three_quarter_left");
     const leftColour = await centreColour(left.locator("img").first());
-    await left.getByTestId("media-open").click();
+    await show("three_quarter_left");
+    await stage.getByTestId("media-open").click();
     const viewer = page.getByTestId("viewer");
     await expect(viewer).toHaveAttribute(
       "data-item-id",
@@ -575,7 +593,7 @@ test.describe("component gallery: guided journey", () => {
     await page.keyboard.press("Escape");
     await expect(viewer).toBeHidden();
     await expect(progress.nth(1).getByTestId("relaunch-unkept")).toContainText(
-      "Refaire les 11 cases non gardées",
+      "Refaire les 11 non gardées",
     );
     await expect(progress.nth(2).getByRole("button", { name: "Reprendre" })).toBeVisible();
     await expect(progress.nth(3).locator('[data-state="cancelled"]')).toHaveCount(4);
@@ -739,6 +757,9 @@ test.describe("component gallery: references and capsule", () => {
       "data-complete",
       "true",
     );
+    // Scores and the manifest are technical: folded until asked for (ST-21).
+    await expect(complete.getByTestId("coherence-ok")).toBeHidden();
+    await complete.getByTestId("capsule-details").locator("summary").click();
     await expect(complete.getByTestId("coherence-ok")).toBeVisible();
     await expect(complete.getByTestId("capsule-manifest")).toHaveAttribute(
       "data-sha",
@@ -757,6 +778,7 @@ test.describe("component gallery: references and capsule", () => {
 
     // Without an embedder: no score, the images it would use, and where to compare by eye.
     const unmeasured = cards.nth(3);
+    await unmeasured.getByTestId("capsule-details").locator("summary").click();
     await expect(unmeasured.getByTestId("capsule-coherence")).toHaveAttribute(
       "data-measured",
       "false",
@@ -794,9 +816,13 @@ test.describe("component gallery: journey of a place", () => {
     await page.goto("/dev/ui");
     const section = page.getByTestId("section-journey-place");
     const rail = section.getByTestId("journey-rail");
-    await expect(rail.locator("[data-key]")).toHaveCount(9);
-    await expect(rail.locator('[data-key="voice"]')).toHaveCount(0);
-    await expect(rail.locator('[data-key="sheet"]')).toContainText("Perspectives");
+    await expect(rail.locator("[data-key]")).toHaveText(["Images", "Comparer"]);
+    await expect(section.getByTestId("journey-phases").locator("[data-phase]")).toHaveText([
+      /Idée/,
+      /Directions/,
+      /Perspectives/,
+      /Canon/,
+    ]);
     const directions = section.getByTestId("direction");
     await expect(directions).toHaveCount(4);
     expect(await directions.evaluateAll((all) => all.map((d) => d.dataset.axis))).toEqual([
@@ -808,7 +834,13 @@ test.describe("component gallery: journey of a place", () => {
     await expect(directions.nth(2)).toHaveAttribute("data-picked", "false");
     await directions.nth(2).getByRole("checkbox").check();
     await expect(directions.nth(2)).toHaveAttribute("data-picked", "true");
-    await expect(section.getByTestId("journey-next")).toHaveText("Étape suivante : 5 · Comparer");
+    // The bar says where the work stands and gives the action, or nothing on the last step.
+    await expect(section.getByTestId("next-bar")).toHaveCount(2);
+    await expect(section.getByTestId("next-done")).toHaveText([
+      "4 images, 1 gardée",
+      "Dernière étape",
+    ]);
+    await expect(section.getByRole("button", { name: "Choisir ce concept" })).toHaveCount(1);
   });
 });
 
@@ -872,7 +904,6 @@ test.describe("component gallery: voice", () => {
 
     const empty = steps.nth(0);
     await expect(empty.getByTestId("voice-empty")).toBeVisible();
-    await expect(empty.getByTestId("skip-voice")).toBeVisible();
     await expect(empty.getByTestId("voice-line")).toHaveValue(/^Bonjour, je m’appelle Arthur\. /);
     await expect(empty.getByTestId("voice-line-count")).toHaveText(/^1\d\d caractères$/);
     await expect(empty.getByTestId("design-voices")).toBeEnabled();
@@ -890,7 +921,6 @@ test.describe("component gallery: voice", () => {
     }
     await expect(previews.nth(1)).toHaveAttribute("data-chosen", "true");
     await expect(done.getByTestId("voice-chosen")).toBeVisible();
-    await expect(done.getByTestId("voice-to-capsule")).toBeVisible();
 
     // Choosing another preview moves the mark.
     await previews.nth(2).getByTestId("choose-voice").click();
@@ -938,7 +968,7 @@ test.describe("component gallery: canon entry", () => {
     await expect(ops).toHaveCount(3);
     await expect(ops.nth(0)).toHaveAttribute("data-type", "EntityCreated");
     await expect(ops.nth(0)).toContainText("arthur-penn · « Arthur Penn »");
-    await expect(ops.nth(1)).toContainText("outfit = pull moutarde");
+    await expect(ops.nth(1)).toContainText("Tenue : pull moutarde");
     await expect(ops.nth(2)).toContainText("v1 · 9 références · manifeste 7c1e2f9a");
     const lint = review.getByTestId("canon-lint");
     await expect(lint).toContainText("Manque accepté : Expressions");

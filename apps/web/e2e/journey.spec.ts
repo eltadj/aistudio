@@ -135,7 +135,7 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   }>(page, `/api/v1/explorations/${explorationId}`);
   expect(exploration.brief.asset_ids).toHaveLength(1);
   expect(JSON.stringify(exploration.brief.prompt)).toContain("veilleur de nuit");
-  await page.getByTestId("describe-continue").click();
+  await page.getByTestId("journey-next").click();
   await expect(page).toHaveURL(/[?&]step=3/);
 
   // 3 · Claude structures it: the estimate first, then a violet proposal, edited and applied.
@@ -210,6 +210,7 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   );
 
   // 7 · The sheet: views alone, priced, launched; six cells fill with their angle.
+  await expect(page.getByTestId("next-done")).toHaveText("Rien de lancé");
   const sets = page.getByTestId("sheet-set");
   await expect(sets.first()).toBeVisible();
   const expressions = page.locator(
@@ -254,10 +255,16 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   // ST-14 · A cell is kept; another is regenerated alone, at its price; a third is replaced by
   // another image of the exploration. Then the keeps are undone for the steps that follow.
   const cell = (key: string) => page.locator(`[data-testid="sheet-cell"][data-key="${key}"]`);
+  const stage = page.getByTestId("cell-stage");
+  const show = async (key: string) => {
+    await cell(key).getByTestId("cell-select").click();
+    await expect(stage).toHaveAttribute("data-key", key);
+  };
   // ST-18 · A click opens the cell at full size in the viewer, among the sheet's cells: its own
   // picture, its download, the whole sheet (G), and the keep made from there.
   const opened = views.find((v) => v.key === "three_quarter_left")!;
-  await cell("three_quarter_left").getByTestId("media-open").click();
+  await show("three_quarter_left");
+  await stage.getByTestId("media-open").click();
   const viewer = page.getByTestId("viewer");
   await expect(viewer).toHaveAttribute("data-item-id", opened.output.id);
   const large = page.getByTestId("viewer-image");
@@ -284,7 +291,8 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   await expect(page.getByTestId("sheet-kept")).toHaveText("1");
   const right = cell("three_quarter_right");
   const before = (await right.getAttribute("data-output-id"))!;
-  const regenerate = right.getByRole("button", { name: /^Régénérer/ });
+  await show("three_quarter_right");
+  const regenerate = stage.getByTestId("stage-regenerate");
   await expect(regenerate).toHaveAttribute("title", /environ 0,00/);
   await regenerate.click();
   await expect(right).toHaveAttribute("data-versions", "2", { timeout: 60_000 });
@@ -315,9 +323,8 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
     .flatMap((g) => g.outputs)
     .filter((o) => o.asset.id !== conceptAsset)
     .at(-1)!;
-  await cell("profile_left")
-    .getByRole("button", { name: /^Remplacer/ })
-    .click();
+  await show("profile_left");
+  await stage.getByTestId("stage-replace").click();
   await page
     .getByTestId("cell-replace")
     .locator(`[data-testid="replace-candidate"][data-output-id="${spare.id}"]`)
@@ -336,22 +343,23 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
     ].sort(),
   );
   // « Refaire les cases non gardées » offers the four others, priced.
-  await expect(page.getByTestId("relaunch-unkept")).toContainText("4 cases non gardées");
-  for (const key of ["three_quarter_left", "profile_left"])
-    await cell(key)
-      .getByRole("button", { name: /^Ne plus garder/ })
-      .click();
+  await expect(page.getByTestId("relaunch-unkept")).toContainText("4 non gardées");
+  for (const key of ["three_quarter_left", "profile_left"]) {
+    await show(key);
+    await stage.getByTestId("stage-clear").click();
+    await expect(cell(key)).toHaveAttribute("data-chosen", "false");
+  }
   await expect(page.getByTestId("sheet-kept")).toHaveText("0");
   await expect(cell("profile_left")).not.toHaveAttribute("data-output-id", spare.id);
 
   // ST-15 · One gesture: the right profile is kept for its cell and approved into the capsule.
   const profileRight = cell("profile_right");
   const profileRightId = (await profileRight.getAttribute("data-output-id"))!;
-  await profileRight
-    .getByRole("button", { name: "Approuver Profil droit comme référence" })
-    .click();
+  await show("profile_right");
+  await stage.getByTestId("stage-approve").click();
   await expect(profileRight).toHaveAttribute("data-reference", "approved");
-  await expect(profileRight.getByTestId("cell-reference")).toHaveText("Référence");
+  await expect(profileRight.getByTestId("cell-reference")).toHaveText("Validée");
+  await expect(page.getByTestId("next-done")).toHaveText("1 image validée sur 6");
   await expect(page.getByTestId("sheet-kept")).toHaveText("1");
   const approvedNow = async (p: Page) =>
     (
@@ -384,14 +392,18 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
     await otherSession.close();
   }
   // Un-kept, the cell shows its newest image again; the reference stays in the capsule.
-  await profileRight.getByRole("button", { name: /^Ne plus garder/ }).click();
+  await show("profile_right");
+  await stage.getByTestId("stage-clear").click();
   await expect(page.getByTestId("sheet-kept")).toHaveText("0");
   expect(await approvedNow(page)).toEqual([[profileRightId, "view", 90]]);
   views = await sheetViews(page, explorationId);
   const viewOf = (key: string) => views.find((v) => v.key === key)!.output;
 
   // 8 · Tags: the six views with their angle; Claude suggests, a person decides.
-  await page.getByTestId("journey-rail").getByRole("button", { name: /Tags/ }).click();
+  await page
+    .getByTestId("journey-rail")
+    .getByRole("button", { name: /Étiquettes/ })
+    .click();
   await expect(page).toHaveURL(/[?&]step=8/);
   const items = page.getByTestId("tag-item");
   await expect(items).toHaveCount(6);
@@ -457,11 +469,11 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   // Leave, then resume from home: the journey reopens on the step it was left at.
   await page.goto("/");
   const resume = page.locator(
-    `[data-testid="resume-card"][data-exploration-id="${explorationId}"]`,
+    `[data-testid="resume-hero"][data-exploration-id="${explorationId}"]`,
   );
   await expect(resume).toContainText("Arthur Penn");
-  await expect(resume).toContainText("étape 8/14");
-  await resume.click();
+  await expect(resume).toContainText("Planche · étape 3 sur 5");
+  await resume.getByTestId("resume-continue").click();
   await expect(page).toHaveURL(new RegExp(`/lab/${explorationId}$`));
   await expect(current(page)).toHaveAttribute("data-key", "tags");
   await expect(page.getByTestId("tag-item")).toHaveCount(6);
@@ -522,7 +534,10 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   await expect(board).toHaveAttribute("data-approved", "7");
 
   // 12 · Capsule: the estimate, then the check; the checklist is green.
-  await page.getByTestId("to-capsule").click();
+  await expect(page.getByTestId("next-left")).toHaveText(
+    "Elles accompagneront chaque nouvelle image.",
+  );
+  await page.goto(`/u/${universe.slug}/lab/${explorationId}?step=12`);
   await expect(page).toHaveURL(/[?&]step=12/);
   await expect(page.getByTestId("capsule-unchecked")).toBeVisible();
   await expect(page.getByTestId("check-capsule-cost")).toContainText("0,00");
@@ -547,6 +562,7 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
       THUMB_TOLERANCE,
     ),
   ).toBe(true);
+  await page.getByTestId("capsule-details").locator("summary").click();
   await expect(page.getByTestId("coherence-ok")).toBeVisible();
   const manifest = page.getByTestId("capsule-manifest");
   await expect(manifest).toContainText("Manifeste v1 · 7 références approuvées");
@@ -574,6 +590,8 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   const otherSha = (await panes.nth(0).getByTestId("compare-image").getAttribute("data-sha256"))!;
   await panes.nth(0).getByTestId("choose-concept").click();
   await expect(page).toHaveURL(/[?&]step=7/);
+  // The sheet on screen comes from the former concept: said, and its launch form open again.
+  await expect(page.getByTestId("sheet-dated")).toContainText("concept précédent");
   await expressions.uncheck();
   // The first sheet shows until the new one starts: wait for the new sheet, then its cells.
   const progress = page.getByTestId("sheet-progress");
@@ -607,7 +625,7 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   await expect(board).toHaveAttribute("data-candidates", "1");
 
   // The last check belongs to the page's session: after the reload above, none is shown.
-  await page.getByTestId("to-capsule").click();
+  await page.goto(`/u/${universe.slug}/lab/${explorationId}?step=12`);
   await expect(page.getByTestId("capsule-unchecked")).toBeVisible();
   await page.getByTestId("check-capsule").click();
   await expect(page.getByTestId("capsule-stale")).toHaveCount(0);
@@ -625,7 +643,8 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   await expect(manifest).toContainText("Manifeste v1 · 8 références approuvées");
   expect(await manifest.getAttribute("data-sha")).not.toBe(sha);
   // Back on the board, the view carries its low score.
-  await page.getByRole("button", { name: "Revoir les références" }).click();
+  await page.getByTestId("journey-phases").locator('[data-phase="sheet"]').click();
+  await page.getByTestId("journey-rail").locator('[data-key="references"]').click();
   await expect(
     board.locator(`[data-testid="board-item"][data-item-id="${strangerId}"]`),
   ).toHaveAttribute("data-below", "true");
@@ -692,7 +711,7 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   await previews.nth(1).getByTestId("choose-voice").click();
   await expect(previews.nth(1)).toHaveAttribute("data-chosen", "true");
   await expect(page.getByTestId("voice-chosen")).toBeVisible();
-  await page.getByTestId("voice-to-capsule").click();
+  await page.getByTestId("journey-next").click();
   await expect(page).toHaveURL(/[?&]step=12/);
   await page.getByTestId("check-capsule").click();
   await expect(page.locator('[data-testid="capsule-check"][data-key="voice"]')).toHaveAttribute(
@@ -779,6 +798,7 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   const switcher = page.getByTestId("media-switch");
   await switcher.locator('[data-media="video"]').click();
   await expect(switcher.locator('[data-media="video"]')).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("composer-settings").click();
   const picker = page.getByTestId("model-picker");
   await picker.locator('[data-param="duration"]').fill(String(VIDEO_S));
   await picker.locator('[data-param="ratio"]').selectOption("16:9");

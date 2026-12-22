@@ -5,6 +5,8 @@
  * "generations" or "budget", so the event stream's notices refresh them (lib/stream.ts).
  */
 import {
+  type InfiniteData,
+  type QueryClient,
   keepPreviousData,
   useInfiniteQuery,
   useMutation,
@@ -23,6 +25,7 @@ import {
   type ReferenceOverride,
   filterStates,
 } from "./lab";
+import type { Generation } from "./lab";
 import type { ApiPromptDoc } from "./prompt-doc";
 
 const EXPLORATIONS_PAGE = 48;
@@ -198,6 +201,32 @@ export interface LaunchInput {
   source_output_id?: string | null;
 }
 
+/**
+ * What a launch the server accepted changes on screen: its generations lead the gallery at
+ * once, and the lists refresh in the background. Not awaited: a mutation is pending until its
+ * `onSuccess` settles, so a slow list would leave « Lancement… » on a launch already gone.
+ */
+export function showLaunched(
+  queryClient: QueryClient,
+  explorationId: string,
+  generations: readonly Generation[],
+): void {
+  type Feed = InfiniteData<{ items: Generation[]; next_cursor?: string | null }>;
+  queryClient.setQueriesData<Feed>(
+    { queryKey: ["generations", "feed", explorationId, "all"] },
+    (feed) => {
+      const [first, ...rest] = feed?.pages ?? [];
+      if (!feed || !first) return feed;
+      const known = new Set(feed.pages.flatMap((p) => p.items.map((g) => g.id)));
+      const fresh = generations.filter((g) => !known.has(g.id));
+      return { ...feed, pages: [{ ...first, items: [...fresh, ...first.items] }, ...rest] };
+    },
+  );
+  for (const key of ["generations", "budget", "explorations"]) {
+    void queryClient.invalidateQueries({ queryKey: [key] });
+  }
+}
+
 export function useLaunch() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -208,12 +237,7 @@ export function useLaunch() {
           body: input,
         }),
       ),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["generations"] }),
-        queryClient.invalidateQueries({ queryKey: ["budget"] }),
-        queryClient.invalidateQueries({ queryKey: ["explorations"] }),
-      ]),
+    onSuccess: (generation, input) => showLaunched(queryClient, input.exploration_id, [generation]),
   });
 }
 

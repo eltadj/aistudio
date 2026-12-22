@@ -10,8 +10,8 @@ const MODES: { value: ModeContext["mode"]; label: string }[] = [
 ];
 
 /**
- * Mode of the context on screen (docs/plan.md 17.10): an exploration or an episode. Without
- * one there is nothing to set, and the control says so.
+ * Mode of the context on screen (docs/plan.md 17.10), an exploration or an episode: how far
+ * Claude goes alone. It sits in Claude's panel (ST-21), shown when there is such a context.
  */
 export function ModeSwitcher() {
   const { modeContext } = useFrame();
@@ -26,7 +26,7 @@ export function ModeSwitcher() {
       aria-disabled={!modeContext || undefined}
       title={scope}
       data-testid="mode-switcher"
-      className="flex h-8 items-center rounded-chip border border-line bg-raised p-0.5 text-xs"
+      className="flex h-8 items-center rounded-chip border border-line bg-raised p-0.5 text-xs *:flex-1"
     >
       <span id="mode-scope" hidden>
         {scope}

@@ -1,67 +1,70 @@
 "use client";
 
 import { ArrowRight, Check } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { journeyRail, nextEntry, railEntry } from "@/lib/journey";
+import { journeyPhases, phaseIndex, railEntry } from "@/lib/journey";
 import { cn } from "@/lib/utils";
 
 /**
- * The step rail of the journey (docs/plan.md 17.7, S5): every entry is clickable, the
- * journey is not linear. Entries whose ticket has not landed show, disabled, with when they
- * arrive. Entries before the current one carry a check.
+ * The phases of the journey (docs/plan.md 17.7, S5; ST-21): four or five names, those already
+ * done with a check. Every one is clickable: the journey is not linear.
  */
-export function JourneyRail({
+export function JourneyPhases({
   step,
   kind = "character",
   reached,
   onStep,
 }: {
   step: number;
-  /** The exploration's kind: a place has no voice step (ST-20). */
+  /** The exploration's kind: a place has no voice phase (ST-20). */
   kind?: string;
-  /** The furthest step recorded: entries up to it are marked done. */
+  /** The furthest step recorded: phases before its own are marked done. */
   reached: number;
   onStep: (step: number) => void;
 }) {
-  const current = railEntry(step, kind);
+  const phases = journeyPhases(kind);
+  const at = phaseIndex(step, kind);
+  const far = phaseIndex(Math.max(reached, step), kind);
   return (
-    <nav aria-label="Étapes du parcours" data-testid="journey-rail">
+    <nav aria-label="Étapes du parcours" data-testid="journey-phases">
       <ol className="flex flex-wrap items-center gap-1">
-        {journeyRail(kind).map((entry, i) => {
-          const active = entry.key === current.key;
-          const done = !active && entry.available && entry.last < Math.max(reached, step);
+        {phases.map((phase, i) => {
+          const active = i === at;
+          const done = !active && i < far;
           return (
-            <li key={entry.key} className="flex items-center gap-1">
-              {i > 0 && (
-                <span aria-hidden="true" className="text-ink-muted">
-                  ·
-                </span>
-              )}
-              <button
-                type="button"
-                disabled={!entry.available}
-                aria-current={active ? "step" : undefined}
-                data-step={entry.step}
-                data-key={entry.key}
-                title={
-                  entry.available
-                    ? `Étape ${entry.step}${entry.last > entry.step ? ` à ${entry.last}` : ""}`
-                    : "Disponible prochainement"
-                }
-                onClick={() => onStep(entry.step)}
-                className={cn(
-                  "inline-flex h-7 items-center gap-1 rounded-chip border px-2 text-xs transition-colors",
-                  active
-                    ? "border-line-strong bg-overlay font-medium text-ink"
-                    : "border-transparent text-ink-muted hover:bg-raised hover:text-ink",
-                  !entry.available && "cursor-not-allowed opacity-50 hover:bg-transparent",
-                )}
-              >
-                {done && <Check aria-hidden="true" className="size-3 text-approved" />}
-                <span className="tabular-nums">{entry.step}</span>
-                {entry.label}
-              </button>
-            </li>
+            <Fragment key={phase.key}>
+              {i > 0 && <li aria-hidden="true" className="h-px w-4 shrink-0 bg-line-strong" />}
+              <li>
+                <button
+                  type="button"
+                  data-phase={phase.key}
+                  data-state={active ? "current" : done ? "done" : "todo"}
+                  aria-current={active ? "step" : undefined}
+                  onClick={() => onStep(phase.entries[0]!.step)}
+                  className={cn(
+                    "flex h-9 items-center gap-2 rounded-chip px-2 text-sm hover:bg-raised",
+                    active ? "font-semibold text-ink" : "text-ink-muted hover:text-ink",
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "flex size-5 items-center justify-center rounded-full text-xs tabular-nums",
+                      active
+                        ? "bg-ink font-bold text-canvas"
+                        : done
+                          ? "bg-approved-soft text-approved"
+                          : "ring-1 ring-line-strong ring-inset",
+                    )}
+                  >
+                    {done ? <Check className="size-3" strokeWidth={3} /> : i + 1}
+                  </span>
+                  {phase.label}
+                  {done && <span className="sr-only"> (fait)</span>}
+                </button>
+              </li>
+            </Fragment>
           );
         })}
       </ol>
@@ -69,30 +72,105 @@ export function JourneyRail({
   );
 }
 
-/** « Étape suivante » under every step (ST-20): the journey always says what comes next. */
-export function JourneyNext({
+/** The views of the current phase, and the controls of the one shown; nothing when the phase
+ * has a single view and no control. */
+export function JourneyViews({
   step,
   kind = "character",
   onStep,
+  children,
 }: {
   step: number;
   kind?: string;
   onStep: (step: number) => void;
+  /** Controls of the view shown, at the end of the line. */
+  children?: ReactNode;
 }) {
-  const next = nextEntry(step, kind);
-  if (!next) return null;
+  const current = railEntry(step, kind);
+  const views = journeyPhases(kind)[phaseIndex(step, kind)]!.entries;
   return (
-    <div className="flex justify-end border-t border-line pt-3">
-      <Button
-        variant="ghost"
-        size="sm"
-        data-testid="journey-next"
-        data-step={next.step}
-        onClick={() => onStep(next.step)}
-      >
-        Étape suivante : {next.step} · {next.label}
-        <ArrowRight aria-hidden="true" />
-      </Button>
+    <div
+      data-testid="journey-rail"
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-3",
+        views.length === 1 && !children && "sr-only",
+      )}
+    >
+      <ul className="flex rounded-chip bg-panel p-0.5">
+        {views.map((entry) => (
+          <li key={entry.key}>
+            <button
+              type="button"
+              data-key={entry.key}
+              data-step={entry.step}
+              aria-current={entry.key === current.key ? "step" : undefined}
+              onClick={() => onStep(entry.step)}
+              className={cn(
+                "h-8 rounded-[calc(var(--radius-chip)-2px)] px-3 text-sm",
+                entry.key === current.key
+                  ? "bg-overlay font-medium text-ink"
+                  : "text-ink-muted hover:text-ink",
+              )}
+            >
+              {entry.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {children}
     </div>
+  );
+}
+
+/** What the next bar says and does; see `NextBar`. */
+export interface NextAction {
+  /** What is done: « 7 images validées sur 12 ». */
+  done: string;
+  /** What remains, or what the action will do. */
+  left: string;
+  /** The one thing to do next; none at the end of the journey. */
+  action?: {
+    label: string;
+    onClick: () => void;
+    disabled?: boolean;
+    testId?: string;
+    /** The step it opens, when it only moves on. */
+    step?: number;
+  };
+}
+
+/**
+ * The bar at the foot of every step (ST-21, audit #1 and #4): what is done, what remains, and
+ * the one next action. It is always there, so the journey never leaves a person looking for a
+ * button.
+ */
+export function NextBar({ next, children }: { next: NextAction; children?: ReactNode }) {
+  return (
+    <footer
+      data-testid="next-bar"
+      className="flex min-h-17 shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-t border-line bg-panel px-6 py-3"
+    >
+      <div className="min-w-0 flex-1" aria-live="polite">
+        <p className="text-sm font-semibold" data-testid="next-done">
+          {next.done}
+        </p>
+        <p className="text-sm text-ink-muted" data-testid="next-left">
+          {next.left}
+        </p>
+      </div>
+      {children}
+      {next.action && (
+        <Button
+          size="lg"
+          data-testid={next.action.testId ?? "journey-next"}
+          data-step={next.action.step}
+          disabled={next.action.disabled}
+          onClick={next.action.onClick}
+        >
+          {next.action.label}
+          <ArrowRight aria-hidden="true" />
+        </Button>
+      )}
+    </footer>
   );
 }

@@ -30,7 +30,7 @@ export function DirectionsView({
   onToggle: (index: number) => void;
 }) {
   return (
-    <ul className="grid grid-cols-1 gap-2 md:grid-cols-2" data-testid="directions">
+    <ul className="grid grid-cols-1 gap-2 @xl:grid-cols-2" data-testid="directions">
       {directions.map((d, i) => {
         const on = picked.includes(i);
         return (
@@ -159,7 +159,7 @@ export function DirectionsPanel({
     <section
       aria-label="Directions"
       data-testid="directions-panel"
-      className="flex flex-col gap-3 rounded-card border border-line bg-panel p-4"
+      className="@container flex flex-col gap-3 rounded-card bg-panel p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">

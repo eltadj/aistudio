@@ -1,25 +1,7 @@
-import { Placeholder } from "@/components/placeholder";
+import { WorldScreen } from "@/components/world/world-screen";
 
-const TABS: Record<string, string> = {
-  story: "Carte de l'histoire",
-  timeline: "Chronologie du canon",
-  rules: "Règles",
-  bible: "Bible et direction artistique",
-};
-
-/** S12 World (docs/plan.md 17.5): story map, canon timeline, rules, bible. */
-export default async function WorldPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ tab?: string }>;
-}) {
-  const { tab } = await searchParams;
-  const current = tab && tab in TABS ? tab : "story";
-  return (
-    <Placeholder title="Univers" milestone="les jalons L2 et M7">
-      <p data-testid="world-tab" data-tab={current}>
-        Onglet : {TABS[current]}.
-      </p>
-    </Placeholder>
-  );
+/** S12 World Engine (docs/plan.md 17.5): the canon, its story, rules and art direction. */
+export default async function WorldPage({ params }: { params: Promise<{ universe: string }> }) {
+  const { universe } = await params;
+  return <WorldScreen universeSlug={decodeURIComponent(universe)} />;
 }

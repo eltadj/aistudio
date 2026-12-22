@@ -14,6 +14,8 @@ import {
   editSpec,
   parseCompare,
   parseStep,
+  phaseIndex,
+  phaseLabel,
   profileRows,
   railEntry,
   refuseTag,
@@ -26,12 +28,13 @@ import {
   outputIssues,
   isJourneyKind,
   isOldSheet,
+  datedCells,
+  journeyPhases,
   journeyRail,
   nextEntry,
   profileFields,
   slugify,
   splitList,
-  stepLabel,
   tickedTotal,
   toggleCompare,
   withCompare,
@@ -87,16 +90,16 @@ describe("step rail", () => {
     );
     expect(covered).toEqual(Array.from({ length: 13 }, (_, i) => i + 2));
     expect(JOURNEY_RAIL.filter((e) => e.available).map((e) => e.label)).toEqual([
-      "Décrire",
-      "Structurer",
-      "Concepts",
+      "Description",
+      "Fiche",
+      "Images",
       "Comparer",
-      "Planche",
-      "Tags",
+      "Images",
+      "Étiquettes",
       "Références",
       "Voix",
-      "Capsule",
-      "Canon",
+      "Carte d’identité",
+      "Entrée au canon",
     ]);
   });
 
@@ -111,15 +114,15 @@ describe("step rail", () => {
     expect(isJourneyKind("location") && isJourneyKind("character")).toBe(true);
     expect(isJourneyKind("free")).toBe(false);
     expect(journeyRail("location").map((e) => e.label)).toEqual([
-      "Décrire",
-      "Structurer",
-      "Concepts",
+      "Description",
+      "Fiche",
+      "Images",
       "Comparer",
       "Perspectives",
-      "Tags",
+      "Étiquettes",
       "Références",
-      "Capsule",
-      "Canon",
+      "Carte d’identité",
+      "Entrée au canon",
     ]);
     // A step a place does not have shows the one before it.
     expect(railEntry(11, "location").key).toBe("references");
@@ -129,6 +132,28 @@ describe("step rail", () => {
     expect(nextEntry(14, "location")).toBeNull();
     expect(profileFields("location").core.map((f) => f.key)).toContain("architecture");
     expect(profileFields("character").core.map((f) => f.key)).toContain("face");
+  });
+
+  it("groups the steps in phases a person reads, four for a place (ST-21)", () => {
+    expect(journeyPhases("character").map((p) => p.label)).toEqual([
+      "Idée",
+      "Concepts",
+      "Planche",
+      "Voix",
+      "Canon",
+    ]);
+    expect(journeyPhases("location").map((p) => p.label)).toEqual([
+      "Idée",
+      "Directions",
+      "Perspectives",
+      "Canon",
+    ]);
+    // Every rail entry is in exactly one phase, in order.
+    for (const kind of ["character", "location"])
+      expect(journeyPhases(kind).flatMap((p) => p.entries)).toEqual(journeyRail(kind));
+    expect(phaseIndex(6)).toBe(1);
+    expect(phaseIndex(12, "location")).toBe(3);
+    expect(phaseLabel(8)).toBe("Planche · étape 3 sur 5");
   });
 
   it("reads the step from the URL, else the recorded one, else Décrire", () => {
@@ -142,7 +167,6 @@ describe("step rail", () => {
   it("writes the step into the query, keeping the rest", () => {
     expect(withStep("state=kept&output=o1", 5)).toBe("?state=kept&output=o1&step=5");
     expect(withStep("step=4&output=o1", 7, ["output"])).toBe("?step=7");
-    expect(stepLabel(7)).toBe("étape 7/14");
   });
 });
 
@@ -253,6 +277,18 @@ describe("sheet", () => {
     one("g-front-2", "2026-12-19T11:00:00Z", "front", "Face", 0, "completed", [front2], "s2"),
     generation({ id: "free" }),
   ];
+
+  it("tells the images made from another concept than the one chosen now (ST-21)", () => {
+    const from = (g: Generation, concept: string | null) => ({
+      ...g,
+      sheet: { ...g.sheet!, concept_asset_id: concept },
+    });
+    const board = sheetBoard([from(feed[0]!, "old"), from(feed[2]!, "new")], [], order);
+    expect(datedCells(board.sets, "new").map((c) => c.key)).toEqual(["back"]);
+    expect(datedCells(board.sets, null)).toEqual([]);
+    // Sheets made before the concept was recorded say nothing.
+    expect(datedCells(sheetBoard(feed, [], order).sets, "new")).toEqual([]);
+  });
 
   it("gathers the images made for each cell, newest first, in the presets' order", () => {
     const board = sheetBoard(feed, [], order);

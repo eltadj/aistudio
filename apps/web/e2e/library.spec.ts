@@ -10,6 +10,9 @@ import { login } from "./helpers";
 const MIRA_IMAGE = "b1111111-1111-4111-8111-111111111111";
 const LIBRARY = "/u/moon-laundromat/library";
 
+/** The demo's entities: other specs leave drafts in this universe, which the library shows. */
+const DEMO = ["mira", "gus", "laundromat", "red-sock"];
+
 const cards = (page: Page) => page.getByTestId("entity-card");
 const card = (page: Page, name: string) => cards(page).filter({ hasText: name });
 
@@ -42,12 +45,18 @@ async function routeLibrary(page: Page): Promise<URL[]> {
           }
         : e,
     );
-    const kept = items.filter((e: Card) => tags.every((t) => e.tags.includes(t)));
+    const kept = items.filter(
+      (e: Card) => DEMO.includes(e.slug) && tags.every((t) => e.tags.includes(t)),
+    );
     return route.fulfill({
       json: {
         ...body,
         items: kept,
-        facets: { ...body.facets, tags: [{ tag: "raincoat", count: 1 }] },
+        facets: {
+          ...body.facets,
+          kinds: { character: 2, location: 1, prop: 1 },
+          tags: [{ tag: "raincoat", count: 1 }],
+        },
       },
     });
   });
@@ -116,12 +125,15 @@ test("kind tabs, search, lifecycle and tags filter the cards and stay in the URL
   await expect(page).toHaveURL(/\/library$/);
   await expect(cards(page)).toHaveCount(4);
 
-  // Unticking Canon leaves nothing: every entity is canonical before the Lab (L1).
-  const canon = page.locator('[data-testid="lifecycle-filter"][data-value="canonical"]');
-  await expect(canon).toHaveAttribute("aria-pressed", "true");
-  await canon.click();
-  await expect(page).toHaveURL(/lifecycle=candidate&lifecycle=approved$/);
-  await expect(page.getByTestId("library-empty")).toContainText("Aucune entité ne correspond.");
+  // « En cours » leaves nothing: the demo's entities are all in the canon.
+  const view = (id: string) => page.locator(`[data-testid="lifecycle-filter"][data-value="${id}"]`);
+  await expect(view("all")).toHaveAttribute("aria-pressed", "true");
+  await view("canon").click();
+  await expect(page).toHaveURL(/lifecycle=approved&lifecycle=canonical$/);
+  await expect(cards(page)).toHaveCount(4);
+  await view("progress").click();
+  await expect(page).toHaveURL(/lifecycle=draft&lifecycle=candidate$/);
+  await expect(page.getByTestId("library-empty")).toContainText("Rien ne correspond.");
   await page
     .getByTestId("library-empty")
     .getByRole("button", { name: "Effacer les filtres" })

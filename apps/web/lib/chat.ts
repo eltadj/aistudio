@@ -205,11 +205,10 @@ export function useLaunchCard(scope: ChatScope | null) {
       queryClient.setQueryData<ChatMessage[]>(chatKey(scope), (all) =>
         withMessage(all, out.message),
       );
-      return Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["generations"] }),
-        queryClient.invalidateQueries({ queryKey: ["budget"] }),
-        queryClient.invalidateQueries({ queryKey: ["explorations"] }),
-      ]);
+      // Not awaited, as for any launch (`showLaunched`).
+      for (const name of ["generations", "budget", "explorations"]) {
+        void queryClient.invalidateQueries({ queryKey: [name] });
+      }
     },
   });
 }

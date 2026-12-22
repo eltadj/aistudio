@@ -53,7 +53,7 @@ export function ProposalTray({
     >
       <header className="flex flex-wrap items-center gap-3">
         <h2 className="mr-auto text-sm font-semibold">
-          10 · Proposer des références{" "}
+          Images à proposer comme références{" "}
           <span className="font-normal text-ink-muted">
             ({items.length} image{items.length > 1 ? "s" : ""} de la planche)
           </span>

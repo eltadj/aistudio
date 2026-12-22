@@ -160,7 +160,7 @@ test("vertical slice: from a description to a 6 s video, every paid step priced 
   await page.getByRole("textbox", { name: "Description" }).click();
   await page.keyboard.type("Un vieux veilleur de nuit de laverie, voûté, en pull moutarde");
   await expect(page.getByTestId("brief-saved")).toHaveText("Enregistré", { timeout: 10_000 });
-  await page.getByTestId("describe-continue").click();
+  await page.getByTestId("journey-next").click();
 
   // 2 · Claude structures the description: its estimate first.
   await expect(page).toHaveURL(/[?&]step=3/);
@@ -250,7 +250,7 @@ test("vertical slice: from a description to a 6 s video, every paid step priced 
   }
 
   // 5 · Tags: Claude suggests (priced first), a person keeps one, refuses one, adds one.
-  await rail(page, /Tags/).click();
+  await rail(page, /Étiquettes/).click();
   await expect(page).toHaveURL(/[?&]step=8/);
   await expect(page.getByTestId("tag-item")).toHaveCount(cellCount);
   const frontView = views.find((g) => g.outputs[0]!.attrs.view_yaw === 0)!;
@@ -299,7 +299,11 @@ test("vertical slice: from a description to a 6 s video, every paid step priced 
   await expect(board).toHaveAttribute("data-approved", String(cellCount + 1));
 
   // 7 · The capsule, checked (priced first), then the entry into canon, approved.
-  await page.getByTestId("to-capsule").click();
+  // The bar goes on: the voice, which can wait, then the identity card.
+  await page.getByTestId("journey-next").click();
+  await expect(page).toHaveURL(/[?&]step=11/);
+  await expect(page.getByTestId("next-done")).toHaveText("La voix est facultative");
+  await page.getByTestId("journey-next").click();
   await expect(page).toHaveURL(/[?&]step=12/);
   await expect(page.getByTestId("check-capsule-cost")).toContainText(MONEY);
   await page.getByTestId("check-capsule").click();
@@ -309,6 +313,7 @@ test("vertical slice: from a description to a 6 s video, every paid step priced 
     await expect(check(key)).toHaveAttribute("data-ok", "true");
   }
   await expect(check("views").getByTestId("capsule-check-count")).toHaveText("6/6");
+  await page.getByTestId("capsule-details").locator("summary").click();
   await expect(page.getByTestId("coherence-ok")).toBeVisible();
   await expect(page.getByTestId("capsule-manifest")).toContainText(
     `${cellCount + 1} références approuvées`,
@@ -338,6 +343,7 @@ test("vertical slice: from a description to a 6 s video, every paid step priced 
   await page.keyboard.type("salue la caméra");
   await expect(prompt).toHaveText(/Arthur Penn\s+salue la caméra/);
   await page.getByTestId("media-switch").locator('[data-media="video"]').click();
+  await page.getByTestId("composer-settings").click();
   const picker = page.getByTestId("model-picker");
   await picker.locator('[data-param="duration"]').fill(String(VIDEO_S));
   await picker.locator('[data-param="ratio"]').selectOption("16:9");

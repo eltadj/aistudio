@@ -8,7 +8,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, browserApi, unwrap } from "./browser-api";
 import { type OutputAttrs, type Profile, type SheetSetRequest, slugify } from "./journey";
-import { key } from "./lab-queries";
+import { key, showLaunched } from "./lab-queries";
 import type { ApiPromptDoc } from "./prompt-doc";
 
 // ------------------------------------------------------------------ profile (step 3)
@@ -191,12 +191,7 @@ export function useLaunchSheet(explorationId: string) {
           body,
         }),
       ),
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["generations"] }),
-        queryClient.invalidateQueries({ queryKey: ["budget"] }),
-        queryClient.invalidateQueries({ queryKey: ["explorations"] }),
-      ]),
+    onSuccess: (sheet) => showLaunched(queryClient, explorationId, sheet.generations),
   });
 }
 

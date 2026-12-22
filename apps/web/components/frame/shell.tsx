@@ -5,7 +5,7 @@ import { ApiMentionSource } from "@/components/prompt/mention-source";
 import { SelectionProvider } from "@/components/selection-provider";
 import type { FrameState } from "@/lib/frame";
 import { useUniverses } from "@/lib/queries";
-import { ClaudePanel } from "./claude-panel";
+import { ClaudePanel, useClaudeOpen } from "./claude-panel";
 import { CommandPalette } from "./command-palette";
 import { FrameProvider, useFrame } from "./frame-provider";
 import { GlobalViewer } from "@/components/media/global-viewer";
@@ -69,13 +69,13 @@ function Grid({
   children: ReactNode;
 }) {
   const { frame } = useFrame();
-  const rail = frame.railCollapsed ? "3.5rem" : "13rem";
-  const claude = frame.claudeOpen ? `${frame.claudeWidth}px` : "3rem";
+  const open = useClaudeOpen();
+  const claude = open ? `${frame.claudeWidth}px` : "3rem";
   return (
     <div
       data-testid="frame"
       className="grid h-screen grid-rows-[auto_minmax(0,1fr)_auto]"
-      style={{ gridTemplateColumns: `${rail} minmax(0,1fr) ${claude}` }}
+      style={{ gridTemplateColumns: `5.75rem minmax(0,1fr) ${claude}` }}
     >
       <TopBar email={email} logout={logout} />
       <Rail />

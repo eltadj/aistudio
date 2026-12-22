@@ -9,9 +9,20 @@ import {
   parseFilters,
   thumbnailRatio,
   toggle,
+  libraryView,
 } from "./library";
 
 const parse = (search: string) => parseFilters(new URLSearchParams(search));
+
+describe("library views", () => {
+  it("say the five lifecycles in three words, and drafts are shown by default (ST-21)", () => {
+    expect(DEFAULT_FILTERS.lifecycles).toContain("draft");
+    expect(libraryView(DEFAULT_FILTERS)).toBe("all");
+    expect(libraryView({ lifecycles: ["canonical", "approved"] })).toBe("canon");
+    expect(libraryView({ lifecycles: ["draft", "candidate"] })).toBe("progress");
+    expect(libraryView({ lifecycles: ["candidate"] })).toBeNull();
+  });
+});
 
 describe("library filters in the URL", () => {
   it("leaves the defaults out", () => {
@@ -49,7 +60,7 @@ describe("library filters in the URL", () => {
 
   it("asks the API for what is filtered", () => {
     expect(libraryQuery(DEFAULT_FILTERS)).toEqual({
-      lifecycle: ["candidate", "approved", "canonical"],
+      lifecycle: ["draft", "candidate", "approved", "canonical"],
     });
     expect(
       libraryQuery({ kind: "prop", lifecycles: ["canonical"], tags: ["nuit"], q: " sock " }),

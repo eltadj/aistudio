@@ -174,7 +174,7 @@ export function TagsStep({
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold">
-              8 · Tags et métadonnées {source === "sheet" ? "de la planche" : "des sorties gardées"}
+              Étiquettes {source === "sheet" ? "des images de la planche" : "des images gardées"}
             </h2>
             <p className="text-xs text-ink-muted">
               Cliquez une image ; ⇧ ou ⌘ en ajoute d’autres à la sélection.

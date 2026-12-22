@@ -242,6 +242,7 @@ test("@Mira brings her references, one removed and one import added, 4 images ar
     "data-value",
     keptOutput.asset.sha256,
   );
+  await inspector.getByTestId("inspector-details").locator("summary").first().click();
   await inspector.getByTestId("inspector-request").locator("summary").click();
   const body = inspector.getByTestId("inspector-request-body");
   await expect(body).toBeVisible();

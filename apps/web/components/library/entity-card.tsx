@@ -8,11 +8,16 @@ import { cn } from "@/lib/utils";
 
 /** Tags shown on a card; the rest is counted. */
 const CARD_TAGS = 2;
+/** A list of cards: rows of one height, each card as wide as its image (ST-21). */
+export const CARD_WALL = "flex flex-wrap gap-4";
+const CARD_HEIGHT = "h-76 max-w-full";
+/** Ratios a card takes; beyond, the image is cropped rather than the card made unreadable. */
+const RATIO = { min: 0.66, max: 1.9 };
 
 /**
- * An entity in the library (docs/plan.md 17.5, S8): its main image drawn whole at its real
- * ratio in a 3:4 frame, the lifecycle badge, what backs it and its first tags. The whole card
- * opens the entity sheet.
+ * An entity in the library (docs/plan.md 17.5, S8; ST-21): its main image at its real ratio is
+ * the card, its name, lifecycle, what backs it and its first tags written at the foot. The
+ * whole card opens the entity sheet.
  */
 export function EntityCard({
   entity,
@@ -27,7 +32,7 @@ export function EntityCard({
   className?: string;
 }) {
   const src = imageSrc ?? thumbnailUrl(entity);
-  const ratio = thumbnailRatio(entity);
+  const ratio = Math.min(RATIO.max, Math.max(RATIO.min, thumbnailRatio(entity)));
   const extra = entity.tags.length - CARD_TAGS;
   return (
     <Link
@@ -35,47 +40,43 @@ export function EntityCard({
       data-testid="entity-card"
       data-entity-id={entity.id}
       data-lifecycle={entity.lifecycle}
+      style={{ aspectRatio: String(ratio) }}
       className={cn(
-        "group flex h-full flex-col overflow-hidden rounded-card border border-line bg-panel transition-colors hover:border-line-strong hover:bg-raised",
-        entity.lifecycle === "draft" && "border-dashed",
+        "group relative block overflow-hidden rounded-card bg-raised outline-offset-2",
+        CARD_HEIGHT,
+        entity.lifecycle === "draft" && "border border-dashed border-line-strong",
         className,
       )}
     >
-      <div className="flex aspect-[3/4] items-center justify-center bg-canvas">
-        {src ? (
-          // eslint-disable-next-line @next/next/no-img-element -- presigned media URLs, sized by ratio
-          <img
-            src={src}
-            alt={`Image principale de ${entity.name}`}
-            data-testid="entity-card-image"
-            loading="lazy"
-            decoding="async"
-            draggable={false}
-            style={{ aspectRatio: String(ratio) }}
-            className={cn(
-              "block max-h-full max-w-full object-contain",
-              ratio < 0.75 ? "h-full" : "w-full",
-            )}
-          />
-        ) : (
-          <Thumb
-            alt=""
-            seed={entity.id}
-            label={initials(entity.name)}
-            ratio="3 / 4"
-            rounded="rounded-none"
-            className="h-full w-full text-3xl"
-          />
-        )}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3">
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element -- presigned media URLs, sized by ratio
+        <img
+          src={src}
+          alt={`Image principale de ${entity.name}`}
+          data-testid="entity-card-image"
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+        />
+      ) : (
+        <Thumb
+          alt=""
+          seed={entity.id}
+          label={initials(entity.name)}
+          ratio="auto"
+          rounded="rounded-none"
+          className="absolute inset-0 size-full pb-16 text-4xl"
+        />
+      )}
+      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1.5 bg-linear-to-t from-canvas via-canvas/85 to-transparent p-3 pt-12">
         <div className="flex min-w-0 items-center justify-between gap-2">
-          <span className="truncate text-sm font-semibold" data-slot="entity-name">
+          <span className="truncate text-base font-semibold text-ink" data-slot="entity-name">
             {entity.name}
           </span>
           <LifecycleBadge lifecycle={entity.lifecycle} capsuleVersion={entity.capsule_version} />
         </div>
-        <p className="truncate text-xs text-ink-muted">
+        <p className="truncate text-xs text-draft">
           {kindName(entity.kind)} · <span data-slot="capsule-line">{capsuleLine(entity)}</span>
         </p>
         {entity.tags.length > 0 && (
@@ -84,7 +85,7 @@ export function EntityCard({
               <TagChip key={tag} label={tag} className="max-w-full truncate" />
             ))}
             {extra > 0 && (
-              <span className="text-xs text-ink-muted">
+              <span className="text-xs text-draft">
                 +{extra}
                 <span className="sr-only"> autres tags</span>
               </span>
@@ -101,13 +102,10 @@ export function EntityCardSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="flex animate-pulse flex-col overflow-hidden rounded-card border border-line bg-panel motion-reduce:animate-none"
-    >
-      <div className="aspect-[3/4] bg-raised" />
-      <div className="space-y-2 p-3">
-        <div className="h-4 w-2/3 rounded bg-raised" />
-        <div className="h-3 w-1/2 rounded bg-raised" />
-      </div>
-    </div>
+      className={cn(
+        "aspect-[3/4] animate-pulse rounded-card bg-raised motion-reduce:animate-none",
+        CARD_HEIGHT,
+      )}
+    />
   );
 }

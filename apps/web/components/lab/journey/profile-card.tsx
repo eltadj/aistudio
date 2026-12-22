@@ -174,7 +174,9 @@ export function ProfileCard({
         />
       </Row>
       <Fields
-        title={draft.kind === "location" ? "Caractéristiques permanentes" : "Noyau"}
+        title={
+          draft.kind === "location" ? "Caractéristiques permanentes" : "Ce qui ne change jamais"
+        }
         values={draft.core ?? {}}
         fields={profileFields(draft.kind).core}
         disabled={disabled}
@@ -230,7 +232,7 @@ export function ProfileCard({
         </div>
       </Row>
       <Fields
-        title={draft.kind === "location" ? "Peut changer" : "Surface"}
+        title={draft.kind === "location" ? "Peut changer" : "Ce qui peut changer"}
         values={draft.surface ?? {}}
         fields={profileFields(draft.kind).surface}
         disabled={disabled}

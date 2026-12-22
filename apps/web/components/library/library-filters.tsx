@@ -1,8 +1,7 @@
 "use client";
 
-import { ChevronDown, Hash, Search, Square, SquareCheck, X } from "lucide-react";
+import { ChevronDown, Hash, Search, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { LifecycleBadge } from "@/components/studio/lifecycle-badge";
 import { TagChip } from "@/components/studio/tag-chip";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -11,11 +10,12 @@ import {
   type LibraryFacets,
   type LibraryFilters,
   DEFAULT_FILTERS,
+  LIBRARY_VIEWS,
   isFiltered,
   kindTabs,
+  libraryView,
   toggle,
 } from "@/lib/library";
-import { LIFECYCLES } from "@/lib/lifecycle";
 import { cn } from "@/lib/utils";
 
 /** Delay before a typed search updates the URL and the query. */
@@ -95,8 +95,8 @@ function SearchBox({ value, onSearch }: { value: string; onSearch: (q: string) =
 }
 
 /**
- * Library filters (docs/plan.md 17.5, S8): kind tabs with their counts, search, lifecycle
- * toggles, tags. Counts are the facets of the current answer: what each value would leave.
+ * Library filters (docs/plan.md 17.5, S8; ST-21): kind tabs with their counts, search, how far
+ * along (all, in canon, in progress, archived), tags. Counts are the facets of the current answer: what each value would leave.
  */
 export function LibraryFilterBar({
   filters,
@@ -114,6 +114,7 @@ export function LibraryFilterBar({
     ...(facets?.tags ?? []).map((t) => t.tag),
     ...filters.tags.filter((t) => !tagCounts.has(t)),
   ];
+  const current = libraryView(filters);
   const set = (patch: Partial<LibraryFilters>) => onChange({ ...filters, ...patch });
 
   return (
@@ -147,26 +148,20 @@ export function LibraryFilterBar({
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <div
           role="group"
-          aria-label="Cycle de vie"
+          aria-label="Avancement"
           className="flex flex-wrap items-center gap-1"
           data-testid="lifecycle-filters"
         >
-          {LIFECYCLES.map((lifecycle) => (
+          {LIBRARY_VIEWS.map((view) => (
             <Toggle
-              key={lifecycle}
-              pressed={filters.lifecycles.includes(lifecycle)}
-              onClick={() => set({ lifecycles: toggle(filters.lifecycles, lifecycle) })}
-              className="px-1.5"
+              key={view.id}
+              pressed={current === view.id}
+              onClick={() => set({ lifecycles: [...view.lifecycles] })}
               data-testid="lifecycle-filter"
-              data-value={lifecycle}
+              data-value={view.id}
             >
-              {filters.lifecycles.includes(lifecycle) ? (
-                <SquareCheck aria-hidden="true" className="size-4 text-ink" />
-              ) : (
-                <Square aria-hidden="true" className="size-4 text-ink-muted" />
-              )}
-              <LifecycleBadge lifecycle={lifecycle} />
-              <Count n={facets?.lifecycles[lifecycle]} />
+              {view.label}{" "}
+              <Count n={view.lifecycles.reduce((n, l) => n + (facets?.lifecycles[l] ?? 0), 0)} />
             </Toggle>
           ))}
         </div>

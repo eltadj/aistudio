@@ -1,9 +1,10 @@
 "use client";
 
-import { BudgetBars, QuickActions, ToValidate } from "@/components/home/home-screen";
+import { QuickActions, ResumeHero, ToValidate } from "@/components/home/home-screen";
 import { DemoCard } from "@/components/start/start-screen";
 import { UniverseForm } from "@/components/start/universe-form";
 import { EMPTY_FORM, type UniverseForm as Form } from "@/lib/start";
+import { exploration, fingerprint } from "./lab-demo";
 
 // Frozen data for the S2 Start and S1 Home states (L2-10).
 const NOOP = () => {};
@@ -31,13 +32,6 @@ const FILLED: Form = {
   ],
 };
 
-const cap = (cap_usd: number, spent_usd: number, reserved_usd = 0) => ({
-  cap_usd,
-  spent_usd,
-  reserved_usd,
-  remaining_usd: Math.max(0, cap_usd - spent_usd - reserved_usd),
-});
-
 export function StartFormDemo() {
   return (
     <div className="grid gap-4 lg:grid-cols-3">
@@ -63,7 +57,22 @@ export function StartFormDemo() {
 
 export function HomePartsDemo() {
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid gap-4 lg:grid-cols-2">
+      <ResumeHero
+        exploration={exploration({
+          id: "x-arthur",
+          title: "Arthur Penn",
+          kind: "character",
+          step: 7,
+          generations: 3,
+        })}
+        href="/dev/ui"
+        imageSrc={fingerprint("#6f9a8a", 832, 1216, [1, 5, 12, 3, 9, 2, 0, 15])}
+      />
+      <ResumeHero
+        exploration={exploration({ id: "x-pluie", title: "Sous la pluie", kind: "free" })}
+        href="/dev/ui"
+      />
       <div className="flex flex-col gap-3">
         <QuickActions onNewCharacter={NOOP} onNewLocation={NOOP} onNewExploration={NOOP} />
         <QuickActions
@@ -72,10 +81,6 @@ export function HomePartsDemo() {
           onNewLocation={NOOP}
           onNewExploration={NOOP}
         />
-      </div>
-      <div className="flex flex-col gap-4 rounded-card border border-line bg-panel p-4">
-        <BudgetBars lab={cap(30, 4.2, 0.8)} daily={cap(50, 5)} />
-        <BudgetBars lab={cap(30, 24.5, 1.5)} daily={cap(50, 49.5, 1)} />
       </div>
       <div className="flex flex-col gap-4 rounded-card border border-line bg-panel p-4">
         <ToValidate references={0} changeSets={0} />

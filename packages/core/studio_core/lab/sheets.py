@@ -85,6 +85,7 @@ class PlannedCell:
 class PlannedSet:
     sheet_set: SheetSet
     cells: list[PlannedCell]
+    concept_id: UUID  # what its images start from
 
     @property
     def usd(self) -> Decimal:
@@ -338,7 +339,9 @@ class CharacterSheetService:
                 )
                 for cell in sheet_set.cells
             ]
-            planned.append(PlannedSet(sheet_set=sheet_set, cells=cells))
+            planned.append(
+                PlannedSet(sheet_set=sheet_set, cells=cells, concept_id=context.concept.id)
+            )
         return planned
 
     async def create(
@@ -360,6 +363,8 @@ class CharacterSheetService:
                         created_by=created_by,
                         sheet={
                             "sheet_id": str(sheet_id),
+                            # The concept it starts from: choosing another makes it dated.
+                            "concept_asset_id": str(item.concept_id),
                             "set": item.sheet_set.key,
                             "label": item.sheet_set.label,
                             "cells": [planned_cell.cell.to_json()],

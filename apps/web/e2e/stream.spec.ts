@@ -24,9 +24,7 @@ test.beforeEach(async ({ page }) => {
 test("a fake generation goes from the queue to done without a reload", async ({ page }) => {
   await page.evaluate(() => Object.assign(window, { sameDocument: true }));
   if ((await drawer(page).getAttribute("data-open")) !== "true") {
-    await drawer(page)
-      .getByRole("button", { name: /Afficher/ })
-      .click();
+    await page.getByTestId("jobs-indicator").click();
   }
   // The drawer starts with the universe's recent jobs (GET /jobs): count from there.
   const summary = page.getByTestId("jobs-summary");

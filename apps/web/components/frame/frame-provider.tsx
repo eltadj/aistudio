@@ -20,6 +20,7 @@ import {
   type FrameState,
   UNIVERSE_COOKIE,
   clampClaudeWidth,
+  clampStageWidth,
   serializeFrame,
 } from "@/lib/frame";
 
@@ -35,10 +36,11 @@ export interface ModeContext {
 
 interface FrameContextValue {
   frame: FrameState;
-  toggleRail: () => void;
   toggleClaude: () => void;
   toggleDrawer: () => void;
   setClaudeWidth: (width: number) => void;
+  /** Share of the Lab the chosen image takes, in %. */
+  setStageWidth: (width: number) => void;
   /** Universe of the universe spaces: the URL's, else the last one visited. */
   universe: string | null;
   /** Id of `universe`, once the universes are loaded. */
@@ -75,7 +77,7 @@ function writeCookie(name: string, value: string) {
 
 /**
  * State of the permanent frame (docs/plan.md 17.3). The server reads the same cookies, so a
- * reload renders the rail, the Claude panel and the jobs drawer as they were left.
+ * reload renders the Claude panel and the activity drawer as they were left.
  */
 export function FrameProvider({
   initialFrame,
@@ -125,10 +127,10 @@ export function FrameProvider({
   const value = useMemo<FrameContextValue>(
     () => ({
       frame,
-      toggleRail: () => update((f) => ({ railCollapsed: !f.railCollapsed })),
       toggleClaude: () => update((f) => ({ claudeOpen: !f.claudeOpen })),
       toggleDrawer: () => update((f) => ({ drawerOpen: !f.drawerOpen })),
       setClaudeWidth: (width) => update(() => ({ claudeWidth: clampClaudeWidth(width) })),
+      setStageWidth: (width) => update(() => ({ stageWidth: clampStageWidth(width) })),
       universe,
       universeId,
       chooseUniverse,

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, AudioLines, Check, SkipForward } from "lucide-react";
+import { AudioLines, Check } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { AudioPlayer } from "@/components/media/audio-player";
 import { PromptEditor } from "@/components/prompt/prompt-editor";
@@ -148,7 +148,7 @@ function DesignBlock({
  * Step 11, Voix (docs/plan.md 17.7; L1-09, minimal version): the voice's description
  * (Claude's from the profile, or written here), a test line, « Concevoir 3 voix » priced
  * first, the previews to listen to and compare, one chosen: it enters the capsule. The
- * voice can also wait (« Passer »).
+ * voice can also wait: the bar at the foot goes on without it.
  */
 export function VoiceStepView({
   editorKey,
@@ -165,8 +165,6 @@ export function VoiceStepView({
   disabled,
   srcOf,
   onChoose,
-  onSkip,
-  onContinue,
 }: {
   /** Changes when Claude's proposal replaces the description (the editor starts again). */
   editorKey: string;
@@ -186,8 +184,6 @@ export function VoiceStepView({
   disabled: boolean;
   srcOf: (assetId: string) => string;
   onChoose: (outputId: string) => void;
-  onSkip: () => void;
-  onContinue: () => void;
 }) {
   const shown = designs.slice(0, SHOWN);
   return (
@@ -199,22 +195,11 @@ export function VoiceStepView({
     >
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">
-          11 · Voix{" "}
+          Voix{" "}
           <span className="font-normal text-ink-muted">
             · décrire, écouter trois propositions, en choisir une
           </span>
         </h2>
-        {chosen ? (
-          <Button size="sm" data-testid="voice-to-capsule" onClick={onContinue}>
-            Vers la capsule
-            <ArrowRight aria-hidden="true" />
-          </Button>
-        ) : (
-          <Button size="sm" variant="ghost" data-testid="skip-voice" onClick={onSkip}>
-            <SkipForward aria-hidden="true" />
-            Passer (voix plus tard)
-          </Button>
-        )}
       </header>
 
       {chosen && (
@@ -304,13 +289,11 @@ export function VoiceStep({
   models,
   generations,
   disabled,
-  onContinue,
 }: {
   exploration: Exploration;
   models: readonly Model[];
   generations: readonly Generation[];
   disabled: boolean;
-  onContinue: () => void;
 }) {
   const entityId = exploration.entity_id;
   const profiles = useProfiles(entityId);
@@ -437,8 +420,6 @@ export function VoiceStep({
       disabled={disabled}
       srcOf={assetContentUrl}
       onChoose={(outputId) => choose.mutate(outputId)}
-      onSkip={onContinue}
-      onContinue={onContinue}
     />
   );
 }

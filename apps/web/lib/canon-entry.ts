@@ -5,6 +5,13 @@
  */
 import type { components } from "@studio/ts-types/api";
 import { kindName } from "./entity";
+import {
+  CORE_FIELDS,
+  PLACE_CORE_FIELDS,
+  PLACE_SURFACE_FIELDS,
+  SURFACE_FIELDS,
+  fieldLabel,
+} from "./journey";
 import type { Lifecycle } from "./lifecycle";
 
 type Schemas = components["schemas"];
@@ -35,7 +42,7 @@ export function canonPhase(lifecycle: Lifecycle, entry: CanonEntry | null | unde
 /** Why « Proposer au canon » is not offered yet, or null. */
 export function proposeBlocked(slug: string, approvedReferences: number): string | null {
   if (slug.startsWith(DRAFT_SLUG_PREFIX)) {
-    return "Son identifiant est encore provisoire : donnez-lui un nom à l’étape Structurer.";
+    return "Son identifiant est encore provisoire : donnez-lui un nom dans sa fiche.";
   }
   if (approvedReferences === 0) {
     return "Aucune référence approuvée : sa capsule serait vide (étape Références).";
@@ -52,6 +59,18 @@ export interface DiffLine {
 
 function plural(n: number, one: string, many: string): string {
   return `${n} ${n > 1 ? many : one}`;
+}
+
+const ATTR_FIELDS = [
+  ...SURFACE_FIELDS,
+  ...PLACE_SURFACE_FIELDS,
+  ...CORE_FIELDS,
+  ...PLACE_CORE_FIELDS,
+];
+
+/** The name a person reads for an attribute (« Tenue »), else its key. */
+function attrLabel(key: string): string {
+  return fieldLabel(ATTR_FIELDS, key);
 }
 
 /** One line of the diff card per op. `references` is the manifest's size, when known. */
@@ -74,7 +93,7 @@ export function diffLines(
         return { type, detail: parts.join(" · ") };
       }
       case "SurfaceAttributeSet":
-        return { type, detail: `${String(event.attr)} = ${String(event.value)}` };
+        return { type, detail: `${attrLabel(String(event.attr))} : ${String(event.value)}` };
       case "CapsuleVersionPublished": {
         const parts = [`v${String(event.version)}`];
         if (references !== undefined) parts.push(plural(references, "référence", "références"));

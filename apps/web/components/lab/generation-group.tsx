@@ -22,8 +22,11 @@ import {
 import { formatDuration, mediaRatio } from "@/lib/media";
 import { cn } from "@/lib/utils";
 
-/** Height of an output in the gallery; its width follows the media's real ratio. */
-export const OUTPUT_HEIGHT = 176;
+/** Narrowest tile of the gallery, by orientation: tiles fill the line at their real ratio. */
+const TILES = {
+  portrait: "grid-cols-[repeat(auto-fill,minmax(min(11rem,100%),1fr))]",
+  landscape: "grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))]",
+} as const;
 
 const OPERATOR_LABELS: Record<string, string> = {
   generate: "",
@@ -80,7 +83,6 @@ export function OutputCard({
       : stored.kind === "video"
         ? { ...stored, src: "", thumbSrc: src }
         : { ...stored, src, thumbSrc: null };
-  const width = Math.round(OUTPUT_HEIGHT * mediaRatio(item));
   return (
     <div
       data-testid="output-card"
@@ -105,12 +107,13 @@ export function OutputCard({
         onClick={onSelect}
         onDoubleClick={onOpen}
         data-output-button=""
-        className="block rounded-chip focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className="block w-full rounded-chip focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         <MediaCard
           item={item}
-          width={width}
-          height={OUTPUT_HEIGHT}
+          width={0}
+          height={0}
+          fluid
           overlay={
             output.state === "kept" ? (
               <span
@@ -132,7 +135,7 @@ export function OutputCard({
       {compare && (
         <label
           className={cn(
-            "absolute bottom-1 left-1 inline-flex items-center gap-1 rounded-chip bg-canvas/85 px-1.5 py-0.5 text-[0.6875rem] text-ink",
+            "absolute bottom-1.5 left-1.5 inline-flex items-center gap-1.5 rounded-chip bg-canvas/85 px-2 py-1 text-xs text-ink",
             !compare.picked && compare.full && "opacity-60",
           )}
           title={
@@ -148,14 +151,14 @@ export function OutputCard({
             onChange={compare.onToggle}
             aria-label={`Comparer ${item.label}`}
             data-testid="compare-toggle"
-            className="size-3 accent-current"
+            className="size-3.5 accent-current"
           />
           Comparer
         </label>
       )}
       <div
         className={cn(
-          "absolute top-1 right-1 flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100",
+          "absolute top-1.5 right-1.5 flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100",
           selected && "opacity-100",
         )}
       >
@@ -163,7 +166,7 @@ export function OutputCard({
           <Button
             variant="outline"
             size="icon-xs"
-            className="size-6 bg-canvas/85"
+            className="size-8 rounded-chip bg-canvas/85 [&_svg]:size-4"
             aria-label={`Garder ${item.label}`}
             title="Garder (K)"
             onClick={onKeep}
@@ -175,7 +178,7 @@ export function OutputCard({
           <Button
             variant="outline"
             size="icon-xs"
-            className="size-6 bg-canvas/85"
+            className="size-8 rounded-chip bg-canvas/85 [&_svg]:size-4"
             aria-label={`Rejeter ${item.label}`}
             title="Rejeter (X)"
             onClick={onReject}
@@ -280,7 +283,7 @@ export function GenerationGroup({
       data-generation-id={g.id}
       data-status={g.status}
       data-media={g.media}
-      className="flex flex-col gap-2 border-b border-line pb-4"
+      className="flex flex-col gap-2.5"
     >
       <header className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
         {operator && (
@@ -301,18 +304,20 @@ export function GenerationGroup({
             {video}
           </span>
         )}
-        <span>{modelName}</span>
         <CostChip
           usd={settled ? g.cost_usd : g.estimated_usd}
           state={settled ? "settled" : "estimate"}
         />
-        <time dateTime={g.created_at} className="tabular-nums">
+        <time dateTime={g.created_at} title={modelName} className="tabular-nums">
           {formatClock(g.created_at)}
         </time>
       </header>
       <StatusLine generation={g} />
       {(g.outputs.length > 0 || waiting > 0) && (
-        <ul className="flex flex-wrap gap-3" aria-label="Sorties">
+        <ul
+          className={cn("grid gap-3", ratio > 1 ? TILES.landscape : TILES.portrait)}
+          aria-label="Images"
+        >
           {g.outputs.map((o) => (
             <li key={o.id}>
               <OutputCard
@@ -334,7 +339,7 @@ export function GenerationGroup({
               <div
                 data-testid="output-skeleton"
                 className="animate-pulse rounded-chip bg-raised"
-                style={{ height: OUTPUT_HEIGHT, width: Math.round(OUTPUT_HEIGHT * ratio) }}
+                style={{ aspectRatio: String(ratio) }}
               />
             </li>
           ))}

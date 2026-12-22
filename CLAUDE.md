@@ -148,7 +148,13 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   on promote (a Lab output) or on `POST /entities/{id}/capsule` (any asset): added and approved by a person at once.
   A place has the same journey (ST-20, `journeyRail(kind)` in `lib/journey.ts`, no voice): its concepts start from
   `assist.location_directions` (one generation per direction, `journey/directions-panel.tsx`), its sheet sets and
-  checklist are `location` in `config/lab_presets.yaml` and `config/capsules.yaml`; `JourneyNext` names the next step.
+  checklist are `location` in `config/lab_presets.yaml` and `config/capsules.yaml`.
+  Workspace (ST-21, mockups in `docs/ux/st-21`): the chosen image is the stage (`lab/inspector.tsx`, `CellStage` for a
+  sheet), its technical details folded; the composer is docked. A journey shows phases (`journeyPhases(kind)`,
+  `JourneyPhases` and `JourneyViews`) and one `NextBar` (what is done, what is left, the one next action; words in
+  `lib/journey-next.ts`): never add a « Continuer » inside a step. A launch shows through `showLaunched`
+  (`lib/lab-queries.ts`): never await a list refresh in a launch mutation. Library views: `LIBRARY_VIEWS`. No milestone
+  name or internal word (job, change set, manifest) on screen outside « Détails techniques ».
   Design tokens live in `apps/web/app/globals.css`; reuse `components/studio` (LifecycleBadge,
   CostChip, RefChip…) and `components/ui` (shadcn/ui style) rather than restyling ad hoc. Show every
   new component state in `/dev/ui`.

@@ -3,7 +3,7 @@
 import { journeySubject } from "@/lib/journey";
 import { useMutation } from "@tanstack/react-query";
 import type { PromptDoc } from "@studio/ts-types/ir";
-import { ArrowRight, CircleAlert, ImagePlus, X } from "lucide-react";
+import { CircleAlert, ImagePlus, X } from "lucide-react";
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import { PromptEditor } from "@/components/prompt/prompt-editor";
 import { Thumb } from "@/components/studio/thumb";
@@ -22,16 +22,14 @@ const MAX_IMAGES = 20;
 /**
  * Step 2, Décrire (docs/plan.md 17.7): free text with mentions, and images dropped or chosen
  * (sketches, boards), hashed and deduplicated on upload. Saved as the exploration's brief as
- * soon as it settles; « Continuer » goes on to Structurer.
+ * soon as it settles, or when the step is left.
  */
 export function DescribeStep({
   exploration,
   disabled,
-  onContinue,
 }: {
   exploration: Exploration;
   disabled: boolean;
-  onContinue: () => void;
 }) {
   const update = useUpdateExploration(exploration.id);
   const [initial] = useState(() => {
@@ -54,6 +52,18 @@ export function DescribeStep({
     lastSent.current = json;
     save({ brief: settled });
   }, [settled, disabled, save]);
+  // Left before it settled: what was typed is saved all the same.
+  const latest = useRef({ brief, disabled });
+  useEffect(() => {
+    latest.current = { brief, disabled };
+  });
+  useEffect(
+    () => () => {
+      const { brief: last, disabled: off } = latest.current;
+      if (!off && JSON.stringify(last) !== lastSent.current) save({ brief: last });
+    },
+    [save],
+  );
 
   const upload = useMutation({
     mutationFn: uploadFile,
@@ -81,7 +91,7 @@ export function DescribeStep({
       className="flex flex-col gap-4 rounded-card border border-line bg-panel p-4"
     >
       <header className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold">2 · Décrire {journeySubject(exploration.kind)}</h2>
+        <h2 className="text-lg font-semibold">Décrivez {journeySubject(exploration.kind)}</h2>
         <span className="text-xs text-ink-muted" data-testid="brief-saved" aria-live="polite">
           {update.isError ? "" : pending ? "Enregistrement…" : "Enregistré"}
         </span>
@@ -171,23 +181,6 @@ export function DescribeStep({
           La description n’est pas enregistrée : {update.error.message}
         </p>
       )}
-      <div className="flex justify-end">
-        <Button
-          data-testid="describe-continue"
-          disabled={disabled}
-          onClick={() => {
-            const json = JSON.stringify(brief);
-            if (!disabled && json !== lastSent.current) {
-              lastSent.current = json;
-              save({ brief });
-            }
-            onContinue();
-          }}
-        >
-          Continuer
-          <ArrowRight aria-hidden="true" />
-        </Button>
-      </div>
     </section>
   );
 }

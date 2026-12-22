@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
 /**
  * A media in a `width` × `height` cell, drawn whole at its real ratio (docs/plan.md 17.13).
  * Videos load their metadata only and play muted while hovered; audio shows a waveform sign
- * and its duration. Without any source, a stable placeholder takes the media's place.
+ * and its duration. Without any source, a stable placeholder takes the media's place. `fluid`
+ * takes the width of its place instead, at the media's ratio (ST-21).
  */
 export function MediaCard({
   item,
@@ -17,17 +18,22 @@ export function MediaCard({
   height,
   overlay,
   className,
+  fluid = false,
 }: {
   item: MediaItem;
   width: number;
   height: number;
+  /** As wide as its place, at its own ratio; `width` and `height` then only size a placeholder. */
+  fluid?: boolean;
   /** Badges drawn over the media (anchor, selection, status). */
   overlay?: ReactNode;
   className?: string;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const box = fitBox(mediaRatio(item), width, height);
-  const style = { width: box.width, height: box.height };
+  const style = fluid
+    ? { width: "100%", height: "100%" }
+    : { width: box.width, height: box.height };
   const playable = item.kind === "video" && Boolean(item.src);
 
   const onEnter = () => {
@@ -100,13 +106,14 @@ export function MediaCard({
       data-id={item.id}
       onPointerEnter={onEnter}
       onPointerLeave={onLeave}
-      style={{ width, height }}
+      style={fluid ? { aspectRatio: String(mediaRatio(item)) } : { width, height }}
       className={cn(
         "relative flex items-center justify-center overflow-hidden rounded-chip bg-raised",
+        fluid && "w-full",
         className,
       )}
     >
-      <span className="block" style={placeholder ? style : undefined}>
+      <span className={cn("block", fluid && "size-full")} style={placeholder ? style : undefined}>
         {visual}
       </span>
       {item.kind !== "image" && (

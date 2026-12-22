@@ -1,19 +1,9 @@
 "use client";
 
-import {
-  Check,
-  Clapperboard,
-  Columns2,
-  Copy,
-  Expand,
-  ImageUp,
-  Shuffle,
-  SquareDashedMousePointer,
-  Star,
-  X,
-} from "lucide-react";
+import { Check, ChevronRight, Clapperboard, Copy, Shuffle, Star, X } from "lucide-react";
 import type { PromptDoc } from "@studio/ts-types/ir";
 import { type ReactNode, useState } from "react";
+import { AudioPlayer } from "@/components/media/audio-player";
 import { PromptView } from "@/components/prompt/prompt-view";
 import { CostChip } from "@/components/studio/cost-chip";
 import { Thumb } from "@/components/studio/thumb";
@@ -25,6 +15,7 @@ import {
   type Model,
   modelLabel,
   outputLabel,
+  outputMedia,
   shortHash,
   variationSpec,
 } from "@/lib/lab";
@@ -249,10 +240,65 @@ function Lineage({
   );
 }
 
+/** The chosen output at full size: an image opens the viewer, a video or a voice plays here. */
+function StageMedia({
+  output,
+  total,
+  onOpen,
+  src,
+}: {
+  output: GenerationOutput;
+  total: number;
+  onOpen: () => void;
+  src?: string;
+}) {
+  const item = outputMedia(output, total);
+  if (item.kind === "audio") {
+    return (
+      <div className="flex size-full items-center justify-center p-6">
+        <AudioPlayer src={item.src} durationMs={item.durationMs} label={item.label} />
+      </div>
+    );
+  }
+  if (item.kind === "video") {
+    return (
+      <video
+        key={output.id}
+        src={item.src}
+        poster={item.thumbSrc ?? undefined}
+        controls
+        loop
+        playsInline
+        preload="metadata"
+        data-testid="stage-video"
+        className="size-full object-contain"
+      />
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`Agrandir ${item.label}`}
+      className="block size-full cursor-zoom-in"
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- presigned media URLs */}
+      <img
+        src={src ?? item.src}
+        alt=""
+        data-testid="stage-image"
+        data-sha256={output.asset.sha256}
+        draggable={false}
+        className="size-full object-contain"
+      />
+    </button>
+  );
+}
+
 /**
- * The inspector (docs/plan.md S4): the selected output, its note and actions, and what made
- * it: the prompt sent, the references, the parameters, the exact provider request and its
- * sha256, and its lineage.
+ * The chosen output, large (docs/plan.md S4; ST-21): the image is the stage, its actions sit
+ * under it, and how it was made (model, prompt sent, references, parameters, exact request,
+ * hashes, lineage, note) waits in « Détails techniques », closed.
  */
 export function Inspector({
   output,
@@ -267,6 +313,7 @@ export function Inspector({
   variationOpen,
   onVariationOpen,
   onAnimate,
+  mediaSrc,
 }: {
   output: GenerationOutput | null;
   explorationId: string;
@@ -280,34 +327,43 @@ export function Inspector({
   /** The variation panel of the output (V opens it from the gallery). */
   variationOpen: boolean;
   onVariationOpen: (open: boolean) => void;
-  /** « Animer cette image » (A): the composer opens on a video of this image (ST-11). */
+  /** « Animer » (A): the composer opens on a video of this image (ST-11). */
   onAnimate?: (output: GenerationOutput) => void;
+  /** The image to show in place of the stored one (the /dev/ui gallery). */
+  mediaSrc?: string;
 }) {
   const generation = useGeneration(output?.generation_id ?? null);
   if (!output) {
     return (
-      <aside aria-label="Inspecteur" data-testid="inspector" className="p-4 text-sm text-ink-muted">
-        Choisissez une sortie pour voir comment elle a été faite.
+      <aside
+        aria-label="Image choisie"
+        data-testid="inspector"
+        className="flex h-full items-center justify-center p-6 text-center text-sm text-ink-muted"
+      >
+        Choisissez une image pour la voir en grand.
       </aside>
     );
   }
   const detail = generation.data?.id === output.generation_id ? generation.data : undefined;
   const model = detail ? (models.find((m) => m.backend_id === detail.backend_id) ?? null) : null;
   const total = detail?.n_outputs ?? output.index + 1;
+  const image = output.asset.kind === "image";
   const action = (
     label: string,
-    key: string,
+    key: string | null,
     icon: ReactNode,
-    onClick?: () => void,
-    later?: string,
+    onClick: () => void,
+    pressed?: boolean,
+    disabled = false,
   ) => (
     <Button
       variant="outline"
-      size="sm"
       onClick={onClick}
-      disabled={!onClick}
-      title={later ? `${label} : ${later}` : `${label} (${key})`}
-      aria-keyshortcuts={key === "Espace" ? "Space" : key}
+      disabled={disabled}
+      aria-pressed={pressed}
+      title={key ? `${label} (${key})` : label}
+      aria-keyshortcuts={key ?? undefined}
+      className={cn(pressed && "bg-approved-soft text-approved")}
     >
       {icon}
       {label}
@@ -315,46 +371,24 @@ export function Inspector({
   );
   return (
     <aside
-      aria-label="Inspecteur"
+      aria-label="Image choisie"
       data-testid="inspector"
       data-output-id={output.id}
-      className="flex flex-col gap-3 p-4"
+      className="flex h-full min-h-0 flex-col gap-3"
     >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">{outputLabel(output.index, total)}</h2>
-        <Rating value={output.rating} onChange={(r) => onRate(output, r)} />
+      <div className="relative min-h-40 flex-1 overflow-hidden rounded-card bg-panel">
+        <StageMedia output={output} total={total} onOpen={() => onOpen(output)} src={mediaSrc} />
       </div>
-      <div className="flex flex-wrap gap-1.5" aria-label="Actions sur la sortie" role="group">
-        {output.state !== "kept" &&
-          action("Garder", "K", <Check aria-hidden="true" />, () => onKeep(output))}
+      <div className="flex flex-wrap gap-2" aria-label="Actions sur l’image" role="group">
+        {output.state === "kept"
+          ? action("Gardée", null, <Check aria-hidden="true" />, () => {}, true, true)
+          : action("Garder", "K", <Check aria-hidden="true" />, () => onKeep(output))}
         {output.state !== "rejected" &&
           action("Rejeter", "X", <X aria-hidden="true" />, () => onReject(output))}
         {action("Variation", "V", <Shuffle aria-hidden="true" />, () => onVariationOpen(true))}
         {onAnimate &&
-          output.asset.kind === "image" &&
+          image &&
           action("Animer", "A", <Clapperboard aria-hidden="true" />, () => onAnimate(output))}
-        {action("Ouvrir", "Espace", <Expand aria-hidden="true" />, () => onOpen(output))}
-        {action(
-          "Modifier une zone",
-          "E",
-          <SquareDashedMousePointer aria-hidden="true" />,
-          undefined,
-          "l’outil de zone arrive avec la visionneuse complète (L2-03)",
-        )}
-        {action(
-          "Comparer",
-          "C",
-          <Columns2 aria-hidden="true" />,
-          undefined,
-          "la comparaison arrive avec le parcours guidé (L1-07)",
-        )}
-        {action(
-          "Promouvoir en référence",
-          "P",
-          <ImageUp aria-hidden="true" />,
-          undefined,
-          "la promotion arrive avec la planche des références (L1-08)",
-        )}
       </div>
       {variationOpen && detail && (
         <Variation
@@ -366,125 +400,151 @@ export function Inspector({
           onClose={() => onVariationOpen(false)}
         />
       )}
-      <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-xs">
-        <dt className="text-ink-muted">Sortie</dt>
-        <dd>
-          <CopyHash
-            value={output.asset.sha256}
-            label="le SHA-256 de la sortie"
-            testId="output-sha256"
-          />
-        </dd>
-        {detail && (
-          <>
-            <dt className="text-ink-muted">Modèle</dt>
-            <dd className="text-ink">{model ? modelLabel(model) : detail.model}</dd>
-            <dt className="text-ink-muted">Coût</dt>
-            <dd>
-              <CostChip
-                usd={detail.status === "completed" ? detail.cost_usd : detail.estimated_usd}
-                state={detail.status === "completed" ? "settled" : "estimate"}
-              />
-            </dd>
-          </>
-        )}
-      </dl>
       {generation.isError && (
         <p role="alert" className="text-xs text-danger">
           {generation.error.message}
         </p>
       )}
-      {detail && (
-        <div className="flex flex-col">
-          <Fold title="Prompt envoyé" testId="inspector-prompt">
-            {detail.prompt_doc && (
-              <PromptView prompt={detail.prompt_doc as PromptDoc} className="mb-2 text-xs" />
-            )}
-            <p className="font-mono text-[0.6875rem] whitespace-pre-wrap text-ink">
-              {detail.prompt}
-            </p>
-          </Fold>
-          <Fold
-            title={`Références (${detail.spec.references.length})`}
-            testId="inspector-references"
-          >
-            <ol className="flex flex-col gap-1">
-              {detail.spec.references.map((r, i) => (
-                <li
-                  key={r.item.asset_id}
-                  className="flex items-center gap-2"
-                  data-asset-id={r.item.asset_id}
-                  data-sha256={r.item.sha256}
-                >
-                  <span className="w-12 shrink-0 tabular-nums">@Image{i + 1}</span>
-                  <Thumb
-                    src={assetContentUrl(r.item.asset_id)}
-                    alt=""
-                    seed={r.item.asset_id}
-                    className="size-6"
+      <details
+        data-testid="inspector-details"
+        className="group/details max-h-1/2 shrink-0 overflow-y-auto rounded-card bg-panel"
+      >
+        <summary className="flex h-9 cursor-pointer list-none items-center gap-2 px-3 text-sm text-ink-muted select-none marker:hidden hover:text-ink">
+          <ChevronRight
+            aria-hidden="true"
+            className="size-4 transition-transform group-open/details:rotate-90"
+          />
+          Détails techniques
+        </summary>
+        <div className="flex flex-col gap-3 px-3 pb-3">
+          <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-xs">
+            <dt className="text-ink-muted">Image</dt>
+            <dd className="text-ink">{outputLabel(output.index, total)}</dd>
+            <dt className="text-ink-muted">Note</dt>
+            <dd>
+              <Rating value={output.rating} onChange={(r) => onRate(output, r)} />
+            </dd>
+            {detail && (
+              <>
+                <dt className="text-ink-muted">Modèle</dt>
+                <dd className="text-ink">{model ? modelLabel(model) : detail.model}</dd>
+                <dt className="text-ink-muted">Coût</dt>
+                <dd>
+                  <CostChip
+                    usd={detail.status === "completed" ? detail.cost_usd : detail.estimated_usd}
+                    state={detail.status === "completed" ? "settled" : "estimate"}
                   />
-                  <span className="truncate text-ink">{r.item.label}</span>
-                  <span>{REF_ROLE_LABELS[r.item.role]}</span>
-                  <span>{r.source === "auto" ? "auto" : "manuel"}</span>
-                  <code className="ml-auto font-mono text-[0.6875rem]">
-                    {shortHash(r.item.sha256)}
-                  </code>
-                </li>
-              ))}
-            </ol>
-          </Fold>
-          <Fold title="Paramètres" testId="inspector-params">
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-              <dt>Opération</dt>
-              <dd className="text-ink">{detail.spec.operator}</dd>
-              <dt>Sorties</dt>
-              <dd className="text-ink tabular-nums">{detail.spec.n_outputs}</dd>
-              {Object.entries(detail.spec.params).map(([name, value]) => (
-                <div key={name} className="contents">
-                  <dt>{name}</dt>
-                  <dd className="text-ink">{String(value)}</dd>
-                </div>
-              ))}
-              {detail.spec.planner_version && (
-                <>
-                  <dt>Planificateur</dt>
-                  <dd className="text-ink">{detail.spec.planner_version}</dd>
-                </>
-              )}
-            </dl>
-          </Fold>
-          <Fold title="Requête exacte" testId="inspector-request">
-            {detail.request ? (
-              <pre
-                className="max-h-72 overflow-auto rounded bg-raised p-2 font-mono text-[0.6875rem] break-all whitespace-pre-wrap text-ink"
-                data-testid="inspector-request-body"
-                tabIndex={0}
-                aria-label="Requête envoyée au fournisseur"
-              >
-                {JSON.stringify(detail.request, null, 2)}
-              </pre>
-            ) : (
-              <p>Pas encore écrite : elle l’est juste avant l’envoi au fournisseur.</p>
+                </dd>
+              </>
             )}
-          </Fold>
-          <div className="flex items-center justify-between gap-2 border-t border-line py-2 text-xs">
-            <span className="text-ink-muted">Hash de la requête</span>
-            {detail.request_hash ? (
+            <dt className="text-ink-muted">Empreinte</dt>
+            <dd>
               <CopyHash
-                value={detail.request_hash}
-                label="le hash de la requête"
-                testId="inspector-request-hash"
+                value={output.asset.sha256}
+                label="le SHA-256 de la sortie"
+                testId="output-sha256"
               />
-            ) : (
-              <span className="text-ink-muted">—</span>
-            )}
-          </div>
-          <div className="flex flex-col gap-1.5 border-t border-line py-2 text-xs">
-            <span className="font-medium text-ink">Lignage</span>
-            <Lineage detail={detail} output={output} onSelect={onSelect} />
-          </div>
+            </dd>
+          </dl>
+          {detail && <Origin detail={detail} output={output} onSelect={onSelect} />}
         </div>
-      )}
+      </details>
     </aside>
+  );
+}
+
+/** What made it: the prompt sent, the references, the parameters, the exact request, lineage. */
+function Origin({
+  detail,
+  output,
+  onSelect,
+}: {
+  detail: GenerationDetail;
+  output: GenerationOutput;
+  onSelect: (outputId: string) => void;
+}) {
+  return (
+    <div className="flex flex-col">
+      <Fold title="Prompt envoyé" testId="inspector-prompt">
+        {detail.prompt_doc && (
+          <PromptView prompt={detail.prompt_doc as PromptDoc} className="mb-2 text-xs" />
+        )}
+        <p className="font-mono text-[0.6875rem] whitespace-pre-wrap text-ink">{detail.prompt}</p>
+      </Fold>
+      <Fold title={`Références (${detail.spec.references.length})`} testId="inspector-references">
+        <ol className="flex flex-col gap-1">
+          {detail.spec.references.map((r, i) => (
+            <li
+              key={r.item.asset_id}
+              className="flex items-center gap-2"
+              data-asset-id={r.item.asset_id}
+              data-sha256={r.item.sha256}
+            >
+              <span className="w-12 shrink-0 tabular-nums">@Image{i + 1}</span>
+              <Thumb
+                src={assetContentUrl(r.item.asset_id)}
+                alt=""
+                seed={r.item.asset_id}
+                className="size-6"
+              />
+              <span className="truncate text-ink">{r.item.label}</span>
+              <span>{REF_ROLE_LABELS[r.item.role]}</span>
+              <span>{r.source === "auto" ? "auto" : "manuel"}</span>
+              <code className="ml-auto font-mono text-[0.6875rem]">{shortHash(r.item.sha256)}</code>
+            </li>
+          ))}
+        </ol>
+      </Fold>
+      <Fold title="Paramètres" testId="inspector-params">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+          <dt>Opération</dt>
+          <dd className="text-ink">{detail.spec.operator}</dd>
+          <dt>Sorties</dt>
+          <dd className="text-ink tabular-nums">{detail.spec.n_outputs}</dd>
+          {Object.entries(detail.spec.params).map(([name, value]) => (
+            <div key={name} className="contents">
+              <dt>{name}</dt>
+              <dd className="text-ink">{String(value)}</dd>
+            </div>
+          ))}
+          {detail.spec.planner_version && (
+            <>
+              <dt>Planificateur</dt>
+              <dd className="text-ink">{detail.spec.planner_version}</dd>
+            </>
+          )}
+        </dl>
+      </Fold>
+      <Fold title="Requête exacte" testId="inspector-request">
+        {detail.request ? (
+          <pre
+            className="max-h-72 overflow-auto rounded bg-raised p-2 font-mono text-[0.6875rem] break-all whitespace-pre-wrap text-ink"
+            data-testid="inspector-request-body"
+            tabIndex={0}
+            aria-label="Requête envoyée au fournisseur"
+          >
+            {JSON.stringify(detail.request, null, 2)}
+          </pre>
+        ) : (
+          <p>Pas encore écrite : elle l’est juste avant l’envoi au fournisseur.</p>
+        )}
+      </Fold>
+      <div className="flex items-center justify-between gap-2 border-t border-line py-2 text-xs">
+        <span className="text-ink-muted">Hash de la requête</span>
+        {detail.request_hash ? (
+          <CopyHash
+            value={detail.request_hash}
+            label="le hash de la requête"
+            testId="inspector-request-hash"
+          />
+        ) : (
+          <span className="text-ink-muted">—</span>
+        )}
+      </div>
+      <div className="flex flex-col gap-1.5 border-t border-line py-2 text-xs">
+        <span className="font-medium text-ink">Lignage</span>
+        <Lineage detail={detail} output={output} onSelect={onSelect} />
+      </div>
+    </div>
   );
 }

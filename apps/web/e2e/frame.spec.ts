@@ -6,11 +6,11 @@ import { login } from "./helpers";
 // The permanent frame (docs/plan.md 17.3, U1-02) on the seeded "Moon Laundromat" universe.
 
 const SPACES: [label: string, key: string, path: RegExp, heading: string | RegExp][] = [
-  ["Lab", "l", /\/u\/moon-laundromat\/lab$/, "Creative Lab"],
+  ["Creative Lab", "l", /\/u\/moon-laundromat\/lab$/, "Creative Lab"],
+  ["World Engine", "w", /\/u\/moon-laundromat\/world$/, "World Engine"],
   ["Bibliothèque", "b", /\/u\/moon-laundromat\/library$/, "Bibliothèque"],
-  ["Univers", "u", /\/u\/moon-laundromat\/world$/, "Univers"],
   ["Production", "p", /\/u\/moon-laundromat\/production$/, "Production"],
-  ["Validation", "v", /\/inbox$/, "Validation"],
+  ["À valider", "v", /\/inbox$/, "À valider"],
   ["Coûts", "c", /\/costs$/, "Coûts"],
   ["Accueil", "a", /\/$/, /Où en étions-nous/],
 ];
@@ -46,7 +46,7 @@ test("the rail reaches the seven spaces with the mouse", async ({ page }) => {
 
 test("G then a letter reaches the seven spaces from the keyboard", async ({ page }) => {
   // Wait for the rail to know the universe before typing.
-  await expect(rail(page).getByRole("link", { name: "Lab", exact: true })).toBeVisible();
+  await expect(rail(page).getByRole("link", { name: "Creative Lab", exact: true })).toBeVisible();
   for (const [label, key, path, heading] of SPACES) {
     await page.keyboard.press("g");
     await page.keyboard.press(key);
@@ -67,11 +67,12 @@ test("⌘K opens the palette; keys typed in a field are not shortcuts", async ({
   await expectSpace(page, "Bibliothèque", /\/u\/moon-laundromat\/library$/, "Bibliothèque");
 });
 
-test("the Claude panel, the drawer and the rail keep their state", async ({ page }) => {
+test("the Claude panel and the activity drawer keep their state", async ({ page }) => {
   await withoutPastJobs(page);
   const panel = page.getByTestId("chat-panel");
   const drawer = page.locator("#jobs-drawer");
   const nav = rail(page);
+  await nav.getByRole("link", { name: "Bibliothèque" }).click();
   await expect(panel).toHaveAttribute("data-open", "true");
   await expect(panel).toContainText("Claude");
 
@@ -79,15 +80,13 @@ test("the Claude panel, the drawer and the rail keep their state", async ({ page
   const handle = page.getByTestId("claude-resize");
   await handle.focus();
   for (let i = 0; i < 3; i += 1) await page.keyboard.press("ArrowLeft");
-  await expect(handle).toHaveAttribute("aria-valuenow", "400");
+  await expect(handle).toHaveAttribute("aria-valuenow", "368");
 
   await page.getByRole("button", { name: "Replier le panneau Claude" }).click();
   await expect(panel).toHaveAttribute("data-open", "false");
   await page.getByTestId("jobs-indicator").click();
   await expect(drawer).toHaveAttribute("data-open", "true");
   await expect(drawer).toContainText("Les générations lancées apparaissent ici");
-  await page.getByRole("button", { name: "Replier la navigation" }).click();
-  await expect(nav).toHaveAttribute("data-collapsed", "true");
 
   // Client navigation, then a full reload: nothing moves.
   await nav.getByRole("link", { name: "Production" }).click();
@@ -96,16 +95,18 @@ test("the Claude panel, the drawer and the rail keep their state", async ({ page
     if (reload) await page.reload();
     await expect(panel).toHaveAttribute("data-open", "false");
     await expect(drawer).toHaveAttribute("data-open", "true");
-    await expect(nav).toHaveAttribute("data-collapsed", "true");
   }
 
+  // Claude answers in the Lab and the library: elsewhere the panel leaves its place to the page.
   await page.keyboard.press("Control+j");
+  await expect(panel).toHaveAttribute("data-open", "false");
+  await nav.getByRole("link", { name: "Bibliothèque" }).click();
   await expect(panel).toHaveAttribute("data-open", "true");
-  await expect(page.getByTestId("claude-resize")).toHaveAttribute("aria-valuenow", "400");
-  await expect(panel).toContainText("Claude · Production");
+  await expect(page.getByTestId("claude-resize")).toHaveAttribute("aria-valuenow", "368");
+  await expect(panel).toContainText("Claude · Bibliothèque");
 });
 
-test("the top bar shows the universe, the mode, the budget and the jobs", async ({ page }) => {
+test("the top bar shows the universe, what is left to spend and the activity", async ({ page }) => {
   await withoutPastJobs(page);
   const switcher = page.getByTestId("universe-switcher");
   await expect(switcher).toContainText("Moon Laundromat");
@@ -117,24 +118,21 @@ test("the top bar shows the universe, the mode, the budget and the jobs", async 
   await page.getByRole("menuitem", { name: "Nouvel univers" }).click();
   await expect(page).toHaveURL(/\/welcome$/);
 
-  // No exploration or episode on screen: the mode has nothing to apply to.
-  const modes = page.getByTestId("mode-switcher").getByRole("radio");
-  await expect(modes).toHaveCount(3);
-  for (const mode of await modes.all()) await expect(mode).toBeDisabled();
+  // No exploration on screen: Claude's panel offers no mode, there is nothing to apply it to.
+  await expect(page.getByTestId("mode-switcher")).toHaveCount(0);
 
   const pill = page.getByTestId("budget-pill");
-  await expect(pill).toContainText("Lab");
-  await expect(pill).toContainText("/30 $");
-  await expect(pill).toContainText("Jour");
-  await expect(pill).toContainText("/150 $");
+  await expect(pill).toHaveText(/^Reste aujourd’hui\s*\d+,\d\d\s\$$/);
   await pill.click();
   const detail = page.getByRole("dialog", { name: "Détail du budget" });
   await expect(detail).toContainText("Creative Lab");
+  await expect(detail).toContainText(/\/ 30\s\$/);
+  await expect(detail).toContainText(/\/ 150\s\$/);
   await expect(detail).toContainText("confirmation");
   await page.keyboard.press("Escape");
 
-  await expect(page.getByTestId("jobs-indicator")).toHaveText("Aucun job");
-  await expect(page.getByTestId("jobs-summary")).toHaveText("Aucun job en cours");
+  await expect(page.getByTestId("jobs-indicator")).toHaveText("Activité");
+  await expect(page.getByTestId("jobs-summary")).toHaveText("Rien en cours");
 });
 
 test("old URLs redirect permanently to the new spaces", async ({ page }) => {
@@ -155,11 +153,12 @@ test("old URLs redirect permanently to the new spaces", async ({ page }) => {
   await expect(page).toHaveURL(/\/u\/moon-laundromat\/library\/mira$/);
   await expect(page.getByRole("heading", { name: "Mira" })).toBeVisible();
   await page.goto("/review");
-  await expect(page.getByTestId("inbox-tab")).toHaveAttribute("data-tab", "takes");
+  // The takes' queue comes with the production: the images are shown meanwhile.
+  await expect(page.getByTestId("inbox-tab")).toHaveAttribute("data-tab", "references");
 });
 
 test("the frame has no serious accessibility violation", async ({ page }) => {
-  await expect(page.getByTestId("budget-pill")).toContainText("Lab");
+  await expect(page.getByTestId("budget-pill")).toContainText("Reste aujourd’hui");
   const results = await new AxeBuilder({ page }).analyze();
   const serious = results.violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")

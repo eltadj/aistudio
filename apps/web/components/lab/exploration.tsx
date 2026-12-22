@@ -20,6 +20,10 @@ import { useSelection, useSelectionStore } from "@/components/selection-provider
 import { AddReference } from "@/components/capsule/add-reference";
 import { Viewer } from "@/components/media/viewer";
 import { Button } from "@/components/ui/button";
+import { Splitter } from "@/components/ui/splitter";
+import { useCapsuleBoard, useLastBuild } from "@/lib/capsule-queries";
+import { STAGE_WIDTH } from "@/lib/frame";
+import { journeyFacts } from "@/lib/journey-next";
 import {
   EXPLORATION_KIND_LABELS,
   type Exploration,
@@ -48,11 +52,13 @@ import {
   parseCompare,
   parseStep,
   isJourneyKind,
+  journeyPhases,
+  phaseIndex,
   railEntry,
   sheetBoard,
-  stepLabel,
   toggleCompare,
   withCompare,
+  withReferences,
   withStep,
 } from "@/lib/journey";
 import { useChooseConcept, useProfiles, useSheetChoices } from "@/lib/journey-queries";
@@ -69,7 +75,7 @@ import { CapsuleStep } from "./journey/capsule-step";
 import { CompareStep } from "./journey/compare-step";
 import { DescribeStep } from "./journey/describe-step";
 import { DirectionsPanel } from "./journey/directions-panel";
-import { JourneyNext, JourneyRail } from "./journey/journey-rail";
+import { JourneyPhases, JourneyViews, NextBar, type NextAction } from "./journey/journey-rail";
 import { ProfileStep } from "./journey/profile-step";
 import { ReferencesStep } from "./journey/references-step";
 import { VoiceStep } from "./journey/voice-step";
@@ -184,14 +190,30 @@ export function ExplorationScreen({
   const briefPrompt = exploration.data?.brief.prompt as PromptDoc | undefined;
   const openingPrompt = briefPrompt && !isEmptyPrompt(briefPrompt) ? briefPrompt : undefined;
 
+  const capsule = useCapsuleBoard(journey ? exploration.data?.entity_id : null);
+  const build = useLastBuild(journey ? exploration.data?.entity_id : null);
+  const { frame, setModeContext, setStageWidth } = useFrame();
+
   // Outside step 4 the journey reads every output not rejected (comparison, sheet, tags).
   const feed = useGenerationFeed(explorationId, showGallery ? filter : "all");
   const setOutput = useUpdateOutput();
 
   const generations = useMemo(() => (feed.data?.pages ?? []).flatMap((p) => p.items), [feed.data]);
+  // The journey's gallery holds its concepts: sheet images and voices have their own phase.
+  const concepts = useMemo(
+    () => (journey ? generations.filter((g) => !g.sheet && g.media !== "audio") : generations),
+    [journey, generations],
+  );
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = feed;
+  useEffect(() => {
+    // A page of nothing but sheet images: the concepts are further back.
+    if (showGallery && concepts.length === 0 && hasNextPage && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
+  }, [showGallery, concepts.length, hasNextPage, isFetchingNextPage, fetchNextPage]);
   const outputs = useMemo(
-    () => generations.flatMap((g) => g.outputs.map((o) => ({ output: o, total: g.n_outputs }))),
-    [generations],
+    () => concepts.flatMap((g) => g.outputs.map((o) => ({ output: o, total: g.n_outputs }))),
+    [concepts],
   );
   const ids = useMemo(() => outputs.map((o) => o.output.id), [outputs]);
   // Outputs as items of the global selection, in the gallery's order (⇧ click ranges).
@@ -208,7 +230,6 @@ export function ExplorationScreen({
   const [variationOpen, setVariationOpen] = useState(false);
 
   // The mode selector of the top bar belongs to this exploration while it is open.
-  const { setModeContext } = useFrame();
   const title = exploration.data?.title;
   const mode = exploration.data?.mode;
   const changeMode = update.mutate;
@@ -354,7 +375,10 @@ export function ExplorationScreen({
     return m ? modelLabel(m) : g.model;
   };
 
-  const sheet = sheetBoard(generations, sheetChoices.data ?? []);
+  const sheet = withReferences(
+    sheetBoard(generations, sheetChoices.data ?? []),
+    capsule.data ?? [],
+  );
   const sheetId = sheet.latestSheetId;
   const tagItems: TagItem[] = sheetId
     ? sheet.sets.flatMap((set) =>
@@ -378,7 +402,7 @@ export function ExplorationScreen({
     }
     switch (entry.key) {
       case "describe":
-        return <DescribeStep exploration={x} disabled={archived} onContinue={() => goTo(3)} />;
+        return <DescribeStep exploration={x} disabled={archived} />;
       case "structure":
         return (
           <ProfileStep
@@ -430,7 +454,6 @@ export function ExplorationScreen({
             generations={generations}
             disabled={archived}
             onSheet={() => goTo(7)}
-            onContinue={() => goTo(12)}
           />
         );
       case "voice":
@@ -440,7 +463,6 @@ export function ExplorationScreen({
             models={models}
             generations={generations}
             disabled={archived}
-            onContinue={() => goTo(12)}
           />
         );
       case "capsule":
@@ -449,9 +471,7 @@ export function ExplorationScreen({
             exploration={x}
             models={models}
             disabled={archived}
-            onReview={() => goTo(10)}
             onGenerated={() => goTo(7)}
-            onCanon={() => goTo(13)}
           />
         );
       case "canon":
@@ -487,24 +507,24 @@ export function ExplorationScreen({
         ))}
       </div>
     );
-  } else if (generations.length === 0) {
+  } else if (concepts.length === 0) {
     gallery = (
       <Notice>
         {filter === "kept"
-          ? "Aucune sortie gardée pour l’instant."
+          ? "Aucune image gardée pour l’instant."
           : filter === "rejected"
-            ? "Aucune sortie rejetée."
-            : "Rien de généré encore. Écrivez un prompt, mentionnez un personnage avec @, puis « Générer »."}
+            ? "Aucune image rejetée."
+            : "Vos images apparaîtront ici. Écrivez un prompt ci-dessous, mentionnez un personnage ou un lieu avec @, puis « Générer »."}
       </Notice>
     );
   } else {
     gallery = (
       <div
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-6"
         aria-busy={feed.isPlaceholderData || feed.isFetchingNextPage}
         data-testid="gallery"
       >
-        {generations.map((g) => (
+        {concepts.map((g) => (
           <GenerationGroup
             key={g.id}
             generation={g}
@@ -541,158 +561,255 @@ export function ExplorationScreen({
     );
   }
 
+  // ----- the foot of the journey: what is done, what remains, the one next action (ST-21)
+  const phases = journeyPhases(kind);
+  const following = phases[phaseIndex(step, kind) + 1];
+  const chosenId = e?.concept_asset_id ?? null;
+  const onConcept = Boolean(selected && chosenId && selected.asset.id === chosenId);
+  const cells = sheet.sets.flatMap((set) => set.cells);
+  const references = capsule.data ?? [];
+  const nextBar = (): NextAction => {
+    const facts = journeyFacts({
+      step,
+      kind,
+      name: e?.title ?? "",
+      described:
+        !isEmptyPrompt((briefPrompt ?? { segments: [] }) as PromptDoc) ||
+        (e?.brief.asset_ids?.length ?? 0) > 0,
+      profiled: (latestProfile?.revision ?? 1) > 1,
+      images: outputs.length,
+      kept: outputs.filter((o) => o.output.state === "kept").length,
+      comparing: compared.length,
+      concept: chosenId !== null,
+      onConcept,
+      sheet: {
+        total: cells.length,
+        made: cells.filter((c) => c.output).length,
+        validated: cells.filter((c) => c.reference === "approved").length,
+        waiting: cells.filter((c) => c.output && c.reference !== "approved").map((c) => c.label),
+        running: sheet.running,
+      },
+      references: {
+        approved: references.filter((i) => i.status === "approved").length,
+        candidates: references.filter((i) => i.status === "candidate").length,
+      },
+      voice: references.some((i) => i.role === "voice" && i.status === "approved"),
+      check: build.data
+        ? {
+            complete: build.data.complete,
+            missing: build.data.checks.filter((c) => c.required && !c.ok).map((c) => c.label),
+          }
+        : null,
+      inCanon: step >= 14,
+    });
+    const move = (label: string, to: number, testId?: string) => ({
+      label,
+      step: to,
+      testId,
+      onClick: () => goTo(to),
+    });
+    const onward = following
+      ? move(
+          following.key === "voice" ? "Passer à la voix" : "Passer au canon",
+          following.entries[0]!.step,
+        )
+      : undefined;
+    switch (railEntry(step, kind).key) {
+      case "describe":
+        return { ...facts, action: move("Passer à la fiche", 3) };
+      case "structure":
+        return { ...facts, action: move("Passer aux images", 4) };
+      case "concepts":
+        if (onConcept) return { ...facts, action: move("Continuer", 7) };
+        return {
+          ...facts,
+          action: {
+            label: chooseConcept.isPending ? "Un instant…" : "Choisir ce concept",
+            testId: "choose-selected",
+            disabled:
+              archived || chooseConcept.isPending || !selected || selected.asset.kind !== "image",
+            onClick: () =>
+              selected && chooseConcept.mutate(selected.id, { onSuccess: () => goTo(7) }),
+          },
+        };
+      case "compare":
+        return { ...facts, action: chosenId ? move("Continuer", 7) : undefined };
+      case "sheet":
+        return { ...facts, action: chosenId ? onward : move("Choisir un concept", 4) };
+      case "capsule":
+        return { ...facts, action: move("Faire entrer au canon", 13, "capsule-to-canon") };
+      case "canon":
+        return facts;
+      default:
+        return { ...facts, action: onward };
+    }
+  };
+  const compareButton = journey && step === 4 && compareIds.length > 0 && (
+    <Button
+      variant="outline"
+      size="lg"
+      data-testid="open-compare"
+      disabled={!canCompare(compareIds)}
+      title={canCompare(compareIds) ? undefined : "Cochez au moins deux images"}
+      onClick={() => goTo(5)}
+    >
+      <Columns2 aria-hidden="true" />
+      Comparer ({compareIds.length})
+    </Button>
+  );
+  const filters = showGallery && (concepts.length > 0 || filter !== "all") && (
+    <div
+      role="group"
+      aria-label="Filtre de la galerie"
+      className="flex rounded-chip bg-panel p-0.5"
+    >
+      {GALLERY_FILTERS.map((f) => (
+        <button
+          key={f.value}
+          type="button"
+          aria-pressed={filter === f.value}
+          data-value={f.value}
+          onClick={() => setGallery(f.value, null)}
+          className={cn(
+            "h-8 rounded-[calc(var(--radius-chip)-2px)] px-3 text-sm",
+            filter === f.value
+              ? "bg-overlay font-medium text-ink"
+              : "text-ink-muted hover:text-ink",
+          )}
+        >
+          {f.label}
+        </button>
+      ))}
+    </div>
+  );
+  const staged = showGallery && selected !== null;
+
   return (
-    <div className="flex h-full min-h-0">
-      <section
-        aria-label="Exploration"
-        className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6"
-      >
-        <header className="flex flex-wrap items-center gap-3">
-          <Button asChild variant="ghost" size="icon" aria-label="Retour aux explorations">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 flex-col gap-2 px-6 pt-4 pb-3">
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Button asChild variant="ghost" size="icon" aria-label="Retour au Creative Lab">
             <Link href={`/u/${universeSlug}/lab`}>
               <ArrowLeft aria-hidden="true" />
             </Link>
           </Button>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg font-semibold" data-testid="exploration-title">
-              {e?.title ?? "…"}
-            </h1>
-            {e && (
-              <p className="text-xs text-ink-muted">
-                {EXPLORATION_KIND_LABELS[e.kind]}
-                {journey && ` · ${stepLabel(step)} · ${railEntry(step, kind).label}`}
-                {archived && " · archivée"}
-              </p>
-            )}
-          </div>
+          <h1 className="min-w-0 truncate text-xl font-semibold" data-testid="exploration-title">
+            {e?.title ?? "…"}
+          </h1>
+          {e && (
+            <p className="text-sm text-ink-muted" data-testid="exploration-kind">
+              {EXPLORATION_KIND_LABELS[e.kind]}
+              {archived && " · archivé"}
+            </p>
+          )}
           {e && (
             <Button
-              variant="outline"
-              size="sm"
+              variant="ghost"
+              size={archived ? "sm" : "icon"}
+              aria-label={archived ? undefined : "Archiver"}
+              title={archived ? undefined : "Archiver"}
               disabled={update.isPending}
               onClick={() => update.mutate({ status: archived ? "active" : "archived" })}
             >
               {archived ? <ArchiveRestore aria-hidden="true" /> : <Archive aria-hidden="true" />}
-              {archived ? "Restaurer" : "Archiver"}
+              {archived && "Restaurer"}
             </Button>
           )}
+          <span className="flex-1" />
+          {!journey && filters}
+          {journey && e && (
+            <JourneyPhases
+              step={step}
+              kind={kind}
+              reached={e.step ?? step}
+              onStep={(next) => goTo(next)}
+            />
+          )}
         </header>
-        {update.isError && (
-          <p role="alert" className="text-xs text-danger">
-            {update.error.message}
+        {journey && e && (
+          <JourneyViews step={step} kind={kind} onStep={(next) => goTo(next)}>
+            {filters}
+          </JourneyViews>
+        )}
+        {(update.isError || setOutput.isError || chooseConcept.isError) && (
+          <p role="alert" className="text-sm text-danger">
+            {chooseConcept.isError && "Le concept n’est pas choisi : "}
+            {(update.error ?? setOutput.error ?? chooseConcept.error)?.message}
           </p>
         )}
-        {journey && e && (
-          <JourneyRail
-            step={step}
-            kind={kind}
-            reached={e.step ?? step}
-            onStep={(next) => goTo(next)}
-          />
-        )}
-        {showGallery && (
+      </div>
+
+      <div className="flex min-h-0 flex-1 px-6">
+        {staged && (
           <>
-            {journey && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold">4 · Concepts</h2>
-                <span className="flex items-center gap-2 text-xs text-ink-muted">
-                  Cochez « Comparer » sur 2 à 4 concepts
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    data-testid="open-compare"
-                    disabled={!canCompare(compareIds)}
-                    onClick={() => goTo(5)}
-                  >
-                    <Columns2 aria-hidden="true" />
-                    Comparer ({compareIds.length})
-                  </Button>
-                </span>
-              </div>
-            )}
-            {journey && kind === "location" && e && (
-              <DirectionsPanel
-                exploration={e}
-                models={models}
-                disabled={archived}
-                onLaunched={() => setGallery("all", null)}
-              />
-            )}
-            {universe.data && e && (
-              <Composer
-                key={
-                  animate
-                    ? `animate:${animate}`
-                    : journey
-                      ? (latestProfile?.id ?? "none")
-                      : "composer"
-                }
-                universeId={universe.data.id}
+            <div className="min-h-0 shrink-0 pb-4" style={{ width: `${frame.stageWidth}%` }}>
+              <Inspector
+                output={selected}
                 explorationId={explorationId}
-                disabled={archived}
+                models={models}
+                onKeep={(o) => decide(o, "kept")}
+                onReject={(o) => decide(o, "rejected")}
+                onRate={rate}
+                onOpen={open}
+                onSelect={select}
                 onLaunched={launched}
-                initialPrompt={
-                  animate ? animatePrompt(animate) : journey ? profilePrompt : openingPrompt
-                }
-                initialMedia={animate ? "video" : "image"}
+                variationOpen={variationOpen}
+                onVariationOpen={setVariationOpen}
+                onAnimate={(o) => animateImage(o.asset.id)}
               />
-            )}
-            <nav aria-label="Filtre de la galerie" className="flex items-center gap-1">
-              {GALLERY_FILTERS.map((f) => (
-                <button
-                  key={f.value}
-                  type="button"
-                  aria-pressed={filter === f.value}
-                  data-value={f.value}
-                  onClick={() => setGallery(f.value, null)}
-                  className={cn(
-                    "inline-flex h-7 items-center rounded-chip border px-2.5 text-xs transition-colors",
-                    filter === f.value
-                      ? "border-line-strong bg-overlay text-ink"
-                      : "border-transparent text-ink-muted hover:bg-raised hover:text-ink",
-                  )}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </nav>
-            {setOutput.isError && (
-              <p role="alert" className="text-xs text-danger">
-                {setOutput.error.message}
-              </p>
-            )}
-            {gallery}
+            </div>
+            <Splitter
+              label="Largeur de l’image choisie"
+              testId="stage-resize"
+              value={frame.stageWidth}
+              min={STAGE_WIDTH.min}
+              max={STAGE_WIDTH.max}
+              step={2}
+              perPixel={(handle) => 100 / (handle.parentElement?.clientWidth || 1000)}
+              onChange={setStageWidth}
+            />
           </>
         )}
-        {journey && e && !showGallery && stepPanel(e)}
-        {journey && e && <JourneyNext step={step} kind={kind} onStep={(next) => goTo(next)} />}
-        {chooseConcept.isError && (
-          <p role="alert" className="text-xs text-danger">
-            Le concept n’est pas choisi : {chooseConcept.error.message}
-          </p>
-        )}
-      </section>
-      <div
-        className={cn(
-          "w-80 shrink-0 overflow-y-auto border-l border-line bg-panel",
-          !showGallery && "hidden",
-        )}
-      >
-        <Inspector
-          output={selected}
-          explorationId={explorationId}
-          models={models}
-          onKeep={(o) => decide(o, "kept")}
-          onReject={(o) => decide(o, "rejected")}
-          onRate={rate}
-          onOpen={open}
-          onSelect={select}
-          onLaunched={launched}
-          variationOpen={variationOpen}
-          onVariationOpen={setVariationOpen}
-          onAnimate={(o) => animateImage(o.asset.id)}
-        />
+        <section
+          aria-label={showGallery ? "Images" : railEntry(step, kind).label}
+          data-testid="work-area"
+          // Focusable: it scrolls, and may hold nothing focusable.
+          tabIndex={0}
+          className="-mx-1 flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto px-1 pt-1 pb-5 outline-none"
+        >
+          {showGallery ? (
+            <>
+              {journey && kind === "location" && e && (
+                <DirectionsPanel
+                  exploration={e}
+                  models={models}
+                  disabled={archived}
+                  onLaunched={() => setGallery("all", null)}
+                />
+              )}
+              {gallery}
+            </>
+          ) : (
+            journey && e && stepPanel(e)
+          )}
+        </section>
       </div>
+
+      {showGallery && universe.data && e && (
+        <Composer
+          key={
+            animate ? `animate:${animate}` : journey ? (latestProfile?.id ?? "none") : "composer"
+          }
+          universeId={universe.data.id}
+          explorationId={explorationId}
+          disabled={archived}
+          onLaunched={launched}
+          initialPrompt={animate ? animatePrompt(animate) : journey ? profilePrompt : openingPrompt}
+          initialMedia={animate ? "video" : "image"}
+          roomy={feed.isSuccess && concepts.length === 0 && filter === "all"}
+        />
+      )}
+      {journey && e && <NextBar next={nextBar()}>{compareButton}</NextBar>}
       <Viewer
         items={outputs.map((o) => outputMedia(o.output, o.total))}
         index={viewerIndex}

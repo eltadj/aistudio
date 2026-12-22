@@ -43,6 +43,13 @@ import { cn } from "@/lib/utils";
 
 /** Branch of the published canon; episode branches arrive with episodes (M5). */
 const MAIN = "main";
+/** What each kind of change is called on screen; the event's own name stays in the data. */
+const OP_WORDS: Record<string, string> = {
+  EntityCreated: "Création",
+  CoreAttributeSet: "Trait permanent",
+  SurfaceAttributeSet: "Trait",
+  CapsuleVersionPublished: "Carte d’identité",
+};
 /** Reason recorded when « Modifier » takes the proposal back. */
 export const EDIT_REASON = "Retour aux étapes pour modifier";
 
@@ -83,7 +90,7 @@ function DiffCard({ entry, branch }: { entry: CanonEntry; branch: string }) {
       className="flex flex-col gap-3 rounded-chip border border-line bg-raised p-3"
     >
       <p className="text-sm">
-        Change set proposé sur <strong className="font-semibold">{branch}</strong>, à partir de :{" "}
+        Proposition sur <strong className="font-semibold">{branch}</strong>, à partir de :{" "}
         <strong className="font-semibold" data-testid="canon-start">
           {episodeLabel(entryEpisode(cs))}
         </strong>
@@ -93,13 +100,13 @@ function DiffCard({ entry, branch }: { entry: CanonEntry; branch: string }) {
           </span>
         )}
       </p>
-      <ol className="flex flex-col gap-1 font-mono text-xs" aria-label="Opérations">
+      <ol className="flex flex-col gap-1 text-sm" aria-label="Ce qui change">
         {lines.map((l, i) => (
           <li key={i} data-testid="canon-op" data-type={l.type} className="flex gap-2">
             <span aria-hidden="true" className="text-approved">
               +
             </span>
-            <span className="text-ink">{l.type}</span>
+            <span className="shrink-0 text-ink">{OP_WORDS[l.type] ?? l.type}</span>
             <span className="min-w-0 text-ink-muted">{l.detail}</span>
           </li>
         ))}
@@ -168,7 +175,7 @@ export function CanonStepView({
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const last = entry?.change_set;
-  const title = phase === "done" ? `14 · Au canon · ${name}` : `13 · Entrée au canon · ${name}`;
+  const title = phase === "done" ? `${name} est au canon` : `Faire entrer ${name} au canon`;
 
   return (
     <section
@@ -178,7 +185,7 @@ export function CanonStepView({
       className="flex flex-col gap-4 rounded-card border border-line bg-panel p-4"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
+        <h2 className="text-lg font-semibold">{title}</h2>
         <LifecycleBadge lifecycle={lifecycle} capsuleVersion={capsuleVersion} />
       </header>
 
@@ -218,10 +225,11 @@ export function CanonStepView({
             </label>
           </div>
           <ul data-testid="canon-preview" className="flex flex-col gap-1 text-xs text-ink-muted">
-            <li>+ la création de {name}, sur son identifiant actuel (les mentions le suivent)</li>
-            <li>+ les attributs de surface de son profil</li>
+            <li>{name} existe officiellement ; les mentions déjà écrites le suivent.</li>
+            <li>Sa fiche fait foi dans toute l’histoire.</li>
             <li>
-              + la capsule v1 : {references} référence{references > 1 ? "s" : ""} approuvée
+              Sa carte d’identité l’accompagne : {references} référence{references > 1 ? "s" : ""}{" "}
+              approuvée
               {references > 1 ? "s" : ""}
             </li>
           </ul>
@@ -233,7 +241,7 @@ export function CanonStepView({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Button variant="outline" size="sm" onClick={onBack}>
               <ArrowLeft aria-hidden="true" />
-              Revoir la capsule
+              Revoir la carte d’identité
             </Button>
             <div className="flex items-center gap-3">
               <span className="text-xs text-ink-muted">

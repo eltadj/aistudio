@@ -35,6 +35,7 @@ function useRefreshCanon() {
       queryClient.invalidateQueries({ queryKey: ["universes"] }),
       queryClient.invalidateQueries({ queryKey: mentionKeys.all }),
       queryClient.invalidateQueries({ queryKey: ["explorations"] }),
+      queryClient.invalidateQueries({ queryKey: ["change-sets"] }),
     ]);
 }
 

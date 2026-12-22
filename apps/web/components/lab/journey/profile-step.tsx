@@ -1,7 +1,7 @@
 "use client";
 
 import type { PromptDoc } from "@studio/ts-types/ir";
-import { ArrowRight, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { PromptView } from "@/components/prompt/prompt-view";
 import { Thumb } from "@/components/studio/thumb";
@@ -125,7 +125,7 @@ export function ProfileStep({
         className="flex flex-col gap-3 self-start rounded-card border border-line bg-panel p-4"
       >
         <header className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">3 · Votre description</h2>
+          <h2 className="text-sm font-semibold">Votre description</h2>
           <Button variant="ghost" size="sm" onClick={onEditDescription}>
             <Pencil aria-hidden="true" />
             Modifier
@@ -176,12 +176,8 @@ export function ProfileStep({
               applying={apply.isPending}
               disabled={disabled}
               onApply={onApply}
-              regenerate={structureButton("Restructurer avec Claude")}
+              regenerate={structureButton("Refaire la fiche avec Claude")}
             />
-            <Button variant="outline" className="self-end" onClick={onApplied}>
-              Continuer vers les concepts
-              <ArrowRight aria-hidden="true" />
-            </Button>
           </>
         ) : (
           <section
@@ -190,11 +186,11 @@ export function ProfileStep({
           >
             <h3 className="text-sm font-semibold text-claude-ink">Proposition de Claude</h3>
             <p className="text-sm text-ink-muted">
-              Claude lit la description et les images, puis propose un nom, une logline, le noyau
-              d’identité (silhouette, visage, palette), la surface, les interdits, des tags et le
-              prompt de génération en anglais. Rien n’est enregistré avant « Appliquer ».
+              Claude lit votre description et vos images, puis propose un nom, ce qui le rend
+              reconnaissable, ses couleurs et ce qu’il ne faut jamais faire. Vous corrigez, puis
+              vous appliquez ; rien n’est enregistré avant.
             </p>
-            {structureButton("Structurer avec Claude")}
+            {structureButton("Faire la fiche avec Claude")}
           </section>
         )}
         {slugKept && !proposal && (

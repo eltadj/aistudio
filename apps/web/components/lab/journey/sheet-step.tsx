@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   Ban,
-  BadgeCheck,
   Check,
   Images,
   Pause,
@@ -13,7 +12,7 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Zoomable } from "@/components/media/zoomable";
 import { CostChip } from "@/components/studio/cost-chip";
 import { TagChip } from "@/components/studio/tag-chip";
@@ -37,6 +36,7 @@ import {
   sheetRequest,
   tickedTotal,
   unkeptRequest,
+  datedCells,
 } from "@/lib/journey";
 import {
   type CellTarget,
@@ -60,14 +60,14 @@ import {
 } from "@/lib/lab";
 import { mediaRatio } from "@/lib/media";
 import { cn } from "@/lib/utils";
-import { useViewer } from "@/lib/viewer";
+import { isTypingTarget } from "@/lib/shortcuts";
+import { useViewer, useViewerStore } from "@/lib/viewer";
 import { LaunchButton } from "../launch-button";
 
 /** Sets ticked when the step opens, if the kind has them (docs/plan.md S5 wireframe). */
 const DEFAULT_SETS = ["views", "expressions", "perspectives", "elements"];
 /** Free cells a set takes (`SheetSetRequest.extra`). */
 const MAX_EXTRA = 6;
-const CELL_HEIGHT = 120;
 /** What a person types to add a cell, by the set's free field. */
 const FREE_PLACEHOLDERS: Record<string, string> = {
   expression: "expression libre",
@@ -118,29 +118,44 @@ export interface CellActions {
   busy: boolean;
 }
 
+/** What a cell shows of its place in the work: the word under its image, and its colour. */
+function cellStatus(cell: SheetCellView): { text: string; tone: string } | null {
+  if (cell.state === "waiting" || cell.state === "running") {
+    return {
+      text: cell.output ? "nouvelle version" : STATE_LABELS[cell.state],
+      tone: "text-ink-muted",
+    };
+  }
+  if (!cell.output) return { text: STATE_LABELS[cell.state], tone: "text-danger" };
+  if (cell.reference === "approved") return null; // the green check says it
+  if (cell.issues.length > 0) return { text: "à vérifier", tone: "text-candidate" };
+  return { text: "à valider", tone: "text-candidate" };
+}
+
+/**
+ * One cell of the sheet: its image as wide as its place, its name, where it stands. A click
+ * puts it on the stage; the check validates it at once (ST-21).
+ */
 function Cell({
   cell,
   src,
   actions,
-  onOpen,
+  current,
+  onSelect,
 }: {
   cell: SheetCellView;
   src?: string;
   actions?: CellActions;
-  /** Opens the viewer on this cell, among the sheet's (ST-18). */
-  onOpen?: () => void;
+  /** On the stage. */
+  current: boolean;
+  onSelect: () => void;
 }) {
-  const [versions, setVersions] = useState(false);
   const o = cell.output;
-  const ratio = o
-    ? mediaRatio({ kind: "image", width: o.asset.width, height: o.asset.height })
-    : 3 / 4;
+  const ratio = cellRatio(cell);
   const yaw = cell.attrs.view_yaw;
-  const width = Math.max(96, Math.round(CELL_HEIGHT * ratio));
   const making = cell.state === "waiting" || cell.state === "running";
-  const target = { set: cell.set, cell: cell.key };
-  const price = actions?.cellUsd[cell.set];
-  const free = cell.key.startsWith("free_");
+  const status = cellStatus(cell);
+  const approved = cell.reference === "approved";
   return (
     <li
       data-testid="sheet-cell"
@@ -153,179 +168,237 @@ function Cell({
       data-issues={cell.issues.join(" ") || undefined}
       data-versions={cell.versions.length}
       data-yaw={yaw ?? undefined}
-      className="flex flex-col gap-1"
-      style={{ width }}
+      className="group relative flex min-w-0 flex-col gap-1.5"
     >
-      <div
+      <button
+        type="button"
+        aria-pressed={current}
+        aria-label={`Voir ${cell.label}`}
+        title={yaw !== null && yaw !== undefined ? formatYaw(yaw) : undefined}
+        onClick={onSelect}
+        data-testid="cell-select"
+        style={{ aspectRatio: String(ratio) }}
         className={cn(
-          "relative overflow-hidden rounded-chip bg-raised",
-          cell.chosen && "ring-2 ring-approved",
-          !cell.chosen && cell.issues.length > 0 && "ring-1 ring-candidate",
-          making && !o && "animate-pulse",
+          "relative block w-full overflow-hidden rounded-chip bg-raised outline-offset-2",
+          current && "outline-2 outline-ink",
+          making && !o && "animate-pulse motion-reduce:animate-none",
         )}
-        style={{ height: CELL_HEIGHT, width }}
       >
         {o && (
-          <Zoomable label={cell.label} onOpen={() => onOpen?.()} className="h-full w-full">
-            <Thumb
-              src={src ?? assetContentUrl(o.asset.thumbnail_asset_id ?? o.asset.id)}
-              alt={cell.label}
-              seed={o.id}
-              ratio={String(ratio)}
-              rounded="rounded-none"
-              className="h-full w-full object-contain"
-            />
-          </Zoomable>
+          <Thumb
+            src={src ?? assetContentUrl(o.asset.thumbnail_asset_id ?? o.asset.id)}
+            alt={cell.label}
+            seed={o.id}
+            ratio={String(ratio)}
+            rounded="rounded-none"
+            className={cn("size-full object-contain", making && "opacity-40")}
+          />
         )}
-        {(!o || making) && (
-          <span className="absolute inset-x-1 bottom-1 rounded bg-canvas/70 px-1 text-[0.6875rem] text-ink-muted">
-            {o && making ? "Nouvelle version…" : STATE_LABELS[cell.state]}
-          </span>
+        {!o && !making && (
+          <AlertTriangle
+            aria-hidden="true"
+            className="absolute inset-0 m-auto size-6 text-danger"
+          />
         )}
-        {cell.reference === "approved" ? (
-          <span
-            className="absolute top-1 left-1 inline-flex items-center gap-0.5 rounded bg-approved-soft px-1 text-[0.6875rem] text-approved"
-            data-testid="cell-reference"
-            title="Référence approuvée de la capsule"
+      </button>
+      {approved ? (
+        <span
+          className="pointer-events-none absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-approved text-canvas"
+          data-testid="cell-reference"
+        >
+          <Check aria-hidden="true" className="size-4" strokeWidth={3} />
+          <span className="sr-only">Validée</span>
+        </span>
+      ) : (
+        o &&
+        actions?.approve && (
+          <button
+            type="button"
+            aria-label={`Valider ${cell.label}`}
+            title="Valider cette image"
+            disabled={actions.busy || making}
+            onClick={() => actions.approve?.({ set: cell.set, cell: cell.key }, o, cell.generation)}
+            className="absolute top-1.5 right-1.5 flex size-8 items-center justify-center rounded-full bg-canvas/85 text-ink opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-approved hover:text-canvas disabled:hidden"
           >
-            <BadgeCheck aria-hidden="true" className="size-3" />
-            Référence
+            <Check aria-hidden="true" className="size-4" />
+          </button>
+        )
+      )}
+      <span className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm leading-tight">
+        <span className="first-letter:uppercase">{cell.label}</span>
+        {status && (
+          <span className={cn("text-xs", status.tone)} data-testid="cell-status">
+            {status.text}
           </span>
-        ) : cell.chosen ? (
-          <span
-            className="absolute top-1 left-1 inline-flex items-center gap-0.5 rounded bg-approved-soft px-1 text-[0.6875rem] text-approved"
-            data-testid="cell-kept"
-          >
-            <Check aria-hidden="true" className="size-3" />
-            Gardée
-          </span>
-        ) : null}
-        {cell.issues.length > 0 && (
-          <span
-            className="absolute top-1 right-1 inline-flex items-center gap-0.5 rounded bg-candidate-soft px-1 text-[0.6875rem] text-candidate"
-            title={cell.issues.map((i) => ISSUE_TEXT[i]).join("\n")}
-            data-testid="cell-issues"
-          >
-            <AlertTriangle aria-hidden="true" className="size-3" />À vérifier
-          </span>
-        )}
-      </div>
-      <span className="text-xs leading-tight break-words text-ink">
-        {cell.label}
-        {yaw !== null && yaw !== undefined && (
-          <span className="ml-1 text-ink-muted tabular-nums">{formatYaw(yaw)}</span>
         )}
       </span>
+    </li>
+  );
+}
+
+function cellRatio(cell: SheetCellView): number {
+  const o = cell.output;
+  return o ? mediaRatio({ kind: "image", width: o.asset.width, height: o.asset.height }) : 3 / 4;
+}
+
+/** The chosen cell, large, with its actions by name and its earlier versions (ST-21). */
+function CellStage({
+  cell,
+  srcOf,
+  actions,
+  onOpen,
+}: {
+  cell: SheetCellView;
+  srcOf?: (output: GenerationOutput) => string | undefined;
+  actions?: CellActions;
+  /** Opens the viewer on this cell, among the sheet's (ST-18). */
+  onOpen: () => void;
+}) {
+  const o = cell.output;
+  const making = cell.state === "waiting" || cell.state === "running";
+  const target = { set: cell.set, cell: cell.key };
+  const price = actions?.cellUsd[cell.set];
+  const free = cell.key.startsWith("free_");
+  const failure = !o && !making ? cell.generation?.error : null;
+  return (
+    <section
+      aria-label={cell.label}
+      data-testid="cell-stage"
+      data-key={cell.key}
+      data-output-id={o?.id}
+      className="flex flex-col gap-3"
+    >
+      <div
+        className="relative flex max-h-[46vh] w-full items-center justify-center overflow-hidden rounded-card bg-panel"
+        style={{ aspectRatio: String(cellRatio(cell)) }}
+      >
+        {o ? (
+          <Zoomable label={cell.label} onOpen={onOpen} className="size-full">
+            {/* eslint-disable-next-line @next/next/no-img-element -- presigned media URLs */}
+            <img
+              src={srcOf?.(o) ?? assetContentUrl(o.asset.id)}
+              alt=""
+              data-testid="cell-stage-image"
+              draggable={false}
+              className="size-full object-contain"
+            />
+          </Zoomable>
+        ) : making ? (
+          <p className="text-sm text-ink-muted">{STATE_LABELS[cell.state]}…</p>
+        ) : (
+          <div className="flex flex-col items-center gap-2 p-6 text-center" role="status">
+            <AlertTriangle aria-hidden="true" className="size-7 text-danger" />
+            <p className="text-sm font-medium">
+              {failure?.title ?? failure?.message ?? STATE_LABELS[cell.state]}
+            </p>
+            {failure?.hint && <p className="text-sm text-ink-muted">{failure.hint}</p>}
+          </div>
+        )}
+      </div>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-base font-semibold first-letter:uppercase">{cell.label}</h3>
+        {cell.reference === "approved" ? (
+          <span className="text-sm text-approved">Validée</span>
+        ) : cell.chosen ? (
+          <span className="text-sm text-ink-muted" data-testid="cell-kept">
+            Gardée pour cette case
+          </span>
+        ) : null}
+      </div>
       {cell.issues.length > 0 && (
-        <ul className="text-[0.6875rem] leading-tight text-candidate">
+        <ul className="flex flex-col gap-1 text-sm text-candidate" data-testid="cell-issues">
           {cell.issues.map((i) => (
             <li key={i}>{ISSUE_TEXT[i]}</li>
           ))}
         </ul>
       )}
       {actions && (
-        <div className="flex flex-wrap items-center gap-0.5">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={`Actions sur ${cell.label}`}>
           {o && actions.approve && cell.reference !== "approved" && (
             <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={`Approuver ${cell.label} comme référence`}
-              title="Garder cette image pour la case et l’approuver comme référence de la capsule"
+              data-testid="stage-approve"
+              title="Valider (A)"
+              aria-keyshortcuts="A"
               disabled={actions.busy || making}
-              className="text-approved"
               onClick={() => actions.approve?.(target, o, cell.generation)}
             >
-              <BadgeCheck aria-hidden="true" />
-            </Button>
-          )}
-          {o && !cell.chosen && (
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={`Garder cette image pour ${cell.label}`}
-              title="Garder cette image pour la case"
-              disabled={actions.busy}
-              onClick={() => actions.keep(target, o, cell.generation)}
-            >
               <Check aria-hidden="true" />
-            </Button>
-          )}
-          {cell.chosen && (
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={`Ne plus garder l’image de ${cell.label}`}
-              title="Ne plus garder cette image"
-              disabled={actions.busy}
-              onClick={() => actions.clear(target)}
-            >
-              <X aria-hidden="true" />
+              Valider
             </Button>
           )}
           {actions.regenerate && !free && (
             <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={`Régénérer ${cell.label}`}
+              variant="outline"
+              data-testid="stage-regenerate"
               title={
                 price === undefined
-                  ? "Régénérer cette case"
-                  : `Régénérer cette case : environ ${formatUsd(price)}`
+                  ? "Refaire cette image"
+                  : `Refaire cette image : environ ${formatUsd(price)}`
               }
               disabled={actions.busy || making || price === undefined}
               onClick={() => actions.regenerate?.(cell)}
             >
               <RefreshCw aria-hidden="true" />
+              Refaire
+              {price !== undefined && <CostChip usd={price} state="estimate" />}
             </Button>
           )}
           <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={`Remplacer l’image de ${cell.label}`}
-            title="Remplacer par une autre image de l’exploration"
+            variant="outline"
+            data-testid="stage-replace"
+            title="Prendre une autre image de l’exploration"
             disabled={actions.busy}
             onClick={() => actions.replace(cell)}
           >
             <Images aria-hidden="true" />
+            Remplacer
           </Button>
-          {cell.versions.length > 1 && (
-            <button
-              type="button"
-              className="ml-auto text-[0.6875rem] text-ink-muted underline-offset-2 hover:underline"
-              aria-expanded={versions}
-              onClick={() => setVersions((v) => !v)}
+          {cell.chosen && (
+            <Button
+              variant="ghost"
+              data-testid="stage-clear"
+              title="Revenir à la dernière image faite pour cette case"
+              disabled={actions.busy}
+              onClick={() => actions.clear(target)}
             >
-              {cell.versions.length} versions
-            </button>
+              <X aria-hidden="true" />
+              Ne plus garder
+            </Button>
           )}
         </div>
       )}
-      {actions && versions && (
-        <ul className="flex flex-wrap gap-1" aria-label={`Versions de ${cell.label}`}>
-          {cell.versions.map((v) => (
-            <li key={v.id}>
-              <button
-                type="button"
-                title="Garder cette version"
-                data-testid="cell-version"
-                data-output-id={v.id}
-                className={cn("block overflow-hidden rounded", v.id === o?.id && "ring-1 ring-ink")}
-                disabled={actions.busy}
-                onClick={() => actions.keep(target, v, cell.generation)}
-              >
-                <Thumb
-                  src={assetContentUrl(v.asset.thumbnail_asset_id ?? v.asset.id)}
-                  alt={`${cell.label}, version`}
-                  seed={v.id}
-                  ratio="1"
-                  className="size-8 object-cover"
-                />
-              </button>
-            </li>
-          ))}
-        </ul>
+      {actions && cell.versions.length > 1 && (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs text-ink-muted">{cell.versions.length} versions</span>
+          <ul className="flex flex-wrap gap-2" aria-label={`Versions de ${cell.label}`}>
+            {cell.versions.map((v) => (
+              <li key={v.id}>
+                <button
+                  type="button"
+                  title="Prendre cette version"
+                  data-testid="cell-version"
+                  data-output-id={v.id}
+                  className={cn(
+                    "block overflow-hidden rounded-chip outline-offset-2",
+                    v.id === o?.id && "outline-2 outline-ink",
+                  )}
+                  disabled={actions.busy}
+                  onClick={() => actions.keep(target, v, cell.generation)}
+                >
+                  <Thumb
+                    src={srcOf?.(v) ?? assetContentUrl(v.asset.thumbnail_asset_id ?? v.asset.id)}
+                    alt={`${cell.label}, version`}
+                    seed={v.id}
+                    ratio="1"
+                    className="size-14 object-cover"
+                  />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-    </li>
+    </section>
   );
 }
 
@@ -357,6 +430,8 @@ export function SheetStep({
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState(false);
   const [paused, setPaused] = useState(false);
+  /** The sets to make: open until a first sheet exists, then behind « Ajouter des images ». */
+  const [setupOpen, setSetupOpen] = useState<boolean | null>(null);
 
   const concept = exploration.concept_asset_id;
   const extraCount = Object.values(extras).reduce((n, e) => n + e.length, 0);
@@ -419,7 +494,7 @@ export function SheetStep({
         className="flex flex-col items-start gap-3 rounded-card border border-dashed border-line p-6"
       >
         <p className="text-sm text-ink-muted">
-          La planche part du concept choisi : choisissez-en un à l’étape Comparer.
+          Ces images partent du concept choisi : choisissez-en un d’abord.
         </p>
         <Button variant="outline" onClick={onChooseConcept}>
           <ArrowLeft aria-hidden="true" />
@@ -433,7 +508,13 @@ export function SheetStep({
     model &&
     launch.mutate(
       { backend_id: model.backend_id, sets: request, confirm_usd: confirmUsd },
-      { onSettled: () => setConfirming(false), onSuccess: () => setPaused(false) },
+      {
+        onSettled: () => setConfirming(false),
+        onSuccess: () => {
+          setPaused(false);
+          setSetupOpen(null);
+        },
+      },
     );
   /** A relaunch of some cells, at the estimate shown on its button. */
   const relaunch = (sets: SheetSetRequest[]) => {
@@ -509,7 +590,7 @@ export function SheetStep({
       : chosen.length === 0
         ? "Cochez au moins un ensemble."
         : running
-          ? "Une planche est en cours : attendez-la ou annulez-la."
+          ? "Des images sont en cours : attendez-les ou annulez-les."
           : selected.isError
             ? selected.error.message
             : null;
@@ -528,11 +609,25 @@ export function SheetStep({
   const send_signal = (s: "pause" | "resume" | "cancel") =>
     sheetId && signal.mutate({ sheetId, signal: s }, { onSuccess: () => setPaused(s === "pause") });
 
+  const started = board.sets.length > 0;
+  const dated = datedCells(board.sets, concept);
+  const cells = board.sets.flatMap((s) => s.cells);
+  // A new concept and a sheet entirely from the former one: the next thing to do is to redo it.
+  const setup = setupOpen ?? (!started || (dated.length > 0 && dated.length === cells.length));
   return (
-    <div className="flex flex-col gap-4" data-testid="sheet-step">
+    <div className="flex flex-col gap-5" data-testid="sheet-step">
+      {dated.length > 0 && !running && (
+        <p role="status" data-testid="sheet-dated" className="text-sm text-candidate">
+          {dated.length === cells.length
+            ? "Ces images viennent du concept précédent : refaites-les à partir du nouveau."
+            : `${dated.length} image${dated.length > 1 ? "s viennent" : " vient"} du concept précédent.`}
+        </p>
+      )}
       <section
-        aria-label="Ensembles de la planche"
-        className="flex flex-col gap-3 rounded-card border border-line bg-panel p-4"
+        aria-label="Images à faire"
+        data-testid="sheet-setup"
+        hidden={!setup}
+        className="flex flex-col gap-4 rounded-card bg-panel p-5 [&[hidden]]:hidden"
       >
         <header className="flex flex-wrap items-center gap-3">
           <Thumb
@@ -542,9 +637,10 @@ export function SheetStep({
             ratio="3 / 4"
             className="w-12"
           />
-          <h2 className="mr-auto text-sm font-semibold">
-            7 · {exploration.kind === "location" ? "Perspectives et éléments fixes" : "Planche"}{" "}
-            depuis le concept choisi
+          <h2 className="mr-auto text-base font-semibold">
+            {exploration.kind === "location"
+              ? "Perspectives et éléments fixes, à partir du concept"
+              : "Vues et expressions, à partir du concept"}
           </h2>
           {images.length > 1 && (
             <select
@@ -650,7 +746,7 @@ export function SheetStep({
             />
           </span>
           <LaunchButton
-            label="Lancer la planche"
+            label="Lancer les images"
             testId="launch-sheet"
             estimate={chosen.length ? selected.data : undefined}
             estimating={selected.isFetching}
@@ -666,7 +762,7 @@ export function SheetStep({
         </footer>
         {launch.isError && (
           <p role="alert" className="text-xs text-danger">
-            La planche n’est pas partie : {launch.error.message}
+            Les images ne sont pas parties : {launch.error.message}
           </p>
         )}
       </section>
@@ -679,7 +775,7 @@ export function SheetStep({
         >
           <p className="font-medium text-ink">
             {pending.mode === "approve"
-              ? `Approuver cette image comme référence « ${pending.label} » ?`
+              ? `Valider cette image pour « ${pending.label} » ?`
               : `Garder cette image pour « ${pending.label} » ?`}
           </p>
           <ul className="list-disc pl-5 text-xs text-ink">
@@ -693,7 +789,7 @@ export function SheetStep({
               disabled={choose.isPending || approveCell.isPending}
               onClick={confirmPending}
             >
-              {pending.mode === "approve" ? "Approuver quand même" : "Garder quand même"}
+              {pending.mode === "approve" ? "Valider quand même" : "Garder quand même"}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setPending(null)}>
               Annuler
@@ -716,6 +812,7 @@ export function SheetStep({
           busy={signal.isPending}
           error={signal.isError ? signal.error.message : null}
           onSignal={send_signal}
+          onAdd={() => setSetupOpen(!setup)}
           entityId={exploration.entity_id}
           actions={actions}
           relaunch={
@@ -782,11 +879,21 @@ export function SheetStep({
   );
 }
 
+/** The next image a person has not validated yet, after `from`, going round. */
+export function nextToValidate(
+  cells: readonly SheetCellView[],
+  from: SheetCellView | null,
+): SheetCellView | null {
+  const at = from ? cells.findIndex((c) => c.set === from.set && c.key === from.key) : -1;
+  const round = [...cells.slice(at + 1), ...cells.slice(0, Math.max(0, at))];
+  return round.find((c) => c.output && c.reference !== "approved") ?? null;
+}
+
 /**
- * The cells of a sheet (step 7): a skeleton while a cell waits, its image with its label and
- * angle once stored, « Gardée » once a person kept it, a warning when its composition looks
- * wrong; « Pause », « Reprendre », « Annuler » while cells still run (the pause holds the next
- * cell), and the relaunch of the cells not kept.
+ * The cells of a sheet (step 7; ST-21): the chosen one large with its actions, every cell
+ * beside it with where it stands. Validating moves on to the next one to validate (A, arrows).
+ * « Pause », « Reprendre », « Annuler » while cells still run (the pause holds the next cell),
+ * and the relaunch of the cells not kept.
  */
 export function SheetProgress({
   sheetId,
@@ -798,6 +905,7 @@ export function SheetProgress({
   srcOf,
   actions,
   relaunch,
+  onAdd,
   entityId,
 }: {
   sheetId: string;
@@ -807,15 +915,34 @@ export function SheetProgress({
   error: string | null;
   onSignal: (signal: "pause" | "resume" | "cancel") => void;
   /** Images to show in place of the stored ones (the /dev/ui gallery). */
-  srcOf?: (cell: SheetCellView) => string | undefined;
+  srcOf?: (output: GenerationOutput) => string | undefined;
   actions?: CellActions;
   relaunch?: { cells: number; usd: number | null; onRelaunch: () => void };
+  /** Opens the choice of other sets and cells to make. */
+  onAdd?: () => void;
   /** The character the sheet is for: « Ajouter aux références » proposes it first. */
   entityId?: string | null;
 }) {
   const running = board.running;
   const progress = sheetProgress(board.sets);
-  const kept = board.sets.flatMap((s) => s.cells).filter((c) => c.chosen).length;
+  const all = board.sets.flatMap((s) => s.cells);
+  const kept = all.filter((c) => c.chosen).length;
+  const [picked, setPicked] = useState<string | null>(null);
+  const idOf = (c: SheetCellView) => `${c.set}/${c.key}`;
+  const current =
+    all.find((c) => idOf(c) === picked) ?? nextToValidate(all, null) ?? all[0] ?? null;
+  // Validating from here moves on; a refusal or a doubt keeps the message on screen.
+  const flow: CellActions | undefined = actions && {
+    ...actions,
+    approve: actions.approve
+      ? (target, output, generation) => {
+          const cell = all.find((c) => c.set === target.set && c.key === target.cell) ?? null;
+          actions.approve!(target, output, generation);
+          const next = nextToValidate(all, cell);
+          if (next && cell && current && idOf(cell) === idOf(current)) setPicked(idOf(next));
+        }
+      : undefined,
+  };
   // The viewer walks every cell with an image, set after set: the whole sheet, or one cell.
   const shown = board.sets.flatMap((s) =>
     s.cells.flatMap((c) => (c.output ? [{ cell: c, setLabel: s.label, output: c.output }] : [])),
@@ -826,9 +953,10 @@ export function SheetProgress({
       outputId: output.id,
       entityId,
     };
-    const own = srcOf?.(cell);
+    const own = srcOf?.(output);
     return own ? { ...item, src: own, thumbSrc: own } : item;
   });
+  const viewing = useViewerStore((v) => v.items.length > 0);
   const openViewer = useViewer(
     media,
     actions
@@ -841,55 +969,80 @@ export function SheetProgress({
       : undefined,
   );
   const open = (cell: SheetCellView) => openViewer(shown.findIndex((s) => s.cell === cell));
+
+  const keyboard = Boolean(actions) && !viewing;
+  useEffect(() => {
+    if (!keyboard) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return;
+      if (!current) return;
+      const at = all.indexOf(current);
+      if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        const to = all[at + (event.key === "ArrowRight" ? 1 : -1)];
+        if (!to) return;
+        setPicked(idOf(to));
+      } else if (
+        event.key.toLowerCase() === "a" &&
+        current.output &&
+        current.reference !== "approved" &&
+        flow?.approve &&
+        !flow.busy
+      ) {
+        flow.approve({ set: current.set, cell: current.key }, current.output, current.generation);
+      } else return;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   return (
     <section
-      aria-label="Progression de la planche"
+      aria-label="Planche"
       data-testid="sheet-progress"
       data-sheet-id={sheetId}
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-4"
     >
       <header className="flex flex-wrap items-center gap-2">
-        <h3 className="mr-auto text-sm font-semibold">
-          Planche ·{" "}
-          <span className="tabular-nums" data-testid="sheet-count">
+        <p className="mr-auto text-sm text-ink-muted">
+          <span className="font-medium text-ink tabular-nums" data-testid="sheet-count">
             {progress.done}/{progress.total}
           </span>{" "}
-          cases ·{" "}
-          <span className="tabular-nums" data-testid="sheet-kept">
+          images prêtes,{" "}
+          <span className="font-medium text-ink tabular-nums" data-testid="sheet-kept">
             {kept}
           </span>{" "}
           gardée{kept > 1 ? "s" : ""}
-        </h3>
+        </p>
+        {onAdd && !running && (
+          <Button variant="outline" data-testid="sheet-add" onClick={onAdd}>
+            <Plus aria-hidden="true" />
+            Ajouter des images
+          </Button>
+        )}
         {relaunch && (
           <Button
             variant="outline"
-            size="sm"
             data-testid="relaunch-unkept"
             disabled={busy || actions?.busy || relaunch.usd === null}
             onClick={relaunch.onRelaunch}
           >
             <RefreshCw aria-hidden="true" />
-            Refaire les {relaunch.cells} cases non gardées
+            Refaire les {relaunch.cells} non gardées
             {relaunch.usd !== null && <CostChip usd={relaunch.usd} state="estimate" />}
           </Button>
         )}
         {running && (
           <>
             {paused ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => onSignal("resume")}
-              >
+              <Button variant="outline" disabled={busy} onClick={() => onSignal("resume")}>
                 <Play aria-hidden="true" />
                 Reprendre
               </Button>
             ) : (
               <Button
                 variant="outline"
-                size="sm"
-                title="La pause prend effet après la case en cours"
+                title="La pause prend effet après l’image en cours"
                 disabled={busy}
                 onClick={() => onSignal("pause")}
               >
@@ -897,7 +1050,7 @@ export function SheetProgress({
                 Pause
               </Button>
             )}
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => onSignal("cancel")}>
+            <Button variant="outline" disabled={busy} onClick={() => onSignal("cancel")}>
               <Ban aria-hidden="true" />
               Annuler
             </Button>
@@ -905,31 +1058,57 @@ export function SheetProgress({
         )}
       </header>
       {paused && running && (
-        <p role="status" className="text-xs text-ink-muted">
-          En pause : la case en cours se termine, les suivantes attendent « Reprendre ».
+        <p role="status" className="text-sm text-ink-muted">
+          En pause : l’image en cours se termine, les suivantes attendent « Reprendre ».
         </p>
       )}
       {error && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
-      {board.sets.map((s) => (
-        <div key={s.set} className="flex flex-col gap-1.5" data-set={s.set}>
-          <span className="text-xs font-medium text-ink">{s.label}</span>
-          <ul className="flex flex-wrap gap-3" aria-label={s.label}>
-            {s.cells.map((c) => (
-              <Cell
-                key={c.key}
-                cell={c}
-                src={srcOf?.(c)}
-                actions={actions}
-                onOpen={() => open(c)}
+      <div className="@container">
+        <div className="flex flex-col gap-6 @3xl:flex-row">
+          {current && (
+            <div className="w-full shrink-0 @3xl:sticky @3xl:top-0 @3xl:w-2/5 @3xl:max-w-lg @3xl:self-start">
+              <CellStage
+                key={idOf(current)}
+                cell={current}
+                srcOf={srcOf}
+                actions={flow}
+                onOpen={() => open(current)}
               />
+            </div>
+          )}
+          <div className="flex min-w-0 flex-1 flex-col gap-6">
+            {board.sets.map((s) => (
+              <div key={s.set} className="flex flex-col gap-3" data-set={s.set}>
+                <h2 className="text-base font-semibold">{s.label}</h2>
+                <ul
+                  className={cn(
+                    "grid gap-3",
+                    s.cells.some((c) => cellRatio(c) > 1)
+                      ? "grid-cols-[repeat(auto-fill,minmax(min(13rem,100%),1fr))]"
+                      : "grid-cols-[repeat(auto-fill,minmax(min(8rem,100%),1fr))]",
+                  )}
+                  aria-label={s.label}
+                >
+                  {s.cells.map((c) => (
+                    <Cell
+                      key={c.key}
+                      cell={c}
+                      src={c.output ? srcOf?.(c.output) : undefined}
+                      actions={flow}
+                      current={c === current}
+                      onSelect={() => setPicked(idOf(c))}
+                    />
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
         </div>
-      ))}
+      </div>
     </section>
   );
 }
@@ -959,8 +1138,8 @@ function CellViewerActions({
           disabled={actions.busy || making}
           onClick={() => actions.approve?.(target, o, cell.generation)}
         >
-          <BadgeCheck aria-hidden="true" />
-          Approuver comme référence
+          <Check aria-hidden="true" />
+          Valider
         </Button>
       )}
       {!cell.chosen && (
@@ -987,7 +1166,7 @@ function CellViewerActions({
           }}
         >
           <RefreshCw aria-hidden="true" />
-          Régénérer
+          Refaire
           {price !== undefined && <CostChip usd={price} state="estimate" />}
         </Button>
       )}

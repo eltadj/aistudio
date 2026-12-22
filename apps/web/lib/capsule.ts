@@ -5,8 +5,9 @@
  * unit-tested.
  */
 import type { components } from "@studio/ts-types/api";
-import { formatYaw, yawLabel } from "./format";
+import { yawLabel } from "./format";
 import type { GenerationOutput } from "./lab";
+import { EXPRESSIONS, POSES } from "./meta";
 
 type Schemas = components["schemas"];
 export type CapsuleItem = Schemas["CapsuleItemOut"];
@@ -84,6 +85,17 @@ function yawRank(yaw: number | null | undefined): number {
   return a * 2 + (yaw > 0 ? 1 : 0);
 }
 
+/** « Trois-quarts gauche »: an angle in words, with its side. */
+function sidedYaw(yaw: number): string {
+  const label = yawLabel(yaw);
+  return label === "Face" || label === "Dos" ? label : `${label} ${yaw < 0 ? "gauche" : "droit"}`;
+}
+
+/** The French name of a known value, else the words a person typed. */
+function choiceLabel(choices: readonly { value: string; label: string }[], value: string): string {
+  return choices.find((c) => c.value === value)?.label ?? value;
+}
+
 /** The caption of a reference: role, angle (or expression, pose), outfit. */
 export function referenceLabel(
   item: Pick<CapsuleItem, "role" | "is_anchor" | "view_yaw" | "attrs" | "outfit_slug">,
@@ -92,10 +104,10 @@ export function referenceLabel(
     item.is_anchor && item.role !== "anchor" ? "Ancre" : ROLE_NAMES[item.role],
   ];
   if (item.view_yaw !== null && item.view_yaw !== undefined) {
-    parts.push(`${yawLabel(item.view_yaw)} ${formatYaw(item.view_yaw)}`);
+    parts.push(sidedYaw(item.view_yaw));
   }
-  if (item.attrs.expression) parts.push(item.attrs.expression);
-  if (item.attrs.pose) parts.push(item.attrs.pose);
+  if (item.attrs.expression) parts.push(choiceLabel(EXPRESSIONS, item.attrs.expression));
+  if (item.attrs.pose) parts.push(choiceLabel(POSES, item.attrs.pose));
   if (item.outfit_slug) parts.push(item.outfit_slug);
   return parts.join(" · ");
 }

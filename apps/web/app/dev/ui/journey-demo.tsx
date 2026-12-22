@@ -8,7 +8,7 @@ import { useState } from "react";
 import { GenerationGroup } from "@/components/lab/generation-group";
 import { CompareStep } from "@/components/lab/journey/compare-step";
 import { DirectionsView } from "@/components/lab/journey/directions-panel";
-import { JourneyNext, JourneyRail } from "@/components/lab/journey/journey-rail";
+import { JourneyPhases, JourneyViews, NextBar } from "@/components/lab/journey/journey-rail";
 import { ProfileCard } from "@/components/lab/journey/profile-card";
 import { type CellActions, OldSheets, SheetProgress } from "@/components/lab/journey/sheet-step";
 import { LaunchButton } from "@/components/lab/launch-button";
@@ -51,9 +51,12 @@ function outputSrc(o: Pick<GenerationOutput, "index">): string {
 export function JourneyRailDemo() {
   return (
     <div className="flex flex-col gap-3">
-      <JourneyRail step={2} reached={2} onStep={noop} />
-      <JourneyRail step={7} reached={8} onStep={noop} />
-      <JourneyRail step={10} reached={9} onStep={noop} />
+      <JourneyPhases step={2} reached={2} onStep={noop} />
+      <JourneyViews step={2} onStep={noop} />
+      <JourneyPhases step={7} reached={8} onStep={noop} />
+      <JourneyViews step={7} onStep={noop} />
+      <JourneyPhases step={10} reached={9} onStep={noop} />
+      <JourneyViews step={10} onStep={noop} />
     </div>
   );
 }
@@ -92,7 +95,8 @@ export function PlaceJourneyDemo() {
   const [picked, setPicked] = useState([0, 1, 3]);
   return (
     <div className="flex flex-col gap-3">
-      <JourneyRail kind="location" step={4} reached={4} onStep={noop} />
+      <JourneyPhases kind="location" step={4} reached={4} onStep={noop} />
+      <JourneyViews kind="location" step={4} onStep={noop} />
       <DirectionsView
         directions={DIRECTIONS}
         picked={picked}
@@ -101,7 +105,19 @@ export function PlaceJourneyDemo() {
           setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i].sort()))
         }
       />
-      <JourneyNext kind="location" step={4} onStep={noop} />
+      <NextBar
+        next={{
+          done: "4 images, 1 gardée",
+          left: "Le concept choisi sert de base à toutes les perspectives.",
+          action: { label: "Choisir ce concept", onClick: noop },
+        }}
+      />
+      <NextBar
+        next={{
+          done: "Dernière étape",
+          left: "Au canon, toute modification passera par votre accord.",
+        }}
+      />
     </div>
   );
 }
@@ -368,7 +384,6 @@ const ACTIONS: CellActions = {
 };
 
 export function SheetProgressDemo() {
-  const src = (cell: SheetCellView) => (cell.output ? outputSrc(cell.output) : undefined);
   return (
     <div className="flex flex-col gap-6">
       <SheetProgress
@@ -378,7 +393,7 @@ export function SheetProgressDemo() {
         busy={false}
         error={null}
         onSignal={noop}
-        srcOf={src}
+        srcOf={outputSrc}
         actions={ACTIONS}
       />
       <SheetProgress
@@ -388,7 +403,7 @@ export function SheetProgressDemo() {
         busy={false}
         error={null}
         onSignal={noop}
-        srcOf={src}
+        srcOf={outputSrc}
         relaunch={{ cells: 11, usd: 0.44, onRelaunch: noop }}
       />
       <SheetProgress
@@ -398,7 +413,7 @@ export function SheetProgressDemo() {
         busy={false}
         error={null}
         onSignal={noop}
-        srcOf={src}
+        srcOf={outputSrc}
       />
       <SheetProgress
         sheetId="s-3"
@@ -407,7 +422,7 @@ export function SheetProgressDemo() {
         busy={false}
         error="Le signal n’est pas parti : l’orchestrateur ne répond pas."
         onSignal={noop}
-        srcOf={src}
+        srcOf={outputSrc}
       />
       <OldSheets images={OLD_IMAGES} busy={false} onKeep={noop} srcOf={outputSrc} />
     </div>

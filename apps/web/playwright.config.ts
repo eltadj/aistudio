@@ -18,6 +18,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "off",
+    // A control that never becomes usable fails the test soon, with the reason.
+    actionTimeout: 20_000,
     // Same frozen conditions as the captures: no motion, fixed locale and time zone.
     reducedMotion: "reduce",
     locale: "fr-FR",

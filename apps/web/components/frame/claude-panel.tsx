@@ -39,6 +39,14 @@ import { isEmptyPrompt, toApiPromptDoc } from "@/lib/prompt-doc";
 import { workspaceOf } from "@/lib/selection";
 import { activeSpace, spaceById } from "@/lib/spaces";
 import { useFrame } from "./frame-provider";
+import { ModeSwitcher } from "./mode-switcher";
+
+/** Whether the panel takes its width: opened by the person, and Claude answers here (ST-21). */
+export function useClaudeOpen(): boolean {
+  const { frame } = useFrame();
+  const pathname = usePathname();
+  return frame.claudeOpen && chatAvailable(workspaceOf(activeSpace(pathname)));
+}
 
 /**
  * Claude panel (docs/plan.md 14 and 17.3, revision 2): permanent, resizable, collapsible
@@ -149,7 +157,7 @@ export function ClaudePanel() {
     else void deliver(prompt, null);
   };
 
-  if (!frame.claudeOpen) {
+  if (!frame.claudeOpen || !available) {
     return (
       <aside
         aria-label="Panneau Claude"
@@ -160,6 +168,8 @@ export function ClaudePanel() {
         <button
           type="button"
           onClick={toggleClaude}
+          disabled={!available}
+          title={available ? undefined : "Claude vous aide dans le Creative Lab et la bibliothèque"}
           aria-expanded="false"
           aria-keyshortcuts="Control+J Meta+J"
           aria-label={
@@ -167,7 +177,7 @@ export function ClaudePanel() {
               ? `Ouvrir le panneau Claude (${selection.length} en contexte)`
               : "Ouvrir le panneau Claude"
           }
-          className="relative flex size-8 items-center justify-center rounded-chip text-claude-ink hover:bg-claude-soft"
+          className="relative flex size-8 items-center justify-center rounded-chip text-claude-ink hover:bg-claude-soft disabled:opacity-50 disabled:hover:bg-transparent"
         >
           <Sparkles aria-hidden="true" className="size-4" />
           {selection.length > 0 && (
@@ -241,6 +251,11 @@ export function ClaudePanel() {
           <PanelRightClose aria-hidden="true" className="size-4" />
         </button>
       </header>
+      {modeContext && (
+        <div className="px-3 pt-2">
+          <ModeSwitcher />
+        </div>
+      )}
       <div className="border-b border-line px-3 py-2">
         <ContextChip items={selection} onClear={clearSelection} />
       </div>
@@ -249,12 +264,7 @@ export function ClaudePanel() {
         data-testid="claude-messages"
         aria-live="polite"
       >
-        {!available ? (
-          <p className="text-ink-muted">
-            Claude répond dans le Lab et la bibliothèque pour l’instant ; le showrunner arrive en
-            production avec le jalon M5.
-          </p>
-        ) : messages.length === 0 && !chat.sending ? (
+        {messages.length === 0 && !chat.sending ? (
           <p className="text-ink-muted">
             Claude voit ce que vous sélectionnez et propose ici des cartes à lancer. Tapez @ pour
             mentionner une entité.

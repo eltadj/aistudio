@@ -89,10 +89,8 @@ describe("references by role", () => {
   });
 
   it("names a reference by role, angle, expression and outfit", () => {
-    expect(referenceLabel(view(-45))).toBe("Vue · Trois-quarts −45°");
-    expect(referenceLabel(view(0, { is_anchor: true, status: "approved" }))).toBe(
-      "Ancre · Face 0°",
-    );
+    expect(referenceLabel(view(-45))).toBe("Vue · Trois-quarts gauche");
+    expect(referenceLabel(view(0, { is_anchor: true, status: "approved" }))).toBe("Ancre · Face");
     expect(
       referenceLabel(
         item({

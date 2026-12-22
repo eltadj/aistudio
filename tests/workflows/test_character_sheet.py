@@ -153,6 +153,8 @@ async def test_a_sheet_makes_views_with_their_angle_and_expressions(
 
         # Six views, one image each with the angle of its cell, from the concept as identity.
         assert {g["sheet"]["sheet_id"] for g in made} == {sheet["sheet_id"]}
+        # The concept is kept with the sheet: another one chosen later makes it dated (ST-21).
+        assert {g["sheet"]["concept_asset_id"] for g in made} == {arthur["concept_asset_id"]}
         assert [g["sheet"]["cells"][0]["label"] for g in views][:2] == [
             "face",
             "trois-quarts gauche",

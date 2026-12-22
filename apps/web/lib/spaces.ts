@@ -15,13 +15,16 @@ export interface Space {
 
 export const SPACES: readonly Space[] = [
   { id: "home", label: "Accueil", key: "a", scope: "global", path: "/" },
-  { id: "lab", label: "Lab", key: "l", scope: "universe", path: "lab" },
+  { id: "lab", label: "Creative Lab", key: "l", scope: "universe", path: "lab" },
+  { id: "world", label: "World Engine", key: "w", scope: "universe", path: "world" },
   { id: "library", label: "Bibliothèque", key: "b", scope: "universe", path: "library" },
-  { id: "world", label: "Univers", key: "u", scope: "universe", path: "world" },
   { id: "production", label: "Production", key: "p", scope: "universe", path: "production" },
-  { id: "inbox", label: "Validation", key: "v", scope: "global", path: "/inbox" },
+  { id: "inbox", label: "À valider", key: "v", scope: "global", path: "/inbox" },
   { id: "costs", label: "Coûts", key: "c", scope: "global", path: "/costs" },
 ];
+
+/** The spaces at the foot of the rail: what waits for a person, and what it costs. */
+export const FOOT_SPACES: readonly SpaceId[] = ["inbox", "costs"];
 
 export function spaceById(id: SpaceId): Space {
   const space = SPACES.find((s) => s.id === id);

@@ -54,9 +54,7 @@ async function waitCompleted(page: Page, generationId: string) {
 
 async function openDrawer(page: Page) {
   if ((await drawer(page).getAttribute("data-open")) !== "true") {
-    await drawer(page)
-      .getByRole("button", { name: /Afficher/ })
-      .click();
+    await page.getByTestId("jobs-indicator").click();
   }
 }
 

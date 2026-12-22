@@ -168,7 +168,7 @@ export function CanonStepDemo() {
           name="Nouveau personnage"
           phase="propose"
           lifecycle="draft"
-          blocked="Son identifiant est encore provisoire : donnez-lui un nom à l’étape Structurer."
+          blocked="Son identifiant est encore provisoire : donnez-lui un nom dans sa fiche."
         />
       </div>
       <div data-testid="canon-demo-again">

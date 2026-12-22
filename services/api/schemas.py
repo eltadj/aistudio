@@ -1046,6 +1046,9 @@ class GenerationSheetOut(BaseModel):
     label: str
     cells: list[SheetCellOut]
     rank: int = Field(default=0, description="Order of the generation within its launch")
+    concept_asset_id: UUID | None = Field(
+        default=None, description="The concept it started from (null before 2026-12-22)"
+    )
 
 
 class GenerationOut(BaseModel):

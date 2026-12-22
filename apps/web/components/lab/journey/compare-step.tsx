@@ -328,7 +328,7 @@ export function CompareStep({
         className="flex flex-col items-start gap-3 rounded-card border border-dashed border-line p-6"
       >
         <p className="text-sm text-ink-muted">
-          Cochez « Comparer » sur 2 à 4 concepts à l’étape Concepts.
+          Cochez « Comparer » sur 2 à 4 images pour les voir côte à côte.
           {missing > 0 && ` ${missing} sortie(s) choisie(s) ne sont plus dans la galerie.`}
         </p>
         <Button variant="outline" onClick={onBack}>
@@ -348,9 +348,7 @@ export function CompareStep({
       className="flex flex-col gap-3"
     >
       <header className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto text-sm font-semibold">
-          5 · Comparer ({items.map((i) => i.output.index + 1).join(" · ")})
-        </h2>
+        <h2 className="mr-auto text-lg font-semibold">Laquelle garder ?</h2>
         <div role="group" aria-label="Zoom synchronisé" className="flex items-center gap-1">
           <Button
             variant="outline"

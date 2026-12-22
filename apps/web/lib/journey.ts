@@ -33,16 +33,16 @@ export interface RailEntry {
 
 /** The rail (docs/plan.md S5): ten entries for fourteen steps. */
 export const JOURNEY_RAIL: readonly RailEntry[] = [
-  { key: "describe", label: "Décrire", step: 2, last: 2, available: true },
-  { key: "structure", label: "Structurer", step: 3, last: 3, available: true },
-  { key: "concepts", label: "Concepts", step: 4, last: 4, available: true },
+  { key: "describe", label: "Description", step: 2, last: 2, available: true },
+  { key: "structure", label: "Fiche", step: 3, last: 3, available: true },
+  { key: "concepts", label: "Images", step: 4, last: 4, available: true },
   { key: "compare", label: "Comparer", step: 5, last: 6, available: true },
-  { key: "sheet", label: "Planche", step: 7, last: 7, available: true },
-  { key: "tags", label: "Tags", step: 8, last: 9, available: true },
+  { key: "sheet", label: "Images", step: 7, last: 7, available: true },
+  { key: "tags", label: "Étiquettes", step: 8, last: 9, available: true },
   { key: "references", label: "Références", step: 10, last: 10, available: true },
   { key: "voice", label: "Voix", step: 11, last: 11, available: true },
-  { key: "capsule", label: "Capsule", step: 12, last: 12, available: true },
-  { key: "canon", label: "Canon", step: 13, last: 14, available: true },
+  { key: "capsule", label: "Carte d’identité", step: 12, last: 12, available: true },
+  { key: "canon", label: "Entrée au canon", step: 13, last: 14, available: true },
 ];
 
 /** Kinds of exploration that are a guided journey. */
@@ -80,6 +80,46 @@ export function nextEntry(step: number, kind: string = "character"): RailEntry |
   return rail.slice(i + 1).find((e) => e.available) ?? null;
 }
 
+/** A phase of the journey (ST-21): what a person sees of its steps, four or five names. */
+export interface JourneyPhase {
+  key: "idea" | "concepts" | "sheet" | "voice" | "canon";
+  label: string;
+  /** The rail entries it holds, in order; its first step opens it. */
+  entries: readonly RailEntry[];
+}
+
+const PHASES: readonly { key: JourneyPhase["key"]; label: string; place: string; of: string[] }[] =
+  [
+    { key: "idea", label: "Idée", place: "Idée", of: ["describe", "structure"] },
+    { key: "concepts", label: "Concepts", place: "Directions", of: ["concepts", "compare"] },
+    { key: "sheet", label: "Planche", place: "Perspectives", of: ["sheet", "tags", "references"] },
+    { key: "voice", label: "Voix", place: "Voix", of: ["voice"] },
+    { key: "canon", label: "Canon", place: "Canon", of: ["capsule", "canon"] },
+  ];
+
+/** The phases of a kind, each with its rail entries: a place has no voice. */
+export function journeyPhases(kind: string = "character"): JourneyPhase[] {
+  const rail = journeyRail(kind);
+  return PHASES.map((p) => ({
+    key: p.key,
+    label: kind === "location" ? p.place : p.label,
+    entries: rail.filter((e) => p.of.includes(e.key)),
+  })).filter((p) => p.entries.length > 0);
+}
+
+/** Where `step` is among the phases of its kind (0-based). */
+export function phaseIndex(step: number, kind: string = "character"): number {
+  const entry = railEntry(step, kind);
+  return journeyPhases(kind).findIndex((p) => p.entries.some((e) => e.key === entry.key));
+}
+
+/** « Planche · étape 3 sur 5 »: where a journey was left, on its card. */
+export function phaseLabel(step: number, kind: string = "character"): string {
+  const phases = journeyPhases(kind);
+  const at = phaseIndex(step, kind);
+  return `${phases[at]!.label} · étape ${at + 1} sur ${phases.length}`;
+}
+
 /** What the journey makes, as a sentence says it: « Décrire le lieu ». */
 export function journeySubject(kind: string = "character"): string {
   return kind === "location" ? "le lieu" : "le personnage";
@@ -106,11 +146,6 @@ export function withStep(search: string, step: number, drop: readonly string[] =
   for (const name of drop) params.delete(name);
   params.set("step", String(step));
   return `?${params.toString()}`;
-}
-
-/** "étape 7/14". */
-export function stepLabel(step: number): string {
-  return `étape ${step}/${JOURNEY_STEPS}`;
 }
 
 // ------------------------------------------------------------------ comparison (step 5)
@@ -262,6 +297,8 @@ export interface SheetCellView {
   issues: CellIssueCode[];
   /** Whether the shown image is a reference of the character (`withReferences`, ST-15). */
   reference?: CellReference;
+  /** The concept the image shown was made from; null when it was not recorded. */
+  concept?: string | null;
 }
 
 export type CellReference = "approved" | "candidate" | null;
@@ -423,6 +460,9 @@ export function sheetBoard(
           ...view,
           output,
           chosen: keptId !== undefined,
+          concept: output
+            ? ((kept ?? outputs.get(output.id))?.generation.sheet?.concept_asset_id ?? null)
+            : null,
           state: view.generation ? cellState(view.generation, latestOutput) : "done",
           issues: output
             ? outputIssues(output, (kept ?? outputs.get(output.id))?.generation ?? null).filter(
@@ -440,6 +480,13 @@ export function sheetBoard(
     latestSheetId: latest,
     running: sheets.some((g) => isActive(g)),
   };
+}
+
+/** The cells whose image was made from another concept than the one chosen now (ST-21). */
+export function datedCells(sets: readonly SheetSetView[], concept: string | null): SheetCellView[] {
+  return sets
+    .flatMap((s) => s.cells)
+    .filter((c) => concept && c.output && c.concept && c.concept !== concept);
 }
 
 /** "4/11 cases": cells with an image. */

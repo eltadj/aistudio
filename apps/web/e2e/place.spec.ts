@@ -68,13 +68,19 @@ test("Nouveau lieu, from its description to a scene: permanent features, four di
   await page.getByTestId("home-new-location").click();
   await expect(page).toHaveURL(new RegExp(`/u/${universe.slug}/lab/[0-9a-f-]{36}\\?step=2$`));
   const explorationId = page.url().match(/lab\/([0-9a-f-]{36})/)![1]!;
-  await expect(page.getByRole("heading", { name: "2 · Décrire le lieu" })).toBeVisible();
-  await expect(page.getByTestId("journey-rail").locator('[data-key="voice"]')).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Décrivez le lieu" })).toBeVisible();
+  await expect(page.getByTestId("journey-phases").locator("[data-phase]")).toHaveText([
+    /Idée/,
+    /Directions/,
+    /Perspectives/,
+    /Canon/,
+  ]);
   await page.getByRole("textbox", { name: "Description" }).click();
   await page.keyboard.type("Une laverie automatique au bord du port, ouverte la nuit");
   await expect(page.getByTestId("brief-saved")).toHaveText("Enregistré", { timeout: 10_000 });
-  // Every step names the next one.
-  await expect(page.getByTestId("journey-next")).toHaveText("Étape suivante : 3 · Structurer");
+  // Every step says what is done and gives the next action.
+  await expect(page.getByTestId("next-done")).toHaveText("Votre idée est enregistrée");
+  await expect(page.getByTestId("journey-next")).toHaveText("Passer à la fiche");
   await page.getByTestId("journey-next").click();
   await step(page, "structure");
 
@@ -125,9 +131,7 @@ test("Nouveau lieu, from its description to a scene: permanent features, four di
   await step(page, "sheet");
 
   // Perspectives and fixed elements, one of them named by the creator.
-  await expect(
-    page.getByRole("heading", { name: /7 · Perspectives et éléments fixes/ }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Perspectives et éléments fixes/ })).toBeVisible();
   const added = page.getByRole("textbox", { name: "Ajouter une case libre à Éléments fixes" });
   await added.fill("comptoir en zinc");
   await added.press("Enter");
@@ -155,13 +159,13 @@ test("Nouveau lieu, from its description to a scene: permanent features, four di
   const zinc = made.find((g) => g.sheet!.cells[0]!.label === "comptoir en zinc")!;
   expect(zinc.request.prompt).toContain("close-up of the comptoir en zinc");
 
-  // Approved in one gesture each: three perspectives, two fixed elements.
+  // Validated from the image itself: three perspectives, two fixed elements.
   for (const name of ["Plan d’ensemble", "Contrechamp", "Plongée", "Porte", "Comptoir en zinc"]) {
-    await page.getByRole("button", { name: `Approuver ${name} comme référence` }).click();
-    await expect(
-      page.getByRole("button", { name: `Approuver ${name} comme référence` }),
-    ).toHaveCount(0);
+    const check = page.getByRole("button", { name: `Valider ${name}` });
+    await check.click();
+    await expect(check).toHaveCount(0);
   }
+  await expect(page.getByTestId("next-done")).toHaveText("5 images validées sur 9");
   await expect(page.locator('[data-testid="sheet-cell"][data-reference="approved"]')).toHaveCount(
     5,
   );
@@ -181,34 +185,27 @@ test("Nouveau lieu, from its description to a scene: permanent features, four di
       .sort(),
   ).toEqual([["comptoir en zinc"], ["porte"]]);
 
-  // Références: the concept is confirmed as the anchor; the next step is the capsule.
-  await page
-    .getByTestId("journey-rail")
-    .getByRole("button", { name: /Références/ })
-    .click();
-  await expect(page.getByTestId("journey-next")).toHaveText("Étape suivante : 12 · Capsule");
-  const panel = page.getByTestId("review-panel");
-  await expect(page.getByTestId("review-label")).toHaveText(/^Ancre/);
-  await expect(panel.locator("img").first()).toBeVisible();
-  await page.keyboard.press("a");
-  await page.getByRole("button", { name: "Marquer comme ancre" }).click();
-  await expect(page.getByTestId("reference-board")).toHaveAttribute("data-approved", "6");
-
-  // Capsule: a place's checklist, complete.
+  // Canon: the concept becomes the official reference in one gesture, then the checklist.
+  await expect(page.getByTestId("journey-next")).toHaveText("Passer au canon");
   await page.getByTestId("journey-next").click();
+  await step(page, "capsule");
+  await page.getByTestId("make-official").getByRole("button", { name: "Oui, c’est lui" }).click();
+  await expect(page.getByTestId("make-official")).toHaveCount(0);
+  await expect(page.getByTestId("capsule-approved")).toHaveAttribute("data-count", "6");
   await page.getByTestId("check-capsule").click();
   await expect(page.getByTestId("capsule-checklist")).toHaveAttribute("data-complete", "true");
   const check = (key: string) => page.locator(`[data-testid="capsule-check"][data-key="${key}"]`);
   for (const key of ["anchor", "perspectives", "elements"])
     await expect(check(key)).toHaveAttribute("data-ok", "true");
   await expect(check("voice")).toHaveCount(0);
+  await expect(page.getByTestId("next-done")).toHaveText("Tout y est");
 
   // Canon, then a scene there: the prompt opens with the place mentioned.
   await page.getByTestId("capsule-to-canon").click();
   await page.getByTestId("propose-canon").click();
   await page.getByTestId("approve-canon").click();
   await expect(page.getByTestId("canon-done")).toContainText("La Lavomatique est au canon");
-  await expect(page.getByTestId("journey-next")).toHaveCount(0);
+  await expect(page.getByTestId("next-done")).toHaveText("La Lavomatique est au canon");
   await page.getByTestId("use-in-scene").click();
   await expect(page.getByTestId("exploration-title")).toHaveText("Une scène à La Lavomatique");
   const prompt = page.getByRole("textbox", { name: "Prompt" });

@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
-import { EntityCard } from "@/components/library/entity-card";
+import { CARD_WALL, EntityCard } from "@/components/library/entity-card";
 import { LibraryFilterBar } from "@/components/library/library-filters";
 import { AudioPlayer } from "@/components/media/audio-player";
 import { Gallery as MediaGallery } from "@/components/media/gallery";
@@ -667,13 +667,10 @@ export function Gallery() {
       <Section
         id="library"
         title="Bibliothèque : EntityCard et filtres"
-        note="Carte d’entité (image principale entière à son ratio, badge, références, tags) dans chaque cycle de vie ; filtres : types avec leurs nombres, recherche, cycles de vie cochés, tags."
+        note="Carte d’entité (image principale à son ratio, badge, références, tags au pied) dans chaque cycle de vie ; filtres : types avec leurs nombres, recherche, cycles de vie cochés, tags."
       >
         <LibraryFiltersDemo />
-        <ul
-          aria-label="Cartes de démonstration"
-          className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-4"
-        >
+        <ul aria-label="Cartes de démonstration" className={CARD_WALL}>
           {LIBRARY_CARDS.map(({ entity, image }) => (
             <li key={entity.id}>
               <EntityCard entity={entity} href="/dev/ui" imageSrc={image} />
@@ -712,7 +709,7 @@ export function Gallery() {
       <Section
         id="journey-rail"
         title="Parcours : rail d’étapes et reprise"
-        note="Rail du parcours « Nouveau personnage » : Décrire en cours ; Planche en cours avec les étapes franchies cochées ; une étape à venir (désactivée). Cartes « Reprendre » de l’accueil, avec et sans concept."
+        note="Phases du parcours « Nouveau personnage » et vues de chacune : Idée en cours ; Planche en cours, les phases franchies cochées ; ses références. Cartes des autres projets, avec et sans concept."
       >
         <JourneyRailDemo />
         <JourneyCardsDemo />
@@ -721,7 +718,7 @@ export function Gallery() {
       <Section
         id="journey-place"
         title="Parcours : nouveau lieu"
-        note="Rail d’un lieu (sans la voix, « Perspectives » à la place de la planche) ; quatre directions de Claude, chacune sur un axe et chiffrée, une mise de côté, un prix en cours ; « Étape suivante »."
+        note="Phases d’un lieu (sans la voix) ; quatre directions de Claude, chacune sur un axe et chiffrée, une mise de côté, un prix en cours ; la barre du bas avec son action, puis sans."
       >
         <PlaceJourneyDemo />
       </Section>
@@ -780,7 +777,7 @@ export function Gallery() {
       <Section
         id="journey-canon"
         title="Parcours : entrée au canon"
-        note="Étapes 13 et 14 : un brouillon encore sans nom ; un brouillon prêt après une proposition retirée ; un change set proposé par un agent, en attente d’approbation, avec un manque accepté ; l’entité au canon avec son sceau. Puis les toasts."
+        note="Étapes 13 et 14 : un brouillon encore sans nom ; un brouillon prêt après une proposition retirée ; une proposition faite par un agent, en attente d’approbation, avec un manque accepté ; l’entité au canon avec son sceau. Puis les toasts."
       >
         <CanonStepDemo />
         <ToastDemo />
@@ -837,7 +834,7 @@ export function Gallery() {
       <Section
         id="home"
         title="Accueil : actions, budget, à valider"
-        note="Actions rapides (Nouvel épisode attend M4), l’une en cours d’ouverture ; budgets à 17 % et 10 %, puis l’un à 87 % et l’autre épuisé ; rien à valider, 50+ références et une entrée au canon, chargement."
+        note="Reprise d’un personnage et d’une exploration libre ; actions rapides, l’une en cours d’ouverture ; rien à valider, 50+ références et une entrée au canon, chargement."
       >
         <HomePartsDemo />
       </Section>

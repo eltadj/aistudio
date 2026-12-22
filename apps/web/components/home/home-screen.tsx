@@ -1,28 +1,36 @@
 "use client";
 
-import { ArrowRight, Clapperboard, Compass, MapPinPlus, Plus, UserRoundPlus } from "lucide-react";
+import { ArrowRight, Compass, MapPinPlus, Plus, UserRoundPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useFrame } from "@/components/frame/frame-provider";
 import { JourneyCard } from "@/components/lab/resume-journeys";
-import { ExplorationCard } from "@/components/lab/exploration-card";
 import { MediaCard } from "@/components/media/media-card";
+import { Thumb } from "@/components/studio/thumb";
 import { Button } from "@/components/ui/button";
+import { assetContentUrl } from "@/lib/browser-api";
 import { useInboxReferences } from "@/lib/capsule-queries";
-import { formatUsd, formatUsdShort } from "@/lib/format";
-import { capLevel } from "@/lib/frame";
-import { formatDuration } from "@/lib/media";
-import { FIRST_STEP, isJourneyKind } from "@/lib/journey";
-import { type Exploration, type Generation, outputMedia } from "@/lib/lab";
+import { initials } from "@/lib/entity";
+import { FIRST_STEP, isJourneyKind, journeyPhases, phaseIndex, phaseLabel } from "@/lib/journey";
+import {
+  EXPLORATION_KIND_LABELS,
+  type Exploration,
+  type Generation,
+  formatDay,
+  generationCount,
+  outputMedia,
+} from "@/lib/lab";
 import { useCreateExploration, useExplorations } from "@/lib/lab-queries";
-import { useBudget, useUniverses } from "@/lib/queries";
+import { formatDuration, mediaRatio } from "@/lib/media";
+import { useUniverses } from "@/lib/queries";
 import { greeting, loglineOf } from "@/lib/start";
 import { usePendingChangeSets, useRecentGenerations } from "@/lib/start-queries";
 import { cn } from "@/lib/utils";
 
-const RESUME = 6; // explorations under « Reprendre »
+const RESUME = 4; // the last one large, then three others
 const RECENT_OUTPUTS = 12;
+const RECENT_HEIGHT = 168;
 const NO_SUBSCRIPTION = () => () => {};
 
 // ------------------------------------------------------------------ quick actions
@@ -62,63 +70,6 @@ export function QuickActions({
         <Compass aria-hidden="true" />
         {pending === "free" ? "Ouverture…" : "Nouvelle exploration"}
       </Button>
-      <Button
-        variant="outline"
-        disabled
-        title="Le studio de production arrive avec le compilateur d’épisodes (M4)."
-        data-testid="home-new-episode"
-      >
-        <Clapperboard aria-hidden="true" />
-        Nouvel épisode
-      </Button>
-    </div>
-  );
-}
-
-// ------------------------------------------------------------------ budget
-interface Cap {
-  cap_usd: number;
-  spent_usd: number;
-  reserved_usd: number;
-  remaining_usd: number;
-}
-
-const BAR = { ok: "bg-approved", warn: "bg-cost", full: "bg-danger" } as const;
-
-function CapBar({ label, cap }: { label: string; cap: Cap }) {
-  const used = cap.spent_usd + cap.reserved_usd;
-  const level = capLevel(used, cap.cap_usd);
-  const ratio = cap.cap_usd > 0 ? Math.min(1, used / cap.cap_usd) : 1;
-  return (
-    <div className="flex flex-col gap-1" data-testid="budget-bar" data-level={level}>
-      <div className="flex items-baseline justify-between gap-2 text-sm">
-        <span>{label}</span>
-        <span className="text-ink-muted tabular-nums">
-          {formatUsd(used)} / {formatUsdShort(cap.cap_usd)}
-        </span>
-      </div>
-      <div
-        role="meter"
-        aria-label={`${label} : ${formatUsd(used)} sur ${formatUsdShort(cap.cap_usd)}`}
-        aria-valuemin={0}
-        aria-valuemax={cap.cap_usd}
-        aria-valuenow={used}
-        className="h-1.5 overflow-hidden rounded-full bg-overlay"
-      >
-        <div
-          className={cn("h-full rounded-full", BAR[level])}
-          style={{ width: `${ratio * 100}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
-export function BudgetBars({ lab, daily }: { lab: Cap; daily: Cap }) {
-  return (
-    <div className="flex flex-col gap-3">
-      <CapBar label="Creative Lab" cap={lab} />
-      <CapBar label="Toutes dépenses du jour" cap={daily} />
     </div>
   );
 }
@@ -152,22 +103,25 @@ export function ToValidate({
     },
   ].filter((l) => (l.count ?? 0) > 0);
   if (references === null || changeSets === null) {
-    return <p className="text-sm text-ink-muted">Chargement…</p>;
+    return <p className="rounded-card bg-panel px-4 py-3 text-sm text-ink-muted">Chargement…</p>;
   }
   if (lines.length === 0) {
     return (
-      <p className="text-sm text-ink-muted" data-testid="nothing-to-validate">
+      <p
+        className="rounded-card bg-panel px-4 py-3 text-sm text-ink-muted"
+        data-testid="nothing-to-validate"
+      >
         Rien n’attend votre décision.
       </p>
     );
   }
   return (
-    <ul className="flex flex-col gap-1">
+    <ul className="flex flex-col gap-3">
       {lines.map((l) => (
         <li key={l.key} data-testid={`to-validate-${l.key}`}>
           <Link
             href={l.href}
-            className="flex items-center justify-between gap-2 rounded-chip px-2 py-1.5 text-sm hover:bg-raised"
+            className="flex items-center justify-between gap-2 rounded-card bg-candidate-soft px-4 py-3.5 text-sm font-medium hover:outline-1 hover:outline-candidate"
           >
             <span>
               <span className="font-medium tabular-nums">
@@ -176,7 +130,7 @@ export function ToValidate({
               </span>{" "}
               {l.label(l.count!)}
             </span>
-            <ArrowRight aria-hidden="true" className="size-4 text-ink-muted" />
+            <ArrowRight aria-hidden="true" className="size-4 text-candidate" />
           </Link>
         </li>
       ))}
@@ -185,49 +139,99 @@ export function ToValidate({
 }
 
 // ------------------------------------------------------------------ sections
-function Panel({
-  title,
-  children,
-  className,
-  testId,
-}: {
-  title: string;
-  children: React.ReactNode;
-  className?: string;
-  testId?: string;
-}) {
+/** How far a journey is, one mark per phase (ST-21). */
+function PhaseBar({ step, kind }: { step: number; kind: string }) {
+  const at = phaseIndex(step, kind);
   return (
-    <section
-      aria-label={title}
-      data-testid={testId}
-      className={cn("flex flex-col gap-3 rounded-card border border-line bg-panel p-4", className)}
-    >
-      <h2 className="text-sm font-medium text-ink-muted">{title}</h2>
-      {children}
-    </section>
+    <div className="flex gap-1" aria-hidden="true">
+      {journeyPhases(kind).map((p, i) => (
+        <span
+          key={p.key}
+          className={cn(
+            "h-1.5 flex-1 rounded-full",
+            i < at ? "bg-approved" : i === at ? "bg-ink" : "bg-overlay",
+          )}
+        />
+      ))}
+    </div>
   );
 }
 
-function Resume({ items, slug }: { items: Exploration[]; slug: string }) {
-  if (items.length === 0) {
-    return (
-      <p className="text-sm text-ink-muted">
-        Aucune exploration pour l’instant : commencez par un personnage.
-      </p>
-    );
-  }
+/** What was open last: its image large, where it was left, and one button to go on. */
+export function ResumeHero({
+  exploration,
+  href,
+  imageSrc,
+}: {
+  exploration: Exploration;
+  href: string;
+  /** The image's URL, when not the stored asset (the /dev/ui gallery). */
+  imageSrc?: string;
+}) {
+  const e = exploration;
+  const stored = e.concept_asset_id ?? e.cover_asset_id;
+  const src = imageSrc ?? (stored ? assetContentUrl(stored) : null);
+  const journey = isJourneyKind(e.kind);
+  const step = e.step ?? FIRST_STEP;
   return (
-    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {items.map((e) => (
-        <li key={e.id}>
-          {isJourneyKind(e.kind) ? (
-            <JourneyCard exploration={e} slug={slug} />
-          ) : (
-            <ExplorationCard exploration={e} href={`/u/${slug}/lab/${e.id}`} className="max-h-60" />
-          )}
-        </li>
-      ))}
-    </ul>
+    <article
+      data-testid="resume-hero"
+      data-exploration-id={e.id}
+      className="flex min-h-80 overflow-hidden rounded-card bg-panel"
+    >
+      <Link
+        href={href}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="relative w-2/5 min-w-44 shrink-0 bg-canvas"
+      >
+        {src ? (
+          // eslint-disable-next-line @next/next/no-img-element -- presigned media URLs
+          <img
+            src={src}
+            alt=""
+            data-testid="resume-image"
+            draggable={false}
+            className="absolute inset-0 size-full object-cover"
+          />
+        ) : (
+          <Thumb
+            alt=""
+            seed={e.id}
+            label={initials(e.title)}
+            ratio="auto"
+            rounded="rounded-none"
+            className="absolute inset-0 size-full text-5xl"
+          />
+        )}
+      </Link>
+      <div className="flex min-w-0 flex-1 flex-col gap-4 p-6">
+        <div className="flex flex-col gap-1">
+          <p className="text-sm text-ink-muted">
+            {EXPLORATION_KIND_LABELS[e.kind]} · {formatDay(e.updated_at)}
+          </p>
+          <h2 className="text-3xl leading-tight font-semibold text-balance">{e.title}</h2>
+        </div>
+        {journey ? (
+          <div className="flex flex-col gap-2">
+            <PhaseBar step={step} kind={e.kind} />
+            <p className="text-sm" data-slot="resume-step">
+              {phaseLabel(step, e.kind)}
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm text-ink-muted">{generationCount(e.generations)}</p>
+        )}
+        <div className="mt-auto">
+          <Button asChild size="lg">
+            <Link href={href} data-testid="resume-continue">
+              Continuer
+              <ArrowRight aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
+      </div>
+    </article>
   );
 }
 
@@ -241,7 +245,7 @@ function RecentOutputs({ generations, slug }: { generations: Generation[]; slug:
     );
   }
   return (
-    <ul className="flex flex-wrap items-end gap-2" aria-label="Générations récentes">
+    <ul className="flex flex-wrap gap-3" aria-label="Dernières images">
       {outputs.map(({ g, o }) => {
         const item = outputMedia(o, g.outputs.length);
         return (
@@ -256,7 +260,11 @@ function RecentOutputs({ generations, slug }: { generations: Generation[]; slug:
               }
               className="block rounded-chip focus-visible:outline-2"
             >
-              <MediaCard item={item} width={140} height={120} />
+              <MediaCard
+                item={item}
+                width={Math.round(RECENT_HEIGHT * mediaRatio(item))}
+                height={RECENT_HEIGHT}
+              />
             </Link>
           </li>
         );
@@ -266,15 +274,14 @@ function RecentOutputs({ generations, slug }: { generations: Generation[]; slug:
 }
 
 /**
- * S1 Home (docs/plan.md 17.5 and 17.6): quick actions for the current universe, what to
- * resume, what waits for a decision, today's budget and the latest generations. An empty
+ * S1 Home (docs/plan.md 17.5, ST-21): the last project large with one button to go on, what
+ * waits for a decision, the other projects, and the latest images. An empty
  * studio goes to S2 Start.
  */
 export function HomeScreen() {
   const router = useRouter();
   const { universe, universeId } = useFrame();
   const universes = useUniverses();
-  const budget = useBudget();
   const [pending, setPending] = useState<"character" | "location" | "free" | null>(null);
   const create = useCreateExploration(universeId ?? undefined);
   const explorations = useExplorations(universeId ?? undefined, { kind: null, archived: false });
@@ -328,9 +335,11 @@ export function HomeScreen() {
   };
   const resume = (explorations.data?.pages ?? []).flatMap((p) => p.items).slice(0, RESUME);
   const firstPage = references.data?.pages[0];
+  const [last, ...others] = resume;
+  const hrefOf = (x: Exploration) => `/u/${current.slug}/lab/${x.id}`;
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6 p-8" data-testid="home">
-      <header className="flex flex-col gap-3">
+    <div className="mx-auto flex max-w-[88rem] flex-col gap-7 p-8" data-testid="home">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">{hello ?? "Bonjour"}. Où en étions-nous ?</h1>
           <p className="text-sm text-ink-muted" data-testid="home-universe">
@@ -344,34 +353,53 @@ export function HomeScreen() {
           onNewLocation={() => open("location")}
           onNewExploration={() => open("free")}
         />
-        {create.isError && (
-          <p role="alert" className="text-sm text-danger">
-            {create.error.message}
-          </p>
-        )}
       </header>
-      <Panel title="Reprendre" testId="home-resume">
-        <Resume items={resume} slug={current.slug} />
-      </Panel>
-      <div className="grid gap-6 md:grid-cols-2">
-        <Panel title="À valider" testId="home-to-validate">
-          <ToValidate
-            references={firstPage ? firstPage.items.length : null}
-            moreReferences={Boolean(firstPage?.next_cursor)}
-            changeSets={changeSets.data ? changeSets.data.length : null}
-          />
-        </Panel>
-        <Panel title="Budget du jour" testId="home-budget">
-          {budget.data ? (
-            <BudgetBars lab={budget.data.lab} daily={budget.data.daily} />
+      {create.isError && (
+        <p role="alert" className="text-sm text-danger">
+          {create.error.message}
+        </p>
+      )}
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <section aria-label="Reprendre" data-testid="home-resume" className="min-w-0">
+          {last ? (
+            <ResumeHero exploration={last} href={hrefOf(last)} />
           ) : (
-            <p className="text-sm text-ink-muted">Chargement du budget…</p>
+            <div className="flex min-h-80 flex-col justify-center gap-2 rounded-card border border-dashed border-line p-8">
+              <p className="text-lg font-semibold">Commencez par un personnage ou un lieu</p>
+              <p className="max-w-prose text-sm text-ink-muted">
+                Décrivez-le en une phrase, ou importez un croquis. Claude vous propose une fiche,
+                puis des images à choisir.
+              </p>
+            </div>
           )}
-        </Panel>
+        </section>
+        <div className="flex min-w-0 flex-col gap-3">
+          <section aria-label="À valider" data-testid="home-to-validate">
+            <ToValidate
+              references={firstPage ? firstPage.items.length : null}
+              moreReferences={Boolean(firstPage?.next_cursor)}
+              changeSets={changeSets.data ? changeSets.data.length : null}
+            />
+          </section>
+          {others.length > 0 && (
+            <ul className="flex flex-col gap-3" aria-label="Autres projets en cours">
+              {others.map((x) => (
+                <li key={x.id}>
+                  <JourneyCard exploration={x} slug={current.slug} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
-      <Panel title="Générations récentes" testId="home-recent">
+      <section
+        aria-label="Dernières images"
+        data-testid="home-recent"
+        className="flex flex-col gap-3"
+      >
+        <h2 className="text-base font-semibold">Dernières images</h2>
         <RecentOutputs generations={recent.data ?? []} slug={current.slug} />
-      </Panel>
+      </section>
     </div>
   );
 }

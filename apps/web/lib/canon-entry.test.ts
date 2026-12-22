@@ -89,7 +89,7 @@ describe("diff card", () => {
         type: "EntityCreated",
         detail: "Personnage · arthur-penn · « Arthur Penn » · noyau (3 attributs)",
       },
-      { type: "SurfaceAttributeSet", detail: "outfit = mustard jumper" },
+      { type: "SurfaceAttributeSet", detail: "Tenue : mustard jumper" },
       { type: "CapsuleVersionPublished", detail: "v1 · 9 références · manifeste 7c1e2f9a…" },
     ]);
     const [, , published] = diffLines(changeSet().ops);

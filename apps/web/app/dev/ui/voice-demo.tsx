@@ -170,8 +170,6 @@ function Demo({
         const o = designs.flatMap((g) => g.outputs).find((x) => x.id === outputId);
         if (o) setChosen({ ...CHOSEN, id: `item-${o.id}`, source_output_id: o.id, asset: o.asset });
       }}
-      onSkip={noop}
-      onContinue={noop}
     />
   );
 }

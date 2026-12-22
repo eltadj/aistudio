@@ -1,0 +1,222 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
+import type { ReactNode } from "react";
+import { CARD_WALL, EntityCard } from "@/components/library/entity-card";
+import { Button } from "@/components/ui/button";
+import { describeEvent } from "@/lib/canon";
+import { LIBRARY_VIEWS } from "@/lib/library";
+import { useEntities, useLibrary, useUniverseBySlug } from "@/lib/queries";
+import { cn } from "@/lib/utils";
+import { useCanonEvents, useRules } from "@/lib/world-queries";
+
+/** Tabs of the World Engine: the canon as it stands, then what governs it. */
+export const WORLD_TABS = [
+  { id: "canon", label: "Au canon" },
+  { id: "story", label: "Histoire" },
+  { id: "rules", label: "Règles" },
+  { id: "bible", label: "Direction artistique" },
+] as const;
+type WorldTab = (typeof WORLD_TABS)[number]["id"];
+
+const SEVERITY: Record<string, string> = {
+  blocker: "Interdit",
+  high: "Très important",
+  medium: "Important",
+  low: "À savoir",
+};
+
+function Empty({ children }: { children: ReactNode }) {
+  return (
+    <p
+      data-testid="world-empty"
+      className="max-w-prose rounded-card border border-dashed border-line p-6 text-sm text-ink-muted"
+    >
+      {children}
+    </p>
+  );
+}
+
+/** While a tab loads, or why it could not. */
+function Waiting({ query, what }: { query: { error: Error | null }; what: string }) {
+  return query.error ? (
+    <p role="alert" className="text-sm text-danger">
+      Impossible de charger {what} : {query.error.message}
+    </p>
+  ) : (
+    <p className="text-sm text-ink-muted">Chargement…</p>
+  );
+}
+
+/** Characters, places and props of the published canon, as their images. */
+function CanonWall({ universeId, slug }: { universeId?: string; slug: string }) {
+  const canon = useLibrary(universeId, {
+    kind: null,
+    lifecycles: [...LIBRARY_VIEWS[1].lifecycles],
+    tags: [],
+    q: "",
+  });
+  const items = (canon.data?.pages ?? []).flatMap((p) => p.items);
+  if (!canon.data) return <Waiting query={canon} what="le canon" />;
+  if (items.length === 0) {
+    return (
+      <Empty>
+        Rien n’est encore au canon. Un personnage ou un lieu y entre depuis la dernière étape de son
+        parcours, dans le Creative Lab.
+      </Empty>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <ul className={CARD_WALL} aria-label="Au canon">
+        {items.map((e) => (
+          <li key={e.id} className="max-w-full">
+            <EntityCard entity={e} href={`/u/${slug}/library/${e.slug}`} />
+          </li>
+        ))}
+      </ul>
+      {canon.hasNextPage && (
+        <Button
+          variant="outline"
+          className="self-center"
+          disabled={canon.isFetchingNextPage}
+          onClick={() => void canon.fetchNextPage()}
+        >
+          Afficher plus
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** What happened in the published story, episode by episode. */
+function Story({ universeId }: { universeId?: string }) {
+  const events = useCanonEvents(universeId);
+  const entities = useEntities(universeId);
+  if (!events.data) return <Waiting query={events} what="l’histoire" />;
+  if (events.data.length === 0) return <Empty>L’histoire de cet univers n’a pas commencé.</Empty>;
+  const names = new Map((entities.data ?? []).map((e) => [e.id, e.name]));
+  const episodes = [...new Set(events.data.map((e) => e.at.episode))].sort((a, b) => a - b);
+  return (
+    <ol className="flex max-w-3xl flex-col gap-6">
+      {episodes.map((n) => (
+        <li key={n} className="flex flex-col gap-2">
+          <h2 className="text-base font-semibold">
+            {n === 0 ? "Avant le premier épisode" : `Épisode ${n}`}
+          </h2>
+          <ul className="flex flex-col gap-1.5 text-sm">
+            {events
+              .data!.filter((e) => e.at.episode === n)
+              .map((e) => (
+                <li
+                  key={e.id}
+                  data-testid="world-event"
+                  className={cn(
+                    "rounded-chip bg-panel px-3 py-2",
+                    e.superseded_by && "text-ink-muted line-through",
+                  )}
+                >
+                  {describeEvent(e.event, names)}
+                </li>
+              ))}
+          </ul>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Rules({ universeId }: { universeId?: string }) {
+  const rules = useRules(universeId);
+  if (!rules.data) return <Waiting query={rules} what="les règles" />;
+  const active = rules.data.filter((r) => r.enabled);
+  if (active.length === 0) return <Empty>Aucune règle pour cet univers.</Empty>;
+  return (
+    <ul className="flex max-w-3xl flex-col gap-2">
+      {active.map((r) => (
+        <li
+          key={r.id}
+          data-testid="world-rule"
+          className="flex items-start gap-4 rounded-card bg-panel px-4 py-3"
+        >
+          <span className="w-28 shrink-0 text-xs leading-5 text-ink-muted">
+            {SEVERITY[r.severity] ?? r.severity}
+          </span>
+          <span className="text-sm">{r.description}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Bible({ bible, style }: { bible: string; style: Record<string, unknown> }) {
+  const guide = typeof style.guide === "string" ? style.guide : "";
+  const format = typeof style.format === "string" ? style.format : null;
+  const seconds = typeof style.episode_s === "number" ? style.episode_s : null;
+  if (!bible.trim() && !guide.trim()) {
+    return <Empty>Cet univers n’a pas encore de direction artistique écrite.</Empty>;
+  }
+  return (
+    <div className="flex max-w-prose flex-col gap-4 text-sm leading-relaxed">
+      {bible.trim() && <p className="text-base whitespace-pre-line">{bible.trim()}</p>}
+      {guide.trim() && <p className="whitespace-pre-line text-ink-muted">{guide.trim()}</p>}
+      {(format || seconds) && (
+        <p className="text-ink-muted">
+          {[format && `Format ${format}`, seconds && `épisodes de ${seconds} s`]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * `/u/[universe]/world` (docs/plan.md 17.5, S12; ST-21): the World Engine as it stands, what is
+ * in the canon, what happened, the rules and the art direction. Read-only: the canon changes
+ * through an entry a person approves.
+ */
+export function WorldScreen({ universeSlug }: { universeSlug: string }) {
+  const pathname = usePathname();
+  const asked = useSearchParams().get("tab");
+  const tab: WorldTab = WORLD_TABS.find((t) => t.id === asked)?.id ?? "canon";
+  const universe = useUniverseBySlug(universeSlug);
+  const u = universe.data;
+  if (universe.isSuccess && u === null) {
+    return <p className="p-8 text-sm text-ink-muted">Univers « {universeSlug} » introuvable.</p>;
+  }
+  return (
+    <div className="flex flex-col gap-6 p-8">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold">World Engine</h1>
+        <p className="text-sm text-ink-muted">
+          Ce qui est vrai dans {u?.name ?? "cet univers"}, d’un épisode à l’autre.
+        </p>
+      </header>
+      <nav aria-label="World Engine" className="flex flex-wrap gap-1">
+        {WORLD_TABS.map((t) => (
+          <Link
+            key={t.id}
+            href={t.id === "canon" ? pathname : `${pathname}?tab=${t.id}`}
+            aria-current={t.id === tab ? "page" : undefined}
+            className={cn(
+              "inline-flex h-9 items-center rounded-chip px-3.5 text-sm",
+              t.id === tab
+                ? "bg-overlay font-semibold text-ink"
+                : "text-ink-muted hover:bg-raised hover:text-ink",
+            )}
+          >
+            {t.label}
+          </Link>
+        ))}
+      </nav>
+      <div data-testid="world-tab" data-tab={tab}>
+        {tab === "canon" && <CanonWall universeId={u?.id} slug={universeSlug} />}
+        {tab === "story" && <Story universeId={u?.id} />}
+        {tab === "rules" && <Rules universeId={u?.id} />}
+        {tab === "bible" && u && <Bible bible={u.bible_md} style={u.style} />}
+      </div>
+    </div>
+  );
+}

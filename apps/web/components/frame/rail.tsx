@@ -9,12 +9,18 @@ import {
   LayoutGrid,
   type LucideIcon,
   Orbit,
-  PanelLeftClose,
-  PanelLeftOpen,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { SPACES, type SpaceId, activeSpace, spaceHref } from "@/lib/spaces";
+import {
+  FOOT_SPACES,
+  SPACES,
+  type Space,
+  type SpaceId,
+  activeSpace,
+  spaceHref,
+} from "@/lib/spaces";
+import { useInboxCount } from "@/lib/start-queries";
 import { cn } from "@/lib/utils";
 import { useFrame } from "./frame-provider";
 
@@ -28,93 +34,78 @@ const ICONS: Record<SpaceId, LucideIcon> = {
   costs: CircleDollarSign,
 };
 
-/** Left rail: the seven spaces (docs/plan.md 17.3); `G` then the letter goes there too. */
-export function Rail({ inboxCount = 0 }: { inboxCount?: number }) {
-  const { frame, toggleRail, universe } = useFrame();
-  const pathname = usePathname();
-  const active = activeSpace(pathname);
-  const collapsed = frame.railCollapsed;
+/**
+ * Left rail (docs/plan.md 17.3, ST-21): the workspaces, each an icon over its name, then at
+ * the foot what waits for a person and what it costs. `G` then the letter goes there too.
+ */
+export function Rail() {
+  const { universe, universeId } = useFrame();
+  const active = activeSpace(usePathname());
+  const waiting = useInboxCount(universeId);
+  const item = (space: Space) => {
+    const Icon = ICONS[space.id];
+    const href = spaceHref(space, universe);
+    const count = space.id === "inbox" ? waiting.count : 0;
+    const box =
+      "relative flex h-14 flex-col items-center justify-center gap-1 rounded-card text-[0.6875rem] leading-none";
+    const body = (
+      <>
+        <Icon aria-hidden="true" className="size-5 shrink-0" />
+        <span>{space.label}</span>
+        {count > 0 && (
+          <span
+            aria-hidden="true"
+            data-testid="inbox-count"
+            className="absolute top-1 right-3.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-candidate px-1 text-[0.6875rem] font-bold text-canvas tabular-nums"
+          >
+            {count}
+            {waiting.more && "+"}
+          </span>
+        )}
+      </>
+    );
+    return (
+      <li key={space.id}>
+        {href ? (
+          <Link
+            href={href}
+            data-space={space.id}
+            aria-current={active === space.id ? "page" : undefined}
+            title={
+              count > 0
+                ? `${count}${waiting.more ? "+" : ""} à valider (G puis V)`
+                : `G puis ${space.key.toUpperCase()}`
+            }
+            className={cn(
+              box,
+              active === space.id
+                ? "bg-overlay font-semibold text-ink"
+                : "font-medium text-ink-muted hover:bg-raised hover:text-ink",
+            )}
+          >
+            {body}
+          </Link>
+        ) : (
+          <span
+            aria-disabled="true"
+            data-space={space.id}
+            title="Choisissez d’abord un univers"
+            className={cn(box, "cursor-not-allowed text-ink-faint")}
+          >
+            {body}
+          </span>
+        )}
+      </li>
+    );
+  };
+  const foot = (space: Space) => FOOT_SPACES.includes(space.id);
   return (
     <nav
       aria-label="Navigation principale"
-      data-collapsed={collapsed}
-      className="flex min-h-0 flex-col border-r border-line bg-panel py-2"
+      className="flex min-h-0 flex-col justify-between gap-2 overflow-y-auto border-r border-line bg-panel p-2"
     >
-      <ul className="flex-1 space-y-0.5 px-2">
-        {SPACES.map((space) => {
-          const Icon = ICONS[space.id];
-          const href = spaceHref(space, universe);
-          const hint = `G puis ${space.key.toUpperCase()}`;
-          const body = (
-            <>
-              <Icon aria-hidden="true" className="size-4 shrink-0" />
-              <span className={cn("flex-1 truncate", collapsed && "sr-only")}>{space.label}</span>
-              {space.id === "inbox" && inboxCount > 0 && (
-                <span
-                  className={cn(
-                    "rounded-full bg-candidate-soft px-1.5 text-xs leading-5 text-candidate",
-                    collapsed && "absolute top-0.5 right-0.5 px-1 text-[0.625rem] leading-4",
-                  )}
-                >
-                  {inboxCount}
-                  <span className="sr-only"> en attente</span>
-                </span>
-              )}
-            </>
-          );
-          const item = cn(
-            "relative flex h-9 items-center gap-2.5 rounded-chip px-2.5 text-sm",
-            collapsed && "justify-center px-0",
-          );
-          return (
-            <li key={space.id}>
-              {href ? (
-                <Link
-                  href={href}
-                  data-space={space.id}
-                  aria-current={active === space.id ? "page" : undefined}
-                  title={collapsed ? `${space.label} (${hint})` : hint}
-                  className={cn(
-                    item,
-                    active === space.id
-                      ? "bg-overlay font-medium text-ink"
-                      : "text-ink-muted hover:bg-raised hover:text-ink",
-                  )}
-                >
-                  {body}
-                </Link>
-              ) : (
-                <span
-                  aria-disabled="true"
-                  data-space={space.id}
-                  title="Choisissez d'abord un univers"
-                  className={cn(item, "cursor-not-allowed text-ink-faint")}
-                >
-                  {body}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <div className={cn("px-2", collapsed && "flex justify-center")}>
-        <button
-          type="button"
-          onClick={toggleRail}
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? "Déplier la navigation" : "Replier la navigation"}
-          className="flex h-8 items-center gap-2 rounded-chip px-2.5 text-xs text-ink-muted hover:bg-raised hover:text-ink"
-        >
-          {collapsed ? (
-            <PanelLeftOpen aria-hidden="true" className="size-4" />
-          ) : (
-            <>
-              <PanelLeftClose aria-hidden="true" className="size-4" />
-              Replier
-            </>
-          )}
-        </button>
-      </div>
+      <ul className="space-y-1">{SPACES.filter((s) => !foot(s)).map(item)}</ul>
+      <ul className="space-y-1">{SPACES.filter(foot).map(item)}</ul>
     </nav>
   );
 }

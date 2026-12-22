@@ -2,8 +2,10 @@
 
 import { useMutation } from "@tanstack/react-query";
 import type { PromptDoc } from "@studio/ts-types/ir";
+import { SlidersHorizontal } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { PromptEditor } from "@/components/prompt/prompt-editor";
+import { Button } from "@/components/ui/button";
 import {
   COMPOSER_MEDIA,
   type ComposerMedia,
@@ -12,10 +14,12 @@ import {
   type ReferenceOverride,
   defaultValues,
   lostTags,
+  modelLabel,
   modelsOf,
   referenceMedia,
   specDraft,
   uploadOverride,
+  videoSummary,
   withoutReference,
 } from "@/lib/lab";
 import {
@@ -83,7 +87,8 @@ export function MediaSwitch({
  * references the planner proposes for it (`POST /references/plan`), the medium, the model and
  * its parameters (a video's duration and ratio), the estimate and the launch. The spec
  * launched is the plan's provider text and references with the picker's values; nothing
- * leaves before the plan and the estimate match the composition on screen.
+ * leaves before the plan and the estimate match the composition on screen. It is docked under
+ * the images; the model and its settings open from one button that sums them up (ST-21).
  */
 export function Composer({
   universeId,
@@ -92,6 +97,7 @@ export function Composer({
   onLaunched,
   initialPrompt,
   initialMedia = "image",
+  roomy = false,
 }: {
   universeId: string;
   explorationId: string;
@@ -102,6 +108,8 @@ export function Composer({
   /** An archived exploration launches nothing. */
   disabled?: boolean;
   onLaunched?: (generation: Generation) => void;
+  /** Nothing made yet: the prompt is the work, it gets more room. */
+  roomy?: boolean;
 }) {
   const [prompt, setPrompt] = useState<PromptDoc>(() => initialPrompt ?? emptyPromptDoc());
   const [media, setMedia] = useState<ComposerMedia>(initialMedia);
@@ -110,6 +118,7 @@ export function Composer({
   const [camera, setCamera] = useState<string | null>(null);
   const [overrides, setOverrides] = useState<ReferenceOverride[]>([]);
   const [confirming, setConfirming] = useState(false);
+  const [settings, setSettings] = useState(false);
 
   const capabilities = useCapabilities();
   const presets = useCameraPresets();
@@ -210,22 +219,40 @@ export function Composer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, estimate.data, spec, prompt]);
 
+  const summary = model
+    ? [
+        modelLabel(model),
+        media === "video" ? videoSummary(values) : (values.ratio ?? values.size),
+        media === "image" && Number(values.n_outputs) > 1 ? `${values.n_outputs} images` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : wording.noModel;
   return (
     <section
       aria-label="Compositeur"
       data-testid="composer"
-      className="flex flex-col gap-3 rounded-card border border-line bg-panel p-4"
+      className="flex shrink-0 flex-col gap-2 border-t border-line bg-panel px-6 py-3"
     >
-      <MediaSwitch
-        media={media}
-        available={available}
-        disabled={disabled}
-        onChange={(m) => {
-          setMedia(m);
-          setBackendId(null);
-          setChanged({});
-        }}
-      />
+      {settings && (
+        <div data-testid="composer-settings-panel" className="rounded-chip bg-raised p-3">
+          <ModelPicker
+            models={models}
+            model={model}
+            operator={OPERATOR}
+            values={values}
+            cameraPresets={presets.data ?? []}
+            cameraPreset={camera}
+            disabled={disabled}
+            onModel={(id) => {
+              setBackendId(id);
+              setChanged({});
+            }}
+            onValue={(name, value) => setChanged((c) => ({ ...c, [name]: value }))}
+            onCameraPreset={setCamera}
+          />
+        </div>
+      )}
       <PromptEditor
         label="Prompt"
         placeholder={wording.placeholder}
@@ -233,35 +260,43 @@ export function Composer({
         onChange={setPrompt}
         onSubmit={request}
         disabled={disabled}
+        className={cn("overflow-y-auto", roomy ? "max-h-56 min-h-28" : "max-h-28 min-h-11 py-2")}
       />
-      <ReferenceTray
-        plan={planData}
-        delivery={body && estimateCurrent ? estimate.data?.delivery : undefined}
-        pending={body !== null && !planCurrent && !plan.isError}
-        error={plan.isError ? plan.error.message : null}
-        edited={overrides.length > 0}
-        uploading={upload.isPending}
-        uploadError={upload.isError ? upload.error.message : null}
-        onRemove={(assetId) => setOverrides((all) => withoutReference(all, assetId))}
-        onUpload={(file) => upload.mutate(file)}
-        onReset={() => setOverrides([])}
-      />
-      <div className="flex flex-wrap items-end justify-between gap-3 border-t border-line pt-3">
-        <ModelPicker
-          models={models}
-          model={model}
-          operator={OPERATOR}
-          values={values}
-          cameraPresets={presets.data ?? []}
-          cameraPreset={camera}
-          disabled={disabled}
-          onModel={(id) => {
-            setBackendId(id);
-            setChanged({});
-          }}
-          onValue={(name, value) => setChanged((c) => ({ ...c, [name]: value }))}
-          onCameraPreset={setCamera}
-        />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <ReferenceTray
+            plan={planData}
+            delivery={body && estimateCurrent ? estimate.data?.delivery : undefined}
+            pending={body !== null && !planCurrent && !plan.isError}
+            error={plan.isError ? plan.error.message : null}
+            edited={overrides.length > 0}
+            uploading={upload.isPending}
+            uploadError={upload.isError ? upload.error.message : null}
+            onRemove={(assetId) => setOverrides((all) => withoutReference(all, assetId))}
+            onUpload={(file) => upload.mutate(file)}
+            onReset={() => setOverrides([])}
+          />
+          <MediaSwitch
+            media={media}
+            available={available}
+            disabled={disabled}
+            onChange={(m) => {
+              setMedia(m);
+              setBackendId(null);
+              setChanged({});
+            }}
+          />
+          <Button
+            variant="ghost"
+            aria-expanded={settings}
+            data-testid="composer-settings"
+            onClick={() => setSettings((open) => !open)}
+          >
+            <SlidersHorizontal aria-hidden="true" />
+            <span className="sr-only">Réglages : </span>
+            {summary}
+          </Button>
+        </div>
         <LaunchButton
           label={media === "video" ? "Générer la vidéo" : "Générer"}
           testId="launch"

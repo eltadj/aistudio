@@ -3848,6 +3848,11 @@ export interface components {
         GenerationSheetOut: {
             /** Cells */
             cells: components["schemas"]["SheetCellOut"][];
+            /**
+             * Concept Asset Id
+             * @description The concept it started from (null before 2026-12-22)
+             */
+            concept_asset_id?: string | null;
             /** Label */
             label: string;
             /**

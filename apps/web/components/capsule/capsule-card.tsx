@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Check, Circle } from "lucide-react";
+import { AlertTriangle, Check, Circle, ChevronRight } from "lucide-react";
 import { type ReactNode, createContext, useContext } from "react";
 import { AudioPlayer } from "@/components/media/audio-player";
 import {
@@ -25,7 +25,7 @@ function useOpen(item: CapsuleItem | undefined): (() => void) | undefined {
   return open && item ? () => open(item) : undefined;
 }
 
-const SLOT_HEIGHT = 72;
+const SLOT_HEIGHT = 128;
 const VOICE_HEIGHT = 36;
 
 function Slot({
@@ -96,7 +96,7 @@ function CheckRow({
           {check.required ? "obligatoire" : "facultatif"}
         </span>
         {check.key === "voice" && !check.ok && (
-          <span className="text-xs text-ink-muted">· à choisir à l’étape Voix</span>
+          <span className="text-xs text-ink-muted">· à choisir dans Voix</span>
         )}
       </div>
       {check.slots.length > 0 && (
@@ -163,12 +163,12 @@ function ApprovedReferences({
       data-count={approved.length}
       className="flex flex-col gap-2"
     >
-      <h3 className="text-xs font-medium text-ink-muted">
-        Références approuvées ({approved.length})
+      <h3 className="text-sm font-medium text-ink">
+        Ce qui accompagnera chaque scène ({approved.length})
       </h3>
       {approved.length === 0 ? (
         <p className="text-xs text-ink-muted">
-          Aucune pour l’instant : approuvez une case de la planche ou une référence proposée.
+          Rien pour l’instant : validez des images de la planche.
         </p>
       ) : (
         <ul className="flex flex-wrap gap-2">
@@ -181,7 +181,7 @@ function ApprovedReferences({
                 data-item-id={i.id}
                 data-asset-id={i.asset.id}
                 data-outside={String(off)}
-                className="flex max-w-24 flex-col items-start gap-1"
+                className="flex max-w-32 flex-col items-start gap-1"
               >
                 {i.asset.kind === "image" ? (
                   <RefImage
@@ -318,12 +318,12 @@ export function CapsuleCard({
       <section
         aria-label="Capsule"
         data-testid="capsule-card"
-        className="flex flex-col gap-4 rounded-card border border-line bg-panel p-4"
+        className="flex flex-col gap-5 rounded-card bg-panel p-5"
       >
         <header className="flex flex-wrap items-center gap-3">
-          <h2 className="mr-auto text-sm font-semibold">
-            12 · Capsule
-            {build && (
+          <h2 className="mr-auto text-lg font-semibold">
+            Carte d’identité
+            {build && build.version > 1 && (
               <span className="font-normal text-ink-muted"> · version {build.version}</span>
             )}
           </h2>
@@ -338,8 +338,7 @@ export function CapsuleCard({
 
         {!build ? (
           <p className="text-sm text-ink-muted" data-testid="capsule-unchecked">
-            Vérifiez la capsule pour voir ce qui la compose, ce qui manque et la cohérence des
-            références.
+            Vérifiez pour voir ce qui manque et si toutes les images se ressemblent.
           </p>
         ) : (
           <>
@@ -359,7 +358,7 @@ export function CapsuleCard({
               )}
             >
               {build.complete
-                ? "Capsule complète : elle peut entrer au canon (étape 13)."
+                ? "Tout y est : prêt pour le canon."
                 : `Il manque : ${missing.join(", ")}.`}
             </div>
             <ul className="flex flex-col gap-3" aria-label="Liste de contrôle">
@@ -369,86 +368,98 @@ export function CapsuleCard({
             </ul>
             {generate}
 
-            <section
-              aria-label="Cohérence"
-              data-testid="capsule-coherence"
-              data-measured={String(build.coherence.model !== null)}
-              className="flex flex-col gap-2"
-            >
-              <h3 className="text-xs font-medium text-ink-muted">Cohérence de l’identité</h3>
-              <Measured build={build} items={byId} srcOf={srcOf} />
-              {build.coherence.model === null ? (
-                <p className="text-xs text-ink" data-testid="coherence-unmeasured">
-                  Aucun service d’empreinte n’est branché ici : aucun score n’est calculé. Comparez
-                  chaque référence aux ancres côte à côte dans la planche des références, ou
-                  demandez à Claude de décrire les différences (payant, estimé avant).
-                </p>
-              ) : build.coherence.reference === null ? (
-                <p className="text-xs text-ink-muted">
-                  Marquez une ancre pour mesurer la cohérence.
-                </p>
-              ) : (
-                <>
-                  <p className="text-xs text-ink-muted">
-                    Comparée {REFERENCE_NAMES[build.coherence.reference]}, seuil{" "}
-                    {formatScore(build.coherence.threshold)} ({build.coherence.scores.length}{" "}
-                    mesurée
-                    {build.coherence.scores.length > 1 ? "s" : ""}).
-                  </p>
-                  {low.length === 0 ? (
-                    <p className="text-xs text-approved" data-testid="coherence-ok">
-                      Aucune référence sous le seuil.
+            <details data-testid="capsule-details" className="group/details" open={low.length > 0}>
+              <summary className="flex h-9 cursor-pointer list-none items-center gap-2 text-sm text-ink-muted select-none marker:hidden hover:text-ink">
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 transition-transform group-open/details:rotate-90"
+                />
+                Ressemblance et détails techniques
+              </summary>
+              <div className="flex flex-col gap-4 pt-2">
+                <section
+                  aria-label="Cohérence"
+                  data-testid="capsule-coherence"
+                  data-measured={String(build.coherence.model !== null)}
+                  className="flex flex-col gap-2"
+                >
+                  <h3 className="text-xs font-medium text-ink-muted">Cohérence de l’identité</h3>
+                  <Measured build={build} items={byId} srcOf={srcOf} />
+                  {build.coherence.model === null ? (
+                    <p className="text-xs text-ink" data-testid="coherence-unmeasured">
+                      Aucun service d’empreinte n’est branché ici : aucun score n’est calculé.
+                      Comparez chaque référence aux ancres côte à côte dans la planche des
+                      références, ou demandez à Claude de décrire les différences (payant, estimé
+                      avant).
+                    </p>
+                  ) : build.coherence.reference === null ? (
+                    <p className="text-xs text-ink-muted">
+                      Marquez une ancre pour mesurer la cohérence.
                     </p>
                   ) : (
-                    <ul className="flex flex-wrap gap-3">
-                      {low.map((s) => {
-                        const item = byId.get(s.item_id);
-                        return (
-                          <li
-                            key={s.item_id}
-                            data-testid="flagged-item"
-                            data-item-id={s.item_id}
-                            className="flex flex-col items-start gap-1"
-                          >
-                            {item && (
-                              <span className="rounded-chip border-2 border-danger">
-                                <RefImage
-                                  asset={item.asset}
-                                  alt={referenceLabel(item)}
-                                  height={SLOT_HEIGHT}
-                                  srcOf={srcOf}
-                                  onOpen={() => openRef(item)}
-                                />
-                              </span>
-                            )}
-                            <span className="flex items-center gap-1 text-[0.6875rem] text-danger">
-                              <AlertTriangle aria-hidden="true" className="size-3" />
-                              {formatScore(s.identity)}
-                              {item && (
-                                <span className="text-ink-muted">· {referenceLabel(item)}</span>
-                              )}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                    <>
+                      <p className="text-xs text-ink-muted">
+                        Comparée {REFERENCE_NAMES[build.coherence.reference]}, seuil{" "}
+                        {formatScore(build.coherence.threshold)} ({build.coherence.scores.length}{" "}
+                        mesurée
+                        {build.coherence.scores.length > 1 ? "s" : ""}).
+                      </p>
+                      {low.length === 0 ? (
+                        <p className="text-xs text-approved" data-testid="coherence-ok">
+                          Aucune référence sous le seuil.
+                        </p>
+                      ) : (
+                        <ul className="flex flex-wrap gap-3">
+                          {low.map((s) => {
+                            const item = byId.get(s.item_id);
+                            return (
+                              <li
+                                key={s.item_id}
+                                data-testid="flagged-item"
+                                data-item-id={s.item_id}
+                                className="flex flex-col items-start gap-1"
+                              >
+                                {item && (
+                                  <span className="rounded-chip border-2 border-danger">
+                                    <RefImage
+                                      asset={item.asset}
+                                      alt={referenceLabel(item)}
+                                      height={SLOT_HEIGHT}
+                                      srcOf={srcOf}
+                                      onOpen={() => openRef(item)}
+                                    />
+                                  </span>
+                                )}
+                                <span className="flex items-center gap-1 text-[0.6875rem] text-danger">
+                                  <AlertTriangle aria-hidden="true" className="size-3" />
+                                  {formatScore(s.identity)}
+                                  {item && (
+                                    <span className="text-ink-muted">· {referenceLabel(item)}</span>
+                                  )}
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </>
                   )}
-                </>
-              )}
-            </section>
+                </section>
 
-            <footer
-              data-testid="capsule-manifest"
-              data-sha={build.manifest_sha256}
-              className="flex flex-wrap items-center gap-2 border-t border-line pt-3 text-xs text-ink-muted"
-            >
-              Manifeste v{build.version} · {build.manifest.items.length} référence
-              {build.manifest.items.length > 1 ? "s" : ""} approuvée
-              {build.manifest.items.length > 1 ? "s" : ""} ·{" "}
-              <span className="font-mono" title={build.manifest_sha256}>
-                sha256 {shortSha(build.manifest_sha256)}
-              </span>
-            </footer>
+                <footer
+                  data-testid="capsule-manifest"
+                  data-sha={build.manifest_sha256}
+                  className="flex flex-wrap items-center gap-2 border-t border-line pt-3 text-xs text-ink-muted"
+                >
+                  Manifeste v{build.version} · {build.manifest.items.length} référence
+                  {build.manifest.items.length > 1 ? "s" : ""} approuvée
+                  {build.manifest.items.length > 1 ? "s" : ""} ·{" "}
+                  <span className="font-mono" title={build.manifest_sha256}>
+                    sha256 {shortSha(build.manifest_sha256)}
+                  </span>
+                </footer>
+              </div>
+            </details>
           </>
         )}
       </section>

@@ -1,12 +1,19 @@
 "use client";
 
-import { ArrowLeft, ArrowRight } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Anchor } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CapsuleCard } from "@/components/capsule/capsule-card";
 import { MeasureButton } from "@/components/capsule/reference-board";
 import { Button } from "@/components/ui/button";
-import { missingCount, missingRequest, staleBuild } from "@/lib/capsule";
-import { useCapsuleBoard, useLastBuild } from "@/lib/capsule-queries";
+import { type CapsuleItem, missingCount, missingRequest, staleBuild } from "@/lib/capsule";
+import {
+  useApproveReference,
+  useBuildCapsule,
+  useBuildEstimate,
+  useCapsuleBoard,
+  useLastBuild,
+} from "@/lib/capsule-queries";
+import { assetContentUrl } from "@/lib/browser-api";
 import { useLaunchSheet, useSheetEstimate } from "@/lib/journey-queries";
 import type { Exploration, Model } from "@/lib/lab";
 import { LaunchButton } from "../launch-button";
@@ -53,8 +60,8 @@ function GenerateMissing({
       className="flex flex-wrap items-end justify-between gap-3 rounded-chip border border-line bg-raised p-3"
     >
       <p className="text-xs text-ink-muted">
-        La planche peut faire les {count} case{count > 1 ? "s" : ""} qui manque
-        {count > 1 ? "nt" : ""} depuis le concept choisi.
+        {count} image{count > 1 ? "s" : ""} manque{count > 1 ? "nt" : ""} encore : elles peuvent
+        partir du concept choisi.
       </p>
       <LaunchButton
         label={`Générer les manquants (${count})`}
@@ -70,10 +77,48 @@ function GenerateMissing({
       />
       {launch.isError && (
         <p role="alert" className="w-full text-xs text-danger">
-          La planche n’est pas partie : {launch.error.message}
+          Les images ne sont pas parties : {launch.error.message}
         </p>
       )}
     </div>
+  );
+}
+
+/** The concept becomes the official reference in one gesture, here where it is missing: a
+ * person's decision, as in the references view (ST-21). */
+function MakeOfficial({ item, disabled }: { item: CapsuleItem; disabled: boolean }) {
+  const approve = useApproveReference();
+  return (
+    <section
+      aria-label="Référence officielle"
+      data-testid="make-official"
+      className="flex flex-wrap items-center gap-5 rounded-card bg-candidate-soft p-4"
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- presigned media URLs */}
+      <img
+        src={assetContentUrl(item.asset.id)}
+        alt="Le concept choisi"
+        className="h-36 w-auto rounded-chip object-contain"
+      />
+      <div className="flex min-w-60 flex-1 flex-col gap-1">
+        <h2 className="text-base font-semibold">Ce concept est-il la référence officielle ?</h2>
+        <p className="max-w-prose text-sm text-ink-muted">
+          Toutes les images suivantes lui seront comparées. Vous seul pouvez en décider.
+        </p>
+        {approve.isError && (
+          <p role="alert" className="text-sm text-danger">
+            {approve.error.message}
+          </p>
+        )}
+      </div>
+      <Button
+        disabled={disabled || approve.isPending}
+        onClick={() => approve.mutate({ itemId: item.id, anchor: true })}
+      >
+        <Anchor aria-hidden="true" />
+        Oui, c’est lui
+      </Button>
+    </section>
   );
 }
 
@@ -86,17 +131,12 @@ export function CapsuleStep({
   exploration,
   models,
   disabled,
-  onReview,
   onGenerated,
-  onCanon,
 }: {
   exploration: Exploration;
   models: readonly Model[];
   disabled: boolean;
-  onReview: () => void;
   onGenerated: () => void;
-  /** Step 13: propose the canon entry. */
-  onCanon: () => void;
 }) {
   const entityId = exploration.entity_id;
   const board = useCapsuleBoard(entityId);
@@ -104,6 +144,18 @@ export function CapsuleStep({
   const items = useMemo(() => board.data ?? [], [board.data]);
   const last = build.data ?? null;
   const request = useMemo(() => (last ? missingRequest(last.checks) : []), [last]);
+  // Without a paid measure there is nothing to confirm: the check runs as the step opens.
+  const estimate = useBuildEstimate(entityId);
+  const { mutate: check } = useBuildCapsule(entityId);
+  const checked = useRef(false);
+  const free = estimate.data?.model === null;
+  useEffect(() => {
+    if (!free || last || checked.current) return;
+    checked.current = true;
+    check(null);
+  }, [free, last, check]);
+  const anchor = items.find((i) => i.role === "anchor" && i.status === "candidate");
+  const anchored = items.some((i) => i.is_anchor && i.status === "approved");
 
   if (!entityId) {
     return (
@@ -114,13 +166,12 @@ export function CapsuleStep({
   }
   return (
     <div className="flex flex-col gap-4" data-testid="capsule-step">
+      {anchor && !anchored && <MakeOfficial item={anchor} disabled={disabled} />}
       <CapsuleCard
         build={last}
         items={items}
         stale={last !== null && board.isSuccess && staleBuild(last, items)}
-        measure={
-          <MeasureButton entityId={entityId} label="Vérifier la capsule" testId="check-capsule" />
-        }
+        measure={<MeasureButton entityId={entityId} label="Vérifier" testId="check-capsule" />}
         generate={
           last && missingCount(request) > 0 ? (
             <GenerateMissing
@@ -133,16 +184,6 @@ export function CapsuleStep({
           ) : null
         }
       />
-      <div className="flex flex-wrap justify-between gap-2">
-        <Button variant="outline" onClick={onReview}>
-          <ArrowLeft aria-hidden="true" />
-          Revoir les références
-        </Button>
-        <Button data-testid="capsule-to-canon" onClick={onCanon}>
-          Vers l’entrée au canon
-          <ArrowRight aria-hidden="true" />
-        </Button>
-      </div>
     </div>
   );
 }

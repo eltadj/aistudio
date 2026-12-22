@@ -1939,7 +1939,7 @@ Studio
 │   │                                                              Versions · Voix · État dans le temps ·
 │   │                                                              Historique · Utilisations
 │   └── Galerie globale             /u/[u]/library/gallery         toutes les sorties, filtres, similarité
-├── Univers                         /u/[u]/world                   carte de l’histoire, chronologie,
+├── World Engine                    /u/[u]/world                   canon par type, histoire,
 │                                                                  règles, bible et direction artistique
 ├── Production                      /u/[u]/production              séries et épisodes
 │   ├── Épisode                     /e/[episode]                   Script · Storyboard · Génération ·
@@ -1955,37 +1955,36 @@ Redirections permanentes depuis les routes de M2-05 et du plan initial :
 - `/u/[u]/canon` et `/u/[u]/canon/[entity]` → bibliothèque ;
 - `/review` → `/inbox?tab=takes` ;
 - `/change-sets` → `/inbox?tab=canon` ;
-- `/u/[u]/story` et `/u/[u]/rules` → onglets d’Univers.
+- `/u/[u]/story` et `/u/[u]/rules` → onglets de World Engine.
 
 ### 17.3 Cadre permanent
 
 ```text
-┌───────────────────────────────────────────────────────────────────────────────────────────┐
-│ ◆ Moon Laundromat ▾   ⌕ Rechercher, aller à, @mentionner…  ⌘K   Mode [Director|●Copilot|Auto] │
-│                                       Lab 4,20/30 $ · Jour 18/150 $          ⟳ 3 jobs   ◯   │
-├─────────────┬─────────────────────────────────────────────────────────┬───────────────────┤
-│ ⌂ Accueil   │                                                         │ ✦ Claude · Lab    │
-│ ✦ Lab       │                                                         │ Contexte: ▣ ▣ +1  │
-│ ▦ Biblio.   │                                                         │───────────────────│
-│ ◎ Univers   │                ZONE DE TRAVAIL                          │ Toi: compare-les  │
-│ ▶ Production│                                                         │ Claude: le 2 tient│
-│ ✓ Valid. (5)│                                                         │ mieux la palette… │
-│ $ Coûts     │                                                         │ ┌───────────────┐ │
-│             │                                                         │ │3 variantes    │ │
-│             │                                                         │ │≈0,48 $ [Lancer]│ │
-│             │                                                         │ └───────────────┘ │
-│             │                                                         │ @… Message   ⌘↵   │
-├─────────────┴─────────────────────────────────────────────────────────┴───────────────────┤
-│ ▰▰▰▰▱ Planche Arthur 7/10 · 0,28 $ [⏸][✕]   ▰▱▱▱▱ Vidéo test 6 s · ≈0,96 $ [⏸][✕]  ⌃ jobs │
-└───────────────────────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│ ◆ Moon Laundromat ▾   ⌕ Rechercher ou créer  ⌘K        ∿ 3 en cours   Reste 25,80 $   ◯ │
+├────────┬─────────────────────────────────────────────────────────────┬───────────────────┤
+│   ⌂    │ ← Arthur Penn   ✓ Idée — ✓ Concepts — ● Planche — Voix — Canon│ ✦ Claude · Lab   │
+│Accueil │ [Images] Étiquettes  Références                              │ Director|Copilot| │
+│   ⚗    │ ┌──────────────────┐  Vues                                  │ Contexte : ▣ ▣ +1 │
+│  Lab   │ │                  │  ▣✓ ▣✓ ▣  ▣✓                           │───────────────────│
+│   ◎    │ │ IMAGE CHOISIE    │  ▣  ▣                                  │ Toi : compare-les │
+│ World  │ │ en grand         │  Expressions                           │ Claude : le 2     │
+│   ▦    │ │                  │  ▣✓ ▣  ▣  ▣                            │ tient mieux…      │
+│ Biblio.│ └──────────────────┘                                         │ ┌───────────────┐ │
+│   ▶    │ [✓ Valider] [↻ Refaire ≈0,16 $]                              │ │3 variantes    │ │
+│  Prod. │                                                              │ │≈0,48 $ [Lancer]│ │
+│   ✓ 5  ├──────────────────────────────────────────────────────────────┤ └───────────────┘ │
+│   $    │ 7 images validées sur 12 · reste…          [Passer à la voix →]│ @… Message  ⌘↵   │
+└────────┴──────────────────────────────────────────────────────────────┴───────────────────┘
 ```
 
 | Élément | Comportement |
 | --- | --- |
-| Rail gauche | Sept espaces, icône et libellé, badge de la boîte de validation. Repliable. `G` puis `L/B/U/P/V/C` pour y aller. |
-| Barre du haut | Sélecteur d’univers (et « Nouvel univers »). Palette ⌘K : aller à, créer, mentionner, actions. Le sélecteur de mode s’applique au contexte affiché (exploration ou épisode) et le nomme au survol. Pastille de budget : un clic détaille Lab, jour et épisode. Indicateur de jobs. |
-| Panneau Claude | Permanent, redimensionnable, repliable (⌘J). Vignettes de contexte supprimables. Cartes : proposition, génération chiffrée, diff de canon, comparaison, arrêt d’Autopilot. Historique par exploration ou épisode. |
-| Tiroir de jobs | Progression en direct (SSE), coût estimé puis réel, pause et annulation, lien vers le résultat. Un job échoué affiche la raison lisible et les actions possibles (« Reformuler », « Changer de modèle »). |
+| Navigation | Cinq espaces (Accueil, Creative Lab, World Engine, Bibliothèque, Production), puis À valider (avec son nombre) et Coûts au pied. Une colonne de 92 px, icône et libellé toujours visibles. `G` puis `L/B/W/P/V/C` pour y aller. |
+| Barre du haut | Sélecteur d’univers (et « Nouvel univers »). « Rechercher ou créer » ouvre la palette ⌘K. « Activité » : ce qui est en cours, un clic ouvre la liste. Budget : ce qui reste du plafond le plus proche, un clic détaille. |
+| Panneau Claude | Redimensionnable, repliable (⌘J), replié de lui-même là où Claude ne répond pas (Coûts, À valider…). Le sélecteur de mode y est, pour le contexte affiché. Vignettes de contexte supprimables. Cartes : proposition, génération chiffrée, diff de canon, comparaison, arrêt d’Autopilot. Historique par exploration ou épisode. |
+| Barre du parcours | Au pied d’un parcours guidé : ce qui est fait, ce qui reste, et **un** bouton, l’action suivante (`lib/journey-next.ts`). Aucun autre bouton « Continuer » dans les étapes. |
+| Activité | Liste ouverte depuis la barre du haut, sinon absente : progression en direct (SSE), coût estimé puis réel, pause et annulation, lien vers le résultat. Un échec affiche la raison lisible et les actions possibles (« Reformuler », « Changer de modèle »), sur l’image concernée aussi. |
 | Visionneuse | Plein écran sur toute vignette (`Espace`) : zoom et déplacement ; lecteur vidéo image par image ; outil de zone ; panneau d’informations (prompt, références, modèle, coût, lignage) ; flèches pour naviguer. |
 | Notifications | Toasts courts, plus une entrée dans la boîte de validation pour tout ce qui attend une décision. |
 
@@ -2019,7 +2018,7 @@ Redirections permanentes depuis les routes de M2-05 et du plan initial :
 | S2 | Démarrage | `/welcome` | Créer un univers (nom, format, direction artistique avec images de style) ou importer l’univers de démo | L2-10 |
 | S3 | Lab · explorations | `/u/[u]/lab` | Grille des explorations (couverture, type, nb de générations, coût, date), filtres, « Nouveau… » (personnage, lieu, accessoire, tenue, voix, scène, style, libre) | L1-06 |
 | S4 | Lab · exploration | `/u/[u]/lab/[x]` | Compositeur (prompt avec mentions, modèle et paramètres, nombre, plateau de références auto, manuelles et temporaires, coût estimé). Galerie groupée par génération (prompt, modèle, coût, état) ; actions par sortie : garder, rejeter, variation, modifier une zone, comparer, promouvoir en référence, ouvrir dans la visionneuse. Inspecteur : spec, requête exacte, hash, lignage. | L1-06 |
-| S5 | Parcours guidé (personnage, lieu, accessoire) | `/u/[u]/lab/[x]?step=` | Rail d’étapes cliquable (17.7), même compositeur et même galerie, panneaux propres à l’étape (profil structuré, planche, tags, références, voix, capsule, canon) | L1-07 à L1-10, L2-01 |
+| S5 | Parcours guidé (personnage, lieu, accessoire) | `/u/[u]/lab/[x]?step=` | Quatre ou cinq phases cliquables (Idée, Concepts, Planche, Voix, Canon) et leurs vues, barre de l’action suivante (ST-21), même compositeur et même galerie, panneaux propres à l’étape (profil structuré, planche, tags, références, voix, capsule, canon) | L1-07 à L1-10, L2-01 |
 | S6 | Visionneuse | superposition | Zoom, lecteur image par image, outil de zone (rectangle, lasso), consigne, panneau d’infos, navigation, comparer avec… | U1-04, L2-03 |
 | S7 | Comparaison | superposition | 2 à 4 sorties côte à côte, zoom et lecture synchronisés, volet A/B, différences de prompt, de références et de paramètres, score d’identité, actions par colonne | L1-07, L2-04 |
 | S8 | Bibliothèque | `/u/[u]/library` | Grille d’entités par type (personnages, lieux, accessoires, tenues, voix), vignette héroïque, badge, tags, filtres, recherche, « Nouveau… » | U1-07 |
@@ -2353,8 +2352,9 @@ Cible de temps (à calibrer) : 20 minutes par personnage, 10 minutes par lieu, 6
 
 | Contexte | Touches |
 | --- | --- |
-| Global | `⌘K` palette · `⌘J` panneau Claude · `⌘↵` lancer l’action principale (avec son coût) · `G` puis `L/B/U/P/V/C` aller à · `?` aide |
+| Global | `⌘K` palette · `⌘J` panneau Claude · `⌘↵` lancer l’action principale (avec son coût) · `G` puis `L/B/W/P/V/C` aller à · `?` aide |
 | Galerie | `←` `→` naviguer · `Espace` visionneuse · `K` garder · `X` rejeter · `C` ajouter à la comparaison · `E` zone · `V` variation · `P` promouvoir · `1`–`5` note |
+| Planche | `←` `→` image précédente / suivante · `A` valider, puis passer à la suivante à valider |
 | Comparaison | `1`–`4` colonne active · `S` synchroniser zoom et lecture · `W` volet A/B · `Entrée` choisir |
 | Références (parcours, fiche, S16) | `A` approuver · `R` rejeter · `⇧A` ancre (confirmation) · `E` refaire une zone · `J` `K` suivant / précédent |
 
@@ -2615,7 +2615,7 @@ Parallélisme possible avec deux agents : U1-01 à U1-04 en parallèle de M3-04 
 | ST-18 🟡 | Visionneuse universelle | Un clic sur n’importe quelle image ou vidéo du studio l’ouvre en grand ; plein écran, zoom, flèches du clavier, lecture vidéo, comparaison côte à côte, planche entière ou case seule, téléchargement ; garder, rejeter, ajouter aux références, variation, régénérer, animer depuis la visionneuse. Playwright : ouverture, navigation au clavier, zoom, image affichée vérifiée |
 | ST-19 🟡 | « Ajouter aux références » | Depuis toute image : choisir le personnage ou le lieu, le rôle (vue, expression, tenue, plan du lieu…), approuver en un geste. Les références actives d’une entité et celles de la prochaine génération sont visibles ; une référence se glisse dans le prompt (mention liée) ou s’appelle avec `@` |
 | ST-20 🟡 | Lieux : de l’exploration au canon. Constat : quatre concepts presque identiques, et aucune étape après « Garder » (aucune planche ni liste de contrôle de capsule pour les lieux) | Exploration : Claude propose des directions réellement différentes (architecture, composition, ambiance, lumière), une génération par direction. Construction : valider le concept, fixer les caractéristiques permanentes, générer les perspectives cohérentes (plan d’ensemble, contrechamp, plongée, détails), nommer les éléments fixes (portes, fenêtres, objets), approuver, capsule du lieu, canon, utilisation dans une scène. Chaque étape affiche la suivante |
-| ST-21 | Refonte de l’expérience | Audit heuristique (Nielsen) et maquettes des écrans principaux avant la mise en œuvre. Espace de travail : Creative Lab, World Engine, Production, Bibliothèque, Claude Copilot rétractable. Médias en grand, panneaux redimensionnables et rétractables, métadonnées techniques dans un panneau avancé fermé par défaut, enregistrement automatique, raccourcis clavier, retour immédiat après chaque action, états de chargement, de génération et d’erreur compréhensibles, prochaine étape toujours visible. Captures Playwright de chaque écran relues |
+| ST-21 🟡 | Refonte de l’expérience | Audit heuristique (Nielsen) et maquettes des écrans principaux avant la mise en œuvre. Espace de travail : Creative Lab, World Engine, Production, Bibliothèque, Claude Copilot rétractable. Médias en grand, panneaux redimensionnables et rétractables, métadonnées techniques dans un panneau avancé fermé par défaut, enregistrement automatique, raccourcis clavier, retour immédiat après chaque action, états de chargement, de génération et d’erreur compréhensibles, prochaine étape toujours visible. Captures Playwright de chaque écran relues |
 | ST-22 | Copilot contextuel | Claude reçoit l’objet et le média sélectionnés ; « Change sa veste », « Montre-le de profil », « Crée une autre version de ce lieu », « Anime cette image » donnent une carte de génération prête (modèle, références, estimation) que la personne lance |
 | ST-23 | Parcours complets | Playwright, du point de vue du créateur : personnage (concepts → choix → 12 cases individuelles → validation → capsule → canon → vidéo test) et lieu (exploration → choix → perspectives → validation → capsule → canon → scène). Chaque étape montre ce qui est fait, ce qui reste, ce que Claude propose, ce qu’il faut valider, le coût de l’action suivante et le bouton pour continuer ; médias affichés vérifiés et captures relues |
 | ST-90 | Mise en ligne de la version stabilisée, puis session de test du créateur avec les vraies API (budget convenu) | Console et API au même commit, pré-vol vert ; le créateur valide chaque ticket ST, ou un nouveau ticket est créé pour ce qui ne va pas |

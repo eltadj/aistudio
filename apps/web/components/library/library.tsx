@@ -8,24 +8,24 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ENTITY_KIND_LABELS } from "@/lib/entity";
+import { FIRST_STEP, isJourneyKind } from "@/lib/journey";
+import { EXPLORATION_KIND_LABELS } from "@/lib/lab";
+import { useCreateExploration } from "@/lib/lab-queries";
 import {
   DEFAULT_FILTERS,
   type LibraryFilters,
-  MAIN_KINDS,
   filtersToSearch,
   isFiltered,
   parseFilters,
 } from "@/lib/library";
 import { useLibrary, useUniverseBySlug } from "@/lib/queries";
-import { EntityCard, EntityCardSkeleton } from "./entity-card";
+import { CARD_WALL, EntityCard, EntityCardSkeleton } from "./entity-card";
 import { LibraryFilterBar } from "./library-filters";
 
-const GRID = "grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-4";
+/** What « Nouveau » creates here. */
+const CREATABLE_KINDS = ["character", "location", "prop", "outfit"] as const;
 
 function Notice({ children }: { children: ReactNode }) {
   return (
@@ -38,28 +38,45 @@ function Notice({ children }: { children: ReactNode }) {
   );
 }
 
-/** "+ Nouveau…": the guided creation arrives with the Creative Lab (L1); until then it says so. */
-function NewEntityMenu() {
+/** « Nouveau »: a character or a place opens its guided journey, a prop or an outfit its
+ * exploration in the Lab. */
+function NewEntityMenu({ universeId, slug }: { universeId?: string; slug: string }) {
+  const router = useRouter();
+  const create = useCreateExploration(universeId);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" data-testid="library-new">
-          <Plus aria-hidden="true" />
-          Nouveau…
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuLabel className="font-normal text-ink-muted">
-          Le parcours guidé arrive avec le Creative Lab.
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {MAIN_KINDS.map((kind) => (
-          <DropdownMenuItem key={kind} disabled>
-            {ENTITY_KIND_LABELS[kind]}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div className="flex items-center gap-2">
+      {create.isError && (
+        <p role="alert" className="text-xs text-danger">
+          Création impossible : {create.error.message}
+        </p>
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button data-testid="library-new" disabled={!universeId || create.isPending}>
+            <Plus aria-hidden="true" />
+            Nouveau
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-60">
+          {CREATABLE_KINDS.map((kind) => (
+            <DropdownMenuItem
+              key={kind}
+              data-kind={kind}
+              onSelect={() =>
+                create.mutate(kind, {
+                  onSuccess: (e) =>
+                    router.push(
+                      `/u/${slug}/lab/${e.id}${isJourneyKind(kind) ? `?step=${FIRST_STEP}` : ""}`,
+                    ),
+                })
+              }
+            >
+              {EXPLORATION_KIND_LABELS[kind]}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 
@@ -94,7 +111,7 @@ export function Library({ universeSlug }: { universeSlug: string }) {
 
   let body: ReactNode;
   if (filters.lifecycles.length === 0) {
-    body = <Notice>Choisissez au moins un cycle de vie.</Notice>;
+    body = <Notice>Choisissez ce que la bibliothèque doit montrer.</Notice>;
   } else if (cards.isError) {
     body = (
       <p role="alert" className="text-sm text-danger">
@@ -106,7 +123,7 @@ export function Library({ universeSlug }: { universeSlug: string }) {
     );
   } else if (cards.isPending) {
     body = (
-      <div className={GRID} aria-busy="true" aria-label="Chargement des entités">
+      <div className={CARD_WALL} aria-busy="true" aria-label="Chargement des entités">
         {Array.from({ length: 8 }, (_, i) => (
           <EntityCardSkeleton key={i} />
         ))}
@@ -116,12 +133,12 @@ export function Library({ universeSlug }: { universeSlug: string }) {
     const universeEmpty = !isFiltered(filters) && Object.keys(facets?.kinds ?? {}).length === 0;
     body = universeEmpty ? (
       <Notice>
-        Cet univers n’a pas encore d’entité. Elles naîtront dans le Creative Lab, à partir d’une
-        description ou de croquis.
+        Rien ici pour l’instant. « Nouveau » crée un personnage, un lieu ou un accessoire à partir
+        d’une description ou de croquis.
       </Notice>
     ) : (
       <Notice>
-        Aucune entité ne correspond.
+        Rien ne correspond.
         {isFiltered(filters) && (
           <>
             {" "}
@@ -140,13 +157,13 @@ export function Library({ universeSlug }: { universeSlug: string }) {
     body = (
       <>
         <ul
-          className={GRID}
+          className={CARD_WALL}
           aria-label="Entités"
           aria-busy={cards.isPlaceholderData || cards.isFetchingNextPage}
           data-testid="library-grid"
         >
           {items.map((entity) => (
-            <li key={entity.id}>
+            <li key={entity.id} className="max-w-full">
               <EntityCard entity={entity} href={`/u/${universeSlug}/library/${entity.slug}`} />
             </li>
           ))}
@@ -168,14 +185,9 @@ export function Library({ universeSlug }: { universeSlug: string }) {
 
   return (
     <div className="space-y-6 p-8">
-      <header className="flex items-end justify-between gap-4">
-        <div>
-          <p className="text-xs tracking-wide text-ink-muted uppercase">
-            {universe.data?.name ?? universeSlug}
-          </p>
-          <h1 className="text-2xl font-semibold">Bibliothèque</h1>
-        </div>
-        <NewEntityMenu />
+      <header className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold">Bibliothèque</h1>
+        <NewEntityMenu universeId={universe.data?.id} slug={universeSlug} />
       </header>
       <LibraryFilterBar filters={filters} facets={facets} onChange={setFilters} />
       {body}

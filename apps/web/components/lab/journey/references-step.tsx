@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
 import { useMemo } from "react";
 import { ProposalTray, type ProposalItem } from "@/components/capsule/proposal-tray";
 import { EntityReferences } from "@/components/capsule/reference-board";
@@ -31,13 +30,11 @@ export function ReferencesStep({
   generations,
   disabled,
   onSheet,
-  onContinue,
 }: {
   exploration: Exploration;
   generations: readonly Generation[];
   disabled: boolean;
   onSheet: () => void;
-  onContinue: () => void;
 }) {
   const entityId = exploration.entity_id;
   const board = useCapsuleBoard(entityId);
@@ -82,12 +79,6 @@ export function ReferencesStep({
         </div>
       )}
       <EntityReferences entityId={entityId} keyboard={!disabled} />
-      <div className="flex justify-end">
-        <Button variant="outline" onClick={onContinue} data-testid="to-capsule">
-          Vérifier la capsule
-          <ArrowRight aria-hidden="true" />
-        </Button>
-      </div>
     </div>
   );
 }

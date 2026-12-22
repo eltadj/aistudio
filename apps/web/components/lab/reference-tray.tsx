@@ -57,37 +57,27 @@ export function ReferenceTray({
       aria-label="Références"
       aria-busy={pending || uploading || undefined}
       data-testid="reference-tray"
-      className="flex flex-col gap-2"
+      className={cn("flex flex-col gap-2", references.length > 0 && "w-full")}
     >
-      <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-        <span className="font-medium text-ink">
-          Références{" "}
-          <span className="tabular-nums" data-testid="reference-count">
-            {references.length}
-            {limit !== undefined ? ` / ${limit}` : ""}
+      {references.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
+          <span className="font-medium text-ink">
+            Références{" "}
+            <span className="tabular-nums" data-testid="reference-count">
+              {references.length}
+              {limit !== undefined ? ` / ${limit}` : ""}
+            </span>
           </span>
-        </span>
-        <span className="flex items-center gap-3">
-          <span>
-            <span className="text-claude-ink">auto</span> · manuel ·{" "}
-            <span
-              aria-hidden="true"
-              className="hatched inline-block size-2.5 rounded-sm border border-line align-[-1px]"
-            />{" "}
-            temporaire
-          </span>
-        </span>
-      </div>
-      {delivery?.endpoint && (
-        <p
-          className="text-[0.6875rem] break-all text-ink-muted"
-          data-testid="reference-endpoint"
-          title="L’endpoint qui recevra la requête"
-        >
-          Requête vers <span className="font-mono">{delivery.endpoint}</span>
+          {delivery?.endpoint && (
+            <span data-testid="reference-endpoint" title={`Requête vers ${delivery.endpoint}`}>
+              {references.every((r) => sent.get(r.reference.item.asset_id)?.fields.length)
+                ? "Le modèle les reçoit toutes."
+                : "Le modèle ne les reçoit pas toutes."}
+            </span>
+          )}
         </p>
       )}
-      <ul className="flex min-h-9 flex-wrap items-center gap-1.5" aria-label="Références prévues">
+      <ul className="flex flex-wrap items-center gap-1.5" aria-label="Références prévues">
         {references.map((r) => {
           const goes = delivery ? sent.get(r.reference.item.asset_id) : undefined;
           const lost = delivery !== undefined && delivery !== null && !goes?.fields.length;
@@ -102,6 +92,7 @@ export function ReferenceTray({
               data-tag={r.tag}
               data-field={goes?.fields.join(" ") || undefined}
               data-lost={lost ? "true" : undefined}
+              title={goes?.fields.length ? `Envoyée dans ${goes.fields.join(", ")}` : undefined}
             >
               <span className="text-[0.6875rem] text-ink-muted tabular-nums">{r.tag}</span>
               <RefChip
@@ -114,14 +105,6 @@ export function ReferenceTray({
                 reason={r.reference.item.reason}
                 onRemove={() => onRemove(r.reference.item.asset_id)}
               />
-              {goes && goes.fields.length > 0 && (
-                <span
-                  className="font-mono text-[0.6875rem] text-ink-muted"
-                  title="Le champ de la requête qui portera cette image"
-                >
-                  → {goes.fields.join(", ")}
-                </span>
-              )}
               {lost && (
                 <span
                   className="text-[0.6875rem] text-danger"
@@ -133,11 +116,6 @@ export function ReferenceTray({
             </li>
           );
         })}
-        {references.length === 0 && !pending && (
-          <li className="text-xs text-ink-muted">
-            Mentionnez une entité avec @ : ses références approuvées s’ajoutent seules.
-          </li>
-        )}
         <li className="flex items-center gap-1">
           <input
             ref={input}
@@ -161,7 +139,7 @@ export function ReferenceTray({
             title="Importer une image pour cette génération"
           >
             <ImagePlus aria-hidden="true" />
-            {uploading ? "Import…" : "Importer"}
+            {uploading ? "Import…" : references.length ? "Importer" : "Importer une image"}
           </Button>
           {edited && (
             <Button

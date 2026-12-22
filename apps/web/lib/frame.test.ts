@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CLAUDE_WIDTH,
   DEFAULT_FRAME,
+  STAGE_WIDTH,
   capLevel,
   clampClaudeWidth,
   parseFrame,
@@ -22,15 +23,15 @@ describe("spaces", () => {
   it("are the seven spaces of the rail, each with its own letter", () => {
     expect(SPACES.map((s) => s.label)).toEqual([
       "Accueil",
-      "Lab",
+      "Creative Lab",
+      "World Engine",
       "Bibliothèque",
-      "Univers",
       "Production",
-      "Validation",
+      "À valider",
       "Coûts",
     ]);
     expect(new Set(SPACES.map((s) => s.key)).size).toBe(7);
-    expect(SPACES.map((s) => s.key).join("")).toBe("albupvc");
+    expect(SPACES.map((s) => s.key).join("")).toBe("alwbpvc");
   });
 
   it("link universe spaces under /u/[universe]/ and global ones at the root", () => {
@@ -93,12 +94,15 @@ describe("G sequence", () => {
 
 describe("frame cookie", () => {
   it("round-trips and clamps the Claude panel width", () => {
-    const state = { railCollapsed: true, claudeOpen: false, claudeWidth: 400, drawerOpen: true };
+    const state = { claudeOpen: false, claudeWidth: 400, drawerOpen: true, stageWidth: 50 };
     expect(parseFrame(serializeFrame(state))).toEqual(state);
     expect(parseFrame(serializeFrame({ ...state, claudeWidth: 9999 })).claudeWidth).toBe(
       CLAUDE_WIDTH.max,
     );
     expect(clampClaudeWidth(10)).toBe(CLAUDE_WIDTH.min);
+    expect(parseFrame(serializeFrame({ ...state, stageWidth: 5 })).stageWidth).toBe(
+      STAGE_WIDTH.min,
+    );
   });
 
   it("falls back to the defaults on anything malformed", () => {

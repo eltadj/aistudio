@@ -20,8 +20,28 @@ export interface LibraryFilters {
   q: string;
 }
 
-/** Drafts stay in the Lab until asked for (mockup S8: Brouillon unticked). */
-export const DEFAULT_LIFECYCLES: readonly Lifecycle[] = ["candidate", "approved", "canonical"];
+/** Everything a person works on; the archive is asked for (ST-21: a draft made in the Lab is in
+ * the library from its first image). */
+export const DEFAULT_LIFECYCLES: readonly Lifecycle[] = [
+  "draft",
+  "candidate",
+  "approved",
+  "canonical",
+];
+
+/** What a person asks of the library: the five lifecycles in three words (ST-21). */
+export const LIBRARY_VIEWS = [
+  { id: "all", label: "Tout", lifecycles: DEFAULT_LIFECYCLES },
+  { id: "canon", label: "Au canon", lifecycles: ["approved", "canonical"] },
+  { id: "progress", label: "En cours", lifecycles: ["draft", "candidate"] },
+  { id: "archived", label: "Archivés", lifecycles: ["archived"] },
+] as const satisfies readonly { id: string; label: string; lifecycles: readonly Lifecycle[] }[];
+export type LibraryView = (typeof LIBRARY_VIEWS)[number]["id"];
+
+/** The view the filters are, or null for a hand-written URL. */
+export function libraryView(filters: Pick<LibraryFilters, "lifecycles">): LibraryView | null {
+  return LIBRARY_VIEWS.find((v) => sameSet(v.lifecycles, filters.lifecycles))?.id ?? null;
+}
 
 /** Kinds offered as tabs even when empty; the others appear once an entity has them. */
 export const MAIN_KINDS = ["character", "location", "prop", "outfit", "voice"] as const;

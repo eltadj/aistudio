@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // The dev badge sits over the foot of the navigation; errors still show their overlay.
+  devIndicators: false,
   transpilePackages: ["@studio/ts-types"],
   // The visual suite (playwright.visual.config.ts) builds apart from the dev server.
   distDir: process.env.NEXT_DIST_DIR ?? ".next",

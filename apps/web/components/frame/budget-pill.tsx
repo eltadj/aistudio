@@ -38,18 +38,19 @@ export function BudgetPill() {
     );
   }
   const { lab, daily, episode } = budget.data;
+  // What can still be spent now: the tighter of the two caps.
+  const tightest = lab.remaining_usd <= daily.remaining_usd ? lab : daily;
+  const level = capLevel(used(tightest), tightest.cap_usd);
   return (
     <Popover>
       <PopoverTrigger
         data-testid="budget-pill"
-        className="flex h-8 items-center gap-2 rounded-chip border border-line bg-raised px-2.5 text-xs whitespace-nowrap tabular-nums hover:border-line-strong"
+        className="flex h-9 items-center gap-1.5 rounded-chip px-2.5 text-xs whitespace-nowrap tabular-nums hover:bg-raised"
       >
-        <span className="sr-only">Budget du jour : </span>
-        <CapText label="Lab" cap={lab} />
-        <span aria-hidden="true" className="text-ink-faint">
-          ·
+        <span className="text-ink-muted">Reste aujourd’hui</span>
+        <span data-level={level} className={cn("font-semibold", LEVEL[level])}>
+          {formatUsd(tightest.remaining_usd)}
         </span>
-        <CapText label="Jour" cap={daily} />
       </PopoverTrigger>
       <PopoverContent aria-label="Détail du budget">
         <p className="mb-2 font-medium">Budget du jour</p>
@@ -64,16 +65,6 @@ export function BudgetPill() {
         </p>
       </PopoverContent>
     </Popover>
-  );
-}
-
-function CapText({ label, cap }: { label: string; cap: Cap }) {
-  const level = capLevel(used(cap), cap.cap_usd);
-  return (
-    <span data-level={level} className={LEVEL[level]}>
-      <span className="text-ink-muted">{label} </span>
-      {formatUsd(used(cap)).replace(/\u202f\$$/, "")}/{formatUsdShort(cap.cap_usd)}
-    </span>
   );
 }
 
