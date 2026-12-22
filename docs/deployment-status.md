@@ -8,38 +8,35 @@ Le dépôt est public. Ce document ne contient donc aucun secret, ni les identif
 
 | | Version | État |
 | --- | --- | --- |
-| **En ligne** (console et API) | `b383122` (M8-07a, 21 décembre) | L’ancienne version : aucune correction du jalon ST n’y est |
-| **Prête dans le dépôt** | tête de la branche de production, ST-01 à ST-24 | Vérifiée (voir plus bas), **pas encore en ligne** |
+| **En ligne** (console et API) | `b6cf989`, 22 décembre 2026, 15 h 02 UTC | La version stabilisée : tickets ST-01 à ST-24 |
+| Version précédente | `b383122` (M8-07a, 21 décembre) | Pour un retour arrière, voir [`deploy.md`](deploy.md), « Mettre à jour » |
 
-**Ce qui bloque la mise en ligne** : le workflow *Deploy* tourne après chaque CI verte mais ne déploie rien, car cinq réglages manquent dans GitHub (*Settings → Secrets and variables → Actions*) : les secrets `FLY_API_TOKEN` et `VERCEL_TOKEN`, les variables `FLY_APP`, `VERCEL_ORG_ID` et `VERCEL_PROJECT_ID`. Seul le créateur peut les ajouter ([`deploy.md`](deploy.md), « Mettre à jour »). Ensuite, *Actions → Deploy → Run workflow* met l’API puis la console en ligne au même commit.
-
-La console n’est pas déployée seule en attendant : elle demanderait à l’ancienne API des routes qui n’existent pas.
+Le workflow GitHub *Deploy* est configuré : chaque push dont la CI est verte met l’API puis la console en ligne. Ne rien pousser pendant une session de test du créateur, sauf avec `[skip ci]` pour une simple mise à jour de document : une mise en ligne redémarre le worker.
 
 ## Architecture en service
 
 | Rôle | Service | Remarque |
 | --- | --- | --- |
 | Console (Next.js, `apps/web`) | Vercel, projet `aistudio`, région `fra1` | Déployée par le workflow GitHub *Deploy* après l’API (ST-04) ; les déploiements Git automatiques de la branche de production sont coupés |
-| API et worker (une image, deux groupes de processus) | Fly.io, région `fra`, une machine `api` et une machine `worker` (shared-cpu-1x, 1 Go) | Déployés par le même workflow ; dès la prochaine version, `GET /api/v1/version` donne le commit en service |
+| API et worker (une image, deux groupes de processus) | Fly.io, région `fra`, une machine `api` et une machine `worker` (shared-cpu-1x, 1 Go) | Déployés par le même workflow ; `GET /api/v1/version` donne le commit en service |
 | Base de données | Neon, Postgres 16 avec pgvector, connexion directe | Nécessaire pour `LISTEN/NOTIFY` (temps réel) |
 | Médias | Cloudflare R2, bucket privé, URL présignées, règle CORS limitée au domaine de la console | |
 | Orchestration | Temporal Cloud, file `studio` | |
 | Connexion | Google OAuth (Auth.js), liste blanche `ALLOWED_EMAILS` des deux côtés | |
 | Fournisseurs | Claude (Anthropic) ; fal : Nano Banana 3 (images, par défaut), Muse Image 2, Muse Video 2 | Même clé fal qu’aujourd’hui. Pas de clé Meta directe, ni d’ElevenLabs (voix), ni de Modal (mesure d’identité) |
 
-Aucun nouveau réglage n’est requis sur Vercel ni sur Fly pour la nouvelle version.
-
-## Vérifié sur la version prête
+## Vérifié avant la mise en ligne
 
 - CI verte, dont la répétition en conditions de production (ST-05) : la première soirée du créateur (T0 et T1) sur la console compilée, l’API et le worker en `STUDIO_ENV=prod`, avec les vrais adaptateurs et des réponses enregistrées.
 - Mise à jour de la base depuis la version en ligne (migrations `0007` et `0008`), rejouée sur une copie locale remplie par les tests (28 tables, 1 232 lignes) : aucune ligne perdue ni modifiée, moins d’une seconde. Elles ajoutent une table et des colonnes (avec valeur par défaut) et élargissent des contraintes ; rien n’est supprimé.
-- L’image de déploiement construite à ce commit : migration, API et worker démarrés, `/api/v1/version` donne le bon commit, la santé est bonne, le pré-vol n’a d’échec que sur la règle CORS du stockage local (elle existe sur R2). Base Ubuntu 24.04 locale et non celle de Docker Hub (limite de téléchargement atteinte) ; Fly construit l’image du dépôt.
+- L’image de déploiement, construite au commit `1fdeb47` (même code que la version en ligne) : migration, API et worker démarrés, `/api/v1/version` donne le bon commit, la santé est bonne, le pré-vol n’a d’échec que sur la règle CORS du stockage local (elle existe sur R2). Base Ubuntu 24.04 locale et non celle de Docker Hub (limite de téléchargement atteinte) ; Fly construit l’image du dépôt.
 
-## Vérifié en ligne sur `b383122` (21 décembre)
+## Vérifié en ligne sur `b6cf989`
 
-- Console en production et page de connexion Google affichée ; santé publique de l’API en HTTP 200 ; les deux machines Fly démarrées.
-- Migrations appliquées par la commande de release ; pgvector présent.
-- Accès à R2 (aller-retour d’un objet, URL présignée, CORS) et à Temporal (un worker écoute la file).
+- Migrations terminées sans erreur par la commande de release, puis les deux machines Fly remplacées et déclarées en bon état (le contrôle de l’API interroge `/api/v1/health`).
+- L’API annonce le commit `b6cf989` ; la console de production est au même commit.
+- La page de connexion s’affiche (« Continuer avec Google ») et l’API refuse un visiteur non connecté.
+- **Pas encore vérifié en ligne** : le pré-vol complet (`scripts/preflight.py`), qui demande un accès `fly ssh` que seul le créateur possède. Il confirme en plus le worker à l’écoute, la règle CORS de R2, FFmpeg et les modèles disponibles.
 
 ## À valider par le créateur, avec les vraies API
 
