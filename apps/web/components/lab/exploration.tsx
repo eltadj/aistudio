@@ -52,7 +52,6 @@ import {
   canCompare,
   parseCompare,
   parseStep,
-  isJourneyKind,
   journeyPhases,
   phaseIndex,
   railEntry,
@@ -66,7 +65,8 @@ import {
 import { useChooseConcept, useProfiles, useSheetChoices } from "@/lib/journey-queries";
 import { isEmptyPrompt } from "@/lib/prompt-doc";
 import { useUniverseBySlug } from "@/lib/queries";
-import { PLACE_FRAME } from "@/lib/directions";
+import { subjectKind } from "@/lib/copilot";
+import { isJourneyKind, journeyWords } from "@/lib/journey-words";
 import { type SelectedItem, clickIntent, mediaSelection } from "@/lib/selection";
 import { isTypingTarget } from "@/lib/shortcuts";
 import { canDesignVoice, designs as voiceDesigns } from "@/lib/voice";
@@ -164,6 +164,7 @@ export function ExplorationScreen({
   // ----- the guided journey (character explorations)
   const kind = exploration.data?.kind ?? "free";
   const journey = isJourneyKind(kind);
+  const words = journeyWords(kind);
   const recorded = exploration.data?.step;
   const step = useMemo(() => parseStep(new URLSearchParams(search), recorded), [search, recorded]);
   const compareIds = useMemo(() => parseCompare(new URLSearchParams(search)), [search]);
@@ -256,7 +257,7 @@ export function ExplorationScreen({
   const subjectName = exploration.data?.entity_id
     ? (latestProfile?.profile.name ?? title ?? null)
     : null;
-  const subjectKind = kind === "character" || kind === "location" ? kind : "other";
+  const about = subjectKind(kind);
   // Null outside a journey: a free exploration has no step.
   const view = journey ? railEntry(step, kind).key : undefined;
   useEffect(() => {
@@ -265,13 +266,13 @@ export function ExplorationScreen({
       kind: "exploration",
       id: explorationId,
       name: title,
-      subject: subjectName === null ? null : { name: subjectName, kind: subjectKind },
+      subject: subjectName === null ? null : { name: subjectName, kind: about },
       view,
       mode,
       onChange: (next) => changeMode({ mode: next }),
     });
     return () => setModeContext(null);
-  }, [explorationId, title, subjectName, subjectKind, view, mode, changeMode, setModeContext]);
+  }, [explorationId, title, subjectName, about, view, mode, changeMode, setModeContext]);
 
   // What the step shows in large is what Claude sees while nothing is picked (ST-22): the image
   // on the stage, the ones compared, the chosen concept; the sheet sets its own cell.
@@ -883,7 +884,7 @@ export function ExplorationScreen({
           >
             {showGallery ? (
               <>
-                {journey && kind === "location" && e && (
+                {journey && words.directions && e && (
                   <DirectionsPanel
                     exploration={e}
                     models={models}
@@ -921,9 +922,9 @@ export function ExplorationScreen({
             initialMedia={
               animate || new URLSearchParams(search).get("media") === "video" ? "video" : "image"
             }
-            frameOf={animated ?? (kind === "location" ? PLACE_FRAME : null)}
+            frameOf={animated ?? (journey ? words.frame : null)}
             roomy={feed.isSuccess && concepts.length === 0 && filter === "all"}
-            quiet={journey && (kind === "location" || concepts.length > 0)}
+            quiet={journey && (words.directions || concepts.length > 0)}
           />
         )}
         {journey && e && <NextBar next={nextBar()}>{compareButton}</NextBar>}

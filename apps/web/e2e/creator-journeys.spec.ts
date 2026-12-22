@@ -11,7 +11,7 @@ import {
   videoFrame,
 } from "./media";
 
-// The two journeys as the creator lives them (ST-23): from an idea to the canon and to a first
+// The guided journeys as the creator lives them (ST-23, L2-01): from an idea to the canon and to a first
 // use, by clicks only, with no address typed after the login. At every step the bar at the foot
 // says what is done, what remains and what Claude offers; the screen has one main button, with
 // its price. Each picture on screen is the one its request made (fingerprint of the fakes), at
@@ -92,7 +92,11 @@ async function guided(page: Page, info: TestInfo, name: string, step: Step) {
 }
 
 /** A new universe, chosen from the top bar, then « Nouveau … » from the home screen. */
-async function begin(page: Page, kind: "character" | "location", idea: string): Promise<string> {
+async function begin(
+  page: Page,
+  kind: "character" | "location" | "prop",
+  idea: string,
+): Promise<string> {
   await login(page, E2E_ALLOWED_EMAIL);
   await expect(page).toHaveURL(/\/$/);
   const suffix = `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
@@ -434,6 +438,7 @@ test("A place, by clicks only: idea, profile, four directions, the choice, persp
       conceptSha: chosen.asset.sha256,
       labels: [
         ...["Plan d’ensemble", "Contrechamp", "Plongée", "Contre-plongée", "Entrée"],
+        ...["Jour", "Crépuscule", "Nuit"],
         ...["Porte", "Fenêtre", "Mobilier"],
       ],
     },
@@ -442,7 +447,7 @@ test("A place, by clicks only: idea, profile, four directions, the choice, persp
   // The perspectives of a place are wide.
   for (const ratio of ratios.perspectives!) expect(ratio).toBeCloseTo(16 / 9, 1);
 
-  await canon(page, info, "lieu", { name: "La Lavomatique", references: 9, use: "use-in-scene" });
+  await canon(page, info, "lieu", { name: "La Lavomatique", references: 12, use: "use-in-scene" });
 
   // A scene there: the place is mentioned and its official image leads the references.
   await expect(page.getByTestId("exploration-title")).toHaveText("Une scène à La Lavomatique");
@@ -465,4 +470,80 @@ test("A place, by clicks only: idea, profile, four directions, the choice, persp
   const path = info.outputPath("journey-lieu-16-scene.png");
   await page.screenshot({ path });
   await info.attach("lieu-16-scene", { path, contentType: "image/png" });
+});
+
+test("A prop, by clicks only: idea, profile, square concepts, the choice, its sides, a detail and its size, the identity card, the canon, then a scene with it", async ({
+  page,
+}, info) => {
+  test.setTimeout(240_000);
+  const explorationId = await begin(
+    page,
+    "prop",
+    "La lanterne de laiton du veilleur, ternie, une vitre fêlée",
+  );
+  await expect(page.getByRole("heading", { name: "Décrivez l’accessoire" })).toBeVisible();
+  await profile(page, info, "accessoire");
+  await guided(page, info, "accessoire-04-prompt", {
+    done: "Aucune image pour l’instant",
+    left: "Lancez les premières images depuis le prompt.",
+    main: "launch",
+    cost: "price",
+  });
+  await page.getByTestId("launch").click();
+  const outputs = page.getByTestId("output-card");
+  await expect(outputs).toHaveCount(4, { timeout: 60_000 });
+  await guided(page, info, "accessoire-05-concepts", {
+    done: "4 images",
+    left: /vues, détails et échelle/,
+    main: "choose-selected",
+    cost: "free",
+  });
+  const [concepts] = await generations(page, explorationId);
+  for (const [i, output] of concepts!.outputs.entries()) {
+    const where = `[data-testid="output-card"][data-output-id="${output.id}"]`;
+    expect(await shows(page, where, concepts!, i)).toBeCloseTo(1, 1);
+  }
+  const chosen = concepts!.outputs[2]!;
+  await page.locator(`[data-testid="output-card"][data-output-id="${chosen.id}"]`).click();
+  await page.getByTestId("choose-selected").click();
+
+  const ratios = await sheet(
+    page,
+    info,
+    "accessoire",
+    {
+      explorationId,
+      conceptSha: chosen.asset.sha256,
+      labels: [
+        ...["Face", "Trois-quarts droit", "Côté", "Arrière", "Dessus"],
+        ...["Matière", "Signe distinctif", "Dans une main"],
+      ],
+    },
+    "Passer au canon",
+  );
+  for (const ratio of Object.values(ratios).flat()) expect(ratio).toBeCloseTo(1, 1);
+
+  await canon(page, info, "accessoire", {
+    name: "La Lanterne de Penn",
+    references: 9,
+    use: "use-in-scene",
+  });
+  await expect(page.getByTestId("exploration-title")).toHaveText(
+    "Une scène avec La Lanterne de Penn",
+  );
+  const prompt = page.getByRole("textbox", { name: "Prompt" });
+  await expect(prompt.locator('[data-slot="mention-pill"]')).toContainText("La Lanterne de Penn");
+  await prompt.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("posée sur une machine, seule lumière de la salle");
+  await expect(page.getByTestId("launch")).toBeEnabled();
+  await page.getByTestId("launch").click();
+  const group = page.getByTestId("generation-group").first();
+  await expect(group).toHaveAttribute("data-status", "completed", { timeout: 60_000 });
+  const scene = await api<Detail>(
+    page,
+    `/api/v1/generations/${(await group.getAttribute("data-generation-id"))!}`,
+  );
+  expect(scene.request.references[0]!.sha256).toBe(chosen.asset.sha256);
+  await shows(page, `[data-testid="output-card"][data-output-id="${scene.outputs[0]!.id}"]`, scene);
 });

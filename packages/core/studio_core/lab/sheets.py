@@ -128,6 +128,7 @@ def expand_set(presets: LabPresetsConfig, kind: str, request: SheetSetRequest) -
                         view_yaw=camera.yaw,
                         expression=cell.expression,
                         pose=cell.pose,
+                        lighting=cell.lighting,
                         framing=preset.framing,
                         preset=f"{request.set}.{key}",
                     ),
@@ -143,6 +144,7 @@ def expand_set(presets: LabPresetsConfig, kind: str, request: SheetSetRequest) -
                     attrs=ReferenceAttrs(
                         expression=cell.expression,
                         pose=cell.pose,
+                        lighting=cell.lighting,
                         framing=preset.framing,
                         preset=f"{request.set}.{cell.key}",
                     ),

@@ -74,13 +74,8 @@ export function HomePartsDemo() {
         href="/dev/ui"
       />
       <div className="flex flex-col gap-3">
-        <QuickActions onNewCharacter={NOOP} onNewLocation={NOOP} onNewExploration={NOOP} />
-        <QuickActions
-          pending="character"
-          onNewCharacter={NOOP}
-          onNewLocation={NOOP}
-          onNewExploration={NOOP}
-        />
+        <QuickActions onNew={NOOP} />
+        <QuickActions pending="character" onNew={NOOP} />
       </div>
       <div className="flex flex-col gap-4 rounded-card border border-line bg-panel p-4">
         <ToValidate references={0} changeSets={0} />

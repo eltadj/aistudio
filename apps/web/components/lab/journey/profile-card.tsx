@@ -9,13 +9,13 @@ import { TagChip } from "@/components/studio/tag-chip";
 import { Button } from "@/components/ui/button";
 import {
   type Profile,
-  profileFields,
   cleanHex,
   cleanTag,
   compactFields,
   profileRows,
   splitList,
 } from "@/lib/journey";
+import { journeyWords, profileFields } from "@/lib/journey-words";
 import { toApiPromptDoc } from "@/lib/prompt-doc";
 import { cn } from "@/lib/utils";
 import { NextButton, NextSlot } from "./next-slot";
@@ -114,6 +114,7 @@ export function ProfileCard({
     if (clean && !tags.includes(clean)) set({ tags: [...tags, clean] });
     setTag("");
   };
+  const words = journeyWords(draft.kind);
   const apply = () =>
     onApply({
       ...draft,
@@ -175,9 +176,7 @@ export function ProfileCard({
         />
       </Row>
       <Fields
-        title={
-          draft.kind === "location" ? "Caractéristiques permanentes" : "Ce qui ne change jamais"
-        }
+        title={words.permanent}
         values={draft.core ?? {}}
         fields={profileFields(draft.kind).core}
         disabled={disabled}
@@ -233,13 +232,13 @@ export function ProfileCard({
         </div>
       </Row>
       <Fields
-        title={draft.kind === "location" ? "Peut changer" : "Ce qui peut changer"}
+        title={words.variable}
         values={draft.surface ?? {}}
         fields={profileFields(draft.kind).surface}
         disabled={disabled}
         onChange={(surface) => set({ surface })}
       />
-      {draft.kind !== "location" && (
+      {words.personality && (
         <Row label="Personnalité">
           <textarea
             aria-label="Personnalité"

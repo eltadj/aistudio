@@ -96,6 +96,7 @@ export function PlaceJourneyDemo() {
   return (
     <div className="flex flex-col gap-3">
       <JourneyPhases kind="location" step={4} reached={4} onStep={noop} />
+      <JourneyPhases kind="prop" step={7} reached={10} onStep={noop} />
       <JourneyViews kind="location" step={4} onStep={noop} />
       <DirectionsView
         directions={DIRECTIONS}

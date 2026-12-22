@@ -3,7 +3,8 @@ import { CostChip } from "@/components/studio/cost-chip";
 import { Thumb } from "@/components/studio/thumb";
 import { assetContentUrl } from "@/lib/browser-api";
 import { initials } from "@/lib/entity";
-import { isJourneyKind, phaseLabel } from "@/lib/journey";
+import { phaseLabel } from "@/lib/journey";
+import { isJourneyKind } from "@/lib/journey-words";
 import { EXPLORATION_KIND_LABELS, type Exploration, formatDay, generationCount } from "@/lib/lab";
 import { cn } from "@/lib/utils";
 

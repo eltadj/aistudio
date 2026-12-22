@@ -13,7 +13,11 @@ const THUMB_TOLERANCE = 8;
 
 interface Detail {
   id: string;
-  request: { prompt: string; instruction?: string; references: { sha256: string }[] };
+  request: {
+    prompt: string;
+    instruction?: string;
+    references: { sha256: string; role: string }[];
+  };
   outputs: { id: string; asset: { id: string; sha256: string } }[];
   sheet: { set: string; cells: { key: string; label: string }[] } | null;
 }
@@ -130,17 +134,19 @@ test("Nouveau lieu, from its description to a scene: permanent features, four di
   await pane.getByTestId("choose-concept").click();
   await step(page, "sheet");
 
-  // Perspectives and fixed elements, one of them named by the creator.
-  await expect(page.getByRole("heading", { name: /Perspectives et éléments fixes/ })).toBeVisible();
+  // Perspectives, lights and fixed elements, one of them named by the creator.
+  await expect(
+    page.getByRole("heading", { name: /Perspectives, éclairages et éléments fixes/ }),
+  ).toBeVisible();
   const added = page.getByRole("textbox", { name: "Ajouter une case libre à Éléments fixes" });
   await added.fill("comptoir en zinc");
   await added.press("Enter");
   await expect(page.getByTestId("launch-sheet")).toBeEnabled();
   await page.getByTestId("launch-sheet").click();
   const done = page.locator('[data-testid="sheet-cell"][data-state="done"]');
-  await expect(done).toHaveCount(9, { timeout: 90_000 });
+  await expect(done).toHaveCount(12, { timeout: 90_000 });
   const made = (await generations(page, explorationId)).filter((g) => g.sheet);
-  expect(made).toHaveLength(9);
+  expect(made).toHaveLength(12);
   for (const g of made) {
     expect(g.request.references[0]!.sha256).toBe(conceptSha);
     expect(g.request.prompt).toContain("without any character");
@@ -159,15 +165,19 @@ test("Nouveau lieu, from its description to a scene: permanent features, four di
   const zinc = made.find((g) => g.sheet!.cells[0]!.label === "comptoir en zinc")!;
   expect(zinc.request.prompt).toContain("close-up of the comptoir en zinc");
 
-  // Validated from the image itself: three perspectives, two fixed elements.
-  for (const name of ["Plan d’ensemble", "Contrechamp", "Plongée", "Porte", "Comptoir en zinc"]) {
+  // Validated from the image itself: three perspectives, two lights, two fixed elements.
+  for (const name of [
+    ...["Plan d’ensemble", "Contrechamp", "Plongée"],
+    ...["Jour", "Nuit"],
+    ...["Porte", "Comptoir en zinc"],
+  ]) {
     const check = page.getByRole("button", { name: `Valider ${name}` });
     await check.click();
     await expect(check).toHaveCount(0);
   }
-  await expect(page.getByTestId("next-done")).toHaveText("5 images validées sur 9");
+  await expect(page.getByTestId("next-done")).toHaveText("7 images validées sur 12");
   await expect(page.locator('[data-testid="sheet-cell"][data-reference="approved"]')).toHaveCount(
-    5,
+    7,
   );
   const { entity_id: entityId } = await api<{ entity_id: string }>(
     page,
@@ -178,6 +188,9 @@ test("Nouveau lieu, from its description to a scene: permanent features, four di
     `/api/v1/entities/${entityId}/capsule?status=approved&limit=100`,
   );
   expect(approved.items.filter((i) => i.role === "view")).toHaveLength(3);
+  // Its lights are its plates (L2-01), each named by its time of day.
+  const plates = approved.items.filter((i) => i.role === "plate");
+  expect(plates.map((i) => i.tags).sort()).toEqual([["jour"], ["nuit"]]);
   expect(
     approved.items
       .filter((i) => i.role === "detail")
@@ -191,11 +204,11 @@ test("Nouveau lieu, from its description to a scene: permanent features, four di
   await step(page, "capsule");
   await page.getByTestId("make-official").getByRole("button", { name: "Oui, c’est lui" }).click();
   await expect(page.getByTestId("make-official")).toHaveCount(0);
-  await expect(page.getByTestId("capsule-approved")).toHaveAttribute("data-count", "6");
+  await expect(page.getByTestId("capsule-approved")).toHaveAttribute("data-count", "8");
   await page.getByTestId("check-capsule").click();
   await expect(page.getByTestId("capsule-checklist")).toHaveAttribute("data-complete", "true");
   const check = (key: string) => page.locator(`[data-testid="capsule-check"][data-key="${key}"]`);
-  for (const key of ["anchor", "perspectives", "elements"])
+  for (const key of ["anchor", "perspectives", "elements", "lights"])
     await expect(check(key)).toHaveAttribute("data-ok", "true");
   await expect(check("voice")).toHaveCount(0);
   await expect(page.getByTestId("next-done")).toHaveText("Tout y est");
@@ -226,4 +239,5 @@ test("Nouveau lieu, from its description to a scene: permanent features, four di
     )
   ).request;
   expect(request.references.map((r) => r.sha256)).toContain(conceptSha);
+  expect(request.references.map((r) => r.role)).toContain("location_plate");
 });

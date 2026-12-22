@@ -10,7 +10,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { FIRST_STEP, isJourneyKind } from "@/lib/journey";
+import { FIRST_STEP } from "@/lib/journey";
+import { isJourneyKind } from "@/lib/journey-words";
 import { EXPLORATION_KIND_LABELS } from "@/lib/lab";
 import { useCreateExploration } from "@/lib/lab-queries";
 import {
@@ -39,8 +40,7 @@ function Notice({ children }: { children: ReactNode }) {
   );
 }
 
-/** « Nouveau »: a character or a place opens its guided journey, a prop or an outfit its
- * exploration in the Lab. */
+/** « Nouveau »: a kind with a guided journey opens it, another its exploration in the Lab. */
 function NewEntityMenu({ universeId, slug }: { universeId?: string; slug: string }) {
   const router = useRouter();
   const create = useCreateExploration(universeId);

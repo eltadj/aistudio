@@ -1,12 +1,13 @@
 /**
- * The guided journeys "Nouveau personnage" (docs/plan.md 17.7, S5; L1-07) and "Nouveau lieu"
- * (ST-20, the same steps without the voice): the step rail, the
+ * The guided journeys "Nouveau personnage" (docs/plan.md 17.7, S5; L1-07), "Nouveau lieu"
+ * (ST-20) and "Nouvel accessoire" (L2-01; both without the voice): the step rail, the
  * step read from the URL, the concepts picked for comparison, tag suggestions, the sheet's
  * progress cell by cell and global edits. Pure, so unit-tested.
  */
 import type { components } from "@studio/ts-types/api";
 import type { Generation, GenerationOutput, GenerationSpec, Model } from "./lab";
 import { isActive } from "./lab";
+import { journeyWords } from "./journey-words";
 
 type Schemas = components["schemas"];
 export type Profile = Schemas["EntityProfile"];
@@ -45,19 +46,11 @@ export const JOURNEY_RAIL: readonly RailEntry[] = [
   { key: "canon", label: "Entrée au canon", step: 13, last: 14, available: true },
 ];
 
-/** Kinds of exploration that are a guided journey. */
-export const JOURNEY_KINDS = ["character", "location"] as const;
-export type JourneyKind = (typeof JOURNEY_KINDS)[number];
-
-export function isJourneyKind(kind: string | null | undefined): kind is JourneyKind {
-  return (JOURNEY_KINDS as readonly string[]).includes(kind ?? "");
-}
-
-/** The rail of a kind: a place has no voice, and its sheet is its perspectives (ST-20). */
+/** The rail of a kind: only a character has a voice; the sheet takes the kind's word. */
 export function journeyRail(kind: string = "character"): readonly RailEntry[] {
-  if (kind !== "location") return JOURNEY_RAIL;
-  return JOURNEY_RAIL.filter((e) => e.key !== "voice").map((e) =>
-    e.key === "sheet" ? { ...e, label: "Perspectives" } : e,
+  const words = journeyWords(kind);
+  return JOURNEY_RAIL.filter((e) => words.voice || e.key !== "voice").map((e) =>
+    e.key === "sheet" ? { ...e, label: words.sheetView } : e,
   );
 }
 
@@ -88,21 +81,28 @@ export interface JourneyPhase {
   entries: readonly RailEntry[];
 }
 
-const PHASES: readonly { key: JourneyPhase["key"]; label: string; place: string; of: string[] }[] =
-  [
-    { key: "idea", label: "Idée", place: "Idée", of: ["describe", "structure"] },
-    { key: "concepts", label: "Concepts", place: "Directions", of: ["concepts", "compare"] },
-    { key: "sheet", label: "Planche", place: "Perspectives", of: ["sheet", "tags", "references"] },
-    { key: "voice", label: "Voix", place: "Voix", of: ["voice"] },
-    { key: "canon", label: "Canon", place: "Canon", of: ["capsule", "canon"] },
-  ];
+const PHASES: readonly { key: JourneyPhase["key"]; of: string[] }[] = [
+  { key: "idea", of: ["describe", "structure"] },
+  { key: "concepts", of: ["concepts", "compare"] },
+  { key: "sheet", of: ["sheet", "tags", "references"] },
+  { key: "voice", of: ["voice"] },
+  { key: "canon", of: ["capsule", "canon"] },
+];
 
-/** The phases of a kind, each with its rail entries: a place has no voice. */
+/** The phases of a kind, each with its rail entries: only a character has a voice. */
 export function journeyPhases(kind: string = "character"): JourneyPhase[] {
   const rail = journeyRail(kind);
+  const words = journeyWords(kind);
+  const label: Record<JourneyPhase["key"], string> = {
+    idea: "Idée",
+    concepts: words.concepts,
+    sheet: words.sheet,
+    voice: "Voix",
+    canon: "Canon",
+  };
   return PHASES.map((p) => ({
     key: p.key,
-    label: kind === "location" ? p.place : p.label,
+    label: label[p.key],
     entries: rail.filter((e) => p.of.includes(e.key)),
   })).filter((p) => p.entries.length > 0);
 }
@@ -118,11 +118,6 @@ export function phaseLabel(step: number, kind: string = "character"): string {
   const phases = journeyPhases(kind);
   const at = phaseIndex(step, kind);
   return `${phases[at]!.label} · étape ${at + 1} sur ${phases.length}`;
-}
-
-/** What the journey makes, as a sentence says it: « Décrire le lieu ». */
-export function journeySubject(kind: string = "character"): string {
-  return kind === "location" ? "le lieu" : "le personnage";
 }
 
 function isStep(value: number): boolean {
@@ -586,42 +581,6 @@ export function editSpec(
 }
 
 // ------------------------------------------------------------------ profile (step 3)
-/** Profile fields shown as "key: value" rows, in the card's order. */
-export const CORE_FIELDS: { key: string; label: string }[] = [
-  { key: "silhouette", label: "Silhouette" },
-  { key: "face", label: "Visage" },
-  { key: "proportions", label: "Proportions" },
-];
-
-export const SURFACE_FIELDS: { key: string; label: string }[] = [
-  { key: "outfit", label: "Tenue" },
-  { key: "hair", label: "Cheveux" },
-  { key: "accessories", label: "Accessoires" },
-];
-
-/** The permanent features of a place, then what may change (ST-20): the keys Claude is asked
- * for in `agents/prompts/assist/structure_profile.md`. */
-export const PLACE_CORE_FIELDS: { key: string; label: string }[] = [
-  { key: "architecture", label: "Architecture" },
-  { key: "layout", label: "Plan" },
-  { key: "materials", label: "Matières" },
-  { key: "light", label: "Lumière" },
-  { key: "elements", label: "Éléments fixes" },
-];
-
-export const PLACE_SURFACE_FIELDS: { key: string; label: string }[] = [
-  { key: "time", label: "Moment" },
-  { key: "weather", label: "Météo" },
-  { key: "objects", label: "Objets mobiles" },
-];
-
-/** The rows a profile card shows for a kind. */
-export function profileFields(kind: string) {
-  return kind === "location"
-    ? { core: PLACE_CORE_FIELDS, surface: PLACE_SURFACE_FIELDS }
-    : { core: CORE_FIELDS, surface: SURFACE_FIELDS };
-}
-
 /** A row label: the known French name, else the key itself. */
 export function fieldLabel(fields: readonly { key: string; label: string }[], key: string): string {
   return fields.find((f) => f.key === key)?.label ?? key;

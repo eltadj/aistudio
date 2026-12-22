@@ -59,6 +59,8 @@ from studio_core.providers.base import (
 from studio_core.providers.budget import Basis, BudgetGuard, Reservation
 from studio_core.realtime import JobStatus, StreamEvent, job_event, publish
 
+# Kinds whose sheet images may hold several separate drawings: a place, an object beside a hand.
+SEVERAL_AREAS = frozenset({"location", "prop"})
 log = get_logger("lab.runner")
 
 FINISHED = ("completed", "failed", "cancelled", "budget_blocked")
@@ -236,8 +238,8 @@ class GenerationRunner:
         found = analyse(raster, config).to_json()
         if found.get("suspect") == "several" and gen.exploration_id is not None:
             exploration = await s.get(models.Exploration, gen.exploration_id)
-            if exploration is not None and exploration.kind == "location":
-                found["suspect"] = None  # a place has several drawn areas; a figure has one
+            if exploration is not None and exploration.kind in SEVERAL_AREAS:
+                found["suspect"] = None  # several drawn areas are no second figure there
         g, o = models.Generation, models.GenerationOutput
         earlier = await s.execute(
             select(o.id, o.scores, g.sheet)

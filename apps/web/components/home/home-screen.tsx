@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Compass, MapPinPlus, Plus, UserRoundPlus } from "lucide-react";
+import { ArrowRight, Compass, MapPinPlus, PackagePlus, Plus, UserRoundPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { assetContentUrl } from "@/lib/browser-api";
 import { useInboxReferences } from "@/lib/capsule-queries";
 import { initials } from "@/lib/entity";
-import { FIRST_STEP, isJourneyKind, journeyPhases, phaseIndex, phaseLabel } from "@/lib/journey";
+import { FIRST_STEP, journeyPhases, phaseIndex, phaseLabel } from "@/lib/journey";
+import { isJourneyKind } from "@/lib/journey-words";
 import {
   EXPLORATION_KIND_LABELS,
   type Exploration,
@@ -34,42 +35,37 @@ const RECENT_HEIGHT = 168;
 const NO_SUBSCRIPTION = () => () => {};
 
 // ------------------------------------------------------------------ quick actions
+/** What the home starts in one click; the first one is the main button. */
+const STARTS = [
+  { kind: "character", label: "Nouveau personnage", icon: UserRoundPlus, testId: "character" },
+  { kind: "location", label: "Nouveau lieu", icon: MapPinPlus, testId: "location" },
+  { kind: "prop", label: "Nouvel accessoire", icon: PackagePlus, testId: "prop" },
+  { kind: "free", label: "Nouvelle exploration", icon: Compass, testId: "exploration" },
+] as const;
+export type StartKind = (typeof STARTS)[number]["kind"];
+
 export function QuickActions({
   pending = null,
-  onNewCharacter,
-  onNewLocation,
-  onNewExploration,
+  onNew,
 }: {
   /** The action on its way, its button disabled. */
-  pending?: "character" | "location" | "free" | null;
-  onNewCharacter: () => void;
-  onNewLocation: () => void;
-  onNewExploration: () => void;
+  pending?: StartKind | null;
+  onNew: (kind: StartKind) => void;
 }) {
   return (
     <div className="flex flex-wrap gap-2" aria-label="Actions rapides" role="group">
-      <Button onClick={onNewCharacter} disabled={pending !== null} data-testid="home-new-character">
-        <UserRoundPlus aria-hidden="true" />
-        {pending === "character" ? "Ouverture…" : "Nouveau personnage"}
-      </Button>
-      <Button
-        variant="outline"
-        onClick={onNewLocation}
-        disabled={pending !== null}
-        data-testid="home-new-location"
-      >
-        <MapPinPlus aria-hidden="true" />
-        {pending === "location" ? "Ouverture…" : "Nouveau lieu"}
-      </Button>
-      <Button
-        variant="outline"
-        onClick={onNewExploration}
-        disabled={pending !== null}
-        data-testid="home-new-exploration"
-      >
-        <Compass aria-hidden="true" />
-        {pending === "free" ? "Ouverture…" : "Nouvelle exploration"}
-      </Button>
+      {STARTS.map(({ kind, label, icon: Icon, testId }, i) => (
+        <Button
+          key={kind}
+          variant={i === 0 ? "default" : "outline"}
+          onClick={() => onNew(kind)}
+          disabled={pending !== null}
+          data-testid={`home-new-${testId}`}
+        >
+          <Icon aria-hidden="true" />
+          {pending === kind ? "Ouverture…" : label}
+        </Button>
+      ))}
     </div>
   );
 }
@@ -282,7 +278,7 @@ export function HomeScreen() {
   const router = useRouter();
   const { universe, universeId } = useFrame();
   const universes = useUniverses();
-  const [pending, setPending] = useState<"character" | "location" | "free" | null>(null);
+  const [pending, setPending] = useState<StartKind | null>(null);
   const create = useCreateExploration(universeId ?? undefined);
   const explorations = useExplorations(universeId ?? undefined, { kind: null, archived: false });
   const references = useInboxReferences(universeId ?? undefined, Boolean(universeId));
@@ -321,7 +317,7 @@ export function HomeScreen() {
     );
   }
 
-  const open = (kind: "character" | "location" | "free") => {
+  const open = (kind: StartKind) => {
     setPending(kind);
     create.mutate(kind, {
       onSuccess: (e) =>
@@ -347,12 +343,7 @@ export function HomeScreen() {
             {current.bible_md.trim() ? ` · ${loglineOf(current.bible_md)}` : ""}
           </p>
         </div>
-        <QuickActions
-          pending={pending}
-          onNewCharacter={() => open("character")}
-          onNewLocation={() => open("location")}
-          onNewExploration={() => open("free")}
-        />
+        <QuickActions pending={pending} onNew={open} />
       </header>
       {create.isError && (
         <p role="alert" className="text-sm text-danger">

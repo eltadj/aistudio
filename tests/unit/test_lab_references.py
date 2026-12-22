@@ -45,6 +45,7 @@ def item(
     anchor: bool = False,
     media: str = "image",
     age: int = 0,
+    lighting: str | None = None,
 ) -> Candidate:
     return Candidate(
         asset_id=uid(n),
@@ -57,6 +58,7 @@ def item(
         is_anchor=anchor,
         approved_at=T0 + timedelta(hours=age),
         created_at=T0 + timedelta(hours=age),
+        lighting=lighting,
     )
 
 
@@ -183,6 +185,24 @@ def test_props_outfits_and_locations_get_their_anchor_or_plate() -> None:
         RefRole.LOCATION_PLATE,
         "plaque du lieu",
     )
+
+
+def test_the_lights_of_a_place_follow_its_official_image() -> None:
+    """L2-01: nothing in the Lab says when the scene happens, so no time of day leads."""
+    laundry = entity(
+        4,
+        "Laverie",
+        item(40, role="plate", lighting="day"),
+        item(41, role="plate", lighting="night", age=1),
+        item(42, role="anchor", anchor=True, age=2),
+        kind="location",
+    )
+    sent = plan([laundry]).references
+    assert (sent[0].item.asset_id, sent[0].item.reason) == (uid(42), "référence officielle")
+    assert {(r.item.label, r.item.role) for r in sent[1:]} == {
+        ("Laverie, plate, day light", RefRole.LOCATION_PLATE),
+        ("Laverie, plate, night light", RefRole.LOCATION_PLATE),
+    }
 
 
 def test_missing_references_are_reported() -> None:

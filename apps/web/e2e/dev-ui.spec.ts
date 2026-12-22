@@ -857,10 +857,18 @@ test.describe("component gallery: journey of a place", () => {
     const section = page.getByTestId("section-journey-place");
     const rail = section.getByTestId("journey-rail");
     await expect(rail.locator("[data-key]")).toHaveText(["Images", "Comparer"]);
-    await expect(section.getByTestId("journey-phases").locator("[data-phase]")).toHaveText([
+    const phases = section.getByTestId("journey-phases");
+    await expect(phases.first().locator("[data-phase]")).toHaveText([
       /Idée/,
       /Directions/,
       /Perspectives/,
+      /Canon/,
+    ]);
+    // A prop has the same phases, in its own words (L2-01).
+    await expect(phases.nth(1).locator("[data-phase]")).toHaveText([
+      /Idée/,
+      /Concepts/,
+      /Planche/,
       /Canon/,
     ]);
     const directions = section.getByTestId("direction");

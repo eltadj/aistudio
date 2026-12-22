@@ -54,6 +54,7 @@ import {
   useSheetEstimate,
   useSheetSignal,
 } from "@/lib/journey-queries";
+import { journeyWords } from "@/lib/journey-words";
 import {
   type Exploration,
   type Generation,
@@ -69,8 +70,6 @@ import { useViewer, useViewerStore } from "@/lib/viewer";
 import { LaunchButton } from "../launch-button";
 import { NextSlot } from "./next-slot";
 
-/** Sets ticked when the step opens, if the kind has them (docs/plan.md S5 wireframe). */
-const DEFAULT_SETS = ["views", "expressions", "perspectives", "elements"];
 /** Free cells a set takes (`SheetSetRequest.extra`). */
 const MAX_EXTRA = 6;
 /** What a person types to add a cell, by the set's free field. */
@@ -552,6 +551,7 @@ export function SheetStep({
   onChooseConcept: () => void;
 }) {
   const images = useMemo(() => models.filter((m) => m.kind === "image"), [models]);
+  const words = journeyWords(exploration.kind);
   const [backendId, setBackendId] = useState<string | null>(null);
   const model = images.find((m) => m.backend_id === backendId) ?? images[0] ?? null;
   const [ticked, setTicked] = useState<string[] | null>(null);
@@ -577,7 +577,7 @@ export function SheetStep({
       : null,
   );
   const prices = (extraCount ? priced.data : all.data)?.sets ?? [];
-  const chosen = ticked ?? DEFAULT_SETS.filter((s) => keys.includes(s));
+  const chosen = ticked ?? words.sets.filter((s) => keys.includes(s));
   const request = sheetRequest(chosen, extras);
   const selected = useSheetEstimate(
     exploration.id,
@@ -802,14 +802,10 @@ export function SheetStep({
             src={assetContentUrl(concept)}
             alt="Concept choisi"
             seed={concept}
-            ratio={exploration.kind === "location" ? "16 / 9" : "3 / 4"}
+            ratio={words.frame ? `${words.frame.width} / ${words.frame.height}` : "3 / 4"}
             className="w-12"
           />
-          <h2 className="mr-auto text-base font-semibold">
-            {exploration.kind === "location"
-              ? "Perspectives et éléments fixes, à partir du concept"
-              : "Vues et expressions, à partir du concept"}
-          </h2>
+          <h2 className="mr-auto text-base font-semibold">{words.sheetTitle}</h2>
           {images.length > 1 && (
             <select
               aria-label="Modèle"

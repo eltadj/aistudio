@@ -35,6 +35,7 @@ import {
   useRejectChangeSet,
 } from "@/lib/canon-queries";
 import { useCapsuleBoard } from "@/lib/capsule-queries";
+import { journeyWords } from "@/lib/journey-words";
 import type { Exploration } from "@/lib/lab";
 import type { Lifecycle } from "@/lib/lifecycle";
 import { useGoldenRecord } from "@/lib/queries";
@@ -151,11 +152,11 @@ export function CanonStepView({
   onExperiment,
   onTestVideo,
   onBack,
-  place = false,
+  scene = false,
 }: {
   name: string;
-  /** A place: its last action is « Utiliser dans une scène » (ST-20). */
-  place?: boolean;
+  /** A place or a prop: its last action is « Utiliser dans une scène » (ST-20). */
+  scene?: boolean;
   phase: CanonPhase;
   lifecycle: Lifecycle;
   /** The last proposal (rejected, invalid, pending or applied), if any. */
@@ -369,7 +370,7 @@ export function CanonStepView({
                 Ouvrir la fiche
               </Link>
             </Button>
-            {!place && (
+            {!scene && (
               <Button
                 variant="outline"
                 data-testid="experiment-with"
@@ -381,7 +382,7 @@ export function CanonStepView({
               </Button>
             )}
             <NextSlot>
-              {place ? (
+              {scene ? (
                 <NextButton
                   data-testid="use-in-scene"
                   disabled={busy !== null}
@@ -434,7 +435,8 @@ export function CanonStep({
   const approve = useApproveChangeSet();
   const reject = useRejectChangeSet();
   const experiment = useExperimentWith(exploration.universe_id);
-  const place = exploration.kind === "location";
+  const words = journeyWords(exploration.kind);
+  const scene = words.then === "scene";
   const [episode, setEpisode] = useState(0);
 
   if (!entityId) {
@@ -523,13 +525,13 @@ export function CanonStep({
             id: entity.id,
             slug: entity.slug,
             name: entity.name,
-            title: place ? `Une scène à ${entity.name}` : undefined,
+            title: scene ? `${words.sceneWith} ${entity.name}` : undefined,
           },
           { onSuccess: (x) => router.push(`/u/${universeSlug}/lab/${x.id}`) },
         )
       }
       onBack={onBack}
-      place={place}
+      scene={scene}
     />
   );
 }

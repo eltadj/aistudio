@@ -11,6 +11,7 @@ describe("suggestions", () => {
     expect(suggestions({ items: [image], subject: "location" })[0]).toBe(
       "Crée une autre version de ce lieu",
     );
+    expect(suggestions({ items: [image], subject: "prop" })).toContain("Montre-le usé");
     expect(suggestions({ items: [image], subject: null })).toContain("Change la lumière");
   });
 

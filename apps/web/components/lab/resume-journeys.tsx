@@ -5,7 +5,8 @@ import { CostChip } from "@/components/studio/cost-chip";
 import { Thumb } from "@/components/studio/thumb";
 import { assetContentUrl } from "@/lib/browser-api";
 import { initials } from "@/lib/entity";
-import { FIRST_STEP, isJourneyKind, phaseLabel } from "@/lib/journey";
+import { FIRST_STEP, phaseLabel } from "@/lib/journey";
+import { isJourneyKind } from "@/lib/journey-words";
 import { type Exploration, formatDay, generationCount } from "@/lib/lab";
 
 /** A journey in progress: its concept, name, step and cost; the whole card reopens it. */

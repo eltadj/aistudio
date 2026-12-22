@@ -3,6 +3,7 @@
  * state of the exploration. Pure, so unit-tested; the screen adds the button.
  */
 import { railEntry } from "./journey";
+import { journeyWords } from "./journey-words";
 
 export interface JourneyFacts {
   step: number;
@@ -46,7 +47,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : o
 
 /** What is done and what remains, for the step. */
 function progress(f: JourneyFacts): { done: string; left: string } {
-  const place = f.kind === "location";
+  const words = journeyWords(f.kind);
   switch (railEntry(f.step, f.kind).key) {
     case "describe":
       return {
@@ -70,15 +71,13 @@ function progress(f: JourneyFacts): { done: string; left: string } {
       if (f.images === 0) {
         return {
           done: "Aucune image pour l’instant",
-          left: place
-            ? "Demandez des directions à Claude, ou décrivez le lieu dans le prompt."
-            : "Lancez les premières images depuis le prompt.",
+          left: words.firstImages,
         };
       }
       if (f.onConcept) {
         return {
           done: "C’est votre concept",
-          left: place ? "Les perspectives partent de lui." : "La planche part de lui.",
+          left: words.fromConcept,
         };
       }
       return {
@@ -86,9 +85,7 @@ function progress(f: JourneyFacts): { done: string; left: string } {
           count(f.images, "image", "images") +
           (f.kept ? `, ${count(f.kept, "gardée", "gardées")}` : "") +
           (f.coming ? `, ${f.coming} en cours` : ""),
-        left: place
-          ? "Le concept choisi sert de base à toutes les perspectives."
-          : "Le concept choisi sert de base à la planche : vues et expressions.",
+        left: words.conceptUse,
       };
     case "compare":
       return {
@@ -157,7 +154,10 @@ function progress(f: JourneyFacts): { done: string; left: string } {
           };
     default:
       return f.inCanon
-        ? { done: `${f.name} est au canon`, left: "Il ne change plus sans votre accord." }
+        ? {
+            done: `${f.name} est au canon`,
+            left: `${words.pronoun} ne change plus sans votre accord.`,
+          }
         : {
             done: "Dernière étape",
             left: "Au canon, toute modification passera par votre accord.",
@@ -167,21 +167,15 @@ function progress(f: JourneyFacts): { done: string; left: string } {
 
 /** What Claude offers at this step (ST-23), in one sentence; each is something it does here. */
 function offer(f: JourneyFacts): string | undefined {
-  const place = f.kind === "location";
+  const words = journeyWords(f.kind);
   switch (railEntry(f.step, f.kind).key) {
     case "describe":
       return "Claude écrira la fiche à partir de votre idée.";
     case "structure":
-      return f.profiled
-        ? "Claude a préparé le prompt des premières images."
-        : place
-          ? "Claude propose un nom, une architecture, des matières et des interdits."
-          : "Claude propose un nom, des traits permanents, des couleurs et des interdits.";
+      return f.profiled ? "Claude a préparé le prompt des premières images." : words.structureOffer;
     case "concepts":
       if (f.images > 0) return "Claude peut changer un détail de l’image affichée.";
-      return place
-        ? "Claude propose des directions vraiment différentes."
-        : "Claude a préparé le prompt à partir de la fiche.";
+      return words.imagesOffer;
     case "compare":
       return "Claude peut comparer ces images et dire laquelle garder.";
     case "sheet":

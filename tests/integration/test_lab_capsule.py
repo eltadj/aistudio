@@ -443,6 +443,7 @@ async def test_a_place_gets_its_perspectives_named_fixed_elements_and_a_complete
     assert r.status_code == 200, r.text
     assert [(s["set"], len(s["cells"])) for s in r.json()["available"]] == [
         ("perspectives", 5),
+        ("lights", 3),
         ("elements", 3),
     ]
 
@@ -483,6 +484,7 @@ async def test_a_place_gets_its_perspectives_named_fixed_elements_and_a_complete
         ("anchor", True, 0, 1),
         ("perspectives", True, 0, 3),
         ("elements", False, 0, 2),
+        ("lights", False, 0, 2),
     ]
 
     for (sheet_set, label), one in made.items():
@@ -512,6 +514,7 @@ async def test_a_place_gets_its_perspectives_named_fixed_elements_and_a_complete
         ("anchor", 1, True),
         ("perspectives", 3, True),
         ("elements", 2, True),
+        ("lights", 0, False),
     ]
     assert {i["label"] for i in done["manifest"]["items"]} == {
         "La Lavomatique",
@@ -523,8 +526,10 @@ async def test_a_place_gets_its_perspectives_named_fixed_elements_and_a_complete
     }
 
 
-@pytest.mark.parametrize(("kind", "suspect"), [("character", "several"), ("location", None)])
-async def test_several_drawn_areas_are_suspect_on_a_figure_not_on_a_place(
+@pytest.mark.parametrize(
+    ("kind", "suspect"), [("character", "several"), ("location", None), ("prop", None)]
+)
+async def test_several_drawn_areas_are_suspect_on_a_figure_not_on_a_place_nor_a_prop(
     lab: Lab,
     db: Database,
     object_store: ObjectStore,

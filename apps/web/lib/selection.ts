@@ -4,6 +4,7 @@
  */
 import type { Region } from "@studio/ts-types/ir";
 import { createStore, type StoreApi } from "zustand/vanilla";
+import type { SubjectKind } from "./copilot";
 import type { MediaItem } from "./media";
 import type { SpaceId } from "./spaces";
 
@@ -25,7 +26,7 @@ export interface SelectedItem {
   /** What the media is; absent for an entity. */
   media?: MediaItem["kind"];
   /** What the entity is, for what can be asked about it (`lib/copilot.ts`). */
-  subject?: "character" | "location" | "other";
+  subject?: SubjectKind;
 }
 
 export interface SelectionScope {

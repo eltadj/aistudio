@@ -73,7 +73,8 @@ sheets:
         - { key: sit, label: assis, prompt: sitting, pose: sit }
         - { key: point, label: désigne, prompt: pointing forward, pose: point }
   # A place (ST-20): coherent perspectives of the same place, then its fixed elements, each
-  # named by a person; the name goes with the approved reference.
+  # named by a person; the name goes with the approved reference. Its lights (L2-01) are its
+  # plates: the same wide view at each time of day, for the scenes that happen then.
   location:
     perspectives:
       label: Perspectives
@@ -88,6 +89,19 @@ sheets:
         - { key: high, label: plongée, prompt: high angle looking down }
         - { key: low, label: contre-plongée, prompt: low angle looking up }
         - { key: entrance, label: entrée, prompt: view of the entrance from outside }
+    lights:
+      label: Éclairages
+      role: plate
+      prompt: >-
+        the same place from the same wide angle, empty of characters, same architecture,
+        materials and fixed elements, only the light changes
+      framing: wide
+      ratio: "16:9"
+      tag_cells: true
+      cells:
+        - { key: day, label: jour, prompt: "in full daylight", lighting: day }
+        - { key: dusk, label: crépuscule, prompt: "at dusk, warm low light", lighting: dusk }
+        - { key: night, label: nuit, prompt: "at night, lit by its own lamps", lighting: night }
     elements:
       label: Éléments fixes
       role: detail
@@ -100,6 +114,39 @@ sheets:
         - { key: door, label: porte, prompt: close-up of the main door }
         - { key: window, label: fenêtre, prompt: close-up of a window }
         - { key: furniture, label: mobilier, prompt: close-up of the main fixed furniture }
+  # A prop (L2-01): its sides, its named details, and its size beside a hand.
+  prop:
+    views:
+      label: Vues
+      role: view
+      prompt: the same object alone, complete in the frame, plain light background
+      ratio: "1:1"
+      cells:
+        - { camera: front }
+        - { camera: three_quarter_right }
+        - { camera: profile_right, label: côté, prompt: right side view }
+        - { camera: back, label: arrière }
+        - { key: top, label: dessus, prompt: top-down view }
+    details:
+      label: Détails
+      role: detail
+      prompt: a detail of the same object, close-up, same materials and colours
+      framing: close_up
+      ratio: "1:1"
+      free: element
+      tag_cells: true
+      cells:
+        - { key: material, label: matière, prompt: close-up of its main material }
+        - { key: signature, label: signe distinctif, prompt: close-up of its most distinctive part }
+    scale:
+      label: Échelle
+      role: detail
+      prompt: the same object, plain light background
+      framing: medium
+      ratio: "1:1"
+      tag_cells: true
+      cells:
+        - { key: hand, label: dans une main, prompt: held in a plain adult hand to show its size }
 
 # Closes the prompt of every sheet cell: one subject, one picture (ADR 0008).
 sheet_single_image: >-
@@ -109,6 +156,9 @@ sheet_single_image_by_kind:
   location: >-
     One single image of this place only, without any character: no grid, no collage, no
     split panels, no text.
+  prop: >-
+    One single image of one object only: no grid, no collage, no turnaround, no split panels,
+    no text.
 
 # Composition checks of a sheet image before a person gives it a cell (ADR 0008), "à calibrer".
 # Read on a grey copy fitted in `side_px`: the background is the median of the border; a column

@@ -5,13 +5,8 @@
  */
 import type { components } from "@studio/ts-types/api";
 import { kindName } from "./entity";
-import {
-  CORE_FIELDS,
-  PLACE_CORE_FIELDS,
-  PLACE_SURFACE_FIELDS,
-  SURFACE_FIELDS,
-  fieldLabel,
-} from "./journey";
+import { fieldLabel } from "./journey";
+import { ALL_FIELDS } from "./journey-words";
 import type { Lifecycle } from "./lifecycle";
 
 type Schemas = components["schemas"];
@@ -61,16 +56,9 @@ function plural(n: number, one: string, many: string): string {
   return `${n} ${n > 1 ? many : one}`;
 }
 
-const ATTR_FIELDS = [
-  ...SURFACE_FIELDS,
-  ...PLACE_SURFACE_FIELDS,
-  ...CORE_FIELDS,
-  ...PLACE_CORE_FIELDS,
-];
-
 /** The name a person reads for an attribute (« Tenue »), else its key. */
 function attrLabel(key: string): string {
-  return fieldLabel(ATTR_FIELDS, key);
+  return fieldLabel(ALL_FIELDS, key);
 }
 
 /** One line of the diff card per op. `references` is the manifest's size, when known. */

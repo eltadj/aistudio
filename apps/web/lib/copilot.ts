@@ -2,9 +2,15 @@
  * What the person can ask Claude about what is on screen (ST-22): short requests offered in
  * the panel, that they complete and send. Each one gives an answer or a card to launch.
  */
+import { type JourneyKind, isJourneyKind, journeyWords } from "./journey-words";
 import type { SelectedItem } from "./selection";
 
-export type SubjectKind = "character" | "location" | "other";
+/** What a suggestion is about: a kind with its own journey, or anything else. */
+export type SubjectKind = JourneyKind | "other";
+
+export function subjectKind(kind: string | null | undefined): SubjectKind {
+  return isJourneyKind(kind) ? kind : "other";
+}
 
 export interface CopilotContext {
   items: readonly Pick<SelectedItem, "kind" | "media">[];
@@ -21,11 +27,11 @@ const AT_STEP: Record<string, readonly string[]> = {
   canon: ["Imagine une première scène", "Résume ce qui ne change jamais"],
 };
 
-const ABOUT_IMAGE: Record<SubjectKind, readonly string[]> = {
-  character: ["Change sa veste", "Montre-le de profil", "Anime cette image"],
-  location: ["Crée une autre version de ce lieu", "Montre ce lieu la nuit", "Anime cette image"],
-  other: ["Change la lumière", "Crée une autre version", "Anime cette image"],
-};
+const ABOUT_ANY = ["Change la lumière", "Crée une autre version", "Anime cette image"];
+
+function aboutImage(subject: SubjectKind | null): readonly string[] {
+  return subject === null || subject === "other" ? ABOUT_ANY : journeyWords(subject).asks;
+}
 
 export function suggestions({ items, subject, view }: CopilotContext): string[] {
   const here = view ? AT_STEP[view] : undefined;
@@ -35,7 +41,7 @@ export function suggestions({ items, subject, view }: CopilotContext): string[] 
   if (media.length === 1) {
     // A video is seen by its poster: nothing to modify in it.
     if (media[0]!.media === "video") return ["Propose un autre mouvement", "Propose 3 variantes"];
-    return [...ABOUT_IMAGE[subject ?? "other"], "Qu’est-ce qu’on peut améliorer ?"];
+    return [...aboutImage(subject), "Qu’est-ce qu’on peut améliorer ?"];
   }
   return ["Propose 3 variantes", "Par où commencer ?"];
 }

@@ -70,6 +70,7 @@ class Candidate:
     is_anchor: bool
     approved_at: datetime | None
     created_at: datetime
+    lighting: str | None = None  # a plate's time of day (L2-01)
 
 
 @dataclass(frozen=True, slots=True)
@@ -276,9 +277,17 @@ def plan_lab_references(
             )
             continue
         if entity.kind == "location":
+            # A plate of one time of day follows the official image: nothing says here when
+            # the scene happens (the compiler knows, docs/plan.md 11).
             plates = [i for i in wanted if i.capsule_role == "plate"]
-            anchors = _front_first(plates) + _front_first(i for i in wanted if i.is_anchor)
+            anchors = (
+                _front_first(i for i in plates if i.lighting is None)
+                + _front_first(i for i in wanted if i.is_anchor)
+                + _front_first(i for i in plates if i.lighting is not None)
+            )
             reason, phrase = "plaque du lieu", "location plate"
+            if anchors and anchors[0].capsule_role != "plate":
+                reason, phrase = "référence officielle", "anchor"
         else:
             anchors = _front_first(i for i in wanted if i.is_anchor)
             reason = (
@@ -359,6 +368,8 @@ def plan_lab_references(
         if picker.count("image") >= room:
             break
         label = f"{entity.name}, {item.capsule_role}"
+        if item.lighting:
+            label += f", {item.lighting} light"
         picker.take(entity, item, label=label, reason=_fill_reason(item, camera, config))
 
     references = apply_overrides(picker.chosen, overrides, scopes or {})
@@ -386,6 +397,8 @@ def _fill_reason(item: Candidate, camera: CameraPreset, config: LabReferencesCon
             return "détail approuvé"
         case "outfit":
             return f"tenue {item.outfit}" if item.outfit else "tenue"
+        case "plate":
+            return "plaque du lieu"
     if item.view_yaw is not None:
         if yaw_distance(item.view_yaw, camera.yaw) > config.near_view_deg:
             return "autre angle approuvé"
@@ -622,6 +635,7 @@ async def load_mentioned(
                 is_anchor=item.is_anchor,
                 approved_at=item.approved_at,
                 created_at=item.created_at,
+                lighting=item.attrs.get("lighting"),
             )
         )
     versions: dict[UUID, int] = {}

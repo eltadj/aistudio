@@ -13,6 +13,7 @@ import {
 import type { JobView } from "@/components/studio/job-progress";
 import type { MentionEntity } from "@/components/studio/mention-pill";
 import type { StreamState } from "@/components/studio/stream-status";
+import type { SubjectKind } from "@/lib/copilot";
 import { useUniverses } from "@/lib/queries";
 import { mergeJobs, upsertJob } from "@/lib/stream";
 import {
@@ -31,7 +32,7 @@ export interface ModeContext {
   id: string;
   name: string;
   /** What it is about, known to Claude without a mention (ST-22). */
-  subject?: { name: string; kind: "character" | "location" | "other" } | null;
+  subject?: { name: string; kind: SubjectKind } | null;
   /** The step of a journey on screen (`railEntry(step).key`), for what to ask there (ST-23). */
   view?: string;
   mode: "director" | "copilot" | "autopilot";

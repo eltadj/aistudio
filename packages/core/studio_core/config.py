@@ -239,6 +239,7 @@ class SheetCellPreset(BaseModel):
     prompt: str | None = Field(default=None, min_length=1)  # English phrase for the model
     expression: str | None = None
     pose: str | None = None
+    lighting: Literal["day", "night", "dusk", "interior", "neutral"] | None = None  # a plate's
 
     @model_validator(mode="after")
     def _named(self) -> SheetCellPreset:
@@ -273,7 +274,8 @@ class SheetSetPreset(BaseModel):
     framing: SheetFramingName | None = None
     # The field of cells a person adds; "element" names a fixed element of a place (ST-20).
     free: Literal["expression", "pose", "element"] | None = None
-    role: Literal["view", "expression", "outfit", "detail"] = "view"  # capsule role (step 10)
+    # Capsule role of its images when they become references (step 10).
+    role: Literal["view", "expression", "outfit", "detail", "plate"] = "view"
     cells: list[SheetCellPreset] = Field(min_length=1, max_length=10)
     # Asked when the model takes this ratio (a place is wide); else the model's default.
     ratio: str | None = Field(default=None, pattern=r"^\d+:\d+$")

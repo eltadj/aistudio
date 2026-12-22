@@ -161,9 +161,11 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   F full screen, C side by side, G whole set, download through `?download=true`.
   The viewer's « Ajouter aux références » (ST-19, `components/capsule/add-reference.tsx`) sends `approve: true`
   on promote (a Lab output) or on `POST /entities/{id}/capsule` (any asset): added and approved by a person at once.
-  A place has the same journey (ST-20, `journeyRail(kind)` in `lib/journey.ts`, no voice): its concepts start from
-  `assist.location_directions` (one generation per direction, `journey/directions-panel.tsx`), its sheet sets and
-  checklist are `location` in `config/lab_presets.yaml` and `config/capsules.yaml`.
+  Every kind with a guided journey (character, place, prop) says its words, frame, profile rows and ticked sets in one
+  table, `lib/journey-words.ts` (L2-01): never test a kind in a screen. Its sheet sets and checklist are its entry in
+  `config/lab_presets.yaml` and `config/capsules.yaml`, its profile keys in `assist/structure_profile.md`. A place starts
+  from `assist.location_directions` (one generation per direction, `journey/directions-panel.tsx`); its lights (day,
+  dusk, night) become `plate` references with `attrs.lighting`.
   Workspace (ST-21, mockups in `docs/ux/st-21`): the chosen image is the stage (`lab/inspector.tsx`, `CellStage` for a
   sheet), its technical details folded; the composer is docked. A journey shows phases (`journeyPhases(kind)`,
   `JourneyPhases` and `JourneyViews`) and one `NextBar` (what is done, what is left, the one next action; words in

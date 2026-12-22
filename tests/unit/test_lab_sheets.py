@@ -125,3 +125,26 @@ def test_a_named_fixed_element_of_a_place_is_its_own_close_up() -> None:
     assert cells[-1].attrs.preset == "elements.free"
     assert "without any character" in PRESETS.single_image("location")
     assert PRESETS.single_image("character") == PRESETS.sheet_single_image
+
+
+def test_the_lights_of_a_place_are_its_plates() -> None:
+    """L2-01: one wide view per time of day, each an approved `plate` reference."""
+    lights = PRESETS.sheets["location"]["lights"]
+    cells = expand_set(PRESETS, "location", SheetSetRequest(set="lights")).cells
+    assert (lights.role, lights.ratio, lights.tag_cells) == ("plate", "16:9", True)
+    assert [(c.label, c.attrs.lighting) for c in cells] == [
+        ("jour", "day"),
+        ("crépuscule", "dusk"),
+        ("nuit", "night"),
+    ]
+
+
+def test_a_prop_has_its_sides_its_details_and_its_scale() -> None:
+    sets = {k: expand_set(PRESETS, "prop", SheetSetRequest(set=k)) for k in PRESETS.sheets["prop"]}
+    assert list(sets) == ["views", "details", "scale"]
+    assert [c.attrs.view_yaw for c in sets["views"].cells] == [0, 45, 90, 180, None]
+    named = SheetSetRequest(set="details", extra=["anse gravée"])
+    assert expand_set(PRESETS, "prop", named).cells[-1].prompt == "close-up of the anse gravée"
+    # The one image that shows a hand is the one that gives the size.
+    assert "hand" in sets["scale"].cells[0].prompt
+    assert "one object only" in PRESETS.single_image("prop")

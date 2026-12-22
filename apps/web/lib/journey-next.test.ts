@@ -73,7 +73,7 @@ describe("the bar at the foot of a journey", () => {
   });
 
   it("says at every step what Claude offers", () => {
-    for (const kind of ["character", "location"])
+    for (const kind of ["character", "location", "prop"])
       for (let step = 2; step <= 14; step++)
         expect(journeyFacts(facts({ kind, step })).claude).toMatch(/^(Claude|Chaque image)/);
     expect(journeyFacts(facts({ kind: "location", images: 0 })).claude).toContain("directions");

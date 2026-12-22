@@ -184,9 +184,31 @@ def e2e_llm() -> FakeLLM:
         ),
     }
 
+    prop = {
+        **profile,
+        "name": "La Lanterne de Penn",
+        "names": ["La veilleuse"],
+        "logline": "Une lanterne de laiton qui ne s'éteint jamais tout à fait",
+        "core": [
+            {"key": "shape", "value": "cylindre bombé, anse arrondie"},
+            {"key": "size", "value": "28 cm, tient dans une main"},
+        ],
+        "surface": [{"key": "condition", "value": "laiton terni, verre fêlé"}],
+        "personality": "",
+        "voice_brief": "",
+        "donts": ["jamais neuve"],
+        "tags": ["lanterne", "laiton"],
+        "generation_prompt": (
+            "A bulbous brass lantern with a round handle, tarnished metal, one cracked glass "
+            "pane, on a neutral background"
+        ),
+    }
+
     def structure(call: LLMCall) -> dict[str, Any]:
-        """Arthur's profile for a character, the laundromat's for a place (ST-20)."""
-        return place if "Structure this location" in call.prompt else profile
+        """Arthur's profile for a character, the laundromat's for a place (ST-20), the
+        lantern's for a prop (L2-01)."""
+        known = {"Structure this location": place, "Structure this prop": prop}
+        return next((p for words, p in known.items() if words in call.prompt), profile)
 
     def tags(call: LLMCall) -> dict[str, Any]:
         return {

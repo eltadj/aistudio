@@ -32,3 +32,33 @@ checklists:
       min: 3
       required: true
     - { key: elements, label: Éléments fixes, role: detail, min: 2, required: false }
+    - key: lights
+      label: Éclairages
+      role: plate
+      sheet_set: lights
+      match: preset
+      min: 2
+      required: false
+  # A prop (L2-01): an anchor (the chosen concept), its sides, a detail and its size.
+  prop:
+    - { key: anchor, label: Référence officielle, anchor: true, min: 1, required: true }
+    - key: views
+      label: Vues
+      role: view
+      sheet_set: views
+      match: preset
+      min: 3
+      required: true
+    - key: details
+      label: Détails
+      role: detail
+      sheet_set: details
+      match: preset
+      min: 1
+      required: false
+    - key: scale
+      label: Échelle
+      role: detail
+      sheet_set: scale
+      match: preset
+      required: false

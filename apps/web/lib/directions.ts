@@ -5,10 +5,14 @@
  */
 import type { components } from "@studio/ts-types/api";
 import { framedLike } from "./animate";
+import { journeyWords } from "./journey-words";
 import { type Estimate, type GenerationSpec, type Model, splitValues } from "./lab";
 
 export type LocationDirection = components["schemas"]["LocationDirectionOut"];
 export type DirectionAxis = LocationDirection["axis"];
+
+/** A place is wide: its images open on the widest common frame, as a ratio or as a size. */
+const PLACE_FRAME = journeyWords("location").frame!;
 
 export const AXIS_LABELS: Record<DirectionAxis, string> = {
   architecture: "Architecture",
@@ -19,9 +23,6 @@ export const AXIS_LABELS: Record<DirectionAxis, string> = {
 
 /** Directions asked by default. */
 export const DIRECTIONS = 4;
-
-/** A place is wide: its images open on the widest common frame, as a ratio or as a size. */
-export const PLACE_FRAME = { width: 16, height: 9 };
 
 /** One image of one direction: its prompt alone, wide, the model's other default values. */
 export function directionSpec(model: Model, direction: Pick<LocationDirection, "prompt">) {

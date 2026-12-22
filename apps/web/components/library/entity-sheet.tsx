@@ -20,6 +20,7 @@ import { Thumb } from "@/components/studio/thumb";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { episodeRange, episodeStops, type Names } from "@/lib/canon";
+import { subjectKind } from "@/lib/copilot";
 import { initials, isEntityKind, kindName } from "@/lib/entity";
 import { useViewer } from "@/lib/viewer";
 import { type LibraryEntity, capsuleLine, thumbnailRatio, thumbnailUrl } from "@/lib/library";
@@ -81,7 +82,7 @@ function SheetHeader({ entity }: { entity: LibraryEntity }) {
       label: entity.name,
       thumbUrl: src,
       ratio,
-      subject: entity.kind === "character" || entity.kind === "location" ? entity.kind : "other",
+      subject: subjectKind(entity.kind),
     },
   ]);
   return (

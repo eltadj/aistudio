@@ -28,13 +28,11 @@ import {
   cellImages,
   withReferences,
   outputIssues,
-  isJourneyKind,
   isOldSheet,
   datedCells,
   journeyPhases,
   journeyRail,
   nextEntry,
-  profileFields,
   slugify,
   splitList,
   tickedTotal,
@@ -42,6 +40,7 @@ import {
   withCompare,
   withStep,
 } from "./journey";
+import { isJourneyKind, journeyWords, profileFields } from "./journey-words";
 import type { Generation, GenerationOutput, GenerationSpec, Model } from "./lab";
 
 const ATTRS = {
@@ -136,12 +135,35 @@ describe("step rail", () => {
     expect(profileFields("character").core.map((f) => f.key)).toContain("face");
   });
 
+  it("speaks of a prop with its own words, square images and no personality (L2-01)", () => {
+    const words = journeyWords("prop");
+    expect(isJourneyKind("prop")).toBe(true);
+    expect(words.the).toBe("l’accessoire");
+    expect(words.frame).toEqual({ width: 1, height: 1 });
+    expect([words.voice, words.personality, words.directions]).toEqual([false, false, false]);
+    expect(profileFields("prop").core.map((f) => f.key)).toEqual([
+      "shape",
+      "materials",
+      "size",
+      "signature",
+      "function",
+    ]);
+    // Any other kind of exploration speaks as a character does, and is no journey.
+    expect(journeyWords("free").the).toBe("le personnage");
+  });
+
   it("groups the steps in phases a person reads, four for a place (ST-21)", () => {
     expect(journeyPhases("character").map((p) => p.label)).toEqual([
       "Idée",
       "Concepts",
       "Planche",
       "Voix",
+      "Canon",
+    ]);
+    expect(journeyPhases("prop").map((p) => p.label)).toEqual([
+      "Idée",
+      "Concepts",
+      "Planche",
       "Canon",
     ]);
     expect(journeyPhases("location").map((p) => p.label)).toEqual([
@@ -151,7 +173,7 @@ describe("step rail", () => {
       "Canon",
     ]);
     // Every rail entry is in exactly one phase, in order.
-    for (const kind of ["character", "location"])
+    for (const kind of ["character", "location", "prop"])
       expect(journeyPhases(kind).flatMap((p) => p.entries)).toEqual(journeyRail(kind));
     expect(phaseIndex(6)).toBe(1);
     expect(phaseIndex(12, "location")).toBe(3);
