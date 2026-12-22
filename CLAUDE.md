@@ -27,6 +27,10 @@ before any UI work. Milestone order: docs/plan.md section 20 (revision 2, ADR 00
 - Worker: `uv run python -m services.worker.main` (LabGenerationWorkflow on `TEMPORAL_TASK_QUEUE`; the API only starts workflows by name)
 - Web: `pnpm --filter web dev`
 - Tests: `uv run pytest -q` ; `pnpm --filter web test` ; `pnpm --filter web e2e` ; `uv run python scripts/run_golden_episode.py`
+- Production rehearsal (ST-05): `pnpm --filter web e2e:prod` compiles the console and plays the creator's first evening
+  (`e2e/production`) against `scripts/e2e_prod.py`: API and worker in `STUDIO_ENV=prod`, real Claude and fal adapters on
+  recorded HTTP answers (`scripts/recorded_providers.py`; a new endpoint needs its answer there). It starts from an empty
+  `studio_e2e_prod` database: restart that script between two runs
 - Visual regression: `pnpm --filter web e2e:visual:docker` ; after a deliberate UI change, `pnpm --filter web e2e:update-screenshots`. Both run in the Playwright Docker image, as CI does (text renders differently on each machine). Component gallery at `/dev/ui`, 404 when `STUDIO_ENV=prod`
 - Types: `uv run python scripts/export_schemas.py` after any change in studio_core/ir
 - API client: `pnpm gen:api` after any change in an API route or DTO
@@ -164,7 +168,9 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   `e2e/creator-journeys.spec.ts` checks it at every step of both journeys, by clicks only. A change of view in the
   same page goes through `replaceUrl` (`lib/url.ts`), never `router.replace`. A launch shows through `showLaunched`
   (`lib/lab-queries.ts`): never await a list refresh in a launch mutation. Library views: `LIBRARY_VIEWS`. No milestone
-  name or internal word (job, change set, manifest) on screen outside « Détails techniques ».
+  name or internal word (job, change set, manifest, back-end id, config file) on screen outside « Détails techniques »;
+  an anchor is « référence officielle ». A step whose service is not configured says so and leads on, never a dead button.
+  A provider error reaches the screen through `providers/explain.py` (add the sentence there), its raw text folded.
   Design tokens live in `apps/web/app/globals.css`; reuse `components/studio` (LifecycleBadge,
   CostChip, RefChip…) and `components/ui` (shadcn/ui style) rather than restyling ad hoc. Show every
   new component state in `/dev/ui`.

@@ -30,7 +30,9 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     ".next-visual/types/**/*.ts",
-    ".next-visual/dev/types/**/*.ts"
+    ".next-visual/dev/types/**/*.ts",
+    ".next-prod/types/**/*.ts",
+    ".next-prod/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

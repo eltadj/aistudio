@@ -111,6 +111,50 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  production:
+    name: Production rehearsal (Playwright)
+    runs-on: ubuntu-latest
+    # The compiled console with the API and the worker in STUDIO_ENV=prod, the real adapters
+    # on recorded answers (ST-05, scripts/e2e_prod.py): no key, no paid call.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: studio
+          POSTGRES_PASSWORD: studio
+          POSTGRES_DB: studio
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U studio" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Start Temporal and MinIO
+        run: |
+          docker compose -f infra/docker-compose.yml up -d --wait temporal minio
+          docker compose -f infra/docker-compose.yml run --rm minio-init
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - run: pnpm --filter web e2e:prod
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-evening
+          path: apps/web/test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
   visual:
     name: Web visual regression (Playwright image)
     runs-on: ubuntu-latest

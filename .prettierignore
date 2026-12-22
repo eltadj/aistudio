@@ -8,6 +8,7 @@ packages/ts-types/openapi.json
 packages/core/studio_core/providers/schemas/
 .next/
 .next-visual/
+.next-prod/
 node_modules/
 .venv/
 apps/web/test-results/

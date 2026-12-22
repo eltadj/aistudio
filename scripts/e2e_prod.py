@@ -1,0 +1,192 @@
+"""The studio as it runs in production, on this machine and without a paid call (ST-05).
+
+    uv run python scripts/e2e_prod.py [--port 8223]
+
+Same entry points and settings as the deployed image (`infra/deploy/Dockerfile`, `fly.toml`):
+`STUDIO_ENV=prod` (no fake back end, no dev route), migrations first, then the API and the
+worker in two processes. The keys are those of the live studio: Claude and fal, neither
+ElevenLabs nor Modal. The real adapters build and read the real requests; only the HTTP
+transport is replaced by recorded answers (`scripts/recorded_providers.py`).
+
+The database (`studio_e2e_prod` on the compose Postgres) is dropped and created at each start:
+a creator's first evening begins with an empty studio. Playwright starts this script and a
+compiled console (`pnpm --filter web e2e:prod`).
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import dataclasses
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import psycopg
+from psycopg import sql
+from sqlalchemy.engine import make_url
+
+if TYPE_CHECKING:
+    import httpx
+
+    from studio_core.lab.backends import BackendPool
+    from studio_core.settings import Settings
+
+ROOT = Path(__file__).resolve().parents[1]
+DATABASE = "studio_e2e_prod"
+DEFAULT_DB = f"postgresql+psycopg://studio:studio@localhost:5432/{DATABASE}"
+CREATOR = "creator@example.com"
+JOURNAL = "RECORDED_FAL_JOURNAL"
+ENV = {
+    "STUDIO_ENV": "prod",
+    "S3_ENDPOINT_URL": "http://localhost:9000",
+    "S3_ACCESS_KEY_ID": "studio",
+    "S3_SECRET_ACCESS_KEY": "studio-secret",
+    "S3_BUCKET": "studio",
+    "TEMPORAL_ADDRESS": "localhost:7233",
+    "API_JWT_SECRET": "e2e-api-jwt-secret-not-for-production-0123456789",
+    "ALLOWED_EMAILS": CREATOR,
+    # Present so that the models are offered, as with the live keys; never sent anywhere.
+    "ANTHROPIC_API_KEY": "recorded",
+    "FAL_KEY": "recorded",
+}
+# Never read from the machine this runs on: a real key must not reach this process.
+UNSET = (
+    "META_MODEL_API_KEY",
+    "ELEVENLABS_API_KEY",
+    "MODAL_TOKEN_ID",
+    "MODAL_TOKEN_SECRET",
+    "ANTHROPIC_BASE_URL",
+)
+
+
+def fresh_database(url: str) -> None:
+    target = make_url(url)
+    if target.database != DATABASE:
+        raise SystemExit(f"refused: this script only drops {DATABASE}, not {target.database}")
+    admin = target.set(drivername="postgresql", database="postgres")
+    with psycopg.connect(admin.render_as_string(hide_password=False), autocommit=True) as conn:
+        name = sql.Identifier(DATABASE)
+        conn.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(name))
+        conn.execute(sql.SQL("CREATE DATABASE {}").format(name))
+
+
+def journal() -> Path:
+    """Where the recorded fal of the worker writes what it billed, for the API to read."""
+    return Path(os.environ[JOURNAL])
+
+
+def recorded_pool(settings: Settings, transport: httpx.AsyncBaseTransport) -> BackendPool:
+    """The production pool, each fal adapter on the recorded transport."""
+    import httpx
+
+    from studio_core.lab.backends import BackendPool
+    from studio_core.providers.registry import load_capabilities
+
+    registry = load_capabilities(settings.config_dir)
+    client = httpx.AsyncClient(transport=transport, timeout=60)
+    adapters = {
+        m.backend_id: registry.build(m.backend_id, api_key=settings.fal_key, client=client)
+        for m in registry
+        if not m.is_fake and m.secret == "FAL_KEY"
+    }
+    return BackendPool(
+        registry,
+        include_fakes=False,
+        secret=lambda name: getattr(settings, name.lower(), None),
+        adapters=adapters,
+    )
+
+
+async def worker() -> None:
+    """`services.worker.main` with the recorded transport."""
+    from recorded_providers import RecordedFal
+
+    from services.worker.main import build_worker, lab_deps
+    from studio_core.assets import S3ObjectStore
+    from studio_core.db.session import Database
+    from studio_core.lab.launcher import connect_temporal
+    from studio_core.logging import configure_logging
+    from studio_core.settings import load_settings
+
+    settings = load_settings()
+    configure_logging(settings.log_level, json=settings.log_json, secrets=settings.secret_values())
+    db = Database(settings.database_url, pool_size=settings.database_pool_size)
+    stop = asyncio.Event()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        asyncio.get_running_loop().add_signal_handler(sig, stop.set)
+    try:
+        deps = lab_deps(settings, db, S3ObjectStore.from_settings(settings))
+        assert deps.media is not None
+        fal = RecordedFal(deps.backends.registry, deps.media, journal=journal())
+        deps = dataclasses.replace(deps, backends=recorded_pool(settings, fal))
+        client = await connect_temporal(settings)
+        async with build_worker(client, settings.temporal_task_queue, deps):
+            await stop.wait()
+    finally:
+        await db.dispose()
+
+
+def api(host: str, port: int) -> None:
+    """`services.api.main` with Claude's and fal's recorded answers."""
+    import httpx
+    import uvicorn
+    from e2e_api import e2e_llm
+    from recorded_providers import RecordedFal, recorded_claude
+
+    from services.api.main import create_app
+    from studio_core.config import load_assets_config, load_llm_config
+    from studio_core.costs import FalPlatform
+    from studio_core.media import MediaTools
+    from studio_core.providers.registry import load_capabilities
+    from studio_core.settings import load_settings
+
+    settings = load_settings()
+    claude = recorded_claude(e2e_llm(), load_llm_config(settings.config_dir))
+    media = MediaTools(load_assets_config(settings.config_dir).media)
+    fal = RecordedFal(load_capabilities(settings.config_dir), media, journal=journal())
+    platform = FalPlatform(settings.fal_key, client=httpx.AsyncClient(transport=fal))
+    app = create_app(assist_llm=claude, fal_platform=platform)
+    uvicorn.run(app, host=host, port=port, log_level="info")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8223)
+    parser.add_argument("--role", choices=("all", "worker"), default="all")
+    args = parser.parse_args(argv)
+
+    os.chdir(ROOT)
+    sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+    if args.role == "worker":
+        asyncio.run(worker())
+        return 0
+
+    for name in UNSET:
+        os.environ.pop(name, None)
+    url = os.environ.get("E2E_PROD_DATABASE_URL", DEFAULT_DB)
+    # A queue of its own: no worker of another run can take its tasks.
+    queue = f"studio-e2e-prod-{os.getpid()}"
+    os.environ.update(ENV, DATABASE_URL=url, TEMPORAL_TASK_QUEUE=queue)
+    # uvicorn raises the signal again once it is done: the worker must still be stopped.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    fresh_database(url)
+    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], check=True)
+    with tempfile.NamedTemporaryFile(prefix="recorded-fal-", suffix=".jsonl") as billed:
+        os.environ[JOURNAL] = billed.name
+        process = subprocess.Popen([sys.executable, __file__, "--role", "worker"])
+        try:
+            api(args.host, args.port)
+        finally:
+            process.terminate()
+            process.wait(10)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

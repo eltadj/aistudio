@@ -13,8 +13,9 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
-  // Captures run in the Playwright Docker image (playwright.visual.config.ts).
-  testIgnore: ["visual/**"],
+  // Captures run in the Playwright Docker image (playwright.visual.config.ts), the production
+  // rehearsal on the compiled console (playwright.prod.config.ts).
+  testIgnore: ["visual/**", "production/**"],
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "off",

@@ -111,3 +111,9 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-22 · ST-23 · Les images d’un lieu sont larges partout : directions, planche et compositeur prennent le format le plus proche du 16:9, comme `ratio` ou comme taille selon le modèle. Une perspective validée porte son nom (`tag_cells`), comme un élément fixe.
 - 2026-12-22 · ST-23 · Changer de vue dans une page (image choisie, étape, filtre) ne repasse plus par le serveur (`replaceUrl`, `lib/url.ts`), et l’image cliquée compte aussitôt : « Choisir ce concept » cliqué juste après pouvait retenir l’image précédente.
 - 2026-12-22 · ST-23 · Au-delà de quatre références, le compositeur les montre sur une ligne de vignettes, dépliable ; une référence qui ne partirait pas reste toujours détaillée.
+- 2026-12-22 · ST-24 · La couverture d’une exploration est toujours une image : la dernière gardée, sinon la dernière non rejetée ; une vidéo est représentée par son affiche.
+- 2026-12-22 · ST-24 · Ce que coûte Claude n’appartient à aucune génération : la page Coûts le montre à part (`other_calls`), pour tout le studio, et génération plus Claude égale le budget dépensé.
+- 2026-12-22 · ST-24 · Un seul mot, « référence officielle », pour l’ancre d’une capsule à l’écran ; le code et les schémas gardent `anchor`.
+- 2026-12-22 · ST-24 · Une réponse inconnue d’un fournisseur est annoncée comme « inattendue », son texte technique replié ; une étape dont le service n’est pas configuré le dit et mène à la suivante au lieu d’afficher un bouton mort.
+- 2026-12-22 · ST-05 · La répétition remplace le transport HTTP, pas les adaptateurs : les requêtes testées sont celles de la production, et le faux fal les refuse hors du schéma publié. Elle part d’une base vide et se rejoue en relançant `scripts/e2e_prod.py`.
+- 2026-12-22 · ST-05 · La session Google est la seule étape non jouée : le test crée le cookie de session avec la clé de test.
