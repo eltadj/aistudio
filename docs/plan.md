@@ -2538,7 +2538,7 @@ Il produit un rapport HTML (planche contact, prompts, références, scores, coû
 
 Le développement suit des jalons ordonnés par dépendances. Chaque ticket fait de quelques heures à deux jours de travail pour un agent de code supervisé ; les durées indiquées sont des estimations pour un fondateur seul assisté d’un agent.
 
-> **Plan suspendu le 21 décembre 2026.** Après le premier déploiement réel, le créateur a rendu bloquants tous les problèmes de son retour utilisateur. Seul le jalon **ST — Stabilisation fonctionnelle et refonte UX/UI** (ci-dessous) avance. Le plan initial (L2, puis M4 et la suite) ne reprend qu’après la validation explicite par le créateur de l’ensemble des corrections, dans une session de test avec les vraies API.
+> **Plan repris le 22 décembre 2026.** Suspendu la veille pour le jalon **ST — Stabilisation fonctionnelle et refonte UX/UI**, il a été rouvert par le créateur, qui demande d’aller jusqu’à M9 sans arrêt aux jalons intermédiaires. Le but : produire un épisode complet depuis un studio vide, par l’interface (script, storyboard, prises, voix, contrôle qualité, montage, export). Le créateur n’est interrompu que pour une clé, un budget ou une décision critique.
 
 **Ordre d’exécution révisé (révision 2) :** M0 ✅ → M1 ✅ → M2 ✅ → M3 ✅ → **U1** (U1-01 à U1-07 ✅) → **L1** (L1-01 à L1-13 ✅ ; le smoke réel de L1-13 reste à lancer une fois avec les clés) → **L2** (L2-10 ✅, avancé pour que le studio déployé démarre vide ; M8-07a ✅, préparation du déploiement, avancé aussi : docs/deploy.md) → M4 → M5 → M8 → M6 → M7 → M9.
 
