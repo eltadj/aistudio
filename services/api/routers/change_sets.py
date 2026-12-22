@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy import and_, or_, select
 
-from services.api.deps import LinterDep, SessionDep, UserDep, require_user
+from services.api.deps import ActorDep, HumanDep, LinterDep, SessionDep, require_user
 from services.api.idempotency import IdempotencyDep
 from services.api.pagination import (
     DEFAULT_LIMIT,
@@ -67,7 +67,7 @@ async def list_change_sets(
 
 @router.post("/change-sets", status_code=201, response_model=ChangeSetOut)
 async def propose(
-    body: ChangeSetIn, session: SessionDep, user: UserDep, linter: LinterDep, idem: IdempotencyDep
+    body: ChangeSetIn, session: SessionDep, actor: ActorDep, linter: LinterDep, idem: IdempotencyDep
 ) -> JSONResponse:
     if (replay := await idem.replay(session)) is not None:
         return replay
@@ -76,8 +76,8 @@ async def propose(
         body.universe_id,
         body.branch,
         body.ops,
-        author_kind="human",
-        author=user,
+        author_kind="human" if actor.is_human else "agent",
+        author=actor.reviewer,
         summary=body.summary,
         base_seq=body.base_seq,
     )
@@ -94,11 +94,12 @@ async def read(change_set_id: UUID, session: SessionDep) -> ChangeSetOut:
 async def approve(
     change_set_id: UUID,
     session: SessionDep,
-    user: UserDep,
+    user: HumanDep,
     idem: IdempotencyDep,
     body: ApproveIn | None = None,
 ) -> JSONResponse:
-    """Human approval; the change set is applied at once (or becomes `conflicted`)."""
+    """A person's approval (403 for an agent); the change set is applied at once (or becomes
+    `conflicted`)."""
     if (replay := await idem.replay(session)) is not None:
         return replay
     cs = await ChangeSetService(session).approve(
@@ -109,7 +110,7 @@ async def approve(
 
 @router.post("/change-sets/{change_set_id}/reject", response_model=ChangeSetOut)
 async def reject(
-    change_set_id: UUID, body: RejectIn, session: SessionDep, user: UserDep, idem: IdempotencyDep
+    change_set_id: UUID, body: RejectIn, session: SessionDep, user: HumanDep, idem: IdempotencyDep
 ) -> JSONResponse:
     if (replay := await idem.replay(session)) is not None:
         return replay

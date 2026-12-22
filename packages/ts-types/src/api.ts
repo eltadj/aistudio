@@ -420,7 +420,8 @@ export interface paths {
         put?: never;
         /**
          * Approve
-         * @description Human approval; the change set is applied at once (or becomes `conflicted`).
+         * @description A person's approval (403 for an agent); the change set is applied at once (or becomes
+         *     `conflicted`).
          */
         post: operations["approve_api_v1_change_sets__change_set_id__approve_post"];
         delete?: never;
@@ -852,6 +853,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entities/{entity_id}/capsule/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Versions
+         * @description The published versions of a capsule, each with the references it holds and the story
+         *     time it is in force from; what the approved references would change in the last one.
+         */
+        get: operations["list_versions_api_v1_entities__entity_id__capsule_versions_get"];
+        put?: never;
+        /**
+         * Propose Version
+         * @description Propose the approved references as the next version, in force from `at`. It waits for a
+         *     person's approval (POST /change-sets/{id}/approve); earlier story times keep theirs.
+         */
+        post: operations["propose_version_api_v1_entities__entity_id__capsule_versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/entities/{entity_id}/capsule/versions/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Version
+         * @description Put the working references back as they were in `version`. The canon does not change
+         *     until a person publishes them as a new version.
+         */
+        post: operations["restore_version_api_v1_entities__entity_id__capsule_versions__version__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entities/{entity_id}/history": {
         parameters: {
             query?: never;
@@ -1194,6 +1242,27 @@ export interface paths {
          *     `suggested_tags` to `tags`, refused by leaving it out of both.
          */
         patch: operations["update_output_api_v1_generation_outputs__output_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/generation-outputs/{output_id}/lineage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Output Lineage
+         * @description Where an output comes from (the image it edits, the references it was made with) and
+         *     what was made from it, with the entities and capsule versions that use each media.
+         */
+        get: operations["output_lineage_api_v1_generation_outputs__output_id__lineage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/generation-outputs/{output_id}/promote": {
@@ -1619,7 +1688,8 @@ export interface paths {
         get: operations["read_rules_api_v1_universes__universe_id__rules_get"];
         /**
          * Write Rules
-         * @description Replace the lint rules. Every entity a rule names must exist in the universe.
+         * @description Replace the lint rules (a person's decision). Every entity a rule names must exist in
+         *     the universe.
          */
         put: operations["write_rules_api_v1_universes__universe_id__rules_put"];
         post?: never;
@@ -2175,6 +2245,35 @@ export interface components {
             label: string;
         };
         /**
+         * CapsuleVersionOut
+         * @description A published version of a capsule: its content never changes.
+         */
+        CapsuleVersionOut: {
+            /** Branch */
+            branch: string;
+            /**
+             * In Force
+             * @description The one used when no episode is given
+             */
+            in_force: boolean;
+            /**
+             * Items
+             * @description The references it holds, official first (null if its manifest is lost)
+             */
+            items: components["schemas"]["VersionItemOut"][] | null;
+            /** Manifest Sha256 */
+            manifest_sha256: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** @description Story time from which it is in force */
+            since: components["schemas"]["StoryTime"];
+            /** Version */
+            version: number;
+        };
+        /**
          * CapsuleVersionPublished
          * @description A new canonical version of the entity's capsule from this story time on (revision 2).
          *     Earlier story times keep the version they had, so published episodes keep their
@@ -2195,6 +2294,17 @@ export interface components {
             type: "CapsuleVersionPublished";
             /** Version */
             version: number;
+        };
+        /** CapsuleVersionsOut */
+        CapsuleVersionsOut: {
+            /** @description The proposal that would publish a version, while it waits */
+            pending: components["schemas"]["ChangeSetOut"] | null;
+            /**
+             * Versions
+             * @description Oldest first
+             */
+            versions: components["schemas"]["CapsuleVersionOut"][];
+            working: components["schemas"]["WorkingCopyOut"];
         };
         /** CardProblem */
         CardProblem: {
@@ -4503,6 +4613,111 @@ export interface components {
             /** Resolution */
             resolution: string | null;
         };
+        /** LineageEdgeOut */
+        LineageEdgeOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "edited" | "reference";
+            /**
+             * Source
+             * Format: uuid
+             * @description Asset it comes from
+             */
+            source: string;
+            /**
+             * Target
+             * Format: uuid
+             */
+            target: string;
+        };
+        /** LineageNodeOut */
+        LineageNodeOut: {
+            asset: components["schemas"]["AssetOut"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Depth
+             * @description Negative before the media asked about, positive after
+             */
+            depth: number;
+            /** Exploration Id */
+            exploration_id: string | null;
+            /** Generation Id */
+            generation_id: string | null;
+            /** Model */
+            model: string | null;
+            /** Operator */
+            operator: string | null;
+            /**
+             * Output Id
+             * @description Null for an imported media
+             */
+            output_id: string | null;
+            /** Prompt */
+            prompt: string | null;
+            /** Used By */
+            used_by: components["schemas"]["LineageUseOut"][];
+        };
+        /**
+         * LineageOut
+         * @description Where a media comes from and what came of it (L2-05).
+         */
+        LineageOut: {
+            /** Edges */
+            edges: components["schemas"]["LineageEdgeOut"][];
+            /**
+             * Focus
+             * Format: uuid
+             * @description Asset asked about
+             */
+            focus: string;
+            /** Nodes */
+            nodes: components["schemas"]["LineageNodeOut"][];
+            /**
+             * Truncated
+             * @description More exists beyond what is shown
+             */
+            truncated: boolean;
+        };
+        /**
+         * LineageUseOut
+         * @description A media as a reference of an entity.
+         */
+        LineageUseOut: {
+            /** Anchor */
+            anchor: boolean;
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "anchor" | "view" | "expression" | "outfit" | "detail" | "motion" | "voice" | "negative" | "style" | "plate";
+            /** Slug */
+            slug: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "candidate" | "approved" | "retired";
+            /**
+             * Versions
+             * @description Published capsule versions that hold it
+             */
+            versions: number[];
+        };
         /**
          * LintFinding
          * @description One rule found violated. `op_index` points into the change set's ops, when known.
@@ -5250,6 +5465,20 @@ export interface components {
             /** Story Pos */
             story_pos: number;
         };
+        /**
+         * PublishVersionIn
+         * @description The next capsule version (L2-05): where, and from when it is in force.
+         */
+        PublishVersionIn: {
+            /** @description Story time from which scenes use it */
+            at: components["schemas"]["StoryTime"];
+            /**
+             * Branch
+             * @description main or an open episode branch
+             * @default main
+             */
+            branch: string;
+        };
         /** ReconcileIn */
         ReconcileIn: {
             /**
@@ -5572,6 +5801,21 @@ export interface components {
             unit: string;
             /** Units */
             units: number;
+        };
+        /** RestoredOut */
+        RestoredOut: {
+            /**
+             * Approved
+             * @description References approved again
+             */
+            approved: number;
+            /**
+             * Set Aside
+             * @description References approved since, back to review
+             */
+            set_aside: number;
+            /** Version */
+            version: number;
         };
         /**
          * Retcon
@@ -6188,6 +6432,18 @@ export interface components {
             /** Lint */
             lint?: components["schemas"]["LintFinding"][];
         };
+        /** VersionItemOut */
+        VersionItemOut: {
+            /**
+             * Anchor
+             * @description An official reference in that version
+             */
+            anchor: boolean;
+            asset: components["schemas"]["AssetOut"];
+            /** Label */
+            label: string;
+            role: components["schemas"]["RefRole"];
+        };
         /** VersionOut */
         VersionOut: {
             /** Release */
@@ -6308,6 +6564,24 @@ export interface components {
              * @description Capsule version in force from the story time chosen
              */
             version: number;
+        };
+        /**
+         * WorkingCopyOut
+         * @description The approved references compared with the version in force.
+         */
+        WorkingCopyOut: {
+            /**
+             * Added
+             * @description Approved since
+             */
+            added: components["schemas"]["AssetOut"][];
+            /** Changed */
+            changed: boolean;
+            /**
+             * Removed
+             * @description No longer approved
+             */
+            removed: components["schemas"]["AssetOut"][];
         };
     };
     responses: never;
@@ -8601,6 +8875,145 @@ export interface operations {
             };
         };
     };
+    list_versions_api_v1_entities__entity_id__capsule_versions_get: {
+        parameters: {
+            query?: {
+                branch?: string;
+            };
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapsuleVersionsOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    propose_version_api_v1_entities__entity_id__capsule_versions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishVersionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeSetOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    restore_version_api_v1_entities__entity_id__capsule_versions__version__restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                entity_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoredOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     history_api_v1_entities__entity_id__history_get: {
         parameters: {
             query?: {
@@ -9491,6 +9904,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GenerationOutputOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    output_lineage_api_v1_generation_outputs__output_id__lineage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                output_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineageOut"];
                 };
             };
             /** @description Client error */

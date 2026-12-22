@@ -126,6 +126,10 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
 - Canon entry: `studio_core/lab/canon_entry.py` (`CanonEntryService`) builds the change set
   (`EntityCreated` on the draft's UUID, surface attributes, `CapsuleVersionPublished` of the manifest)
   and proposes it with `hold=True`, so even a human's proposal waits for an explicit approval.
+  Later versions (L2-05): `lab/versions.py` (`CapsuleVersions`: published versions, what the approved references
+  would change, propose, restore as a draft), tab « Versions » (`library/versions.tsx`). A published version never
+  changes, whatever becomes of its items; `HumanDep` guards every decision an agent may not take. Where a media comes
+  from and what came of it: `lab/lineage.py`, `lab/lineage-graph.tsx`.
   Agents read canon through `studio_core/agents/tools.py` (`get_entity_state`, docs/plan.md 14).
   User notices: `toast()` from `apps/web/lib/toast.ts`.
 - Start and home: `/welcome` (`components/start`, S2) creates a universe (`lib/start.ts` builds the

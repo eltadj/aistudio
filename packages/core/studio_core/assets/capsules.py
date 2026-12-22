@@ -9,6 +9,10 @@ only a human marks an anchor, and only a human retires one.
 
     candidate ──approve──▶ approved ──retire──▶ retired
         └─────────────retire──────────────────────▲
+
+Restoring a published version (L2-05) is a person's gesture on the whole working copy: an
+approved item the version does not hold goes back to `candidate` (`set_aside`), one it holds
+is approved again, as a new item if it was retired since (`restore`).
 """
 
 from __future__ import annotations
@@ -242,6 +246,45 @@ class CapsuleService:
             outfit=outfit_slug,
         )
         return shared
+
+    async def restore(
+        self, item: models.CapsuleItem, *, anchor: bool, actor: Actor, version: int
+    ) -> int:
+        """Approved again as it was in a published version; 1 when something changed."""
+        if item.status == "approved" and item.is_anchor == anchor:
+            return 0
+        if item.status == "retired":
+            item = models.CapsuleItem(
+                id=uuid7(),
+                entity_id=item.entity_id,
+                asset_id=item.asset_id,
+                role=item.role,
+                tags=list(item.tags),
+                view_yaw=item.view_yaw,
+                view_pitch=item.view_pitch,
+                outfit_slug=item.outfit_slug,
+                source_output_id=item.source_output_id,
+                attrs=dict(item.attrs),
+                embedding=item.embedding,
+                embedding_model=item.embedding_model,
+            )
+            self.session.add(item)
+        item.is_anchor = anchor
+        item.status = "approved"
+        item.approved_at = datetime.now(UTC)
+        await self.session.flush()
+        reasons = ["restored", *(["anchor"] if anchor else [])]
+        self._review(item, "accept", actor, reasons, f"version {version}")
+        await self.session.flush()
+        return 1
+
+    async def set_aside(self, item: models.CapsuleItem, *, actor: Actor, version: int) -> None:
+        """An approved reference that a restored version does not hold: to review again."""
+        item.status = "candidate"
+        item.is_anchor = False
+        item.approved_at = None
+        self._review(item, "reject", actor, ["set_aside"], f"version {version} restored")
+        await self.session.flush()
 
     async def live(
         self, entity_id: uuid.UUID, asset_id: uuid.UUID, role: str

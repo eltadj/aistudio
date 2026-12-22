@@ -13,6 +13,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.api.deps import (
+    HumanDep,
     LinterDep,
     SessionDep,
     SettingsDep,
@@ -287,9 +288,10 @@ async def read_rules(universe_id: UUID, session: SessionDep) -> RulesOut:
 
 @router.put("/universes/{universe_id}/rules", response_model=RulesOut)
 async def write_rules(
-    universe_id: UUID, body: RulesIn, session: SessionDep, idem: IdempotencyDep
+    universe_id: UUID, body: RulesIn, session: SessionDep, _person: HumanDep, idem: IdempotencyDep
 ) -> JSONResponse:
-    """Replace the lint rules. Every entity a rule names must exist in the universe."""
+    """Replace the lint rules (a person's decision). Every entity a rule names must exist in
+    the universe."""
     if (replay := await idem.replay(session)) is not None:
         return replay
     universe = await get_universe(session, universe_id)

@@ -1,10 +1,10 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useEffect, useState } from "react";
 import { JobProgress, type JobView } from "@/components/studio/job-progress";
 import { StreamStatus } from "@/components/studio/stream-status";
 import { formatAgo } from "@/lib/format";
+import { useNow } from "@/lib/use-now";
 import { jobIsActive } from "@/lib/jobs";
 import { useFrame } from "./frame-provider";
 
@@ -61,11 +61,7 @@ export function JobsDrawer() {
 }
 
 function Jobs({ jobs }: { jobs: readonly JobView[] }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useNow();
   return jobs.map((job) => (
     <JobProgress
       key={job.id}

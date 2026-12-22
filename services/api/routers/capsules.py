@@ -1,6 +1,7 @@
 """Identity capsules: list and add references, approve, mark anchors, retire (section 16);
 promote Lab outputs, correct a reference, build the capsule (steps 10 and 12, L1-08), the
-candidates waiting in S16, and the canon entry of a draft (step 13, L1-10).
+candidates waiting in S16, the canon entry of a draft (step 13, L1-10), the published versions
+and what the next one would change (L2-05).
 
 Every decision is recorded in `reviews` with who took it: the person, or an agent acting
 for them (`act` claim of the token), which may never mark or retire an anchor.
@@ -51,6 +52,8 @@ from services.api.schemas import (
     CapsuleItemPatch,
     CapsuleRetireIn,
     CapsuleSlotOut,
+    CapsuleVersionOut,
+    CapsuleVersionsOut,
     CapUsageOut,
     ChangeSetOut,
     CoherenceOut,
@@ -64,7 +67,11 @@ from services.api.schemas import (
     PromoteIn,
     PromoteManyIn,
     PromoteManyOut,
+    PublishVersionIn,
+    RestoredOut,
+    VersionItemOut,
     WearerOut,
+    WorkingCopyOut,
 )
 from studio_core.assets import CapsuleRole, CapsuleService, CapsuleStatus, ImageEmbedder
 from studio_core.config import CapsulesConfig, EmbeddingConfig, LabPresetsConfig
@@ -79,6 +86,7 @@ from studio_core.lab.capsule_build import (
 )
 from studio_core.lab.generations import merge_attrs
 from studio_core.lab.identity import IdentityService
+from studio_core.lab.versions import CapsuleVersions
 from studio_core.lab.wardrobe import wardrobe
 
 router = APIRouter(tags=["capsules"], dependencies=[Depends(require_user)])
@@ -482,6 +490,105 @@ async def list_outfits(
         )
         for k in await wardrobe(session, assets, entity_id)
     ]
+
+
+def _versions(
+    request: Request,
+    session: SessionDep,
+    assets: AssetServiceDep,
+    budget: BudgetGuardDep,
+    ui: UiConfigDep,
+    linter: LinterDep,
+) -> CapsuleVersions:
+    builder = _builder(request, session, assets, budget, ui)
+    return CapsuleVersions(session, assets=assets, builder=builder, linter=linter)
+
+
+VersionsDep = Annotated[CapsuleVersions, Depends(_versions)]
+
+
+@router.get("/entities/{entity_id}/capsule/versions", response_model=CapsuleVersionsOut)
+async def list_versions(
+    entity_id: UUID, session: SessionDep, service: VersionsDep, branch: str = "main"
+) -> CapsuleVersionsOut:
+    """The published versions of a capsule, each with the references it holds and the story
+    time it is in force from; what the approved references would change in the last one."""
+    versions = await service.published(entity_id, branch=branch)
+    working = await service.working(entity_id, branch=branch)
+    ids = {i.asset_id for v in versions if v.manifest for i in v.manifest.items}
+    ids.update(working.added)
+    rows = await session.scalars(select(models.Asset).where(models.Asset.id.in_(ids)))
+    found = {a.id: AssetOut.of(a) for a in rows}
+    pending = await service.pending(entity_id)
+    return CapsuleVersionsOut(
+        versions=[
+            CapsuleVersionOut(
+                version=v.version,
+                manifest_sha256=v.manifest_sha256,
+                branch=v.branch,
+                since=StoryTime.from_pos(v.story_pos),
+                published_at=v.published_at,
+                in_force=v.in_force,
+                items=None
+                if v.manifest is None
+                else sorted(
+                    (
+                        VersionItemOut(
+                            asset=found[i.asset_id],
+                            role=i.role,
+                            label=i.label,
+                            anchor=i.asset_id in v.manifest.anchors,
+                        )
+                        for i in v.manifest.items
+                        if i.asset_id in found
+                    ),
+                    key=lambda i: not i.anchor,
+                ),
+            )
+            for v in versions
+        ],
+        working=WorkingCopyOut(
+            changed=working.changed,
+            added=[found[i] for i in working.added if i in found],
+            removed=[found[i] for i in working.removed if i in found],
+        ),
+        pending=None if pending is None else ChangeSetOut.of(pending),
+    )
+
+
+@router.post("/entities/{entity_id}/capsule/versions", response_model=ChangeSetOut)
+async def propose_version(
+    entity_id: UUID,
+    body: PublishVersionIn,
+    session: SessionDep,
+    service: VersionsDep,
+    actor: ActorDep,
+    idem: IdempotencyDep,
+) -> JSONResponse:
+    """Propose the approved references as the next version, in force from `at`. It waits for a
+    person's approval (POST /change-sets/{id}/approve); earlier story times keep theirs."""
+    if (replay := await idem.replay(session)) is not None:
+        return replay
+    cs = await service.propose(entity_id, branch=body.branch, story_pos=body.at.pos, actor=actor)
+    return await idem.respond(session, 200, ChangeSetOut.of(cs))
+
+
+@router.post("/entities/{entity_id}/capsule/versions/{version}/restore", response_model=RestoredOut)
+async def restore_version(
+    entity_id: UUID,
+    version: int,
+    session: SessionDep,
+    service: VersionsDep,
+    actor: ActorDep,
+    idem: IdempotencyDep,
+) -> JSONResponse:
+    """Put the working references back as they were in `version`. The canon does not change
+    until a person publishes them as a new version."""
+    if (replay := await idem.replay(session)) is not None:
+        return replay
+    done = await service.restore(entity_id, version, actor=actor)
+    out = RestoredOut(version=done.version, approved=done.approved, set_aside=done.set_aside)
+    return await idem.respond(session, 200, out)
 
 
 @router.post("/entities/{entity_id}/canonize", response_model=CanonEntryOut)

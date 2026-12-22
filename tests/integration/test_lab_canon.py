@@ -204,6 +204,34 @@ async def test_a_rejected_entry_brings_the_draft_back_and_agents_only_propose(
     assert {op["story_pos"] for op in fresh["ops"]} == {40 << 48}
 
 
+async def test_an_agent_never_decides_a_change_set_or_the_rules(
+    lab: Lab, db: Database, object_store: ObjectStore
+) -> None:
+    """Hard rules 3 and 11: whatever it proposes waits for a person, by any route."""
+    uid, eid, _ = await ready(lab, db, object_store)
+    cs = (await canonize(lab, eid, headers=AGENT)).json()["change_set"]
+    for path, body in (("approve", {}), ("reject", {"reason": "no"})):
+        r = await lab.api.post(
+            f"/change-sets/{cs['id']}/{path}", json=body, headers={**key(), **AGENT}
+        )
+        assert r.status_code == 403, r.text
+    assert await lifecycle(lab, eid) == "candidate"
+
+    op = {"story_pos": 0, "event": {"type": "FactAsserted", "statement": "It rains"}}
+    r = await lab.api.post(
+        "/change-sets",
+        json={"universe_id": uid, "branch": "main", "ops": [op], "summary": "Weather"},
+        headers={**key(), **AGENT},
+    )
+    assert r.status_code == 201, r.text
+    assert (r.json()["author_kind"], r.json()["author"]) == ("agent", "agent:art-director")
+    assert r.json()["status"] != "applied"
+    r = await lab.api.put(
+        f"/universes/{uid}/rules", json={"yaml": "rules: []"}, headers={**key(), **AGENT}
+    )
+    assert r.status_code == 403, r.text
+
+
 async def test_a_draft_needs_a_name_and_an_approved_reference(
     lab: Lab, db: Database, object_store: ObjectStore
 ) -> None:

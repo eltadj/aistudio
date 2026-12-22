@@ -1867,7 +1867,9 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | POST | `/entities/{id}/capsule/build` | Vérifier la capsule `{confirm_usd}` : liste de contrôle (`config/capsules.yaml`), cohérence de chaque item approuvé face aux ancres, éléments manquants, manifeste (asset JSON, aperçu non canonique) | L1-08 |
 | POST | `/entities/{id}/capsule/promote` | Promouvoir plusieurs sorties de planche `{output_ids}` (50 au plus) en références candidates | L1-08 |
 | GET | `/capsule-items?universe_id=&cursor=` | S16, Références : candidates en attente, avec leur entité, ses ancres et le seuil d’identité | L1-08 |
-| GET | `/entities/{id}/capsule/versions` | Versions de capsule (manifestes, `story_pos`) | L2-05 |
+| GET | `/entities/{id}/capsule/versions` | Versions publiées de la capsule (références, moment d’entrée en vigueur), ce que les références validées depuis y changeraient, proposition en attente | L2-05 |
+| POST | `/entities/{id}/capsule/versions` | Proposer les références approuvées comme version suivante `{at, branch}` : un change set d’une ligne, qui attend l’approbation d’une personne | L2-05 |
+| POST | `/entities/{id}/capsule/versions/{version}/restore` | Remettre les références de travail comme dans cette version (personne seulement) ; le canon ne change pas | L2-05 |
 | PATCH | `/capsule-items/{id}` | Tags, `attrs` (champ par champ), angle, tenue | L1-08 |
 | GET | `/mentions?universe_id=&q=&kinds=` | Suggestions `@` : id, nom, type, vignette, lifecycle, `capsule_version` (le sceau, L1-10) (20 max, préfixe et similarité) | U1-06 |
 | GET, POST | `/universes/{id}/explorations` | Lister, créer une exploration (crée le brouillon d’entité pour `character`, `location`, `prop`, `outfit`) | L1-03 |
@@ -1880,6 +1882,7 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | GET | `/generations/{id}` | Détail : spec, requête exacte, hash, références, coût, lignage | L1-03 |
 | POST | `/generations/{id}/cancel` | Annuler ; libère la réservation si non soumis | L1-03 |
 | PATCH | `/generation-outputs/{id}` | `state` (kept, rejected), `rating`, `tags`, `note` ; `suggested_tags`, `attrs` (L1-07) | L1-03 |
+| GET | `/generation-outputs/{id}/lineage` | Graphe de lignage : sources, dérivées, entités et versions de capsule qui utilisent chaque média | L2-05 |
 | POST | `/generation-outputs/{id}/promote` | Devenir référence candidate `{entity_id, role, attrs, outfit_slug?}` | L1-08 |
 | POST | `/explorations/{id}/character-sheet/estimate` | Ensembles disponibles (cases, case libre), coût par ensemble et total, plafonds ; le concept est requis | L1-07 |
 | POST | `/explorations/{id}/character-sheet` | Lancer une planche `{sets[{key, extra[], only[]}], backend_id, confirm_usd}` (`only` : les cases à refaire, L1-08) → 202, un ensemble après l’autre ; `Idempotency-Key` obligatoire | L1-07 |
@@ -2731,7 +2734,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | L2-02 | Tenues et looks : variantes avec `outfit_slug`, « essayer une tenue » sans changer l’identité, entrée au canon d’une tenue (nouvelle version de capsule) | Intégration : la capsule v2 n’est en vigueur qu’à partir de son `story_pos` ; v1 reste servie avant. État : livré le 22 décembre 2026 |
 | L2-03 | Modification par zone : rectangle et lasso → masque PNG, consigne → génération `edit` (masque ou repli) ; zone et intervalle sur une vidéo → `edit` | Le masque stocké a la taille de la source ; la requête contient le masque ou le repli textuel ; Playwright : dessiner une zone et lancer l’édition depuis la visionneuse. État : livré le 22 décembre 2026 |
 | L2-04 | Comparaison avancée : lecture vidéo synchronisée, volet A/B, différences de prompt, de références et de paramètres, score d’identité | Playwright : deux vidéos restent synchronisées à ± 1 image après lecture et pause. État : livré le 22 décembre 2026 |
-| L2-05 | Versions et lignage : graphe de lignage d’une sortie, frise des versions d’une entité (profils, capsules), comparaison v1 ↔ v2, « restaurer comme brouillon » | Playwright : comparer v1 et v2 ; intégration : un plan publié pointe toujours vers les SHA-256 de v1 |
+| L2-05 | Versions et lignage : graphe de lignage d’une sortie, frise des versions d’une entité (profils, capsules), comparaison v1 ↔ v2, « restaurer comme brouillon » | Playwright : comparer v1 et v2 ; intégration : un plan publié pointe toujours vers les SHA-256 de v1. État : livré le 22 décembre 2026 |
 | L2-06 | Scènes à plusieurs personnages et directions artistiques : planificateur multi-entités (quota par entité), explorations `style` → proposition de mise à jour de `universes.style` (humain seulement) | Unitaire : quota respecté ; Playwright : une image de style approuvée devient ancre de style de l’univers |
 | L2-07 | Studio de voix complet : bibliothèque, conception, comparaison de répliques, dialogue à deux voix | Playwright : un dialogue à deux voix se lit dans l’ordre |
 | L2-08 | Références de mouvement : courtes vidéos (marche, demi-tour) avec le personnage → rôle `motion` | Vidéo ≥ 4 s, format conforme, promue en `motion` |

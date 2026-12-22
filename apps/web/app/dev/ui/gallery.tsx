@@ -68,6 +68,7 @@ import {
 } from "./capsule-demo";
 import { WardrobeDemo } from "./wardrobe-demo";
 import { CompareChangesDemo } from "./compare-demo";
+import { LineageDemo, VersionsDemo } from "./versions-demo";
 import { ZoneDemo } from "./zone-demo";
 
 // Frozen data: fixed ids and values, so every render (and every capture) is identical.
@@ -867,6 +868,22 @@ export function Gallery() {
         note="Le panneau de la visionneuse quand deux médias sont côte à côte (C) : ce qui change dans la demande, les références et les réglages, puis la ressemblance aux références officielles, mesurée ou dite non mesurée."
       >
         <CompareChangesDemo />
+      </Section>
+
+      <Section
+        id="versions"
+        title="Versions d’un personnage"
+        note="Une version publiée ne change plus. Les références validées depuis attendent la suivante, publiée à partir d’un épisode ; une version se compare à une autre et se reprend comme brouillon."
+      >
+        <VersionsDemo />
+      </Section>
+
+      <Section
+        id="lineage"
+        title="Origine et suites d’une image"
+        note="Sous l’image choisie dans le Lab : à gauche ce qui a servi, à droite ce qui en a été tiré. Trait épais : image retouchée."
+      >
+        <LineageDemo />
       </Section>
 
       <Section

@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from studio_core.assets import Actor, AssetService, ObjectStore
 from studio_core.config import AssetsConfig, LintConfig, UiConfig
 from studio_core.db.session import Database
-from studio_core.errors import Unauthorized
+from studio_core.errors import Forbidden, Unauthorized
 from studio_core.lab.backends import BackendPool
 from studio_core.lab.generations import GenerationService
 from studio_core.lab.launcher import GenerationLauncher
@@ -91,6 +91,14 @@ def require_actor(claims: Annotated[dict[str, Any], Depends(_claims)]) -> Actor:
     return Actor("human", str(claims["email"]))
 
 
+def require_human(actor: Annotated[Actor, Depends(require_actor)]) -> str:
+    """The person's e-mail: a decision an agent may never take, even acting for them
+    (approving a proposal, changing the rules, signing a gate)."""
+    if not actor.is_human:
+        raise Forbidden("only a person takes this decision", actor=actor.reviewer)
+    return actor.name
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 DatabaseDep = Annotated[Database, Depends(get_database)]
 # scope="function": the unit of work commits before the response is sent, so a failed
@@ -98,6 +106,7 @@ DatabaseDep = Annotated[Database, Depends(get_database)]
 SessionDep = Annotated[AsyncSession, Depends(get_session, scope="function")]
 UserDep = Annotated[str, Depends(require_user)]
 ActorDep = Annotated[Actor, Depends(require_actor)]
+HumanDep = Annotated[str, Depends(require_human)]
 
 
 def get_linter(request: Request, session: SessionDep, settings: SettingsDep) -> CanonLinter:

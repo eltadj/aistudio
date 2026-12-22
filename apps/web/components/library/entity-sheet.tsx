@@ -12,6 +12,7 @@ import { QueryState } from "@/components/canon/query-state";
 import { StatePanel } from "@/components/canon/state-panel";
 import { WorldTimeScrubber } from "@/components/canon/world-time-scrubber";
 import { useFrame } from "@/components/frame/frame-provider";
+import { VersionNotice, Versions } from "@/components/library/versions";
 import { Wardrobe } from "@/components/library/wardrobe";
 import { Zoomable } from "@/components/media/zoomable";
 import { useScreenContext } from "@/components/selection-provider";
@@ -37,11 +38,12 @@ import {
   useUniverseBySlug,
 } from "@/lib/queries";
 
-/** Tabs of the sheet (docs/plan.md 17.2); Versions, Voix and Utilisations come with L1 and L2. */
+/** Tabs of the sheet (docs/plan.md 17.2). */
 export const SHEET_TABS = [
   { id: "identity", label: "Identité" },
   { id: "references", label: "Références" },
   { id: "outfits", label: "Tenues" },
+  { id: "versions", label: "Versions" },
   { id: "state", label: "État dans le temps" },
   { id: "history", label: "Historique" },
 ] as const;
@@ -165,7 +167,7 @@ function SheetHeader({ entity }: { entity: LibraryEntity }) {
 /**
  * `/u/[universe]/library/[entity]` (docs/plan.md 17.5, S9): the entity's header, then tabs:
  * identity (core attributes and where they come from), references (the candidates to review,
- * then the capsule), state at a story time, history. The tab is in the URL (`?tab=`).
+ * then the capsule), versions, state at a story time, history. The tab is in the URL (`?tab=`).
  */
 export function EntitySheet({
   universeSlug,
@@ -245,6 +247,7 @@ export function EntitySheet({
               onlyWhenCandidates
             />
           )}
+          {entity && <VersionNotice entity={entity} href={`${pathname}?tab=versions`} />}
           <CapsuleGrid query={capsule} />
         </TabsContent>
 
@@ -253,6 +256,8 @@ export function EntitySheet({
             <Wardrobe entity={entity} universeId={universe.data?.id} universeSlug={universeSlug} />
           </TabsContent>
         )}
+
+        <TabsContent value="versions">{entity && <Versions entity={entity} />}</TabsContent>
 
         <TabsContent value="state" className="space-y-3">
           <WorldTimeScrubber range={range} stops={stops} value={episode} onChange={setChosen} />

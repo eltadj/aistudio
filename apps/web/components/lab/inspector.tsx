@@ -29,6 +29,7 @@ import {
 import { REF_ROLE_LABELS } from "@/lib/refs";
 import { cn } from "@/lib/utils";
 import { LaunchButton } from "./launch-button";
+import { OutputLineage } from "./lineage-graph";
 
 function Fold({
   title,
@@ -192,52 +193,27 @@ function Variation({
   );
 }
 
-function Lineage({
-  detail,
-  output,
-  onSelect,
-}: {
-  detail: GenerationDetail;
-  output: GenerationOutput;
-  onSelect: (outputId: string) => void;
-}) {
-  const parent = useGeneration(detail.parent_generation_id ?? null);
-  const source = parent.data?.outputs.find((o) => o.id === detail.source_output_id) ?? null;
-  const thumb = (o: GenerationOutput) => assetContentUrl(o.asset.thumbnail_asset_id ?? o.asset.id);
+/** « Origine et suites » (L2-05): read when it opens, so choosing images stays quick. */
+function LineageFold({ outputId }: { outputId: string }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-wrap items-center gap-1.5" data-testid="lineage">
-      {detail.parent_generation_id && (
-        <>
-          {source ? (
-            <button
-              type="button"
-              onClick={() => onSelect(source.id)}
-              aria-label={`Source : ${outputLabel(source.index, parent.data!.n_outputs)}`}
-              title="Image d’origine"
-            >
-              <Thumb src={thumb(source)} alt="" seed={source.id} className="size-8" />
-            </button>
-          ) : (
-            <code className="font-mono text-[0.6875rem]">
-              {shortHash(detail.parent_generation_id, 8)}
-            </code>
-          )}
-          <span aria-hidden="true">→</span>
-        </>
-      )}
-      <Thumb src={thumb(output)} alt="" seed={output.id} className="size-8 ring-1 ring-ink" />
-      {detail.children.length > 0 && (
-        <>
-          <span aria-hidden="true">→</span>
-          <span>
-            {detail.children.length} dérivée{detail.children.length > 1 ? "s" : ""}
-          </span>
-        </>
-      )}
-      {!detail.parent_generation_id && detail.children.length === 0 && (
-        <span>Première génération, sans dérivée.</span>
-      )}
-    </div>
+    <details
+      data-testid="lineage"
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="group/lineage rounded-card bg-panel"
+    >
+      <summary className="flex h-9 cursor-pointer list-none items-center gap-2 px-3 text-sm text-ink-muted select-none marker:hidden hover:text-ink">
+        <ChevronRight
+          aria-hidden="true"
+          className="size-4 transition-transform group-open/lineage:rotate-90"
+        />
+        Origine et suites
+      </summary>
+      <div className="px-3 pb-3">
+        {open && <OutputLineage key={outputId} outputId={outputId} />}
+      </div>
+    </details>
   );
 }
 
@@ -299,7 +275,8 @@ function StageMedia({
 /**
  * The chosen output, large (docs/plan.md S4; ST-21): the image is the stage, its actions sit
  * under it, and how it was made (model, prompt sent, references, parameters, exact request,
- * hashes, lineage, note) waits in « Détails techniques », closed.
+ * hashes, note) waits in « Détails techniques », closed; where it comes from and what was made
+ * from it in « Origine et suites ».
  */
 export function Inspector({
   output,
@@ -309,7 +286,6 @@ export function Inspector({
   onReject,
   onRate,
   onOpen,
-  onSelect,
   onLaunched,
   variationOpen,
   onVariationOpen,
@@ -323,7 +299,6 @@ export function Inspector({
   onReject: (output: GenerationOutput) => void;
   onRate: (output: GenerationOutput, rating: number | null) => void;
   onOpen: (output: GenerationOutput) => void;
-  onSelect: (outputId: string) => void;
   onLaunched: (generation: Generation) => void;
   /** The variation panel of the output (V opens it from the gallery). */
   variationOpen: boolean;
@@ -375,12 +350,13 @@ export function Inspector({
       aria-label="Image choisie"
       data-testid="inspector"
       data-output-id={output.id}
-      className="flex h-full min-h-0 flex-col gap-3"
+      className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto"
     >
-      <div className="relative min-h-40 flex-1 overflow-hidden rounded-card bg-panel">
+      {/* The image keeps half of the column; what is unfolded below it scrolls with the column. */}
+      <div className="relative min-h-[max(10rem,50%)] flex-1 overflow-hidden rounded-card bg-panel">
         <StageMedia output={output} total={total} onOpen={() => onOpen(output)} src={mediaSrc} />
       </div>
-      <div className="flex flex-wrap gap-2" aria-label="Actions sur l’image" role="group">
+      <div className="flex shrink-0 flex-wrap gap-2" aria-label="Actions sur l’image" role="group">
         {output.state === "kept"
           ? action("Gardée", null, <Check aria-hidden="true" />, () => {}, true, true)
           : action("Garder", "K", <Check aria-hidden="true" />, () => onKeep(output))}
@@ -406,64 +382,56 @@ export function Inspector({
           {generation.error.message}
         </p>
       )}
-      <details
-        data-testid="inspector-details"
-        className="group/details max-h-1/2 shrink-0 overflow-y-auto rounded-card bg-panel"
-      >
-        <summary className="flex h-9 cursor-pointer list-none items-center gap-2 px-3 text-sm text-ink-muted select-none marker:hidden hover:text-ink">
-          <ChevronRight
-            aria-hidden="true"
-            className="size-4 transition-transform group-open/details:rotate-90"
-          />
-          Détails techniques
-        </summary>
-        <div className="flex flex-col gap-3 px-3 pb-3">
-          <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-xs">
-            <dt className="text-ink-muted">Image</dt>
-            <dd className="text-ink">{outputLabel(output.index, total, output.asset.kind)}</dd>
-            <dt className="text-ink-muted">Note</dt>
-            <dd>
-              <Rating value={output.rating} onChange={(r) => onRate(output, r)} />
-            </dd>
-            {detail && (
-              <>
-                <dt className="text-ink-muted">Modèle</dt>
-                <dd className="text-ink">{model ? modelLabel(model) : detail.model}</dd>
-                <dt className="text-ink-muted">Coût</dt>
-                <dd>
-                  <CostChip
-                    usd={detail.status === "completed" ? detail.cost_usd : detail.estimated_usd}
-                    state={detail.status === "completed" ? "settled" : "estimate"}
-                  />
-                </dd>
-              </>
-            )}
-            <dt className="text-ink-muted">Empreinte</dt>
-            <dd>
-              <CopyHash
-                value={output.asset.sha256}
-                label="le SHA-256 de la sortie"
-                testId="output-sha256"
-              />
-            </dd>
-          </dl>
-          {detail && <Origin detail={detail} output={output} onSelect={onSelect} />}
-        </div>
-      </details>
+      <div className="flex shrink-0 flex-col gap-2">
+        <LineageFold outputId={output.id} />
+        <details data-testid="inspector-details" className="group/details rounded-card bg-panel">
+          <summary className="flex h-9 cursor-pointer list-none items-center gap-2 px-3 text-sm text-ink-muted select-none marker:hidden hover:text-ink">
+            <ChevronRight
+              aria-hidden="true"
+              className="size-4 transition-transform group-open/details:rotate-90"
+            />
+            Détails techniques
+          </summary>
+          <div className="flex flex-col gap-3 px-3 pb-3">
+            <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-xs">
+              <dt className="text-ink-muted">Image</dt>
+              <dd className="text-ink">{outputLabel(output.index, total, output.asset.kind)}</dd>
+              <dt className="text-ink-muted">Note</dt>
+              <dd>
+                <Rating value={output.rating} onChange={(r) => onRate(output, r)} />
+              </dd>
+              {detail && (
+                <>
+                  <dt className="text-ink-muted">Modèle</dt>
+                  <dd className="text-ink">{model ? modelLabel(model) : detail.model}</dd>
+                  <dt className="text-ink-muted">Coût</dt>
+                  <dd>
+                    <CostChip
+                      usd={detail.status === "completed" ? detail.cost_usd : detail.estimated_usd}
+                      state={detail.status === "completed" ? "settled" : "estimate"}
+                    />
+                  </dd>
+                </>
+              )}
+              <dt className="text-ink-muted">Empreinte</dt>
+              <dd>
+                <CopyHash
+                  value={output.asset.sha256}
+                  label="le SHA-256 de la sortie"
+                  testId="output-sha256"
+                />
+              </dd>
+            </dl>
+            {detail && <Origin detail={detail} output={output} />}
+          </div>
+        </details>
+      </div>
     </aside>
   );
 }
 
-/** What made it: the prompt sent, the references, the parameters, the exact request, lineage. */
-function Origin({
-  detail,
-  output,
-  onSelect,
-}: {
-  detail: GenerationDetail;
-  output: GenerationOutput;
-  onSelect: (outputId: string) => void;
-}) {
+/** What made it: the prompt sent, the references, the parameters, the exact request. */
+function Origin({ detail, output }: { detail: GenerationDetail; output: GenerationOutput }) {
   return (
     <div className="flex flex-col">
       <Fold title="Prompt envoyé" testId="inspector-prompt">
@@ -542,26 +510,25 @@ function Origin({
           <span className="text-ink-muted">—</span>
         )}
       </div>
-      <div className="flex flex-col gap-1.5 border-t border-line py-2 text-xs">
-        <span className="font-medium text-ink">Lignage</span>
-        <Lineage detail={detail} output={output} onSelect={onSelect} />
-        {detail.region && (
-          <span className="flex items-center gap-2 text-ink-muted" data-testid="edited-zone">
-            {detail.region.mask_asset_id && (
-              <Thumb
-                src={assetContentUrl(detail.region.mask_asset_id)}
-                alt="Zone modifiée, en blanc"
-                seed={detail.region.mask_asset_id}
-                ratio={`${output.asset.width ?? 1} / ${output.asset.height ?? 1}`}
-                className="h-12 w-auto"
-              />
-            )}
-            Zone modifiée{detail.region.mask_asset_id ? " (en blanc)" : ""}
-            {detail.region.t_end_ms != null &&
-              ` · de ${formatDuration(detail.region.t_start_ms ?? 0)} à ${formatDuration(detail.region.t_end_ms)}`}
-          </span>
-        )}
-      </div>
+      {detail.region && (
+        <span
+          className="flex items-center gap-2 border-t border-line py-2 text-xs text-ink-muted"
+          data-testid="edited-zone"
+        >
+          {detail.region.mask_asset_id && (
+            <Thumb
+              src={assetContentUrl(detail.region.mask_asset_id)}
+              alt="Zone modifiée, en blanc"
+              seed={detail.region.mask_asset_id}
+              ratio={`${output.asset.width ?? 1} / ${output.asset.height ?? 1}`}
+              className="h-12 w-auto"
+            />
+          )}
+          Zone modifiée{detail.region.mask_asset_id ? " (en blanc)" : ""}
+          {detail.region.t_end_ms != null &&
+            ` · de ${formatDuration(detail.region.t_start_ms ?? 0)} à ${formatDuration(detail.region.t_end_ms)}`}
+        </span>
+      )}
     </div>
   );
 }

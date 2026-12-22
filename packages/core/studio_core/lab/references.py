@@ -22,7 +22,7 @@ from datetime import datetime
 from typing import Literal, cast
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.assets import AssetService
@@ -637,7 +637,8 @@ async def load_mentioned(
 
     With `assets`, a canonical entity whose capsule is published on `main` offers the items
     of the manifest in force only, its anchors being the manifest's (L1-11): an item approved
-    since is not canon yet. Without a readable manifest, its approved items stay. At a
+    since is not canon yet, and one retired since stays until a new version is published
+    (L2-05). Without a readable manifest, its approved items stay. At a
     `story_pos`, the version in force is the one published at or before it (L2-02)."""
     refs = prompt.mentioned()
     if not refs:
@@ -658,15 +659,39 @@ async def load_mentioned(
             entity_ids=missing,
         )
     ci, a = models.CapsuleItem, models.Asset
+    capsules = {}
+    if assets is not None:
+        canonical = [i for i in ids if rows[i].lifecycle == "canonical"]
+        capsules = await published_capsules(session, assets, canonical, story_pos=story_pos)
+    listed = {
+        entity_id: {item.asset_id for item in published.manifest.items}
+        for entity_id, published in capsules.items()
+        if published.manifest is not None
+    }
+    found = list(
+        await session.execute(
+            select(ci, a)
+            .join(a, a.id == ci.asset_id)
+            .where(
+                ci.entity_id.in_(ids),
+                or_(ci.status == "approved", ci.entity_id.in_(listed.keys())),
+            )
+            .order_by(ci.created_at, ci.id)
+        )
+    )
+    # An asset retired then restored has two rows for the same role: the approved one counts.
+    live = {(i.entity_id, i.asset_id, i.role) for i, _ in found if i.status == "approved"}
     items: dict[UUID, list[Candidate]] = {i: [] for i in ids}
-    for item, asset in await session.execute(
-        select(ci, a)
-        .join(a, a.id == ci.asset_id)
-        .where(ci.entity_id.in_(ids), ci.status == "approved")
-        .order_by(ci.created_at, ci.id)
-    ):
+    for item, asset in found:
         if asset.kind not in _TEMPORARY_ROLES:
             continue
+        key = (item.entity_id, item.asset_id, item.role)
+        if item.entity_id in listed and asset.id not in listed[item.entity_id]:
+            continue
+        if item.status != "approved":
+            if key in live:
+                continue
+            live.add(key)
         items[item.entity_id].append(
             Candidate(
                 asset_id=asset.id,
@@ -683,21 +708,12 @@ async def load_mentioned(
             )
         )
     versions: dict[UUID, int] = {}
-    if assets is not None:
-        canonical = [i for i in ids if rows[i].lifecycle == "canonical"]
-        capsules = await published_capsules(session, assets, canonical, story_pos=story_pos)
-        for entity_id, published in capsules.items():
-            manifest = published.manifest
-            if manifest is None:
-                continue
-            listed = {item.asset_id for item in manifest.items}
-            anchors = set(manifest.anchors)
-            items[entity_id] = [
-                replace(c, is_anchor=c.asset_id in anchors)
-                for c in items[entity_id]
-                if c.asset_id in listed
-            ]
-            versions[entity_id] = published.version
+    for entity_id, published in capsules.items():
+        if published.manifest is None:
+            continue
+        anchors = set(published.manifest.anchors)
+        items[entity_id] = [replace(c, is_anchor=c.asset_id in anchors) for c in items[entity_id]]
+        versions[entity_id] = published.version
     return [
         MentionedEntity(
             ref=EntityRef(entity_id=i, slug=rows[i].slug),

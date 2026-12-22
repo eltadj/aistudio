@@ -39,6 +39,8 @@ const SECTIONS = [
   "wardrobe",
   "zone",
   "compare",
+  "versions",
+  "lineage",
   "release-notice",
   "costs",
 ] as const;

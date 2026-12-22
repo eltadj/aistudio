@@ -18,6 +18,8 @@ interface ViewerState {
   items: MediaItem[];
   index: number | null;
   actions: ViewerActions | null;
+  /** Opened on the comparison of this item with the one shown. */
+  compareWith: string | null;
   /** The component that opened it, the only one that refreshes it. */
   owner: string | null;
   open: (
@@ -25,6 +27,7 @@ interface ViewerState {
     items: readonly MediaItem[],
     index: number,
     actions?: ViewerActions,
+    compareWith?: string | null,
   ) => void;
   refresh: (owner: string, items: readonly MediaItem[], actions?: ViewerActions) => void;
   setIndex: (index: number) => void;
@@ -35,14 +38,16 @@ export const useViewerStore = create<ViewerState>()((set, get) => ({
   items: [],
   index: null,
   actions: null,
+  compareWith: null,
   owner: null,
-  open: (owner, items, index, actions) => {
+  open: (owner, items, index, actions, compareWith) => {
     if (items.length === 0) return;
     set({
       owner,
       items: [...items],
       index: Math.max(0, Math.min(index, items.length - 1)),
       actions: actions ?? null,
+      compareWith: compareWith ?? null,
     });
   },
   refresh: (owner, items, actions) => {
@@ -62,7 +67,8 @@ export const useViewerStore = create<ViewerState>()((set, get) => ({
   close: () => set({ index: null, owner: null }),
 }));
 
-/** Returns `open(index)`: the viewer on `items[index]`, kept current while open. */
+/** Returns `open(index, compareWith?)`: the viewer on `items[index]`, beside the item
+ * `compareWith` when given, kept current while open. */
 export function useViewer(items: readonly MediaItem[], actions?: ViewerActions) {
   const owner = useId();
   const open = useViewerStore((s) => s.open);
@@ -76,7 +82,7 @@ export function useViewer(items: readonly MediaItem[], actions?: ViewerActions) 
     [owner],
   );
   return useCallback(
-    (index: number) => open(owner, items, index, actions),
+    (index: number, compareWith?: string) => open(owner, items, index, actions, compareWith),
     [open, owner, items, actions],
   );
 }

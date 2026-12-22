@@ -877,7 +877,6 @@ export function ExplorationScreen({
                   onReject={(o) => decide(o, "rejected")}
                   onRate={rate}
                   onOpen={open}
-                  onSelect={select}
                   onLaunched={launched}
                   variationOpen={variationOpen}
                   onVariationOpen={setVariationOpen}

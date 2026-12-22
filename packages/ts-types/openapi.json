@@ -1232,6 +1232,63 @@
         "title": "CapsuleSlotOut",
         "type": "object"
       },
+      "CapsuleVersionOut": {
+        "description": "A published version of a capsule: its content never changes.",
+        "properties": {
+          "branch": {
+            "title": "Branch",
+            "type": "string"
+          },
+          "in_force": {
+            "description": "The one used when no episode is given",
+            "title": "In Force",
+            "type": "boolean"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/VersionItemOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The references it holds, official first (null if its manifest is lost)",
+            "title": "Items"
+          },
+          "manifest_sha256": {
+            "title": "Manifest Sha256",
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "since": {
+            "$ref": "#/components/schemas/StoryTime",
+            "description": "Story time from which it is in force"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "manifest_sha256",
+          "branch",
+          "since",
+          "published_at",
+          "in_force",
+          "items"
+        ],
+        "title": "CapsuleVersionOut",
+        "type": "object"
+      },
       "CapsuleVersionPublished": {
         "additionalProperties": false,
         "description": "A new canonical version of the entity's capsule from this story time on (revision 2).\nEarlier story times keep the version they had, so published episodes keep their\nreferences. The manifest (`CapsuleManifest`) is an asset addressed by its sha256.",
@@ -1264,6 +1321,39 @@
           "manifest_sha256"
         ],
         "title": "CapsuleVersionPublished",
+        "type": "object"
+      },
+      "CapsuleVersionsOut": {
+        "properties": {
+          "pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangeSetOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The proposal that would publish a version, while it waits"
+          },
+          "versions": {
+            "description": "Oldest first",
+            "items": {
+              "$ref": "#/components/schemas/CapsuleVersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          },
+          "working": {
+            "$ref": "#/components/schemas/WorkingCopyOut"
+          }
+        },
+        "required": [
+          "versions",
+          "working",
+          "pending"
+        ],
+        "title": "CapsuleVersionsOut",
         "type": "object"
       },
       "CardProblem": {
@@ -6642,6 +6732,253 @@
         "title": "LimitsOut",
         "type": "object"
       },
+      "LineageEdgeOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "edited",
+              "reference"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "source": {
+            "description": "Asset it comes from",
+            "format": "uuid",
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "format": "uuid",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "target",
+          "kind"
+        ],
+        "title": "LineageEdgeOut",
+        "type": "object"
+      },
+      "LineageNodeOut": {
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/AssetOut"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "depth": {
+            "description": "Negative before the media asked about, positive after",
+            "title": "Depth",
+            "type": "integer"
+          },
+          "exploration_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exploration Id"
+          },
+          "generation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation Id"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator"
+          },
+          "output_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for an imported media",
+            "title": "Output Id"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
+          },
+          "used_by": {
+            "items": {
+              "$ref": "#/components/schemas/LineageUseOut"
+            },
+            "title": "Used By",
+            "type": "array"
+          }
+        },
+        "required": [
+          "asset",
+          "depth",
+          "output_id",
+          "generation_id",
+          "exploration_id",
+          "model",
+          "operator",
+          "prompt",
+          "created_at",
+          "used_by"
+        ],
+        "title": "LineageNodeOut",
+        "type": "object"
+      },
+      "LineageOut": {
+        "description": "Where a media comes from and what came of it (L2-05).",
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/LineageEdgeOut"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "focus": {
+            "description": "Asset asked about",
+            "format": "uuid",
+            "title": "Focus",
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/LineageNodeOut"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "truncated": {
+            "description": "More exists beyond what is shown",
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "focus",
+          "nodes",
+          "edges",
+          "truncated"
+        ],
+        "title": "LineageOut",
+        "type": "object"
+      },
+      "LineageUseOut": {
+        "description": "A media as a reference of an entity.",
+        "properties": {
+          "anchor": {
+            "title": "Anchor",
+            "type": "boolean"
+          },
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "anchor",
+              "view",
+              "expression",
+              "outfit",
+              "detail",
+              "motion",
+              "voice",
+              "negative",
+              "style",
+              "plate"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "candidate",
+              "approved",
+              "retired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "versions": {
+            "description": "Published capsule versions that hold it",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entity_id",
+          "slug",
+          "name",
+          "kind",
+          "role",
+          "status",
+          "anchor",
+          "versions"
+        ],
+        "title": "LineageUseOut",
+        "type": "object"
+      },
       "LintFinding": {
         "additionalProperties": false,
         "description": "One rule found violated. `op_index` points into the change set's ops, when known.",
@@ -8491,6 +8828,28 @@
         "title": "Provenance",
         "type": "object"
       },
+      "PublishVersionIn": {
+        "additionalProperties": false,
+        "description": "The next capsule version (L2-05): where, and from when it is in force.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/StoryTime",
+            "description": "Story time from which scenes use it"
+          },
+          "branch": {
+            "default": "main",
+            "description": "main or an open episode branch",
+            "minLength": 1,
+            "title": "Branch",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at"
+        ],
+        "title": "PublishVersionIn",
+        "type": "object"
+      },
       "ReconcileIn": {
         "additionalProperties": false,
         "properties": {
@@ -9225,6 +9584,31 @@
           "note"
         ],
         "title": "RepricingOut",
+        "type": "object"
+      },
+      "RestoredOut": {
+        "properties": {
+          "approved": {
+            "description": "References approved again",
+            "title": "Approved",
+            "type": "integer"
+          },
+          "set_aside": {
+            "description": "References approved since, back to review",
+            "title": "Set Aside",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "approved",
+          "set_aside"
+        ],
+        "title": "RestoredOut",
         "type": "object"
       },
       "Retcon": {
@@ -10559,6 +10943,33 @@
         "title": "ValidationReport",
         "type": "object"
       },
+      "VersionItemOut": {
+        "properties": {
+          "anchor": {
+            "description": "An official reference in that version",
+            "title": "Anchor",
+            "type": "boolean"
+          },
+          "asset": {
+            "$ref": "#/components/schemas/AssetOut"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RefRole"
+          }
+        },
+        "required": [
+          "asset",
+          "role",
+          "label",
+          "anchor"
+        ],
+        "title": "VersionItemOut",
+        "type": "object"
+      },
       "VersionOut": {
         "properties": {
           "release": {
@@ -10779,6 +11190,38 @@
           "version"
         ],
         "title": "WearerOut",
+        "type": "object"
+      },
+      "WorkingCopyOut": {
+        "description": "The approved references compared with the version in force.",
+        "properties": {
+          "added": {
+            "description": "Approved since",
+            "items": {
+              "$ref": "#/components/schemas/AssetOut"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "changed": {
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "removed": {
+            "description": "No longer approved",
+            "items": {
+              "$ref": "#/components/schemas/AssetOut"
+            },
+            "title": "Removed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed",
+          "added",
+          "removed"
+        ],
+        "title": "WorkingCopyOut",
         "type": "object"
       }
     },
@@ -12639,7 +13082,7 @@
     },
     "/api/v1/change-sets/{change_set_id}/approve": {
       "post": {
-        "description": "Human approval; the change set is applied at once (or becomes `conflicted`).",
+        "description": "A person's approval (403 for an agent); the change set is applied at once (or becomes\n`conflicted`).",
         "operationId": "approve_api_v1_change_sets__change_set_id__approve_post",
         "parameters": [
           {
@@ -14588,6 +15031,256 @@
         ]
       }
     },
+    "/api/v1/entities/{entity_id}/capsule/versions": {
+      "get": {
+        "description": "The published versions of a capsule, each with the references it holds and the story\ntime it is in force from; what the approved references would change in the last one.",
+        "operationId": "list_versions_api_v1_entities__entity_id__capsule_versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "required": false,
+            "schema": {
+              "default": "main",
+              "title": "Branch",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapsuleVersionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Versions",
+        "tags": [
+          "capsules"
+        ]
+      },
+      "post": {
+        "description": "Propose the approved references as the next version, in force from `at`. It waits for a\nperson's approval (POST /change-sets/{id}/approve); earlier story times keep theirs.",
+        "operationId": "propose_version_api_v1_entities__entity_id__capsule_versions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishVersionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Propose Version",
+        "tags": [
+          "capsules"
+        ]
+      }
+    },
+    "/api/v1/entities/{entity_id}/capsule/versions/{version}/restore": {
+      "post": {
+        "description": "Put the working references back as they were in `version`. The canon does not change\nuntil a person publishes them as a new version.",
+        "operationId": "restore_version_api_v1_entities__entity_id__capsule_versions__version__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoredOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Restore Version",
+        "tags": [
+          "capsules"
+        ]
+      }
+    },
     "/api/v1/entities/{entity_id}/history": {
       "get": {
         "description": "Events of the entity, most recent decision first.",
@@ -16203,6 +16896,67 @@
           }
         ],
         "summary": "Update Output",
+        "tags": [
+          "generations"
+        ]
+      }
+    },
+    "/api/v1/generation-outputs/{output_id}/lineage": {
+      "get": {
+        "description": "Where an output comes from (the image it edits, the references it was made with) and\nwhat was made from it, with the entities and capsule versions that use each media.",
+        "operationId": "output_lineage_api_v1_generation_outputs__output_id__lineage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "output_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Output Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Output Lineage",
         "tags": [
           "generations"
         ]
@@ -18526,7 +19280,7 @@
         ]
       },
       "put": {
-        "description": "Replace the lint rules. Every entity a rule names must exist in the universe.",
+        "description": "Replace the lint rules (a person's decision). Every entity a rule names must exist in\nthe universe.",
         "operationId": "write_rules_api_v1_universes__universe_id__rules_put",
         "parameters": [
           {

@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
@@ -19,6 +19,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.api.deps import (
+    AssetServiceDep,
     BudgetGuardDep,
     GenerationRunnerDep,
     GenerationServiceDep,
@@ -38,6 +39,7 @@ from services.api.pagination import (
     encode_cursor,
 )
 from services.api.schemas import (
+    AssetOut,
     EstimateIn,
     EstimateOut,
     GenerationDetailOut,
@@ -45,11 +47,16 @@ from services.api.schemas import (
     GenerationOut,
     GenerationOutputOut,
     GenerationStatus,
+    LineageEdgeOut,
+    LineageNodeOut,
+    LineageOut,
+    LineageUseOut,
     OutputPatch,
     OutputsBulkIn,
     OutputsBulkOut,
     OutputState,
 )
+from studio_core.assets import CapsuleRole, CapsuleStatus
 from studio_core.db import models
 from studio_core.errors import (
     BudgetExceeded,
@@ -59,6 +66,7 @@ from studio_core.errors import (
 )
 from studio_core.lab.explorations import ExplorationService
 from studio_core.lab.generations import FINISHED, UNSET, FeedQuery, Priced
+from studio_core.lab.lineage import LineageNode, LineageService
 from studio_core.lab.orchestration import GenerationFailure
 from studio_core.logging import get_logger
 from studio_core.providers.budget import BudgetGuard, Estimate
@@ -285,6 +293,49 @@ async def update_output(
     )
     [out] = await _outputs_out(session, [output])
     return await idem.respond(session, 200, out)
+
+
+@router.get("/generation-outputs/{output_id}/lineage", response_model=LineageOut)
+async def output_lineage(
+    output_id: UUID, session: SessionDep, assets: AssetServiceDep
+) -> LineageOut:
+    """Where an output comes from (the image it edits, the references it was made with) and
+    what was made from it, with the entities and capsule versions that use each media."""
+    found = await LineageService(session, assets).of(output_id)
+    return LineageOut(
+        focus=found.focus,
+        nodes=[_lineage_node(n) for n in found.nodes],
+        edges=[LineageEdgeOut(source=e.source, target=e.target, kind=e.kind) for e in found.edges],
+        truncated=found.truncated,
+    )
+
+
+def _lineage_node(node: LineageNode) -> LineageNodeOut:
+    made = node.generation
+    return LineageNodeOut(
+        asset=AssetOut.of(node.asset),
+        depth=node.depth,
+        output_id=node.output.id if node.output else None,
+        generation_id=made.id if made else None,
+        exploration_id=made.exploration_id if made else None,
+        model=made.backend_id if made else None,
+        operator=made.operator if made else None,
+        prompt=(made.instruction or made.spec.get("prompt")) if made else None,
+        created_at=node.output.created_at if node.output else node.asset.created_at,
+        used_by=[
+            LineageUseOut(
+                entity_id=m.entity.id,
+                slug=m.entity.slug,
+                name=m.entity.name,
+                kind=m.entity.kind,
+                role=cast(CapsuleRole, m.role),
+                status=cast(CapsuleStatus, m.status),
+                anchor=m.is_anchor,
+                versions=m.versions,
+            )
+            for m in node.used_by
+        ],
+    )
 
 
 @router.post("/generation-outputs/bulk", response_model=OutputsBulkOut)

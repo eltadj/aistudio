@@ -26,7 +26,7 @@ from studio_core.costs import (
 )
 from studio_core.costs.service import UNIT_OF_LEDGER
 from studio_core.db import models
-from studio_core.ir import EntityProfile
+from studio_core.ir import EntityProfile, RefRole
 from studio_core.ir.base import StoryTime
 from studio_core.ir.generation import ReferenceItem
 from studio_core.ir.lab import (
@@ -1602,6 +1602,97 @@ class CanonizeIn(_In):
         if self.at is not None:
             return self.at.pos
         return self.story_pos or 0
+
+
+class PublishVersionIn(_In):
+    """The next capsule version (L2-05): where, and from when it is in force."""
+
+    branch: str = Field(default="main", min_length=1, description="main or an open episode branch")
+    at: StoryTime = Field(description="Story time from which scenes use it")
+
+
+class VersionItemOut(BaseModel):
+    asset: AssetOut
+    role: RefRole
+    label: str
+    anchor: bool = Field(description="An official reference in that version")
+
+
+class CapsuleVersionOut(BaseModel):
+    """A published version of a capsule: its content never changes."""
+
+    version: int
+    manifest_sha256: str
+    branch: str
+    since: StoryTime = Field(description="Story time from which it is in force")
+    published_at: datetime
+    in_force: bool = Field(description="The one used when no episode is given")
+    items: list[VersionItemOut] | None = Field(
+        description="The references it holds, official first (null if its manifest is lost)"
+    )
+
+
+class WorkingCopyOut(BaseModel):
+    """The approved references compared with the version in force."""
+
+    changed: bool
+    added: list[AssetOut] = Field(description="Approved since")
+    removed: list[AssetOut] = Field(description="No longer approved")
+
+
+class CapsuleVersionsOut(BaseModel):
+    versions: list[CapsuleVersionOut] = Field(description="Oldest first")
+    working: WorkingCopyOut
+    pending: ChangeSetOut | None = Field(
+        description="The proposal that would publish a version, while it waits"
+    )
+
+
+class RestoredOut(BaseModel):
+    version: int
+    approved: int = Field(description="References approved again")
+    set_aside: int = Field(description="References approved since, back to review")
+
+
+class LineageUseOut(BaseModel):
+    """A media as a reference of an entity."""
+
+    entity_id: UUID
+    slug: str
+    name: str
+    kind: str
+    role: CapsuleRole
+    status: CapsuleStatus
+    anchor: bool
+    versions: list[int] = Field(description="Published capsule versions that hold it")
+
+
+class LineageNodeOut(BaseModel):
+    asset: AssetOut
+    depth: int = Field(description="Negative before the media asked about, positive after")
+    output_id: UUID | None = Field(description="Null for an imported media")
+    generation_id: UUID | None
+    exploration_id: UUID | None
+    model: str | None
+    operator: str | None
+    prompt: str | None
+    created_at: datetime
+    used_by: list[LineageUseOut]
+
+
+class LineageEdgeOut(BaseModel):
+    source: UUID = Field(description="Asset it comes from")
+    target: UUID
+    kind: Literal["edited", "reference"]
+
+
+class LineageOut(BaseModel):
+    """Where a media comes from and what came of it (L2-05)."""
+
+    focus: UUID = Field(description="Asset asked about")
+    nodes: list[LineageNodeOut]
+    edges: list[LineageEdgeOut]
+    truncated: bool = Field(description="More exists beyond what is shown")
 
 
 class LookOut(BaseModel):

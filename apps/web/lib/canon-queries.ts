@@ -27,7 +27,7 @@ export function useCanonEntry(entityId: string | null | undefined) {
   });
 }
 
-function useRefreshCanon() {
+export function useRefreshCanon() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([

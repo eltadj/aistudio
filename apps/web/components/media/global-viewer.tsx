@@ -7,13 +7,14 @@ import { Viewer } from "./viewer";
 /** The viewer any media of the studio opens (ST-18), mounted once in the frame. Every stored
  * image can be added to the references from it (ST-19), after the opener's own actions. */
 export function GlobalViewer() {
-  const { items, index, actions, setIndex, close } = useViewerStore();
+  const { items, index, actions, compareWith, setIndex, close } = useViewerStore();
   return (
     <Viewer
       items={items}
       index={index}
       onIndexChange={setIndex}
       onClose={close}
+      compareWith={compareWith}
       actions={(item) => (
         <>
           {actions?.(item, close)}
