@@ -115,9 +115,10 @@ sheet_single_image_by_kind:
 # (row) is drawn when more than `occupied_min` of it differs from the background by more than
 # `background_delta`; drawn runs separated by an empty band of at least `gap_min` and each at
 # least `run_min` wide, whose drawing spans `extent_min` of the other axis, count as separate
-# subjects (several silhouettes, a grid). Two images are
-# duplicates when their dHash differ by at most `duplicate_dhash_max` bits and their 8x8 colour
-# copies by at most `duplicate_colour_max` on average.
+# subjects (several silhouettes side by side, a grid). Two images are duplicates when their 8x8
+# colour copies differ by at most `duplicate_colour_max` on average, and at most
+# `duplicate_detail_max` of the cells of their 32x32 grey copies by more than
+# `duplicate_detail_delta`: a real copy, never two expressions of the same face (ST-25).
 sheet_checks:
   side_px: 96
   background_delta: 28
@@ -125,5 +126,6 @@ sheet_checks:
   gap_min: 0.04
   run_min: 0.08
   extent_min: 0.15
-  duplicate_dhash_max: 6
   duplicate_colour_max: 8.0
+  duplicate_detail_delta: 8
+  duplicate_detail_max: 0.01

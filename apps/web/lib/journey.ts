@@ -299,6 +299,10 @@ export interface SheetCellView {
   reference?: CellReference;
   /** The concept the image shown was made from; null when it was not recorded. */
   concept?: string | null;
+  /** A version made after the person validated this cell, still without an answer (ST-25). */
+  fresh?: GenerationOutput | null;
+  /** The last « Refaire » failed: the image shown is the one from before (ST-25). */
+  missed?: boolean;
 }
 
 export type CellReference = "approved" | "candidate" | null;
@@ -341,18 +345,22 @@ const byAge = (a: Generation, b: Generation) =>
   (a.sheet?.rank ?? 0) - (b.sheet?.rank ?? 0) ||
   a.id.localeCompare(b.id);
 
-/**
- * The cells of every sheet of the exploration (ADR 0008): a cell gathers the generations made
- * for it (one image each) and shows the image a person kept, else its newest. Sets and cells
- * follow `order` (the kind's presets), then the cells people added. A generation of several
- * cells is an old sheet: its images are listed apart until a person keeps one for a cell.
- */
 /** Marks each cell whose shown image is a live reference of the character: approved wins
- * over candidate; a retired reference counts for nothing (ST-15). */
+ * over candidate; a retired reference counts for nothing (ST-15). Without a character to give
+ * references to (`null`), the image kept is the validated one. */
 export function withReferences(
   board: SheetBoard,
-  items: readonly { status: string; asset: { id: string } }[],
+  items: readonly { status: string; asset: { id: string } }[] | null,
 ): SheetBoard {
+  if (items === null) {
+    return {
+      ...board,
+      sets: board.sets.map((s) => ({
+        ...s,
+        cells: s.cells.map((c) => ({ ...c, reference: c.chosen ? "approved" : null })),
+      })),
+    };
+  }
   const state = new Map<string, CellReference>();
   for (const i of items) {
     if (i.status === "approved") state.set(i.asset.id, "approved");
@@ -370,6 +378,23 @@ export function withReferences(
   };
 }
 
+/** Every image a cell can show: its versions, newest first, and the one taken from elsewhere. */
+export function cellImages(cell: SheetCellView): GenerationOutput[] {
+  const { output, versions } = cell;
+  return output && !versions.some((v) => v.id === output.id) ? [output, ...versions] : versions;
+}
+
+/** A cell with something to answer: an image not validated, or a new version of one that is. */
+export function awaitsAnswer(cell: SheetCellView): boolean {
+  return cell.output !== null && (cell.reference !== "approved" || Boolean(cell.fresh));
+}
+
+/**
+ * The cells of every sheet of the exploration (ADR 0008): a cell gathers the generations made
+ * for it (one image each) and shows the image a person kept, else its newest. Sets and cells
+ * follow `order` (the kind's presets), then the cells people added. A generation of several
+ * cells is an old sheet: its images are listed apart until a person keeps one for a cell.
+ */
 export function sheetBoard(
   generations: readonly Generation[],
   choices: readonly SheetChoice[] = [],
@@ -379,7 +404,7 @@ export function sheetBoard(
   const outputs = new Map<string, { output: GenerationOutput; generation: Generation }>();
   for (const g of generations)
     for (const o of g.outputs) outputs.set(o.id, { output: o, generation: g });
-  const chosen = new Map(choices.map((c) => [`${c.set}.${c.cell}`, c.output_id]));
+  const chosen = new Map(choices.map((c) => [`${c.set}.${c.cell}`, c]));
   const chosenIds = new Set(choices.map((c) => c.output_id));
 
   type Draft = { set: string; label: string; cells: Map<string, SheetCellView> };
@@ -452,10 +477,15 @@ export function sheetBoard(
       .map((view, i) => ({ view, i }))
       .sort((a, b) => rank(a.view.key) - rank(b.view.key) || a.i - b.i)
       .map(({ view }) => {
-        const keptId = chosen.get(`${view.set}.${view.key}`);
+        const choice = chosen.get(`${view.set}.${view.key}`);
+        const keptId = choice?.output_id;
+        const sinceChoice = (at: string) =>
+          !choice || Date.parse(at) > Date.parse(choice.chosen_at);
         const kept = keptId ? outputs.get(keptId) : undefined;
         const output = kept?.output ?? view.versions[0] ?? null;
         const latestOutput = view.generation?.outputs[0] ?? null;
+        const state = view.generation ? cellState(view.generation, latestOutput) : "done";
+        const newest = view.versions[0];
         return {
           ...view,
           output,
@@ -463,7 +493,12 @@ export function sheetBoard(
           concept: output
             ? ((kept ?? outputs.get(output.id))?.generation.sheet?.concept_asset_id ?? null)
             : null,
-          state: view.generation ? cellState(view.generation, latestOutput) : "done",
+          state,
+          fresh:
+            choice && newest && newest.id !== keptId && sinceChoice(newest.created_at)
+              ? newest
+              : null,
+          missed: state === "failed" && output !== null && sinceChoice(view.generation!.created_at),
           issues: output
             ? outputIssues(output, (kept ?? outputs.get(output.id))?.generation ?? null).filter(
                 (code) => !(keptId && code === "old_sheet"),
@@ -501,7 +536,9 @@ export function unkeptRequest(sets: readonly SheetSetView[]): SheetSetRequest[] 
     .map((s) => ({
       set: s.set,
       extra: [],
-      only: s.cells.filter((c) => !c.chosen && !c.key.startsWith("free_")).map((c) => c.key),
+      only: s.cells
+        .filter((c) => !c.chosen && c.reference !== "approved" && !c.key.startsWith("free_"))
+        .map((c) => c.key),
     }))
     .filter((r) => r.only.length > 0);
 }

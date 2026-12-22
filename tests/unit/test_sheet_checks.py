@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from studio_core.config import SheetChecksConfig
-from studio_core.lab.sheet_checks import Raster, analyse, duplicates, fit
+from studio_core.lab.sheet_checks import Raster, analyse, doubts, duplicates, fit
 from studio_core.media.fingerprint import band_cells, grey
 
 CONFIG = SheetChecksConfig()
@@ -70,15 +70,84 @@ def test_a_fake_picture_with_its_band_is_not_suspect() -> None:
     assert analyse(picture(lambda x, y: (200, 30, 30)), CONFIG).suspect is None
 
 
+def portrait(brow: float, mouth: tuple[float, float]) -> Raster:
+    """A head on a plain background: only the brows' height and the mouth's box change."""
+    wide, tall = mouth
+
+    def paint(x: int, y: int) -> tuple[int, int, int]:
+        fx, fy = x / W, y / H
+        if abs(fx - 0.5) < wide and abs(fy - 0.62) < tall:
+            return (130, 50, 45)
+        if abs(abs(fx - 0.5) - 0.1) < 0.05 and abs(fy - brow) < 0.015:
+            return (90, 60, 40)
+        if ((fx - 0.5) / 0.22) ** 2 + ((fy - 0.48) / 0.3) ** 2 < 1:
+            return (220, 170, 135)
+        return LIGHT
+
+    return picture(paint)
+
+
+def test_expressions_of_one_face_are_not_copies() -> None:
+    """ST-25: the creator's six expressions were each « presque identique » to another."""
+    faces = [
+        analyse(portrait(brow, mouth), CONFIG).to_json()
+        for brow, mouth in (
+            (0.37, (0.08, 0.012)),  # neutral
+            (0.36, (0.11, 0.035)),  # joy
+            (0.40, (0.07, 0.012)),  # anger
+            (0.34, (0.04, 0.060)),  # surprise
+        )
+    ]
+    quick = CONFIG.model_copy(update={"duplicate_detail_max": 1.0})
+    for i, a in enumerate(faces):
+        for b in faces[i + 1 :]:
+            assert duplicates(a, b, quick)  # what the colours alone say
+            assert not duplicates(a, b, CONFIG)
+
+
+def test_light_clothes_on_a_light_background_are_one_figure() -> None:
+    """A white coat leaves the head and the trousers apart, one above the other."""
+
+    def paint(x: int, y: int) -> tuple[int, int, int]:
+        fx, fy = x / W, y / H
+        if abs(fx - 0.5) >= 0.12:
+            return LIGHT
+        if 0.08 <= fy < 0.25 or 0.6 <= fy < 0.92:
+            return INK
+        return (245, 245, 245) if 0.25 <= fy < 0.6 else LIGHT
+
+    found = analyse(picture(paint), CONFIG)
+    assert (found.columns, found.rows, found.suspect) == (1, 2, None)
+
+
+def test_a_composition_read_before_st25_says_only_what_still_holds() -> None:
+    old = {"columns": 1, "rows": 2, "suspect": "several", "duplicate_of": "x"}
+    assert doubts(old) == (None, None)
+    assert doubts({**old, "columns": 2, "rows": 1}) == ("several", None)
+    assert doubts({**old, "columns": 3, "suspect": "grid"}) == ("grid", None)
+    assert doubts({**old, "detail": "00"}) == (None, "x")
+    assert doubts({}) == (None, None)
+
+
 def test_near_copies_are_duplicates_and_other_pictures_are_not() -> None:
-    one = analyse(scene(figure(0.5, 0.1, 0.92, 0.12)), CONFIG).to_json()
-    shifted = analyse(scene(figure(0.51, 0.1, 0.92, 0.12)), CONFIG).to_json()
+    figure_one = figure(0.5, 0.1, 0.92, 0.12)
+    one = analyse(scene(figure_one), CONFIG).to_json()
+    # The same picture compressed again: every pixel moves a little, none by much.
+    noise = lambda x, y: (x * 7 + y * 13) % 5 - 2  # noqa: E731
+    again = analyse(
+        picture(
+            lambda x, y: tuple(  # type: ignore[arg-type,return-value]
+                c + noise(x, y) for c in (INK if figure_one(x, y) else LIGHT)
+            )
+        ),
+        CONFIG,
+    ).to_json()
     other = analyse(scene(figure(0.3, 0.3, 0.7, 0.2)), CONFIG).to_json()
     red = analyse(picture(lambda x, y: (200, 30, 30)), CONFIG).to_json()
     blue = analyse(picture(lambda x, y: (30, 30, 200)), CONFIG).to_json()
-    assert duplicates(one, shifted, CONFIG)
+    assert duplicates(one, again, CONFIG)
     assert not duplicates(one, other, CONFIG)
-    assert not duplicates(red, blue, CONFIG)  # same (flat) dHash, other colours
+    assert not duplicates(red, blue, CONFIG)  # the same grey or not, other colours
     assert not duplicates(one, {}, CONFIG)
 
 

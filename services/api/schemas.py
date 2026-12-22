@@ -41,6 +41,7 @@ from studio_core.ir.prompt import PromptDoc
 from studio_core.lab.chat import ComparedImage, ComparisonCard, GenerationCard
 from studio_core.lab.explorations import Brief, Envelope, ExplorationSummary, Mode
 from studio_core.lab.generations import Priced, split_attrs
+from studio_core.lab.sheet_checks import doubts
 from studio_core.lab.sheets import SheetSetRequest
 from studio_core.ledger.changesets import ChangeSetService, ValidationReport
 from studio_core.ledger.events import AnyEvent, EntityKind, Slug, StoredEvent
@@ -996,6 +997,16 @@ class CompositionOut(BaseModel):
     suspect: Literal["grid", "several"] | None
     duplicate_of: UUID | None = Field(description="An earlier image of the sheet it nearly copies")
 
+    @classmethod
+    def of(cls, found: dict[str, Any]) -> CompositionOut:
+        suspect, copied = doubts(found)
+        return cls(
+            columns=found["columns"],
+            rows=found["rows"],
+            suspect=suspect,
+            duplicate_of=None if copied is None else UUID(copied),
+        )
+
 
 class GenerationOutputOut(BaseModel):
     id: UUID
@@ -1029,7 +1040,7 @@ class GenerationOutputOut(BaseModel):
             suggested_tags=list(o.suggested_tags),
             attrs=known,
             detected_attrs=detected,
-            composition=CompositionOut.model_validate(found) if found else None,
+            composition=CompositionOut.of(found) if found else None,
             note=o.note,
             created_at=o.created_at,
         )

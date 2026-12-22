@@ -258,8 +258,11 @@ class SheetChecksConfig(BaseModel):
     gap_min: float = Field(default=0.04, gt=0, lt=1)  # empty band between two subjects
     run_min: float = Field(default=0.08, gt=0, lt=1)  # a subject is at least this wide
     extent_min: float = Field(default=0.15, gt=0, le=1)  # and spans this much of the other axis
-    duplicate_dhash_max: int = Field(default=6, ge=0, le=64)  # bits of a 64-bit dHash
     duplicate_colour_max: float = Field(default=8.0, ge=0)  # mean RGB gap on an 8x8 copy
+    # Finer (ST-25): two expressions of one face have the same colours. On a 32x32 grey copy, a
+    # real copy differs nowhere; a mouth or a raised brow changes a few cells.
+    duplicate_detail_delta: int = Field(default=8, ge=0, le=255)  # grey levels of one cell
+    duplicate_detail_max: float = Field(default=0.01, ge=0, le=1)  # share of cells that differ
 
 
 class SheetSetPreset(BaseModel):

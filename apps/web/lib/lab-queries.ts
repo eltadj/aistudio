@@ -30,6 +30,9 @@ import type { ApiPromptDoc } from "./prompt-doc";
 
 const EXPLORATIONS_PAGE = 48;
 const FEED_PAGE = 20;
+/** A journey's steps read the whole exploration (the API's largest page): with one page of the
+ * gallery, a sheet lost its validated images after a few « Refaire » (ST-25). */
+const WHOLE_PAGE = 200;
 /** Pause before a changed composition asks for a new plan or estimate. */
 export const COMPOSE_DELAY_MS = 300;
 
@@ -242,9 +245,10 @@ export function useLaunch() {
 }
 
 // ------------------------------------------------------------------ gallery and inspector
-export function useGenerationFeed(explorationId: string, filter: GalleryFilter) {
+/** `whole`: every generation of the exploration is wanted, not the newest ones. */
+export function useGenerationFeed(explorationId: string, filter: GalleryFilter, whole = false) {
   return useInfiniteQuery({
-    queryKey: ["generations", "feed", explorationId, filter],
+    queryKey: ["generations", "feed", explorationId, filter, ...(whole ? ["whole"] : [])],
     placeholderData: keepPreviousData,
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) =>
@@ -254,7 +258,7 @@ export function useGenerationFeed(explorationId: string, filter: GalleryFilter) 
             query: {
               exploration_id: explorationId,
               ...(filter === "all" ? {} : { state: filterStates(filter) }),
-              limit: FEED_PAGE,
+              limit: whole ? WHOLE_PAGE : FEED_PAGE,
               ...(pageParam ? { cursor: pageParam } : {}),
             },
           },

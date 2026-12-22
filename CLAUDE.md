@@ -143,10 +143,13 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   list is a `components/library` `EntityCard`; list filters and sheet tabs live in the URL, and so do
   the S5 journey step (`?step=`, also saved in `explorations.step`) and its comparison (`?compare=`).
   Sheet sets and cells come from `sheets` in `config/lab_presets.yaml`; a sheet is one generation
-  per cell (ADR 0008, `lab/sheets.py`), a person keeps, replaces or clears a cell's image through
+  per cell (ADR 0008, `lab/sheets.py`), a person validates, replaces or clears a cell's image through
   `lab/sheet_cells.py` (`sheet_choices`; `approve` keeps it and makes it an approved capsule
-  reference in one gesture, ST-15), and every sheet image gets a composition check
-  (`lab/sheet_checks.py`: grid, several figures, duplicate; thresholds `sheet_checks`).
+  reference in one gesture, ST-15; `clear` undoes both), and every sheet image gets a composition check
+  (`lab/sheet_checks.py`: grid, several figures, duplicate of another cell; thresholds `sheet_checks`).
+  On screen there is one word, « Valider » (ST-25): a cell holds one reference, its validated image stays
+  until the person answers a newer version (`SheetCellView.fresh`, « Garder l’ancienne »), a refusal is said
+  on the cell. A journey step reads the whole exploration (`useGenerationFeed(…, whole)`), never one page.
   The estimate says where each reference goes in the request that would be sent
   (`lab/delivery.py`, `EstimateOut.delivery`); the composer refuses to launch if one is missing (ST-16).
   Identity without an embedder shows no score (ST-17): `coherence.compared_with` names the images

@@ -59,6 +59,7 @@ import {
   sheetBoard,
   toggleCompare,
   withCompare,
+  awaitsAnswer,
   withReferences,
   withStep,
 } from "@/lib/journey";
@@ -206,7 +207,8 @@ export function ExplorationScreen({
   const { frame, setModeContext, setStageWidth } = useFrame();
 
   // Outside step 4 the journey reads every output not rejected (comparison, sheet, tags).
-  const feed = useGenerationFeed(explorationId, showGallery ? filter : "all");
+  const whole = journey && !showGallery;
+  const feed = useGenerationFeed(explorationId, showGallery ? filter : "all", whole);
   const setOutput = useUpdateOutput();
 
   const generations = useMemo(() => (feed.data?.pages ?? []).flatMap((p) => p.items), [feed.data]);
@@ -215,13 +217,12 @@ export function ExplorationScreen({
     () => (journey ? generations.filter((g) => !g.sheet && g.media !== "audio") : generations),
     [journey, generations],
   );
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = feed;
+  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = feed;
+  // A page of nothing but sheet images: the concepts are further back. A step reads them all.
+  const wanting = whole || concepts.length === 0;
   useEffect(() => {
-    // A page of nothing but sheet images: the concepts are further back.
-    if (showGallery && concepts.length === 0 && hasNextPage && !isFetchingNextPage) {
-      void fetchNextPage();
-    }
-  }, [showGallery, concepts.length, hasNextPage, isFetchingNextPage, fetchNextPage]);
+    if (wanting && hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage();
+  }, [wanting, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
   const outputs = useMemo(
     () => concepts.flatMap((g) => g.outputs.map((o) => ({ output: o, total: g.n_outputs }))),
     [concepts],
@@ -426,7 +427,7 @@ export function ExplorationScreen({
 
   const sheet = withReferences(
     sheetBoard(generations, sheetChoices.data ?? []),
-    capsule.data ?? [],
+    e && e.entity_id === null ? null : (capsule.data ?? []),
   );
   const sheetId = sheet.latestSheetId;
   const tagItems: TagItem[] = sheetId
@@ -444,10 +445,29 @@ export function ExplorationScreen({
         }));
   const compared = compareIds.flatMap((id) => outputs.filter((o) => o.output.id === id));
 
+  const feedError = feed.isError && (
+    <p role="alert" className="text-sm text-danger">
+      Impossible de charger les images : {feed.error.message}{" "}
+      <Button variant="outline" size="sm" onClick={() => void feed.refetch()}>
+        Réessayer
+      </Button>
+    </p>
+  );
   const stepPanel = (x: Exploration): ReactNode => {
     const entry = railEntry(step, kind);
     if (!entry.available) {
       return <Notice>L’étape « {entry.label} » arrive prochainement.</Notice>;
+    }
+    // These steps show what exists: until all of it is here, they would say « Rien de lancé ».
+    if (["compare", "sheet", "tags", "references"].includes(entry.key)) {
+      if (feed.isError) return feedError;
+      if (feed.isPending || feed.isPlaceholderData || hasNextPage) {
+        return (
+          <p role="status" data-testid="step-loading" className="text-sm text-ink-muted">
+            Chargement des images…
+          </p>
+        );
+      }
     }
     switch (entry.key) {
       case "describe":
@@ -540,14 +560,7 @@ export function ExplorationScreen({
 
   let gallery: ReactNode;
   if (feed.isError) {
-    gallery = (
-      <p role="alert" className="text-sm text-danger">
-        Impossible de charger la galerie : {feed.error.message}{" "}
-        <Button variant="outline" size="sm" onClick={() => void feed.refetch()}>
-          Réessayer
-        </Button>
-      </p>
-    );
+    gallery = feedError;
   } else if (feed.isPending) {
     gallery = (
       <div aria-busy="true" aria-label="Chargement de la galerie" className="flex gap-3">
@@ -619,7 +632,7 @@ export function ExplorationScreen({
   const references = capsule.data ?? [];
   const voiceChosen = references.some((i) => i.role === "voice" && i.status === "approved");
   const voicesProposed = voiceDesigns(generations).length;
-  const waiting = cells.filter((c) => c.output && c.reference !== "approved").map((c) => c.label);
+  const waiting = cells.filter(awaitsAnswer).map((c) => c.label);
   const nextBar = (): NextAction => {
     const facts = journeyFacts({
       step,

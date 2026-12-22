@@ -531,7 +531,7 @@ test.describe("component gallery: guided journey", () => {
   }) => {
     const section = page.getByTestId("section-journey-sheet");
     const progress = section.getByTestId("sheet-progress");
-    await expect(progress).toHaveCount(4);
+    await expect(progress).toHaveCount(5);
     const running = progress.first();
     await expect(running.getByTestId("sheet-count")).toHaveText("4/13");
     await expect(running.getByTestId("sheet-kept")).toHaveText("1");
@@ -564,6 +564,12 @@ test.describe("component gallery: guided journey", () => {
     await expect(cell("three_quarter_right").getByTestId("cell-status")).toHaveText("à vérifier");
     await show("three_quarter_right");
     await expect(stage.getByTestId("cell-issues")).toContainText("plusieurs silhouettes");
+    // The doubt is beside the button that answers it (ST-25); from the small image, it is read
+    // first.
+    await expect(stage.getByTestId("stage-approve")).toHaveText("Valider quand même");
+    await show("front");
+    await cell("three_quarter_right").getByTestId("cell-check").click();
+    await expect(stage).toHaveAttribute("data-key", "three_quarter_right");
     await expect(cell("profile_left")).toHaveAttribute("data-issues", "duplicate");
     await expect(cell("profile_left")).toContainText("nouvelle version");
     await show("three_quarter_left");
@@ -586,7 +592,6 @@ test.describe("component gallery: guided journey", () => {
     );
     expect(await centreColour(page.getByTestId("viewer-image"))).toBe(leftColour);
     await expect(viewer.getByTestId("viewer-approve")).toBeVisible();
-    await expect(viewer.getByTestId("viewer-keep")).toBeVisible();
     await expect(viewer.getByTestId("viewer-regenerate")).toContainText("0,04");
     await page.keyboard.press("c");
     await page.keyboard.press("ArrowLeft");
@@ -606,10 +611,31 @@ test.describe("component gallery: guided journey", () => {
     await expect(progress.nth(2).getByRole("button", { name: "Reprendre" })).toBeVisible();
     await expect(progress.nth(3).locator('[data-state="cancelled"]')).toHaveCount(4);
     await expect(progress.nth(3).getByRole("alert")).toContainText("orchestrateur");
+    // ST-25 · After « Refaire »: the new version in large with the choice, a failure and a
+    // refusal said on their image, which stays.
+    const remade = progress.nth(4);
+    const large = remade.getByTestId("cell-stage");
+    const pick = async (key: string) => {
+      await remade.locator(`[data-key="${key}"]`).getByTestId("cell-select").click();
+      await expect(large).toHaveAttribute("data-key", key);
+    };
+    await expect(large).toHaveAttribute("data-key", "front");
+    await expect(large).toHaveAttribute("data-output-id", "g-views-1-o1");
+    await expect(large.getByTestId("stage-approve")).toHaveText("Valider la nouvelle");
+    await expect(large.getByTestId("stage-keep-former")).toBeVisible();
+    await large.getByTestId("cell-version").nth(1).click();
+    await expect(large).toHaveAttribute("data-output-id", "g-views-0-o0");
+    await expect(large).toContainText("Validée");
+    await pick("three_quarter_left");
+    await expect(large.getByTestId("cell-missed")).toContainText("Le service a refusé");
+    await expect(large.getByTestId("cell-missed")).toContainText("n’a rien coûté");
+    await pick("three_quarter_right");
+    await expect(large.getByTestId("cell-note")).toContainText("n’est pas partie");
+    await expect(remade.getByTestId("validate-all")).toHaveText("Valider les 2 sans remarque");
     const old = section.getByTestId("old-sheets");
     await expect(old.getByTestId("old-sheet-image")).toHaveCount(3);
     await expect(old).toContainText("une image peut contenir la planche entière");
-    await expect(old.getByRole("button", { name: "Garder pour « Face »" })).toBeVisible();
+    await expect(old.getByRole("button", { name: "Valider pour « Face »" })).toBeVisible();
   });
 });
 

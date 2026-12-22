@@ -24,6 +24,8 @@ import {
   sheetRequest,
   sheetBoard,
   unkeptRequest,
+  awaitsAnswer,
+  cellImages,
   withReferences,
   outputIssues,
   isJourneyKind,
@@ -345,6 +347,48 @@ describe("sheet", () => {
       withReferences(board, [{ status: "candidate", asset: { id: "A-back" } }]).sets[0]!.cells[1]!
         .reference,
     ).toBe("candidate");
+  });
+
+  it("offers a version made after the choice, until it is answered (ST-25)", () => {
+    const at = (id: string, created_at: string) =>
+      output({ id, generation_id: `g-${id}`, created_at });
+    const old = at("front-1", "2026-12-19T10:00:05.123456Z");
+    const redone = at("front-2", "2026-12-19T11:00:05Z");
+    const feeds = [
+      one("g-front-1", "2026-12-19T10:00:00Z", "front", "Face", 0, "completed", [old]),
+      one("g-front-2", "2026-12-19T11:00:00Z", "front", "Face", 0, "completed", [redone], "s2"),
+    ];
+    const front = (output_id: string, chosen_at: string, extra: Generation[] = []) =>
+      withReferences(
+        sheetBoard(
+          [...feeds, ...extra],
+          [{ set: "views", cell: "front", output_id, chosen_by: "a", chosen_at }],
+          order,
+        ),
+        null, // no character: the image kept is the validated one
+      ).sets[0]!.cells[0]!;
+    const remade = front("front-1", "2026-12-19T10:30:00Z");
+    expect([remade.output?.id, remade.fresh?.id]).toEqual(["front-1", "front-2"]);
+    expect([remade.reference, awaitsAnswer(remade)]).toEqual(["approved", true]);
+    // « Garder l’ancienne » dates the choice again; « Valider la nouvelle » takes it.
+    const former = front("front-1", "2026-12-19T11:30:00Z");
+    expect([former.fresh, awaitsAnswer(former)]).toEqual([null, false]);
+    expect(front("front-2", "2026-12-19T11:30:00Z").fresh).toBeNull();
+    // A « Refaire » that failed is said on the image it leaves in place, until answered.
+    const failed = one("g-front-3", "2026-12-19T12:00:00Z", "front", "Face", 0, "failed");
+    expect(front("front-2", "2026-12-19T11:30:00Z", [failed]).missed).toBe(true);
+    expect(front("front-2", "2026-12-19T12:30:00Z", [failed]).missed).toBe(false);
+    // Every image the cell can show: another one of the exploration comes first.
+    expect(cellImages(remade).map((o) => o.id)).toEqual(["front-2", "front-1"]);
+    const spare = output({ id: "spare" });
+    expect(cellImages({ ...remade, output: spare }).map((o) => o.id)).toEqual([
+      "spare",
+      "front-2",
+      "front-1",
+    ]);
+    // An image approved among the references is not made again with « les non validées ».
+    const set = { set: "views", label: "Vues", cells: [{ ...remade, chosen: false }] };
+    expect(unkeptRequest([set])).toEqual([]);
   });
 
   it("keeps the image while a cell regenerates and marks failures", () => {

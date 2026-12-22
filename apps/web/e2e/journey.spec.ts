@@ -252,8 +252,8 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   const shas = new Set(views.map((v) => v.output.asset.sha256));
   expect(shas.size).toBe(6); // six different pictures, not one sheet six times
 
-  // ST-14 · A cell is kept; another is regenerated alone, at its price; a third is replaced by
-  // another image of the exploration. Then the keeps are undone for the steps that follow.
+  // ST-14 · A cell is validated; another is regenerated alone, at its price; a third is replaced
+  // by another image of the exploration. Then that last one is undone for the steps that follow.
   const cell = (key: string) => page.locator(`[data-testid="sheet-cell"][data-key="${key}"]`);
   const stage = page.getByTestId("cell-stage");
   const show = async (key: string) => {
@@ -261,7 +261,7 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
     await expect(stage).toHaveAttribute("data-key", key);
   };
   // ST-18 · A click opens the cell at full size in the viewer, among the sheet's cells: its own
-  // picture, its download, the whole sheet (G), and the keep made from there.
+  // picture, its download, the whole sheet (G), and « Valider » from there.
   const opened = views.find((v) => v.key === "three_quarter_left")!;
   await show("three_quarter_left");
   await stage.getByTestId("media-open").click();
@@ -283,9 +283,9 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   await page.keyboard.press("g");
   await expect(page.getByTestId("viewer-grid-item")).toHaveCount(6);
   await page.keyboard.press("g");
-  await page.getByTestId("viewer-keep").click();
+  await page.getByTestId("viewer-approve").click();
   await expect(cell("three_quarter_left")).toHaveAttribute("data-chosen", "true");
-  await expect(page.getByTestId("viewer-keep")).toBeHidden();
+  await expect(page.getByTestId("viewer-validated")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(viewer).toBeHidden();
   await expect(page.getByTestId("sheet-kept")).toHaveText("1");
@@ -344,12 +344,10 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   );
   // « Refaire les non validées » offers the four others, priced.
   await expect(page.getByTestId("relaunch-unkept")).toContainText("4 non validées");
-  for (const key of ["three_quarter_left", "profile_left"]) {
-    await show(key);
-    await stage.getByTestId("stage-clear").click();
-    await expect(cell(key)).toHaveAttribute("data-chosen", "false");
-  }
-  await expect(page.getByTestId("sheet-kept")).toHaveText("0");
+  await show("profile_left");
+  await stage.getByTestId("stage-clear").click();
+  await expect(cell("profile_left")).toHaveAttribute("data-chosen", "false");
+  await expect(page.getByTestId("sheet-kept")).toHaveText("1");
   await expect(cell("profile_left")).not.toHaveAttribute("data-output-id", spare.id);
 
   // ST-15 · One gesture: the right profile is kept for its cell and approved into the capsule.
@@ -359,8 +357,8 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   await stage.getByTestId("stage-approve").click();
   await expect(profileRight).toHaveAttribute("data-reference", "approved");
   await expect(profileRight.getByTestId("cell-reference")).toHaveText("Validée");
-  await expect(page.getByTestId("next-done")).toHaveText("1 image validée sur 6");
-  await expect(page.getByTestId("sheet-kept")).toHaveText("1");
+  await expect(page.getByTestId("next-done")).toHaveText("2 images validées sur 6");
+  await expect(page.getByTestId("sheet-kept")).toHaveText("2");
   const approvedNow = async (p: Page) =>
     (
       await api<{
@@ -374,7 +372,11 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
     ).items
       .filter((i) => i.status === "approved")
       .map((i) => [i.source_output_id, i.role, i.view_yaw]);
-  expect(await approvedNow(page)).toEqual([[profileRightId, "view", 90]]);
+  const validated = [
+    [opened.output.id, "view", -45],
+    [profileRightId, "view", 90],
+  ].sort();
+  expect((await approvedNow(page)).sort()).toEqual(validated);
   // It stays a reference after a reload and in a new session.
   await page.reload();
   await expect(profileRight).toHaveAttribute("data-reference", "approved");
@@ -387,15 +389,10 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
     await expect(
       again.locator('[data-testid="sheet-cell"][data-key="profile_right"]'),
     ).toHaveAttribute("data-reference", "approved");
-    expect(await approvedNow(again)).toEqual([[profileRightId, "view", 90]]);
+    expect((await approvedNow(again)).sort()).toEqual(validated);
   } finally {
     await otherSession.close();
   }
-  // Un-kept, the cell shows its newest image again; the reference stays in the capsule.
-  await show("profile_right");
-  await stage.getByTestId("stage-clear").click();
-  await expect(page.getByTestId("sheet-kept")).toHaveText("0");
-  expect(await approvedNow(page)).toEqual([[profileRightId, "view", 90]]);
   views = await sheetViews(page, explorationId);
   const viewOf = (key: string) => views.find((v) => v.key === key)!.output;
 
@@ -478,26 +475,27 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   await expect(current(page)).toHaveAttribute("data-key", "tags");
   await expect(page.getByTestId("tag-item")).toHaveCount(6);
 
-  // 10 · Références: the five views not yet approved are proposed (the right profile is
-  // already in the capsule); the concept is already the candidate anchor.
+  // 10 · Références: the four views not yet approved are proposed (the two others are already
+  // in the capsule); the concept is already the candidate anchor.
   await page
     .getByTestId("journey-rail")
     .getByRole("button", { name: /Références/ })
     .click();
   await expect(page).toHaveURL(/[?&]step=10/);
   const tray = page.getByTestId("proposal-tray");
-  await expect(tray.getByTestId("proposal-item")).toHaveCount(5);
-  for (const { output, text } of views.filter((v) => v.key !== "profile_right")) {
+  await expect(tray.getByTestId("proposal-item")).toHaveCount(4);
+  const known = ["profile_right", "three_quarter_left"];
+  for (const { output, text } of views.filter((v) => !known.includes(v.key))) {
     const img = tray.locator(`[data-output-id="${output.id}"] img`);
     const expected = fingerprintColour(text, conceptSha, 0);
     expect(closeTo(await shownColour(page, img), expected, THUMB_TOLERANCE)).toBe(true);
   }
-  await expect(page.getByTestId("propose-references")).toHaveText(/Proposer 5 références/);
+  await expect(page.getByTestId("propose-references")).toHaveText(/Proposer 4 références/);
   await page.getByTestId("propose-references").click();
   await expect(tray).toHaveCount(0);
   const board = page.getByTestId("reference-board");
   const panel = page.getByTestId("review-panel");
-  await expect(board).toHaveAttribute("data-candidates", "6");
+  await expect(board).toHaveAttribute("data-candidates", "5");
   await expect(panel.locator("img").first()).toBeVisible();
 
   // The candidate anchor comes first: A asks for the confirmation an anchor needs.
@@ -506,7 +504,7 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   await page.keyboard.press("a");
   await expect(page.getByTestId("anchor-confirm")).toBeVisible();
   await page.getByRole("button", { name: "En faire la référence officielle" }).click();
-  await expect(board).toHaveAttribute("data-approved", "2");
+  await expect(board).toHaveAttribute("data-approved", "3");
   // Claude's reading of the first view beside the anchor: estimated, launched by a person,
   // aspect by aspect and without a score (ST-17); the decision stays with the keyboard below.
   const analysis = panel.getByTestId("identity-analysis");
@@ -519,12 +517,12 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
     analysis.locator('[data-testid="identity-aspect"][data-verdict="differs"]'),
   ).toHaveAttribute("data-aspect", "hair");
   await expect(analysis.getByTestId("identity-analysis-basis")).toContainText(
-    "Comparée à 2 références approuvées",
+    "Comparée à 3 références approuvées",
   );
   await expect(analysis).not.toContainText("%");
   await expect(panel).toHaveAttribute("data-status", "candidate");
   // Then each view, one by one at the keyboard.
-  for (let left = 5; left > 0; left--) {
+  for (let left = 4; left > 0; left--) {
     await expect(board).toHaveAttribute("data-candidates", String(left));
     await expect(panel).toHaveAttribute("data-status", "candidate");
     await expect(page.getByTestId("review-approve")).toBeEnabled();
@@ -606,12 +604,13 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
     .getByTestId("journey-rail")
     .getByRole("button", { name: /Références/ })
     .click();
-  await expect(tray.getByTestId("proposal-item")).toHaveCount(6);
+  // The two views validated on the sheet stay its own: their new versions wait there (ST-25).
+  await expect(tray.getByTestId("proposal-item")).toHaveCount(4);
   for (const box of (await tray.getByRole("checkbox").all()).slice(1)) await box.uncheck();
   await expect(page.getByTestId("propose-references")).toHaveText(/Proposer 1 référence$/);
   await page.getByTestId("propose-references").click();
-  // The five others stay on offer.
-  await expect(tray.getByTestId("proposal-item")).toHaveCount(5);
+  // The three others stay on offer.
+  await expect(tray.getByTestId("proposal-item")).toHaveCount(3);
   // Two candidates: the new concept (a candidate anchor) and its front view.
   await expect(board).toHaveAttribute("data-candidates", "2");
   const stranger = board.locator(

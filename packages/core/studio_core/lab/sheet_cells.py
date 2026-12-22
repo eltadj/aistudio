@@ -14,7 +14,8 @@ proposed cell is only a guess from its rank.
 Approving a cell (ST-15) does it all in one gesture: the image is kept for the cell, becomes a
 reference of the exploration's entity with the cell's role and metadata, and is approved. The
 reference the cell held before, if any and not an anchor, is retired: a cell holds one
-reference. Only a person approves.
+reference. Clearing the cell undoes both: no image is kept and its reference is retired
+(ST-25). Only a person approves.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.assets import Actor, CapsuleService
@@ -34,6 +35,7 @@ from studio_core.errors import CellCheckRequired, Forbidden, InvalidInput, NotFo
 from studio_core.ir.lab import ReferenceAttrs
 from studio_core.lab.capsule_build import PromotionService
 from studio_core.lab.generations import merge_attrs, split_attrs
+from studio_core.lab.sheet_checks import doubts
 from studio_core.lab.sheets import SheetCell, SheetSetRequest, expand_set, sheet_sets
 
 IssueCode = Literal["grid", "several", "duplicate", "old_sheet"]
@@ -76,10 +78,9 @@ def output_issues(
     if is_old_sheet(generation):
         issues.append(CellIssue("old_sheet", ISSUE_TEXT["old_sheet"]))
     found = (output.scores or {}).get("composition") or {}
-    suspect = found.get("suspect")
-    if suspect in ("grid", "several"):
+    suspect, other = doubts(found)
+    if suspect is not None:
         issues.append(CellIssue(suspect, ISSUE_TEXT[suspect]))
-    other = found.get("duplicate_of")
     if other and other != str(output.id):
         issues.append(CellIssue("duplicate", ISSUE_TEXT["duplicate"], UUID(str(other))))
     return issues
@@ -183,19 +184,81 @@ class SheetCellService:
                 exploration_id=exploration.id, set_key=set_key, cell_key=cell_key
             )
             self.session.add(choice)
+        # Also when the image stays the same: « Garder l’ancienne » answers a newer version.
         choice.output_id, choice.chosen_by = output.id, chosen_by
+        choice.chosen_at = func.now()
         await self.session.flush()
         await self.session.refresh(choice)
         return choice
 
-    async def clear(self, exploration: models.Exploration, set_key: str, cell_key: str) -> bool:
+    async def clear(
+        self, exploration: models.Exploration, set_key: str, cell_key: str, *, actor: Actor
+    ) -> bool:
+        """« Ne plus valider »: the cell keeps no image any more, and the reference that image
+        gave the character is retired with it (ST-25), never an anchor."""
         c = models.SheetChoice
-        result = await self.session.execute(
-            delete(c).where(
+        choice = await self.session.scalar(
+            select(c).where(
                 c.exploration_id == exploration.id, c.set_key == set_key, c.cell_key == cell_key
             )
         )
-        return bool(getattr(result, "rowcount", 0))
+        if choice is None:
+            return False
+        if exploration.entity_id is not None:
+            cell = await self.cell(exploration, set_key, cell_key)
+            await self._retire_former(
+                exploration.entity_id,
+                {choice.output_id},
+                sheet_sets(self.presets, exploration.kind)[set_key].role,
+                actor=actor,
+                reason=f"n’est plus validée dans la case {cell.label}",
+            )
+        await self.session.delete(choice)
+        await self.session.flush()
+        return True
+
+    async def _made_for(self, exploration_id: UUID, set_key: str, cell_key: str) -> set[UUID]:
+        """The images made for this cell (one per generation, ADR 0008)."""
+        o, g = models.GenerationOutput, models.Generation
+        rows = await self.session.scalars(
+            select(o.id)
+            .join(g, g.id == o.generation_id)
+            .where(
+                g.exploration_id == exploration_id,
+                g.sheet["set"].astext == set_key,
+                g.sheet["cells"][0]["key"].astext == cell_key,
+                func.jsonb_array_length(g.sheet["cells"]) == 1,
+            )
+        )
+        return set(rows.all())
+
+    async def _retire_former(
+        self,
+        entity_id: UUID,
+        output_ids: set[UUID],
+        role: str,
+        *,
+        actor: Actor,
+        reason: str,
+        keep: UUID | None = None,
+    ) -> list[models.CapsuleItem]:
+        """The references the entity got from these images in this role; an anchor stays, and so
+        does the image in `keep`: two versions may be the same picture."""
+        ci, o = models.CapsuleItem, models.GenerationOutput
+        assets = set(
+            (await self.session.scalars(select(o.asset_id).where(o.id.in_(output_ids)))).all()
+        )
+        former = await self.session.scalars(
+            select(ci).where(
+                ci.entity_id == entity_id,
+                ci.asset_id.in_(assets - {keep}),
+                ci.role == role,
+                ci.status != "retired",
+                ci.is_anchor.is_(False),
+            )
+        )
+        capsules = CapsuleService(self.session)
+        return [await capsules.retire(old.id, actor=actor, reason=reason) for old in former.all()]
 
     async def approve(
         self,
@@ -250,21 +313,17 @@ class SheetCellService:
             item = await capsules.update(item.id, actor=actor, tags=[*item.tags, cell.label])
         if item.status == "candidate":
             item = await capsules.approve(item.id, actor=actor, note=f"case {cell.label}")
-        retired: list[models.CapsuleItem] = []
-        if before is not None and before != output.id:
-            former = await self.session.scalars(
-                select(ci).where(
-                    ci.entity_id == exploration.entity_id,
-                    ci.source_output_id == before,
-                    ci.status != "retired",
-                    ci.is_anchor.is_(False),
-                    ci.id != item.id,
-                )
-            )
-            for old in former.all():
-                retired.append(
-                    await capsules.retire(
-                        old.id, actor=actor, reason=f"remplacée dans la case {cell.label}"
-                    )
-                )
+        # The reference it had: from the image kept until now, or from another image made for
+        # this cell (approved among the references, without being kept here).
+        former = await self._made_for(exploration.id, set_key, cell_key)
+        if before is not None:
+            former.add(before)
+        retired = await self._retire_former(
+            exploration.entity_id,
+            former - {output.id},
+            role,
+            actor=actor,
+            reason=f"remplacée dans la case {cell.label}",
+            keep=output.asset_id,
+        )
         return CellApproval(choice=choice, item=item, retired=retired)

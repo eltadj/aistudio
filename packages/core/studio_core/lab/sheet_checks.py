@@ -8,7 +8,10 @@ warnings shown next to the image; the person decides.
 The reading is done on a small RGB copy made by FFmpeg (`MediaTools.raster`), here in pure
 Python: the background is the median grey of the border; a column (a row) is drawn when enough
 of it differs from the background; drawn runs separated by an empty band, each wide enough and
-tall enough, are separate subjects. Duplicates compare a 64-bit dHash and an 8x8 colour copy.
+tall enough, are separate subjects. Subjects one above the other in a single column are one
+figure whose light clothes merge with the background: only subjects side by side are several.
+Duplicates compare an 8x8 colour copy, then a 32x32 grey copy, since the colours alone cannot
+tell two expressions of the same face apart (ST-25).
 Thresholds: `sheet_checks` in config/lab_presets.yaml.
 """
 
@@ -22,6 +25,7 @@ from typing import Any, Literal
 from studio_core.config import SheetChecksConfig
 
 Suspicion = Literal["grid", "several"]
+DETAIL_SIDE = 32
 
 
 @dataclass(frozen=True)
@@ -46,14 +50,14 @@ class Raster:
 class Composition:
     columns: int  # separate subjects across
     rows: int  # separate subjects down
-    dhash: str  # 16 hex characters
     colour: str  # 8x8 RGB copy, hex
+    detail: str = ""  # 32x32 grey copy, hex
 
     @property
     def suspect(self) -> Suspicion | None:
         if self.columns > 1 and self.rows > 1:
             return "grid"
-        if self.columns > 1 or self.rows > 1:
+        if self.columns > 1:
             return "several"
         return None
 
@@ -62,8 +66,8 @@ class Composition:
             "columns": self.columns,
             "rows": self.rows,
             "suspect": self.suspect,
-            "dhash": self.dhash,
             "colour": self.colour,
+            "detail": self.detail,
         }
 
 
@@ -83,16 +87,6 @@ def _box(values: Sequence[int], width: int, height: int, cols: int, rows: int) -
             cell = [values[y * width + x] for y in range(y0, y1) for x in range(x0, x1)]
             out.append(sum(cell) / len(cell))
     return out
-
-
-def dhash(grey: Sequence[int], width: int, height: int) -> str:
-    """Difference hash: 8 rows of 9 means, one bit per left-to-right step that rises."""
-    cells = _box(grey, width, height, 9, 8)
-    bits = 0
-    for r in range(8):
-        for c in range(8):
-            bits = (bits << 1) | int(cells[r * 9 + c] < cells[r * 9 + c + 1])
-    return f"{bits:016x}"
 
 
 def colour_copy(raster: Raster) -> str:
@@ -143,20 +137,35 @@ def analyse(raster: Raster, config: SheetChecksConfig) -> Composition:
     return Composition(
         columns=_subjects(columns, w, h, config),
         rows=_subjects(rows, h, w, config),
-        dhash=dhash(grey, w, h),
         colour=colour_copy(raster),
+        detail=bytes(round(v) for v in _box(grey, w, h, DETAIL_SIDE, DETAIL_SIDE)).hex(),
     )
 
 
 def duplicates(a: dict[str, Any], b: dict[str, Any], config: SheetChecksConfig) -> bool:
     """Two stored compositions (`generation_outputs.scores["composition"]`) of near copies."""
     try:
-        bits = bin(int(a["dhash"], 16) ^ int(b["dhash"], 16)).count("1")
         ca, cb = bytes.fromhex(a["colour"]), bytes.fromhex(b["colour"])
+        da, db = bytes.fromhex(a["detail"]), bytes.fromhex(b["detail"])
     except (KeyError, TypeError, ValueError):
         return False
-    if bits > config.duplicate_dhash_max or len(ca) != len(cb) or not ca:
+    if len(ca) != len(cb) or not ca:
         return False
-    return sum(abs(x - y) for x, y in zip(ca, cb, strict=True)) / len(ca) <= (
-        config.duplicate_colour_max
-    )
+    if sum(abs(x - y) for x, y in zip(ca, cb, strict=True)) / len(ca) > config.duplicate_colour_max:
+        return False
+    if len(da) != len(db) or not da:
+        return False
+    moved = sum(abs(x - y) > config.duplicate_detail_delta for x, y in zip(da, db, strict=True))
+    return moved / len(da) <= config.duplicate_detail_max
+
+
+def doubts(found: dict[str, Any]) -> tuple[Suspicion | None, str | None]:
+    """What a stored composition leaves in doubt: its suspicion, and the image it copies.
+
+    A composition read before ST-25 (no `detail`) was too quick to see copies between images of
+    one character, and several figures in light clothes: only what still holds is said."""
+    suspect = found.get("suspect")
+    if suspect == "several" and int(found.get("columns") or 0) < 2:
+        suspect = None
+    copied = found.get("duplicate_of") if found.get("detail") else None
+    return (suspect if suspect in ("grid", "several") else None), copied

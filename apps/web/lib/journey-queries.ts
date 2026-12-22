@@ -5,9 +5,22 @@
  * with "entities", "explorations", "generations" or "budget", so the event stream's notices
  * refresh them (lib/stream.ts).
  */
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { ApiError, browserApi, unwrap } from "./browser-api";
-import { type OutputAttrs, type Profile, type SheetSetRequest, slugify } from "./journey";
+import type { CapsuleItem } from "./capsule";
+import {
+  type OutputAttrs,
+  type Profile,
+  type SheetChoice,
+  type SheetSetRequest,
+  slugify,
+} from "./journey";
 import { key, showLaunched } from "./lab-queries";
 import type { ApiPromptDoc } from "./prompt-doc";
 
@@ -228,6 +241,32 @@ export interface CellTarget {
   cell: string;
 }
 
+/** Shows a cell's answer at once, from the server's own response: the lists follow by
+ * themselves, and nobody waits for them before validating the next image (ST-25). */
+async function showChoice(
+  queryClient: QueryClient,
+  explorationId: string,
+  cell: CellTarget,
+  choice: SheetChoice | null,
+) {
+  const queryKey = ["explorations", explorationId, "sheet-cells"];
+  await queryClient.cancelQueries({ queryKey }); // a read under way would bring the old one back
+  queryClient.setQueryData<SheetChoice[]>(queryKey, (items) => [
+    ...(items ?? []).filter((c) => c.set !== cell.set || c.cell !== cell.cell),
+    ...(choice ? [choice] : []),
+  ]);
+}
+
+function refreshCells(queryClient: QueryClient, explorationId: string) {
+  for (const queryKey of [
+    ["explorations", explorationId, "sheet-cells"],
+    ["generations"],
+    ["entities"],
+  ]) {
+    void queryClient.invalidateQueries({ queryKey });
+  }
+}
+
 /** Keep an image for a cell; a suspicious one answers 409 `cell_check_required` unless
  * `confirm` (the person saw the warnings). */
 export function useChooseCell(explorationId: string) {
@@ -248,11 +287,8 @@ export function useChooseCell(explorationId: string) {
           },
         ),
       ),
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["explorations", explorationId, "sheet-cells"] }),
-        queryClient.invalidateQueries({ queryKey: ["generations"] }),
-      ]),
+    onSuccess: (choice, cell) => showChoice(queryClient, explorationId, cell, choice),
+    onSettled: () => refreshCells(queryClient, explorationId),
   });
 }
 
@@ -276,15 +312,26 @@ export function useApproveCell(explorationId: string) {
           },
         ),
       ),
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["explorations", explorationId, "sheet-cells"] }),
-        queryClient.invalidateQueries({ queryKey: ["generations"] }),
-        queryClient.invalidateQueries({ queryKey: ["entities"] }),
-      ]),
+    onSuccess: async ({ choice, item, retired }, cell) => {
+      const board = ["entities", item.entity_id, "capsule", "board"];
+      await queryClient.cancelQueries({ queryKey: board });
+      queryClient.setQueryData<CapsuleItem[]>(
+        board,
+        (items) =>
+          items && [
+            item,
+            ...items
+              .filter((i) => i.id !== item.id)
+              .map((i) => (retired.includes(i.id) ? { ...i, status: "retired" as const } : i)),
+          ],
+      );
+      await showChoice(queryClient, explorationId, cell, choice);
+    },
+    onSettled: () => refreshCells(queryClient, explorationId),
   });
 }
 
+/** « Ne plus valider »: no image is kept any more, and its reference is retired (ST-25). */
 export function useClearCell(explorationId: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -295,8 +342,12 @@ export function useClearCell(explorationId: string) {
       );
       if (result.error !== undefined) throw new ApiError(result.response.status, result.error);
     },
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: ["explorations", explorationId, "sheet-cells"] }),
+    onSuccess: async (_, cell) => {
+      // Its reference is retired with it: what is approved comes from the server first.
+      await queryClient.invalidateQueries({ queryKey: ["entities"] });
+      await showChoice(queryClient, explorationId, cell, null);
+    },
+    onSettled: () => refreshCells(queryClient, explorationId),
   });
 }
 

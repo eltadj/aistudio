@@ -341,6 +341,45 @@ const RUNNING_BOARD: SheetBoard = {
   ],
 };
 
+/** After « Refaire » (ST-25): a new version to answer, one that failed, one refused. */
+const REMADE_BOARD: SheetBoard = {
+  latestSheetId: "s-4",
+  running: false,
+  old: [],
+  sets: [
+    {
+      set: "views",
+      label: "Vues",
+      cells: [
+        viewCell(0, {
+          chosen: true,
+          reference: "approved",
+          fresh: output("g-views-1", 1, "new"),
+          versions: [output("g-views-1", 1, "new"), output("g-views-0", 0, "kept")],
+        }),
+        viewCell(1, {
+          chosen: true,
+          reference: "approved",
+          state: "failed",
+          missed: true,
+          generation: generation("g-missed", "failed", [], {
+            error: {
+              code: "provider_refused",
+              message: "content policy",
+              title: "Le service a refusé cette demande",
+              hint: "Changez un mot du prompt, puis relancez.",
+              retryable: false,
+            },
+          }),
+        }),
+        viewCell(2, { chosen: true, reference: "approved" }),
+        viewCell(3),
+        viewCell(4),
+      ],
+    },
+  ],
+};
+
 const CANCELLED_BOARD: SheetBoard = {
   latestSheetId: "s-3",
   running: false,
@@ -375,8 +414,7 @@ const OLD_IMAGES: OldSheetImage[] = YAWS.slice(0, 3).map(([key, label], i) => ({
 }));
 
 const ACTIONS: CellActions = {
-  keep: noop,
-  approve: noop,
+  validate: noop,
   clear: noop,
   regenerate: noop,
   replace: noop,
@@ -424,6 +462,23 @@ export function SheetProgressDemo() {
         error="Le signal n’est pas parti : l’orchestrateur ne répond pas."
         onSignal={noop}
         srcOf={outputSrc}
+      />
+      <SheetProgress
+        sheetId="s-4"
+        board={REMADE_BOARD}
+        paused={false}
+        busy={false}
+        error={null}
+        onSignal={noop}
+        srcOf={outputSrc}
+        actions={{
+          ...ACTIONS,
+          notes: {
+            "views/three_quarter_right":
+              "L’image n’est pas partie : le plafond du jour est atteint.",
+          },
+        }}
+        validateAll={{ cells: 2, every: false, busy: false, onValidate: noop }}
       />
       <OldSheets images={OLD_IMAGES} busy={false} onKeep={noop} srcOf={outputSrc} />
     </div>

@@ -27,12 +27,15 @@ autre. Nano Banana 3 produit en outre au plus 4 images par appel (ADR 0007).
   `PUT …/cells/{set}/{cell}` (garder ou remplacer, humain seulement : un jeton d’agent reçoit
   403) et `DELETE …/cells/{set}/{cell}`. Garder une image lui donne les attributs de la case
   (vue, lacet, expression, pose) et l’état `kept`. Régénérer une case = une nouvelle génération
-  de cette case seule ; l’image gardée reste en place tant qu’on ne la change pas.
+  de cette case seule ; l’image gardée reste en place tant qu’on ne la change pas. (ST-25 :
+  l’écran montre la nouvelle en grand et demande laquelle garder ; `DELETE` retire aussi la
+  référence que l’image avait donnée au personnage, sauf une ancre.)
 - **Contrôle de composition.** À l’arrivée de chaque image de planche, le runner mesure sa
   composition (`studio_core/lab/sheet_checks.py`, image réduite par FFmpeg, sans Pillow) :
-  colonnes et lignes de sujets séparés du fond (`grid`, `several`), empreinte perceptuelle
-  (dHash) et couleur moyenne, comparées aux images de planche antérieures de l’exploration
-  (`duplicate_of`). Le résultat est rangé dans `generation_outputs.scores.composition` et
+  colonnes et lignes de sujets séparés du fond (`grid`, `several`), couleur moyenne et copie
+  grise 32x32, comparées aux images de planche antérieures de l’exploration (`duplicate_of`).
+  (Révisé par ST-25 : l’empreinte dHash d’origine prenait deux expressions du même visage pour
+  des copies.) Le résultat est rangé dans `generation_outputs.scores.composition` et
   renvoyé par l’API (`composition`). Seuils dans `sheet_checks` de `config/lab_presets.yaml`.
   Garder une image suspecte demande une confirmation explicite (409 `cell_check_required`, puis
   `confirm: true`).

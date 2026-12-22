@@ -327,8 +327,10 @@ async def clear_cell(
     ui: UiConfigDep,
     actor: ActorDep,
 ) -> None:
-    """The cell keeps no image any more (its images stay in the exploration)."""
+    """The cell keeps no image any more, and the reference its image gave the character is
+    retired with it unless it is an anchor (ST-25). Its images stay in the exploration."""
     _human(actor)
     exploration = await ExplorationService(session, ui).get(exploration_id, lock=True)
-    if not await SheetCellService(session, _presets(request)).clear(exploration, set_key, cell_key):
+    cells = SheetCellService(session, _presets(request))
+    if not await cells.clear(exploration, set_key, cell_key, actor=actor):
         raise NotFound(f"the cell {set_key}.{cell_key} keeps no image")

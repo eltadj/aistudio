@@ -65,6 +65,12 @@ FINISHED = ("completed", "failed", "cancelled", "budget_blocked")
 Ending = Literal["failed", "cancelled", "budget_blocked"]
 
 
+def _only_cell(sheet: dict[str, Any] | None) -> tuple[str, str] | None:
+    """The cell a sheet generation was made for; None for an old sheet of several cells."""
+    cells = (sheet or {}).get("cells", [])
+    return (str((sheet or {}).get("set")), str(cells[0].get("key"))) if len(cells) == 1 else None
+
+
 @dataclass(frozen=True)
 class Billed:
     """What a settlement records: the amount, what it rests on, the provider's request id."""
@@ -216,7 +222,7 @@ class GenerationRunner:
         self, s: AsyncSession, gen: models.Generation, asset: models.Asset, path: Path
     ) -> dict[str, Any]:
         """`scores["composition"]` of a sheet image: subjects across and down, and the
-        earlier image of the exploration it nearly copies. Empty when it cannot be read: a
+        earlier image of another cell it nearly copies. Empty when it cannot be read: a
         check never fails a generation."""
         media, config = self.deps.media, self.deps.sheet_checks
         if media is None or not asset.width or not asset.height:
@@ -234,7 +240,7 @@ class GenerationRunner:
                 found["suspect"] = None  # a place has several drawn areas; a figure has one
         g, o = models.Generation, models.GenerationOutput
         earlier = await s.execute(
-            select(o.id, o.scores)
+            select(o.id, o.scores, g.sheet)
             .join(g, g.id == o.generation_id)
             .where(
                 g.exploration_id == gen.exploration_id,
@@ -243,11 +249,14 @@ class GenerationRunner:
             )
             .order_by(o.created_at)
         )
+        here = _only_cell(gen.sheet)
         found["duplicate_of"] = next(
             (
                 str(row.id)
                 for row in earlier
-                if duplicates(found, row.scores["composition"], config)
+                # Two versions of one cell are alike by nature (ST-25).
+                if not (here and here == _only_cell(row.sheet))
+                and duplicates(found, row.scores["composition"], config)
             ),
             None,
         )

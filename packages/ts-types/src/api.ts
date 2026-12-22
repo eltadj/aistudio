@@ -996,7 +996,8 @@ export interface paths {
         post?: never;
         /**
          * Clear Cell
-         * @description The cell keeps no image any more (its images stay in the exploration).
+         * @description The cell keeps no image any more, and the reference its image gave the character is
+         *     retired with it unless it is an anchor (ST-25). Its images stay in the exploration.
          */
         delete: operations["clear_cell_api_v1_explorations__exploration_id__character_sheet_cells__set_key___cell_key__delete"];
         options?: never;

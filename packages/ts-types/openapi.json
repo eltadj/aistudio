@@ -14839,7 +14839,7 @@
     },
     "/api/v1/explorations/{exploration_id}/character-sheet/cells/{set_key}/{cell_key}": {
       "delete": {
-        "description": "The cell keeps no image any more (its images stay in the exploration).",
+        "description": "The cell keeps no image any more, and the reference its image gave the character is\nretired with it unless it is an anchor (ST-25). Its images stay in the exploration.",
         "operationId": "clear_cell_api_v1_explorations__exploration_id__character_sheet_cells__set_key___cell_key__delete",
         "parameters": [
           {

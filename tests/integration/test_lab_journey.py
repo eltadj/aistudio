@@ -8,10 +8,11 @@ concept makes it the draft's main image and a candidate anchor reference.
 from __future__ import annotations
 
 import uuid
+from typing import Any, cast
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from services.api.main import create_app
 from studio_core.assets import ObjectStore
@@ -365,6 +366,27 @@ async def test_a_person_keeps_replaces_and_clears_the_image_of_a_cell(
     r = await lab.api.put(other, json={"output_id": anger["id"], "confirm": True})
     assert r.status_code == 200, r.text
 
+    # What an image read before ST-25 was said to copy is not asked again: only a reading fine
+    # enough to tell two expressions apart counts (`detail`).
+    async with db.session() as s:
+        row = await s.get(models.GenerationOutput, uuid.UUID(anger["id"]))
+        assert row is not None
+        read = dict(row.scores["composition"])
+        assert len(read["detail"]) == 2 * 32 * 32
+        fine = {**read, "suspect": None, "columns": 1, "duplicate_of": joy["id"]}
+        row.scores = {"composition": {k: v for k, v in fine.items() if k != "detail"}}
+    shown = f"/generations/{anger['generation_id']}"
+    [o] = (await lab.api.get(shown)).json()["outputs"]
+    assert o["composition"]["duplicate_of"] is None
+    async with db.session() as s:
+        row = await s.get(models.GenerationOutput, uuid.UUID(anger["id"]))
+        assert row is not None
+        row.scores = {"composition": fine}
+    [o] = (await lab.api.get(shown)).json()["outputs"]
+    assert o["composition"]["duplicate_of"] == joy["id"]
+    r = await lab.api.put(other, json={"output_id": anger["id"]})
+    assert {i["code"] for i in r.json()["issues"]} == {"duplicate", "old_sheet"}, r.text
+
     # Cleared: the image stays in the exploration.
     assert (await lab.api.delete(cell)).status_code == 204
     assert (await lab.api.delete(cell)).status_code == 404
@@ -448,6 +470,59 @@ async def test_approving_a_cell_makes_it_an_approved_reference_that_survives_a_r
     assert r.status_code == 200 and r.json()["is_anchor"], r.text
     r = await lab.api.post(f"{base}/cells/views/front/approve", json={"output_id": front["id"]})
     assert r.status_code == 200 and r.json()["retired"] == [], r.text
+
+    # « Garder l’ancienne » (ST-25): the same image again dates the choice after the new version.
+    chosen_at = r.json()["choice"]["chosen_at"]
+    r = await lab.api.post(f"{base}/cells/views/front/approve", json={"output_id": front["id"]})
+    assert r.status_code == 200 and r.json()["choice"]["chosen_at"] > chosen_at, r.text
+    # « Ne plus valider » (ST-25) takes the image out of the references too; validated again, it
+    # is a reference again.
+    assert (await lab.api.delete(f"{base}/cells/views/back")).status_code == 204
+    items = (await lab.api.get(f"/entities/{entity}/capsule")).json()["items"]
+    assert back["id"] not in {i["source_output_id"] for i in items}  # the live ones only
+    r = await lab.api.post(f"{base}/cells/views/back/approve", json={"output_id": back["id"]})
+    assert r.status_code == 200 and r.json()["item"]["status"] == "approved", r.text
+    # Made again: the new image takes the place of the one validated, one reference a cell, also
+    # when that one was approved among the references without being kept here.
+    async with db.session() as s:
+        await s.execute(delete(models.SheetChoice).where(models.SheetChoice.cell_key == "back"))
+
+    async def back_again() -> dict[str, Any]:
+        r = await lab.api.post(
+            base,
+            json={
+                "backend_id": "fake.image",
+                "sets": [{"set": "views", "only": ["back"]}],
+                "confirm_usd": 0.4,
+            },
+            headers=key(),
+        )
+        [g] = r.json()["generations"]
+        await run(lab, db, object_store, g["id"])
+        [made] = (await lab.api.get(f"/generations/{g['id']}")).json()["outputs"]
+        return cast(dict[str, Any], made)
+
+    again = await back_again()
+    # The same picture as before (the fakes repeat themselves), but of the same cell: no doubt.
+    assert again["asset"]["sha256"] == back["asset"]["sha256"]
+    assert again["composition"]["duplicate_of"] is None
+    r = await lab.api.post(f"{base}/cells/views/back/approve", json={"output_id": again["id"]})
+    assert r.status_code == 200 and r.json()["retired"] == [], r.text  # the same reference
+    # From another concept, another picture.
+    concept_url = f"/explorations/{arthur['id']}/concept"
+    await lab.api.post(concept_url, json={"output_id": spare["id"]}, headers=key())
+    other = await back_again()
+    assert other["asset"]["sha256"] != back["asset"]["sha256"]
+    r = await lab.api.post(f"{base}/cells/views/back/approve", json={"output_id": other["id"]})
+    assert r.status_code == 200 and len(r.json()["retired"]) == 1, r.text
+    r = await lab.api.post(f"{base}/cells/views/back/approve", json={"output_id": back["id"]})
+    assert r.status_code == 200 and len(r.json()["retired"]) == 1, r.text
+    # Never an anchor: the spare image keeps its place.
+    r = await lab.api.post(f"{base}/cells/views/front/approve", json={"output_id": spare["id"]})
+    assert r.status_code == 200, r.text
+    assert (await lab.api.delete(f"{base}/cells/views/front")).status_code == 204
+    r = await lab.api.post(f"{base}/cells/views/front/approve", json={"output_id": front["id"]})
+    assert r.status_code == 200, r.text
 
     async def approved(client: httpx.AsyncClient) -> set[tuple[str, str]]:
         page = (await client.get(f"/entities/{entity}/capsule")).json()["items"]
