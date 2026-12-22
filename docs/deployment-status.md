@@ -36,7 +36,7 @@ Le workflow GitHub *Deploy* est configuré : chaque push dont la CI est verte me
 - Migrations terminées sans erreur par la commande de release, puis les deux machines Fly remplacées et déclarées en bon état (le contrôle de l’API interroge `/api/v1/health`).
 - L’API annonce le commit `b6cf989` ; la console de production est au même commit.
 - La page de connexion s’affiche (« Continuer avec Google ») et l’API refuse un visiteur non connecté.
-- **Pas encore vérifié en ligne** : le pré-vol complet (`scripts/preflight.py`), qui demande un accès `fly ssh` que seul le créateur possède. Il confirme en plus le worker à l’écoute, la règle CORS de R2, FFmpeg et les modèles disponibles.
+- Pré-vol (`scripts/preflight.py`) lancé sur Fly par le créateur : aucun échec. Il contrôle en plus le worker à l’écoute, la règle CORS de R2, FFmpeg et les modèles disponibles.
 
 ## À valider par le créateur, avec les vraies API
 
