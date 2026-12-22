@@ -5571,7 +5571,8 @@ export interface components {
         };
         /**
          * LintFinding
-         * @description One rule found violated. `op_index` points into the change set's ops, when known.
+         * @description One rule found violated. `op_index` points into the change set's ops (or the subject's
+         *     `parts`), when known.
          */
         LintFinding: {
             /**

@@ -50,6 +50,9 @@ const pillIn = (page: Page) => editor(page).locator('[data-slot="mention-pill"]'
 const sentMessage = (page: Page) =>
   page.locator('[data-testid="claude-message"][data-role="user"]').last();
 
+// An answer still being patched when a test ends is nobody's failure.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 test.beforeEach(async ({ page }) => {
   await login(page, E2E_ALLOWED_EMAIL);
   await expect(page).toHaveURL(/\/$/);

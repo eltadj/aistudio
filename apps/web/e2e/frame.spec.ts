@@ -107,6 +107,8 @@ test("the Claude panel and the activity drawer keep their state", async ({ page 
   }
 
   // Claude answers in the Lab and the library: elsewhere the panel leaves its place to the page.
+  // The reloaded page listens to the keys once it knows the universe.
+  await expect(nav.getByRole("link", { name: "Bibliothèque" })).toBeVisible();
   await page.keyboard.press("Control+j");
   await expect(panel).toHaveAttribute("data-open", "false");
   await nav.getByRole("link", { name: "Bibliothèque" }).click();

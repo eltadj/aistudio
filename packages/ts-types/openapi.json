@@ -8016,7 +8016,7 @@
       },
       "LintFinding": {
         "additionalProperties": false,
-        "description": "One rule found violated. `op_index` points into the change set's ops, when known.",
+        "description": "One rule found violated. `op_index` points into the change set's ops (or the subject's\n`parts`), when known.",
         "properties": {
           "confidence": {
             "default": 1.0,

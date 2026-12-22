@@ -63,6 +63,9 @@ async function routeLibrary(page: Page): Promise<URL[]> {
   return asked;
 }
 
+// An answer still being patched when a test ends is nobody's failure.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 test.beforeEach(async ({ page }) => {
   await login(page, E2E_ALLOWED_EMAIL);
   await expect(page).toHaveURL(/\/$/);
