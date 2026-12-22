@@ -320,6 +320,16 @@ def e2e_llm() -> FakeLLM:
             ]
         }
 
+    def ranking(call: LLMCall) -> dict[str, Any]:
+        """The concepts, the last one first: a choice one can tell from « the first image »."""
+        order = range(len(call.images), 0, -1)
+        return {
+            "ranking": [
+                {"index": n, "reason": f"Image {n} : la silhouette et les couleurs demandées."}
+                for n in order
+            ]
+        }
+
     return (
         FakeLLM()
         .on(purpose="chat.lab", respond=chat)
@@ -340,6 +350,7 @@ def e2e_llm() -> FakeLLM:
         )
         .on(purpose="assist.voice_dialogue", respond=dialogue)
         .on(purpose="assist.compare_identity", respond=IDENTITY)
+        .on(purpose="assist.rank_concepts", respond=ranking)
     )
 
 
@@ -492,14 +503,15 @@ async def serve(host: str, port: int) -> None:
     import uvicorn
 
     from services.api.main import create_app
-    from services.worker.main import build_worker, lab_deps
+    from services.worker.main import build_worker, studio_deps
     from studio_core.assets import FingerprintEmbedder, S3ObjectStore
     from studio_core.db.session import Database
     from studio_core.lab.launcher import connect_temporal
     from studio_core.settings import load_settings
 
     settings = load_settings()
-    app = create_app(assist_llm=e2e_llm(), embedder=FingerprintEmbedder())
+    llm, embedder = e2e_llm(), FingerprintEmbedder()
+    app = create_app(assist_llm=llm, embedder=embedder)
     server = uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level="info"))
     try:
         client = await asyncio.wait_for(connect_temporal(settings), TEMPORAL_CONNECT_S)
@@ -509,7 +521,8 @@ async def serve(host: str, port: int) -> None:
         return
     db = Database(settings.database_url, pool_size=4)
     try:
-        deps = lab_deps(settings, db, S3ObjectStore.from_settings(settings))
+        store = S3ObjectStore.from_settings(settings)
+        deps = studio_deps(settings, db, store, llm=llm, embedder=embedder)
         async with build_worker(client, settings.temporal_task_queue, deps):
             await server.serve()
     finally:

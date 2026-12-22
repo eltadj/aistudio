@@ -168,6 +168,7 @@ export function useChooseConcept(explorationId: string) {
         queryClient.invalidateQueries({ queryKey: ["explorations"] }),
         queryClient.invalidateQueries({ queryKey: ["generations"] }),
         queryClient.invalidateQueries({ queryKey: ["entities"] }),
+        queryClient.invalidateQueries({ queryKey: ["autopilot"] }),
       ]);
     },
   });
@@ -223,7 +224,15 @@ export function useSheetSignal() {
           params: { path: { sheet_id: sheetId, signal } },
         }),
       ),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["generations"] }),
+    onSuccess: (_, { sheetId, signal }) =>
+      queryClient.setQueryData(
+        ["workflows", `character-sheet-${sheetId}`],
+        (was: { paused: boolean } | undefined) => was && { ...was, paused: signal === "pause" },
+      ),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      return queryClient.invalidateQueries({ queryKey: ["generations"] });
+    },
   });
 }
 
@@ -266,6 +275,7 @@ function refreshCells(queryClient: QueryClient, explorationId: string) {
     ["explorations", explorationId, "sheet-cells"],
     ["generations"],
     ["entities"],
+    ["autopilot"], // it may have waited for this decision (L2-09)
   ]) {
     void queryClient.invalidateQueries({ queryKey });
   }

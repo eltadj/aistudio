@@ -17,8 +17,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.db import models
 from studio_core.ir.lab import GenerationSpec
+from studio_core.lab.orchestration import (
+    character_sheet_workflow_id,
+    lab_autopilot_workflow_id,
+    lab_generation_workflow_id,
+)
 from studio_core.providers.explain import explain
-from studio_core.realtime import JobStatus, JobUpdate
+from studio_core.realtime import JobStatus, JobUpdate, job_event, publish
 
 MEDIA_LABELS = {"image": "Image", "video": "Vidéo", "audio": "Audio"}
 ACTIVE_STATUSES: tuple[JobStatus, ...] = ("queued", "submitted", "running")
@@ -53,6 +58,15 @@ def job_label(gen: models.Generation, exploration_title: str | None) -> str:
     return f"{label} · {exploration_title}" if exploration_title else label
 
 
+def job_workflow(gen: models.Generation) -> str:
+    """The workflow that runs a generation: what its card pauses, amends or cancels (L2-09)."""
+    if gen.autopilot_run_id is not None:
+        return lab_autopilot_workflow_id(gen.autopilot_run_id)
+    if gen.sheet and (sheet_id := gen.sheet.get("sheet_id")):
+        return character_sheet_workflow_id(sheet_id)
+    return lab_generation_workflow_id(gen.id)
+
+
 def job_update(
     gen: models.Generation,
     status: JobStatus,
@@ -74,6 +88,8 @@ def job_update(
         reason=reason,
         thumbnail_asset_id=thumbnail_asset_id,
         created_at=gen.created_at,
+        workflow_id=job_workflow(gen),
+        group=(gen.sheet or {}).get("label"),
     )
 
 
@@ -83,6 +99,16 @@ async def exploration_title(s: AsyncSession, gen: models.Generation) -> str | No
     return await s.scalar(
         select(models.Exploration.title).where(models.Exploration.id == gen.exploration_id)
     )
+
+
+async def announce(s: AsyncSession, generations: Sequence[models.Generation]) -> None:
+    """Put generations that wait their turn in the drawer as soon as they are launched (L2-09):
+    a set shows all it has left, and is paused as one. Sent when `s` commits."""
+    for gen in generations:
+        title = await exploration_title(s, gen)
+        await publish(
+            s, job_event(gen.universe_id, job_update(gen, "queued", exploration_title=title))
+        )
 
 
 async def first_output_thumbnail(s: AsyncSession, generation_id: UUID) -> UUID | None:

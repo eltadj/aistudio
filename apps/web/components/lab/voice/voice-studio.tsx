@@ -395,7 +395,9 @@ export function VoiceStudio({
   const available = hasVoices(models);
   const canDesign = canDesignVoice(models);
   const hasLibrary = library.isPending || readyVoices.length > 0;
-  const tab = ownTab ?? (hasLibrary ? "ready" : "design");
+  // Voices were proposed and nothing was compared yet: they are what there is to hear.
+  const proposed = designed.length > 0 && comparisons.length === 0;
+  const tab = ownTab ?? (hasLibrary && !proposed ? "ready" : "design");
   // The bar asks for the first voices; once there are some, it asks for the choice.
   const asks = guided && !chosen && designed.length === 0 && comparisons.length === 0;
   const calm = guided && !asks;

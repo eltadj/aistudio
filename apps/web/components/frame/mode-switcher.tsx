@@ -3,10 +3,14 @@
 import { cn } from "@/lib/utils";
 import { type ModeContext, useFrame } from "./frame-provider";
 
-const MODES: { value: ModeContext["mode"]; label: string }[] = [
-  { value: "director", label: "Director" },
-  { value: "copilot", label: "Copilot" },
-  { value: "autopilot", label: "Auto" },
+const MODES: { value: ModeContext["mode"]; label: string; hint: string }[] = [
+  { value: "director", label: "Director", hint: "Vous décidez de tout ; Claude répond" },
+  { value: "copilot", label: "Copilot", hint: "Claude propose, vous validez" },
+  {
+    value: "autopilot",
+    label: "Auto",
+    hint: "Claude enchaîne les étapes d’un parcours guidé, dans un budget que vous fixez",
+  },
 ];
 
 /**
@@ -31,7 +35,9 @@ export function ModeSwitcher() {
       <span id="mode-scope" hidden>
         {scope}
       </span>
-      {MODES.map((mode) => {
+      {MODES.filter(
+        (m) => m.value !== "autopilot" || modeContext?.conducts || modeContext?.mode === m.value,
+      ).map((mode) => {
         const checked = modeContext?.mode === mode.value;
         return (
           <button
@@ -39,6 +45,7 @@ export function ModeSwitcher() {
             type="button"
             role="radio"
             aria-checked={checked}
+            title={modeContext ? mode.hint : undefined}
             disabled={!modeContext}
             onClick={() => modeContext?.onChange(mode.value)}
             className={cn(

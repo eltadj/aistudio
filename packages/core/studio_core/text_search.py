@@ -6,6 +6,7 @@ what was typed: exact, prefix, word prefix, slug, substring, then similarity for
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from difflib import SequenceMatcher
 
@@ -17,6 +18,13 @@ def fold(text: str) -> str:
     """Lower case without accents: "Élodie" and "elodie" are the same search."""
     decomposed = unicodedata.normalize("NFKD", text.casefold())
     return "".join(c for c in decomposed if not unicodedata.combining(c)).strip()
+
+
+def slugify(name: str, limit: int = 80) -> str | None:
+    """The slug a name gives ("Arthur Penn" → "arthur-penn"); None when nothing is left. The
+    console applies the same rule (`slugify` in apps/web/lib/journey.ts)."""
+    slug = re.sub(r"[^a-z0-9]+", "-", fold(name)).strip("-")[:limit].rstrip("-")
+    return slug or None
 
 
 def match_rank(query: str, name: str, slug: str, min_similarity: float) -> int | None:

@@ -12,3 +12,4 @@ lab_generation: # LabGenerationWorkflow
   collect_timeout_s: 900 # downloading a video, storing, probing and thumbnailing it
   # A synchronous call (image, audio) and the whole wait for a video job take the model's
   # timeout_s (capabilities.yaml), and the polling its poll_interval_s.
+think_timeout_s: 600 # a step Claude does in an Autopilot run, its attempts included

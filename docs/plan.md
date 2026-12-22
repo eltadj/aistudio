@@ -2327,7 +2327,7 @@ Cible de temps (à calibrer) : 20 minutes par personnage, 10 minutes par lieu, 6
 
 **Sélecteur.**
 
-- Le sélecteur de la barre du haut règle le mode du contexte affiché : `explorations.mode` ou `episodes.mode`.
+- Le sélecteur du panneau de Claude règle le mode du contexte affiché : `explorations.mode` ou `episodes.mode`. « Auto » n’est proposé que là où il mène quelque chose : un parcours guidé, un épisode.
 - Le mode par défaut d’un nouveau contexte vient de `config/ui.yaml` (`copilot`).
 - Changer de mode pendant un workflow envoie le signal `set_mode` ; le changement s’applique à la prochaine décision.
 
@@ -2743,7 +2743,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | L2-06 | Scènes à plusieurs personnages et directions artistiques : planificateur multi-entités (quota par entité), explorations `style` → proposition de mise à jour de `universes.style` (humain seulement) | Unitaire : quota respecté ; Playwright : une image de style approuvée devient ancre de style de l’univers. État : livré le 22 décembre 2026 |
 | L2-07 | Studio de voix complet : bibliothèque, conception, comparaison de répliques, dialogue à deux voix | Playwright : un dialogue à deux voix se lit dans l’ordre. État : livré le 22 décembre 2026 (voix sur fal, ADR 0010) |
 | L2-08 | Références de mouvement : courtes vidéos (marche, demi-tour) avec le personnage → rôle `motion` | Vidéo ≥ 4 s, format conforme, promue en `motion`. État : livré le 22 décembre 2026 |
-| L2-09 | Modes et interruptions : sélecteur, enveloppe (réservée aussi par `BudgetGuard`), `LabAutopilotWorkflow`, arrêts sur incertitude, `POST /workflows/{id}/signal` (`pause`, `resume`, `cancel`, `amend`, `set_mode`), contrôles du tiroir de jobs | Test de workflow : l’Autopilot s’arrête à la validation des références et à 80 % de l’enveloppe ; `pause` ne soumet plus de job ; `amend` change le prompt de la génération suivante |
+| L2-09 | Modes et interruptions : sélecteur, enveloppe (réservée aussi par `BudgetGuard`), `LabAutopilotWorkflow`, arrêts sur incertitude, `POST /workflows/{id}/signal` (`pause`, `resume`, `cancel`, `amend`, `set_mode`), contrôles du tiroir de jobs | Test de workflow : l’Autopilot s’arrête à la validation des références et à 80 % de l’enveloppe ; `pause` ne soumet plus de job ; `amend` change le prompt de la génération suivante. État : livré le 22 décembre 2026 (ADR 0012) |
 | L2-10 | Démarrage et accueil : création d’univers (format, direction artistique avec images de style), import de l’univers de démo depuis l’interface (`POST /universes/demo`), accueil S1 | Playwright depuis une base vide : créer un univers → l’accueil propose « Nouveau personnage » ; l’import de démo est idempotent |
 | L2-11 | Galerie globale : filtres (entité mentionnée, modèle, état, coût, date), filtres enregistrés, actions groupées, « plus comme celle-ci » (pgvector) | Intégration : la recherche par similarité renvoie d’abord les sorties du même personnage (embedder factice) |
 

@@ -24,6 +24,8 @@ import { Button } from "@/components/ui/button";
 import { Splitter } from "@/components/ui/splitter";
 import { useCapsuleBoard, useLastBuild } from "@/lib/capsule-queries";
 import { STAGE_WIDTH } from "@/lib/frame";
+import { isConducting } from "@/lib/autopilot";
+import { useAutopilot } from "@/lib/autopilot-queries";
 import { journeyFacts } from "@/lib/journey-next";
 import {
   EXPLORATION_KIND_LABELS,
@@ -74,6 +76,7 @@ import { designs as voiceDesigns, hasVoices } from "@/lib/voice";
 import { spokenGroups } from "@/lib/voices";
 import { cn } from "@/lib/utils";
 import { replaceUrl } from "@/lib/url";
+import { AutopilotBar } from "./autopilot/autopilot-bar";
 import { Composer } from "./composer";
 import { GenerationGroup } from "./generation-group";
 import { Inspector } from "./inspector";
@@ -210,6 +213,16 @@ export function ExplorationScreen({
   const briefPrompt = exploration.data?.brief.prompt as PromptDoc | undefined;
   const openingPrompt = briefPrompt && !isEmptyPrompt(briefPrompt) ? briefPrompt : undefined;
 
+  // ----- « Auto » (L2-09): the Autopilot conducts the journey, and says where a person decides
+  const autopilot = useAutopilot(explorationId, journey && exploration.data?.mode === "autopilot");
+  const auto =
+    journey && exploration.data?.mode === "autopilot" && exploration.data.status !== "archived";
+  const run = auto ? (autopilot.data ?? null) : null;
+  const described =
+    !isEmptyPrompt((briefPrompt ?? { segments: [] }) as PromptDoc) ||
+    (exploration.data?.brief.asset_ids?.length ?? 0) > 0 ||
+    (latestProfile?.revision ?? 1) > 1;
+
   const capsule = useCapsuleBoard(journey ? exploration.data?.entity_id : null);
   const build = useLastBuild(journey ? exploration.data?.entity_id : null);
   // ----- the universe's style (L2-06): looks to compare, then the ones a person adopts
@@ -280,10 +293,11 @@ export function ExplorationScreen({
       subject: subjectName === null ? null : { name: subjectName, kind: about },
       view,
       mode,
+      conducts: journey,
       onChange: (next) => changeMode({ mode: next }),
     });
     return () => setModeContext(null);
-  }, [explorationId, title, subjectName, about, view, mode, changeMode, setModeContext]);
+  }, [explorationId, title, subjectName, about, view, mode, journey, changeMode, setModeContext]);
 
   // What the step shows in large is what Claude sees while nothing is picked (ST-22): the image
   // on the stage, the ones compared, the chosen concept; the sheet sets its own cell.
@@ -521,6 +535,7 @@ export function ExplorationScreen({
             generations={generations}
             models={models}
             disabled={archived}
+            conducted={isConducting(run)}
             onChooseConcept={() => goTo(compareIds.length ? 5 : 4)}
           />
         );
@@ -1003,7 +1018,7 @@ export function ExplorationScreen({
             className="h-28 shrink-0 animate-pulse border-t border-line bg-panel"
           />
         )}
-        {showGallery && universe.data && e && composerReady && !adopting && (
+        {showGallery && universe.data && e && composerReady && !adopting && !isConducting(run) && (
           <Composer
             key={
               animate ? `animate:${animate}` : journey ? (latestProfile?.id ?? "none") : "composer"
@@ -1024,10 +1039,22 @@ export function ExplorationScreen({
               (journey ? words.frame : styling ? universeFrame(universe.data.style) : null)
             }
             roomy={feed.isSuccess && concepts.length === 0 && filter === "all"}
-            quiet={styling || (journey && (words.directions || concepts.length > 0))}
+            quiet={styling || auto || (journey && (words.directions || concepts.length > 0))}
           />
         )}
-        {journey && e && <NextBar next={nextBar()}>{compareButton}</NextBar>}
+        {auto && e ? (
+          <AutopilotBar
+            explorationId={explorationId}
+            described={described}
+            view={step}
+            onStep={goTo}
+            onLeave={() => update.mutate({ mode: "copilot" })}
+          >
+            {compareButton}
+          </AutopilotBar>
+        ) : (
+          journey && e && <NextBar next={nextBar()}>{compareButton}</NextBar>
+        )}
         {styling && e && <NextBar next={styleNext()} />}
         <Viewer
           items={outputs.map((o) => ({

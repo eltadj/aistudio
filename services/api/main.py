@@ -19,6 +19,7 @@ from services.api.problems import PROBLEM_RESPONSES, install_problem_handlers
 from services.api.routers import (
     assets,
     assist,
+    autopilot,
     budget,
     capabilities,
     capsules,
@@ -37,13 +38,13 @@ from services.api.routers import (
     stream,
     universes,
     voices,
+    workflows,
 )
 from studio_core import __version__
 from studio_core.agents.prompts import PromptLibrary
-from studio_core.assets import ImageEmbedder, ModalEmbedder, ObjectStore, S3ObjectStore
+from studio_core.assets import ImageEmbedder, ObjectStore, S3ObjectStore
+from studio_core.clients import claude_client, modal_embedder
 from studio_core.config import (
-    EmbeddingConfig,
-    LLMConfig,
     load_assets_config,
     load_budget_config,
     load_capsules_config,
@@ -61,39 +62,11 @@ from studio_core.lab.backends import BackendPool
 from studio_core.lab.launcher import GenerationLauncher, TemporalLauncher, connect_temporal
 from studio_core.logging import configure_logging, get_logger
 from studio_core.media import MediaTools
-from studio_core.providers.anthropic_llm import AnthropicLLM
 from studio_core.providers.llm import LLMClient
 from studio_core.providers.registry import load_capabilities
-from studio_core.providers.tracing import LangfuseTracer, LLMTracer, NullTracer, TracedLLM
 from studio_core.settings import Settings, load_settings
 
 API_PREFIX = "/api/v1"
-
-
-def claude_client(s: Settings, config: LLMConfig) -> LLMClient | None:
-    """Claude behind its traces, when a key is set. Never in tests (rule 1): there, an
-    assist action without an injected client answers 503."""
-    key = s.anthropic_api_key
-    if key is None or s.studio_env == "test":
-        return None
-    tracer: LLMTracer = NullTracer()
-    if s.langfuse_host and s.langfuse_public_key and s.langfuse_secret_key:
-        tracer = LangfuseTracer(
-            s.langfuse_host, s.langfuse_public_key, s.langfuse_secret_key.get_secret_value()
-        )
-    return TracedLLM(AnthropicLLM.from_api_key(key.get_secret_value(), config), tracer)
-
-
-def modal_embedder(s: Settings, config: EmbeddingConfig) -> ImageEmbedder | None:
-    """DINOv2 on Modal when its tokens are set; never in tests (rule 1). Without one, a
-    capsule build reports coverage but no coherence."""
-    if s.studio_env == "test" or s.modal_token_id is None or s.modal_token_secret is None:
-        return None
-    return ModalEmbedder(
-        config,
-        token_id=s.modal_token_id.get_secret_value(),
-        token_secret=s.modal_token_secret.get_secret_value(),
-    )
 
 
 def create_app(
@@ -209,6 +182,8 @@ def create_app(
     api.include_router(generations.router)
     api.include_router(sheets.router)
     api.include_router(voices.router)
+    api.include_router(autopilot.router)
+    api.include_router(workflows.router)
     api.include_router(change_sets.router)
     api.include_router(assets.router)
     api.include_router(capsules.router)

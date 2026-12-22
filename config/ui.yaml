@@ -1,5 +1,21 @@
 # Interface thresholds (docs/plan.md, section 17). Starting values "à calibrer".
 confirm_above_usd: 1 # a paid action estimated above this asks for an explicit confirmation
+default_mode: copilot # of a new exploration or episode (director, copilot, autopilot)
+autopilot: # guided journeys conducted by the studio (L2-09), "à calibrer"
+  budget_usd: 2 # the envelope proposed; the creator changes it before the start
+  max_steps: 20 # paid actions of one run: a call to Claude, or a generation
+  stop_at: 0.8 # it stops once this share of the envelope is spent or held
+  concepts: 4 # images of the concept step
+  keep: 2 # concepts Claude keeps, best first; the first one is the chosen concept
+  voices: 3 # voice proposals, once a person validated references
+  voice_line: >-
+    Bonjour, je m’appelle {name}. Je vous attendais : asseyez-vous, prenez votre temps,
+    nous avons toute la nuit pour parler.
+  sheets: # sheet sets made for each kind (sheets in config/lab_presets.yaml)
+    character: [views]
+    location: [perspectives]
+    prop: [views]
+    outfit: [views]
 mentions: # the @ picker and the ⌘K palette (GET /mentions)
   limit: 20 # suggestions shown at most
   min_similarity: 0.6 # a typo still matches above this ratio (difflib), "à calibrer"

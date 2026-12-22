@@ -291,6 +291,7 @@ class GenerationRunner:
             units, unit = billing_units(caps, spec, refs)
             # Committed before the reservation: a refused one leaves the request written.
             gen.request, gen.request_hash = request.body, request.request_hash
+            run_id = gen.autopilot_run_id
         if await self.deps.guard.outstanding(generation_id=generation_id) is None:
             await self.deps.guard.reserve(
                 provider=request.backend_id,
@@ -299,6 +300,7 @@ class GenerationRunner:
                 unit=unit,
                 generation_id=generation_id,
                 scope="lab",
+                autopilot_run_id=run_id,
             )
         async with self.deps.db.session() as s:
             await self._publish(s, await self._load(s, generation_id), "queued")

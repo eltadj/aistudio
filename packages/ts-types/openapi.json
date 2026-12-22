@@ -308,6 +308,375 @@
         "title": "AssistEstimateOut",
         "type": "object"
       },
+      "AutopilotCard": {
+        "additionalProperties": false,
+        "description": "A stop of the Autopilot (L2-09): what to do is read from the run itself.",
+        "properties": {
+          "kind": {
+            "const": "autopilot",
+            "default": "autopilot",
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "reason",
+          "step"
+        ],
+        "title": "AutopilotCard",
+        "type": "object"
+      },
+      "AutopilotContinueIn": {
+        "additionalProperties": false,
+        "properties": {
+          "budget_usd": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Usd"
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Joins the words of the next images; '' drops it",
+            "title": "Instruction"
+          },
+          "max_steps": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Steps"
+          }
+        },
+        "title": "AutopilotContinueIn",
+        "type": "object"
+      },
+      "AutopilotEstimateOut": {
+        "properties": {
+          "max_steps": {
+            "title": "Max Steps",
+            "type": "integer"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "stop_at": {
+            "description": "Share of the budget that stops a run",
+            "title": "Stop At",
+            "type": "number"
+          },
+          "suggested_budget_usd": {
+            "title": "Suggested Budget Usd",
+            "type": "number"
+          },
+          "usd": {
+            "description": "All of them",
+            "title": "Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "steps",
+          "usd",
+          "suggested_budget_usd",
+          "max_steps",
+          "stop_at"
+        ],
+        "title": "AutopilotEstimateOut",
+        "type": "object"
+      },
+      "AutopilotRunOut": {
+        "properties": {
+          "actions": {
+            "title": "Actions",
+            "type": "integer"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/CapUsageOut"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "envelope": {
+            "$ref": "#/components/schemas/Envelope-Output"
+          },
+          "exploration_id": {
+            "format": "uuid",
+            "title": "Exploration Id",
+            "type": "string"
+          },
+          "exploration_title": {
+            "title": "Exploration Title",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "instruction": {
+            "title": "Instruction",
+            "type": "string"
+          },
+          "ready": {
+            "description": "Stopped, and what it waited for is done: it can continue",
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "paused",
+              "stopped",
+              "completed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/AutopilotStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "stop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutopilotStopOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "workflow_id": {
+            "title": "Workflow Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "workflow_id",
+          "universe_id",
+          "exploration_id",
+          "exploration_title",
+          "status",
+          "envelope",
+          "steps",
+          "stop",
+          "ready",
+          "instruction",
+          "actions",
+          "budget",
+          "created_at",
+          "updated_at",
+          "ended_at"
+        ],
+        "title": "AutopilotRunOut",
+        "type": "object"
+      },
+      "AutopilotRunsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AutopilotRunOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AutopilotRunsOut",
+        "type": "object"
+      },
+      "AutopilotStepOut": {
+        "properties": {
+          "actions": {
+            "title": "Actions",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "description": "Settled so far",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "estimated_usd": {
+            "description": "As priced at the start",
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "generation_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Generation Ids",
+            "type": "array"
+          },
+          "key": {
+            "enum": [
+              "profile",
+              "concepts",
+              "sheet",
+              "voices"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "note": {
+            "description": "What Claude says of its choice",
+            "title": "Note",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "running",
+              "done",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "status",
+          "estimated_usd",
+          "cost_usd",
+          "actions",
+          "note",
+          "generation_ids"
+        ],
+        "title": "AutopilotStepOut",
+        "type": "object"
+      },
+      "AutopilotStopOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "detail": {
+            "description": "What to do now",
+            "title": "Detail",
+            "type": "string"
+          },
+          "output_ids": {
+            "description": "Images to look at",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Output Ids",
+            "type": "array"
+          },
+          "reason": {
+            "enum": [
+              "envelope",
+              "actions",
+              "content_policy",
+              "failed",
+              "cancelled",
+              "concept",
+              "doubt",
+              "references",
+              "canon"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "title": {
+            "description": "What happened, in the creator's words",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "step",
+          "title",
+          "detail",
+          "output_ids",
+          "at"
+        ],
+        "title": "AutopilotStopOut",
+        "type": "object"
+      },
       "Brief": {
         "additionalProperties": false,
         "description": "`explorations.brief`: what the person wrote (mentions included) and imported.",
@@ -535,7 +904,8 @@
             "enum": [
               "episode",
               "lab",
-              "daily"
+              "daily",
+              "envelope"
             ],
             "title": "Scope",
             "type": "string"
@@ -1877,6 +2247,7 @@
             "items": {
               "discriminator": {
                 "mapping": {
+                  "autopilot": "#/components/schemas/AutopilotCard",
                   "comparison": "#/components/schemas/ComparisonCardOut",
                   "generation": "#/components/schemas/GenerationCardOut"
                 },
@@ -1888,6 +2259,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/GenerationCardOut"
+                },
+                {
+                  "$ref": "#/components/schemas/AutopilotCard"
                 }
               ]
             },
@@ -3662,7 +4036,7 @@
       },
       "Envelope-Input": {
         "additionalProperties": false,
-        "description": "Limits of an Autopilot run (plan, section 17.6): budget, steps, stop conditions.",
+        "description": "Limits of an Autopilot run (docs/plan.md 17.10): the most it may spend, how many paid\nactions, the journey steps it may do, and when it stops besides the cases that always stop\nit: `concept` leaves the choice of the concept to the person, `doubt` stops on an image the\nchecks suspect.",
         "properties": {
           "budget_usd": {
             "anyOf": [
@@ -3683,8 +4057,35 @@
             "title": "Max Steps",
             "type": "integer"
           },
-          "stop_on": {
+          "steps": {
+            "default": [
+              "profile",
+              "concepts",
+              "sheet",
+              "voices"
+            ],
             "items": {
+              "enum": [
+                "profile",
+                "concepts",
+                "sheet",
+                "voices"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Steps",
+            "type": "array"
+          },
+          "stop_on": {
+            "default": [
+              "doubt"
+            ],
+            "items": {
+              "enum": [
+                "concept",
+                "doubt"
+              ],
               "type": "string"
             },
             "title": "Stop On",
@@ -3699,7 +4100,7 @@
       },
       "Envelope-Output": {
         "additionalProperties": false,
-        "description": "Limits of an Autopilot run (plan, section 17.6): budget, steps, stop conditions.",
+        "description": "Limits of an Autopilot run (docs/plan.md 17.10): the most it may spend, how many paid\nactions, the journey steps it may do, and when it stops besides the cases that always stop\nit: `concept` leaves the choice of the concept to the person, `doubt` stops on an image the\nchecks suspect.",
         "properties": {
           "budget_usd": {
             "title": "Budget Usd",
@@ -3712,8 +4113,35 @@
             "title": "Max Steps",
             "type": "integer"
           },
-          "stop_on": {
+          "steps": {
+            "default": [
+              "profile",
+              "concepts",
+              "sheet",
+              "voices"
+            ],
             "items": {
+              "enum": [
+                "profile",
+                "concepts",
+                "sheet",
+                "voices"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Steps",
+            "type": "array"
+          },
+          "stop_on": {
+            "default": [
+              "doubt"
+            ],
+            "items": {
+              "enum": [
+                "concept",
+                "doubt"
+              ],
               "type": "string"
             },
             "title": "Stop On",
@@ -6339,6 +6767,18 @@
             ],
             "title": "Estimate Usd"
           },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The set it belongs to (Vues…)",
+            "title": "Group"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -6418,6 +6858,18 @@
               }
             ],
             "title": "Total"
+          },
+          "workflow_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What pauses, amends or cancels it (POST /workflows/{id}/signal)",
+            "title": "Workflow Id"
           }
         },
         "required": [
@@ -8410,6 +8862,43 @@
           "entity_name"
         ],
         "title": "PlannedReferenceOut",
+        "type": "object"
+      },
+      "PlannedStepOut": {
+        "description": "A step of the envelope box, before the start.",
+        "properties": {
+          "actions": {
+            "description": "Paid actions: calls to Claude and generations",
+            "title": "Actions",
+            "type": "integer"
+          },
+          "key": {
+            "enum": [
+              "profile",
+              "concepts",
+              "sheet",
+              "voices"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "needed": {
+            "description": "False: this journey already has it",
+            "title": "Needed",
+            "type": "boolean"
+          },
+          "usd": {
+            "title": "Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "needed",
+          "actions",
+          "usd"
+        ],
+        "title": "PlannedStepOut",
         "type": "object"
       },
       "PresignedUploadOut": {
@@ -10637,7 +11126,8 @@
               "output.added",
               "entity.updated",
               "job.progress",
-              "autopilot.stopped"
+              "autopilot.stopped",
+              "workflow.progress"
             ],
             "title": "Type",
             "type": "string"
@@ -12047,6 +12537,89 @@
         "title": "WearerOut",
         "type": "object"
       },
+      "WorkflowOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "signals": {
+            "description": "What it answers to now",
+            "items": {
+              "type": "string"
+            },
+            "title": "Signals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "running",
+          "paused",
+          "signals"
+        ],
+        "title": "WorkflowOut",
+        "type": "object"
+      },
+      "WorkflowSignalIn": {
+        "additionalProperties": false,
+        "properties": {
+          "instruction": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For amend",
+            "title": "Instruction"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "director",
+                  "copilot",
+                  "autopilot"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For set_mode",
+            "title": "Mode"
+          },
+          "signal": {
+            "enum": [
+              "pause",
+              "resume",
+              "cancel",
+              "amend",
+              "set_mode"
+            ],
+            "title": "Signal",
+            "type": "string"
+          }
+        },
+        "required": [
+          "signal"
+        ],
+        "title": "WorkflowSignalIn",
+        "type": "object"
+      },
       "WorkingCopyOut": {
         "description": "The approved references compared with the version in force.",
         "properties": {
@@ -13367,6 +13940,251 @@
         "summary": "Voice Dialogue",
         "tags": [
           "assist"
+        ]
+      }
+    },
+    "/api/v1/autopilot-runs": {
+      "get": {
+        "description": "Runs by state, latest first. By default the open ones: running, paused or stopped.",
+        "operationId": "list_runs_api_v1_autopilot_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "universe_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Universe Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "running",
+                      "paused",
+                      "stopped",
+                      "completed",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotRunsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Runs",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/autopilot-runs/{run_id}": {
+      "get": {
+        "operationId": "get_run_api_v1_autopilot_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Run",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/autopilot-runs/{run_id}/continue": {
+      "post": {
+        "description": "Goes on after a stop, with the person's decision: a larger envelope, another\ninstruction, or simply their agreement to an image the checks doubt.",
+        "operationId": "continue_run_api_v1_autopilot_runs__run_id__continue_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutopilotContinueIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Continue Run",
+        "tags": [
+          "autopilot"
         ]
       }
     },
@@ -17112,7 +17930,7 @@
         ]
       },
       "patch": {
-        "description": "Title, mode, brief, Autopilot envelope, pinned references, archiving, journey step.\nAn archived exploration only accepts `status: active`.",
+        "description": "Title, mode, brief, Autopilot envelope, pinned references, archiving, journey step.\nAn archived exploration only accepts `status: active`. Choosing another mode, or archiving\nit, takes the exploration back from the Autopilot: its run ends, what it made stays.",
         "operationId": "update_exploration_api_v1_explorations__exploration_id__patch",
         "parameters": [
           {
@@ -17198,6 +18016,228 @@
         "summary": "Update Exploration",
         "tags": [
           "explorations"
+        ]
+      }
+    },
+    "/api/v1/explorations/{exploration_id}/autopilot": {
+      "get": {
+        "description": "The latest run of an exploration, whatever its state; null when there was none.",
+        "operationId": "current_autopilot_api_v1_explorations__exploration_id__autopilot_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exploration_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exploration Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AutopilotRunOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Current Autopilot Api V1 Explorations  Exploration Id  Autopilot Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Current Autopilot",
+        "tags": [
+          "autopilot"
+        ]
+      },
+      "post": {
+        "description": "« Démarrer »: the journey is conducted inside this envelope. It never validates a\nreference, chooses an official one nor enters the canon.",
+        "operationId": "start_autopilot_api_v1_explorations__exploration_id__autopilot_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exploration_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exploration Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Envelope-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "already conducted, or its journey is over"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Autopilot",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/explorations/{exploration_id}/autopilot/estimate": {
+      "post": {
+        "description": "What each step would make and cost, and the envelope proposed. Nothing is written.",
+        "operationId": "estimate_autopilot_api_v1_explorations__exploration_id__autopilot_estimate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exploration_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exploration Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotEstimateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Estimate Autopilot",
+        "tags": [
+          "autopilot"
         ]
       }
     },
@@ -20925,6 +21965,136 @@
         "summary": "List Voices",
         "tags": [
           "voices"
+        ]
+      }
+    },
+    "/api/v1/workflows/{workflow_id}": {
+      "get": {
+        "description": "Whether a workflow runs, whether it is paused, and the signals it answers to.",
+        "operationId": "get_workflow_api_v1_workflows__workflow_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Workflow",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/api/v1/workflows/{workflow_id}/signal": {
+      "post": {
+        "description": "409 when it no longer runs (nothing left to pause or amend); cancelling something that\nhas no workflow any more ends it here.",
+        "operationId": "signal_workflow_api_v1_workflows__workflow_id__signal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowSignalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Signal Workflow",
+        "tags": [
+          "workflows"
         ]
       }
     }

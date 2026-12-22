@@ -34,6 +34,7 @@ const SECTIONS = [
   "add-reference",
   "claude-chat",
   "claude-cards",
+  "autopilot",
   "start-form",
   "home",
   "wardrobe",

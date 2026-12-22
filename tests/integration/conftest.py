@@ -16,6 +16,7 @@ from studio_core.assets import ObjectStore
 from studio_core.db.session import Database
 from studio_core.errors import OrchestratorUnavailable
 from studio_core.lab.backends import BackendPool
+from studio_core.lab.launcher import WorkflowState
 from studio_core.providers.fake import FakeImageBackend, FakeVideoBackend
 from studio_core.providers.registry import load_capabilities
 from tests.conftest import make_settings, make_token
@@ -35,6 +36,9 @@ class RecordingLauncher:
     cancelled: list[uuid.UUID] = field(default_factory=list)
     sheets: list[tuple[uuid.UUID, list[uuid.UUID]]] = field(default_factory=list)
     signals: list[tuple[uuid.UUID, str]] = field(default_factory=list)
+    autopilots: list[uuid.UUID] = field(default_factory=list)
+    sent: list[tuple[str, ...]] = field(default_factory=list)  # (workflow id, signal, args…)
+    paused: bool = False
 
     async def start(self, generation_id: uuid.UUID) -> None:
         if self.down:
@@ -53,6 +57,18 @@ class RecordingLauncher:
     async def signal_sheet(self, sheet_id: uuid.UUID, signal: str) -> bool:
         self.signals.append((sheet_id, signal))
         return self.running
+
+    async def start_autopilot(self, run_id: uuid.UUID) -> None:
+        if self.down:
+            raise OrchestratorUnavailable("cannot reach Temporal: connection refused")
+        self.autopilots.append(run_id)
+
+    async def signal(self, workflow_id: str, signal: str, *args: str) -> bool:
+        self.sent.append((workflow_id, signal, *args))
+        return self.running
+
+    async def state(self, workflow_id: str) -> WorkflowState:
+        return WorkflowState(running=self.running, paused=self.paused)
 
 
 @dataclass

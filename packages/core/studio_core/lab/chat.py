@@ -170,7 +170,16 @@ class GenerationCard(_Stored):
         )
 
 
-Card = Annotated[ComparisonCard | GenerationCard, Field(discriminator="kind")]
+class AutopilotCard(_Stored):
+    """A stop of the Autopilot (L2-09): what to do is read from the run itself."""
+
+    kind: Literal["autopilot"] = "autopilot"
+    run_id: UUID
+    reason: str
+    step: str
+
+
+Card = Annotated[ComparisonCard | GenerationCard | AutopilotCard, Field(discriminator="kind")]
 
 
 class SelectedRef(_Stored):
@@ -274,6 +283,8 @@ def message_text(message: models.ChatMessage) -> str:
     for card in content.cards:
         if isinstance(card, ComparisonCard):
             parts.append(f"[comparison card: {card.verdict}]")
+        elif isinstance(card, AutopilotCard):
+            parts.append(f"[the Autopilot stopped: {card.reason}]")
         else:
             labels = "; ".join(v.label for v in card.variants)
             state = "launched" if card.launched_at else "not launched"

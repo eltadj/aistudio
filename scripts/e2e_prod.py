@@ -100,10 +100,12 @@ def recorded_pool(settings: Settings, transport: httpx.AsyncBaseTransport) -> Ba
 
 async def worker() -> None:
     """`services.worker.main` with the recorded transport."""
-    from recorded_providers import RecordedFal
+    from e2e_api import e2e_llm
+    from recorded_providers import RecordedFal, recorded_claude
 
-    from services.worker.main import build_worker, lab_deps
+    from services.worker.main import build_worker, studio_deps
     from studio_core.assets import S3ObjectStore
+    from studio_core.config import load_llm_config
     from studio_core.db.session import Database
     from studio_core.lab.launcher import connect_temporal
     from studio_core.logging import configure_logging
@@ -116,7 +118,8 @@ async def worker() -> None:
     for sig in (signal.SIGINT, signal.SIGTERM):
         asyncio.get_running_loop().add_signal_handler(sig, stop.set)
     try:
-        deps = lab_deps(settings, db, S3ObjectStore.from_settings(settings))
+        claude = recorded_claude(e2e_llm(), load_llm_config(settings.config_dir))
+        deps = studio_deps(settings, db, S3ObjectStore.from_settings(settings), llm=claude)
         assert deps.media is not None
         fal = RecordedFal(deps.backends.registry, deps.media, journal=journal())
         deps = dataclasses.replace(deps, backends=recorded_pool(settings, fal))

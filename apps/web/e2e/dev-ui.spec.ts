@@ -1178,3 +1178,37 @@ test.describe("component gallery: release", () => {
     await expect(notice.getByRole("button", { name: "Recharger" })).toBeEnabled();
   });
 });
+
+test.describe("component gallery: Autopilot", () => {
+  test("the envelope prices what is ticked, each stop names its next action", async ({ page }) => {
+    await page.goto("/dev/ui");
+    const section = page.getByTestId("section-autopilot");
+    const envelope = section.getByTestId("autopilot-envelope");
+    const start = envelope.getByRole("button", { name: "Démarrer l’Autopilot" });
+    await expect(envelope.getByText("0,79")).toBeVisible();
+    await envelope.getByRole("checkbox", { name: "Planche" }).uncheck();
+    await expect(envelope.getByText("0,38")).toBeVisible();
+    await expect(envelope.getByRole("checkbox", { name: "Fiche" })).toBeDisabled();
+    // A small budget is allowed: it says that it will stop on the way. None is not.
+    const reason = envelope.getByTestId("envelope-reason");
+    await envelope.getByLabel("Budget maximum").fill("0,1");
+    await expect(reason).toContainText("s’arrêtera avant la fin");
+    await expect(start).toBeEnabled();
+    await envelope.getByLabel("Budget maximum").fill("");
+    await expect(reason).toHaveText("Indiquez un budget en dollars.");
+    await expect(start).toBeDisabled();
+
+    const bars = section.getByTestId("autopilot-bar");
+    await expect(bars).toHaveCount(6);
+    await expect(bars.nth(0).getByTestId("autopilot-pause")).toHaveText("Mettre en pause");
+    await expect(bars.nth(1).getByTestId("autopilot-pause")).toHaveText("Reprendre");
+    await expect(bars.nth(2).getByRole("button", { name: "Voir la planche" })).toBeVisible();
+    await expect(bars.nth(3).getByRole("button", { name: "Augmenter et continuer" })).toBeEnabled();
+    await expect(bars.nth(4).getByRole("button", { name: "Réessayer" })).toBeEnabled();
+    await expect(
+      bars.nth(5).getByRole("button", { name: "Vérifier les références" }),
+    ).toBeVisible();
+    await expect(bars.nth(0).getByRole("button", { name: /^Planche en cours/ })).toBeVisible();
+    await expect(section.getByTestId("inbox-stop")).toHaveCount(2);
+  });
+});

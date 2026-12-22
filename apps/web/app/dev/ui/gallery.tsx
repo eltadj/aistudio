@@ -34,6 +34,7 @@ import { EXPRESSIONS, LIGHTINGS, POSES } from "@/lib/meta";
 import type { SelectedItem } from "@/lib/selection";
 import type { PromptDoc } from "@studio/ts-types/ir";
 import { cn } from "@/lib/utils";
+import { AutopilotDemo } from "./autopilot-demo";
 import { ChatCardStatesDemo, ChatConversationDemo } from "./chat-demo";
 import {
   ExplorationCardsDemo,
@@ -829,6 +830,14 @@ export function Gallery() {
         note="Carte lancée (trois générations), Claude qui réfléchit ; carte hors exploration avec un problème bloquant ; un lancement refusé ; un message refusé."
       >
         <ChatCardStatesDemo />
+      </Section>
+
+      <Section
+        id="autopilot"
+        title="Autopilot : enveloppe, frise, arrêts"
+        note="Avant le départ, les étapes et leur prix ; au travail, en pause ; les arrêts et ce que chacun demande ; la carte d’une série dans « Activité », celle du panneau de Claude, et la liste de « À valider »."
+      >
+        <AutopilotDemo />
       </Section>
 
       <Section

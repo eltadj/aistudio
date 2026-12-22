@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { CanonInbox } from "@/components/canon/canon-inbox";
 import { InboxReferences } from "@/components/capsule/inbox-references";
+import { InboxStops } from "@/components/lab/autopilot/inbox-stops";
 import { cn } from "@/lib/utils";
 
 const TABS = {
   references: "Images",
   canon: "Canon",
+  autopilot: "Autopilot",
 } as const;
 
 /** S16 « À valider » (docs/plan.md 17.5): what waits for a person, keyboard first; the tab is
@@ -16,7 +18,7 @@ export default async function InboxPage({
   searchParams: Promise<{ tab?: string }>;
 }) {
   const { tab } = await searchParams;
-  const current = tab === "canon" ? "canon" : "references";
+  const current = tab === "canon" || tab === "autopilot" ? tab : "references";
   return (
     <div className="space-y-4 p-8">
       <h1 className="text-2xl font-semibold">À valider</h1>
@@ -38,7 +40,13 @@ export default async function InboxPage({
         ))}
       </nav>
       <div data-testid="inbox-tab" data-tab={current}>
-        {current === "canon" ? <CanonInbox /> : <InboxReferences />}
+        {current === "canon" ? (
+          <CanonInbox />
+        ) : current === "autopilot" ? (
+          <InboxStops />
+        ) : (
+          <InboxReferences />
+        )}
       </div>
     </div>
   );

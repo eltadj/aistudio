@@ -378,6 +378,30 @@ def test_every_prompt_renders_and_a_missing_variable_is_a_config_error() -> None
     )
     assert "Propose 4 directions for La Lavomatique" in directions and "la nuit" in directions
     assert "60 to 600 characters" in directions
+    # The Autopilot's choice of a concept (L2-09): on what was asked, never a score.
+    asked = {"count": 4, "name": "Arthur", "kind_label": "character", "description": "un gardien"}
+    ranked = prompts.render(
+        "assist/rank_concepts.md",
+        **asked,
+        logline="",
+        traits=[("face", "round, bushy eyebrows")],
+        palette=["teal", "rust"],
+        donts=["glasses"],
+        language_name="French",
+    )
+    assert "Rank 4 concept images of Arthur, a character" in ranked
+    assert "- face: round, bushy eyebrows" in ranked and "- never: glasses" in ranked
+    assert "un gardien" not in ranked and "Give no score" in ranked
+    bare = prompts.render(
+        "assist/rank_concepts.md",
+        **asked,
+        logline="",
+        traits=[],
+        palette=[],
+        donts=[],
+        language_name="French",
+    )
+    assert "- un gardien" in bare and "palette" not in bare
     voice = prompts.render(
         "assist/voice_brief.md",
         name="Zoé",

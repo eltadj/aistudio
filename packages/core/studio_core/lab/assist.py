@@ -171,6 +171,15 @@ class StyleGuideAnswer(_Answer):
     guide: str
 
 
+class RankedImage(_Answer):
+    index: int
+    reason: str
+
+
+class RankingAnswer(_Answer):
+    ranking: list[RankedImage]
+
+
 def _words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z]+", text.casefold()) if len(w) > 2}
 
@@ -245,6 +254,12 @@ def _check_directions(
                 )
     if errors:
         raise CheckFailed(errors)
+
+
+@dataclass(frozen=True)
+class RankedConcept:
+    output_id: UUID
+    reason: str
 
 
 @dataclass(frozen=True)
@@ -387,7 +402,9 @@ class AssistService:
             usd=usd, max_usd=usd * self.config.assist.max_attempts, model=prepared.call.model
         )
 
-    async def run[T: BaseModel, U](self, prepared: Prepared[T, U]) -> AgentRun[U]:
+    async def run[T: BaseModel, U](
+        self, prepared: Prepared[T, U], *, autopilot_run_id: UUID | None = None
+    ) -> AgentRun[U]:
         if self.llm is None:
             raise ProviderUnavailable(
                 "Claude is not configured here (ANTHROPIC_API_KEY is not set)", retryable=False
@@ -402,6 +419,7 @@ class AssistService:
             what=prepared.what,
             max_attempts=self.config.assist.max_attempts,
             scope="lab",
+            autopilot_run_id=autopilot_run_id,
         )
 
     async def universe(self, universe_id: UUID) -> models.Universe:
@@ -714,6 +732,70 @@ class AssistService:
             schema=TagAnswer,
             check=check,
             what="tags for every image",
+        )
+
+    # -------------------------------------------------------------- rank_concepts (L2-09)
+    def estimate_ranking(self, count: int) -> Decimal:
+        """What ranking `count` images would reserve, before they exist."""
+        blank = LLMImage(media_type="image/png", data=b"")
+        call = self._call(
+            "rank_concepts", system="", prompt="", images=[blank] * count, metadata={}
+        )
+        return estimate_call(call, self.config)
+
+    async def prepare_rank_concepts(
+        self, entity_id: UUID, output_ids: Sequence[UUID], *, mode: Mode = "autopilot"
+    ) -> Prepared[RankingAnswer, list[RankedConcept]]:
+        """The concepts of an entity, best first, judged on its profile."""
+        entity = await self._entity(entity_id)
+        universe = await self._universe(entity.universe_id)
+        outputs = await self._outputs(output_ids)
+        images = await self._images([o.asset_id for o in outputs])
+        stored = await self.session.scalar(
+            select(models.EntityProfile.profile)
+            .where(models.EntityProfile.entity_id == entity.id)
+            .order_by(models.EntityProfile.revision.desc())
+            .limit(1)
+        )
+        profile = EntityProfile.model_validate(stored) if stored else None
+        prompt = self.prompts.render(
+            "assist/rank_concepts.md",
+            count=len(outputs),
+            name=entity.name,
+            kind_label=entity.kind,
+            logline=profile.logline if profile else "",
+            traits=[*profile.core.items(), *profile.surface.items()] if profile else [],
+            palette=profile.palette if profile else [],
+            donts=profile.donts if profile else [],
+            description=entity.description_short or entity.name,
+            language_name=self.config.assist.creator_language,
+        )
+
+        def check(answer: RankingAnswer) -> list[RankedConcept]:
+            indexes = [r.index for r in answer.ranking]
+            if sorted(indexes) != list(range(1, len(outputs) + 1)):
+                raise CheckFailed(
+                    [f"ranking: give each image exactly once, indexes 1 to {len(outputs)}"]
+                )
+            if any(not r.reason.strip() for r in answer.ranking):
+                raise CheckFailed(["ranking.reason: must not be empty"])
+            return [
+                RankedConcept(output_id=outputs[r.index - 1].id, reason=r.reason.strip())
+                for r in answer.ranking
+            ]
+
+        return Prepared(
+            action="rank_concepts",
+            call=self._call(
+                "rank_concepts",
+                system=await self._art_director(universe, mode),
+                prompt=prompt,
+                images=images,
+                metadata={"universe_id": universe.id, "entity_id": entity.id},
+            ),
+            schema=RankingAnswer,
+            check=check,
+            what="a ranking of every image",
         )
 
     async def store_suggestions(self, suggestions: Sequence[SuggestedTags]) -> None:

@@ -39,6 +39,8 @@ assist:
     # style images a person adopts.
     style_directions: { agent: art_director, max_tokens: 4000, effort: medium }
     style_guide: { agent: art_director, max_tokens: 4000, effort: medium }
+    # L2-09: the concepts of an Autopilot run, best first, against the profile.
+    rank_concepts: { agent: art_director, max_tokens: 4000, effort: medium }
 
 # Claude's panel (POST /chat, ticket L1-12): the art director in the Lab and the library.
 # One turn is one structured answer: a reply and its cards. The images of the selection

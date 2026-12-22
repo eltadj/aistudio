@@ -7,10 +7,12 @@ launcher with one that records the calls, or point it at a test Temporal server.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import Protocol
+from dataclasses import dataclass
+from datetime import timedelta
+from typing import Any, Protocol
 from uuid import UUID
 
-from temporalio.client import Client
+from temporalio.client import Client, WorkflowExecutionStatus, WorkflowQueryFailedError
 from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError, RPCStatusCode
 
@@ -19,16 +21,27 @@ from studio_core.errors import OrchestratorUnavailable
 from studio_core.lab.orchestration import (
     CANCEL_SIGNAL,
     CHARACTER_SHEET_WORKFLOW,
+    LAB_AUTOPILOT_WORKFLOW,
     LAB_GENERATION_WORKFLOW,
+    STATUS_QUERY,
     CharacterSheetInput,
+    LabAutopilotInput,
     LabGenerationInput,
     character_sheet_workflow_id,
+    lab_autopilot_workflow_id,
     lab_generation_workflow_id,
 )
 from studio_core.logging import get_logger
 from studio_core.settings import Settings
 
 log = get_logger("lab.launcher")
+QUERY_TIMEOUT = timedelta(seconds=10)  # a worker answers a query at once, or not at all
+
+
+@dataclass(frozen=True)
+class WorkflowState:
+    running: bool
+    paused: bool = False
 
 
 class GenerationLauncher(Protocol):
@@ -42,6 +55,16 @@ class GenerationLauncher(Protocol):
 
     async def signal_sheet(self, sheet_id: UUID, signal: str) -> bool:
         """`pause`, `resume` or `cancel`; False when the sheet no longer runs."""
+        ...
+
+    async def start_autopilot(self, run_id: UUID) -> None: ...
+
+    async def signal(self, workflow_id: str, signal: str, *args: Any) -> bool:
+        """Any signal of any workflow; False when it no longer runs."""
+        ...
+
+    async def state(self, workflow_id: str) -> WorkflowState:
+        """Whether a workflow runs, and whether it is paused."""
         ...
 
 
@@ -93,15 +116,7 @@ class TemporalLauncher:
         log.info("lab.workflow_started", generation_id=str(generation_id))
 
     async def cancel(self, generation_id: UUID) -> bool:
-        client = await self._get_client()
-        handle = client.get_workflow_handle(lab_generation_workflow_id(generation_id))
-        try:
-            await handle.signal(CANCEL_SIGNAL)
-        except RPCError as exc:
-            if exc.status == RPCStatusCode.NOT_FOUND:
-                return False
-            raise OrchestratorUnavailable(f"cannot cancel the generation: {exc.message}") from exc
-        return True
+        return await self.signal(lab_generation_workflow_id(generation_id), CANCEL_SIGNAL)
 
     async def start_sheet(self, sheet_id: UUID, generation_ids: list[UUID]) -> None:
         client = await self._get_client()
@@ -120,12 +135,45 @@ class TemporalLauncher:
         log.info("lab.sheet_started", sheet_id=str(sheet_id), sets=len(generation_ids))
 
     async def signal_sheet(self, sheet_id: UUID, signal: str) -> bool:
+        return await self.signal(character_sheet_workflow_id(sheet_id), signal)
+
+    async def start_autopilot(self, run_id: UUID) -> None:
         client = await self._get_client()
-        handle = client.get_workflow_handle(character_sheet_workflow_id(sheet_id))
         try:
-            await handle.signal(signal)
+            await client.start_workflow(
+                LAB_AUTOPILOT_WORKFLOW,
+                LabAutopilotInput.of(run_id, self.config),
+                id=lab_autopilot_workflow_id(run_id),
+                task_queue=self.task_queue,
+            )
+        except WorkflowAlreadyStartedError:
+            log.info("lab.autopilot_already_started", run_id=str(run_id))
+            return
+        except RPCError as exc:
+            raise OrchestratorUnavailable(f"cannot start the Autopilot: {exc.message}") from exc
+        log.info("lab.autopilot_started", run_id=str(run_id))
+
+    async def signal(self, workflow_id: str, signal: str, *args: Any) -> bool:
+        client = await self._get_client()
+        handle = client.get_workflow_handle(workflow_id)
+        try:
+            await handle.signal(signal, args=list(args))
         except RPCError as exc:
             if exc.status == RPCStatusCode.NOT_FOUND:
                 return False
-            raise OrchestratorUnavailable(f"cannot {signal} the sheet: {exc.message}") from exc
+            raise OrchestratorUnavailable(f"cannot {signal} {workflow_id}: {exc.message}") from exc
         return True
+
+    async def state(self, workflow_id: str) -> WorkflowState:
+        client = await self._get_client()
+        handle = client.get_workflow_handle(workflow_id)
+        try:
+            described = await handle.describe()
+            if described.status != WorkflowExecutionStatus.RUNNING:
+                return WorkflowState(running=False)
+            told = await handle.query(STATUS_QUERY, rpc_timeout=QUERY_TIMEOUT)
+        except (RPCError, WorkflowQueryFailedError) as exc:
+            if isinstance(exc, RPCError) and exc.status == RPCStatusCode.NOT_FOUND:
+                return WorkflowState(running=False)
+            raise OrchestratorUnavailable(f"cannot read {workflow_id}: {exc}") from exc
+        return WorkflowState(running=True, paused=bool(told.get("paused", False)))

@@ -144,3 +144,7 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-22 · L2-07 · Un seul son à la fois dans toute la console. Importer l’enregistrement d’une vraie personne pour en faire une voix n’est pas proposé (plan, section 19).
 - 2026-12-22 · L2-08 · « Mouvements » est un ensemble de la planche dont chaque case est un clip de 4 s (ADR 0011), non coché par défaut parce qu’une vidéo coûte plus qu’une image. Le modèle de vidéo est le premier disponible.
 - 2026-12-22 · L2-08 · La route de fal pour une vidéo nouvelle ne prend pas de vidéo de référence : le studio le dit avant le devis. Un mouvement se rejoue en modifiant le clip, entier ou en partie, depuis la visionneuse.
+- 2026-12-22 · L2-09 · Une conduite de l’Autopilot est une ligne (`autopilot_runs`, ADR 0012) ; s’arrêter finit son workflow, continuer en lance un autre. Changer d’enveloppe est un geste de la personne, jamais d’un agent.
+- 2026-12-22 · L2-09 · L’Autopilot choisit un concept pour avancer (`assist.rank_concepts`, une phrase par image, sans note) ; « Me laisser choisir le concept » l’arrête là. Il propose des voix et n’en choisit aucune.
+- 2026-12-22 · L2-09 · `replace_reference` et `regenerate` (plan 16) portent sur un plan d’épisode : ils arrivent avec M5. Une série de voix n’accepte pas `amend` : la réplique est ce qu’on compare.
+- 2026-12-22 · L2-09 · « Auto » n’apparaît que dans un parcours guidé : ailleurs, il ne menait rien.

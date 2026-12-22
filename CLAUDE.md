@@ -191,6 +191,14 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   `config/lab_presets.yaml`), role `motion`, checked by `lab/motion.py` on promotion; never test « a sheet is images » by
   the media of one set, read `SheetSetOut.media`. `supports.reference_videos` says a NEW video takes a reference video
   (fal: no; replay a movement by editing the whole clip, « Modifier la vidéo »).
+  Autopilot (L2-09, ADR 0012): `lab/autopilot.py` (`AutopilotService`: estimate, `decide`, stops worded in `stop_words`)
+  is conducted by `LabAutopilotWorkflow` (`services/worker/workflows/lab_autopilot.py`: ask, launch, wait); a run is an
+  `autopilot_runs` row, its envelope a cap of `BudgetGuard` (`autopilot_run_id` on every reservation). A row the guard's own
+  transaction refers to is locked with `with_for_update(key_share=True)`. Signals go through `POST /workflows/{id}/signal`
+  (`WORKFLOW_SIGNALS`, `launcher.signal`). API and worker build services from `studio_core/deps.py` (`StudioDeps`); a set
+  of generations is announced (`lab/jobs.py` `announce`) before its workflow starts. Screen: `components/lab/autopilot`
+  (`EnvelopeBox`, `RunBar` replaces the `NextBar` and hosts the `NextSlot`), `lib/autopilot.ts`; a person's decision
+  invalidates `["autopilot"]`. « Auto » is offered only where it conducts something (`ModeContext.conducts`).
   Workspace (ST-21, mockups in `docs/ux/st-21`): the chosen image is the stage (`lab/inspector.tsx`, `CellStage` for a
   sheet), its technical details folded; the composer is docked. A journey shows phases (`journeyPhases(kind)`,
   `JourneyPhases` and `JourneyViews`) and one `NextBar` (what is done, what is left, the one next action; words in

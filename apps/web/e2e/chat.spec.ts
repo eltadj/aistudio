@@ -149,17 +149,16 @@ test("two outputs compared, each cited; three variants priced, launched only by 
   expect(await generationCount(page, explorationId)).toBe(1);
   await expect(groups(page)).toHaveCount(1);
 
-  // In Director and in Auto too, a proposal waits for the click.
-  for (const mode of ["Director", "Auto"]) {
-    await page.getByTestId("mode-switcher").getByRole("radio", { name: mode }).click();
-    await expect(
-      page.getByTestId("mode-switcher").getByRole("radio", { name: mode }),
-    ).toHaveAttribute("aria-checked", "true");
-    const other = await ask(page, "Propose 2 variantes de @Mira");
-    expect(other.body.mode).toBe(mode === "Auto" ? "autopilot" : "director");
-    await expect(other.answer.getByTestId("card-variant")).toHaveCount(2);
-    await expect(other.answer.getByTestId("chat-card")).toHaveAttribute("data-launched", "false");
-  }
+  // In Director too, a proposal waits for the click. « Auto » conducts a guided journey (L2-09):
+  // it is not offered here.
+  const modes = page.getByTestId("mode-switcher").getByRole("radio");
+  await expect(modes).toHaveText(["Director", "Copilot"]);
+  await modes.filter({ hasText: "Director" }).click();
+  await expect(modes.filter({ hasText: "Director" })).toHaveAttribute("aria-checked", "true");
+  const other = await ask(page, "Propose 2 variantes de @Mira");
+  expect(other.body.mode).toBe("director");
+  await expect(other.answer.getByTestId("card-variant")).toHaveCount(2);
+  await expect(other.answer.getByTestId("chat-card")).toHaveAttribute("data-launched", "false");
   expect(await generationCount(page, explorationId)).toBe(1);
 
   // « Lancer » on the three variants: three generations, live in the gallery.
@@ -180,7 +179,7 @@ test("two outputs compared, each cited; three variants priced, launched only by 
 
   // The conversation is the exploration's: it is still there after a reload.
   await page.reload();
-  await expect(answers(page)).toHaveCount(4);
+  await expect(answers(page)).toHaveCount(3);
   await expect(answers(page).nth(1).getByTestId("chat-card")).toHaveAttribute(
     "data-launched",
     "true",

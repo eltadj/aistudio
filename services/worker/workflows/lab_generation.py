@@ -18,9 +18,10 @@ from typing import Any
 
 from temporalio import workflow
 from temporalio.common import RetryPolicy
-from temporalio.exceptions import ActivityError, ApplicationError, TimeoutError
+from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
+    from services.worker.workflows.common import activity_failure, retry_policy
     from studio_core.lab.orchestration import (
         CANCEL_SIGNAL,
         LAB_COLLECT,
@@ -31,7 +32,6 @@ with workflow.unsafe.imports_passed_through():
         LAB_RUN,
         LAB_SETTLE,
         LAB_SUBMIT,
-        NON_RETRYABLE_ERRORS,
         GenerationFailure,
         LabGenerationInput,
         PreparedGeneration,
@@ -66,14 +66,7 @@ class LabGenerationWorkflow:
 
     @workflow.run
     async def run(self, params: LabGenerationInput) -> str:
-        r = params.retry
-        self.retry = RetryPolicy(
-            initial_interval=timedelta(seconds=r.initial_interval_s),
-            backoff_coefficient=r.backoff,
-            maximum_interval=timedelta(seconds=r.max_interval_s),
-            maximum_attempts=r.max_attempts,
-            non_retryable_error_types=list(NON_RETRYABLE_ERRORS),
-        )
+        self.retry = retry_policy(params.retry)
         gid = params.generation_id
         step = params.step_timeout_s
         try:
@@ -117,14 +110,8 @@ class LabGenerationWorkflow:
 
     @staticmethod
     def _failure(err: ActivityError) -> tuple[str, GenerationFailure]:
-        cause = err.cause
-        if isinstance(cause, ApplicationError):
-            details = cause.details[0] if cause.details else None
-            failure = GenerationFailure.of(details, cause.message)
-            return ("budget_blocked" if cause.type == "BudgetExceeded" else "failed"), failure
-        if isinstance(cause, TimeoutError):
-            return "failed", GenerationFailure("timeout", str(cause), retryable=True)
-        return "failed", GenerationFailure("internal_error", str(cause or err))
+        kind, failure = activity_failure(err)
+        return ("budget_blocked" if kind == "BudgetExceeded" else "failed"), failure
 
     async def _end(
         self, params: LabGenerationInput, status: str, failure: GenerationFailure | None

@@ -401,6 +401,7 @@ def answers_by_schema() -> dict[str, tuple[str, type[BaseModel]]]:
         "assist.location_directions": assist.DirectionsAnswer,
         "assist.style_directions": assist.StyleDirectionsAnswer,
         "assist.style_guide": assist.StyleGuideAnswer,
+        "assist.rank_concepts": assist.RankingAnswer,
         "chat.lab": chat.ChatAnswer,
     }
     return {

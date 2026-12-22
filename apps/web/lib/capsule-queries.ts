@@ -48,6 +48,7 @@ function useRefresh() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["entities"] }),
       queryClient.invalidateQueries({ queryKey: ["generations"] }),
+      queryClient.invalidateQueries({ queryKey: ["autopilot"] }),
     ]);
 }
 

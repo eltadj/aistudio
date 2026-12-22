@@ -9,7 +9,14 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 
-from services.api.deps import ActorDep, SessionDep, UiConfigDep, UserDep, require_user
+from services.api.deps import (
+    ActorDep,
+    LauncherDep,
+    SessionDep,
+    UiConfigDep,
+    UserDep,
+    require_user,
+)
 from services.api.idempotency import IdempotencyDep
 from services.api.pagination import (
     DEFAULT_LIMIT,
@@ -19,6 +26,7 @@ from services.api.pagination import (
     decode_cursor,
     encode_cursor,
 )
+from services.api.routers.autopilot import AutopilotDep
 from services.api.schemas import (
     CapsuleItemOut,
     ConceptIn,
@@ -37,6 +45,7 @@ from studio_core.db import models
 from studio_core.errors import NotFound
 from studio_core.lab.explorations import UNSET, ExplorationService
 from studio_core.lab.journey import JourneyService
+from studio_core.lab.orchestration import SET_MODE_SIGNAL, lab_autopilot_workflow_id
 
 router = APIRouter(tags=["explorations"], dependencies=[Depends(require_user)])
 
@@ -116,10 +125,13 @@ async def update_exploration(
     body: ExplorationPatch,
     session: SessionDep,
     ui: UiConfigDep,
+    autopilot: AutopilotDep,
+    launcher: LauncherDep,
     idem: IdempotencyDep,
 ) -> JSONResponse:
     """Title, mode, brief, Autopilot envelope, pinned references, archiving, journey step.
-    An archived exploration only accepts `status: active`."""
+    An archived exploration only accepts `status: active`. Choosing another mode, or archiving
+    it, takes the exploration back from the Autopilot: its run ends, what it made stays."""
     if (replay := await idem.replay(session)) is not None:
         return replay
     given = body.model_fields_set
@@ -135,7 +147,18 @@ async def update_exploration(
         step=body.step,
     )
     [summary] = await service.summaries([exploration])
-    return await idem.respond(session, 200, ExplorationOut.of(summary))
+    taken_back = None
+    if body.mode not in (None, "autopilot") or body.status == "archived":
+        run = await autopilot.latest(exploration_id)
+        if run is not None and run.status in models.AUTOPILOT_OPEN:
+            taken_back = await autopilot.close(run.id)
+    response = await idem.respond(session, 200, ExplorationOut.of(summary))
+    if taken_back is not None:
+        await session.commit()
+        await launcher.signal(
+            lab_autopilot_workflow_id(taken_back.id), SET_MODE_SIGNAL, body.mode or "copilot"
+        )
+    return response
 
 
 @router.post("/explorations/{exploration_id}/concept", response_model=ConceptOut)

@@ -67,6 +67,7 @@ from studio_core.lab.assist import AssistService
 from studio_core.lab.backends import BackendPool
 from studio_core.lab.chat import (
     AssistantContent,
+    AutopilotCard,
     ChatScope,
     ChatService,
     ComparisonCard,
@@ -212,7 +213,7 @@ async def message_out(
         if ids
         else {}
     )
-    cards: list[ComparisonCardOut | GenerationCardOut] = []
+    cards: list[ComparisonCardOut | GenerationCardOut | AutopilotCard] = []
     for card in content.cards:
         if isinstance(card, GenerationCard):
             estimate = None
@@ -223,6 +224,8 @@ async def message_out(
                     **card.model_dump(), estimate=estimate, total_usd=float(card.estimated_usd)
                 )
             )
+        elif isinstance(card, AutopilotCard):
+            cards.append(card)
         else:
             cards.append(
                 ComparisonCardOut(

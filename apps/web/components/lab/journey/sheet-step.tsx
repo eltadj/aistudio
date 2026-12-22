@@ -56,6 +56,7 @@ import {
   useSheetEstimate,
   useSheetSignal,
 } from "@/lib/journey-queries";
+import { useWorkflow } from "@/lib/autopilot-queries";
 import { journeyWords } from "@/lib/journey-words";
 import {
   type Exploration,
@@ -580,12 +581,15 @@ export function SheetStep({
   generations,
   models,
   disabled,
+  conducted = false,
   onChooseConcept,
 }: {
   exploration: Exploration;
   generations: readonly Generation[];
   models: readonly Model[];
   disabled: boolean;
+  /** The Autopilot is making it. */
+  conducted?: boolean;
   onChooseConcept: () => void;
 }) {
   const images = useMemo(() => models.filter((m) => m.kind === "image"), [models]);
@@ -596,7 +600,6 @@ export function SheetStep({
   const [extras, setExtras] = useState<Record<string, string[]>>({});
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState(false);
-  const [paused, setPaused] = useState(false);
   /** The sets to make: open until a first sheet exists, then behind « Ajouter des images ». */
   const [setupOpen, setSetupOpen] = useState<boolean | null>(null);
 
@@ -644,6 +647,12 @@ export function SheetStep({
     [generations, choices.data, available, capsule.data, exploration.entity_id],
   );
   const sheetId = board.latestSheetId;
+  // Paused here or from « Activité »: the set says it.
+  const work = useWorkflow(
+    `character-sheet-${sheetId}`,
+    Boolean(sheetId) && board.running && !conducted,
+  );
+  const paused = work.data?.paused ?? false;
   const running = board.running;
   const perCell = cellPrices(all.data?.sets ?? [], available);
   const library = useMemo(
@@ -679,7 +688,6 @@ export function SheetStep({
       {
         onSettled: () => setConfirming(false),
         onSuccess: () => {
-          setPaused(false);
           setSetupOpen(null);
         },
       },
@@ -712,7 +720,6 @@ export function SheetStep({
       sets,
       confirm_usd: Math.ceil(usd * 1e6) / 1e6,
     });
-    setPaused(false);
   };
   /** An image in doubt asks first, unless its doubts were beside the button (`confirm`). */
   const validate = async (cell: CellTarget, output: GenerationOutput, confirm = false) => {
@@ -786,7 +793,7 @@ export function SheetStep({
     if (!chosen.includes(set)) setTicked([...chosen, set]);
   };
   const send_signal = (s: "pause" | "resume" | "cancel") =>
-    sheetId && signal.mutate({ sheetId, signal: s }, { onSuccess: () => setPaused(s === "pause") });
+    sheetId && signal.mutate({ sheetId, signal: s });
 
   const started = board.sets.length > 0;
   const dated = datedCells(board.sets, concept);
@@ -978,6 +985,7 @@ export function SheetStep({
           sheetId={sheetId ?? ""}
           board={board}
           paused={paused}
+          conducted={conducted}
           busy={signal.isPending}
           error={
             signal.isError
@@ -1162,6 +1170,7 @@ export function SheetProgress({
   sheetId,
   board,
   paused,
+  conducted = false,
   busy,
   error,
   onSignal,
@@ -1177,6 +1186,8 @@ export function SheetProgress({
   sheetId: string;
   board: SheetBoard;
   paused: boolean;
+  /** The Autopilot makes it: its bar pauses it, not the sheet. */
+  conducted?: boolean;
   busy: boolean;
   error: string | null;
   onSignal: (signal: "pause" | "resume" | "cancel") => void;
@@ -1368,7 +1379,7 @@ export function SheetProgress({
             {relaunch.usd !== null && <CostChip usd={relaunch.usd} state="estimate" />}
           </Button>
         )}
-        {running && (
+        {running && !conducted && (
           <>
             {paused ? (
               <Button variant="outline" disabled={busy} onClick={() => onSignal("resume")}>

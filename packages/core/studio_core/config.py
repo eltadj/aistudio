@@ -180,10 +180,28 @@ class JobsConfig(BaseModel):
     recent_h: float = Field(default=24, gt=0)
 
 
+class AutopilotConfig(BaseModel):
+    """The Autopilot of the guided journeys (L2-09): its envelope when nobody changes it, and
+    what it makes at each step."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    budget_usd: Decimal = Field(default=Decimal(2), gt=0)
+    max_steps: int = Field(default=20, ge=1, le=200)
+    stop_at: float = Field(default=0.8, gt=0, le=1)  # share of the budget that stops it
+    concepts: int = Field(default=4, ge=1, le=8)
+    keep: int = Field(default=2, ge=1, le=8)  # concepts Claude keeps, the first one chosen
+    voices: int = Field(default=3, ge=1, le=6)
+    voice_line: str = Field(default="Bonjour, je m’appelle {name}.", min_length=1)
+    sheets: dict[str, tuple[str, ...]] = Field(default_factory=dict)  # sets by kind
+
+
 class UiConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     confirm_above_usd: Decimal = Field(ge=0)
+    default_mode: Literal["director", "copilot", "autopilot"] = "copilot"
+    autopilot: AutopilotConfig = Field(default_factory=AutopilotConfig)
     mentions: MentionsConfig = Field(default_factory=MentionsConfig)
     library: LibraryConfig = Field(default_factory=LibraryConfig)
     drafts: DraftsConfig = Field(default_factory=DraftsConfig)
@@ -329,6 +347,8 @@ class LabPresetsConfig(BaseModel):
         "no split panels, no text.",
         min_length=1,
     )
+    # How a person's instruction, given while images are being made, joins their words (L2-09).
+    amendment: str = Field(default="Also: {instruction}.", pattern=r"\{instruction\}")
     # Closes the prompt of a clip instead.
     sheet_single_clip: str = Field(
         default="One continuous shot of one character only, fixed camera: no cut, no split "
@@ -460,6 +480,7 @@ class WorkflowsConfig(BaseModel):
 
     retry: RetryConfig
     lab_generation: LabGenerationConfig
+    think_timeout_s: float = Field(default=600, gt=0)  # a step Claude does, its attempts included
 
 
 class ReadyVoice(BaseModel):
@@ -540,6 +561,7 @@ AssistAction = Literal[
     "location_directions",
     "style_directions",
     "style_guide",
+    "rank_concepts",
 ]
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 

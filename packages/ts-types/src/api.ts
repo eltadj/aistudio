@@ -307,6 +307,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/autopilot-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Runs
+         * @description Runs by state, latest first. By default the open ones: running, paused or stopped.
+         */
+        get: operations["list_runs_api_v1_autopilot_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/autopilot-runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Run */
+        get: operations["get_run_api_v1_autopilot_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/autopilot-runs/{run_id}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Continue Run
+         * @description Goes on after a stop, with the person's decision: a larger envelope, another
+         *     instruction, or simply their agreement to an image the checks doubt.
+         */
+        post: operations["continue_run_api_v1_autopilot_runs__run_id__continue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/budget": {
         parameters: {
             query?: never;
@@ -1103,9 +1161,55 @@ export interface paths {
         /**
          * Update Exploration
          * @description Title, mode, brief, Autopilot envelope, pinned references, archiving, journey step.
-         *     An archived exploration only accepts `status: active`.
+         *     An archived exploration only accepts `status: active`. Choosing another mode, or archiving
+         *     it, takes the exploration back from the Autopilot: its run ends, what it made stays.
          */
         patch: operations["update_exploration_api_v1_explorations__exploration_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/explorations/{exploration_id}/autopilot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Current Autopilot
+         * @description The latest run of an exploration, whatever its state; null when there was none.
+         */
+        get: operations["current_autopilot_api_v1_explorations__exploration_id__autopilot_get"];
+        put?: never;
+        /**
+         * Start Autopilot
+         * @description « Démarrer »: the journey is conducted inside this envelope. It never validates a
+         *     reference, chooses an official one nor enters the canon.
+         */
+        post: operations["start_autopilot_api_v1_explorations__exploration_id__autopilot_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/explorations/{exploration_id}/autopilot/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Autopilot
+         * @description What each step would make and cost, and the envelope proposed. Nothing is written.
+         */
+        post: operations["estimate_autopilot_api_v1_explorations__exploration_id__autopilot_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/explorations/{exploration_id}/character-sheet": {
@@ -1888,6 +1992,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workflows/{workflow_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Workflow
+         * @description Whether a workflow runs, whether it is paused, and the signals it answers to.
+         */
+        get: operations["get_workflow_api_v1_workflows__workflow_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workflows/{workflow_id}/signal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signal Workflow
+         * @description 409 when it no longer runs (nothing left to pause or amend); cancelling something that
+         *     has no workflow any more ends it here.
+         */
+        post: operations["signal_workflow_api_v1_workflows__workflow_id__signal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2029,6 +2174,177 @@ export interface components {
             requires_confirmation: boolean;
         };
         /**
+         * AutopilotCard
+         * @description A stop of the Autopilot (L2-09): what to do is read from the run itself.
+         */
+        AutopilotCard: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "autopilot";
+            /** Reason */
+            reason: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Step */
+            step: string;
+        };
+        /** AutopilotContinueIn */
+        AutopilotContinueIn: {
+            /** Budget Usd */
+            budget_usd?: number | string | null;
+            /**
+             * Instruction
+             * @description Joins the words of the next images; '' drops it
+             */
+            instruction?: string | null;
+            /** Max Steps */
+            max_steps?: number | null;
+        };
+        /** AutopilotEstimateOut */
+        AutopilotEstimateOut: {
+            /** Max Steps */
+            max_steps: number;
+            /** Steps */
+            steps: components["schemas"]["PlannedStepOut"][];
+            /**
+             * Stop At
+             * @description Share of the budget that stops a run
+             */
+            stop_at: number;
+            /** Suggested Budget Usd */
+            suggested_budget_usd: number;
+            /**
+             * Usd
+             * @description All of them
+             */
+            usd: number;
+        };
+        /** AutopilotRunOut */
+        AutopilotRunOut: {
+            /** Actions */
+            actions: number;
+            budget: components["schemas"]["CapUsageOut"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            envelope: components["schemas"]["Envelope-Output"];
+            /**
+             * Exploration Id
+             * Format: uuid
+             */
+            exploration_id: string;
+            /** Exploration Title */
+            exploration_title: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Instruction */
+            instruction: string;
+            /**
+             * Ready
+             * @description Stopped, and what it waited for is done: it can continue
+             */
+            ready: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "paused" | "stopped" | "completed" | "cancelled";
+            /** Steps */
+            steps: components["schemas"]["AutopilotStepOut"][];
+            stop: components["schemas"]["AutopilotStopOut"] | null;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Workflow Id */
+            workflow_id: string;
+        };
+        /** AutopilotRunsOut */
+        AutopilotRunsOut: {
+            /** Items */
+            items: components["schemas"]["AutopilotRunOut"][];
+        };
+        /** AutopilotStepOut */
+        AutopilotStepOut: {
+            /** Actions */
+            actions: number;
+            /**
+             * Cost Usd
+             * @description Settled so far
+             */
+            cost_usd: number;
+            /**
+             * Estimated Usd
+             * @description As priced at the start
+             */
+            estimated_usd: number;
+            /** Generation Ids */
+            generation_ids: string[];
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "profile" | "concepts" | "sheet" | "voices";
+            /**
+             * Note
+             * @description What Claude says of its choice
+             */
+            note: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "planned" | "running" | "done" | "skipped";
+        };
+        /** AutopilotStopOut */
+        AutopilotStopOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Detail
+             * @description What to do now
+             */
+            detail: string;
+            /**
+             * Output Ids
+             * @description Images to look at
+             */
+            output_ids: string[];
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "envelope" | "actions" | "content_policy" | "failed" | "cancelled" | "concept" | "doubt" | "references" | "canon";
+            /** Step */
+            step: string;
+            /**
+             * Title
+             * @description What happened, in the creator's words
+             */
+            title: string;
+        };
+        /**
          * Brief
          * @description `explorations.brief`: what the person wrote (mentions included) and imported.
          */
@@ -2137,7 +2453,7 @@ export interface components {
              * Scope
              * @enum {string}
              */
-            scope: "episode" | "lab" | "daily";
+            scope: "episode" | "lab" | "daily" | "envelope";
             /**
              * Spent Usd
              * @description Settled (today, for a daily cap)
@@ -2708,7 +3024,7 @@ export interface components {
              * Cards
              * @description Claude's proposals, applied by a person
              */
-            cards: (components["schemas"]["ComparisonCardOut"] | components["schemas"]["GenerationCardOut"])[];
+            cards: (components["schemas"]["ComparisonCardOut"] | components["schemas"]["GenerationCardOut"] | components["schemas"]["AutopilotCard"])[];
             /** Cost Usd */
             cost_usd: number | null;
             /**
@@ -3543,7 +3859,10 @@ export interface components {
         };
         /**
          * Envelope
-         * @description Limits of an Autopilot run (plan, section 17.6): budget, steps, stop conditions.
+         * @description Limits of an Autopilot run (docs/plan.md 17.10): the most it may spend, how many paid
+         *     actions, the journey steps it may do, and when it stops besides the cases that always stop
+         *     it: `concept` leaves the choice of the concept to the person, `doubt` stops on an image the
+         *     checks suspect.
          */
         "Envelope-Input": {
             /** Budget Usd */
@@ -3553,12 +3872,30 @@ export interface components {
              * @default 20
              */
             max_steps: number;
-            /** Stop On */
-            stop_on?: string[];
+            /**
+             * Steps
+             * @default [
+             *       "profile",
+             *       "concepts",
+             *       "sheet",
+             *       "voices"
+             *     ]
+             */
+            steps: ("profile" | "concepts" | "sheet" | "voices")[];
+            /**
+             * Stop On
+             * @default [
+             *       "doubt"
+             *     ]
+             */
+            stop_on: ("concept" | "doubt")[];
         };
         /**
          * Envelope
-         * @description Limits of an Autopilot run (plan, section 17.6): budget, steps, stop conditions.
+         * @description Limits of an Autopilot run (docs/plan.md 17.10): the most it may spend, how many paid
+         *     actions, the journey steps it may do, and when it stops besides the cases that always stop
+         *     it: `concept` leaves the choice of the concept to the person, `doubt` stops on an image the
+         *     checks suspect.
          */
         "Envelope-Output": {
             /** Budget Usd */
@@ -3568,8 +3905,23 @@ export interface components {
              * @default 20
              */
             max_steps: number;
-            /** Stop On */
-            stop_on?: string[];
+            /**
+             * Steps
+             * @default [
+             *       "profile",
+             *       "concepts",
+             *       "sheet",
+             *       "voices"
+             *     ]
+             */
+            steps: ("profile" | "concepts" | "sheet" | "voices")[];
+            /**
+             * Stop On
+             * @default [
+             *       "doubt"
+             *     ]
+             */
+            stop_on: ("concept" | "doubt")[];
         };
         /** EpisodePublished */
         EpisodePublished: {
@@ -4609,6 +4961,11 @@ export interface components {
             /** Estimate Usd */
             estimate_usd?: string | null;
             /**
+             * Group
+             * @description The set it belongs to (Vues…)
+             */
+            group?: string | null;
+            /**
              * Id
              * Format: uuid
              */
@@ -4630,6 +4987,11 @@ export interface components {
             thumbnail_asset_id?: string | null;
             /** Total */
             total?: number | null;
+            /**
+             * Workflow Id
+             * @description What pauses, amends or cancels it (POST /workflows/{id}/signal)
+             */
+            workflow_id?: string | null;
         };
         /** KnowledgeGained */
         KnowledgeGained: {
@@ -5435,6 +5797,29 @@ export interface components {
              * @description @Image1, @Video1… as the prompt names it
              */
             tag: string;
+        };
+        /**
+         * PlannedStepOut
+         * @description A step of the envelope box, before the start.
+         */
+        PlannedStepOut: {
+            /**
+             * Actions
+             * @description Paid actions: calls to Claude and generations
+             */
+            actions: number;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "profile" | "concepts" | "sheet" | "voices";
+            /**
+             * Needed
+             * @description False: this journey already has it
+             */
+            needed: boolean;
+            /** Usd */
+            usd: number;
         };
         /** PresignedUploadOut */
         PresignedUploadOut: {
@@ -6468,7 +6853,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "generation.updated" | "output.added" | "entity.updated" | "job.progress" | "autopilot.stopped";
+            type: "generation.updated" | "output.added" | "entity.updated" | "job.progress" | "autopilot.stopped" | "workflow.progress";
             /** Universe Id */
             universe_id: string | null;
         };
@@ -7143,6 +7528,38 @@ export interface components {
              * @description Capsule version in force from the story time chosen
              */
             version: number;
+        };
+        /** WorkflowOut */
+        WorkflowOut: {
+            /** Id */
+            id: string;
+            /** Paused */
+            paused: boolean;
+            /** Running */
+            running: boolean;
+            /**
+             * Signals
+             * @description What it answers to now
+             */
+            signals: string[];
+        };
+        /** WorkflowSignalIn */
+        WorkflowSignalIn: {
+            /**
+             * Instruction
+             * @description For amend
+             */
+            instruction?: string | null;
+            /**
+             * Mode
+             * @description For set_mode
+             */
+            mode?: ("director" | "copilot" | "autopilot") | null;
+            /**
+             * Signal
+             * @enum {string}
+             */
+            signal: "pause" | "resume" | "cancel" | "amend" | "set_mode";
         };
         /**
          * WorkingCopyOut
@@ -8025,6 +8442,140 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_runs_api_v1_autopilot_runs_get: {
+        parameters: {
+            query?: {
+                universe_id?: string | null;
+                status?: ("running" | "paused" | "stopped" | "completed" | "cancelled")[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutopilotRunsOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_run_api_v1_autopilot_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutopilotRunOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    continue_run_api_v1_autopilot_runs__run_id__continue_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutopilotContinueIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutopilotRunOut"];
+                };
             };
             /** @description Client error */
             "4XX": {
@@ -10214,6 +10765,146 @@ export interface operations {
             };
         };
     };
+    current_autopilot_api_v1_explorations__exploration_id__autopilot_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exploration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutopilotRunOut"] | null;
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    start_autopilot_api_v1_explorations__exploration_id__autopilot_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                exploration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Envelope-Input"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutopilotRunOut"];
+                };
+            };
+            /** @description already conducted, or its journey is over */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    estimate_autopilot_api_v1_explorations__exploration_id__autopilot_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exploration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutopilotEstimateOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     launch_sheet_api_v1_explorations__exploration_id__character_sheet_post: {
         parameters: {
             query?: never;
@@ -12222,6 +12913,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadyVoiceOut"][];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_workflow_api_v1_workflows__workflow_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    signal_workflow_api_v1_workflows__workflow_id__signal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowSignalIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowOut"];
                 };
             };
             /** @description Client error */

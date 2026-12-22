@@ -36,6 +36,8 @@ export interface ModeContext {
   /** The step of a journey on screen (`railEntry(step).key`), for what to ask there (ST-23). */
   view?: string;
   mode: "director" | "copilot" | "autopilot";
+  /** « Auto » conducts something here: a guided journey (L2-09). */
+  conducts: boolean;
   onChange: (mode: ModeContext["mode"]) => void;
 }
 

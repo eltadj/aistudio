@@ -123,6 +123,8 @@ export function useUpdateExploration(explorationId: string) {
       ),
     onSuccess: (exploration) => {
       queryClient.setQueryData(["explorations", "one", explorationId], exploration);
+      // Another mode takes the exploration back from the Autopilot (L2-09).
+      void queryClient.invalidateQueries({ queryKey: ["autopilot"] });
       return queryClient.invalidateQueries({ queryKey: ["explorations"] });
     },
   });

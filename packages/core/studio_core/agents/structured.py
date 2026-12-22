@@ -99,9 +99,12 @@ async def run_structured[T: BaseModel, U](
     what: str,
     max_attempts: int,
     scope: LedgerScope = "lab",
+    episode_id: uuid.UUID | None = None,
+    autopilot_run_id: uuid.UUID | None = None,
 ) -> AgentRun[U]:
     """Call until `check(answer)` passes, at most `max_attempts` times. `what` names the
-    expected answer in the final error ("a profile")."""
+    expected answer in the final error ("a profile"). An episode's agent spends on the
+    episode's budget (`scope="episode"`), an Autopilot run's call on its envelope."""
     trace_id = str(call.metadata.get("trace_id") or uuid.uuid4())
     spent = Decimal(0)
     usage = LLMUsage()
@@ -119,7 +122,13 @@ async def run_structured[T: BaseModel, U](
         result: LLMResult[T] | None = None
         try:
             async with budget.spend(
-                provider=call.model, usd=reserve_usd, units=units, unit=TOKENS, scope=scope
+                provider=call.model,
+                usd=reserve_usd,
+                units=units,
+                unit=TOKENS,
+                scope=scope,
+                episode_id=episode_id,
+                autopilot_run_id=autopilot_run_id,
             ) as spend:
                 try:
                     result = await llm.structured(attempt_call, schema)

@@ -80,7 +80,7 @@ LedgerScope = Literal["episode", "lab", "system"]
 Basis = Literal["estimate", "provider", "fake"]
 Correction = Literal["repricing", "reconciliation"]
 # What a refusal names: a ledger scope's own cap, the global daily cap or the token cap.
-Scope = Literal["episode", "lab", "daily", "tokens"]
+Scope = Literal["episode", "lab", "daily", "tokens", "envelope"]
 
 
 def _dec(value: Number) -> Decimal:
@@ -122,6 +122,7 @@ class Reservation:
     usd: Decimal
     units: Decimal
     unit: str
+    autopilot_run_id: uuid.UUID | None = None
 
     @classmethod
     def of(cls, row: models.CostLedgerEntry) -> Reservation:
@@ -135,6 +136,7 @@ class Reservation:
             usd=row.usd,
             units=row.units,
             unit=row.unit,
+            autopilot_run_id=row.autopilot_run_id,
         )
 
 
@@ -157,10 +159,10 @@ class EpisodeBudget:
 
 @dataclass(frozen=True)
 class CapUsage:
-    """One cap a reservation draws on: the episode budget, the Lab's or the global daily cap.
-    For a daily cap, `spent_usd` is what was settled today."""
+    """One cap a reservation draws on: the episode budget, the Lab's or the global daily cap,
+    an Autopilot run's envelope. For a daily cap, `spent_usd` is what was settled today."""
 
-    scope: Literal["episode", "lab", "daily"]
+    scope: Literal["episode", "lab", "daily", "envelope"]
     cap_usd: Decimal
     spent_usd: Decimal
     reserved_usd: Decimal
@@ -310,6 +312,23 @@ class BudgetGuard:
     async def _lab(self, s: AsyncSession) -> Decimal:
         return sum(await self._today(s, "lab"), _ZERO)
 
+    async def _envelope(self, s: AsyncSession, run_id: uuid.UUID) -> CapUsage:
+        """What an Autopilot run may spend, spent and holds (L2-09)."""
+        run = await s.get(models.AutopilotRun, run_id)
+        if run is None:
+            raise NotFound(f"autopilot run {run_id} not found")
+        e = models.CostLedgerEntry
+        spent = await self._sum(
+            s, select(func.sum(e.usd)).where(e.autopilot_run_id == run_id, _spent())
+        )
+        out = _outstanding().where(e.autopilot_run_id == run_id).subquery()
+        reserved = await self._sum(s, select(func.sum(out.c.usd)))
+        return CapUsage("envelope", _dec(run.envelope["budget_usd"]), spent, reserved)
+
+    async def envelope(self, run_id: uuid.UUID) -> CapUsage:
+        async with self.db.session() as s:
+            return await self._envelope(s, run_id)
+
     async def _lock_episode(self, s: AsyncSession, episode_id: uuid.UUID) -> models.Episode:
         episode = await s.scalar(
             select(models.Episode).where(models.Episode.id == episode_id).with_for_update()
@@ -430,9 +449,11 @@ class BudgetGuard:
         take_id: uuid.UUID | None = None,
         generation_id: uuid.UUID | None = None,
         scope: LedgerScope | None = None,
+        autopilot_run_id: uuid.UUID | None = None,
     ) -> Reservation:
         """Hold `usd` against the caps of its scope (the episode budget, or the Lab's daily
-        cap) and the global daily cap, or raise BudgetExceeded."""
+        cap), the envelope of its Autopilot run and the global daily cap, or raise
+        BudgetExceeded."""
         amount, quantity = _dec(usd), _dec(units)
         if amount < 0 or quantity < 0:
             raise InvalidInput("a reservation cannot be negative")
@@ -474,6 +495,17 @@ class BudgetGuard:
                         lab_daily_cap_usd=str(self.config.lab_daily_cap_usd),
                         requested_usd=str(amount),
                     )
+            if autopilot_run_id is not None:
+                envelope = await self._envelope(s, autopilot_run_id)
+                if amount > envelope.cap_usd - envelope.spent_usd - envelope.reserved_usd:
+                    raise self._refuse(
+                        "envelope",
+                        f"Autopilot envelope: spent {envelope.spent_usd} + reserved "
+                        f"{envelope.reserved_usd} + {amount} > {envelope.cap_usd}",
+                        autopilot_run_id=str(autopilot_run_id),
+                        budget_usd=str(envelope.cap_usd),
+                        requested_usd=str(amount),
+                    )
             daily = await self._daily(s)
             if daily + amount > self.config.daily_cap_usd:
                 raise self._refuse(
@@ -489,6 +521,7 @@ class BudgetGuard:
                 take_id=take_id,
                 generation_id=generation_id,
                 scope=ledger_scope,
+                autopilot_run_id=autopilot_run_id,
                 provider=provider,
                 kind="reservation",
                 units=quantity,
@@ -550,6 +583,7 @@ class BudgetGuard:
                 take_id=reservation.take_id,
                 generation_id=reservation.generation_id,
                 scope=reservation.scope,
+                autopilot_run_id=reservation.autopilot_run_id,
                 provider=reservation.provider,
                 kind=kind,
                 units=reservation.units if units is None else units,
@@ -630,6 +664,7 @@ class BudgetGuard:
                 take_id=found.take_id,
                 generation_id=found.generation_id,
                 scope=found.scope,
+                autopilot_run_id=found.autopilot_run_id,
                 provider=found.provider,
                 kind="adjustment",
                 units=_ZERO,
@@ -766,6 +801,7 @@ class BudgetGuard:
         take_id: uuid.UUID | None = None,
         generation_id: uuid.UUID | None = None,
         scope: LedgerScope | None = None,
+        autopilot_run_id: uuid.UUID | None = None,
     ) -> AsyncIterator[Spend]:
         """Reserve around a synchronous paid call: settled on exit (at the recorded cost, or
         the estimate), released if the block raises."""
@@ -778,6 +814,7 @@ class BudgetGuard:
             take_id=take_id,
             generation_id=generation_id,
             scope=scope,
+            autopilot_run_id=autopilot_run_id,
         )
         handle = Spend(reservation)
         try:

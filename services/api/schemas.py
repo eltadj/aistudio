@@ -39,9 +39,17 @@ from studio_core.ir.lab import (
     SpecReference,
 )
 from studio_core.ir.prompt import PromptDoc
-from studio_core.lab.chat import ComparedImage, ComparisonCard, GenerationCard
-from studio_core.lab.explorations import Brief, Envelope, ExplorationSummary, Mode
+from studio_core.lab.autopilot import PlannedStep, RunView, StopReason
+from studio_core.lab.chat import AutopilotCard, ComparedImage, ComparisonCard, GenerationCard
+from studio_core.lab.explorations import (
+    AutopilotStep,
+    Brief,
+    Envelope,
+    ExplorationSummary,
+    Mode,
+)
 from studio_core.lab.generations import Priced, split_attrs
+from studio_core.lab.orchestration import lab_autopilot_workflow_id
 from studio_core.lab.sheet_checks import doubts
 from studio_core.lab.sheets import SheetSetRequest
 from studio_core.lab.voices import LibraryVoice, LinesKind, VoiceRef
@@ -704,7 +712,7 @@ class InboxReferenceOut(BaseModel):
 
 # ------------------------------------------------------------------ budget (M3-10)
 class CapUsageOut(BaseModel):
-    scope: Literal["episode", "lab", "daily"]
+    scope: Literal["episode", "lab", "daily", "envelope"]
     cap_usd: float
     spent_usd: float = Field(description="Settled (today, for a daily cap)")
     reserved_usd: float = Field(description="Reserved by calls still running")
@@ -940,6 +948,127 @@ class ExplorationOut(BaseModel):
             created_at=e.created_at,
             updated_at=e.updated_at,
         )
+
+
+# ------------------------------------------------------------------ Autopilot (L2-09)
+AutopilotStatus = Literal["running", "paused", "stopped", "completed", "cancelled"]
+
+
+class PlannedStepOut(BaseModel):
+    """A step of the envelope box, before the start."""
+
+    key: AutopilotStep
+    needed: bool = Field(description="False: this journey already has it")
+    actions: int = Field(description="Paid actions: calls to Claude and generations")
+    usd: float
+
+    @classmethod
+    def of(cls, step: PlannedStep) -> PlannedStepOut:
+        return cls(key=step.key, needed=step.needed, actions=step.actions, usd=float(step.usd))
+
+
+class AutopilotEstimateOut(BaseModel):
+    steps: list[PlannedStepOut]
+    usd: float = Field(description="All of them")
+    suggested_budget_usd: float
+    max_steps: int
+    stop_at: float = Field(description="Share of the budget that stops a run")
+
+
+class AutopilotContinueIn(_In):
+    budget_usd: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=4)
+    max_steps: int | None = Field(default=None, ge=1, le=200)
+    instruction: str | None = Field(
+        default=None, max_length=1000, description="Joins the words of the next images; '' drops it"
+    )
+
+
+class AutopilotStepOut(BaseModel):
+    key: AutopilotStep
+    status: Literal["planned", "running", "done", "skipped"]
+    estimated_usd: float = Field(description="As priced at the start")
+    cost_usd: float = Field(description="Settled so far")
+    actions: int
+    note: str = Field(description="What Claude says of its choice")
+    generation_ids: list[UUID]
+
+
+class AutopilotStopOut(BaseModel):
+    reason: StopReason
+    step: str
+    title: str = Field(description="What happened, in the creator's words")
+    detail: str = Field(description="What to do now")
+    output_ids: list[UUID] = Field(description="Images to look at")
+    at: datetime
+
+
+class AutopilotRunOut(BaseModel):
+    id: UUID
+    workflow_id: str
+    universe_id: UUID
+    exploration_id: UUID
+    exploration_title: str
+    status: AutopilotStatus
+    envelope: Envelope
+    steps: list[AutopilotStepOut]
+    stop: AutopilotStopOut | None
+    ready: bool = Field(description="Stopped, and what it waited for is done: it can continue")
+    instruction: str
+    actions: int
+    budget: CapUsageOut
+    created_at: datetime
+    updated_at: datetime
+    ended_at: datetime | None
+
+    @classmethod
+    def of(cls, view: RunView) -> AutopilotRunOut:
+        run = view.run
+        return cls(
+            id=run.id,
+            workflow_id=lab_autopilot_workflow_id(run.id),
+            universe_id=run.universe_id,
+            exploration_id=run.exploration_id,
+            exploration_title=view.title,
+            status=cast(AutopilotStatus, run.status),
+            envelope=Envelope.model_validate(run.envelope),
+            steps=[
+                AutopilotStepOut(
+                    key=s["key"],
+                    status=s["status"],
+                    estimated_usd=float(s["estimated_usd"]),
+                    cost_usd=float(view.step_usd[s["key"]]),
+                    actions=s["actions"],
+                    note=s["note"],
+                    generation_ids=s["generation_ids"],
+                )
+                for s in run.steps
+            ],
+            stop=AutopilotStopOut.model_validate(run.stop) if run.stop else None,
+            ready=view.ready,
+            instruction=run.instruction,
+            actions=sum(int(s["actions"]) for s in run.steps),
+            budget=CapUsageOut.of(view.usage),
+            created_at=run.created_at,
+            updated_at=run.updated_at,
+            ended_at=run.ended_at,
+        )
+
+
+class AutopilotRunsOut(BaseModel):
+    items: list[AutopilotRunOut]
+
+
+class WorkflowSignalIn(_In):
+    signal: Literal["pause", "resume", "cancel", "amend", "set_mode"]
+    instruction: str | None = Field(default=None, max_length=1000, description="For amend")
+    mode: Mode | None = Field(default=None, description="For set_mode")
+
+
+class WorkflowOut(BaseModel):
+    id: str
+    running: bool
+    paused: bool
+    signals: list[str] = Field(description="What it answers to now")
 
 
 class EstimateIn(_In):
@@ -1957,7 +2086,9 @@ class GenerationCardOut(GenerationCard):
     total_usd: float = Field(description="The launchable variants' estimates, added")
 
 
-ChatCardOut = Annotated[ComparisonCardOut | GenerationCardOut, Field(discriminator="kind")]
+ChatCardOut = Annotated[
+    ComparisonCardOut | GenerationCardOut | AutopilotCard, Field(discriminator="kind")
+]
 
 
 class ChatMessageOut(BaseModel):

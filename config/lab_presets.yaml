@@ -210,6 +210,9 @@ sheets:
         - { key: shoes, label: chaussures, prompt: close-up of the shoes }
 
 # Closes the prompt of every sheet cell: one subject, one picture (ADR 0008).
+# A person's instruction given while images are being made joins the words of the ones not yet
+# submitted (« Modifier la consigne », L2-09).
+amendment: "Also: {instruction}."
 sheet_single_image: >-
   One single image of one character only: no grid, no collage, no turnaround, no split
   panels, no text.

@@ -8,7 +8,7 @@ never imports the worker.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from studio_core.config import WorkflowsConfig
@@ -16,10 +16,13 @@ from studio_core.providers.explain import explain
 
 LAB_GENERATION_WORKFLOW = "LabGenerationWorkflow"
 CHARACTER_SHEET_WORKFLOW = "CharacterSheetWorkflow"
+LAB_AUTOPILOT_WORKFLOW = "LabAutopilotWorkflow"
 CANCEL_SIGNAL = "cancel"
 PAUSE_SIGNAL = "pause"  # CharacterSheetWorkflow: no new set starts until `resume`
 RESUME_SIGNAL = "resume"
-SHEET_SIGNALS = (PAUSE_SIGNAL, RESUME_SIGNAL, CANCEL_SIGNAL)
+AMEND_SIGNAL = "amend"  # an instruction for the next generations, never one under way
+SET_MODE_SIGNAL = "set_mode"
+STATUS_QUERY = "status"
 
 # Activities of LabGenerationWorkflow, called by name.
 LAB_PREPARE = "lab_prepare"  # resolve the references, build, write request + hash, reserve
@@ -29,6 +32,10 @@ LAB_COLLECT = "lab_collect"  # video: download, store, probe, thumbnail
 LAB_RUN = "lab_run"  # image, audio: the synchronous call, outputs stored
 LAB_SETTLE = "lab_settle"  # actual cost settled, status completed
 LAB_FINISH = "lab_finish"  # failed, cancelled or budget_blocked: reservation closed
+LAB_AMEND = "lab_amend"  # an instruction joins the words of generations not yet submitted
+AUTOPILOT_DECIDE = "autopilot_decide"  # what happened → the next action, or a stop
+AUTOPILOT_THINK = "autopilot_think"  # a step Claude does: the profile, the ranking
+AUTOPILOT_FINISH = "autopilot_finish"  # cancelled, or taken over
 
 # Exception class names that end a generation at once (errors.py keeps these names). An
 # activity also marks any error that is not worth retrying as non-retryable.
@@ -49,6 +56,35 @@ def lab_generation_workflow_id(generation_id: UUID | str) -> str:
 
 def character_sheet_workflow_id(sheet_id: UUID | str) -> str:
     return f"character-sheet-{sheet_id}"
+
+
+def lab_autopilot_workflow_id(run_id: UUID | str) -> str:
+    return f"lab-autopilot-{run_id}"
+
+
+# What each kind of workflow answers to (`POST /workflows/{id}/signal`).
+WORKFLOW_SIGNALS: dict[str, tuple[str, ...]] = {
+    "lab-generation-": (CANCEL_SIGNAL,),
+    "character-sheet-": (PAUSE_SIGNAL, RESUME_SIGNAL, CANCEL_SIGNAL, AMEND_SIGNAL),
+    "lab-autopilot-": (
+        PAUSE_SIGNAL,
+        RESUME_SIGNAL,
+        CANCEL_SIGNAL,
+        AMEND_SIGNAL,
+        SET_MODE_SIGNAL,
+    ),
+}
+
+
+def workflow_parts(workflow_id: str) -> tuple[str, UUID] | None:
+    """The kind (its prefix) and the object of a workflow id; None when it is not one."""
+    for prefix in WORKFLOW_SIGNALS:
+        if workflow_id.startswith(prefix):
+            try:
+                return prefix, UUID(workflow_id.removeprefix(prefix))
+            except ValueError:
+                return None
+    return None
 
 
 @dataclass(frozen=True)
@@ -116,6 +152,39 @@ class CharacterSheetInput:
 
 
 @dataclass(frozen=True)
+class LabAutopilotInput:
+    """One run of the Autopilot; everything else is read from its row at each decision."""
+
+    run_id: str
+    retry: RetryInput
+    step_timeout_s: float
+    submit_timeout_s: float
+    collect_timeout_s: float
+    think_timeout_s: float
+
+    @classmethod
+    def of(cls, run_id: UUID | str, config: WorkflowsConfig) -> LabAutopilotInput:
+        lab = config.lab_generation
+        return cls(
+            run_id=str(run_id),
+            retry=RetryInput(**config.retry.model_dump()),
+            step_timeout_s=lab.step_timeout_s,
+            submit_timeout_s=lab.submit_timeout_s,
+            collect_timeout_s=lab.collect_timeout_s,
+            think_timeout_s=config.think_timeout_s,
+        )
+
+    def child(self, generation_id: str) -> LabGenerationInput:
+        return LabGenerationInput(
+            generation_id=generation_id,
+            retry=self.retry,
+            step_timeout_s=self.step_timeout_s,
+            submit_timeout_s=self.submit_timeout_s,
+            collect_timeout_s=self.collect_timeout_s,
+        )
+
+
+@dataclass(frozen=True)
 class PreparedGeneration:
     """What the workflow needs once the request is written and the cost reserved."""
 
@@ -153,3 +222,20 @@ class GenerationFailure:
                 retryable=bool(data.get("retryable", False)),
             )
         return cls(code="internal_error", message=fallback)
+
+
+@dataclass(frozen=True)
+class AutopilotReport:
+    """What happened since the last decision."""
+
+    step: str = ""
+    generation_id: str | None = None  # it ended, one way or another
+    failure: GenerationFailure | None = None  # of a step Claude does
+    instruction: str = ""
+
+
+@dataclass(frozen=True)
+class AutopilotDecision:
+    do: Literal["think", "generate", "end"]
+    step: str = ""
+    generation_id: str | None = None

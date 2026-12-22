@@ -13,6 +13,7 @@ export const STREAM_EVENTS = [
   "entity.updated",
   "job.progress",
   "autopilot.stopped",
+  "workflow.progress",
 ] as const;
 export type StreamEventType = (typeof STREAM_EVENTS)[number];
 
@@ -35,6 +36,8 @@ export interface JobUpdateData {
   reason?: string | null;
   thumbnail_asset_id?: string | null;
   created_at?: string | null;
+  workflow_id?: string | null;
+  group?: string | null;
 }
 
 /** Jobs kept in the drawer, newest first. */
@@ -75,6 +78,8 @@ export function toJobView(update: JobUpdateData): JobView {
     reason: update.reason ?? null,
     thumbnailUrl: update.thumbnail_asset_id ? assetContentUrl(update.thumbnail_asset_id) : null,
     createdAt: update.created_at ?? null,
+    workflowId: update.workflow_id ?? null,
+    group: update.group ?? null,
   };
 }
 
@@ -116,11 +121,16 @@ export function invalidations(type: StreamEventType, message: StreamMessage): Qu
       // cost and cover.
       const status = message.data.status as JobStatus | undefined;
       if (!status) return [];
-      if (TERMINAL.has(status)) return [["budget"], ["generations"], ["explorations"]];
+      // An Autopilot run counts them on its envelope.
+      if (TERMINAL.has(status))
+        return [["budget"], ["generations"], ["explorations"], ["autopilot"]];
       return status === "queued" ? [["budget"], ["generations"]] : [["generations"]];
     }
+    case "workflow.progress":
+      return [["autopilot"]];
     case "autopilot.stopped":
-      return [["explorations"], ["budget"]];
+      // It may have stopped after Claude's own work: the profile, the chosen concept.
+      return [["autopilot"], ["explorations"], ["entities"], ["chat"], ["budget"]];
     case "job.progress":
       return [];
   }
@@ -145,6 +155,14 @@ export function mergeJobs(
   return [...local.filter((j) => !known.has(j.id)), ...merged].slice(0, max);
 }
 
+/** What a notice of the Autopilot says in a toast: whose journey, and why it stopped. */
+export function stopNotice(message: StreamMessage): string | null {
+  const title = text(message.data.title);
+  if (!title) return null;
+  const name = text(message.data.name);
+  return name ? `${name} : ${title.charAt(0).toLowerCase()}${title.slice(1)}` : title;
+}
+
 /** The drawer's cards as the API has them: running jobs and recent ones, newest first. */
 export async function fetchJobs(universeId: string | null): Promise<JobView[]> {
   const list = unwrap(
@@ -160,6 +178,7 @@ export function resyncKeys(universeId: string | null): QueryKey[] {
   return [
     ["generations"],
     ["explorations"],
+    ["autopilot"],
     ["budget"],
     ["mentions"],
     ...(universeId ? [["universes", universeId, "entities"]] : []),

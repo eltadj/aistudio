@@ -24,6 +24,10 @@ export interface JobView {
   resultHref?: string | null;
   /** When it was launched (ISO). */
   createdAt?: string | null;
+  /** What pauses, amends or cancels it (L2-09). */
+  workflowId?: string | null;
+  /** The set it belongs to (« Vues »), when it was launched with others. */
+  group?: string | null;
 }
 
 export interface JobAction {

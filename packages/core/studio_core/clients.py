@@ -1,0 +1,36 @@
+"""Clients of paid services built from the settings: the same for the API and the worker."""
+
+from __future__ import annotations
+
+from studio_core.assets import ImageEmbedder, ModalEmbedder
+from studio_core.config import EmbeddingConfig, LLMConfig
+from studio_core.providers.anthropic_llm import AnthropicLLM
+from studio_core.providers.llm import LLMClient
+from studio_core.providers.tracing import LangfuseTracer, LLMTracer, NullTracer, TracedLLM
+from studio_core.settings import Settings
+
+
+def claude_client(s: Settings, config: LLMConfig) -> LLMClient | None:
+    """Claude behind its traces, when a key is set. Never in tests (rule 1): there, an
+    assist action without an injected client answers 503."""
+    key = s.anthropic_api_key
+    if key is None or s.studio_env == "test":
+        return None
+    tracer: LLMTracer = NullTracer()
+    if s.langfuse_host and s.langfuse_public_key and s.langfuse_secret_key:
+        tracer = LangfuseTracer(
+            s.langfuse_host, s.langfuse_public_key, s.langfuse_secret_key.get_secret_value()
+        )
+    return TracedLLM(AnthropicLLM.from_api_key(key.get_secret_value(), config), tracer)
+
+
+def modal_embedder(s: Settings, config: EmbeddingConfig) -> ImageEmbedder | None:
+    """DINOv2 on Modal when its tokens are set; never in tests (rule 1). Without one, a
+    capsule build reports coverage but no coherence."""
+    if s.studio_env == "test" or s.modal_token_id is None or s.modal_token_secret is None:
+        return None
+    return ModalEmbedder(
+        config,
+        token_id=s.modal_token_id.get_secret_value(),
+        token_secret=s.modal_token_secret.get_secret_value(),
+    )

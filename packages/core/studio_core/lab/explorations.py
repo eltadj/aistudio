@@ -46,14 +46,23 @@ class Brief(BaseModel):
 WEARERS = frozenset({"character", "creature"})
 
 
+AutopilotStep = Literal["profile", "concepts", "sheet", "voices"]
+AUTOPILOT_STEPS: tuple[AutopilotStep, ...] = ("profile", "concepts", "sheet", "voices")
+StopCondition = Literal["concept", "doubt"]
+
+
 class Envelope(BaseModel):
-    """Limits of an Autopilot run (plan, section 17.6): budget, steps, stop conditions."""
+    """Limits of an Autopilot run (docs/plan.md 17.10): the most it may spend, how many paid
+    actions, the journey steps it may do, and when it stops besides the cases that always stop
+    it: `concept` leaves the choice of the concept to the person, `doubt` stops on an image the
+    checks suspect."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     budget_usd: Decimal = Field(gt=0, max_digits=10, decimal_places=4)
     max_steps: int = Field(default=20, ge=1, le=200)
-    stop_on: list[str] = Field(default_factory=list)
+    steps: list[AutopilotStep] = Field(default=list(AUTOPILOT_STEPS), min_length=1)
+    stop_on: list[StopCondition] = Field(default=["doubt"])
 
 
 Mode = Literal["director", "copilot", "autopilot"]
@@ -149,7 +158,7 @@ class ExplorationService:
             title=name or self.ui.explorations.default_title(kind),
             entity_id=entity_id,
             brief=brief.model_dump(mode="json"),
-            mode=mode or "copilot",
+            mode=mode or self.ui.default_mode,
         )
         self.session.add(exploration)
         await self.session.flush()

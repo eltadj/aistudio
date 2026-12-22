@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from services.api.idempotency import Idempotency
 from studio_core.db import models
 from studio_core.errors import BudgetExceeded, OrchestratorUnavailable
+from studio_core.lab.jobs import announce
 from studio_core.lab.launcher import GenerationLauncher
 from studio_core.lab.orchestration import GenerationFailure
 from studio_core.lab.runner import GenerationRunner
@@ -42,8 +43,10 @@ async def start_together(
     runner: GenerationRunner,
     idem: Idempotency,
 ) -> None:
-    """Commits, then starts the workflow. If it cannot start, the generations fail with that
-    reason and the key is forgotten, so that the same launch can be asked again."""
+    """Announces the jobs, commits, then starts the workflow. If it cannot start, the
+    generations fail with that reason and the key is forgotten, so that the same launch can be
+    asked again."""
+    await announce(session, generations)
     await session.commit()  # the workflow reads the rows: they must exist before the start
     try:
         await launcher.start_sheet(launch_id, [g.id for g in generations])

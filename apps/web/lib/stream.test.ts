@@ -48,13 +48,14 @@ describe("a change that lands while its query is first read", () => {
 });
 
 describe("live updates", () => {
-  it("listens to the five notices of docs/plan.md 16", () => {
+  it("listens to the notices of docs/plan.md 16", () => {
     expect(STREAM_EVENTS).toEqual([
       "generation.updated",
       "output.added",
       "entity.updated",
       "job.progress",
       "autopilot.stopped",
+      "workflow.progress",
     ]);
   });
 
@@ -131,7 +132,7 @@ describe("live updates", () => {
     ).toEqual([["generations"]]);
     expect(
       invalidations("generation.updated", { universe_id: U, data: { status: "completed" } }),
-    ).toEqual([["budget"], ["generations"], ["explorations"]]);
+    ).toEqual([["budget"], ["generations"], ["explorations"], ["autopilot"]]);
     expect(invalidations("generation.updated", { universe_id: U, data: {} })).toEqual([]);
     expect(invalidations("job.progress", { universe_id: U, data: {} })).toEqual([]);
   });
@@ -157,11 +158,12 @@ describe("live updates", () => {
     expect(resyncKeys(U)).toEqual([
       ["generations"],
       ["explorations"],
+      ["autopilot"],
       ["budget"],
       ["mentions"],
       ["universes", U, "entities"],
     ]);
-    expect(resyncKeys(null)).toHaveLength(4);
+    expect(resyncKeys(null)).toHaveLength(5);
     expect([1, 2, 3, 4, 5, 9].map(reopenDelayMs)).toEqual([3000, 6000, 12000, 24000, 30000, 30000]);
   });
 });

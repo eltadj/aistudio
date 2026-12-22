@@ -122,6 +122,8 @@ CHAT_WORKSPACES = ("lab", "world", "production")
 MODES = ("director", "copilot", "autopilot")
 EXPLORATION_KINDS = ("character", "location", "prop", "outfit", "voice", "scene", "style", "free")
 EXPLORATION_STATUSES = ("active", "archived")
+AUTOPILOT_STATUSES = ("running", "paused", "stopped", "completed", "cancelled")
+AUTOPILOT_OPEN = ("running", "paused", "stopped")  # one at most per exploration
 GENERATION_MEDIA = ("image", "video", "audio")
 GENERATION_OPERATORS = (
     "generate",
@@ -424,6 +426,43 @@ class Exploration(Base):
     )
 
 
+class AutopilotRun(Base):
+    """One conducted run of a guided journey (L2-09, ADR 0012): its limits, what it did and why
+    it stopped. What it spent is read from the ledger (`cost_ledger.autopilot_run_id`)."""
+
+    __tablename__ = "autopilot_runs"
+    __table_args__ = (
+        CheckConstraint(_in("status", AUTOPILOT_STATUSES), name="autopilot_runs_status_check"),
+        Index("autopilot_runs_exploration_idx", "exploration_id", text("created_at DESC")),
+        Index(
+            "autopilot_runs_open_idx",
+            "exploration_id",
+            unique=True,
+            postgresql_where=text(_in("status", AUTOPILOT_OPEN)),
+        ),
+        Index("autopilot_runs_universe_idx", "universe_id", "status"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    universe_id: Mapped[uuid.UUID] = mapped_column(UUID, _fk("universes.id"), nullable=False)
+    exploration_id: Mapped[uuid.UUID] = mapped_column(
+        UUID, _fk("explorations.id", ondelete="CASCADE"), nullable=False
+    )
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="running")
+    envelope: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    steps: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, server_default="[]")
+    stop: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # Doubts a person answered « continue »: the run does not stop on them again.
+    accepted: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
+    instruction: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    created_by: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Generation(Base):
     """One provider call, Lab or production. `request` and `request_hash` are written before
     submit (CLAUDE.md rule 7)."""
@@ -440,6 +479,11 @@ class Generation(Base):
             "generations_sheet_idx",
             text("(sheet->>'sheet_id')"),
             postgresql_where=text("sheet IS NOT NULL"),
+        ),
+        Index(
+            "generations_autopilot_idx",
+            "autopilot_run_id",
+            postgresql_where=text("autopilot_run_id IS NOT NULL"),
         ),
     )
 
@@ -476,6 +520,11 @@ class Generation(Base):
     sheet: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     # What the provider said about the call (ST-12): request_id, reported cost, usage.
     billing: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # The Autopilot run that launched it: its cost counts on the run's envelope (L2-09).
+    autopilot_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID,
+        _fk("autopilot_runs.id", ondelete="SET NULL", name="generations_autopilot_run_id_fkey"),
+    )
     created_by: Mapped[str] = mapped_column(Text, nullable=False)  # e-mail or 'agent:<name>'
     created_at: Mapped[datetime] = _created_at()
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -769,6 +818,11 @@ class CostLedgerEntry(Base):
         Index("cost_ledger_episode_idx", "episode_id", "kind"),
         Index("cost_ledger_created_idx", "created_at"),
         Index("cost_ledger_scope_idx", "scope", "kind", "created_at"),
+        Index(
+            "cost_ledger_autopilot_idx",
+            "autopilot_run_id",
+            postgresql_where=text("autopilot_run_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -782,6 +836,11 @@ class CostLedgerEntry(Base):
         UUID, _fk("generations.id", name="cost_ledger_generation_id_fkey")
     )
     scope: Mapped[str] = mapped_column(Text, nullable=False, server_default="episode")
+    # The Autopilot run it counts on, as well as on the caps of its scope (L2-09, ADR 0012).
+    autopilot_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID,
+        _fk("autopilot_runs.id", ondelete="SET NULL", name="cost_ledger_autopilot_run_id_fkey"),
+    )
     provider: Mapped[str] = mapped_column(Text, nullable=False)
     kind: Mapped[str] = mapped_column(Text, nullable=False)
     units: Mapped[Decimal] = mapped_column(Numeric, nullable=False)

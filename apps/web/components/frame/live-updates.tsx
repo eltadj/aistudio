@@ -12,9 +12,11 @@ import {
   refetchChanged,
   reopenDelayMs,
   resyncKeys,
+  stopNotice,
   streamUrl,
   toJobView,
 } from "@/lib/stream";
+import { toast } from "@/lib/toast";
 import { useFrame } from "./frame-provider";
 
 /**
@@ -88,6 +90,10 @@ export function LiveUpdates() {
           if (!message) return;
           if (type === "generation.updated" || type === "job.progress") {
             applyJob(toJobView(message.data as unknown as JobUpdateData));
+          }
+          if (type === "autopilot.stopped") {
+            const notice = stopNotice(message);
+            if (notice) toast(notice, "info");
           }
           for (const queryKey of invalidations(type, message)) {
             refetchChanged(queryClient, queryKey);

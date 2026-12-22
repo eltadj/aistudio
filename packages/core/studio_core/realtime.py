@@ -41,6 +41,7 @@ StreamEventType = Literal[
     "entity.updated",
     "job.progress",
     "autopilot.stopped",
+    "workflow.progress",
 ]
 
 JobStatus = Literal[
@@ -76,6 +77,10 @@ class JobUpdate(BaseModel):
     reason: str | None = None
     thumbnail_asset_id: UUID | None = None
     created_at: datetime | None = Field(default=None, description="When it was launched")
+    workflow_id: str | None = Field(
+        default=None, description="What pauses, amends or cancels it (POST /workflows/{id}/signal)"
+    )
+    group: str | None = Field(default=None, description="The set it belongs to (Vues…)")
 
 
 def job_event(universe_id: UUID | None, update: JobUpdate) -> StreamEvent:

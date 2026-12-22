@@ -5,6 +5,7 @@ import { Sparkles } from "lucide-react";
 import { PromptView } from "@/components/prompt/prompt-view";
 import { CostChip } from "@/components/studio/cost-chip";
 import type { ChatMessage } from "@/lib/chat";
+import { AutopilotCardView } from "./autopilot-card";
 import { ComparisonCardView, GenerationCardView, type ResultFor, type SrcFor } from "./chat-cards";
 
 export interface CardLaunch {
@@ -55,7 +56,7 @@ export function ChatMessageView({
       <p className="flex items-center gap-1 text-xs text-claude-ink">
         <Sparkles aria-hidden="true" className="size-3" />
         Claude
-        {message.cost_usd != null && (
+        {message.model && message.cost_usd != null && (
           <span className="ml-auto">
             <CostChip usd={message.cost_usd} state="settled" />
           </span>
@@ -68,6 +69,8 @@ export function ChatMessageView({
         const id = `${message.id}:${n}`;
         return card.kind === "comparison" ? (
           <ComparisonCardView key={id} card={card} srcFor={srcFor} />
+        ) : card.kind === "autopilot" ? (
+          <AutopilotCardView key={id} card={card} />
         ) : (
           <GenerationCardView
             key={id}

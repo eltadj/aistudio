@@ -1,0 +1,57 @@
+"""What a long task needs beyond the provider calls of the Lab: Claude and the configuration
+its decisions read. Built once per process (the worker), or per test."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from studio_core.agents.prompts import PromptLibrary
+from studio_core.assets import AssetService, ImageEmbedder
+from studio_core.config import CapsulesConfig, LabPresetsConfig, LLMConfig, UiConfig
+from studio_core.errors import ConfigError
+from studio_core.lab.assist import AssistService
+from studio_core.lab.generations import GenerationService
+from studio_core.lab.runner import LabDeps
+from studio_core.providers.llm import LLMClient
+from studio_core.settings import AgentModels
+
+
+@dataclass
+class StudioDeps(LabDeps):
+    llm: LLMClient | None = None  # None: ANTHROPIC_API_KEY is not set, or tests without Claude
+    llm_config: LLMConfig | None = None
+    agent_models: AgentModels = field(default_factory=AgentModels)
+    prompts: PromptLibrary | None = None
+    presets: LabPresetsConfig | None = None
+    ui: UiConfig | None = None
+    capsules: CapsulesConfig | None = None
+    embedder: ImageEmbedder | None = None
+
+    def assets(self, session: AsyncSession) -> AssetService:
+        return AssetService(
+            session,
+            self.store,
+            self.assets_config,
+            presign_ttl_s=self.presign_ttl_s,
+            media=self.media,
+        )
+
+    def generations(self, session: AsyncSession) -> GenerationService:
+        return GenerationService(
+            session, self.store, self.backends, presign_ttl_s=self.presign_ttl_s
+        )
+
+    def assist(self, session: AsyncSession) -> AssistService:
+        if self.llm_config is None or self.prompts is None:
+            raise ConfigError("Claude's configuration was not given to this process")
+        return AssistService(
+            session,
+            llm=self.llm,
+            budget=self.guard,
+            config=self.llm_config,
+            models_=self.agent_models,
+            prompts=self.prompts,
+            store=self.store,
+        )
