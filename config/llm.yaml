@@ -77,3 +77,5 @@ production:
     talk: { agent: showrunner, max_tokens: 16000, effort: medium }
     # M4-01: the shot list of an approved script.
     lower_story: { agent: cinematographer, max_tokens: 16000, effort: medium }
+    # M6-03: the questions of a clip's contract, on a few of its images. Once per clip.
+    judge_clip: { agent: qc_judge, max_tokens: 6000, effort: medium }

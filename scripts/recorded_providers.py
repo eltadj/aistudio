@@ -441,11 +441,13 @@ def answers_by_schema() -> dict[str, tuple[str, type[BaseModel]]]:
     from studio_core.compiler.lowering import ShotListDraft
     from studio_core.lab import assist, chat
     from studio_core.ledger.lint.linter import LintVerdict
+    from studio_core.perception.judge import JudgeAnswer
 
     known: dict[str, type[BaseModel]] = {
         "production.write_story": ShowrunnerAnswer,
         "production.talk": PanelAnswer,
         "production.lower_story": ShotListDraft,
+        "production.judge_clip": JudgeAnswer,
         # One schema for every kind of rule: the answer does not depend on it.
         "lint.forbidden_action": LintVerdict,
         "assist.structure_profile": assist.ProfileAnswer,

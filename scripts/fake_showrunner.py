@@ -13,6 +13,7 @@ on screen, so an episode can be played in a universe made a minute before.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import Any
 
 from studio_core.providers.fake import FakeLLM
@@ -192,9 +193,49 @@ def judge(call: LLMCall) -> dict[str, Any]:
     return {"violated": broken, "evidence": "INTERDIT" if broken else "", "confidence": 0.95}
 
 
+Wrong = Callable[[int, str], tuple[str, str, list[int]] | None]
+
+
+def fine(depth: int, question: str) -> tuple[str, str, list[int]] | None:
+    """What the fake judge finds wrong by default: nothing."""
+    return None
+
+
+def third_hand(depth: int, question: str) -> tuple[str, str, list[int]] | None:
+    """A model that draws hands badly, the first time."""
+    if depth == 0 and "free of visible faults" in question:
+        return ("Une troisième main apparaît.", "Every character has two hands.", [])
+    return None
+
+
+def judge_clip(call: LLMCall, wrong: Wrong | None = None) -> dict[str, Any]:
+    """An answer to each question about a clip: yes, unless `wrong(depth, question)` says what
+    is seen, how to fix it and on which images. `depth`: 0 for a first version, 1 for its repair."""
+    if wrong is None:
+        wrong = third_hand if "ses deux mains" in call.prompt else fine
+    asked = call.prompt.split("Answer every question below", 1)[1]
+    depth = int(call.metadata.get("depth", 0))
+    answers = []
+    for number, text in re.findall(r"^(\d+)\. (.+)$", asked, flags=re.M):
+        found = wrong(depth, text)
+        seen, fix, images = found or ("", "", [])
+        answers.append(
+            {
+                "question": int(number),
+                "verdict": "no" if found else "yes",
+                "confidence": 0.95,
+                "images": images,
+                "seen": seen,
+                "fix": fix,
+            }
+        )
+    return {"answers": answers}
+
+
 def with_showrunner(llm: FakeLLM) -> FakeLLM:
     llm.on(purpose="production.write_story", respond=write_story)
     llm.on(purpose="production.talk", respond=talk)
     llm.on(purpose="production.lower_story", respond=lower_story)
+    llm.on(purpose="production.judge_clip", respond=judge_clip)
     llm.responders.append(lambda call: judge(call) if call.purpose.startswith("lint.") else None)
     return llm

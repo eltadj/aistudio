@@ -2,6 +2,7 @@
 compiler before anybody sees it; they spend on the episode's budget, never write the canon.
 
     shots   the cinematographer: an approved StoryIR -> its shot list, lowered (M4-01)
+    judge   the quality control: images of a clip -> an answer to each question (M6-03)
 """
 
 from __future__ import annotations
@@ -30,9 +31,12 @@ from studio_core.config import LLMConfig, ProductionAction, ProductionConfig
 from studio_core.errors import ProviderUnavailable
 from studio_core.ir.shot import ShotIR
 from studio_core.ir.story import StoryIR
+from studio_core.perception.judge import Answer, JudgeAnswer, Question, problems
 from studio_core.providers.budget import BudgetGuard
-from studio_core.providers.llm import LLMCall, LLMClient, LLMImage
+from studio_core.providers.llm import LLMCall, LLMClient, LLMImage, LLMUsage, cost_of
 from studio_core.settings import AgentModels
+
+JUDGE_WORDS = 3000  # input tokens of the questions, before they are written
 
 
 @dataclass(frozen=True)
@@ -63,6 +67,17 @@ class ShotBrief:
     marks: Mapping[str, Sequence[str]] = field(default_factory=dict)  # by place: Stage marks
     note: str = ""  # what the creator asks to change in the list they saw
     current: Sequence[ShotIR] = ()  # that list
+
+
+@dataclass(frozen=True)
+class ClipBrief:
+    """What the judge looks at: references, then images of the clip, and what it is asked."""
+
+    shots: Sequence[ShotIR]
+    names: Mapping[UUID, str]
+    questions: Sequence[Question]
+    references: Sequence[LLMImage]  # their label says who or what
+    frames: Sequence[tuple[str, float, LLMImage]]  # the shot, the second, the image
 
 
 class ProductionAgents:
@@ -152,6 +167,60 @@ class ProductionAgents:
             check=check,
             what="a shot list of the script",
         )
+
+    # -------------------------------------------------------------- the quality control
+    def judge(
+        self, brief: ClipBrief, *, about: Mapping[str, Any]
+    ) -> PreparedCall[JudgeAnswer, list[Answer]]:
+        """An answer to each question about a clip. `about` goes with the call in the traces."""
+        number = {shot.shot_id: n for n, shot in enumerate(brief.shots, start=1)}
+        prompt = self.prompts.render(
+            "production/judge_clip.md",
+            references=[image.label for image in brief.references],
+            frames=[{"shot": number[shot], "at_s": f"{at:.1f}"} for shot, at, _ in brief.frames],
+            shots=[
+                {
+                    "framing": shot.camera.framing.value.replace("_", " "),
+                    "seconds": f"{shot.duration_s:g}",
+                    "place": brief.names.get(shot.location.entity_id, shot.location.slug),
+                    "description": shot.description,
+                    "people": [
+                        brief.names.get(p.entity.entity_id, p.entity.slug) for p in shot.placements
+                    ],
+                }
+                for shot in brief.shots
+            ],
+            questions=brief.questions,
+        )
+
+        def check(answer: JudgeAnswer) -> list[Answer]:
+            if errors := problems(answer, brief.questions, len(brief.frames)):
+                raise CheckFailed(errors)
+            return sorted(answer.answers, key=lambda a: a.question)
+
+        call = self._call(
+            "judge_clip",
+            system=self.prompts.render(
+                "qc_judge.md", language_name=self.config.assist.creator_language
+            ),
+            prompt=prompt,
+            images=(*brief.references, *(image for _, _, image in brief.frames)),
+        )
+        return PreparedCall(
+            call=call.model_copy(update={"metadata": {**call.metadata, **about}}),
+            schema=JudgeAnswer,
+            check=check,
+            what="an answer to every question",
+        )
+
+    def price_of_judging(self, images: int) -> Decimal:
+        """What judging a clip on that many images costs at most, before it exists."""
+        action = self.config.production.actions["judge_clip"]
+        usage = LLMUsage(
+            input_tokens=images * self.config.estimate.tokens_per_image + JUDGE_WORDS,
+            output_tokens=action.max_tokens,
+        )
+        return cost_of(self.config.price(self.models.for_agent(action.agent)), usage)
 
     # -------------------------------------------------------------- running
     def estimate(self, prepared: PreparedCall[Any, Any]) -> AgentEstimate:

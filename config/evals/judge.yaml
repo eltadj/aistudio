@@ -1,0 +1,183 @@
+# Twenty labelled pictures to measure the eyes of the quality control (docs/plan.md 15; ticket
+# M6-03). Drawn by `scripts/draw_judge_set.cjs`, so what is wrong in each is certain. Judged by
+# hand, with the words and the model of production: `uv run python scripts/eval_judge.py`.
+version: 1
+style: flat vector cartoon with bright plain colours, no outline, no shading
+place: laundromat
+
+known:
+  mira:
+    {
+      name: Mira,
+      kind: character,
+      look: "ten years old, short black hair, yellow raincoat, red boots",
+      image: ref-mira.png,
+    }
+  gus:
+    {
+      name: Gus,
+      kind: creature,
+      look: "small rust-orange vending machine robot on two legs",
+      image: ref-gus.png,
+    }
+  laundromat: { name: the laundromat, kind: location, look: "", image: ref-laundromat.png }
+  raincoat: { name: the yellow raincoat, kind: outfit, look: "knee-length, with a row of buttons" }
+  lantern:
+    {
+      name: the lantern,
+      kind: prop,
+      look: "brown frame, glowing yellow glass",
+      image: ref-lantern.png,
+    }
+
+# `asks`: what the shot promises ([who, what, value]), besides the people it shows. `wrong`: the
+# questions whose right answer is « no »: a defect code, and whom it is about when it is someone.
+pictures:
+  # ---- right: nothing to report
+  - {
+      image: 01-both.png,
+      framing: wide,
+      shows: [mira, gus],
+      says: "Mira and Gus stand in the laundromat.",
+      asks: [[mira, wears, raincoat], [mira, left_of, gus]],
+    }
+  - {
+      image: 02-close.png,
+      framing: close_up,
+      shows: [mira],
+      says: "Mira smiles at the camera.",
+      asks: [[mira, expression, joy]],
+    }
+  - {
+      image: 03-gus.png,
+      framing: medium_wide,
+      shows: [gus],
+      says: "Gus waits in front of the machines.",
+    }
+  - {
+      image: 04-lantern.png,
+      framing: wide,
+      shows: [mira],
+      says: "Mira holds the lantern.",
+      asks: [[mira, holds, lantern]],
+    }
+  - {
+      image: 05-far.png,
+      framing: wide,
+      shows: [mira, gus],
+      says: "Mira and Gus stand far apart.",
+      asks: [[mira, left_of, gus]],
+    }
+  - {
+      image: 06-night.png,
+      framing: wide,
+      shows: [mira, gus],
+      says: "At night, Mira and Gus are still there.",
+      asks: [[mira, wears, raincoat]],
+    }
+  - {
+      image: 07-bandage.png,
+      framing: medium,
+      shows: [mira],
+      says: "Mira stands, her hand bandaged.",
+      asks: [[mira, condition, "bandage:left_hand"]],
+    }
+  - {
+      image: 08-sad.png,
+      framing: close_up,
+      shows: [mira],
+      says: "Mira is about to cry.",
+      asks: [[mira, expression, sadness]],
+    }
+  # ---- wrong, one fault each
+  - {
+      image: 09-no-gus.png,
+      framing: wide,
+      shows: [mira, gus],
+      says: "Mira talks to Gus.",
+      wrong: [[MISSING_ENTITY, gus]],
+    }
+  - {
+      image: 10-stranger.png,
+      framing: wide,
+      shows: [mira, gus],
+      says: "Mira and Gus are alone.",
+      wrong: [[EXTRA_ENTITY]],
+    }
+  - {
+      image: 11-no-coat.png,
+      framing: wide,
+      shows: [mira, gus],
+      says: "Mira and Gus stand in the laundromat.",
+      asks: [[mira, wears, raincoat]],
+      wrong: [[OUTFIT_MISMATCH, mira]],
+      either: [[ID_DRIFT, mira]],
+    }
+  - {
+      image: 12-other-hair.png,
+      framing: wide,
+      shows: [mira, gus],
+      says: "Mira and Gus stand in the laundromat.",
+      wrong: [[ID_DRIFT, mira]],
+    }
+  - {
+      image: 13-other-gus.png,
+      framing: wide,
+      shows: [mira, gus],
+      says: "Mira and Gus stand in the laundromat.",
+      wrong: [[ID_DRIFT, gus]],
+    }
+  - {
+      image: 14-third-arm.png,
+      framing: medium,
+      shows: [mira],
+      says: "Mira stands still.",
+      wrong: [[ARTIFACT]],
+    }
+  - {
+      image: 15-wrong-hand.png,
+      framing: medium,
+      shows: [mira],
+      says: "Mira stands, her hand bandaged.",
+      asks: [[mira, condition, "bandage:left_hand"]],
+      wrong: [[CONTRACT_VIOLATION, mira]],
+    }
+  - {
+      image: 16-not-smiling.png,
+      framing: close_up,
+      shows: [mira],
+      says: "Mira smiles at the camera.",
+      asks: [[mira, expression, joy]],
+      wrong: [[CONTRACT_VIOLATION, mira]],
+    }
+  - {
+      image: 17-forest.png,
+      framing: wide,
+      shows: [mira, gus],
+      says: "Mira and Gus stand in the laundromat.",
+      wrong: [[CONTRACT_VIOLATION, laundromat]],
+    }
+  - {
+      image: 18-other-side.png,
+      framing: wide,
+      shows: [mira, gus],
+      says: "Mira stands to the left of Gus.",
+      asks: [[mira, left_of, gus]],
+      wrong: [[SPATIAL_MISMATCH, mira]],
+    }
+  - {
+      image: 19-umbrella.png,
+      framing: wide,
+      shows: [mira],
+      says: "Mira holds the lantern.",
+      asks: [[mira, holds, lantern]],
+      wrong: [[PROP_WRONG, mira]],
+    }
+  - {
+      image: 20-pencil.png,
+      framing: wide,
+      shows: [mira, gus],
+      says: "Mira and Gus stand in the laundromat.",
+      wrong: [[STYLE_DRIFT]],
+      either: [[ID_DRIFT, mira], [ID_DRIFT, gus], [CONTRACT_VIOLATION, laundromat]],
+    }
