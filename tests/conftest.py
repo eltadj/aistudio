@@ -181,7 +181,7 @@ def make_settings(database_url: str = "postgresql+psycopg://u:p@127.0.0.1:1/db",
 def make_token(
     email: str = TEST_USER,
     *,
-    ttl_s: int = 300,
+    ttl_s: int = 7200,  # made once per module: it must outlive the whole suite
     audience: str = "studio-api",
     **claims: object,
 ) -> str:
