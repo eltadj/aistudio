@@ -24,6 +24,8 @@ before any UI work. Milestone order: docs/plan.md section 20 (revision 2, ADR 00
 - GPU embeddings: `modal deploy infra/modal/embed.py`, then `uv run python scripts/smoke_embed.py a.png b.png` (paid; never in tests)
 - Provider smoke: `uv run python scripts/smoke_muse_video.py` (also `smoke_muse_image.py`, `smoke_voice.py`); paid, by hand, through BudgetGuard; `--dry-run` shows the exact request and estimate without sending
 - Vertical slice smoke: `uv run python scripts/smoke_vertical_slice.py --dry-run` prices the whole journey (concepts, sheet, identity, Claude judge, 6 s video); without `--dry-run` it asks once and writes `docs/smoke/<date>-vertical-slice.html`; `--fake` runs it on fakes (what `tests/integration/test_smoke_vertical_slice.py` does)
+- Ways of making somebody speak (ST-43, ADR 0022): `uv run python scripts/compare_dialogue.py --dry-run` prices the four trials of
+  `config/evals/dialogue.yaml`; `--shot close --image a.png` pays (by hand, after an agreed budget), `--fake` makes the page for free
 - API: `uv run uvicorn services.api.main:app --reload`
 - Worker: `uv run python -m services.worker.main` (LabGenerationWorkflow on `TEMPORAL_TASK_QUEUE`; the API only starts workflows by name)
 - Web: `pnpm --filter web dev`
@@ -162,6 +164,10 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   Build graph: `buildgraph` (`cache_key` of what the provider receives; nothing is ever marked dirty, another
   input is another key; `BuildGraph.lookup`, `invalidate`). Agents of an episode: `agents/production.py`. Production
   DTOs: `services/api/production_schemas.py`, clip routes `routers/units.py`.
+- What a clip opens on (ST-37, ADR 0022): `rules-2` of `compiler/references.py` puts the key images first, and a clip of one silent shot is
+  sent its key image alone (`only_frames` in `providers/base.py` then takes the first-frame route). A clip already launched keeps `rules-1`
+  until it is filmed again (`compile_unit(renew=True)`, `EpisodeCompiler.renewed`); storyboard images stay in `rules-1`. How a speaking shot
+  is made (animation, voice, lips apart) waits for the creator's choice: nothing of it is wired. Never deploy `claude/start-end-frames`.
 - Orchestration (M5, ADR 0014): `EpisodeBuildWorkflow` and `GenerateUnitWorkflow` (`services/worker/workflows`) hold no
   state: they read the database and end when only a person can go on; a decision commits, then wakes them
   (`services/api/studio.py`: `wake`, `nudge`). `production/situation.py` says what an episode does or waits for,

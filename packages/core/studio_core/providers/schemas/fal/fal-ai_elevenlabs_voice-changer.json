@@ -1,0 +1,575 @@
+{
+ "components": {
+  "schemas": {
+   "ElevenlabsVoiceChangerInput": {
+    "properties": {
+     "audio_url": {
+      "description": "The input audio file",
+      "examples": [
+       "https://storage.googleapis.com/falserverless/example_inputs/elevenlabs/voice_change_in.mp3"
+      ],
+      "title": "Audio Url",
+      "type": "string"
+     },
+     "model_id": {
+      "default": "eleven_multilingual_sts_v2",
+      "description": "Multilingual v2 supports 29 languages. English v2 supports English only. Voice Changer v2 supports speech and singing modes.",
+      "enum": [
+       "eleven_multilingual_sts_v2",
+       "eleven_english_sts_v2",
+       "eleven_voice_changer_v2"
+      ],
+      "title": "Model Id",
+      "type": "string"
+     },
+     "output_format": {
+      "default": "mp3_44100_128",
+      "description": "Output format of the generated audio. Use <codec>_<sample_rate> or <codec>_<sample_rate>_<bitrate>.",
+      "enum": [
+       "mp3_22050_32",
+       "mp3_24000_48",
+       "mp3_44100_32",
+       "mp3_44100_64",
+       "mp3_44100_96",
+       "mp3_44100_128",
+       "mp3_44100_192",
+       "pcm_8000",
+       "pcm_16000",
+       "pcm_22050",
+       "pcm_24000",
+       "pcm_32000",
+       "pcm_44100",
+       "pcm_48000",
+       "wav_8000",
+       "wav_16000",
+       "wav_22050",
+       "wav_24000",
+       "wav_32000",
+       "wav_44100",
+       "wav_48000",
+       "ulaw_8000",
+       "alaw_8000",
+       "opus_48000_32",
+       "opus_48000_64",
+       "opus_48000_96",
+       "opus_48000_128",
+       "opus_48000_192"
+      ],
+      "title": "Output Format",
+      "type": "string"
+     },
+     "remove_background_noise": {
+      "default": false,
+      "description": "If set, will remove the background noise from your audio input using our audio isolation model.",
+      "title": "Remove Background Noise",
+      "type": "boolean"
+     },
+     "seed": {
+      "description": "Random seed for reproducibility.",
+      "title": "Seed",
+      "type": "integer"
+     },
+     "similarity_boost": {
+      "anyOf": [
+       {
+        "maximum": 1,
+        "minimum": 0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "How closely to match the original voice (0-1). If omitted, uses the voice's stored setting.",
+      "title": "Similarity Boost"
+     },
+     "stability": {
+      "anyOf": [
+       {
+        "maximum": 1,
+        "minimum": 0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Voice stability (0-1). Lower values allow more emotional variation; higher values make delivery more consistent. If omitted, uses the voice's stored setting.",
+      "title": "Stability"
+     },
+     "style": {
+      "anyOf": [
+       {
+        "maximum": 1,
+        "minimum": 0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Style exaggeration (0-1). Nonzero values may increase latency. If omitted, uses the voice's stored setting.",
+      "title": "Style"
+     },
+     "use_speaker_boost": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Boost similarity to the original speaker, at the cost of increased latency. If omitted, uses the voice's stored setting.",
+      "title": "Use Speaker Boost"
+     },
+     "voice": {
+      "default": "Rachel",
+      "description": "The voice to use for speech generation: one of the preset names (Aria, Roger, Sarah, Laura, Charlie, George, Callum, River, Liam, Charlotte, Alice, Matilda, Will, Jessica, Eric, Chris, Brian, Daniel, Lily, Rachel, Bill, Adam) or an ElevenLabs voice ID, including voices you created. Other names are rejected.",
+      "examples": [
+       "Aria",
+       "Roger",
+       "Sarah",
+       "Laura",
+       "Charlie",
+       "George",
+       "Callum",
+       "River",
+       "Liam",
+       "Charlotte",
+       "Alice",
+       "Matilda",
+       "Will",
+       "Jessica",
+       "Eric",
+       "Chris",
+       "Brian",
+       "Daniel",
+       "Lily",
+       "Bill"
+      ],
+      "title": "Voice",
+      "type": "string"
+     },
+     "voice_changer_mode": {
+      "anyOf": [
+       {
+        "enum": [
+         "speech",
+         "singing"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Only for eleven_voice_changer_v2. Speech matches the source register to the target voice. Singing preserves the original key and octave.",
+      "title": "Voice Changer Mode"
+     }
+    },
+    "required": [
+     "audio_url"
+    ],
+    "title": "VoiceChangerRequest",
+    "type": "object",
+    "x-fal-order-properties": [
+     "audio_url",
+     "voice",
+     "model_id",
+     "voice_changer_mode",
+     "stability",
+     "similarity_boost",
+     "style",
+     "use_speaker_boost",
+     "remove_background_noise",
+     "seed",
+     "output_format"
+    ]
+   },
+   "ElevenlabsVoiceChangerOutput": {
+    "properties": {
+     "audio": {
+      "$ref": "#/components/schemas/File",
+      "description": "The generated audio file",
+      "examples": [
+       {
+        "url": "https://storage.googleapis.com/falserverless/example_outputs/elevenlabs/voice_change_out.mp3"
+       }
+      ]
+     },
+     "seed": {
+      "description": "Random seed for reproducibility.",
+      "examples": [
+       1902083897
+      ],
+      "title": "Seed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "audio",
+     "seed"
+    ],
+    "title": "VoiceChangerOutput",
+    "type": "object",
+    "x-fal-order-properties": [
+     "audio",
+     "seed"
+    ]
+   },
+   "File": {
+    "properties": {
+     "content_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The mime type of the file.",
+      "examples": [
+       "image/png"
+      ],
+      "title": "Content Type"
+     },
+     "file_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The name of the file. It will be auto-generated if not provided.",
+      "examples": [
+       "z9RV14K95DvU.png"
+      ],
+      "title": "File Name"
+     },
+     "file_size": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The size of the file in bytes.",
+      "examples": [
+       4404019
+      ],
+      "title": "File Size"
+     },
+     "url": {
+      "description": "The URL where the file can be downloaded from.",
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "title": "File",
+    "type": "object",
+    "x-fal-order-properties": [
+     "url",
+     "content_type",
+     "file_name",
+     "file_size"
+    ]
+   },
+   "QueueStatus": {
+    "properties": {
+     "cancel_url": {
+      "description": "The cancel url.",
+      "type": "string"
+     },
+     "logs": {
+      "additionalProperties": true,
+      "description": "The logs.",
+      "type": "object"
+     },
+     "metrics": {
+      "additionalProperties": true,
+      "description": "The metrics.",
+      "type": "object"
+     },
+     "queue_position": {
+      "description": "The queue position.",
+      "type": "integer"
+     },
+     "request_id": {
+      "description": "The request id.",
+      "type": "string"
+     },
+     "response_url": {
+      "description": "The response url.",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "IN_QUEUE",
+       "IN_PROGRESS",
+       "COMPLETED"
+      ],
+      "type": "string"
+     },
+     "status_url": {
+      "description": "The status url.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "request_id"
+    ],
+    "type": "object"
+   }
+  },
+  "securitySchemes": {
+   "apiKeyAuth": {
+    "description": "Fal Key",
+    "in": "header",
+    "name": "Authorization",
+    "type": "apiKey"
+   }
+  }
+ },
+ "info": {
+  "description": "The OpenAPI schema for the fal-ai/elevenlabs/voice-changer queue.",
+  "title": "Queue OpenAPI for fal-ai/elevenlabs/voice-changer",
+  "version": "1.0.0",
+  "x-fal-metadata": {
+   "about": "ElevenLabs Voice Changer: Change the voice in an audio file.",
+   "category": "audio-to-audio",
+   "documentationUrl": "https://fal.ai/models/fal-ai/elevenlabs/voice-changer/api",
+   "endpointId": "fal-ai/elevenlabs/voice-changer",
+   "playgroundUrl": "https://fal.ai/models/fal-ai/elevenlabs/voice-changer",
+   "thumbnailUrl": "https://v3b.fal.media/files/b/0a8a5e18/wKI4AAR-ugj6qdI9HH2P5_7696a622ff46451bb8fa7f0a4e54be13.jpg"
+  }
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/fal-ai/elevenlabs/voice-changer": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ElevenlabsVoiceChangerInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueStatus"
+        }
+       }
+      },
+      "description": "The request status."
+     }
+    }
+   }
+  },
+  "/fal-ai/elevenlabs/voice-changer/requests/{request_id}": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "description": "Request ID",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ElevenlabsVoiceChangerOutput"
+        }
+       }
+      },
+      "description": "Result of the request."
+     }
+    }
+   }
+  },
+  "/fal-ai/elevenlabs/voice-changer/requests/{request_id}/cancel": {
+   "put": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "description": "Request ID",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "example": {
+         "status": "OK"
+        },
+        "schema": {
+         "properties": {
+          "status": {
+           "description": "The result of the cancel request.",
+           "enum": [
+            "OK"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "status"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request was in the queue. fal removed it from the queue."
+     },
+     "202": {
+      "content": {
+       "application/json": {
+        "example": {
+         "status": "CANCELLATION_REQUESTED"
+        },
+        "schema": {
+         "properties": {
+          "status": {
+           "description": "The result of the cancel request.",
+           "enum": [
+            "CANCELLATION_REQUESTED"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "status"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request is in progress. fal sent a cancellation signal to the runner."
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "example": {
+         "status": "ALREADY_COMPLETED"
+        },
+        "schema": {
+         "properties": {
+          "status": {
+           "description": "The result of the cancel request.",
+           "enum": [
+            "ALREADY_COMPLETED"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "status"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request is already complete."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "example": {
+         "status": "NOT_FOUND"
+        },
+        "schema": {
+         "properties": {
+          "status": {
+           "description": "The result of the cancel request.",
+           "enum": [
+            "NOT_FOUND"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "status"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request was not found, or you do not have access to it."
+     }
+    }
+   }
+  },
+  "/fal-ai/elevenlabs/voice-changer/requests/{request_id}/status": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "description": "Request ID",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "logs",
+      "required": false,
+      "schema": {
+       "description": "Whether to include logs (`1`) in the response or not (`0`).",
+       "type": "number"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueStatus"
+        }
+       }
+      },
+      "description": "The request status."
+     }
+    }
+   }
+  }
+ },
+ "security": [
+  {
+   "apiKeyAuth": []
+  }
+ ],
+ "servers": [
+  {
+   "url": "https://queue.fal.run"
+  }
+ ]
+}

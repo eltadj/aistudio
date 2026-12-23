@@ -1,0 +1,532 @@
+{
+ "components": {
+  "schemas": {
+   "AudioFile": {
+    "properties": {
+     "bitrate": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The bitrate of the audio (e.g., '192k' or 192000)",
+      "title": "Bitrate"
+     },
+     "channels": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The number of channels in the audio",
+      "title": "Channels"
+     },
+     "content_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The mime type of the file.",
+      "examples": [
+       "image/png"
+      ],
+      "title": "Content Type"
+     },
+     "duration": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The duration of the audio",
+      "title": "Duration"
+     },
+     "file_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The name of the file. It will be auto-generated if not provided.",
+      "examples": [
+       "z9RV14K95DvU.png"
+      ],
+      "title": "File Name"
+     },
+     "file_size": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The size of the file in bytes.",
+      "examples": [
+       4404019
+      ],
+      "title": "File Size"
+     },
+     "sample_rate": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The sample rate of the audio",
+      "title": "Sample Rate"
+     },
+     "url": {
+      "description": "The URL where the file can be downloaded from.",
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "title": "AudioFile",
+    "type": "object",
+    "x-fal-order-properties": [
+     "url",
+     "content_type",
+     "file_name",
+     "file_size",
+     "duration",
+     "channels",
+     "sample_rate",
+     "bitrate"
+    ]
+   },
+   "QueueStatus": {
+    "properties": {
+     "cancel_url": {
+      "description": "The cancel url.",
+      "type": "string"
+     },
+     "logs": {
+      "additionalProperties": true,
+      "description": "The logs.",
+      "type": "object"
+     },
+     "metrics": {
+      "additionalProperties": true,
+      "description": "The metrics.",
+      "type": "object"
+     },
+     "queue_position": {
+      "description": "The queue position.",
+      "type": "integer"
+     },
+     "request_id": {
+      "description": "The request id.",
+      "type": "string"
+     },
+     "response_url": {
+      "description": "The response url.",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "IN_QUEUE",
+       "IN_PROGRESS",
+       "COMPLETED"
+      ],
+      "type": "string"
+     },
+     "status_url": {
+      "description": "The status url.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "request_id"
+    ],
+    "type": "object"
+   },
+   "SeedAudio15StemSeparationInput": {
+    "properties": {
+     "audio_url": {
+      "description": "Audio to split into stems (wav or mp3, 2-360s, up to 90MB).",
+      "examples": [
+       "https://storage.googleapis.com/falserverless/example_inputs/qwen3-tts/clone_in.mp3"
+      ],
+      "title": "Audio URL",
+      "type": "string"
+     },
+     "enable_safety_checker": {
+      "default": true,
+      "description": "Authorized callers may set false to request relaxed screening.",
+      "title": "Enable Safety Checker",
+      "type": "boolean"
+     },
+     "output_format": {
+      "default": "mp3",
+      "description": "Output audio format.",
+      "enum": [
+       "wav",
+       "mp3",
+       "pcm",
+       "ogg_opus"
+      ],
+      "title": "Output Format",
+      "type": "string"
+     },
+     "prompt": {
+      "default": "Split this audio into separate tracks for vocals, sound effects, and background music, and provide the name and content description for each track.",
+      "description": "Which tracks to separate and how to describe them.",
+      "maxLength": 10000,
+      "title": "Prompt",
+      "type": "string"
+     },
+     "sample_rate": {
+      "anyOf": [
+       {
+        "enum": [
+         8000,
+         16000,
+         24000,
+         32000,
+         44100,
+         48000
+        ],
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Sample rate of the output audio in Hz. Defaults to 44100, or 48000 for ogg_opus (the only rate ogg_opus supports).",
+      "title": "Sample Rate"
+     }
+    },
+    "required": [
+     "audio_url"
+    ],
+    "title": "SeedAudio15StemSeparationInput",
+    "type": "object",
+    "x-fal-order-properties": [
+     "audio_url",
+     "prompt",
+     "output_format",
+     "sample_rate",
+     "enable_safety_checker"
+    ]
+   },
+   "SeedAudio15StemSeparationOutput": {
+    "properties": {
+     "stems": {
+      "description": "The separated tracks.",
+      "items": {
+       "$ref": "#/components/schemas/SeedAudioStem"
+      },
+      "title": "Stems",
+      "type": "array"
+     }
+    },
+    "required": [
+     "stems"
+    ],
+    "title": "SeedAudio15StemSeparationOutput",
+    "type": "object",
+    "x-fal-order-properties": [
+     "stems"
+    ]
+   },
+   "SeedAudioStem": {
+    "properties": {
+     "audio": {
+      "$ref": "#/components/schemas/AudioFile",
+      "description": "The separated track."
+     },
+     "description": {
+      "description": "Description of the track's content.",
+      "title": "Description",
+      "type": "string"
+     },
+     "type": {
+      "description": "Track type, e.g. speaker, sfx or bgm.",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "audio",
+     "type",
+     "description"
+    ],
+    "title": "SeedAudioStem",
+    "type": "object",
+    "x-fal-order-properties": [
+     "audio",
+     "type",
+     "description"
+    ]
+   }
+  },
+  "securitySchemes": {
+   "apiKeyAuth": {
+    "description": "Fal Key",
+    "in": "header",
+    "name": "Authorization",
+    "type": "apiKey"
+   }
+  }
+ },
+ "info": {
+  "description": "Seed Audio 1.5 separates a mixed audio recording into individual tracks according to a text prompt. The output contains an audio file, track type, and content description for each separated stem, including vocals, sound effects, or background music.\n\nThe endpoint accepts WAV or MP3 audio from 2 to 360 seconds, up to 90 MB. Output format and sample rate are configurable, with support for MP3, WAV, PCM, and Ogg Opus.",
+  "title": "Queue OpenAPI for bytedance/seed-audio-1.5/stem-separation",
+  "version": "1.0.0",
+  "x-fal-metadata": {
+   "about": "Stem Separation",
+   "category": "audio-to-audio",
+   "documentationUrl": "https://fal.ai/models/bytedance/seed-audio-1.5/stem-separation/api",
+   "endpointId": "bytedance/seed-audio-1.5/stem-separation",
+   "playgroundUrl": "https://fal.ai/models/bytedance/seed-audio-1.5/stem-separation",
+   "thumbnailUrl": "https://v3b.fal.media/files/b/0ab488d0/Eo6nR-R6dQJqLyQPE4j-o.jpg"
+  }
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/bytedance/seed-audio-1.5/stem-separation": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SeedAudio15StemSeparationInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueStatus"
+        }
+       }
+      },
+      "description": "The request status."
+     }
+    }
+   }
+  },
+  "/bytedance/seed-audio-1.5/stem-separation/requests/{request_id}": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "description": "Request ID",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SeedAudio15StemSeparationOutput"
+        }
+       }
+      },
+      "description": "Result of the request."
+     }
+    }
+   }
+  },
+  "/bytedance/seed-audio-1.5/stem-separation/requests/{request_id}/cancel": {
+   "put": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "description": "Request ID",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "example": {
+         "status": "OK"
+        },
+        "schema": {
+         "properties": {
+          "status": {
+           "description": "The result of the cancel request.",
+           "enum": [
+            "OK"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "status"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request was in the queue. fal removed it from the queue."
+     },
+     "202": {
+      "content": {
+       "application/json": {
+        "example": {
+         "status": "CANCELLATION_REQUESTED"
+        },
+        "schema": {
+         "properties": {
+          "status": {
+           "description": "The result of the cancel request.",
+           "enum": [
+            "CANCELLATION_REQUESTED"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "status"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request is in progress. fal sent a cancellation signal to the runner."
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "example": {
+         "status": "ALREADY_COMPLETED"
+        },
+        "schema": {
+         "properties": {
+          "status": {
+           "description": "The result of the cancel request.",
+           "enum": [
+            "ALREADY_COMPLETED"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "status"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request is already complete."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "example": {
+         "status": "NOT_FOUND"
+        },
+        "schema": {
+         "properties": {
+          "status": {
+           "description": "The result of the cancel request.",
+           "enum": [
+            "NOT_FOUND"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "status"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request was not found, or you do not have access to it."
+     }
+    }
+   }
+  },
+  "/bytedance/seed-audio-1.5/stem-separation/requests/{request_id}/status": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "description": "Request ID",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "logs",
+      "required": false,
+      "schema": {
+       "description": "Whether to include logs (`1`) in the response or not (`0`).",
+       "type": "number"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueStatus"
+        }
+       }
+      },
+      "description": "The request status."
+     }
+    }
+   }
+  }
+ },
+ "security": [
+  {
+   "apiKeyAuth": []
+  }
+ ],
+ "servers": [
+  {
+   "url": "https://queue.fal.run"
+  }
+ ]
+}

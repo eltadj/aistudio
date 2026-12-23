@@ -1,0 +1,446 @@
+# How to make somebody speak without losing the drawing nor the voice (ADR 0022, ticket ST-43):
+# the same shots made in several ways, watched side by side by a person who does not know which is
+# which. Paid, by hand: `scripts/compare_dialogue.py --dry-run` says the price and sends nothing.
+#
+# A way is the name of its last step; {name} in a step is another step, or a word of the shot.
+# What two ways share (the same clip, the same voice) is made and paid once.
+version: 1
+
+questions: # marked from 1 to 5, before knowing which way made it
+  set: Le personnage et son décor sont le même dessin
+  drawing: Le visage et le dessin tiennent du début à la fin
+  lips: Les lèvres suivent les mots
+  voice: C’est la voix du personnage, et elle joue juste
+  life: Le plan vit (gestes, regard, caméra)
+
+shots:
+  close:
+    label: Essai 1 · Une phrase, visage de trois quarts
+    why: Le cas le plus courant, avec toutes les méthodes, pour en écarter la plupart.
+    ways: [witness, convert, convert_own, lips, lips_light, driven, driven_light, carry_on]
+    seconds: 6
+    words:
+      ratio: "16:9"
+      opens: "{drawn}"
+      picture: >-
+        The same woman in the same office at sunset, drawn by the same hand: same hair, same white
+        shirt, same earring, same line, same colours, same grain, same warm light. A closer view:
+        medium close-up, three-quarter view, her face large and fully visible, she has just looked
+        up from the green screen. The office behind her is drawn as sharply as she is. One single
+        picture, no text.
+      action: >-
+        She looks up from the screen, frowns slightly, takes a short breath, then speaks to
+        somebody off screen on the right. The camera pushes in very slowly.
+      delivery: low and worried
+      line: Attends… ce message n’est pas de moi. Quelqu’un l’a écrit cette nuit, ici.
+      voice: Charlotte
+      sample_text: >-
+        Bonjour. Je travaille ici depuis trois ans, au dernier étage. Le soir, quand tout le monde
+        est parti, j’entends la ville qui s’allume, et je termine ce que personne n’a voulu lire.
+
+  desk:
+    label: Essai 2 · Un profil, en plan large, caméra qui bouge
+    why: Le cas difficile, sur votre image telle quelle (petite bouche, vue de profil).
+    ways: [witness, convert, lips, driven]
+    seconds: 6
+    words:
+      ratio: "3:4"
+      opens: "{source}"
+      picture: ""
+      action: >-
+        She types, stops, then speaks without taking her eyes off the screen. Clouds drift behind
+        the windows. The camera moves slowly to the right.
+      delivery: quietly, to herself
+      line: Encore une nuit blanche… Si ça marche, plus rien ne sera comme avant.
+      voice: Charlotte
+      sample_text: >-
+        Bonjour. Je travaille ici depuis trois ans, au dernier étage. Le soir, quand tout le monde
+        est parti, j’entends la ville qui s’allume, et je termine ce que personne n’a voulu lire.
+
+  two:
+    label: Essai 3 · Deux personnes qui se répondent dans le même plan
+    why: Deux voix dans un seul clip, chacune rendue à son personnage.
+    ways: [witness_two, convert_two]
+    seconds: 8
+    words:
+      ratio: "16:9"
+      opens: "{drawn}"
+      picture: >-
+        The same office at sunset, drawn by the same hand: same line, same colours, same grain,
+        same warm light. Medium shot of two people face to face: on the left the same woman, same
+        hair, same white shirt; on the right a man of forty in a grey suit, short hair, standing
+        by her desk. Both faces are visible. The office is drawn as sharply as they are. One single
+        picture, no text.
+      action: >-
+        The woman on the left speaks first, then the man on the right answers. The one who listens
+        keeps the mouth closed. The camera does not move.
+      delivery: low and tense
+      line: Vous saviez, n’est-ce pas ?
+      voice: Charlotte
+      sample_text: >-
+        Bonjour. Je travaille ici depuis trois ans, au dernier étage. Le soir, quand tout le monde
+        est parti, j’entends la ville qui s’allume.
+      other_line: Depuis le premier jour. Asseyez-vous, je vais tout vous expliquer.
+      other_voice: Brian
+      other_sample_text: >-
+        Bonsoir. Je dirige cette maison depuis vingt ans, et je n’ai jamais aimé les surprises.
+        Fermez la porte, nous avons à parler.
+
+  silent:
+    label: Essai 4 · Un plan muet, avec et sans image de fin
+    why: Ce qu’apportent l’image de départ seule, puis l’image de fin.
+    ways: [references, start, start_end]
+    seconds: 5
+    words:
+      ratio: "3:4"
+      opens: "{source}"
+      picture: ""
+      action: >-
+        She stops typing, leans back in her chair and turns her head towards the windows. The
+        camera does not move.
+      ending: >-
+        The same picture a few seconds later: same frame, same office, same light, same drawing,
+        every object at the same place. Only the woman has moved: she leans back in her chair, her
+        hands in her lap, her head turned towards the windows. One single picture, no text.
+
+ways:
+  witness:
+    label: Aujourd’hui
+    says: Muse filme d’après l’image clé et un extrait de la voix, donnés en références.
+    last: with_references
+  convert:
+    label: Image exacte, puis voix convertie
+    says: >-
+      Muse anime l’image de départ et joue la phrase ; la voix est isolée, puis changée en celle du
+      personnage, au même rythme. L’image n’est jamais retouchée.
+    last: converted_clip
+  convert_own:
+    label: Image exacte, puis voix convertie d’après un extrait
+    says: Le même clip, la voix changée d’après un extrait, comme pour une voix créée au studio.
+    last: own_clip
+  lips:
+    label: Image exacte, puis lèvres recalées (Sync 3)
+    says: Le même clip ; la vraie voix du personnage est posée dessus et sa bouche redessinée.
+    last: lips_clip
+  lips_light:
+    label: Image exacte, puis lèvres recalées (Descript)
+    says: Comme la précédente, avec un autre modèle, moins cher.
+    last: lips_light_clip
+  driven:
+    label: Image animée par la voix (Kling)
+    says: La vraie voix du personnage anime l’image de départ.
+    last: driven_clip
+  driven_light:
+    label: Image animée par la voix (MiniMax)
+    says: Comme la précédente, avec un autre modèle, moins cher.
+    last: driven_light_clip
+  carry_on:
+    label: Suite d’une image fixe
+    says: Muse continue un clip immobile de l’image de départ, avec la vraie voix en référence.
+    last: carried_on
+  witness_two:
+    label: Aujourd’hui
+    says: Muse filme d’après l’image clé et un extrait de chaque voix, donnés en références.
+    last: with_two_voices
+  convert_two:
+    label: Image exacte, puis chaque voix convertie
+    says: >-
+      Muse anime l’image de départ et joue les deux phrases ; chacune est changée en la voix de son
+      personnage, aux moments où elle est entendue.
+    last: converted_two
+  references:
+    label: Image clé en référence
+    says: Muse s’inspire de l’image, sans partir exactement d’elle.
+    last: silent_with_references
+  start:
+    label: Image de départ seule
+    says: Muse part exactement de l’image.
+    last: silent_start
+  start_end:
+    label: Image de départ et image de fin
+    says: Seedance va exactement de l’image de départ à une image de fin, faite par retouche.
+    last: silent_start_end
+
+steps:
+  drawn: # the first picture, when the one given is not framed for the shot
+    makes: image
+    endpoint: google/nano-banana-3/edit
+    output: images[0].url
+    input:
+      { prompt: "{picture}", image_urls: ["{source}"], aspect_ratio: "{ratio}", resolution: 1K, num_images: 1 }
+
+  # The voice of the character: what is said, and a sample of it on another text.
+  spoken:
+    makes: audio
+    endpoint: fal-ai/elevenlabs/tts/eleven-v3
+    output: audio.url
+    input: { text: "{line}", voice: "{voice}", language_code: fr }
+  sample:
+    makes: audio
+    endpoint: fal-ai/elevenlabs/tts/eleven-v3
+    output: audio.url
+    input: { text: "{sample_text}", voice: "{voice}", language_code: fr }
+  other_sample:
+    makes: audio
+    endpoint: fal-ai/elevenlabs/tts/eleven-v3
+    output: audio.url
+    input: { text: "{other_sample_text}", voice: "{other_voice}", language_code: fr }
+  said: # the line, exactly as long as the shot
+    makes: audio
+    local: fit
+    of: { sound: "{spoken}" }
+    with: { before_s: 0.5, faster_at_most: 1.15 }
+
+  # As today: everything is a reference.
+  with_references:
+    makes: video
+    endpoint: meta/muse-video-2/reference-to-video
+    output: video.url
+    input:
+      prompt: >-
+        Open exactly on @Image1: this very picture, with its people, its set, its light and its
+        drawing. Only the movement is new. {action} The woman, {delivery}, in French, voice @Audio1:
+        "{line}" Her lips follow every word. One single shot, no cut. People, set and drawing stay as in
+        @Image1 until the last image. No music, no captions, no written text.
+      reference_image_urls: ["{opens}"]
+      reference_audio_urls: ["{sample}"]
+      aspect_ratio: "{ratio}"
+      duration: "{seconds}"
+
+  # The exact picture, played by the model with a voice of its own.
+  film:
+    makes: video
+    endpoint: meta/muse-video-2/image-to-video
+    output: video.url
+    input:
+      prompt: >-
+        {action} The woman, {delivery}, says in French: "{line}" Her lips follow every word. One single
+        shot, no cut. People, set, light and drawing stay as in this first picture until the last
+        image. No music, no captions, no written text.
+      image_url: "{opens}"
+      duration: "{seconds}"
+  played: # the voice alone
+    makes: audio
+    endpoint: fal-ai/elevenlabs/audio-isolation
+    output: audio.url
+    input: { video_url: "{film}" }
+  film_sound:
+    makes: audio
+    local: sound
+    of: { film: "{film}" }
+  around: # the sounds of the place, without the voice
+    makes: audio
+    endpoint: bytedance/seed-audio-1.5/stem-separation
+    output: stems[type=sfx].audio.url
+    optional: true
+    times: 3
+    input:
+      audio_url: "{film_sound}"
+      prompt: Separate the spoken voice from every other sound of the scene (ambience and effects together).
+      output_format: wav
+  converted:
+    makes: audio
+    endpoint: fal-ai/elevenlabs/voice-changer
+    output: audio.url
+    input: { audio_url: "{played}", voice: "{voice}", output_format: wav_44100 }
+  converted_clip:
+    makes: video
+    local: mix
+    of: { film: "{film}", voice: "{converted}", around: "{around}" }
+  own:
+    makes: audio
+    endpoint: resemble-ai/chatterboxhd/speech-to-speech
+    output: audio.url
+    input: { source_audio_url: "{played}", target_voice_audio_url: "{sample}", high_quality_audio: true }
+  own_clip:
+    makes: video
+    local: mix
+    of: { film: "{film}", voice: "{own}", around: "{around}" }
+
+  # The same clip, its mouth drawn again on the character's own voice.
+  lips_drawn:
+    makes: video
+    endpoint: fal-ai/sync-lipsync/v3
+    output: video.url
+    input: { video_url: "{film}", audio_url: "{said}", sync_mode: cut_off }
+  lips_clip:
+    makes: video
+    local: mix
+    of: { film: "{lips_drawn}", voice: "{said}", around: "{around}" }
+  lips_light_drawn:
+    makes: video
+    endpoint: descript/lipsync/v2.5
+    output: video.url
+    input: { video_url: "{film}", audio_url: "{said}", sync_mode: cut_off }
+  lips_light_clip:
+    makes: video
+    local: mix
+    of: { film: "{lips_light_drawn}", voice: "{said}", around: "{around}" }
+
+  # The character's own voice moves the picture.
+  driven_clip:
+    makes: video
+    endpoint: fal-ai/kling-video/ai-avatar/v2/pro
+    output: video.url
+    input:
+      image_url: "{opens}"
+      audio_url: "{said}"
+      prompt: "{action} The drawing, the set and the light stay as in the picture."
+  driven_light_clip:
+    makes: video
+    endpoint: minimax/h3-max/lip-sync/image-to-video
+    output: video.url
+    input: { image_url: "{opens}", audio_url: "{said}", resolution: 768P }
+
+  # Muse takes an exact beginning and a voice together only when it continues a clip.
+  held:
+    makes: video
+    local: still
+    of: { picture: "{opens}" }
+    with: { seconds: 4 }
+  carried_on:
+    makes: video
+    endpoint: meta/muse-video-2/continue-video
+    output: video.url
+    sent_s: 4
+    input:
+      video_url: "{held}"
+      prompt: >-
+        The picture comes to life without a cut. {action} The woman, {delivery}, in French, voice
+        @Audio1: "{line}" Her lips follow every word. People, set, light and drawing stay exactly the
+        same. No music, no captions, no written text.
+      reference_audio_urls: ["{said}"]
+      duration: "{seconds}"
+
+  # Two people.
+  with_two_voices:
+    makes: video
+    endpoint: meta/muse-video-2/reference-to-video
+    output: video.url
+    input:
+      prompt: >-
+        Open exactly on @Image1: this very picture, with its people, its set, its light and its
+        drawing. Only the movement is new. {action} The woman, {delivery}, in French, voice @Audio1:
+        "{line}" The man, calm, in French, voice @Audio2: "{other_line}" One single shot, no cut. People,
+        set and drawing stay as in @Image1 until the last image. No music, no captions, no written text.
+      reference_image_urls: ["{opens}"]
+      reference_audio_urls: ["{sample}", "{other_sample}"]
+      aspect_ratio: "{ratio}"
+      duration: "{seconds}"
+  film_two:
+    makes: video
+    endpoint: meta/muse-video-2/image-to-video
+    output: video.url
+    input:
+      prompt: >-
+        {action} The woman, {delivery}, says in French: "{line}" Then the man, calm, answers in French:
+        "{other_line}" One single shot, no cut. People, set, light and drawing stay as in this first
+        picture until the last image. No music, no captions, no written text.
+      image_url: "{opens}"
+      duration: "{seconds}"
+  played_two:
+    makes: audio
+    endpoint: fal-ai/elevenlabs/audio-isolation
+    output: audio.url
+    input: { video_url: "{film_two}" }
+  heard_two: # when each word is said
+    makes: words
+    endpoint: fal-ai/elevenlabs/speech-to-text/scribe-v2
+    input: { audio_url: "{played_two}", diarize: true, tag_audio_events: false }
+  hers:
+    makes: audio
+    endpoint: fal-ai/elevenlabs/voice-changer
+    output: audio.url
+    input: { audio_url: "{played_two}", voice: "{voice}", output_format: wav_44100 }
+  his:
+    makes: audio
+    endpoint: fal-ai/elevenlabs/voice-changer
+    output: audio.url
+    input: { audio_url: "{played_two}", voice: "{other_voice}", output_format: wav_44100 }
+  both: # each voice, only while its line is heard
+    makes: audio
+    local: cast
+    of: { line: "{hers}", other_line: "{his}", heard: "{heard_two}" }
+  converted_two:
+    makes: video
+    local: mix
+    of: { film: "{film_two}", voice: "{both}" }
+
+  # Nobody speaks.
+  silent_with_references:
+    makes: video
+    endpoint: meta/muse-video-2/reference-to-video
+    output: video.url
+    input:
+      prompt: >-
+        Compose it as in @Image1: same framing, same poses, same people, same set, same light, same
+        drawing. {action} Nobody speaks. No music, no captions, no written text.
+      reference_image_urls: ["{opens}"]
+      aspect_ratio: "{ratio}"
+      duration: "{seconds}"
+  silent_start:
+    makes: video
+    endpoint: meta/muse-video-2/image-to-video
+    output: video.url
+    input:
+      prompt: >-
+        {action} Nobody speaks. People, set, light and drawing stay as in this first picture until the
+        last image. No music, no captions, no written text.
+      image_url: "{opens}"
+      duration: "{seconds}"
+  end_drawn:
+    makes: image
+    endpoint: google/nano-banana-3/edit
+    output: images[0].url
+    input:
+      { prompt: "{ending}", image_urls: ["{opens}"], aspect_ratio: "{ratio}", resolution: 1K, num_images: 1 }
+  silent_start_end:
+    makes: video
+    endpoint: bytedance/seedance-2.5/image-to-video
+    output: video.url
+    input:
+      prompt: "{action} Nobody speaks. The drawing stays the same from the first to the last image. No music."
+      image_url: "{opens}"
+      end_image_url: "{end_drawn}"
+      resolution: 720p
+      duration: "{seconds_text}"
+
+prices: # published by fal, read on the page of each model
+  google/nano-banana-3/edit:
+    usd: 0.06
+    per: call
+    source: https://fal.ai/models/google/nano-banana-3
+    checked: 2026-12-23
+    note: Facturé au token ; estimation du studio pour une image en 1K.
+  fal-ai/elevenlabs/tts/eleven-v3:
+    { usd: 0.10, per: 1k_chars, source: "https://fal.ai/models/fal-ai/elevenlabs/tts/eleven-v3", checked: 2026-12-22 }
+  fal-ai/elevenlabs/audio-isolation:
+    { usd: 0.10, per: minute, source: "https://fal.ai/models/fal-ai/elevenlabs/audio-isolation", checked: 2026-12-23 }
+  fal-ai/elevenlabs/voice-changer:
+    { usd: 0.30, per: minute, source: "https://fal.ai/models/fal-ai/elevenlabs/voice-changer", checked: 2026-12-23 }
+  fal-ai/elevenlabs/speech-to-text/scribe-v2:
+    { usd: 0.008, per: minute, source: "https://fal.ai/models/fal-ai/elevenlabs/speech-to-text/scribe-v2", checked: 2026-12-23 }
+  resemble-ai/chatterboxhd/speech-to-speech:
+    { usd: 0.02, per: minute, source: "https://fal.ai/models/resemble-ai/chatterboxhd/speech-to-speech", checked: 2026-12-23 }
+  bytedance/seed-audio-1.5/stem-separation:
+    usd: 0.05
+    per: minute
+    source: https://fal.ai/models/bytedance/seed-audio-1.5/stem-separation
+    checked: 2026-12-23
+    note: Par piste rendue ; trois pistes comptées.
+  meta/muse-video-2/reference-to-video:
+    { usd: 0.08, per: second, source: "https://fal.ai/models/meta/muse-video-2", checked: 2026-12-23 }
+  meta/muse-video-2/image-to-video:
+    { usd: 0.08, per: second, source: "https://fal.ai/models/meta/muse-video-2", checked: 2026-12-23 }
+  meta/muse-video-2/continue-video:
+    { usd: 0.08, per: second, source: "https://fal.ai/models/meta/muse-video-2", checked: 2026-12-23 }
+  fal-ai/sync-lipsync/v3:
+    { usd: 8, per: minute, source: "https://fal.ai/models/fal-ai/sync-lipsync/v3", checked: 2026-12-23 }
+  descript/lipsync/v2.5:
+    { usd: 0.08, per: second, source: "https://fal.ai/models/descript/lipsync/v2.5", checked: 2026-12-23 }
+  fal-ai/kling-video/ai-avatar/v2/pro:
+    { usd: 0.115, per: second, source: "https://fal.ai/models/fal-ai/kling-video/ai-avatar/v2/pro", checked: 2026-12-23 }
+  minimax/h3-max/lip-sync/image-to-video:
+    { usd: 0.08, per: second, source: "https://fal.ai/models/minimax/h3-max/lip-sync/image-to-video", checked: 2026-12-23 }
+  bytedance/seedance-2.5/image-to-video:
+    { usd: 0.473, per: second, source: "https://fal.ai/models/bytedance/seedance-2.5", checked: 2026-12-23 }
