@@ -85,7 +85,8 @@ class ReviewQueue:
         found = []
         for episode, since in (await self.session.execute(stmt)).all():
             now = await situation(self.deps, self.session, episode)
-            if now.waits == WAITS[GATES[episode.status]]:
+            gate = GATES.get(episode.status)  # read again: the studio may have gone on since
+            if gate is not None and now.waits == WAITS[gate]:
                 found.append(Waiting("gate", episode.id, since))
         return found
 

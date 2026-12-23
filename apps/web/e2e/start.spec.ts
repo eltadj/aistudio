@@ -21,9 +21,11 @@ async function universeBySlug(page: Page, slug: string): Promise<Universe | null
   return ((await response.json()) as { items: Universe[] }).items[0] ?? null;
 }
 
-async function universeCount(page: Page): Promise<number> {
+/** How many demo universes there are: other specs make universes of their own meanwhile. */
+async function demoCount(page: Page): Promise<number> {
   const response = await page.request.get("/api/v1/universes?limit=200");
-  return ((await response.json()) as { items: Universe[] }).items.length;
+  const { items } = (await response.json()) as { items: Universe[] };
+  return items.filter((u) => u.slug.startsWith("moon-laundromat")).length;
 }
 
 test.beforeEach(async ({ page }) => {
@@ -115,14 +117,14 @@ test("a universe is created from the form, then home leads to its first characte
 });
 
 test("the demo universe is imported once", async ({ page }) => {
-  const before = await universeCount(page);
+  const before = await demoCount(page);
   await page.goto("/welcome");
   await page.getByTestId("import-demo").click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByTestId("home-universe")).toContainText(
     "Moon Laundromat · A 24-hour laundromat on the edge of a lunar colony.",
   );
-  expect(await universeCount(page)).toBe(before);
+  expect(await demoCount(page)).toBe(before);
 
   const again = await page.request.post("/api/v1/universes/demo", {
     headers: { "Idempotency-Key": crypto.randomUUID() },
@@ -132,5 +134,5 @@ test("the demo universe is imported once", async ({ page }) => {
     created: false,
     universe: { slug: "moon-laundromat", name: "Moon Laundromat" },
   });
-  expect(await universeCount(page)).toBe(before);
+  expect(await demoCount(page)).toBe(before);
 });

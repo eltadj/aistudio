@@ -145,7 +145,16 @@ test("ten decisions of every kind, with the keyboard alone", async ({ page }, in
 
   // The canon: one place enters, the other is refused.
   await isShown(quay.change);
-  await expect(page.getByTestId("canon-proposal").locator("img")).toHaveCount(1);
+  // Its face beside its name, and the official image the version would bring, once loaded.
+  const pictures = page.getByTestId("canon-proposal").locator("img");
+  await expect(pictures).toHaveCount(2);
+  await expect
+    .poll(() =>
+      pictures.evaluateAll((all) =>
+        all.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth),
+      ),
+    )
+    .toBeTruthy();
   await shot("canon");
   await keys.press("a");
   decided++;
