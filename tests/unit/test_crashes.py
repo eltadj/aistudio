@@ -14,7 +14,7 @@ from services.worker.activities.lab import guarded
 from studio_core.crashes import report_crash, watch_crashes
 from studio_core.errors import InvalidInput
 from studio_core.logging import configure_logging
-from studio_core.settings import Settings
+from tests.conftest import make_settings
 
 KEY = "sk-not-a-real-key-0123456789"
 
@@ -31,9 +31,7 @@ class Kept(Transport):
 @pytest.fixture
 def kept() -> Iterator[Kept]:
     transport = Kept()
-    settings = Settings(
-        studio_env="test", sentry_dsn="https://public@sentry.invalid/1", studio_release="abc123"
-    )
+    settings = make_settings(sentry_dsn="https://public@sentry.invalid/1", studio_release="abc123")
     configure_logging(secrets=[KEY])
     assert watch_crashes(settings, "worker", transport=transport)
     yield transport
@@ -73,5 +71,5 @@ async def test_what_the_studio_says_itself_is_not_sent(kept: Kept) -> None:
 
 
 def test_nothing_is_sent_without_a_key() -> None:
-    assert not watch_crashes(Settings(studio_env="test", sentry_dsn=None), "api")
+    assert not watch_crashes(make_settings(sentry_dsn=None), "api")
     report_crash(RuntimeError("nobody listens"))
