@@ -1,6 +1,6 @@
 # État du déploiement réel
 
-Mis à jour le 23 décembre 2026 (premier épisode réel, ST-32 et ST-33). Ce document décrit ce qui tourne en ligne, ce qui a été vérifié et ce qui reste à tester. Les procédures sont dans [`deploy.md`](deploy.md).
+Mis à jour le 23 décembre 2026 (ChatGPT Image et choix du modèle, ST-34 à ST-36, en cours de mise en ligne). Ce document décrit ce qui tourne en ligne, ce qui a été vérifié et ce qui reste à tester. Les procédures sont dans [`deploy.md`](deploy.md).
 
 Le dépôt est public. Ce document ne contient donc aucun secret, ni les identifiants internes des comptes (projets Google, Neon, Temporal, nom de l’application Fly). Le créateur les garde dans ses tableaux de bord et dans son fichier privé.
 
@@ -8,6 +8,7 @@ Le dépôt est public. Ce document ne contient donc aucun secret, ni les identif
 
 | | Version | État |
 | --- | --- | --- |
+| **En cours de mise en ligne** | `efaf0a5`, envoyée le 23 décembre 2026 | ChatGPT Image 2.6 et sa qualité au choix (ST-34) ; un seul choix du modèle d’image, modifiable à tout moment depuis chaque écran (ST-35) ; l’écran suit l’Autopilot jusqu’à son arrêt (ST-36). Elle attend une CI verte ; aucune migration |
 | **En ligne** (console et API) | `e2b29e7`, 23 décembre 2026, 17 h 28 UTC | Toute la feuille de route, de L2 à M9, et la correction du premier essai réel d’un script : l’API de Claude refusait le schéma de la réponse, trop grand à compiler (ST-32) ; la vérification du canon ne peut plus faire perdre un script payé (ST-33) |
 | Version précédente | `168264b` (ST-30, 23 décembre) | Pour un retour arrière, voir [`deploy.md`](deploy.md), « Mettre à jour » ; aucune migration entre les deux |
 
