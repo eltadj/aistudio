@@ -7482,7 +7482,7 @@ export interface components {
             entity: components["schemas"]["DefectEntityOut"] | null;
             /**
              * Kind
-             * @description duration, extra_cut, dialogue, voice, identity, style, judge
+             * @description duration, extra_cut, dialogue, voice, identity, mark, style, judge
              */
             kind: string;
             /**

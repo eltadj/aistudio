@@ -98,6 +98,7 @@ class IdentityReading:
     findings: list[Finding]
     likeness: list[Likeness]
     placed: dict[tuple[str, UUID], float]  # where each one stands in each shot (0 left, 1 right)
+    opening: dict[tuple[str, UUID], float] = field(default_factory=dict)  # the same, as it opens
 
 
 def centroid(vectors: Sequence[Sequence[float]]) -> list[float]:
@@ -171,11 +172,14 @@ def read_identity(
     windows: Sequence[ShotWindow],
     expected: Mapping[str, Sequence[Person]],
     config: IdentityConfig,
+    *,
+    opening_s: float = 1.0,
 ) -> IdentityReading:
-    """`expected`: who must be on screen in each shot, from left to right when it is known."""
+    """`expected`: who must be on screen in each shot. `opening_s`: how long a shot opens."""
     findings: list[Finding] = []
     curves: dict[UUID, list[tuple[float, float]]] = {}
     placed: dict[tuple[str, UUID], float] = {}
+    opening: dict[tuple[str, UUID], float] = {}
     for window in windows:
         people = list(expected.get(window.shot_id, ()))
         seen = []
@@ -210,6 +214,9 @@ def read_identity(
             curves.setdefault(person.entity_id, []).extend(curve)
             xs = [k.centre_x for k in looks]
             placed[window.shot_id, person.entity_id] = sum(xs) / len(xs)
+            first = [k.centre_x for k in looks if k.at_s < window.start_s + opening_s]
+            if first:  # else they come in later
+                opening[window.shot_id, person.entity_id] = sum(first) / len(first)
             findings += _drifts(window, person, curve, config)
         for t, (track, looks) in enumerate(seen):
             if t not in found.values() and track.confidence > config.extra_confidence:
@@ -225,7 +232,7 @@ def read_identity(
                     )
                 )
     likeness = [Likeness(who, sorted(curve)) for who, curve in curves.items()]
-    return IdentityReading(findings, likeness, placed)
+    return IdentityReading(findings, likeness, placed, opening)
 
 
 def _swaps(

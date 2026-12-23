@@ -64,7 +64,7 @@ from studio_core.ledger.projections import EntityState, Projector, WorldState
 from studio_core.production.pictures import key_images
 from studio_core.providers.base import ModelCapabilities
 from studio_core.providers.params import framed_like
-from studio_core.stages.model import Plate, StageContent
+from studio_core.stages.model import Placed, Plate, StageContent
 from studio_core.stages.service import StageService, content_of
 
 LOOK_MAX_CHARS = 200
@@ -334,6 +334,12 @@ class EpisodeCompiler:
             out.append(Still(row=row, shot=shot, plan=plan, spec=spec, key=key))
         return out
 
+    async def seen(self, episode_id: UUID, unit: GenerationUnitIR) -> dict[str, list[Placed]]:
+        """Where the view given to each shot shows everybody (M9-03), by shot."""
+        episode = await self._episode(episode_id)
+        views = {shot.shot_id: episode.view_of(shot) for shot in unit.shots}
+        return {shot_id: view.placed for shot_id, view in views.items() if view is not None}
+
     async def members(self, episode_id: UUID, unit: GenerationUnitIR) -> list[Member]:
         """Who and what a clip shows, its place first: what a check compares it with."""
         episode = await self._episode(episode_id)
@@ -428,9 +434,14 @@ class EpisodeCompiler:
         out = []
         for row in episode.shots:
             shot = ShotIR.model_validate(row.shot_ir)
-            shot = shot.model_copy(
-                update={"contract": derive_contract(shot, episode.worlds[shot.time.pos])}
+            view = episode.view_of(shot)
+            contract = derive_contract(
+                shot,
+                episode.worlds[shot.time.pos],
+                view.placed if view else (),
+                apart=self.production.stage.apart,
             )
+            shot = shot.model_copy(update={"contract": contract})
             row.shot_ir = shot.model_dump(mode="json")
             out.append(shot)
         return out

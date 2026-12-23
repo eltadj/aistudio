@@ -5,6 +5,9 @@ predicates: it is there, it wears its outfit, its visible conditions show (Mira'
 her left hand), it holds what it holds, it says its lines. The quality control checks them on
 the takes (M6), and the prompt says them (`compiler/dialects`).
 
+A shot framed on the stage of its place says one thing more: where everybody stands when it
+opens, and who is to the left of whom (M9-03).
+
 The pass is pure and can run again: derived predicates (ids in `<shot>.auto.`) are computed
 afresh, the ones a person or an agent added stay.
 """
@@ -12,10 +15,13 @@ afresh, the ones a person or an agent added stay.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from itertools import pairwise
 
 from studio_core.ir.base import EntityRef
 from studio_core.ir.shot import Predicate, PredicateKind, Severity, ShotContract, ShotIR
 from studio_core.ledger.projections import ActiveCondition, WorldState
+from studio_core.stages.geometry import on_screen
+from studio_core.stages.model import Placed
 
 StateAt = Callable[[int], WorldState]  # the world at a story_pos
 
@@ -42,7 +48,21 @@ def is_derived(shot: ShotIR, predicate: Predicate) -> bool:
     return predicate.predicate_id.startswith(_auto(shot))
 
 
-def derive_contract(shot: ShotIR, world: WorldState) -> ShotContract:
+def _seen(shot: ShotIR, view: Sequence[Placed]) -> list[Placed]:
+    """Who the view of the stage shows, left to right: those who still stand where it was drawn."""
+    marks = {p.entity.entity_id: (p.mark or "").strip().casefold() for p in shot.placements}
+    there = [
+        p for p in view if marks.get(p.entity_id) == p.mark.casefold() and on_screen(p)
+    ]  # moved to another mark since: the view says nothing of them any more
+    return sorted(there, key=lambda p: (p.x, p.slug))
+
+
+def derive_contract(
+    shot: ShotIR, world: WorldState, view: Sequence[Placed] = (), *, apart: float = 0.0
+) -> ShotContract:
+    """`view`: where the camera of the stage sees everybody, when the shot has one. `apart`: how
+    far two people are, in widths of the picture, to have a left and a right."""
+
     def add(
         subject: EntityRef, kind: PredicateKind, value: str = "", severity: Severity = "high"
     ) -> Predicate:
@@ -81,9 +101,17 @@ def derive_contract(shot: ShotIR, world: WorldState) -> ShotContract:
     def kept(predicates: Sequence[Predicate]) -> list[Predicate]:
         return [p for p in predicates if not is_derived(shot, p)]
 
+    there = _seen(shot, view)
+    opening = [add(placed[p.entity_id], "at_mark", p.mark, "medium") for p in there]
+    opening += [
+        add(placed[a.entity_id], "left_of", b.slug)
+        for a, b in pairwise(there)
+        if b.x - a.x >= apart
+    ]
+
     old = shot.contract
     return ShotContract(
-        pre=kept(old.pre),
+        pre=[*opening, *kept(old.pre)],  # true when the shot opens
         invariants=[*invariants, *kept(old.invariants)],
         post=[*said, *kept(old.post)],  # true once the shot is over
     )

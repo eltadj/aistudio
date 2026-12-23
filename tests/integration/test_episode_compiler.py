@@ -33,6 +33,7 @@ from studio_core.ledger.events import (
     OutfitChanged,
 )
 from studio_core.ledger.store import MAIN, EventStore, create_universe
+from studio_core.media.fingerprint import band_values, fingerprint_png
 from studio_core.production.compile import CompiledUnit, EpisodeCompiler
 from tests.factories import shot, story
 from tests.integration.conftest import CONFIG, Lab
@@ -67,6 +68,16 @@ class Studio:
     async def compile(self, episode_id: uuid.UUID) -> list[CompiledUnit]:
         async with self.db.session() as s:
             return await self.compiler(s).compile(episode_id)
+
+    async def draw(self) -> None:
+        """Official images with a file, for what looks at them."""
+        a = models.Asset
+        async with self.db.session() as s:
+            rows = await s.scalars(select(a).where(a.id.in_(self.images.values())))
+            for n, row in enumerate(rows):
+                colour = (40 * n % 256, 90, 160)
+                image = fingerprint_png(90, 160, colour, band_values(n, "abcdef" * 11))
+                await self.store.put_bytes(row.storage_key, image, content_type="image/png")
 
     async def apply(self, *ops: EventOp) -> None:
         async with self.db.session() as s:

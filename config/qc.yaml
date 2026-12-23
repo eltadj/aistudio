@@ -53,6 +53,13 @@ identity:
   swap_confidence: 0.9
   style_below: 0.75 # likeness to the official style image, with an embedder
 
+# Where everybody stands when a shot opens, against the view of the stage a person gave it.
+# Measured with the GPU service, else asked to Claude.
+places:
+  opening_s: 1.0
+  off_by: 0.2 # of the width of the picture: a figure this far from its mark is misplaced
+  sure_per_width: 2 # how fast the doubt goes: sure at 0.7 one tenth of the width further
+
 # The questions asked to Claude about a clip.
 judge:
   max_questions: 28

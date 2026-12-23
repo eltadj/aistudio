@@ -70,6 +70,7 @@ class TimedShot:
     looks: tuple[str, ...] = ()  # what the canon wants seen, said when it is new
     sketch: str = ""  # the tag of its key image, when the storyboard has one
     view: str = ""  # the tag of what its camera sees of the stage, when it was given that view
+    sides: tuple[str, ...] = ()  # who is to the left of whom when it opens
 
 
 def _angle(shot: ShotIR) -> str:
@@ -103,6 +104,15 @@ def _look_of(shot: ShotIR, entity: EntityRef, words: UnitWords) -> str:
         elif p.kind == "holds" and p.severity != "low":
             said.append(f"holding {words.thing(p.value)}")
     return ", ".join(said)
+
+
+def _sides(shot: ShotIR, words: UnitWords) -> tuple[str, ...]:
+    names = {p.entity.slug: words.name(p.entity) for p in shot.placements}
+    return tuple(
+        f"{names[p.subject.slug]} is to the left of {names[p.value]}"
+        for p in shot.contract.pre
+        if p.kind == "left_of" and p.subject.slug in names and p.value in names
+    )
 
 
 def _human(value: object) -> str:
@@ -167,6 +177,7 @@ def timeline(
                 looks=tuple(looks),
                 sketch=sketches.get(sketch_label(shot.shot_id), ""),
                 view=sketches.get(view_label(shot.shot_id), ""),
+                sides=_sides(shot, words),
             )
         )
         start += shot.duration_s

@@ -20,6 +20,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from studio_core.compiler.contracts import condition_words
 from studio_core.ir.qc import DefectCode
 from studio_core.ir.shot import Predicate, Severity, ShotIR
+from studio_core.perception.places import side_of
+from studio_core.stages.model import Placed
 
 OF_PREDICATE: dict[str, DefectCode] = {
     "present": DefectCode.MISSING_ENTITY,
@@ -74,7 +76,17 @@ class JudgeAnswer(_Strict):
 
 
 # ---------------------------------------------------------------- the questions
-def _of_predicate(p: Predicate, shot: str, of: Mapping[str, Known]) -> str | None:
+_SIDES = {
+    "left": "on the left side of the picture",
+    "middle": "near the middle of the picture",
+    "right": "on the right side of the picture",
+}
+
+
+def _of_predicate(
+    p: Predicate, shot: str, of: Mapping[str, Known], x: float | None = None
+) -> str | None:
+    """`x`: where the view of the stage puts them, when the shot has one."""
     who = of[p.subject.slug]
     name = who.name
     thing = of.get(p.value)
@@ -97,7 +109,8 @@ def _of_predicate(p: Predicate, shot: str, of: Mapping[str, Known]) -> str | Non
         case "expression":
             return f"{shot}: does {name}'s face show {p.value.replace('_', ' ')}?"
         case "at_mark":
-            return f"{shot}: does {name} stand {p.value.replace('_', ' ')}?"
+            where = p.value.replace("_", " ") if x is None else _SIDES[side_of(x)]
+            return f"{shot}: does {name} stand {where}?"
         case "left_of":
             other = thing.name if thing else p.value
             return f"{shot}: is {name} to the left of {other}, as the viewer sees it?"
@@ -111,10 +124,12 @@ def questions(
     compared: Collection[UUID],
     style: str = "",
     measured: Collection[DefectCode] = (),
+    seen: Mapping[str, Sequence[Placed]] | None = None,
     at_most: int,
 ) -> list[Question]:
     """What to ask of a clip, the most serious first when there are too many. `compared`: the
-    entities whose reference goes with the images. `measured`: what something else tells."""
+    entities whose reference goes with the images. `measured`: what something else tells.
+    `seen`: where the view of each shot puts everybody."""
     asked: list[Question] = []
 
     def ask(
@@ -134,11 +149,14 @@ def questions(
     for n, shot in enumerate(shots, start=1):
         label = f"Shot {n}"
         contract = shot.contract
+        at = {p.entity_id: p.x for p in (seen or {}).get(shot.shot_id, ())}
+        opening = {p.predicate_id for p in contract.pre}
         for p in [*contract.pre, *contract.invariants, *contract.post]:
             code = OF_PREDICATE.get(p.kind)
             if code is None or p.subject.slug not in known or p.severity == "low":
                 continue
-            if text := _of_predicate(p, label, known):
+            when = f"{label}, on its first image" if p.predicate_id in opening else label
+            if text := _of_predicate(p, when, known, at.get(p.subject.entity_id)):
                 ask(
                     code,
                     text,

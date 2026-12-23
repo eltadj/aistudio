@@ -1,22 +1,29 @@
-"""The view of a camera of the stage, given to a shot: its image is drawn on it (ticket M9-02,
-docs/plan.md 17.12)."""
+"""The view of a camera of the stage, given to a shot: its image is drawn on it (ticket M9-02),
+and its clip is held to it (ticket M9-03, docs/plan.md 15 and 17.12)."""
 
 from __future__ import annotations
 
 import hashlib
 import uuid
+from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from sqlalchemy import select
 
+from scripts.fake_showrunner import judge_clip
+from studio_core.assets.embeddings import FingerprintEmbedder
 from studio_core.db import models
 from studio_core.media.synth import solid_png
+from studio_core.perception.identity import Look, Person, Sought, Track
 from tests.integration.test_episode_compiler import studio as studio
-from tests.integration.test_episodes_api import Desk
+from tests.integration.test_episodes_api import Desk, shot_list
 from tests.integration.test_episodes_api import desk as desk
+from tests.integration.test_scripts import answer
 from tests.integration.test_stages import CAMERA, DRYER, MARKS, built
+from tests.workflows.test_episode_build import two_scenes
 
 pytestmark = pytest.mark.integration
 
@@ -142,6 +149,118 @@ async def test_a_shot_leaves_the_camera_of_the_stage(desk: Desk) -> None:
     board = (await desk.ok("GET", "/episodes/{id}/storyboard"))["shots"]
     assert board[0]["shot"]["camera"]["stage_camera_id"] is None
     assert board[0]["shot"]["camera"]["lens_mm"] == 35
+
+
+# ---------------------------------------------------------------- what the clip shows (M9-03)
+BOTH = {"position": [-0.4, 1.4, 5], "target": [-0.4, 0.9, 0], "lens_mm": 28}  # both marks seen
+
+
+class Eyes:
+    """A tracker that finds everybody at their mark, or the wrong way round."""
+
+    model = "fake-tracker"
+
+    def __init__(self) -> None:
+        self.turned = True
+
+    def price(self, seconds: float) -> float:
+        return 0.0
+
+    async def tracks(self, clip: Path, sought: Sequence[Sought]) -> list[Track]:
+        at = {"mira": 0.2, "gus": 0.7} if not self.turned else {"mira": 0.7, "gus": 0.2}
+        return [
+            Track(
+                n,
+                [Look(t / 2, (at[p.slug] - 0.1, 0.3, 0.2, 0.5), p.centroid) for t in range(14)],
+                0.9,
+                p.entity_id,
+            )
+            for n, p in enumerate(sought)
+            if isinstance(p, Person)
+        ]
+
+
+def side_by_side(call: Any) -> dict[str, Any]:
+    """The first shot shows Mira at the door, on the left, and Gus at the tub, on the right."""
+    made = shot_list(call)
+    first = made["shots"][0]["placements"]
+    first[0]["mark"] = "Bac"
+    first.append({"entity": "mira", "mark": "Porte", "facing": "camera", "action": "waits"})
+    return made
+
+
+@pytest.mark.parametrize("by", ["the tracker", "the judge"])
+async def test_a_clip_that_puts_people_on_the_wrong_side_is_told(desk: Desk, by: str) -> None:
+    """Acceptance M9-03: SPATIAL_MISMATCH on a test clip, then a repair that is right."""
+    script = two_scenes()
+    script["scenes"][0]["beats"][0]["cast"] = ["gus", "mira"]
+    desk.llm.responders.clear()  # those of `Desk`: one person in each shot
+    desk.llm.on(purpose="production.write_story", respond=lambda call: answer(script=script))
+    desk.llm.on(purpose="production.lower_story", respond=side_by_side)
+    eyes = Eyes()
+    if by == "the tracker":
+        await desk.studio.draw()
+        desk.deps.tracker, desk.deps.embedder = eyes, FingerprintEmbedder()
+
+    def wrong(depth: int, question: str) -> tuple[str, str, list[int]] | None:
+        turned = by == "the judge" and eyes.turned
+        if turned and ("to the left of" in question or "side of the picture" in question):
+            return "Gus est à gauche, Mira à droite.", "Mira stands to the left of Gus.", [1]
+        return None
+
+    desk.llm.on(purpose="production.judge_clip", respond=lambda call: judge_clip(call, wrong))
+    await built(desk)  # Claude puts people on the marks it is given
+    await desk.to_storyboard()
+    view = await desk.ok("GET", f"/entities/{desk.studio.refs['laundromat'].entity_id}/stage")
+    first = view["shots"][0]
+    assert {f["slug"]: f["mark"] for f in first["figures"]} == {"mira": "Porte", "gus": "Bac"}
+    camera = {"id": first["key"], "name": "Plan 1", "shot_id": first["id"], **BOTH}
+    path = f"/stages/{view['stage']['id']}"
+    content = {k: view["stage"][k] for k in ("scenery", "marks")}
+    await desk.ok("PUT", path, **content, cameras=[camera])
+    plate = await upload(desk)
+    await desk.ok("POST", f"{path}/plates", camera_id=first["key"], asset_id=plate)
+
+    await desk.launch("storyboard")
+    await desk.play()
+    [drawn] = [g for g in await _generations(desk, "storyboard") if g.shot_id == _id(first["id"])]
+    assert "As the viewer sees it: Mira is to the left of Gus." in drawn.spec["prompt"]
+    await desk.gate("animatic")
+    await desk.play()
+    await desk.launch("clips")
+    await desk.play()
+    [clip, other] = (await desk.ok("GET", "/episodes/{id}/clips"))["clips"]
+    [take] = clip["takes"]
+    [defect] = take["defects"]  # one mistake, one defect
+    assert (defect["code"], defect["severity"], defect["sure"]) == (
+        "SPATIAL_MISMATCH",
+        "high",
+        True,
+    )
+    assert defect["entity"]["name"] == "Mira" and defect["start_s"] == 0
+    assert "gauche" in defect["description"]
+    assert take["confidence"] < 0.5
+    assert other["takes"][0]["defects"] == []  # no camera on that shot: nobody has a side
+    looked = (await desk.ok("GET", f"/takes/{take['id']}/reading"))["looked_at"]
+    places = [c for c in looked if c["code"] == "SPATIAL_MISMATCH"]
+    assert len(places) == 3 and {c["right"] for c in places} == {False}
+    assert {c["kind"] for c in places} == {"mark" if by == "the tracker" else "judge"}
+
+    # Filmed again, everybody is on their side.
+    eyes.turned = False
+    ways = (await desk.ok("GET", f"/takes/{take['id']}/repairs"))["options"]
+    [best] = [o for o in ways if o["recommended"]]
+    assert best["operator"] in ("regenerate_shot", "regenerate_unit")
+    child = await desk.ok(
+        "POST",
+        f"/takes/{take['id']}/repairs",
+        operator=best["operator"],
+        shot=best["shot"],
+        confirm_usd=best["estimated_usd"],
+    )
+    await desk.play()
+    child = await desk.ok("GET", f"/takes/{child['id']}")
+    assert child["defects"] == [] and child["repairs"]["succeeded"] is True
 
 
 def _id(value: str) -> uuid.UUID:

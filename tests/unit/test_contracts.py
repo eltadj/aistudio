@@ -5,9 +5,15 @@ from __future__ import annotations
 
 import uuid
 
-from studio_core.compiler.contracts import condition_words, derive_contracts, is_derived
+from studio_core.compiler.contracts import (
+    condition_words,
+    derive_contract,
+    derive_contracts,
+    is_derived,
+)
 from studio_core.ir import DialogueLine, Placement, Predicate, ShotContract, ShotIR, story_pos
 from studio_core.ledger.projections import ActiveCondition, EntityState, WorldState
+from studio_core.stages.model import Placed
 from tests.factories import GUS, LAUNDROMAT, MIRA, RED_SOCK, shot
 
 
@@ -116,6 +122,37 @@ def test_an_entity_the_ledger_does_not_know_is_only_asked_to_be_there() -> None:
     stranger = LAUNDROMAT.model_copy(update={"entity_id": uuid.uuid4(), "slug": "stranger"})
     (out,) = derive_contracts([bare(1, stranger)], lambda pos: world())
     assert [p.kind for p in out.contract.invariants] == ["present"]
+
+
+def test_a_view_of_the_stage_says_who_is_where_when_the_shot_opens() -> None:
+    """M9-03: two people far enough apart have a left and a right."""
+
+    def seen(ref: object, mark: str, x: float) -> Placed:
+        return Placed(entity_id=ref.entity_id, slug=ref.slug, mark=mark, x=x, top=0.2, bottom=0.9)  # type: ignore[attr-defined]
+
+    shot = bare(1).model_copy(
+        update={
+            "placements": [
+                Placement(entity=GUS, mark="Bac"),
+                Placement(entity=MIRA, mark="porte "),
+                Placement(entity=RED_SOCK, mark="Sol"),
+            ]
+        }
+    )
+    view = [seen(GUS, "Bac", 0.7), seen(MIRA, "Porte", 0.2), seen(RED_SOCK, "Sol", 0.75)]
+    contract = derive_contract(shot, world(), view, apart=0.12)
+    assert [(p.kind, p.subject, p.value, p.severity) for p in contract.pre] == [
+        ("at_mark", MIRA, "Porte", "medium"),
+        ("at_mark", GUS, "Bac", "medium"),
+        ("at_mark", RED_SOCK, "Sol", "medium"),
+        ("left_of", MIRA, "gus", "high"),  # Gus and the sock are too close to have a side
+    ]
+    # Read again without a view, nothing of it stays.
+    again = derive_contract(shot.model_copy(update={"contract": contract}), world())
+    assert again.pre == []
+    # Mira has moved to another mark since, and Gus is out of the picture.
+    moved = [seen(MIRA, "Comptoir", 0.2), seen(GUS, "Bac", 1.3)]
+    assert derive_contract(shot, world(), moved, apart=0.12).pre == []
 
 
 def test_a_condition_in_plain_words() -> None:

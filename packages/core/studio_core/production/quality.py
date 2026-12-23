@@ -41,11 +41,13 @@ from studio_core.perception.cuts import Alignment, ShotWindow, align, find_cuts,
 from studio_core.perception.dialogue import Line, compare, wrong_voices
 from studio_core.perception.identity import Finding, Person, centroid, read_identity
 from studio_core.perception.judge import Answer, Known, Question, questions
+from studio_core.perception.places import Seat, at_fault, read_places, said_by, side_of
 from studio_core.perception.speech import Word
 from studio_core.perception.verdict import Check, Fault, Report, confidence_of
 from studio_core.production.compile import Member
 from studio_core.providers.budget import Spend
 from studio_core.providers.llm import LLMImage
+from studio_core.stages.model import Placed
 
 if TYPE_CHECKING:
     from studio_core.deps import StudioDeps
@@ -68,6 +70,7 @@ class _Clip:
     style: str
     style_image: UUID | None
     alignment: Alignment
+    seen: Mapping[str, Sequence[Placed]]  # what the stage shows of each shot, when it was used
 
     @property
     def unit(self) -> GenerationUnitIR:
@@ -161,6 +164,7 @@ class QualityControl:
             compiler = self.deps.compiler(s)
             members = await compiler.members(found.episode_id, found.unit)
             style, image = await compiler.style_of(found.episode_id)
+            seen = await compiler.seen(found.episode_id, found.unit)
         shots = [(shot.shot_id, shot.duration_s) for shot in found.unit.shots]
         cuts = await find_cuts(media, path, self.config.cuts) if len(shots) > 1 else []
         return _Clip(
@@ -171,6 +175,7 @@ class QualityControl:
             style=style,
             style_image=image,
             alignment=align(shots, cuts, seconds, self.config.cuts),
+            seen=seen,
         )
 
     # ------------------------------------------------------------------ length and cuts
@@ -319,7 +324,9 @@ class QualityControl:
             ]
             for shot in clip.unit.shots
         }
-        reading = read_identity(tracks, clip.windows, expected, config)
+        places = self.config.places
+        reading = read_identity(tracks, clip.windows, expected, config, opening_s=places.opening_s)
+        seats = read_places(clip.unit.shots, clip.seen, reading.opening, places)
         names = {m.entity_id: m.name for m in clip.members}
         checks = [
             Check(
@@ -341,8 +348,24 @@ class QualityControl:
             )
             for (shot_id, entity_id), x in reading.placed.items()
         ]
+        marks = [
+            Check(
+                "mark",
+                seat.right,
+                round(seat.x, 3),
+                shot_id=seat.shot_id,
+                entity_id=seat.predicate.subject.entity_id,
+                predicate_id=seat.predicate.predicate_id,
+                details={"against": round(seat.against, 3)},
+            )
+            for seat in seats
+        ]
         faults = [_identity_fault(f, names) for f in reading.findings]
-        return [*checks, *placed], faults, IDENTITY
+        slugs = {m.slug: m.name for m in clip.members}
+        for seat in at_fault(seats):
+            start, _ = clip.window(seat.shot_id)
+            faults.append(_place_fault(seat, slugs, start, start + places.opening_s))
+        return [*checks, *placed, *marks], faults, IDENTITY | {DefectCode.SPATIAL_MISMATCH}
 
     async def _vectors(
         self, clip: _Clip, embedder: ImageEmbedder, ids: Sequence[UUID]
@@ -429,6 +452,7 @@ class QualityControl:
             compared={m.entity_id for m in shown},
             style=clip.style,
             measured=measured,
+            seen=clip.seen,
             at_most=self.config.judge.max_questions,
         )
         agents = self.deps.scripts().agents()
@@ -507,6 +531,19 @@ class QualityControl:
             for a in answers
             if a.verdict == "no" and of[a.question].code is DefectCode.MISSING_ENTITY
         }
+        opening = {p.predicate_id: p for s in clip.unit.shots for p in s.contract.pre}
+        ids = {m.slug: m.entity_id for m in clip.members}
+        wrong = [
+            (q.shot_id, opening[q.predicate_id])
+            for a in answers
+            if a.verdict == "no" and (q := of[a.question]).shot_id and q.predicate_id in opening
+        ]
+        said = said_by((shot, p) for shot, p in wrong if shot)
+        said |= {  # to the left of somebody who is not there
+            (shot, p.predicate_id)
+            for shot, p in wrong
+            if shot and p.kind == "left_of" and (shot, ids.get(p.value)) in gone
+        }
         checks, faults = [], []
         for a in answers:
             q = of[a.question]
@@ -533,6 +570,7 @@ class QualityControl:
                 )
             )
             same = (q.shot_id, q.entity_id) in gone and q.code is not DefectCode.MISSING_ENTITY
+            same = same or (q.shot_id, q.predicate_id) in said
             if right is False and not same:
                 shot = q.shot_id or _shot_at(clip.windows, start)
                 faults.append(
@@ -614,6 +652,35 @@ def _identity_fault(f: Finding, names: Mapping[UUID, str]) -> Fault:
         shot_id=f.shot_id,
         entity_id=f.entity_id,
         evidence=dict(f.evidence),
+    )
+
+
+def _place_fault(seat: Seat, names: Mapping[str, str], start: float, end: float) -> Fault:
+    """Somebody who does not stand where the view of the shot puts them."""
+    p = seat.predicate
+    who = names.get(p.subject.slug, p.subject.slug)
+    if p.kind == "left_of":
+        other = names.get(p.value, p.value)
+        words = f"{who} doit être à gauche de {other} quand le plan s’ouvre ; c’est l’inverse."
+        fix = f"When the shot opens, {who} stands to the left of {other}."
+    else:
+        side = "droite" if seat.x > seat.against else "gauche"
+        words = f"{who} est trop à {side} quand le plan s’ouvre, d’après la vue du plateau."
+        where = {"middle": "near the middle"}.get(
+            side_of(seat.against), f"on the {side_of(seat.against)} side"
+        )
+        fix = f"When the shot opens, {who} stands {where} of the picture."
+    return Fault(
+        DefectCode.SPATIAL_MISMATCH,
+        p.severity,
+        seat.confidence,
+        round(start, 3),
+        round(end, 3),
+        words,
+        fix=fix,
+        shot_id=seat.shot_id,
+        entity_id=p.subject.entity_id,
+        evidence={"x": round(seat.x, 3), "against": round(seat.against, 3), "mark": p.value},
     )
 
 

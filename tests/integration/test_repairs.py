@@ -23,7 +23,6 @@ from studio_core.db import models
 from studio_core.deps import StudioDeps
 from studio_core.lab.runner import GenerationRunner
 from studio_core.media import MediaTools
-from studio_core.media.fingerprint import band_values, fingerprint_png
 from studio_core.perception.speech import FakeTranscriber, Heard, Word
 from studio_core.production.repairs import RepairOption
 from studio_core.providers.fake import FakeLLM
@@ -146,11 +145,7 @@ def near(a: tuple[int, int, int], b: tuple[int, int, int]) -> bool:
 
 @pytest.fixture
 async def bench(studio: Studio, migrated_url: str) -> Bench:
-    a = models.Asset
-    async with studio.db.session() as s:  # official images with a file, as in the studio
-        for n, row in enumerate(await s.scalars(select(a).where(a.id.in_(studio.images.values())))):
-            image = fingerprint_png(90, 160, (40 * n % 256, 90, 160), band_values(n, "abcdef" * 11))
-            await studio.store.put_bytes(row.storage_key, image, content_type="image/png")
+    await studio.draw()
     llm = FakeLLM(usd_per_1k_tokens=0.001)
     deps = studio_deps(make_settings(migrated_url), studio.db, studio.store, llm=llm)
     deps.backends = studio.lab.app.state.backends

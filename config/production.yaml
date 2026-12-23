@@ -38,6 +38,9 @@ stage:
   # The height of a whole body over that of the picture: a wide shot holds all of it, a close-up
   # a fifth. From the widest to the closest, à calibrer; beyond, an extreme close-up.
   framings: { wide: 1.05, medium_wide: 1.6, medium: 2.5, medium_close_up: 3.8, close_up: 7 }
+  # Two people this far apart in the view of a shot have a left and a right, which the clip must
+  # keep: a part of the width of the picture. À calibrer.
+  apart: 0.12
 
 # The takes of a clip (docs/plan.md 13 and 19).
 takes:

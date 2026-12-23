@@ -13,7 +13,15 @@ from studio_core.compiler.contracts import derive_contracts
 from studio_core.compiler.dialects import UnitWords, render_prompt, timeline
 from studio_core.compiler.emit import emit, tagged
 from studio_core.errors import ConfigError
-from studio_core.ir import CameraSpec, DialogueLine, Framing, Placement, ShotContract, ShotIR
+from studio_core.ir import (
+    CameraSpec,
+    DialogueLine,
+    Framing,
+    Placement,
+    Predicate,
+    ShotContract,
+    ShotIR,
+)
 from studio_core.ir.generation import GenerationUnitIR, ReferenceItem, RefRole
 from studio_core.ir.lab import SpecReference
 from studio_core.ledger.projections import ActiveCondition, EntityState, WorldState
@@ -176,6 +184,26 @@ def test_a_look_is_said_once_while_it_holds() -> None:
         }
     )
     assert timeline(healed)[1].looks == ("Mira: back to their usual look",)
+
+
+def test_a_scene_says_who_stands_on_which_side() -> None:
+    """M9-03: the camera of the stage sees them in this order; the model is told the same."""
+    made = scene()
+    sides = ShotContract(
+        pre=[
+            Predicate(predicate_id="l1", kind="left_of", subject=GUS, value="mira"),
+            Predicate(predicate_id="l2", kind="left_of", subject=GUS, value="gone"),
+        ]
+    )
+    second = made.shots[1].model_copy(update={"contract": sides})
+    made = made.model_copy(update={"shots": [made.shots[0], second]})
+    text = render_prompt("muse_video", made, tagged(cast_refs()), WORDS)
+    said = "When the shot opens, as the viewer sees it: Gus is to the left of Mira."
+    assert text.count("as the viewer sees it") == 1 and said in text
+    assert text.index("Shot 2") < text.index(said)
+    # The key image says it too; it has no opening, it is one moment.
+    still = render_prompt("still", made, tagged(cast_refs()), WORDS)
+    assert "As the viewer sees it: Gus is to the left of Mira." in still
 
 
 @pytest.mark.parametrize("backend_id", ["meta.muse-video-2", "fal.muse-video-2"])

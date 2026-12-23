@@ -564,13 +564,16 @@ _CODE_OF = {
     "voice": DefectCode.WRONG_SPEAKER,
     "identity": DefectCode.ID_DRIFT,
     "style": DefectCode.STYLE_DRIFT,
+    "mark": DefectCode.SPATIAL_MISMATCH,
 }
 
 
 class LookedAtOut(BaseModel):
     """One thing the studio looked at in a clip."""
 
-    kind: str = Field(description="duration, extra_cut, dialogue, voice, identity, style, judge")
+    kind: str = Field(
+        description="duration, extra_cut, dialogue, voice, identity, mark, style, judge"
+    )
     code: DefectCode | None = Field(description="What it would have been, had it been wrong")
     shot: str | None
     entity: DefectEntityOut | None

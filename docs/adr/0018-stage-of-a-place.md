@@ -33,6 +33,11 @@ qu’une plaque montre exactement, et ce que le reste du studio en lit.
    cadrage à la main dans le storyboard détache la caméra : une seule des deux sources commande.
 7. **Déplacer se fait en glissant sur le sol**, et par des champs en mètres, plutôt qu’avec les flèches de
    `TransformControls` : un geste que tout le monde connaît, et un équivalent au clavier.
+8. **Ce que la caméra voit devient le contrat du plan** (M9-03) : `at_mark` pour chacun, `left_of` entre deux
+   voisins séparés d’au moins `stage.apart` de la largeur. Le prompt de l’image clé et celui du clip le
+   disent ; le contrôle qualité le vérifie sur l’ouverture du plan, par le suivi des silhouettes quand il
+   est configuré, sinon par une question au juge. Une erreur est un seul défaut `SPATIAL_MISMATCH`, même
+   si trois vérifications la voient. Quelqu’un qu’on déplace ensuite ne doit plus rien à l’ancienne vue.
 
 ## Conséquences
 

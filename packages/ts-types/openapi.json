@@ -10689,7 +10689,7 @@
             ]
           },
           "kind": {
-            "description": "duration, extra_cut, dialogue, voice, identity, style, judge",
+            "description": "duration, extra_cut, dialogue, voice, identity, mark, style, judge",
             "title": "Kind",
             "type": "string"
           },

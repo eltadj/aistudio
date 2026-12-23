@@ -159,6 +159,14 @@ class IdentityConfig(_Qc):
     style_below: float = Field(gt=0, le=1)
 
 
+class PlacesConfig(_Qc):
+    """Where everybody stands when a shot opens, against its view of the stage (M9-03)."""
+
+    opening_s: float = Field(gt=0)  # the time a shot takes to open
+    off_by: float = Field(gt=0, le=1)  # of the width of the picture
+    sure_per_width: float = Field(gt=0)
+
+
 class JudgeConfig(_Qc):
     max_questions: int = Field(ge=1, le=100)
     cannot_tell_costs: float = Field(ge=0, lt=1)
@@ -201,6 +209,7 @@ class QcConfig(_Qc):
     samples: SamplesConfig
     tracker: TrackerConfig
     identity: IdentityConfig
+    places: PlacesConfig
     judge: JudgeConfig
     dialogue: DialogueConfig
     verdict: VerdictConfig
@@ -862,6 +871,7 @@ class StageConfig(BaseModel):
     heights_m: dict[str, float]  # by kind, for whom the canon gives no height
     # The most of a body's height, over that of the picture, that still has this name.
     framings: dict[Framing, float]
+    apart: float = Field(gt=0, lt=1)  # of the width of the picture
 
     @model_validator(mode="after")
     def _widest_first(self) -> StageConfig:

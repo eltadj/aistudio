@@ -10,16 +10,18 @@ from pathlib import Path
 import pytest
 
 from studio_core.config import MediaConfig, load_production_config, load_qc_config
-from studio_core.ir import Placement, ShotContract, ShotIR
+from studio_core.ir import Placement, Predicate, ShotContract, ShotIR
 from studio_core.ir.qc import DefectCode
 from studio_core.media import MediaTools
 from studio_core.perception.cuts import Cut, ShotWindow, align, find_cuts, sample_times
 from studio_core.perception.dialogue import Line, compare, wrong_voices
 from studio_core.perception.identity import Look, Person, Track, assign, centroid, read_identity
 from studio_core.perception.judge import Answer, JudgeAnswer, Known, problems, questions
+from studio_core.perception.places import at_fault, read_places
 from studio_core.perception.speech import Word
 from studio_core.perception.verdict import Fault, audited, blocks, confidence_of
 from studio_core.post.render import Renderer
+from studio_core.stages.model import Placed
 from tests.factories import GUS, LAUNDROMAT, MIRA, shot
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -177,6 +179,74 @@ def test_a_question_per_thing_to_check_and_yes_is_always_right() -> None:
         at_most=2,
     )
     assert len(fewer) == 2 and DefectCode.ARTIFACT in {q.code for q in fewer}
+
+
+# ---------------------------------------------------------------- the places (M9-03)
+def staged() -> tuple[ShotIR, dict[str, list[Placed]]]:
+    """Mira on the left at the door, Gus on the right at the tub, as the shot opens."""
+    view = [
+        Placed(entity_id=e.entity_id, slug=e.slug, mark=mark, x=x, top=0.2, bottom=0.9)
+        for e, mark, x in ((MIRA, "Porte", 0.25), (GUS, "Bac", 0.7))
+    ]
+    pre = [
+        Predicate(predicate_id="a", subject=MIRA, kind="at_mark", value="Porte", severity="medium"),
+        Predicate(predicate_id="b", subject=GUS, kind="at_mark", value="Bac", severity="medium"),
+        Predicate(predicate_id="c", subject=MIRA, kind="left_of", value="gus", severity="high"),
+    ]
+    one = scene(1, MIRA, GUS).model_copy(update={"contract": ShotContract(pre=pre)})
+    return one, {one.shot_id: view}
+
+
+def seats(**x: float) -> list[tuple[str, float]]:
+    """The defects of a clip where Mira and Gus are there when the shot opens."""
+    one, views = staged()
+    ids = {"mira": MIRA.entity_id, "gus": GUS.entity_id}
+    opening = {(one.shot_id, ids[who]): at for who, at in x.items()}
+    found = at_fault(read_places([one], views, opening, QC.places))
+    return [(s.predicate.predicate_id, s.confidence) for s in found]
+
+
+def test_everybody_stands_where_the_view_puts_them() -> None:
+    limit = QC.verdict.thresholds["SPATIAL_MISMATCH"]
+    assert seats(mira=0.3, gus=0.65) == []
+    # The wrong way round: one defect, sure, not three.
+    [(which, sure)] = seats(mira=0.75, gus=0.2)
+    assert which == "c" and sure > limit
+    # Hardly crossed: said, but too close to count.
+    [(which, sure)] = seats(mira=0.46, gus=0.44)
+    assert which == "c" and sure < limit
+    # Still on their side, but far from the mark.
+    [(which, sure)] = seats(mira=0.25, gus=0.98)
+    assert which == "b" and 0.5 < sure < limit
+    # Somebody who is not there is missing, not misplaced.
+    assert seats(gus=0.7) == []
+
+
+def test_the_opening_of_a_shot_is_its_first_second() -> None:
+    """Mira opens on the left then crosses: where she ends is not where she opened."""
+    walk = Track(
+        1,
+        [Look(n / 2, (0.1 + 0.05 * n, 0.2, 0.2, 0.6), MIRA_FACE) for n in range(12)],
+        0.9,
+        MIRA.entity_id,
+    )
+    reading = read_identity([walk], SHOT, {"sh1": [MIRA_]}, QC.identity, opening_s=1.0)
+    where = ("sh1", MIRA.entity_id)
+    assert reading.opening[where] == pytest.approx(0.225)
+    assert reading.placed[where] == pytest.approx(0.475)
+    late = Track(1, [k for k in walk.looks if k.at_s >= 2], 0.9, MIRA.entity_id)
+    assert read_identity([late], SHOT, {"sh1": [MIRA_]}, QC.identity).opening == {}
+
+
+def test_the_judge_is_asked_the_places_on_the_first_image() -> None:
+    one, views = staged()
+    asked = questions([one], CAST, compared=set(), seen=views, at_most=40)
+    texts = [q.text for q in asked if q.code is DefectCode.SPATIAL_MISMATCH]
+    assert texts == [
+        "Shot 1, on its first image: does Mira stand on the left side of the picture?",
+        "Shot 1, on its first image: does Gus stand on the right side of the picture?",
+        "Shot 1, on its first image: is Mira to the left of Gus, as the viewer sees it?",
+    ]
 
 
 def test_an_answer_is_complete_or_sent_back() -> None:
