@@ -57,6 +57,7 @@ from studio_core.providers.base import (
     JobStatus,
     ModelCapabilities,
     ProviderRequest,
+    ResolvedImage,
     ResolvedReferences,
     check_spec,
     image_params,
@@ -65,6 +66,13 @@ from studio_core.providers.base import (
     provider_exception,
     spec_hash,
     video_params,
+)
+from studio_core.providers.fal_gpt_image import (
+    DEFAULT_QUALITY,
+    DEFAULT_RATIO,
+    DEFAULT_RESOLUTION,
+    frame,
+    keep_size,
 )
 from studio_core.providers.llm import LLMCall, LLMResult, LLMUsage, parse_answer
 
@@ -420,6 +428,30 @@ class FakeImageBackend:
 
     def cost_of(self, req: ProviderRequest) -> float:
         return round(req.estimated_cost_usd * self.cost_factor, 4)
+
+
+class FakeFramedImageBackend(FakeImageBackend):
+    """The same, framed by `ratio` and `resolution` and working at a `quality`, as GPT Image
+    2.6 does: the second image model of the tests, to pick and to leave (ST-35)."""
+
+    def build(self, spec: GenerationSpec, refs: ResolvedReferences) -> ProviderRequest:
+        check_spec(self.caps, spec, refs)
+        params = spec.params
+        if spec.operator != "generate" and isinstance(refs.source, ResolvedImage):
+            width, height = keep_size(refs.source.width, refs.source.height)
+        else:
+            width, height = frame(
+                str(params.get("ratio") or DEFAULT_RATIO),
+                str(params.get("resolution") or DEFAULT_RESOLUTION),
+            )
+        body = _body(spec, refs, self.caps.model or self.backend_id)
+        body.update(
+            size=f"{width}x{height}",
+            n=spec.n_outputs,
+            quality=str(params.get("quality") or DEFAULT_QUALITY),
+        )
+        price = self.cost_usd_per_image or 0.0
+        return ProviderRequest.of(self.backend_id, body, round(price * spec.n_outputs, 4))
 
 
 # ---------------------------------------------------------------- audio

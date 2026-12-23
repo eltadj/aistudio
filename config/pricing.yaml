@@ -77,6 +77,44 @@ models:
       thinking_tokens: { minimal: 0, medium: 600, high: 1500 }
       margin: 1.25
 
+  # Billed per token, and fal does not say what a call cost: the estimate is settled, then
+  # compared with fal's billing (page Coûts).
+  fal.gpt-image-2.6-flare: &gpt_image_price
+    unit: token
+    endpoint: openai/gpt-image-2.6/flare/text-to-image
+    rates:
+      - kind: list
+        tokens:
+          input_usd_per_m: 5
+          input_image_usd_per_m: 8
+          output_text_usd_per_m: 10
+          output_image_usd_per_m: 30
+        source: https://fal.ai/gpt-image-2.6
+        checked: 2026-12-23
+        note: >-
+          Facturé au token. Le nombre de tokens dépend de la taille et de la qualité : cette règle
+          redonne les prix publiés par fal (1024 x 1024 : 0,053 $ en haute, 0,094 $ en très haute,
+          0,211 $ en maximale). Basse et moyenne : 823 et 1449 tokens, à confirmer par la
+          facturation.
+    estimate:
+      # Checked against the prices fal publishes (tests/unit/test_gpt_image.py): high of 2.6, and
+      # high to max of 2.5, which 2.6 keeps. low and medium are counted from what people measured.
+      output_size_tokens:
+        cells: { low: 33, medium: 44, high: 48, xhigh: 64, max: 96 }
+        base_px: 2000000
+        px_per_token: 4000000
+        usual: high
+      input_tokens_per_image: 1536 # an image sent, at most (0.012 $ in fal's table)
+      chars_per_token: 4
+      output_text_tokens: 0
+      # fal says that more reasoning costs more, not how much (à calibrer against its billing).
+      thinking_tokens: { low: 0, medium: 500, high: 1000 }
+      margin: 1.05
+
+  fal.gpt-image-2.6-sunburst:
+    <<: *gpt_image_price
+    endpoint: openai/gpt-image-2.6/sunburst/text-to-image
+
   meta.muse-video-2:
     unit: second
     rates:

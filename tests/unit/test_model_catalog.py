@@ -182,17 +182,12 @@ async def catalog(settings: Settings, **params: str) -> httpx.Response:
 async def test_only_configured_back_ends_are_listed() -> None:
     r = await catalog(make_settings())
     assert r.status_code == 200, r.text
-    assert [m["backend_id"] for m in r.json()] == ["fake.video", "fake.image", "fake.audio"]
+    fakes = ["fake.video", "fake.image", "fake.image-fine", "fake.audio"]
+    assert [m["backend_id"] for m in r.json()] == fakes
 
     with_meta = make_settings(meta_model_api_key=SecretStr("m" * 8))
     ids = [m["backend_id"] for m in (await catalog(with_meta)).json()]
-    assert ids == [
-        "meta.muse-video-2",
-        "meta.muse-image-2",
-        "fake.video",
-        "fake.image",
-        "fake.audio",
-    ]
+    assert ids == ["meta.muse-video-2", "meta.muse-image-2", *fakes]
     assert "fal.muse-video-2" not in ids and "elevenlabs.tts" not in ids
 
     voice = make_settings(elevenlabs_api_key=SecretStr("e" * 8))
@@ -208,6 +203,8 @@ async def test_only_configured_back_ends_are_listed() -> None:
         "fal.muse-video-2",
         "fal.seedance-2.5",  # the second engine (M6-08): never the default
         "fal.nano-banana-3",  # the default image model comes first (ST-13)
+        "fal.gpt-image-2.6-flare",  # then the ones a person may prefer (ST-34)
+        "fal.gpt-image-2.6-sunburst",
         "fal.muse-image-2",
         "fal.eleven-v3",  # the fal key alone gives voices (L2-07)
         "fal.qwen3-voice",
@@ -228,6 +225,7 @@ async def test_a_listed_model_carries_its_picker() -> None:
         "min": 4.0,
         "max": 30.0,
         "values": None,
+        "value_labels": None,
         "max_length": None,
         "help": None,
         "operators": ["generate"],
@@ -253,7 +251,16 @@ async def test_nano_banana_3_offers_ratio_resolution_and_a_token_price() -> None
     assert resolution["values"] == ["1K", "2K", "4K"] and resolution["default"] == "1K"
     assert nb3["limits"]["max_outputs"] == 4 and nb3["limits"]["image_sizes"] is None
     assert nb3["price"]["billed_per"] == "token" and nb3["price"]["kind"] == "list"
-    assert images[1]["label"] == "Muse Image 2 (fal)"
+    assert [m["label"] for m in images[1:4]] == [
+        "ChatGPT Image 2.6 Flare (fal)",
+        "ChatGPT Image 2.6 Sunburst (fal)",
+        "Muse Image 2 (fal)",
+    ]
+    flare = images[1]
+    assert flare["about"] == "Rapide, pour tous les jours"
+    quality = flare["params"][0]
+    assert quality["values"] == ["low", "medium", "high", "xhigh", "max"]
+    assert quality["value_labels"]["max"] == "Maximale"
 
 
 # ------------------------------------------------------------------ the frame of an image (ST-22)

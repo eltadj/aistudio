@@ -66,7 +66,7 @@ if TYPE_CHECKING:
 CDN = "https://v3.fal.media"
 QUEUE = "https://queue.fal.run"
 REFUSED = "REFUSED"
-PER_TOKEN = "fal.nano-banana-3"
+SAYS_ITS_COST = "fal.nano-banana-3"
 VOICES = ("fal-ai/elevenlabs/tts/", "fal-ai/qwen-3-tts/")
 HEARING = "fal.scribe-v2"
 # Every input of the fal endpoints that is an address fal downloads.
@@ -243,7 +243,7 @@ class RecordedFal(httpx.AsyncBaseTransport):
             for m in self.registry.of_kind("image")
             if m.backend_id.startswith("fal.") and endpoint.startswith(str(m.model))
         )
-        if backend == PER_TOKEN:  # fal says what the call cost
+        if backend == SAYS_ITS_COST:  # fal says what the call cost
             tokens_in = len(payload["prompt"]) // 4 + 560 * len(got)
             tokens_out = 1120 * count
             usd = round((tokens_in * 1.764 + tokens_out * 35.294 + 180 * 8.823) / 1e6, 6)
@@ -251,6 +251,17 @@ class RecordedFal(httpx.AsyncBaseTransport):
                 "description": "",
                 "usage": {"input_tokens": tokens_in, "output_tokens": tokens_out, "cost": usd},
             }
+        elif prices.get(backend).unit == "token":  # billed per token, and not said
+            use = prices.expected_tokens(
+                backend,
+                images_out=count,
+                size=(width, height),
+                quality=str(payload["quality"]),
+                thinking=str(payload["reasoning_effort"]),
+                prompt_chars=len(payload["prompt"]),
+                images_in=len(got),
+            )
+            usd = float(prices.quote_tokens(backend, use, with_margin=False).usd)
         else:
             usd = float(prices.quote_units(backend, count).usd)
         self._bill(request_id, endpoint, usd)
@@ -444,7 +455,7 @@ class RecordedFal(httpx.AsyncBaseTransport):
                     continue
                 caps = next(m for m in self.registry if endpoint.startswith(str(m.model)))
                 usd, unit = 1.0, "unit"  # what fal publishes for a model billed per token
-                if caps.backend_id != PER_TOKEN:
+                if self.registry.prices.get(caps.backend_id).unit != "token":
                     per = 1000 if caps.cost.unit == "1k_chars" else 1
                     usd = float(self.registry.prices.quote_units(caps.backend_id, per).usd)
                     unit = "1000 characters" if per > 1 else caps.cost.unit

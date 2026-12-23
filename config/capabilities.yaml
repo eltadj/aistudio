@@ -109,10 +109,63 @@ models:
       thinking:
         type: enum
         values: ["minimal", "medium", "high"]
+        value_labels: { minimal: "Minimale", medium: "Moyenne", high: "Haute" }
         default: "medium"
         label: "Réflexion"
         help: "Plus de réflexion aide les compositions complexes ; un peu plus cher et plus lent."
       n_outputs: { type: int, min: 1, max: 4, default: 2, label: "Nombre d’images" }
+
+  # OpenAI's GPT Image 2.6 on fal (ST-34, ADR 0021): the creator picks it, and its quality, which
+  # makes the price: from two to twenty cents a square image. Flare is the quick one, Sunburst
+  # takes longer over details; same inputs, same price.
+  fal.gpt-image-2.6-flare:
+    kind: image
+    label: "ChatGPT Image 2.6 Flare (fal)"
+    about: "Rapide, pour tous les jours"
+    adapter: studio_core.providers.fal_gpt_image:FalGptImageBackend
+    model: openai/gpt-image-2.6/flare
+    max_ref_images: 16
+    max_outputs: 10
+    ratios: ["3:4", "9:16", "1:1", "4:3", "16:9", "21:9"]
+    supports: { edit: true, mask_edit: true, variations: true, seed: false }
+    concurrency: 4 # à calibrer against the quotas
+    timeout_s: 600 # the highest quality takes minutes
+    secret: FAL_KEY
+    params: &gpt_image_params
+      quality:
+        type: enum
+        values: ["low", "medium", "high", "xhigh", "max"]
+        value_labels:
+          { low: "Basse", medium: "Moyenne", high: "Haute", xhigh: "Très haute", max: "Maximale" }
+        default: "high"
+        label: "Qualité"
+        help: "C’est surtout elle qui fait le prix. « Haute » est le réglage habituel."
+      ratio:
+        type: enum
+        values: ["3:4", "9:16", "1:1", "4:3", "16:9", "21:9"]
+        default: "3:4"
+        label: "Format"
+        operators: [generate]
+      resolution:
+        type: enum
+        values: ["1K", "2K", "4K"]
+        default: "1K"
+        label: "Résolution"
+        operators: [generate]
+      thinking:
+        type: enum
+        values: ["low", "medium", "high"]
+        value_labels: { low: "Faible", medium: "Moyenne", high: "Haute" }
+        default: "medium"
+        label: "Réflexion"
+        help: "Plus de réflexion aide les compositions complexes ; un peu plus cher et plus lent."
+      n_outputs: { type: int, min: 1, max: 10, default: 2, label: "Nombre d’images" }
+
+  fal.gpt-image-2.6-sunburst:
+    extends: fal.gpt-image-2.6-flare
+    label: "ChatGPT Image 2.6 Sunburst (fal)"
+    about: "Plus lent, pour les détails fins"
+    model: openai/gpt-image-2.6/sunburst
 
   meta.muse-image-2:
     kind: image
@@ -220,6 +273,18 @@ models:
     cost_usd_per_image: 0.0
     concurrency: 8
     params: *image_params
+
+  # A second image model, to change models and qualities without paying (ST-35).
+  fake.image-fine:
+    kind: image
+    adapter: studio_core.providers.fake:FakeFramedImageBackend
+    max_ref_images: 16
+    max_outputs: 10
+    ratios: ["3:4", "9:16", "1:1", "4:3", "16:9", "21:9"]
+    supports: { edit: true, mask_edit: true, variations: true, seed: false }
+    cost_usd_per_image: 0.0
+    concurrency: 8
+    params: *gpt_image_params
 
   fake.audio:
     kind: voice

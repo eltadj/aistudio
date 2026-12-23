@@ -24,13 +24,17 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from studio_core.errors import InvalidInput
 from studio_core.ir.lab import Operator
 
+# How a model works, whatever the picture is: what a person keeps from one image to the next
+# (ADR 0021). The frame, the number of images and the seed belong to each launch.
+MANNER = ("quality", "resolution", "thinking")
+
 ParamType = Literal["int", "number", "enum", "bool", "text"]
 ParamValue = int | float | str | bool
 
 # What an adapter reads, by kind of model: `n_outputs` (the spec field) plus spec.params keys.
 PARAM_NAMES: dict[str, frozenset[str]] = {
     "video": frozenset({"n_outputs", "duration", "ratio", "seed"}),
-    "image": frozenset({"n_outputs", "size", "ratio", "resolution", "thinking", "seed"}),
+    "image": frozenset({"n_outputs", "size", "ratio", "resolution", "quality", "thinking", "seed"}),
     "voice": frozenset({"n_outputs", "seed", "language_code", "guidance_scale", "loudness"}),
 }
 
@@ -54,6 +58,7 @@ class ParamSpec(BaseModel):
     min: float | None = None
     max: float | None = None
     values: list[str] | None = None  # enum only
+    value_labels: dict[str, str] | None = None  # what the screen shows for a value
     max_length: int | None = Field(default=None, ge=1)  # text only
     help: str | None = None
     operators: list[Operator] | None = None  # None: every operator the model supports
@@ -73,6 +78,8 @@ class ParamSpec(BaseModel):
             raise ValueError("an enum parameter, and only an enum, lists its values")
         if self.values is not None and len(set(self.values)) != len(self.values):
             raise ValueError("enum values repeat")
+        if self.value_labels is not None and set(self.value_labels) != set(self.values or []):
+            raise ValueError("value_labels names every value of the enum, and nothing else")
         if self.max_length is not None and self.type != "text":
             raise ValueError("max_length applies to text")
         if self.default is not None and (why := self.refuse(self.default)) is not None:
@@ -146,6 +153,15 @@ def check_params(
             out[name] = spec.default
     n_outputs = out.pop("n_outputs", 1)
     return CheckedParams(params=out, n_outputs=int(n_outputs))
+
+
+def frame_of(params: Mapping[str, Any]) -> tuple[int, int] | None:
+    """The frame these parameters ask for ("16:9" or "1216x832"), as two sides."""
+    for name, separator in (("ratio", ":"), ("size", "x")):
+        w, found, h = str(params.get(name) or "").partition(separator)
+        if found and w.isdigit() and h.isdigit():
+            return int(w), int(h)
+    return None
 
 
 def framed_like(

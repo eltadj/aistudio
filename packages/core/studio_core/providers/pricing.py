@@ -37,6 +37,9 @@ class _Frozen(BaseModel):
 
 class TokenPrices(_Frozen):
     input_usd_per_m: Decimal = Field(ge=0)
+    input_image_usd_per_m: Decimal | None = Field(
+        default=None, ge=0, description="The images sent, when they cost more than the words"
+    )
     output_text_usd_per_m: Decimal = Field(ge=0)
     output_image_usd_per_m: Decimal = Field(ge=0)
 
@@ -62,19 +65,51 @@ class Rate(_Frozen):
         )
 
 
+class SizeTokens(_Frozen):
+    """The tokens of an image a model draws at any size, at a quality (GPT Image 2.6, ADR 0021):
+    the long side holds `cells` of the quality, the short side its share, and each cell weighs
+    more in a larger picture: cells x (base_px + pixels) / px_per_token."""
+
+    cells: dict[str, int] = Field(min_length=1)
+    base_px: int = Field(ge=0)
+    px_per_token: int = Field(gt=0)
+    usual: str = Field(description="The quality the price per image of the catalogue is given at")
+
+    @model_validator(mode="after")
+    def _usual_is_known(self) -> SizeTokens:
+        if self.usual not in self.cells:
+            raise ValueError(f"usual: {self.usual} is not one of the qualities")
+        return self
+
+    def tokens(self, width: int, height: int, quality: str) -> int:
+        cells = self.cells.get(quality)
+        if cells is None:
+            raise ConfigError(f"{PRICING_FILE}: no token count for the quality {quality}")
+        short = round(cells * min(width, height) / max(width, height))
+        return -(-cells * short * (self.base_px + width * height) // self.px_per_token)
+
+
 class TokenEstimate(_Frozen):
     """Expected token counts of a call, for the estimate (à calibrer against `usage`)."""
 
-    output_image_tokens: dict[str, int]
+    output_image_tokens: dict[str, int] = Field(default_factory=dict)  # by resolution
+    output_size_tokens: SizeTokens | None = None  # or by size and quality
     input_tokens_per_image: int = Field(ge=0)
     chars_per_token: int = Field(gt=0)
     output_text_tokens: int = Field(ge=0)
     thinking_tokens: dict[str, int] = Field(default_factory=dict)
     margin: Decimal = Field(default=Decimal(1), ge=1)
 
+    @model_validator(mode="after")
+    def _one_way_to_count(self) -> TokenEstimate:
+        if bool(self.output_image_tokens) == (self.output_size_tokens is not None):
+            raise ValueError("give either output_image_tokens or output_size_tokens")
+        return self
+
 
 class TokenUse(_Frozen):
     input_tokens: int = Field(ge=0)
+    input_image_tokens: int = Field(default=0, ge=0)
     output_text_tokens: int = Field(ge=0)
     output_image_tokens: int = Field(ge=0)
 
@@ -228,19 +263,31 @@ class PriceBook:
         backend_id: str,
         *,
         images_out: int,
-        resolution: str,
         prompt_chars: int,
         images_in: int,
+        resolution: str = "",
         thinking: str | None = None,
+        size: tuple[int, int] | None = None,
+        quality: str = "",
     ) -> TokenUse:
-        """What a call should use, from the `estimate` block (à calibrer)."""
+        """What a call should use, from the `estimate` block (à calibrer): by `resolution`, or
+        by `size` and `quality` for a model that draws at any size."""
         est = self.token_estimate(backend_id)
-        per_image = est.output_image_tokens.get(resolution)
-        if per_image is None:
+        if est.output_size_tokens is not None:
+            if size is None:
+                raise ConfigError(f"{backend_id} is priced by the size of the image")
+            per_image = est.output_size_tokens.tokens(*size, quality)
+        elif resolution in est.output_image_tokens:
+            per_image = est.output_image_tokens[resolution]
+        else:
             raise ConfigError(f"{PRICING_FILE}: {backend_id} has no token count for {resolution}")
         prompt_tokens = -(-prompt_chars // est.chars_per_token)
+        sent = images_in * est.input_tokens_per_image
+        tokens = self.rate(backend_id).tokens
+        apart = tokens is not None and tokens.input_image_usd_per_m is not None
         return TokenUse(
-            input_tokens=prompt_tokens + images_in * est.input_tokens_per_image,
+            input_tokens=prompt_tokens + (0 if apart else sent),
+            input_image_tokens=sent if apart else 0,
             output_text_tokens=est.output_text_tokens + est.thinking_tokens.get(thinking or "", 0),
             output_image_tokens=images_out * per_image,
         )
@@ -266,7 +313,18 @@ class PriceBook:
                 usd=Decimal(count) * per_m / _MILLION,
             )
             for label, count, per_m in (
-                ("tokens d'entrée (texte, images)", use.input_tokens, prices.input_usd_per_m),
+                (
+                    "tokens d'entrée (texte, images)"
+                    if prices.input_image_usd_per_m is None
+                    else "tokens d'entrée (texte)",
+                    use.input_tokens,
+                    prices.input_usd_per_m,
+                ),
+                (
+                    "tokens des images envoyées",
+                    use.input_image_tokens,
+                    prices.input_image_usd_per_m or prices.input_usd_per_m,
+                ),
                 (
                     "tokens de texte et de réflexion",
                     use.output_text_tokens,
@@ -282,16 +340,25 @@ class PriceBook:
 
     def per_unit_usd(self, backend_id: str, day: date | None = None) -> float:
         """The price per second, image or 1,000 characters on that day, as the capability
-        registry shows it. A token-priced image model: one image at the smallest resolution."""
+        registry shows it. A token-priced image model: one image at the smallest resolution, or
+        a square of 1024 at its usual quality."""
         pricing = self.get(backend_id)
         if pricing.unit != "token":
             rate = self.rate(backend_id, day)
             assert rate.usd is not None
             return float(rate.usd)
         est = self.token_estimate(backend_id)
-        smallest = min(est.output_image_tokens, key=lambda k: est.output_image_tokens[k])
+        by_size = est.output_size_tokens
         use = self.expected_tokens(
-            backend_id, images_out=1, resolution=smallest, prompt_chars=400, images_in=0
+            backend_id,
+            images_out=1,
+            prompt_chars=400,
+            images_in=0,
+            resolution=min(est.output_image_tokens, key=est.output_image_tokens.__getitem__)
+            if by_size is None
+            else "",
+            size=None if by_size is None else (1024, 1024),
+            quality="" if by_size is None else by_size.usual,
         )
         return float(self.quote_tokens(backend_id, use, day).usd)
 

@@ -1,0 +1,14 @@
+{
+  "endpoint": "openai/gpt-image-2.6/flare/text-to-image",
+  "input": {
+    "image_size": {
+      "height": 1152,
+      "width": 864
+    },
+    "num_images": 2,
+    "output_format": "png",
+    "prompt": "A laundromat on the moon, night.",
+    "quality": "high",
+    "reasoning_effort": "medium"
+  }
+}

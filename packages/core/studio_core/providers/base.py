@@ -215,7 +215,8 @@ class CostFormula(_Frozen):
 
 # Output resolutions and reasoning levels of the image models framed by ratio (ST-13).
 IMAGE_RESOLUTIONS = ("1K", "2K", "4K", "8K")
-THINKING_LEVELS = ("minimal", "medium", "high")
+THINKING_LEVELS = ("minimal", "low", "medium", "high")
+IMAGE_QUALITIES = ("low", "medium", "high", "xhigh", "max")
 
 
 class ModelCapabilities(_Frozen):
@@ -226,6 +227,7 @@ class ModelCapabilities(_Frozen):
     adapter: str = Field(pattern=r"^[A-Za-z_][\w.]*:[A-Za-z_]\w*$")  # "package.module:Class"
     model: str | None = None
     label: str | None = None  # the name people see in the model picker (ST-13)
+    about: str | None = None  # what it is good at, in a few words beside its name (ST-34)
     max_ref_images: int = Field(default=0, ge=0)
     max_ref_videos: int = Field(default=0, ge=0)
     max_ref_audios: int = Field(default=0, ge=0)
@@ -326,6 +328,9 @@ class ModelCapabilities(_Frozen):
             case "thinking":
                 if spec.type != "enum" or set(spec.values or []) - set(THINKING_LEVELS):
                     return f"must be an enum among {', '.join(THINKING_LEVELS)}"
+            case "quality":
+                if spec.type != "enum" or set(spec.values or []) - set(IMAGE_QUALITIES):
+                    return f"must be an enum among {', '.join(IMAGE_QUALITIES)}"
             case "seed":
                 if not self.supports.seed:
                     return "the model takes no seed"

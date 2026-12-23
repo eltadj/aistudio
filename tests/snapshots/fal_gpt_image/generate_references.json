@@ -1,0 +1,18 @@
+{
+  "endpoint": "openai/gpt-image-2.6/flare/edit",
+  "input": {
+    "image_size": {
+      "height": 1152,
+      "width": 864
+    },
+    "image_urls": [
+      "https://cdn.test/00000000-0000-4000-9001-000000000000",
+      "https://cdn.test/00000000-0000-4000-9001-000000000001"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "prompt": "Mira [image 1] raises the red scarf; Gus [image 2] watches.",
+    "quality": "high",
+    "reasoning_effort": "medium"
+  }
+}

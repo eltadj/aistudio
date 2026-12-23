@@ -1,0 +1,647 @@
+{
+ "components": {
+  "schemas": {
+   "GptImage26SunburstEditInput": {
+    "description": "GPT Image 2.6 edit inputs with model-specific quality and compression.",
+    "properties": {
+     "background": {
+      "default": "auto",
+      "description": "Background for the generated image",
+      "enum": [
+       "auto",
+       "transparent",
+       "opaque"
+      ],
+      "title": "Background",
+      "type": "string"
+     },
+     "enable_safety_checker": {
+      "default": true,
+      "description": "Authorized callers may set false to request relaxed screening.",
+      "title": "Enable Safety Checker",
+      "type": "boolean"
+     },
+     "frame_count": {
+      "default": 9,
+      "description": "GIF only: number of frames. image_size applies to each frame; reduce size or count if the request exceeds the pixel budget.",
+      "maximum": 16,
+      "minimum": 2,
+      "title": "Frame Count",
+      "type": "integer"
+     },
+     "frame_duration_ms": {
+      "default": 200,
+      "description": "GIF only: milliseconds per frame, rounded to 10 ms.",
+      "maximum": 2000,
+      "minimum": 20,
+      "title": "Frame Duration Ms",
+      "type": "integer"
+     },
+     "image_size": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ImageSize"
+       },
+       {
+        "enum": [
+         "square_hd",
+         "square",
+         "portrait_4_3",
+         "portrait_16_9",
+         "landscape_4_3",
+         "landscape_16_9",
+         "auto"
+        ],
+        "type": "string"
+       }
+      ],
+      "default": "auto",
+      "description": "The size of the generated image. Use 'auto' to infer from input images.",
+      "title": "Image Size"
+     },
+     "image_urls": {
+      "description": "The URLs of the images to use as a reference for the generation. A maximum of 16 images are allowed.",
+      "examples": [
+       [
+        "https://v3b.fal.media/files/b/0a8691af/9Se_1_VX1wzTjjTOpWbs9_bb39c2eb-1a41-4749-b1d0-cf134abc8bbf.png"
+       ]
+      ],
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 16,
+      "title": "Image URLs",
+      "type": "array"
+     },
+     "markup_image_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Transparent PNG containing only annotations (circles, arrows, notes) that guide the edit of the first image. Must match the first image's dimensions. Cannot be combined with mask_url. Reference images are sent unmodified when set.",
+      "title": "Markup Image URL"
+     },
+     "mask_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Mask image URL. White marks regions to edit and black marks regions to keep.",
+      "title": "Mask URL"
+     },
+     "num_images": {
+      "default": 1,
+      "description": "Number of images to generate. Must be 1 for SVG output. For GIF output, all frames of all outputs share the request's pixel budget.",
+      "examples": [
+       1
+      ],
+      "maximum": 10,
+      "minimum": 1,
+      "title": "Number of Images",
+      "type": "integer"
+     },
+     "output_compression": {
+      "anyOf": [
+       {
+        "maximum": 100,
+        "minimum": 0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Compression level from 0 to 100. Only supported when output_format is 'jpeg' or 'webp'.",
+      "title": "Output Compression"
+     },
+     "output_format": {
+      "default": "png",
+      "description": "Output format for the images. 'gif' returns an animation.",
+      "enum": [
+       "jpeg",
+       "png",
+       "webp",
+       "gif"
+      ],
+      "title": "Output Format",
+      "type": "string"
+     },
+     "prompt": {
+      "description": "The prompt for image generation",
+      "examples": [
+       "Same workers, same beam, same lunch boxes - but they're all on their phones now. One is taking a selfie. One is on a call looking annoyed. Same danger, new priorities. A hard hat has AirPods."
+      ],
+      "maxLength": 32000,
+      "minLength": 1,
+      "title": "Prompt",
+      "type": "string"
+     },
+     "quality": {
+      "default": "high",
+      "description": "Rendering quality for the generated image. For SVG output it controls the reference image used to create the vector.",
+      "enum": [
+       "auto",
+       "low",
+       "medium",
+       "high",
+       "xhigh",
+       "max"
+      ],
+      "title": "Quality",
+      "type": "string"
+     },
+     "reasoning_effort": {
+      "default": "high",
+      "description": "How much the model plans before rendering, independently of quality (OpenAI `complexity`). Higher levels can help with dense text and complex layouts but add latency.",
+      "enum": [
+       "low",
+       "medium",
+       "high"
+      ],
+      "title": "Reasoning Effort",
+      "type": "string"
+     },
+     "sync_mode": {
+      "default": false,
+      "description": "If `True`, the media will be returned as a data URI and the output data won't be available in the request history.",
+      "title": "Sync Mode",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "prompt",
+     "image_urls"
+    ],
+    "title": "GPTImage26EditImageRequest",
+    "type": "object",
+    "x-fal-order-properties": [
+     "prompt",
+     "image_urls",
+     "mask_url",
+     "markup_image_url",
+     "image_size",
+     "background",
+     "quality",
+     "reasoning_effort",
+     "num_images",
+     "output_format",
+     "output_compression",
+     "frame_count",
+     "frame_duration_ms",
+     "sync_mode",
+     "enable_safety_checker"
+    ]
+   },
+   "GptImage26SunburstEditOutput": {
+    "properties": {
+     "images": {
+      "description": "The generated images.",
+      "examples": [
+       [
+        {
+         "content_type": "image/png",
+         "file_name": "yUt7tifLSbg1WzWWgfj2o.png",
+         "height": 1024,
+         "url": "https://v3b.fal.media/files/b/0a8691b0/yUt7tifLSbg1WzWWgfj2o.png",
+         "width": 1024
+        }
+       ]
+      ],
+      "items": {
+       "$ref": "#/components/schemas/Image"
+      },
+      "title": "Images",
+      "type": "array"
+     }
+    },
+    "required": [
+     "images"
+    ],
+    "title": "EditImageResponse",
+    "type": "object",
+    "x-fal-order-properties": [
+     "images"
+    ]
+   },
+   "Image": {
+    "description": "Represents an image file.",
+    "properties": {
+     "content_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The mime type of the file.",
+      "examples": [
+       "image/png"
+      ],
+      "title": "Content Type"
+     },
+     "file_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The name of the file. It will be auto-generated if not provided.",
+      "examples": [
+       "z9RV14K95DvU.png"
+      ],
+      "title": "File Name"
+     },
+     "file_size": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The size of the file in bytes.",
+      "examples": [
+       4404019
+      ],
+      "title": "File Size"
+     },
+     "height": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The height of the image in pixels.",
+      "examples": [
+       1024
+      ],
+      "title": "Height"
+     },
+     "url": {
+      "description": "The URL where the file can be downloaded from.",
+      "title": "Url",
+      "type": "string"
+     },
+     "width": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The width of the image in pixels.",
+      "examples": [
+       1024
+      ],
+      "title": "Width"
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "title": "Image",
+    "type": "object",
+    "x-fal-order-properties": [
+     "url",
+     "content_type",
+     "file_name",
+     "file_size",
+     "width",
+     "height"
+    ]
+   },
+   "ImageSize": {
+    "properties": {
+     "height": {
+      "default": 512,
+      "description": "The height of the generated image.",
+      "exclusiveMinimum": 0,
+      "maximum": 14142,
+      "title": "Height",
+      "type": "integer"
+     },
+     "width": {
+      "default": 512,
+      "description": "The width of the generated image.",
+      "exclusiveMinimum": 0,
+      "maximum": 14142,
+      "title": "Width",
+      "type": "integer"
+     }
+    },
+    "title": "ImageSize",
+    "type": "object",
+    "x-fal-order-properties": [
+     "width",
+     "height"
+    ]
+   },
+   "QueueStatus": {
+    "properties": {
+     "cancel_url": {
+      "description": "The cancel url.",
+      "type": "string"
+     },
+     "logs": {
+      "additionalProperties": true,
+      "description": "The logs.",
+      "type": "object"
+     },
+     "metrics": {
+      "additionalProperties": true,
+      "description": "The metrics.",
+      "type": "object"
+     },
+     "queue_position": {
+      "description": "The queue position.",
+      "type": "integer"
+     },
+     "request_id": {
+      "description": "The request id.",
+      "type": "string"
+     },
+     "response_url": {
+      "description": "The response url.",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "IN_QUEUE",
+       "IN_PROGRESS",
+       "COMPLETED"
+      ],
+      "type": "string"
+     },
+     "status_url": {
+      "description": "The status url.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "request_id"
+    ],
+    "type": "object"
+   }
+  },
+  "securitySchemes": {
+   "apiKeyAuth": {
+    "description": "Fal Key",
+    "in": "header",
+    "name": "Authorization",
+    "type": "apiKey"
+   }
+  }
+ },
+ "info": {
+  "description": "The OpenAPI schema for the openai/gpt-image-2.6/sunburst/edit queue.",
+  "title": "Queue OpenAPI for openai/gpt-image-2.6/sunburst/edit",
+  "version": "1.0.0",
+  "x-fal-metadata": {
+   "about": "Edit images with the selected GPT Image 2.6 model.",
+   "category": "image-to-image",
+   "documentationUrl": "https://fal.ai/models/openai/gpt-image-2.6/sunburst/edit/api",
+   "endpointId": "openai/gpt-image-2.6/sunburst/edit",
+   "playgroundUrl": "https://fal.ai/models/openai/gpt-image-2.6/sunburst/edit",
+   "thumbnailUrl": "https://v3b.fal.media/files/b/0ab1255d/vcqbyugh4tvlCOFkaWp1W.jpg"
+  }
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/openai/gpt-image-2.6/sunburst/edit": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GptImage26SunburstEditInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueStatus"
+        }
+       }
+      },
+      "description": "The request status."
+     }
+    }
+   }
+  },
+  "/openai/gpt-image-2.6/sunburst/edit/requests/{request_id}": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "description": "Request ID",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GptImage26SunburstEditOutput"
+        }
+       }
+      },
+      "description": "Result of the request."
+     }
+    }
+   }
+  },
+  "/openai/gpt-image-2.6/sunburst/edit/requests/{request_id}/cancel": {
+   "put": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "description": "Request ID",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "example": {
+         "status": "OK"
+        },
+        "schema": {
+         "properties": {
+          "status": {
+           "description": "The result of the cancel request.",
+           "enum": [
+            "OK"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "status"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request was in the queue. fal removed it from the queue."
+     },
+     "202": {
+      "content": {
+       "application/json": {
+        "example": {
+         "status": "CANCELLATION_REQUESTED"
+        },
+        "schema": {
+         "properties": {
+          "status": {
+           "description": "The result of the cancel request.",
+           "enum": [
+            "CANCELLATION_REQUESTED"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "status"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request is in progress. fal sent a cancellation signal to the runner."
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "example": {
+         "status": "ALREADY_COMPLETED"
+        },
+        "schema": {
+         "properties": {
+          "status": {
+           "description": "The result of the cancel request.",
+           "enum": [
+            "ALREADY_COMPLETED"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "status"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request is already complete."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "example": {
+         "status": "NOT_FOUND"
+        },
+        "schema": {
+         "properties": {
+          "status": {
+           "description": "The result of the cancel request.",
+           "enum": [
+            "NOT_FOUND"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "status"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request was not found, or you do not have access to it."
+     }
+    }
+   }
+  },
+  "/openai/gpt-image-2.6/sunburst/edit/requests/{request_id}/status": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "description": "Request ID",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "logs",
+      "required": false,
+      "schema": {
+       "description": "Whether to include logs (`1`) in the response or not (`0`).",
+       "type": "number"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueStatus"
+        }
+       }
+      },
+      "description": "The request status."
+     }
+    }
+   }
+  }
+ },
+ "security": [
+  {
+   "apiKeyAuth": []
+  }
+ ],
+ "servers": [
+  {
+   "url": "https://queue.fal.run"
+  }
+ ]
+}
