@@ -27,6 +27,21 @@ models:
           Prix publié par fal pour les cinq endpoints (texte, image, références, vidéo,
           continuation), 720p. Aucune date de fin de promotion n'est publiée.
 
+  # Billed per token: (seconds sent + seconds made) x pixels x 24 / 1024. fal also says what a
+  # second costs, which is what is used here. No `endpoint`: fal's pricing API gives the price
+  # of a token, which would not compare with a price per second.
+  fal.seedance-2.5:
+    unit: second
+    rates:
+      - kind: list
+        usd: 0.473
+        with_video_usd: 0.283 # 0.0128 $ instead of 0.0214 $ per 1,000 tokens
+        source: https://fal.ai/models/bytedance/seedance-2.5/reference-to-video
+        checked: 2026-12-23
+        note: >-
+          Prix publié par fal en 720p, son compris. Dès qu'une vidéo est envoyée, les
+          secondes reçues sont facturées avec les secondes produites, à 0,283 $.
+
   fal.muse-image-2:
     unit: image
     endpoint: meta/muse-image-2

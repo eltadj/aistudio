@@ -1,0 +1,22 @@
+# Hand-written from the fal queue protocol (docs/plan.md, section 10; field names checked by the
+# M3-08 smoke script); never recorded. Replayed by vcrpy with record_mode=none.
+interactions:
+- request:
+    method: GET
+    uri: https://queue.fal.run/bytedance/seedance-2.5/requests/8e3b1c74-5d2a-4f0e-9a61-2c7f0b9d4e18
+    body: null
+    headers: {}
+  response:
+    status: {code: 200, message: OK}
+    headers: {content-type: [application/json]}
+    body: {string: '{"video": {"url": "https://v3.fal.media/files/koala/Qm7xR2/output.mp4", "content_type": "video/mp4", "file_size": 43}}'}
+- request:
+    method: GET
+    uri: https://v3.fal.media/files/koala/Qm7xR2/output.mp4
+    body: null
+    headers: {}
+  response:
+    status: {code: 404, message: Not Found}
+    headers: {content-type: [text/plain]}
+    body: {string: 'Not Found'}
+version: 1

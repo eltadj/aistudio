@@ -85,7 +85,8 @@ async def resolve_references(
                 f"reference {position + 1}: asset {asset.id} is {asset.kind}, not {ref.item.media}",
                 asset_id=str(asset.id),
             )
-        items.append(ResolvedReference(item=ref.item, url=await url(asset)))
+        seconds = asset.duration_ms / 1000 if asset.duration_ms else None
+        items.append(ResolvedReference(item=ref.item, url=await url(asset), duration_s=seconds))
     source = None
     if spec.source_asset_id is not None:
         asset = assets[spec.source_asset_id]

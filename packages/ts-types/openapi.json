@@ -5632,7 +5632,7 @@
             "type": "boolean"
           },
           "unit": {
-            "description": "seconds, images or characters",
+            "description": "seconds, images or characters; video_seconds: sent and produced alike",
             "title": "Unit",
             "type": "string"
           },

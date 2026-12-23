@@ -223,7 +223,11 @@ def resolve(
         source = source_image() if s.media == "image" else source_video()
     return ResolvedReferences(
         items=[
-            ResolvedReference(item=r.item, url=f"https://cdn.test/{r.item.asset_id}")
+            ResolvedReference(
+                item=r.item,
+                url=f"https://cdn.test/{r.item.asset_id}",
+                duration_s=None if r.item.media == "image" else 4.0,
+            )
             for r in s.references
         ],
         source=source,

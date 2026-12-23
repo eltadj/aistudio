@@ -98,7 +98,7 @@ def check_input_tags(body: Mapping[str, Any]) -> None:
         {
             "Image": len(payload.get("reference_image_urls") or payload.get("image_urls") or []),
             "Video": len(payload.get("video_urls") or []),
-            "Audio": len(payload.get("reference_audio_urls") or []),
+            "Audio": len(payload.get("reference_audio_urls") or payload.get("audio_urls") or []),
         },
     )
 
@@ -257,7 +257,33 @@ class FalBackend(HttpBackend):
         return data
 
 
-class FalMuseVideoBackend(FalBackend):
+class FalVideoBackend(FalBackend):
+    """A video model of fal: a queued job, then an MP4 on fal's CDN."""
+
+    async def submit(self, req: ProviderRequest) -> JobHandle:
+        check_input_tags(req.body)
+        return await self._enqueue(req)
+
+    async def download(self, handle: JobHandle, dest: Path) -> Path:
+        """Fetch the result, then stream the MP4 from fal's CDN (no auth header there)."""
+        result = await self._result(handle)
+        video = result.get("video")
+        url = video.get("url") if isinstance(video, Mapping) else None
+        if not isinstance(url, str) or not url.startswith("https://"):
+            raise ProviderError(f"{self.backend_id}: no video URL in {handle.provider_job_id}")
+        return await self.stream_to(url, dest, {})
+
+    def _check_edit_videos(self, videos: list[str]) -> None:
+        """The clip to edit takes one of the model's places for videos."""
+        if len(videos) + 1 > self.caps.max_ref_videos:
+            raise provider_exception(
+                ErrorCode.INVALID,
+                f"{self.backend_id} accepts {self.caps.max_ref_videos} reference video(s) "
+                "with the clip to edit",
+            )
+
+
+class FalMuseVideoBackend(FalVideoBackend):
     """Implements VideoBackend for `fal.muse-video-2`."""
 
     def build(self, spec: GenerationSpec, refs: ResolvedReferences) -> ProviderRequest:
@@ -273,12 +299,7 @@ class FalMuseVideoBackend(FalBackend):
         if spec.operator == "edit":
             assert isinstance(refs.source, ResolvedVideo)  # check_spec: edit has a source
             check_input_video(self.caps, refs.source)
-            if len(videos) + 1 > self.caps.max_ref_videos:
-                raise provider_exception(
-                    ErrorCode.INVALID,
-                    f"{self.backend_id} accepts {self.caps.max_ref_videos} reference video(s) "
-                    "with the clip to edit",
-                )
+            self._check_edit_videos(videos)
             endpoint = VIDEO_TO_VIDEO
             payload["prompt"] = edit_prompt(spec)
             payload["video_urls"] = [refs.source.url, *videos]
@@ -323,19 +344,6 @@ class FalMuseVideoBackend(FalBackend):
                 f"{self.backend_id} takes no reference video for {what}: "
                 "edit the clip instead, or reference a frame of it as an image",
             )
-
-    async def submit(self, req: ProviderRequest) -> JobHandle:
-        check_input_tags(req.body)
-        return await self._enqueue(req)
-
-    async def download(self, handle: JobHandle, dest: Path) -> Path:
-        """Fetch the result, then stream the MP4 from fal's CDN (no auth header there)."""
-        result = await self._result(handle)
-        video = result.get("video")
-        url = video.get("url") if isinstance(video, Mapping) else None
-        if not isinstance(url, str) or not url.startswith("https://"):
-            raise ProviderError(f"{self.backend_id}: no video URL in {handle.provider_job_id}")
-        return await self.stream_to(url, dest, {})
 
 
 class FalMuseImageBackend(FalBackend):

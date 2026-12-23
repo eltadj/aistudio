@@ -166,8 +166,8 @@ class Supports(_Frozen):
 
     edit: bool = False
     continue_: bool = Field(default=False, alias="continue")
-    first_frame_param: bool = False
-    last_frame: bool = False
+    first_frame_param: bool = False  # an image alone is the first frame, a field of its own
+    last_frame: bool = False  # and a second one the last
     seed: bool = False
     audio_out: bool = False
     variations: bool = False
@@ -230,6 +230,7 @@ class ModelCapabilities(_Frozen):
     max_ref_videos: int = Field(default=0, ge=0)
     max_ref_audios: int = Field(default=0, ge=0)
     max_ref_audio_bytes: int | None = Field(default=None, gt=0)
+    max_ref_seconds: float | None = Field(default=None, gt=0)  # of video, and of sound, in all
     duration_s: DurationRange | None = None
     ratios: list[Aspect] = Field(default_factory=list)
     resolution: str | None = None
@@ -238,6 +239,8 @@ class ModelCapabilities(_Frozen):
     image_sizes: ImageSizeRules | None = None
     max_outputs: int = Field(default=1, ge=1)
     cost_usd_per_s: float | None = Field(default=None, ge=0)
+    # Some models bill the seconds they receive too, at another rate (ADR 0017).
+    cost_usd_per_s_with_video: float | None = Field(default=None, ge=0)
     cost_usd_per_image: float | None = Field(default=None, ge=0)
     cost_usd_per_1k_chars: float | None = Field(default=None, ge=0)
     output_retention_days: int | None = Field(default=None, gt=0)
@@ -377,6 +380,7 @@ class ResolvedReference(_Frozen):
 
     item: ReferenceItem
     url: str = Field(min_length=1)
+    duration_s: float | None = Field(default=None, gt=0)  # a video or a sound, when probed
 
 
 class ResolvedVideo(_Frozen):
@@ -725,6 +729,26 @@ def video_params(
         raise provider_exception(ErrorCode.INVALID, "params.ratio is required")
     check_unit(caps, duration, ratio)
     return duration, ratio
+
+
+def billed_seconds(
+    caps: ModelCapabilities, spec: GenerationSpec, refs: ResolvedReferences
+) -> tuple[float, bool]:
+    """(seconds billed, whether a video was sent) for a video call. A model with
+    `cost_usd_per_s_with_video` counts what it receives with what it makes (ADR 0017)."""
+    made, _ = video_params(caps, spec, refs)
+    videos = refs.of_media("video")
+    source = refs.source if isinstance(refs.source, ResolvedVideo) else None
+    if caps.cost_usd_per_s_with_video is None or not (videos or source):
+        return made, False
+    sent = source.duration_s if source is not None else 0.0
+    for ref in videos:
+        if ref.duration_s is None:
+            raise provider_exception(
+                ErrorCode.INVALID, f"{caps.backend_id}: the length of a reference video is unknown"
+            )
+        sent += ref.duration_s
+    return round(made + sent, 3), True
 
 
 def image_params(

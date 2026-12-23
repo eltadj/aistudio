@@ -82,6 +82,8 @@ def _apply_price(
     if field in own:
         raise ConfigError(f"{source}: {backend_id}: {field} is set in {PRICING_FILE}, not here")
     entry[field] = prices.per_unit_usd(backend_id)
+    if (with_video := prices.rate(backend_id).with_video_usd) is not None:
+        entry["cost_usd_per_s_with_video"] = float(with_video)
 
 
 class CapabilityRegistry:

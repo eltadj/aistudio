@@ -1,0 +1,23 @@
+{
+  "backend_id": "fal.seedance-2.5",
+  "body": {
+    "endpoint": "bytedance/seedance-2.5/reference-to-video",
+    "input": {
+      "aspect_ratio": "auto",
+      "codec": "H264",
+      "duration": "5",
+      "generate_audio": true,
+      "image_urls": [
+        "https://cdn.test/00000000-0000-4000-9001-000000000000"
+      ],
+      "prompt": "Carry on from the end of @Video1. Gus @Image1 rolls out of frame, the neon flickers.",
+      "resolution": "720p",
+      "task": "extension",
+      "video_urls": [
+        "https://cdn.test/source.mp4"
+      ]
+    }
+  },
+  "estimated_cost_usd": 3.113,
+  "request_hash": "8994fadb28abae2534389870199c0bb1f3298fb44bc5e2d4a4482f9395bbf045"
+}

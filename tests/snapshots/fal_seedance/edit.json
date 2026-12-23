@@ -1,0 +1,24 @@
+{
+  "backend_id": "fal.seedance-2.5",
+  "body": {
+    "endpoint": "bytedance/seedance-2.5/reference-to-video",
+    "input": {
+      "aspect_ratio": "auto",
+      "codec": "H264",
+      "duration": "auto",
+      "generate_audio": true,
+      "image_urls": [
+        "https://cdn.test/00000000-0000-4000-9001-000000000000"
+      ],
+      "prompt": "Edit @Video1. Make the scarf red and match the motion of @Video2. Change only the area 25% from the left and 50% from the top, 50% wide and 25% high. Change only 2-3.5s. Keep everything else identical.",
+      "resolution": "720p",
+      "task": "editing",
+      "video_urls": [
+        "https://cdn.test/source.mp4",
+        "https://cdn.test/00000000-0000-4000-9002-000000000000"
+      ]
+    }
+  },
+  "estimated_cost_usd": 4.528,
+  "request_hash": "8c4004600ec41b9f836d7cc204e13f4f3a1ec907294db7350d824fa6a4acac0c"
+}

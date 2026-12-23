@@ -63,13 +63,16 @@ class HttpBackend:
         self._client = client or httpx.AsyncClient(timeout=timeout_s)
         self.prices = prices
 
-    def estimate_units(self, quantity: float) -> float:
+    def estimate_units(self, quantity: float, *, with_video: bool = False) -> float:
         """The estimate of a call billed per second, image or character (`quantity` as
         counted: seconds, images, characters), from the price book (config/pricing.yaml), or
         the catalogue's per-unit cost when the adapter was built without one."""
         if self.prices is not None and self.backend_id in self.prices:
-            return float(self.prices.quote_units(self.backend_id, quantity).usd)
+            quote = self.prices.quote_units(self.backend_id, quantity, with_video=with_video)
+            return float(quote.usd)
         per = self.caps.cost.usd_per_unit
+        if with_video and self.caps.cost_usd_per_s_with_video is not None:
+            per = self.caps.cost_usd_per_s_with_video
         billed = quantity / 1000 if self.caps.cost.unit == "1k_chars" else quantity
         return round(per * billed, 4)
 

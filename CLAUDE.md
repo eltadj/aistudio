@@ -119,6 +119,10 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   signed `adjustment` row (`BudgetGuard.adjust`, basis repricing or reconciliation, a note required),
   never by editing the ledger (ADR 0006). Reports, repricing and fal reconciliation: `studio_core/costs`,
   routes `services/api/routers/costs.py`, page `/costs`.
+- Video models: the first video entry of `config/capabilities.yaml` films the episodes (Muse Video 2). Seedance 2.5
+  (`providers/seedance.py`, ADR 0017) is the second engine: it bills the seconds sent with those made
+  (`with_video_usd`, `billed_seconds`, ledger unit `video_seconds`). Every video adapter passes
+  `tests/unit/test_video_contract.py`: a new one adds its `Wire` there.
 - Image models: the first image entry of `config/capabilities.yaml` is the default (Nano Banana 3 on
   fal, `providers/fal_nano_banana.py`, framed by `ratio`/`resolution`/`thinking`, priced per token,
   settled at the `usage.cost` fal returns; ADR 0007). `label` names a model in the UI.
@@ -234,7 +238,7 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   Motion references (L2-08, ADR 0011): a sheet set may make clips (`media: video`, `duration_s`, `references` in
   `config/lab_presets.yaml`), role `motion`, checked by `lab/motion.py` on promotion; never test « a sheet is images » by
   the media of one set, read `SheetSetOut.media`. `supports.reference_videos` says a NEW video takes a reference video
-  (fal: no; replay a movement by editing the whole clip, « Modifier la vidéo »).
+  (Muse on fal: no, replay a movement by editing the whole clip, « Modifier la vidéo »; Seedance: yes).
   Autopilot (L2-09, ADR 0012): `lab/autopilot.py` (`AutopilotService`: estimate, `decide`, stops worded in `stop_words`)
   is conducted by `LabAutopilotWorkflow` (`services/worker/workflows/lab_autopilot.py`: ask, launch, wait); a run is an
   `autopilot_runs` row, its envelope a cap of `BudgetGuard` (`autopilot_run_id` on every reservation). A row the guard's own

@@ -171,6 +171,10 @@ async def test_past_settlements_at_the_old_rate_are_corrected_not_rewritten(
         gen = await s.get(models.Generation, gen_id)
         assert gen is not None and gen.cost_usd == Decimal("-0.48")  # the cache follows
 
+    # A video sent and one made, billed at the rate of a request with a video (ADR 0017).
+    sent = await generation(db, "fal.seedance-2.5")
+    await settled(guard(app, db), sent, "fal.seedance-2.5", "3.396", 12, "video_seconds")
+
     # Nothing left to correct; a second run writes nothing.
     assert (await api.get("/costs/corrections")).json() == []
     assert (await api.post("/costs/corrections")).json() == []
@@ -179,9 +183,9 @@ async def test_past_settlements_at_the_old_rate_are_corrected_not_rewritten(
     # Spending counts the correction, on the day of the settlement.
     since = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
     total = (await api.get("/dev/cost-ledger", params={"since": since})).json()
-    assert Decimal(str(total["settled_usd"])) == Decimal("0.48") + Decimal("0.04") + Decimal("0.04")
+    assert Decimal(str(total["settled_usd"])) == Decimal("0.56") + Decimal("3.396")
     lab = await guard(app, db).lab_spend()
-    assert lab == Decimal("0.5600")
+    assert lab == Decimal("3.9560")
 
 
 async def test_reconciliation_with_fal_billing_writes_the_gap(

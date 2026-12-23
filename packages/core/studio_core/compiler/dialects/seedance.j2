@@ -1,0 +1,4 @@
+{#- Seedance 2.5 prompt (docs/plan.md, section 10): the same words as Muse Video, in the script
+    this model cuts on: "Shot 1:", its length said with it. -#}
+{% extends "muse_video.j2" %}
+{% block heading scoped %}Shot {{ loop.index }}: {{ (t.end_s - t.start_s) | seconds }} seconds, {% endblock %}

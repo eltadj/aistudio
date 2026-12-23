@@ -5173,7 +5173,7 @@ export interface components {
             requires_confirmation: boolean;
             /**
              * Unit
-             * @description seconds, images or characters
+             * @description seconds, images or characters; video_seconds: sent and produced alike
              */
             unit: string;
             /**

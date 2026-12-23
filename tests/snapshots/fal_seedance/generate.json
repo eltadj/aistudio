@@ -1,0 +1,24 @@
+{
+  "backend_id": "fal.seedance-2.5",
+  "body": {
+    "endpoint": "bytedance/seedance-2.5/reference-to-video",
+    "input": {
+      "aspect_ratio": "9:16",
+      "audio_urls": [
+        "https://cdn.test/00000000-0000-4000-9003-000000000000"
+      ],
+      "codec": "H264",
+      "duration": "6",
+      "generate_audio": true,
+      "image_urls": [
+        "https://cdn.test/00000000-0000-4000-9001-000000000000",
+        "https://cdn.test/00000000-0000-4000-9001-000000000001"
+      ],
+      "prompt": "Shot 1, 0-2s: medium close-up, slow push-in.\nMira @Image1 raises the red scarf. Gus @Image2 watches.\nMira, whispered, voice @Audio1: \"That's the sock!\"",
+      "resolution": "720p",
+      "task": "reference"
+    }
+  },
+  "estimated_cost_usd": 2.838,
+  "request_hash": "69694a8cca6ac60bedd2a2cae33cc308386b3d6fba979032a6abad35c75929b3"
+}

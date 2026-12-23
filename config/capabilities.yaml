@@ -50,6 +50,36 @@ models:
     supports: { reference_videos: false } # its reference-to-video route takes images and sounds only
     secret: FAL_KEY
 
+  # The second video engine (M6-08, ADR 0017). Six times the price of Muse Video 2, but a new
+  # video may follow the movement of a reference video, start and end on given images, and
+  # take thirty images. A video sent is billed too (`with_video_usd` in pricing.yaml).
+  fal.seedance-2.5:
+    kind: video
+    label: "Seedance 2.5 (fal)"
+    adapter: studio_core.providers.seedance:SeedanceBackend
+    model: bytedance/seedance-2.5
+    max_ref_images: 30
+    max_ref_videos: 10
+    max_ref_audios: 10
+    max_ref_seconds: 30.2
+    duration_s: { min: 4, max: 30 }
+    ratios: ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"]
+    resolution: 720p
+    fps: 24
+    supports:
+      edit: true
+      continue: true
+      first_frame_param: true
+      last_frame: true
+      audio_out: true
+      reference_videos: true
+    concurrency: 2 # à calibrer against the quotas
+    prompt_dialect: seedance
+    poll_interval_s: 15
+    timeout_s: 1800 # no published render time; generous on purpose
+    secret: FAL_KEY
+    params: *video_params
+
   # The default image model (ST-13): first image entry, so pickers offer it first.
   fal.nano-banana-3:
     kind: image

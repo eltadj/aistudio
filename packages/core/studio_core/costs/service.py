@@ -28,12 +28,14 @@ _ZERO = Decimal(0)
 _TOLERANCE = Decimal("0.0001")
 UNIT_OF_LEDGER = {
     "seconds": "second",
+    "video_seconds": "second",  # sent and produced, at the rate `with_video_usd` (ADR 0017)
     "minutes": "minute",
     "images": "image",
     "characters": "1k_chars",
 }
 _UNIT_FR = {
     "seconds": "s",
+    "video_seconds": "s envoyées et produites",
     "minutes": "min",
     "images": "image(s)",
     "characters": "caractères",
@@ -257,9 +259,10 @@ class Repricing:
             f"{self.units.normalize():f}".replace(".", ",")
             + f" {_UNIT_FR.get(self.unit, self.unit)}"
         )
+        per = self.rate.with_video_usd if self.unit == "video_seconds" else self.rate.usd
         return (
             f"Tarif corrigé (ST-12) : {money(self.settled_usd)} $ réglés au lieu de "
-            f"{money(self.correct_usd)} $ ({quantity} à {money(self.rate.usd or _ZERO)} $ ; "
+            f"{money(self.correct_usd)} $ ({quantity} à {money(per or _ZERO)} $ ; "
             f"source : {self.rate.source}{checked})."
         )
 
@@ -292,7 +295,12 @@ class CostCorrections:
             pricing = self.prices.get(row.provider)
             if pricing.unit == "token" or UNIT_OF_LEDGER[row.unit] != pricing.unit:
                 continue
-            quote = self.prices.quote_units(row.provider, row.units, row.created_at.date())
+            quote = self.prices.quote_units(
+                row.provider,
+                row.units,
+                row.created_at.date(),
+                with_video=row.unit == "video_seconds",
+            )
             if abs(quote.usd - row.usd) < _TOLERANCE:
                 continue
             found.append(

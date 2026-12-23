@@ -35,7 +35,7 @@ import anthropic
 import httpx
 import httpx2
 
-from studio_core.media import MediaTools
+from studio_core.media import MediaInfo, MediaTools
 from studio_core.media.fingerprint import (
     TEXT_KEY,
     band_cells,
@@ -69,7 +69,9 @@ HEARING = "fal.scribe-v2"
 # Every input of the fal endpoints that is an address fal downloads.
 MEDIA_FIELDS = (
     "audio_url",
+    "audio_urls",
     "image_url",
+    "end_image_url",
     "image_urls",
     "mask_url",
     "video_url",
@@ -77,6 +79,7 @@ MEDIA_FIELDS = (
     "reference_image_urls",
     "reference_audio_urls",
 )
+VIDEO_FIELDS = ("video_url", "video_urls")
 SIDE_1K = 1024
 NO_RATIO = "3:4"  # `auto` without a source: the model decides
 
@@ -340,11 +343,18 @@ class RecordedFal(httpx.AsyncBaseTransport):
                 },
             )
         if job["url"] is None:
-            job["url"] = await self._film(job["payload"], job["got"])
-            usd = float(
-                self.registry.prices.quote_units("fal.muse-video-2", job["payload"]["duration"]).usd
+            payload, got = job["payload"], job["got"]
+            sent = [await self._probed(data) for name, data in got if name in VIDEO_FIELDS]
+            seconds = [(info.duration_ms or 0) / 1000 for info in sent]
+            made = payload["duration"]
+            made = seconds[0] if made == "auto" else int(made)
+            job["url"] = await self._film(payload, got, made, sent)
+            caps = next(m for m in self.registry if job["endpoint"].startswith(f"{m.model}/"))
+            counts = caps.cost_usd_per_s_with_video is not None and bool(sent)
+            quote = self.registry.prices.quote_units(
+                caps.backend_id, made + sum(seconds) if counts else made, with_video=counts
             )
-            self._bill(request_id, job["endpoint"], usd)
+            self._bill(request_id, job["endpoint"], float(quote.usd))
         return _json(200, {"video": {"url": job["url"], "content_type": "video/mp4"}, "seed": 7})
 
     async def _submit(self, endpoint: str, payload: dict[str, Any]) -> httpx.Response:
@@ -375,11 +385,28 @@ class RecordedFal(httpx.AsyncBaseTransport):
             },
         )
 
-    async def _film(self, payload: Mapping[str, Any], got: list[tuple[str, bytes]]) -> str:
-        """A 720p clip of the length and frame asked, painted like the pictures."""
-        w, h = (int(part) for part in str(payload.get("aspect_ratio") or "16:9").split(":"))
-        long_side = round(720 * max(w, h) / min(w, h) / 2) * 2
-        width, height = (long_side, 720) if w >= h else (720, long_side)
+    async def _probed(self, data: bytes) -> MediaInfo:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sent"
+            path.write_bytes(data)
+            return await self.media.probe(path)
+
+    async def _film(
+        self,
+        payload: Mapping[str, Any],
+        got: list[tuple[str, bytes]],
+        seconds: float,
+        sent: list[MediaInfo],
+    ) -> str:
+        """A 720p clip of the length and frame asked (those of the clip received when they are
+        left to the model), painted like the pictures."""
+        ratio = str(payload.get("aspect_ratio") or "16:9")
+        if ratio == "auto" and sent:
+            width, height = sent[0].width or 1280, sent[0].height or 720
+        else:
+            w, h = (int(part) for part in (NO_RATIO if ratio == "auto" else ratio).split(":"))
+            long_side = round(720 * max(w, h) / min(w, h) / 2) * 2
+            width, height = (long_side, 720) if w >= h else (720, long_side)
         colour, band, meta = self._paint(payload, got, 0)
         cells = band_cells(width, height)
         with tempfile.TemporaryDirectory() as tmp:
@@ -388,7 +415,7 @@ class RecordedFal(httpx.AsyncBaseTransport):
                 path,
                 width=width,
                 height=height,
-                duration_s=payload["duration"],
+                duration_s=seconds,
                 fps=24,
                 rgb=colour,
                 boxes=[(*cell, grey(v)) for v, cell in zip(band, cells, strict=True)],

@@ -1134,7 +1134,9 @@ class EstimateOut(BaseModel):
     backend_id: str
     estimated_usd: float = Field(description="The amount a launch would reserve")
     units: float = Field(description="What the call is billed on")
-    unit: str = Field(description="seconds, images or characters")
+    unit: str = Field(
+        description="seconds, images or characters; video_seconds: sent and produced alike"
+    )
     usd_per_unit: float = Field(description="Price per second, image or 1,000 characters")
     price: PriceRateOut | None = Field(description="Where the price comes from; none for a fake")
     caps: list[CapUsageOut] = Field(description="The caps the launch draws on, as they are now")
@@ -1158,7 +1160,7 @@ class EstimateOut(BaseModel):
             estimated_usd=float(estimate.usd),
             units=float(priced.units),
             unit=priced.unit,
-            usd_per_unit=priced.caps.cost.usd_per_unit,
+            usd_per_unit=priced.usd_per_unit,
             price=PriceRateOut.of(priced.rate, priced.price_unit or priced.caps.cost.unit),
             caps=[CapUsageOut.of(c) for c in estimate.caps],
             blocking=None if blocking is None else blocking.scope,

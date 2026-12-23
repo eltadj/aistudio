@@ -33,12 +33,13 @@ from studio_core.providers.base import (
     ModelCapabilities,
     ProviderRequest,
     ResolvedReferences,
+    billed_seconds,
     region_fallback,
-    video_params,
 )
 from studio_core.providers.pricing import Rate
 
 UNITS = {"second": "seconds", "image": "images", "1k_chars": "characters"}
+VIDEO_SECONDS = "video_seconds"  # sent and produced, of a model that bills both (ADR 0017)
 FINISHED = ("completed", "failed", "cancelled", "budget_blocked")
 OutputState = Literal["new", "kept", "rejected"]
 UNSET: Any = object()
@@ -78,7 +79,8 @@ def billing_units(
     """What the call is billed on, for the reservation: seconds, images or characters."""
     match caps.cost.unit:
         case "second":
-            return Decimal(video_params(caps, spec, refs)[0]), UNITS["second"]
+            seconds, with_video = billed_seconds(caps, spec, refs)
+            return Decimal(str(seconds)), VIDEO_SECONDS if with_video else UNITS["second"]
         case "image":
             return Decimal(spec.n_outputs), UNITS["image"]
         case _:
@@ -133,6 +135,13 @@ class Priced:
     @property
     def usd(self) -> Decimal:
         return Decimal(str(self.request.estimated_cost_usd))
+
+    @property
+    def usd_per_unit(self) -> float:
+        with_video = self.caps.cost_usd_per_s_with_video
+        if self.unit == VIDEO_SECONDS and with_video is not None:
+            return with_video
+        return self.caps.cost.usd_per_unit
 
 
 @dataclass(frozen=True)

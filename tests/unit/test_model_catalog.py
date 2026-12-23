@@ -206,6 +206,7 @@ async def test_only_configured_back_ends_are_listed() -> None:
     prod = make_settings(studio_env="prod", fal_key=SecretStr("f" * 8))
     assert [m["backend_id"] for m in (await catalog(prod)).json()] == [
         "fal.muse-video-2",
+        "fal.seedance-2.5",  # the second engine (M6-08): never the default
         "fal.nano-banana-3",  # the default image model comes first (ST-13)
         "fal.muse-image-2",
         "fal.eleven-v3",  # the fal key alone gives voices (L2-07)

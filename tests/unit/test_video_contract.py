@@ -1,7 +1,8 @@
-"""M3-04 / M3-05: one contract suite for every Muse Video adapter (Meta Model API, fal queue).
+"""M3-04, M3-05, M6-08: one contract suite for every video adapter (Muse Video 2 on the Meta
+Model API and on fal, Seedance 2.5 on fal).
 
 Each back end is described by a `Wire` (where its cassettes and snapshots live, how its body
-names things); the tests themselves are the same for both. Request bodies are snapshot-tested
+names things); the tests themselves are the same for all. Request bodies are snapshot-tested
 for the three operators; statuses and errors are replayed from hand-written cassettes
 (record_mode=none: no request ever reaches the network)."""
 
@@ -48,6 +49,12 @@ class Wire:
     key_name = ""
     auth_scheme = ""
     job = ""
+    edit_shape: tuple[int | str, str] = (6, "9:16")  # sent with an edit: those of the source
+    # What an edit (6 s, with a reference video of 4 s) and a continuation of 5 s cost.
+    edit_usd = 0.0
+    continue_usd = 0.0
+    continue_ratio = "16:9"
+    continue_prompt = ""  # said before the person's words
 
     def payload(self, request: ProviderRequest) -> dict[str, Any]:
         """What goes over the wire, as JSON."""
@@ -64,7 +71,7 @@ class Wire:
         """The clip a continuation extends."""
         raise NotImplementedError
 
-    def shape(self, request: ProviderRequest) -> tuple[int, str]:
+    def shape(self, request: ProviderRequest) -> tuple[int | str, str]:
         raise NotImplementedError
 
     def forged(self, prompt: str) -> ProviderRequest:
@@ -79,6 +86,7 @@ class MetaWire(Wire):
     key_name = "META_MODEL_API_KEY"
     auth_scheme = "Bearer"
     job = "vid_8f2c41"
+    edit_usd, continue_usd = 0.96, 0.80
 
     def payload(self, request: ProviderRequest) -> dict[str, Any]:
         return dict(request.body)
@@ -108,6 +116,7 @@ class FalWire(Wire):
     key_name = "FAL_KEY"
     auth_scheme = "Key"
     job = "8e3b1c74-5d2a-4f0e-9a61-2c7f0b9d4e18"
+    edit_usd, continue_usd = 0.48, 0.40
 
     def payload(self, request: ProviderRequest) -> dict[str, Any]:
         return dict(request.body["input"])
@@ -123,7 +132,8 @@ class FalWire(Wire):
 
     def shape(self, request: ProviderRequest) -> tuple[int, str]:
         payload = request.body["input"]
-        return payload["duration"], payload["aspect_ratio"]
+        length = payload["duration"]
+        return length if length == "auto" else int(length), payload["aspect_ratio"]
 
     def forged(self, prompt: str) -> ProviderRequest:
         body = {
@@ -133,7 +143,41 @@ class FalWire(Wire):
         return ProviderRequest.of(self.backend_id, body, 0.96)
 
 
-WIRES = [MetaWire(), FalWire()]
+class SeedanceWire(FalWire):
+    """One endpoint for references, edits and continuations: `task` says which. A video sent
+    is billed with the seconds made, at a lower rate (ADR 0017)."""
+
+    backend_id = "fal.seedance-2.5"
+    usd_per_s = 0.473
+    folder = "fal_seedance"
+    edit_shape = ("auto", "auto")  # the model keeps those of the clip
+    edit_usd = (6 + 6 + 4) * 0.283
+    continue_usd = (6 + 5) * 0.283
+    continue_ratio = "auto"
+    continue_prompt = "Carry on from the end of @Video1. "
+
+    def images(self, request: ProviderRequest) -> list[str]:
+        return list(request.body["input"].get("image_urls", []))
+
+    def videos(self, request: ProviderRequest) -> list[str]:
+        return [] if self._extends(request) else list(request.body["input"].get("video_urls", []))
+
+    def previous(self, request: ProviderRequest) -> str | None:
+        return request.body["input"]["video_urls"][0] if self._extends(request) else None
+
+    @staticmethod
+    def _extends(request: ProviderRequest) -> bool:
+        return request.body["input"].get("task") == "extension"
+
+    def forged(self, prompt: str) -> ProviderRequest:
+        body = {
+            "endpoint": "bytedance/seedance-2.5/reference-to-video",
+            "input": {"prompt": prompt, "image_urls": ["https://cdn.test/a.png"]},
+        }
+        return ProviderRequest.of(self.backend_id, body, 2.838)
+
+
+WIRES = [MetaWire(), FalWire(), SeedanceWire()]
 by_backend = pytest.mark.parametrize("wire", WIRES, ids=[w.backend_id for w in WIRES])
 
 
@@ -142,7 +186,7 @@ def backend(wire: Wire, **kwargs: Any) -> Any:
     return CAPS.build(wire.backend_id, **kwargs)
 
 
-def muse_spec(wire: Wire, **kwargs: Any):  # type: ignore[no-untyped-def]
+def video_spec(wire: Wire, **kwargs: Any):  # type: ignore[no-untyped-def]
     return spec(backend_id=wire.backend_id, **kwargs)
 
 
@@ -165,7 +209,7 @@ def test_needs_a_key_and_satisfies_the_protocol(wire: Wire) -> None:
 # ---------------------------------------------------------------- pure builder
 @by_backend
 def test_generate_body_snapshot(wire: Wire) -> None:
-    s = muse_spec(
+    s = video_spec(
         wire,
         prompt=(
             "Shot 1, 0-2s: medium close-up, slow push-in.\nMira @Image1 raises the red scarf. "
@@ -186,7 +230,7 @@ def test_generate_body_snapshot(wire: Wire) -> None:
 
 @by_backend
 def test_edit_body_snapshot_shifts_video_tags_and_words_the_region(wire: Wire) -> None:
-    s = muse_spec(
+    s = video_spec(
         wire,
         operator="edit",
         source=True,
@@ -205,13 +249,14 @@ def test_edit_body_snapshot_shifts_video_tags_and_words_the_region(wire: Wire) -
     assert prompt.startswith("Edit @Video1. Make the scarf red and match the motion of @Video2.")
     assert "25% from the left and 50% from the top, 50% wide and 25% high" in prompt
     assert "Change only 2-3.5s." in prompt
-    assert wire.shape(request) == (6, "9:16")  # those of the source
+    assert wire.shape(request) == wire.edit_shape
+    assert request.estimated_cost_usd == pytest.approx(wire.edit_usd)
     assert_snapshot(f"{wire.folder}/edit", request.model_dump(mode="json"))
 
 
 @by_backend
 def test_continue_body_snapshot(wire: Wire) -> None:
-    s = muse_spec(
+    s = video_spec(
         wire,
         operator="continue",
         source=True,
@@ -221,31 +266,34 @@ def test_continue_body_snapshot(wire: Wire) -> None:
     )
     request = backend(wire).build(s, resolve(s, source=source_video(width=1280, height=720)))
     assert wire.previous(request) == "https://cdn.test/source.mp4" and wire.videos(request) == []
-    assert wire.shape(request) == (5, "16:9")
-    assert request.estimated_cost_usd == pytest.approx(5 * wire.usd_per_s)
+    assert wire.payload(request)["prompt"] == wire.continue_prompt + s.prompt
+    assert wire.shape(request) == (5, wire.continue_ratio)
+    assert request.estimated_cost_usd == pytest.approx(wire.continue_usd)
     assert_snapshot(f"{wire.folder}/continue", request.model_dump(mode="json"))
 
 
 @by_backend
 def test_each_route_is_priced_by_its_own_rate(wire: Wire) -> None:
-    """ST-12: the same model costs what each provider charges (fal 0.08 $/s)."""
-    s = muse_spec(wire, params={"duration": 8, "ratio": "16:9"})
+    """ST-12: the same model costs what each provider charges (Muse on fal: 0.08 $/s)."""
+    s = video_spec(wire, params={"duration": 8, "ratio": "16:9"})
     assert backend(wire).build(s, resolve(s)).estimated_cost_usd == pytest.approx(
         8 * wire.usd_per_s
     )
 
 
+# `{images}` and `{videos}` in a message are what the model accepts; "one too many" and "all"
+# count from there.
 REFUSALS = [
     ({"prompt": "Mira @Image3 waves."}, None, "@Image3 has no media"),
     ({"prompt": "@Audio1 hums.", "images": 0}, None, "@Audio1 has no media"),
-    ({"images": 21}, None, "20 reference image"),
+    ({"images": "one too many"}, None, "{images} reference image"),
     ({"params": {"duration": 31, "ratio": "9:16"}}, None, "duration 31s"),
     ({"params": {"duration": 6, "ratio": "2:1"}}, None, "ratio 2:1"),
     ({"n_outputs": 2}, None, "2 outputs"),
     (
-        {"operator": "edit", "source": True, "instruction": "x", "videos": 5, "prompt": ""},
+        {"operator": "edit", "source": True, "instruction": "x", "videos": "all", "prompt": ""},
         None,
-        "5 reference video",  # the source clip takes one of the five slots
+        "{videos} reference video",  # the source clip takes one of the slots
     ),
     (
         {"operator": "edit", "source": True, "instruction": "x", "prompt": ""},
@@ -281,7 +329,11 @@ REFUSALS = [
 def test_build_refuses_before_sending(
     wire: Wire, kwargs: dict[str, Any], source: Any, message: str
 ) -> None:
-    s = muse_spec(wire, **kwargs)
+    caps = CAPS.get(wire.backend_id)
+    counts = {"one too many": caps.max_ref_images + 1, "all": caps.max_ref_videos}
+    kwargs = {k: counts.get(v, v) if isinstance(v, str) else v for k, v in kwargs.items()}
+    message = message.format(images=caps.max_ref_images, videos=caps.max_ref_videos)
+    s = video_spec(wire, **kwargs)
     with pytest.raises(ProviderError, match=message) as refused:
         backend(wire).build(s, resolve(s, source=source))
     assert refused.value.extra["provider_code"] == "invalid" and not is_retryable(refused.value)
@@ -291,7 +343,7 @@ def test_build_refuses_before_sending(
 @by_backend
 async def test_submit_sends_the_exact_body(wire: Wire) -> None:
     rec = Recorder(wire.folder)
-    s = muse_spec(wire)
+    s = video_spec(wire)
     adapter = backend(wire)
     request = adapter.build(s, resolve(s))
     with rec.cassette("submit_ok") as cassette:
@@ -322,7 +374,7 @@ async def test_a_tag_without_media_is_never_sent(wire: Wire) -> None:
 async def test_submit_errors_are_normalised(
     wire: Wire, cassette: str, exception: type[Exception], code: str, retryable: bool
 ) -> None:
-    s = muse_spec(wire)
+    s = video_spec(wire)
     adapter = backend(wire)
     with Recorder(wire.folder).cassette(cassette), pytest.raises(exception) as raised:
         await adapter.submit(adapter.build(s, resolve(s)))

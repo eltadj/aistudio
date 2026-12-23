@@ -48,6 +48,12 @@ _RULES: list[tuple[re.Pattern[str], str, str]] = [
         "Retirez quelques références : le modèle en accepte un nombre limité.",
     ),
     (
+        re.compile(r"[\d.]+s of reference (video|audio), [\d.]+s at most", re.I),
+        "Les vidéos ou les sons de référence sont trop longs pour ce modèle.",
+        "Retirez-en, ou prenez un clip plus court : trente secondes au plus en tout, le clip "
+        "à modifier compris.",
+    ),
+    (
         re.compile(r"duration (\d+)s out of range", re.I),
         "Cette durée n’est pas possible avec ce modèle.",
         "Choisissez une durée entre les bornes proposées par le sélecteur.",
