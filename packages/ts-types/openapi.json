@@ -1061,6 +1061,253 @@
         "title": "CameraSpec",
         "type": "object"
       },
+      "CanonChangeOut": {
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/StoryTime",
+            "description": "Story time from which it is true"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "AnomalyRecorded": "#/components/schemas/AnomalyRecorded",
+                    "CapsuleVersionPublished": "#/components/schemas/CapsuleVersionPublished",
+                    "ConditionChanged": "#/components/schemas/ConditionChanged",
+                    "CoreAttributeSet": "#/components/schemas/CoreAttributeSet",
+                    "EmotionSet": "#/components/schemas/EmotionSet",
+                    "EntityCreated": "#/components/schemas/EntityCreated",
+                    "EpisodePublished": "#/components/schemas/EpisodePublished",
+                    "FactDeclared": "#/components/schemas/FactDeclared",
+                    "KnowledgeGained": "#/components/schemas/KnowledgeGained",
+                    "Moved": "#/components/schemas/Moved",
+                    "OutfitChanged": "#/components/schemas/OutfitChanged",
+                    "PropTransferred": "#/components/schemas/PropTransferred",
+                    "PropTransformed": "#/components/schemas/PropTransformed",
+                    "RelationshipChanged": "#/components/schemas/RelationshipChanged",
+                    "Retcon": "#/components/schemas/Retcon",
+                    "SurfaceAttributeSet": "#/components/schemas/SurfaceAttributeSet",
+                    "ThreadOpened": "#/components/schemas/ThreadOpened",
+                    "ThreadPaidOff": "#/components/schemas/ThreadPaidOff"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EntityCreated"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CoreAttributeSet"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SurfaceAttributeSet"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OutfitChanged"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ConditionChanged"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Moved"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PropTransferred"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PropTransformed"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FactDeclared"
+                  },
+                  {
+                    "$ref": "#/components/schemas/KnowledgeGained"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RelationshipChanged"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EmotionSet"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ThreadOpened"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ThreadPaidOff"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AnomalyRecorded"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EpisodePublished"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Retcon"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CapsuleVersionPublished"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What was true until then; null: nothing was said",
+            "title": "Before"
+          },
+          "event": {
+            "discriminator": {
+              "mapping": {
+                "AnomalyRecorded": "#/components/schemas/AnomalyRecorded",
+                "CapsuleVersionPublished": "#/components/schemas/CapsuleVersionPublished",
+                "ConditionChanged": "#/components/schemas/ConditionChanged",
+                "CoreAttributeSet": "#/components/schemas/CoreAttributeSet",
+                "EmotionSet": "#/components/schemas/EmotionSet",
+                "EntityCreated": "#/components/schemas/EntityCreated",
+                "EpisodePublished": "#/components/schemas/EpisodePublished",
+                "FactDeclared": "#/components/schemas/FactDeclared",
+                "KnowledgeGained": "#/components/schemas/KnowledgeGained",
+                "Moved": "#/components/schemas/Moved",
+                "OutfitChanged": "#/components/schemas/OutfitChanged",
+                "PropTransferred": "#/components/schemas/PropTransferred",
+                "PropTransformed": "#/components/schemas/PropTransformed",
+                "RelationshipChanged": "#/components/schemas/RelationshipChanged",
+                "Retcon": "#/components/schemas/Retcon",
+                "SurfaceAttributeSet": "#/components/schemas/SurfaceAttributeSet",
+                "ThreadOpened": "#/components/schemas/ThreadOpened",
+                "ThreadPaidOff": "#/components/schemas/ThreadPaidOff"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EntityCreated"
+              },
+              {
+                "$ref": "#/components/schemas/CoreAttributeSet"
+              },
+              {
+                "$ref": "#/components/schemas/SurfaceAttributeSet"
+              },
+              {
+                "$ref": "#/components/schemas/OutfitChanged"
+              },
+              {
+                "$ref": "#/components/schemas/ConditionChanged"
+              },
+              {
+                "$ref": "#/components/schemas/Moved"
+              },
+              {
+                "$ref": "#/components/schemas/PropTransferred"
+              },
+              {
+                "$ref": "#/components/schemas/PropTransformed"
+              },
+              {
+                "$ref": "#/components/schemas/FactDeclared"
+              },
+              {
+                "$ref": "#/components/schemas/KnowledgeGained"
+              },
+              {
+                "$ref": "#/components/schemas/RelationshipChanged"
+              },
+              {
+                "$ref": "#/components/schemas/EmotionSet"
+              },
+              {
+                "$ref": "#/components/schemas/ThreadOpened"
+              },
+              {
+                "$ref": "#/components/schemas/ThreadPaidOff"
+              },
+              {
+                "$ref": "#/components/schemas/AnomalyRecorded"
+              },
+              {
+                "$ref": "#/components/schemas/EpisodePublished"
+              },
+              {
+                "$ref": "#/components/schemas/Retcon"
+              },
+              {
+                "$ref": "#/components/schemas/CapsuleVersionPublished"
+              }
+            ],
+            "title": "Event"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryTime"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From when that was true"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Id"
+          }
+        },
+        "required": [
+          "at",
+          "subject_id",
+          "event",
+          "before",
+          "since"
+        ],
+        "title": "CanonChangeOut",
+        "type": "object"
+      },
+      "CanonDiffOut": {
+        "properties": {
+          "changes": {
+            "description": "In story order",
+            "items": {
+              "$ref": "#/components/schemas/CanonChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "entities": {
+            "description": "Those the changes speak of",
+            "items": {
+              "$ref": "#/components/schemas/LibraryEntityOut"
+            },
+            "title": "Entities",
+            "type": "array"
+          },
+          "facts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What each fact they name says",
+            "title": "Facts",
+            "type": "object"
+          }
+        },
+        "required": [
+          "changes",
+          "entities",
+          "facts"
+        ],
+        "title": "CanonDiffOut",
+        "type": "object"
+      },
       "CanonEntryOut": {
         "description": "Step 13: the change set that brings the entity into the canon, with the capsule version\nit publishes. Approval goes through POST /change-sets/{id}/approve.",
         "properties": {
@@ -10309,6 +10556,136 @@
         "title": "LookedAtOut",
         "type": "object"
       },
+      "MapEpisodeOut": {
+        "properties": {
+          "branch": {
+            "description": "Where its events are: main once published",
+            "title": "Branch",
+            "type": "string"
+          },
+          "events": {
+            "description": "What it says in the canon",
+            "title": "Events",
+            "type": "integer"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the studio did not make this episode",
+            "title": "Id"
+          },
+          "number": {
+            "description": "0: before the first episode",
+            "title": "Number",
+            "type": "integer"
+          },
+          "planned": {
+            "description": "What it will say once published",
+            "title": "Planned",
+            "type": "integer"
+          },
+          "published": {
+            "title": "Published",
+            "type": "boolean"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "id",
+          "title",
+          "status",
+          "published",
+          "branch",
+          "events",
+          "planned"
+        ],
+        "title": "MapEpisodeOut",
+        "type": "object"
+      },
+      "MapRowOut": {
+        "properties": {
+          "changes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "How many things change for it, by episode",
+            "title": "Changes",
+            "type": "object"
+          },
+          "entity": {
+            "$ref": "#/components/schemas/LibraryEntityOut"
+          },
+          "episodes": {
+            "description": "Those it is in",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Episodes",
+            "type": "array"
+          },
+          "versions": {
+            "description": "Of its capsule, from when each is in force",
+            "items": {
+              "$ref": "#/components/schemas/MapVersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entity",
+          "episodes",
+          "changes",
+          "versions"
+        ],
+        "title": "MapRowOut",
+        "type": "object"
+      },
+      "MapVersionOut": {
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/StoryTime"
+          },
+          "planned": {
+            "description": "In an episode not published yet: not in the canon",
+            "title": "Planned",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "planned",
+          "version"
+        ],
+        "title": "MapVersionOut",
+        "type": "object"
+      },
       "MentionOut": {
         "properties": {
           "capsule_version": {
@@ -10537,6 +10914,24 @@
           "output_retention_days"
         ],
         "title": "ModelOut",
+        "type": "object"
+      },
+      "MomentOut": {
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/StoryTime"
+          },
+          "planned": {
+            "description": "In an episode not published yet: not in the canon",
+            "title": "Planned",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "at",
+          "planned"
+        ],
+        "title": "MomentOut",
         "type": "object"
       },
       "MontageOut": {
@@ -13945,10 +14340,24 @@
             ],
             "title": "Sign",
             "type": "string"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whom it happens to",
+            "title": "Subject Id"
           }
         },
         "required": [
           "sign",
+          "subject_id",
           "event"
         ],
         "title": "ScriptChangeOut",
@@ -15305,6 +15714,49 @@
         "title": "StoryIR",
         "type": "object"
       },
+      "StoryMapOut": {
+        "properties": {
+          "episodes": {
+            "items": {
+              "$ref": "#/components/schemas/MapEpisodeOut"
+            },
+            "title": "Episodes",
+            "type": "array"
+          },
+          "facts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What each fact says",
+            "title": "Facts",
+            "type": "object"
+          },
+          "rows": {
+            "description": "Characters, places, props",
+            "items": {
+              "$ref": "#/components/schemas/MapRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "threads": {
+            "description": "Open first",
+            "items": {
+              "$ref": "#/components/schemas/ThreadOut"
+            },
+            "title": "Threads",
+            "type": "array"
+          }
+        },
+        "required": [
+          "episodes",
+          "threads",
+          "rows",
+          "facts"
+        ],
+        "title": "StoryMapOut",
+        "type": "object"
+      },
       "StoryTime": {
         "additionalProperties": false,
         "properties": {
@@ -16523,6 +16975,58 @@
           "setup"
         ],
         "title": "ThreadOpened",
+        "type": "object"
+      },
+      "ThreadOut": {
+        "properties": {
+          "closed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "open": {
+            "description": "Not closed in the canon",
+            "title": "Open",
+            "type": "boolean"
+          },
+          "opened": {
+            "$ref": "#/components/schemas/MomentOut"
+          },
+          "payoff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payoff"
+          },
+          "setup": {
+            "description": "The question it leaves open",
+            "title": "Setup",
+            "type": "string"
+          },
+          "thread_id": {
+            "title": "Thread Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "thread_id",
+          "setup",
+          "opened",
+          "payoff",
+          "closed",
+          "open"
+        ],
+        "title": "ThreadOut",
         "type": "object"
       },
       "ThreadPaidOff": {
@@ -20208,6 +20712,67 @@
           }
         ],
         "summary": "Approve",
+        "tags": [
+          "change-sets"
+        ]
+      }
+    },
+    "/api/v1/change-sets/{change_set_id}/diff": {
+      "get": {
+        "description": "What it changes in the canon: each event it proposes, beside what was true until then.",
+        "operationId": "read_diff_api_v1_change_sets__change_set_id__diff_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_set_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Set Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanonDiffOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Diff",
         "tags": [
           "change-sets"
         ]
@@ -29120,6 +29685,26 @@
             }
           },
           {
+            "description": "Instead of from_pos and to_pos",
+            "in": "query",
+            "name": "episode",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 32767,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Instead of from_pos and to_pos",
+              "title": "Episode"
+            }
+          },
+          {
             "description": "Opaque cursor from the previous page's next_cursor",
             "in": "query",
             "name": "cursor",
@@ -30031,6 +30616,67 @@
         "summary": "Save Filter",
         "tags": [
           "gallery"
+        ]
+      }
+    },
+    "/api/v1/universes/{universe_id}/story": {
+      "get": {
+        "description": "The map of the story, episode after episode: the threads left open, who is there, what\nchanges for them and the versions of their capsule; what an episode being made brings is\n`planned`.",
+        "operationId": "read_story_api_v1_universes__universe_id__story_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryMapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Story",
+        "tags": [
+          "universes"
         ]
       }
     },

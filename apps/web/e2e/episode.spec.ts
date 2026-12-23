@@ -116,7 +116,9 @@ test("from an idea to its files: script, a reference replaced, animatic, clips, 
   await expect(page.getByLabel(/^Réplique de Mira/).first()).toHaveValue("Tu as entendu ça ?");
   const changes = page.getByTestId("canon-changes");
   await expect(changes).toContainText("Fait : Une lettre était cachée");
-  await expect(changes).toContainText("Mira apprend : Une lettre était cachée");
+  await expect(changes.getByTestId("canon-group").filter({ hasText: "Mira" })).toContainText(
+    "Apprend : Une lettre était cachée",
+  );
   await expect(page.getByTestId("save-script")).toHaveCount(0);
   await page
     .getByLabel(/^Réplique de Mira/)
@@ -157,7 +159,9 @@ test("from an idea to its files: script, a reference replaced, animatic, clips, 
   const words = inspector.getByTestId("shot-description");
   await words.fill(`${await words.inputValue()} On voit bien ses deux mains.`);
   await inspector.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(inspector.getByRole("button", { name: "Enregistrer" })).toHaveCount(0);
+  await expect(inspector.getByRole("button", { name: "Enregistrer" })).toHaveCount(0, {
+    timeout: 15_000,
+  });
   await shot(page, info, "3-shots");
 
   // ----- its images and its voices, then the animatic

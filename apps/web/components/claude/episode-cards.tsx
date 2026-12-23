@@ -7,7 +7,7 @@ import { PaidButton } from "@/components/lab/paid-button";
 import { Findings } from "@/components/production/findings";
 import { StoryOutline, nameIn } from "@/components/production/story-outline";
 import { Button } from "@/components/ui/button";
-import { type CanonEvent, type Names, describeEvent, withFacts } from "@/lib/canon";
+import { type CanonEvent, type Names, tellEvent, withFacts } from "@/lib/canon";
 import type { CardDecision, ConflictCard, RedoCard, ScriptCard } from "@/lib/chat";
 import { storyCounts } from "@/lib/episode";
 import { useStepEstimate } from "@/lib/episode-queries";
@@ -157,7 +157,7 @@ function CanonDiff({ changes, names }: { changes: ScriptCard["changes"]; names: 
             <li key={i} data-sign={change.sign} className="flex items-start gap-1.5">
               <Icon aria-label={word} className={cn("mt-0.5 size-3.5 shrink-0", className)} />
               <span className={cn(change.sign === "removed" && "text-ink-muted line-through")}>
-                {describeEvent(events[i]!, known)}
+                {tellEvent(events[i]!, known, change.subject_id)}
               </span>
             </li>
           );

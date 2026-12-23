@@ -1,5 +1,7 @@
 /** Pure helpers that turn canon data from the API into French labels for the console. */
 import type { components } from "@studio/ts-types/api";
+import { fieldLabel } from "./journey";
+import { ALL_FIELDS } from "./journey-words";
 
 type Schemas = components["schemas"];
 export type Universe = Schemas["UniverseOut"];
@@ -58,6 +60,11 @@ export function storyTimeLabel(at: Pick<StoryTime, "episode" | "scene" | "beat" 
   return parts.join(" · ");
 }
 
+/** « scène 3 »; null for what belongs to the whole episode (`end_of_episode` in ir/base.py). */
+export function sceneLabel(at: Pick<StoryTime, "scene">): string | null {
+  return at.scene > 0 && at.scene < 0xffff ? `scène ${at.scene}` : null;
+}
+
 /** Episodes where something happened to the entity, ascending and distinct. */
 export function episodeStops(history: readonly Pick<StoredEvent, "at">[]): number[] {
   return [...new Set(history.map((e) => e.at.episode))].sort((a, b) => a - b);
@@ -85,30 +92,77 @@ export function withFacts(names: Names, events: readonly CanonEvent[]): Names {
   return all;
 }
 
+/** −0,5, +1: how strong a relation is, for or against. */
+function signed(n: number): string {
+  return `${n < 0 ? "−" : "+"}${Math.abs(n).toLocaleString("fr-FR")}`;
+}
+
+/** Whom an event happens to: its sentence is read after their name. Null: to no one. */
+export function eventSubject(event: CanonEvent, subjectId?: string | null): string | null {
+  switch (event.type) {
+    case "EntityCreated": // says their name itself
+      return null;
+    case "PropTransferred":
+    case "PropTransformed":
+      return event.prop_id;
+    case "KnowledgeGained":
+    case "EmotionSet":
+      return event.character_id;
+    case "RelationshipChanged":
+      return event.a;
+    case "CapsuleVersionPublished":
+      return event.entity_id;
+    default:
+      return subjectId ?? null;
+  }
+}
+
+/** Events told with a verb: « Mira va à la laverie »; the others name a thing. */
+const TOLD: ReadonlySet<CanonEvent["type"]> = new Set([
+  "Moved",
+  "KnowledgeGained",
+  "PropTransferred",
+  "PropTransformed",
+]);
+
+/** The whole sentence, for a list that draws no portrait: « Mira apprend : … ». */
+export function tellEvent(event: CanonEvent, names: Names, subjectId?: string | null): string {
+  const said = describeEvent(event, names);
+  const subject = eventSubject(event, subjectId);
+  const who = subject ? names.get(subject) : undefined;
+  if (!who) return said;
+  return TOLD.has(event.type)
+    ? `${who} ${said.charAt(0).toLowerCase()}${said.slice(1)}`
+    : `${who} · ${said}`;
+}
+
+/** « yellow-raincoat » is how the canon files a look; a person reads « yellow raincoat ». */
+const fromSlug = (slug: string) => slug.replaceAll("-", " ");
+
+/** What an event says, after the name of whom it happens to (`eventSubject`). */
 export function describeEvent(event: CanonEvent, names: Names = new Map()): string {
   switch (event.type) {
     case "EntityCreated":
       return `Création : ${event.name}`;
     case "CoreAttributeSet":
-      return `Attribut de base « ${event.attr} » = ${value(event.value)}`;
     case "SurfaceAttributeSet":
-      return `Attribut « ${event.attr} » = ${value(event.value)}`;
+      return `${fieldLabel(ALL_FIELDS, event.attr)} : ${value(event.value)}`;
     case "OutfitChanged":
-      return `Tenue : ${event.outfit_slug}`;
+      return `Tenue : ${fromSlug(event.outfit_slug)}`;
     case "ConditionChanged":
       return `${event.active ? "Condition ajoutée" : "Condition retirée"} : ${conditionLabel(event)}`;
     case "Moved":
       return `Va à ${named(names, event.location_id)}${event.mark ? ` (${event.mark})` : ""}`;
     case "PropTransferred":
-      return `${named(names, event.prop_id)} : ${named(names, event.from_ref, "personne")} → ${named(names, event.to_ref, "personne")}`;
+      return `Passe de ${named(names, event.from_ref, "personne")} à ${named(names, event.to_ref, "personne")}`;
     case "PropTransformed":
-      return `Se transforme en ${event.into_slug} : ${event.description}`;
+      return `Se transforme en ${fromSlug(event.into_slug)} : ${event.description}`;
     case "FactDeclared":
       return `${event.truth ? "Fait" : "Fait (faux)"} : ${event.statement}`;
     case "KnowledgeGained":
-      return `${named(names, event.character_id)} ${event.belief ? "apprend" : "ne croit plus"} : ${named(names, event.fact_id)}`;
+      return `${event.belief ? "Apprend" : "Ne croit plus"} : ${named(names, event.fact_id)}`;
     case "RelationshipChanged":
-      return `Relation ${event.kind} ${named(names, event.a)} – ${named(names, event.b)} : ${event.value}`;
+      return `Avec ${named(names, event.b)}, ${event.kind} : ${signed(event.value)}`;
     case "EmotionSet":
       return `Émotion : ${event.label}`;
     case "ThreadOpened":
@@ -116,13 +170,15 @@ export function describeEvent(event: CanonEvent, names: Names = new Map()): stri
     case "ThreadPaidOff":
       return `Fil résolu : ${event.payoff}`;
     case "AnomalyRecorded":
-      return `Anomalie (${event.rule_id}) : ${event.description}`;
+      return `Exception admise : ${event.description}`;
     case "CapsuleVersionPublished":
-      return `Capsule de ${named(names, event.entity_id)} : version ${event.version}`;
+      return event.version === 1
+        ? "Références officielles (v1)"
+        : `Nouvelle version de ses références (v${event.version})`;
     case "EpisodePublished":
-      return `Publication de la branche ${event.branch}`;
+      return "Épisode publié";
     case "Retcon":
-      return `Retcon : ${event.reason}`;
+      return `Correction : ${event.reason}`;
   }
 }
 

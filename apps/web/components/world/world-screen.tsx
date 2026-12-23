@@ -8,15 +8,19 @@ import { CARD_WALL, EntityCard } from "@/components/library/entity-card";
 import { Zoomable } from "@/components/media/zoomable";
 import { Button } from "@/components/ui/button";
 import { assetContentUrl } from "@/lib/browser-api";
-import { type Universe, describeEvent } from "@/lib/canon";
+import type { Universe } from "@/lib/canon";
 import { LIBRARY_VIEWS } from "@/lib/library";
 import { useEntities, useLibrary, useUniverseBySlug } from "@/lib/queries";
 import { useCreateExploration } from "@/lib/lab-queries";
 import { styleMedia } from "@/lib/start";
+import { mapNames, openingEpisode } from "@/lib/story-map";
 import { styleGuideOf } from "@/lib/style";
+import { replaceUrl } from "@/lib/url";
 import { cn } from "@/lib/utils";
 import { useViewer } from "@/lib/viewer";
-import { useCanonEvents, useRules } from "@/lib/world-queries";
+import { useEpisodeEvents, useRules, useStoryMap } from "@/lib/world-queries";
+import { Chronology } from "./chronology";
+import { StoryMap } from "./story-map";
 import { StyleEditor } from "./style-editor";
 
 /** Tabs of the World Engine: the canon as it stands, then what governs it. */
@@ -98,40 +102,35 @@ function CanonWall({ universeId, slug }: { universeId?: string; slug: string }) 
   );
 }
 
-/** What happened in the published story, episode by episode. */
-function Story({ universeId }: { universeId?: string }) {
-  const events = useCanonEvents(universeId);
+/** The story as a map, and what the episode picked on it does to the world (M7-04). */
+function StoryTab({ universeId, slug }: { universeId?: string; slug: string }) {
+  const pathname = usePathname();
+  const asked = useSearchParams().get("episode");
+  const story = useStoryMap(universeId);
   const entities = useEntities(universeId);
-  if (!events.data) return <Waiting query={events} what="l’histoire" />;
-  if (events.data.length === 0) return <Empty>L’histoire de cet univers n’a pas commencé.</Empty>;
-  const names = new Map((entities.data ?? []).map((e) => [e.id, e.name]));
-  const episodes = [...new Set(events.data.map((e) => e.at.episode))].sort((a, b) => a - b);
+  const episodes = story.data?.episodes ?? [];
+  const picked = episodes.find((e) => String(e.number) === asked)?.number;
+  const number = picked ?? openingEpisode(episodes);
+  const episode = episodes.find((e) => e.number === number) ?? null;
+  const events = useEpisodeEvents(universeId, episode);
+  if (!story.data) return <Waiting query={story} what="l’histoire" />;
+  if (!episode) return <Empty>L’histoire de cet univers n’a pas commencé.</Empty>;
   return (
-    <ol className="flex max-w-3xl flex-col gap-6">
-      {episodes.map((n) => (
-        <li key={n} className="flex flex-col gap-2">
-          <h2 className="text-base font-semibold">
-            {n === 0 ? "Avant le premier épisode" : `Épisode ${n}`}
-          </h2>
-          <ul className="flex flex-col gap-1.5 text-sm">
-            {events
-              .data!.filter((e) => e.at.episode === n)
-              .map((e) => (
-                <li
-                  key={e.id}
-                  data-testid="world-event"
-                  className={cn(
-                    "rounded-chip bg-panel px-3 py-2",
-                    e.superseded_by && "text-ink-muted line-through",
-                  )}
-                >
-                  {describeEvent(e.event, names)}
-                </li>
-              ))}
-          </ul>
-        </li>
-      ))}
-    </ol>
+    <div className="flex flex-col gap-8">
+      <StoryMap
+        story={story.data}
+        slug={slug}
+        selected={episode.number}
+        onSelect={(n) => replaceUrl(`${pathname}?tab=story&episode=${n}`)}
+      />
+      <Chronology
+        episode={episode}
+        story={story.data}
+        names={mapNames(story.data, entities.data ?? [])}
+        slug={slug}
+        events={events}
+      />
+    </div>
   );
 }
 
@@ -297,7 +296,7 @@ export function WorldScreen({ universeSlug }: { universeSlug: string }) {
       </nav>
       <div data-testid="world-tab" data-tab={tab}>
         {tab === "canon" && <CanonWall universeId={u?.id} slug={universeSlug} />}
-        {tab === "story" && <Story universeId={u?.id} />}
+        {tab === "story" && <StoryTab universeId={u?.id} slug={universeSlug} />}
         {tab === "rules" && <Rules universeId={u?.id} />}
         {tab === "bible" && u && <Bible universe={u} />}
       </div>

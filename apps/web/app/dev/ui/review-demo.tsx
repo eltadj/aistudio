@@ -14,21 +14,13 @@ import { StopReview } from "@/components/review/stop-review";
 import { TakeReview } from "@/components/review/take-review";
 import { Key } from "@/components/studio/key";
 import { Button } from "@/components/ui/button";
+import { NO_CHANGE } from "@/lib/canon-diff";
 import type { Asset } from "@/lib/lab";
 import { type ReviewItem, type ReviewOf, reviewTab } from "@/lib/review";
 import { NOW, RUNS } from "./autopilot-demo";
 import { OPS } from "./canon-demo";
-import {
-  CHANGES,
-  DRAWN,
-  EPISODE,
-  FINDINGS,
-  HAND,
-  NAMES,
-  defect,
-  srcOf,
-  take,
-} from "./production-demo";
+import { DRAWN, EPISODE, FINDINGS, HAND, NAMES, defect, srcOf, take } from "./production-demo";
+import { ENTRY_DIFF, MIRA_DIFF, SCRIPT_DIFF, versionImages } from "./world-demo";
 
 const noop = () => {};
 const CLIENT = new QueryClient();
@@ -86,6 +78,12 @@ const ENTRY = {
   thumbnail_asset_id: "still-2",
   change_set: { id: "entry", ops: OPS, author_kind: "agent", branch: "main" },
 } as unknown as ReviewOf<"canon">;
+const VERSION = {
+  ...COMMON,
+  kind: "canon",
+  id: "version",
+  change_set: { id: "version", ops: OPS.slice(1), author_kind: "agent", branch: "main" },
+} as unknown as ReviewOf<"canon">;
 const QUEUE: ReviewItem[] = [gate({}), ...STOPS, CLIP, ENTRY];
 
 export function ReviewDemo() {
@@ -129,13 +127,13 @@ export function ReviewDemo() {
         <GateReview
           {...step}
           item={gate({})}
-          changes={CHANGES}
+          changes={SCRIPT_DIFF}
           estimate={{ estimated_usd: 0.12, blocking: null, requires_confirmation: false }}
         />
         <GateReview
           {...step}
           item={gate({ gate: "animatic", episode: EPISODE, film: FILM })}
-          changes={[]}
+          changes={NO_CHANGE}
           estimate={null}
         />
         <GateReview
@@ -145,7 +143,7 @@ export function ReviewDemo() {
             episode: { ...EPISODE, status: "final_review", waits: "final_gate" },
             film: FILM,
           })}
-          changes={[]}
+          changes={NO_CHANGE}
           estimate={null}
           initial="confirm"
         />
@@ -166,6 +164,19 @@ export function ReviewDemo() {
           item={ENTRY}
           universe="u"
           images={["still-0", "still-1", "still-2"].map(srcOf)}
+          diff={ENTRY_DIFF}
+          now={NOW}
+          walk={WALK}
+          onApprove={noop}
+          onRefuse={noop}
+          {...BUSY}
+        />
+        <CanonReview
+          item={VERSION}
+          universe="u"
+          images={[]}
+          diff={MIRA_DIFF}
+          changes={versionImages}
           now={NOW}
           walk={WALK}
           onApprove={noop}

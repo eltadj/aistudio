@@ -186,6 +186,12 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   confirmation of what costs or cannot be undone); words, reasons and keys in `lib/review.ts`. A panel calls `onDone(said)` from
   `mutateAsync().then`, since a decided item leaves the screen. Every mutation reads the queue again (`Providers`). A new kind
   of decision goes there, with its `ReviewItemOut`.
+- The story of a universe (M7-04, S12): `studio_core/storymap.py` (`StoryMaps`: episodes, threads, who is there, what changes, the
+  versions of each capsule; what an unpublished episode brings is `planned`), route `GET /universes/{id}/story`, screen
+  `components/world/story-map.tsx` and `chronology.tsx` (`?tab=story&episode=`), words and geometry in `lib/story-map.ts`. What a change
+  set changes, beside what was true until then: `ledger/diff.py`, `GET /change-sets/{id}/diff`, `components/canon/canon-diff.tsx`
+  (`lib/canon-diff.ts`), the one view of a proposal in « À valider » and in the script. An event is worded by `describeEvent` or, with
+  whom it happens to, `tellEvent` (`lib/canon.ts`): a new event type gets its sentence there.
 - Post-production (M8, ADR 0015): pure passes in `studio_core/post` (`timeline.py` OTIO, `captions.py`, `render.py` FFmpeg:
   light previews before the final gate, files after), conducted by `production/montage.py` (`Montage`, artifact kind
   `montage`), settings in `config/production.yaml` `post`. A subtitle's text is the script's, its time is heard:

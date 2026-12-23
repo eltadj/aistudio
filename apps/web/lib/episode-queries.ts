@@ -250,20 +250,6 @@ export function useSaveScript(episodeId: string) {
   });
 }
 
-/** What a script changes in the canon, as the change set under review says it. */
-export function useScriptChanges(changeSetId: string | null | undefined) {
-  return useQuery({
-    queryKey: ["change-sets", "one", changeSetId],
-    enabled: Boolean(changeSetId),
-    queryFn: async () =>
-      unwrap(
-        await browserApi.GET("/api/v1/change-sets/{change_set_id}", {
-          params: { path: { change_set_id: changeSetId! } },
-        }),
-      ),
-  });
-}
-
 // ------------------------------------------------------------------ shots
 export function useEditShot() {
   const queryClient = useQueryClient();

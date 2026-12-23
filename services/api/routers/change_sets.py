@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy import and_, or_, select
 
+from services.api.canon_schemas import CanonChangeOut, CanonDiffOut
 from services.api.deps import ActorDep, HumanDep, LinterDep, SessionDep, require_user
 from services.api.idempotency import IdempotencyDep
 from services.api.pagination import (
@@ -25,9 +26,18 @@ from services.api.pagination import (
     encode_cursor,
 )
 from services.api.routers.universes import get_universe
-from services.api.schemas import ApproveIn, ChangeSetIn, ChangeSetOut, ChangeSetStatus, RejectIn
+from services.api.schemas import (
+    ApproveIn,
+    ChangeSetIn,
+    ChangeSetOut,
+    ChangeSetStatus,
+    LibraryEntityOut,
+    RejectIn,
+)
 from studio_core.db import models
 from studio_core.ledger.changesets import ChangeSetService
+from studio_core.ledger.diff import changes_of
+from studio_core.library import entity_cards
 
 router = APIRouter(tags=["change-sets"], dependencies=[Depends(require_user)])
 
@@ -88,6 +98,18 @@ async def propose(
 @router.get("/change-sets/{change_set_id}", response_model=ChangeSetOut)
 async def read(change_set_id: UUID, session: SessionDep) -> ChangeSetOut:
     return ChangeSetOut.of(await ChangeSetService(session).get(change_set_id))
+
+
+@router.get("/change-sets/{change_set_id}/diff", response_model=CanonDiffOut)
+async def read_diff(change_set_id: UUID, session: SessionDep) -> CanonDiffOut:
+    """What it changes in the canon: each event it proposes, beside what was true until then."""
+    found = await changes_of(session, await ChangeSetService(session).get(change_set_id))
+    cards = await entity_cards(session, found.entities)
+    return CanonDiffOut(
+        changes=[CanonChangeOut.of(c) for c in found.changes],
+        entities=[LibraryEntityOut.card(c) for c in cards.values()],
+        facts=found.facts,
+    )
 
 
 @router.post("/change-sets/{change_set_id}/approve", response_model=ChangeSetOut)

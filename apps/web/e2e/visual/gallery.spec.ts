@@ -49,6 +49,8 @@ const SECTIONS = [
   "wardrobe",
   "zone",
   "compare",
+  "story-map",
+  "canon-diff",
   "versions",
   "lineage",
   "style",

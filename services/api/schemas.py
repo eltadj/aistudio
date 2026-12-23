@@ -2260,6 +2260,7 @@ class ScriptChangeOut(BaseModel):
     sign: Literal["added", "removed", "kept"] = Field(
         description="Against the script the proposal was written from"
     )
+    subject_id: UUID | None = Field(description="Whom it happens to")
     event: dict[str, Any] = Field(description="The event, as a change set holds it")
 
 

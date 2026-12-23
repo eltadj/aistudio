@@ -67,6 +67,20 @@ export function useCanonize(entityId: string | null | undefined) {
   });
 }
 
+/** What a change set changes in the canon, beside what was true until then (M7-04). */
+export function useCanonDiff(changeSetId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["change-sets", changeSetId, "diff"],
+    enabled: Boolean(changeSetId),
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/change-sets/{change_set_id}/diff", {
+          params: { path: { change_set_id: changeSetId! } },
+        }),
+      ),
+  });
+}
+
 /** A person's approval: the change set applies (or becomes conflicted). */
 export function useApproveChangeSet() {
   const refresh = useRefreshCanon();

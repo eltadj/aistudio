@@ -2,10 +2,11 @@
 
 import { GitBranch, RefreshCw, Sparkles } from "lucide-react";
 import { useId, useMemo } from "react";
+import { CanonDiffView } from "@/components/canon/canon-diff";
 import { PaidButton } from "@/components/lab/paid-button";
 import { Button } from "@/components/ui/button";
-import type { CanonEvent, Names } from "@/lib/canon";
-import { describeEvent, withFacts } from "@/lib/canon";
+import { type CanonDiff, NO_CHANGE } from "@/lib/canon-diff";
+import { useCanonDiff } from "@/lib/canon-queries";
 import {
   type Episode,
   type Story,
@@ -18,7 +19,6 @@ import {
 import {
   useEpisodeAction,
   useLaunchStep,
-  useScriptChanges,
   useStepEstimate,
   useUpdateEpisode,
 } from "@/lib/episode-queries";
@@ -89,35 +89,25 @@ export function ConflictCard({
   );
 }
 
-/** What the script would add to the canon, in sentences. */
+/** What the script changes in the canon, beside what is true today. */
 export function CanonChanges({
-  events,
-  names,
-  loading,
+  diff,
 }: {
-  events: readonly CanonEvent[];
-  names: Names;
-  loading: boolean;
+  /** Null while it is read. */
+  diff: CanonDiff | null;
 }) {
-  const known = withFacts(names, events);
   return (
-    <section aria-label="Ce que l’épisode change au canon" className="flex flex-col gap-2">
+    <section aria-label="Ce que l’épisode change au canon" className="flex flex-col gap-3">
       <h3 className="flex items-center gap-2 text-sm font-semibold">
         <GitBranch aria-hidden="true" className="size-4 text-canonical" />
         Ce que l’épisode change au canon
       </h3>
-      {loading ? (
+      {!diff ? (
         <p className="text-sm text-ink-muted">Chargement…</p>
-      ) : events.length === 0 ? (
+      ) : diff.changes.length === 0 ? (
         <p className="text-sm text-ink-muted">Rien : l’histoire laisse le monde tel qu’il est.</p>
       ) : (
-        <ul className="flex flex-col gap-1.5 text-sm" data-testid="canon-changes">
-          {events.map((event, i) => (
-            <li key={i} className="border-l-2 border-canonical/50 pl-3">
-              {describeEvent(event, known)}
-            </li>
-          ))}
-        </ul>
+        <CanonDiffView diff={diff} />
       )}
       <p className="text-xs text-ink-muted">
         Ces faits n’entrent au canon qu’à la publication de l’épisode.
@@ -149,7 +139,7 @@ export function ScriptTab({
 }) {
   const id = useId();
   const entities = useEntities(universeId ?? undefined);
-  const changes = useScriptChanges(episode.change_set_id);
+  const changes = useCanonDiff(episode.change_set_id);
   const update = useUpdateEpisode(episode.id);
   const launch = useLaunchStep(episode.id);
   const act = useEpisodeAction(episode.id);
@@ -215,7 +205,6 @@ export function ScriptTab({
   }
   if (entities.isPending) return <ScriptSkeleton />;
   const made = storyCounts(story);
-  const events = (changes.data?.ops ?? []).map((op) => op.event as CanonEvent);
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="flex min-w-0 flex-col gap-6">
@@ -245,11 +234,7 @@ export function ScriptTab({
           {seconds(story.target_seconds)}
         </p>
         <Findings findings={episode.findings} />
-        <CanonChanges
-          events={events}
-          names={names}
-          loading={Boolean(episode.change_set_id) && changes.isPending}
-        />
+        <CanonChanges diff={episode.change_set_id ? (changes.data ?? null) : NO_CHANGE} />
         {episode.behind > 0 && !isClosed(episode) && (
           <section aria-label="Canon plus récent" className="flex flex-col items-start gap-2">
             <p className="text-sm">

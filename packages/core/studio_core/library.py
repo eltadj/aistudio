@@ -13,7 +13,7 @@ its own, then those of its approved references, most used first.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from uuid import UUID
 
@@ -165,6 +165,18 @@ class LibraryEntity:
     lifecycle: str
     capsule: CapsuleSummary
     rank: int  # how well it answers the search text (0 without one)
+
+
+async def entity_cards(
+    session: AsyncSession, entity_ids: Collection[UUID]
+) -> dict[UUID, LibraryEntity]:
+    """The card of each of these entities, whatever its lifecycle; unknown ids are left out."""
+    if not entity_ids:
+        return {}
+    e = models.Entity
+    entities = list(await session.scalars(select(e).where(e.id.in_(entity_ids))))
+    summaries = await entity_summaries(session, entities)
+    return {x.id: LibraryEntity(x, x.lifecycle, summaries[x.id], rank=0) for x in entities}
 
 
 @dataclass(frozen=True, slots=True)

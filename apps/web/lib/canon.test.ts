@@ -8,6 +8,8 @@ import {
   storyTimeLabel,
   type CanonEvent,
   type EntityState,
+  eventSubject,
+  tellEvent,
 } from "./canon";
 
 const at = (episode: number, scene = 1) => ({
@@ -49,7 +51,7 @@ describe("canon labels", () => {
     expect(describeEvent(bandage)).toBe("Condition ajoutée : bandage (hand, gauche)");
     expect(
       describeEvent({ type: "OutfitChanged", outfit_slug: "yellow-raincoat" } as CanonEvent),
-    ).toBe("Tenue : yellow-raincoat");
+    ).toBe("Tenue : yellow raincoat");
     const created = {
       type: "EntityCreated",
       kind: "character",
@@ -65,7 +67,7 @@ describe("canon labels", () => {
       manifest_sha256: "a".repeat(64),
     } as CanonEvent;
     expect(describeEvent(capsule, new Map([["ent-mira", "Mira"]]))).toBe(
-      "Capsule de Mira : version 2",
+      "Nouvelle version de ses références (v2)",
     );
   });
 
@@ -81,5 +83,34 @@ describe("canon labels", () => {
       ["Tenue", "yellow-raincoat"],
       ["Lieu", "Laverie"],
     ]);
+  });
+
+  it("tells whom an event happens to", () => {
+    const names = new Map([
+      ["mira", "Mira"],
+      ["gus", "Gus"],
+      ["laundry", "la laverie"],
+      ["secret", "Le séchoir 7 est une porte"],
+    ]);
+    const tell = (event: object, subject?: string) =>
+      tellEvent(event as CanonEvent, names, subject);
+    expect(tell({ type: "Moved", location_id: "laundry", mark: null }, "mira")).toBe(
+      "Mira va à la laverie",
+    );
+    expect(
+      tell({ type: "KnowledgeGained", character_id: "gus", fact_id: "secret", belief: true }),
+    ).toBe("Gus apprend : Le séchoir 7 est une porte");
+    expect(tell({ type: "SurfaceAttributeSet", attr: "hair", value: "roux" }, "mira")).toBe(
+      "Mira · Cheveux : roux",
+    );
+    expect(
+      tell({ type: "RelationshipChanged", a: "mira", b: "gus", kind: "trust", value: -0.5 }),
+    ).toBe("Mira · Avec Gus, trust : −0,5");
+    expect(tell({ type: "ThreadOpened", thread_id: "t", setup: "Qui ?" })).toBe(
+      "Fil ouvert : Qui ?",
+    );
+    // Creating someone says their name.
+    const created = { type: "EntityCreated", name: "Mira" } as CanonEvent;
+    expect(eventSubject(created, "mira")).toBeNull();
   });
 });

@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from services.api.canon_schemas import StoryMapOut
 from services.api.deps import (
     HumanDep,
     LinterDep,
@@ -51,6 +52,7 @@ from services.api.schemas import (
 from studio_core.db import models
 from studio_core.errors import ChangeSetInvalid, InvalidInput, NotFound
 from studio_core.ids import uuid7
+from studio_core.ir.base import MAX_EPISODE, end_of_episode, story_pos
 from studio_core.lab.style import StyleService
 from studio_core.ledger.changesets import ChangeSetService
 from studio_core.ledger.events import EntityCreated, EventOp
@@ -58,6 +60,7 @@ from studio_core.ledger.lint.rules import parse_rules, rule_refs
 from studio_core.ledger.seed import load_spec, seed_universe
 from studio_core.ledger.store import MAIN, EventStore, create_universe
 from studio_core.library import LibraryQuery, library, sort_key
+from studio_core.storymap import StoryMaps
 
 router = APIRouter(tags=["universes"], dependencies=[Depends(require_user)])
 
@@ -270,11 +273,16 @@ async def list_events(
     type: Annotated[list[str] | None, Query(description="Event types to keep")] = None,
     from_pos: Annotated[int | None, Query(ge=0)] = None,
     to_pos: Annotated[int | None, Query(ge=0)] = None,
+    episode: Annotated[
+        int | None, Query(ge=0, le=MAX_EPISODE, description="Instead of from_pos and to_pos")
+    ] = None,
     cursor: CursorQuery = None,
     limit: LimitQuery = DEFAULT_LIMIT,
 ) -> Page[EventOut]:
     """Ledger query, in `seq` order (the order decisions were recorded)."""
     await get_universe(session, universe_id)
+    if episode is not None:
+        from_pos, to_pos = story_pos(episode), end_of_episode(episode)
     after = decode_cursor(cursor, 1)
     events = await EventStore(session).read(
         universe_id,
@@ -291,6 +299,15 @@ async def list_events(
     return Page(
         items=items, next_cursor=encode_cursor(items[-1].seq) if len(events) > limit else None
     )
+
+
+@router.get("/universes/{universe_id}/story", response_model=StoryMapOut)
+async def read_story(universe_id: UUID, session: SessionDep) -> StoryMapOut:
+    """The map of the story, episode after episode: the threads left open, who is there, what
+    changes for them and the versions of their capsule; what an episode being made brings is
+    `planned`."""
+    await get_universe(session, universe_id)
+    return StoryMapOut.of(await StoryMaps(session).of(universe_id))
 
 
 # ------------------------------------------------------------------ rules

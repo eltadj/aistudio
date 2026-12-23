@@ -21,7 +21,7 @@ import { ShotReferences } from "@/components/production/shot-references";
 import { StoryEditor } from "@/components/production/story-editor";
 import { LookedAt, TakeColumn } from "@/components/production/take-column";
 import { Button } from "@/components/ui/button";
-import type { CanonEvent } from "@/lib/canon";
+import { NO_CHANGE } from "@/lib/canon-diff";
 import type {
   Clip,
   Episode,
@@ -37,6 +37,7 @@ import type { Defect, RepairOption } from "@/lib/quality";
 import type { LabVideo, LookedAt as Check, TakeReading } from "@/lib/reading";
 import { NO_ZONE, type Zone } from "@/lib/zone";
 import { asset, fingerprint } from "./lab-demo";
+import { SCRIPT_DIFF } from "./world-demo";
 
 const noop = () => {};
 // The other approved references are only read once a tile is opened.
@@ -133,12 +134,6 @@ export const EPISODE: Episode = {
   drawn: true,
   behind: 0,
 };
-
-export const CHANGES = [
-  { type: "FactDeclared", fact_id: "f", statement: "Une lettre était cachée.", truth: true },
-  { type: "KnowledgeGained", character_id: "mira", fact_id: "f", belief: true },
-  { type: "ThreadOpened", thread_id: "t", setup: "Qui a écrit la lettre ?" },
-] as unknown as CanonEvent[];
 
 export const FINDINGS: Episode["findings"] = [
   {
@@ -416,8 +411,8 @@ export function EpisodeScriptDemo() {
           onEdit={(edit) => setStory(edit)}
         />
         <div className="flex flex-col gap-5">
-          <CanonChanges events={CHANGES} names={NAMES} loading={false} />
-          <CanonChanges events={[]} names={NAMES} loading={false} />
+          <CanonChanges diff={SCRIPT_DIFF} />
+          <CanonChanges diff={NO_CHANGE} />
           <Findings findings={FINDINGS} />
         </div>
       </div>

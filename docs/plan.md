@@ -1826,9 +1826,11 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | GET | `/entities/{id}/history` | Événements de l’entité, du plus récent au plus ancien |
 | GET, POST | `/entities/{id}/capsule` | Items de capsule ; ajouter une référence (statut `candidate`) |
 | POST | `/capsule-items/{id}/approve` | Approuver, marquer ancre (`is_anchor`) ; humain seulement : un jeton d’agent (claim `act`) reçoit 403 (L1-08) |
-| GET | `/universes/{id}/events?branch=&subject=&from_pos=&to_pos=` | Requête du ledger, paginée par `seq` |
+| GET | `/universes/{id}/events?branch=&subject=&episode=&from_pos=&to_pos=` | Requête du ledger, paginée par `seq` |
 | GET, PUT | `/universes/{id}/rules` | Règles de lint (YAML) |
+| GET | `/universes/{id}/story` | La carte de l’histoire : épisodes, fils, qui est là, ce qui change, versions de capsule (M7-04) |
 | GET, POST | `/change-sets` | Lister (filtre `status`), proposer |
+| GET | `/change-sets/{id}/diff` | Ce qu’il change au canon, à côté de ce qui était vrai jusque-là (M7-04) |
 | POST | `/change-sets/{id}/approve`, `/reject` | Décision humaine |
 | GET, POST | `/series/{id}/episodes` | Lister, créer un épisode (crée la branche `ep-<n>`) |
 | GET | `/episodes/{id}` | Épisode, statut, budget, `StoryIR` |
@@ -2801,7 +2803,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | M7-01 *(révisé)* | Boîte de validation S16 complète : onglets Références, Canon, Prises, Portes, Arrêts Autopilot ; raccourcis clavier, chips de raison | Playwright : 10 items de types mélangés traités au clavier seul. État : livré le 23 décembre 2026 |
 | M7-02 *(révisé)* | Notes par zone et temps sur une prise (composant de zone de L2-03) → défaut manuel → réparation | Une note crée un défaut et lance la réparation. État : livré le 23 décembre 2026 |
 | M7-03 *(révisé)* | Page de plan S15 : prises côte à côte, courbe de dérive, piste de défauts, tiroir de lignage, surcharges de références, « Adopter une génération du Lab » (`POST /takes/adopt`) | Requête exacte et références visibles pour chaque prise ; une génération adoptée passe par la QC et garde son lignage vers l’exploration. État : livré le 23 décembre 2026 |
-| M7-04 *(révisé)* | Univers S12 : carte de l’histoire, chronologie du canon avec versions de capsule ; diffs de canon dans S16 | Fils ouverts affichés ; approbation d’un diff |
+| M7-04 *(révisé)* | Univers S12 : carte de l’histoire, chronologie du canon avec versions de capsule ; diffs de canon dans S16 | Fils ouverts affichés ; approbation d’un diff. État : livré le 23 décembre 2026 |
 | M7-05 *(révisé)* | Page des coûts : par jour, espace (Lab, production), modèle, épisode, exploration | Totaux identiques à `cost_ledger` |
 
 ### M8 — Post-production, export et déploiement (semaines 9 et 10, juste après M5)

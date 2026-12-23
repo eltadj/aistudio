@@ -842,13 +842,13 @@ test.describe("component gallery: references and capsule", () => {
     page,
   }) => {
     const section = page.getByTestId("section-review-queue");
-    await expect(section.getByTestId("review-item")).toHaveCount(8);
+    await expect(section.getByTestId("review-item")).toHaveCount(9);
     await expect(section.getByTestId("reject-reason")).toHaveCount(9);
     await expect(section.getByTestId("decision-confirm")).toContainText("Publier l’épisode 14 ?");
     const waiting = section.getByTestId("inbox-item");
     await waiting.nth(1).click();
     await expect(waiting.nth(1)).toHaveAttribute("aria-pressed", "true");
-    const canon = section.locator('[data-testid="review-item"][data-kind="canon"]');
+    const canon = section.locator('[data-testid="review-item"][data-kind="canon"]').first();
     await canon.getByTestId("refuse-proposal").click();
     await expect(canon.getByTestId("reject-reason").first()).toContainText("Contredit l’histoire");
     await expect(section.getByTestId("inbox-empty")).toBeVisible();

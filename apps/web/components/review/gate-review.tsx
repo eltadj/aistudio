@@ -8,9 +8,10 @@ import { StoryOutline } from "@/components/production/story-outline";
 import { CostChip } from "@/components/studio/cost-chip";
 import { Button } from "@/components/ui/button";
 import { assetContentUrl } from "@/lib/browser-api";
-import type { CanonEvent } from "@/lib/canon";
+import { type CanonDiff, NO_CHANGE } from "@/lib/canon-diff";
+import { useCanonDiff } from "@/lib/canon-queries";
 import { type Names, type StepEstimate, episodeHref, episodeNext } from "@/lib/episode";
-import { useDecideGate, useScriptChanges, useStepEstimate } from "@/lib/episode-queries";
+import { useDecideGate, useStepEstimate } from "@/lib/episode-queries";
 import { formatUsd } from "@/lib/format";
 import { useEntities } from "@/lib/queries";
 import { GATE_DONE, GATE_NAMES, type ReviewOf, reviewHref, reviewTitle } from "@/lib/review";
@@ -37,7 +38,7 @@ export function GateReview({
   item: Item;
   names: Names;
   /** What the script changes in the canon; null while it is read. */
-  changes: readonly CanonEvent[] | null;
+  changes: CanonDiff | null;
   /** Approving the script has Claude cut it into shots: the price of that. Null: free. */
   estimate: Pick<StepEstimate, "estimated_usd" | "blocking" | "requires_confirmation"> | null;
   now: number;
@@ -103,7 +104,7 @@ export function GateReview({
       {gate === "script" && (
         <>
           <Findings findings={episode.findings} />
-          <CanonChanges events={changes ?? []} names={names} loading={changes === null} />
+          <CanonChanges diff={changes} />
         </>
       )}
       <Decision
@@ -160,18 +161,14 @@ export function GateReviewConnected({
     () => new Map((entities.data ?? []).map((e) => [e.id, e.name])),
     [entities.data],
   );
-  const changes = useScriptChanges(gate === "script" ? episode.change_set_id : null);
+  const changes = useCanonDiff(gate === "script" ? episode.change_set_id : null);
   const estimate = useStepEstimate(episode.id, gate === "script" ? { step: "shots" } : null);
   const decide = useDecideGate(episode.id);
   return (
     <GateReview
       item={item}
       names={names}
-      changes={
-        episode.change_set_id && !changes.data
-          ? null
-          : (changes.data?.ops ?? []).map((op) => op.event as CanonEvent)
-      }
+      changes={episode.change_set_id ? (changes.data ?? null) : NO_CHANGE}
       estimate={estimate.data ?? null}
       now={now}
       position={position}

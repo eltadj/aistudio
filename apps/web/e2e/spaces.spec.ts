@@ -34,7 +34,12 @@ test("the World Engine shows the canon in images, its story, its rules and its a
   const tabs = page.getByRole("navigation", { name: "World Engine" });
   await tabs.getByRole("link", { name: "Histoire" }).click();
   await expect(tab).toHaveAttribute("data-tab", "story");
-  await expect(tab.getByRole("heading", { name: "Avant le premier épisode" })).toBeVisible();
+  await expect(tab.getByTestId("story-thread").first()).toContainText("red sock vanishes");
+  await tab.locator('[data-testid="map-episode"][data-episode="0"]').click();
+  await expect(page).toHaveURL(/tab=story&episode=0$/);
+  await expect(tab.getByTestId("chronology").getByRole("heading")).toHaveText(
+    "Avant le premier épisode",
+  );
   await expect(tab.getByTestId("world-event").first()).toContainText("Création");
   await tabs.getByRole("link", { name: "Règles" }).click();
   await expect(
@@ -98,7 +103,9 @@ test("a draft proposed for the canon is approved from « À valider », then lea
   await expect(page).toHaveURL(/\/inbox\?tab=canon$/);
   const proposal = page.getByTestId("canon-proposal");
   await expect(page.getByTestId("review-title")).toHaveText("Le quai veut entrer au canon");
-  await expect(proposal.locator("img")).toHaveAttribute("src", new RegExp(mira.thumbnail_asset_id));
+  await expect(
+    proposal.getByRole("list", { name: "Références qui l’accompagnent" }).locator("img"),
+  ).toHaveAttribute("src", new RegExp(mira.thumbnail_asset_id));
   await page.getByTestId("approve-proposal").click();
   await expect(page.getByTestId("review-said")).toHaveText("Le quai est au canon");
   await expect(page.getByTestId("inbox-empty")).toBeVisible();

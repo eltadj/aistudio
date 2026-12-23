@@ -46,6 +46,11 @@ export function itemLabel(item: VersionItem, version: number): string {
   return `${role.charAt(0).toUpperCase()}${role.slice(1)} · v${version}`;
 }
 
+/** The official image of a version: the face it gives. */
+export function officialOf(version: CapsuleVersion): VersionItem | null {
+  return (version.items ?? []).find((i) => i.anchor) ?? null;
+}
+
 /** « à partir de l’épisode 5 », « depuis le début ». */
 export function sinceLabel(since: { episode: number }): string {
   return since.episode === 0 ? "depuis le début" : `à partir de l’épisode ${since.episode}`;

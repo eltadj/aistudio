@@ -1,13 +1,23 @@
 "use client";
 
 import { Stamp } from "lucide-react";
+import type { ReactNode } from "react";
+import { CanonDiffView } from "@/components/canon/canon-diff";
 import { assetContentUrl } from "@/lib/browser-api";
-import { type CanonEvent, type Names, describeEvent, withFacts } from "@/lib/canon";
-import { useApproveChangeSet, useCanonEntry, useRejectChangeSet } from "@/lib/canon-queries";
+import type { CanonEvent } from "@/lib/canon";
+import { type CanonDiff, startText } from "@/lib/canon-diff";
+import {
+  useApproveChangeSet,
+  useCanonDiff,
+  useCanonEntry,
+  useRejectChangeSet,
+} from "@/lib/canon-queries";
 import { kindName } from "@/lib/entity";
+import { useCapsuleVersions } from "@/lib/versions-queries";
 import { CANON_REASONS, type ReviewOf, createdBy, reviewHref, reviewTitle } from "@/lib/review";
 import { Decision, type Walk } from "./decision";
 import { type Position, ReviewHeader, ReviewShell } from "./review-parts";
+import { VersionImages } from "./version-images";
 
 type Item = ReviewOf<"canon">;
 /** Images shown of what would enter the canon. */
@@ -18,7 +28,8 @@ export function CanonReview({
   item,
   universe,
   images,
-  names = new Map(),
+  diff,
+  changes,
   now,
   position,
   walk,
@@ -32,7 +43,10 @@ export function CanonReview({
   universe: string | undefined;
   /** Approved references that would go with it (URLs). */
   images: readonly string[];
-  names?: Names;
+  /** What it changes in the canon; null while it is read. */
+  diff: CanonDiff | null;
+  /** What a sentence cannot show of a change: the images of a version. */
+  changes?: (event: CanonEvent) => ReactNode;
   now: number;
   position?: Position;
   walk: Walk;
@@ -44,8 +58,7 @@ export function CanonReview({
 }) {
   const { change_set: changeSet } = item;
   const created = createdBy(changeSet);
-  const events = changeSet.ops.map((op) => op.event as CanonEvent);
-  const known = withFacts(names, events);
+  const starts = diff ? startText(diff) : null;
   const asks = [
     created ? kindName(created.kind) : "Canon",
     ...(changeSet.author_kind !== "human" ? ["proposé par Claude"] : []),
@@ -84,12 +97,15 @@ export function CanonReview({
             )}
           </ul>
         )}
-        {!created && (
-          <ul className="flex flex-col gap-1 text-sm">
-            {events.map((event, i) => (
-              <li key={i}>{describeEvent(event, known)}</li>
-            ))}
-          </ul>
+        {starts && <p className="text-sm text-ink-muted">{starts}</p>}
+        {diff ? (
+          <CanonDiffView
+            diff={diff}
+            hrefOf={universe ? (slug) => `/u/${universe}/library/${slug}` : undefined}
+            of={changes}
+          />
+        ) : (
+          <p className="text-sm text-ink-muted">Chargement…</p>
         )}
       </div>
       <Decision
@@ -115,6 +131,13 @@ export function CanonReview({
   );
 }
 
+/** The references a new version adds and those it leaves out. */
+function VersionChange({ entityId }: { entityId: string }) {
+  const working = useCapsuleVersions(entityId).data?.working;
+  if (!working) return null;
+  return <VersionImages added={working.added} removed={working.removed} />;
+}
+
 export function CanonReviewConnected({
   item,
   universe,
@@ -133,6 +156,7 @@ export function CanonReviewConnected({
   const { change_set: changeSet } = item;
   const created = createdBy(changeSet);
   const entry = useCanonEntry(created?.id);
+  const diff = useCanonDiff(changeSet.id);
   const approve = useApproveChangeSet();
   const reject = useRejectChangeSet();
   const images = (entry.data?.manifest?.items ?? [])
@@ -143,11 +167,17 @@ export function CanonReviewConnected({
       item={item}
       universe={universe}
       images={images}
+      diff={diff.data ?? null}
+      changes={(event) =>
+        event.type === "CapsuleVersionPublished" && event.version > 1 ? (
+          <VersionChange entityId={event.entity_id} />
+        ) : null
+      }
       now={now}
       position={position}
       walk={walk}
       busy={approve.isPending || reject.isPending}
-      error={approve.error?.message ?? reject.error?.message ?? null}
+      error={approve.error?.message ?? reject.error?.message ?? diff.error?.message ?? null}
       onApprove={() =>
         void approve.mutateAsync(changeSet.id).then(
           (cs) => {

@@ -82,6 +82,7 @@ import { WardrobeDemo } from "./wardrobe-demo";
 import { CompareChangesDemo } from "./compare-demo";
 import { StyleDemo } from "./style-demo";
 import { LineageDemo, VersionsDemo } from "./versions-demo";
+import { CanonDiffDemo, StoryDemo } from "./world-demo";
 import { ZoneDemo } from "./zone-demo";
 
 // Frozen data: fixed ids and values, so every render (and every capture) is identical.
@@ -961,6 +962,22 @@ export function Gallery() {
         note="Le panneau de la visionneuse quand deux médias sont côte à côte (C) : ce qui change dans la demande, les références et les réglages, puis la ressemblance aux références officielles, mesurée ou dite non mesurée."
       >
         <CompareChangesDemo />
+      </Section>
+
+      <Section
+        id="story-map"
+        title="La carte de l’histoire"
+        note="Un épisode par colonne : les fils et le temps qu’ils restent ouverts, qui est là, ce qui change, à partir de quand vaut chaque version des références. En pointillés, ce qu’un épisode en cours apportera."
+      >
+        <StoryDemo />
+      </Section>
+
+      <Section
+        id="canon-diff"
+        title="Ce qu’une proposition change au canon"
+        note="Pour chacun, ce qui était vrai et ce qui le devient. Les images d’une nouvelle version se montrent sous la phrase."
+      >
+        <CanonDiffDemo />
       </Section>
 
       <Section

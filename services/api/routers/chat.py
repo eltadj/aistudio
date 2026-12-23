@@ -208,7 +208,11 @@ async def _script_card(
     return ScriptCardOut(
         **card.model_dump(),
         changes=[
-            ScriptChangeOut(sign=c.sign, event=c.op.event.model_dump(mode="json"))
+            ScriptChangeOut(
+                sign=c.sign,
+                subject_id=c.op.subject_id,
+                event=c.op.event.model_dump(mode="json"),
+            )
             for c in script_changes(card)
         ],
         stale=card.decision is None and not open_,

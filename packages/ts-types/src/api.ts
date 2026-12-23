@@ -551,6 +551,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/change-sets/{change_set_id}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Diff
+         * @description What it changes in the canon: each event it proposes, beside what was true until then.
+         */
+        get: operations["read_diff_api_v1_change_sets__change_set_id__diff_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/change-sets/{change_set_id}/reject": {
         parameters: {
             query?: never;
@@ -2674,6 +2694,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/universes/{universe_id}/story": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Story
+         * @description The map of the story, episode after episode: the threads left open, who is there, what
+         *     changes for them and the versions of their capsule; what an episode being made brings is
+         *     `planned`.
+         */
+        get: operations["read_story_api_v1_universes__universe_id__story_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/universes/{universe_id}/style": {
         parameters: {
             query?: never;
@@ -3288,6 +3330,42 @@ export interface components {
              * @default 0
              */
             yaw_deg: number;
+        };
+        /** CanonChangeOut */
+        CanonChangeOut: {
+            /** @description Story time from which it is true */
+            at: components["schemas"]["StoryTime"];
+            /**
+             * Before
+             * @description What was true until then; null: nothing was said
+             */
+            before: (components["schemas"]["EntityCreated"] | components["schemas"]["CoreAttributeSet"] | components["schemas"]["SurfaceAttributeSet"] | components["schemas"]["OutfitChanged"] | components["schemas"]["ConditionChanged"] | components["schemas"]["Moved"] | components["schemas"]["PropTransferred"] | components["schemas"]["PropTransformed"] | components["schemas"]["FactDeclared"] | components["schemas"]["KnowledgeGained"] | components["schemas"]["RelationshipChanged"] | components["schemas"]["EmotionSet"] | components["schemas"]["ThreadOpened"] | components["schemas"]["ThreadPaidOff"] | components["schemas"]["AnomalyRecorded"] | components["schemas"]["EpisodePublished"] | components["schemas"]["Retcon"] | components["schemas"]["CapsuleVersionPublished"]) | null;
+            /** Event */
+            event: components["schemas"]["EntityCreated"] | components["schemas"]["CoreAttributeSet"] | components["schemas"]["SurfaceAttributeSet"] | components["schemas"]["OutfitChanged"] | components["schemas"]["ConditionChanged"] | components["schemas"]["Moved"] | components["schemas"]["PropTransferred"] | components["schemas"]["PropTransformed"] | components["schemas"]["FactDeclared"] | components["schemas"]["KnowledgeGained"] | components["schemas"]["RelationshipChanged"] | components["schemas"]["EmotionSet"] | components["schemas"]["ThreadOpened"] | components["schemas"]["ThreadPaidOff"] | components["schemas"]["AnomalyRecorded"] | components["schemas"]["EpisodePublished"] | components["schemas"]["Retcon"] | components["schemas"]["CapsuleVersionPublished"];
+            /** @description From when that was true */
+            since: components["schemas"]["StoryTime"] | null;
+            /** Subject Id */
+            subject_id: string | null;
+        };
+        /** CanonDiffOut */
+        CanonDiffOut: {
+            /**
+             * Changes
+             * @description In story order
+             */
+            changes: components["schemas"]["CanonChangeOut"][];
+            /**
+             * Entities
+             * @description Those the changes speak of
+             */
+            entities: components["schemas"]["LibraryEntityOut"][];
+            /**
+             * Facts
+             * @description What each fact they name says
+             */
+            facts: {
+                [key: string]: string;
+            };
         };
         /**
          * CanonEntryOut
@@ -7255,6 +7333,72 @@ export interface components {
             /** Shot */
             shot: string | null;
         };
+        /** MapEpisodeOut */
+        MapEpisodeOut: {
+            /**
+             * Branch
+             * @description Where its events are: main once published
+             */
+            branch: string;
+            /**
+             * Events
+             * @description What it says in the canon
+             */
+            events: number;
+            /**
+             * Id
+             * @description Null when the studio did not make this episode
+             */
+            id: string | null;
+            /**
+             * Number
+             * @description 0: before the first episode
+             */
+            number: number;
+            /**
+             * Planned
+             * @description What it will say once published
+             */
+            planned: number;
+            /** Published */
+            published: boolean;
+            /** Status */
+            status: string | null;
+            /** Title */
+            title: string;
+        };
+        /** MapRowOut */
+        MapRowOut: {
+            /**
+             * Changes
+             * @description How many things change for it, by episode
+             */
+            changes: {
+                [key: string]: number;
+            };
+            entity: components["schemas"]["LibraryEntityOut"];
+            /**
+             * Episodes
+             * @description Those it is in
+             */
+            episodes: number[];
+            /**
+             * Versions
+             * @description Of its capsule, from when each is in force
+             */
+            versions: components["schemas"]["MapVersionOut"][];
+        };
+        /** MapVersionOut */
+        MapVersionOut: {
+            at: components["schemas"]["StoryTime"];
+            /**
+             * Planned
+             * @description In an episode not published yet: not in the canon
+             */
+            planned: boolean;
+            /** Version */
+            version: number;
+        };
         /** MentionOut */
         MentionOut: {
             /**
@@ -7352,6 +7496,15 @@ export interface components {
             supports: {
                 [key: string]: boolean;
             };
+        };
+        /** MomentOut */
+        MomentOut: {
+            at: components["schemas"]["StoryTime"];
+            /**
+             * Planned
+             * @description In an episode not published yet: not in the canon
+             */
+            planned: boolean;
         };
         /** MontageOut */
         MontageOut: {
@@ -8776,6 +8929,11 @@ export interface components {
              * @enum {string}
              */
             sign: "added" | "removed" | "kept";
+            /**
+             * Subject Id
+             * @description Whom it happens to
+             */
+            subject_id: string | null;
         };
         /** ScriptIn */
         ScriptIn: {
@@ -9388,6 +9546,28 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** StoryMapOut */
+        StoryMapOut: {
+            /** Episodes */
+            episodes: components["schemas"]["MapEpisodeOut"][];
+            /**
+             * Facts
+             * @description What each fact says
+             */
+            facts: {
+                [key: string]: string;
+            };
+            /**
+             * Rows
+             * @description Characters, places, props
+             */
+            rows: components["schemas"]["MapRowOut"][];
+            /**
+             * Threads
+             * @description Open first
+             */
+            threads: components["schemas"]["ThreadOut"][];
+        };
         /** StoryTime */
         StoryTime: {
             /**
@@ -9975,6 +10155,25 @@ export interface components {
              * @enum {string}
              */
             type: "ThreadOpened";
+        };
+        /** ThreadOut */
+        ThreadOut: {
+            closed: components["schemas"]["MomentOut"] | null;
+            /**
+             * Open
+             * @description Not closed in the canon
+             */
+            open: boolean;
+            opened: components["schemas"]["MomentOut"];
+            /** Payoff */
+            payoff: string | null;
+            /**
+             * Setup
+             * @description The question it leaves open
+             */
+            setup: string;
+            /** Thread Id */
+            thread_id: string;
         };
         /** ThreadPaidOff */
         ThreadPaidOff: {
@@ -12027,6 +12226,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChangeSetOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_diff_api_v1_change_sets__change_set_id__diff_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                change_set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanonDiffOut"];
                 };
             };
             /** @description Client error */
@@ -17229,6 +17470,8 @@ export interface operations {
                 type?: string[] | null;
                 from_pos?: number | null;
                 to_pos?: number | null;
+                /** @description Instead of from_pos and to_pos */
+                episode?: number | null;
                 /** @description Opaque cursor from the previous page's next_cursor */
                 cursor?: string | null;
                 /** @description Page size (≤ 200) */
@@ -17598,6 +17841,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_story_api_v1_universes__universe_id__story_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryMapOut"];
+                };
             };
             /** @description Client error */
             "4XX": {
