@@ -71,10 +71,10 @@ def test_what_is_reserved_says_how_it_is_billed() -> None:
         backend_id=SEEDANCE, operator="edit", source=True, prompt="", instruction="Red scarf."
     )
     assert billing_units(CAP, edit, resolve(edit)) == (12, "video_seconds")
-    # Muse Video 2 bills what it makes, whatever it receives.
+    # Muse Video 2 on fal too: 0.08 $ for a second received as for a second made (ST-42).
     muse = CAPS.get("fal.muse-video-2")
     same = edit.model_copy(update={"backend_id": muse.backend_id})
-    assert billing_units(muse, same, resolve(same)) == (6, "seconds")
+    assert billing_units(muse, same, resolve(same)) == (12, "video_seconds")
 
 
 def test_a_reference_video_of_unknown_length_has_no_price() -> None:

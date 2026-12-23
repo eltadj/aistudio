@@ -43,6 +43,16 @@ def keyframe(i: int = 0) -> Any:
     return ref_item("image", i).model_copy(update={"role": RefRole.KEYFRAME})
 
 
+def test_a_clip_sent_is_billed_with_the_clip_made() -> None:
+    """ST-42: 6 s received and 6 s made, as fal publishes it for an edit and a continuation."""
+    for changes in ({"operator": "edit", "instruction": "Red scarf."}, {"operator": "continue"}):
+        s = spec(backend_id=VIDEO, source=True, images=0, prompt="She waves.", **changes)
+        request = adapter().build(s, resolve(s))
+        assert request.estimated_cost_usd == pytest.approx(12 * 0.08)
+    new = spec(backend_id=VIDEO, images=2, prompt="Mira @Image1 greets Gus @Image2.")
+    assert adapter().build(new, resolve(new)).estimated_cost_usd == pytest.approx(6 * 0.08)
+
+
 def test_every_published_schema_loads() -> None:
     files = sorted(SCHEMA_DIR.glob("*.json"))
     assert len(files) >= 9

@@ -118,7 +118,8 @@ class FalWire(Wire):
     key_name = "FAL_KEY"
     auth_scheme = "Key"
     job = "8e3b1c74-5d2a-4f0e-9a61-2c7f0b9d4e18"
-    edit_usd, continue_usd = 0.48, 0.40
+    # What is sent is billed too (ST-42): the clip (6 s), the reference video (4 s).
+    edit_usd, continue_usd = 16 * 0.08, 11 * 0.08
 
     def payload(self, request: ProviderRequest) -> dict[str, Any]:
         return dict(request.body["input"])

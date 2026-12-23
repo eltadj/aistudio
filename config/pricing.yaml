@@ -21,11 +21,13 @@ models:
     rates:
       - kind: list
         usd: 0.08
+        with_video_usd: 0.08 # a clip to edit or to continue is billed too, second for second
         source: https://fal.ai/models/meta/muse-video-2
-        checked: 2026-12-21
+        checked: 2026-12-23
         note: >-
           Prix publié par fal pour les cinq endpoints (texte, image, références, vidéo,
-          continuation), 720p. Aucune date de fin de promotion n'est publiée.
+          continuation), 720p. Quand on modifie ou prolonge une vidéo, fal facture aussi les
+          secondes qu'il reçoit, au même prix. Aucune date de fin de promotion n'est publiée.
 
   # Billed per token: (seconds sent + seconds made) x pixels x 24 / 1024. fal also says what a
   # second costs, which is what is used here. No `endpoint`: fal's pricing API gives the price

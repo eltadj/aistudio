@@ -51,6 +51,7 @@ from studio_core.providers.base import (
     ProviderRequest,
     ResolvedReferences,
     ResolvedVideo,
+    billed_seconds,
     check_references,
     check_spec,
     only_frames,
@@ -335,7 +336,9 @@ class FalMuseVideoBackend(FalVideoBackend):
         body = {"endpoint": f"{self.model}/{endpoint}", "input": payload}
         check_input_tags(body)
         self.check_schema(body)
-        return ProviderRequest.of(self.backend_id, body, self.estimate_units(duration))
+        seconds, with_video = billed_seconds(self.caps, spec, refs)  # a clip sent is billed too
+        usd = self.estimate_units(seconds, with_video=with_video)
+        return ProviderRequest.of(self.backend_id, body, usd)
 
     def _no_video_references(self, videos: list[str], what: str) -> None:
         if videos:
