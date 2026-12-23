@@ -62,6 +62,7 @@ export function ClipCard({
   clip,
   plan = [],
   aspect,
+  sayModel = false,
   shown,
   srcOf = assetContentUrl,
   busy,
@@ -77,6 +78,8 @@ export function ClipCard({
   /** Its shots as the storyboard draws them: what the clip is compared with. */
   plan?: readonly StoryboardShot[];
   aspect: string;
+  /** Several models film this episode: say which one films this clip. */
+  sayModel?: boolean;
   shown: Take | null;
   srcOf?: (assetId: string) => string;
   busy: boolean;
@@ -130,6 +133,7 @@ export function ClipCard({
           <h3 className="text-base font-semibold">{name}</h3>
           <p className="text-sm text-ink-muted">
             {shotsLabel(unit.shots)} · {seconds(unit.duration_s)}
+            {sayModel && ` · ${clip.model}`}
           </p>
           <span
             data-testid="clip-state"

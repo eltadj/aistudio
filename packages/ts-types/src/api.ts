@@ -2170,6 +2170,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/model-trials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Trials */
+        get: operations["read_trials_api_v1_model_trials_get"];
+        put?: never;
+        /**
+         * Launch Trials
+         * @description Every trial shot, filmed by these models then judged by Claude.
+         */
+        post: operations["launch_trials_api_v1_model_trials_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/model-trials/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Trials
+         * @description What filming and judging every trial shot with these models would cost at most.
+         */
+        post: operations["estimate_trials_api_v1_model_trials_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/model-trials/night": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Night
+         * @description What the night may spend on models it never tried, or tried long ago.
+         */
+        put: operations["set_night_api_v1_model_trials_night_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/prompts/resolve": {
         parameters: {
             query?: never;
@@ -2571,7 +2632,8 @@ export interface paths {
         };
         /**
          * List Universes
-         * @description Oldest first; `slug` finds one universe by its slug.
+         * @description Oldest first; `slug` finds one universe by its slug. That of the trial clips of the models
+         *     is not one of the creator's: « Qualité » shows them.
          */
         get: operations["list_universes_api_v1_universes_get"];
         put?: never;
@@ -4357,6 +4419,11 @@ export interface components {
              */
             launched: boolean;
             /**
+             * Model
+             * @description The video model that films it, by its name
+             */
+            model: string;
+            /**
              * Takes
              * @description The last one first
              */
@@ -4373,10 +4440,10 @@ export interface components {
             /** Clips */
             clips: components["schemas"]["ClipOut"][];
             /**
-             * Model
-             * @description The video model that films, by its name
+             * Models
+             * @description The video models that film, by their names
              */
-            model: string;
+            models: string[];
         };
         /** CoherenceOut */
         CoherenceOut: {
@@ -5995,6 +6062,41 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /**
+         * FilmModelOut
+         * @description A video model that can film an episode.
+         */
+        FilmModelOut: {
+            /** @description Of episodes: kept, the first time it filmed them */
+            clips: components["schemas"]["TrialShareOut"];
+            /**
+             * Dear
+             * @description Too dear to be chosen by itself, whatever it does
+             */
+            dear: boolean;
+            /**
+             * First
+             * @description It films when nothing says that another does better
+             */
+            first: boolean;
+            /** Id */
+            id: string;
+            /**
+             * Known
+             * @description How many clips speak for it, a trial one weighing less
+             */
+            known: number;
+            /** Name */
+            name: string;
+            /**
+             * Round Usd
+             * @description Every trial shot once, judged
+             */
+            round_usd: number;
+            trials: components["schemas"]["TrialShareOut"];
+            /** Usd Per S */
+            usd_per_s: number;
         };
         /** ForbiddenActionRule */
         ForbiddenActionRule: {
@@ -7862,6 +7964,39 @@ export interface components {
                 [key: string]: boolean;
             };
         };
+        /** ModelTrialsOut */
+        ModelTrialsOut: {
+            /** Every Days */
+            every_days: number;
+            /** Max Night Usd */
+            max_night_usd: number;
+            /** Models */
+            models: components["schemas"]["FilmModelOut"][];
+            /**
+             * Needed
+             * @description Clips that speak for a model before it is compared
+             */
+            needed: number;
+            /**
+             * Night Usd
+             * @description What the night may spend; none: nothing
+             */
+            night_usd: number | null;
+            /**
+             * Ready
+             * @description Claude, who judges the clips, is there
+             */
+            ready: boolean;
+            /** Running */
+            running: number;
+            /**
+             * Seconds
+             * @description The length of a trial clip
+             */
+            seconds: number;
+            /** Shots */
+            shots: components["schemas"]["TrialShotOut"][];
+        };
         /** MomentOut */
         MomentOut: {
             at: components["schemas"]["StoryTime"];
@@ -7934,6 +8069,14 @@ export interface components {
              * @enum {string}
              */
             type: "Moved";
+        };
+        /** NightIn */
+        NightIn: {
+            /**
+             * Usd
+             * @description None: nothing is tried at night
+             */
+            usd: number | null;
         };
         /**
          * NoteIn
@@ -10865,6 +11008,83 @@ export interface components {
              * @enum {string}
              */
             type: "ThreadPaidOff";
+        };
+        /** TrialOut */
+        TrialOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            clip: components["schemas"]["AssetOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model */
+            model: string;
+            /**
+             * Right
+             * @description Without a fault; none until it is judged
+             */
+            right: boolean | null;
+            /**
+             * Status
+             * @description `filming`, `judged` or `failed`
+             */
+            status: string;
+            /** Wrong */
+            wrong: string[];
+        };
+        /** TrialShareOut */
+        TrialShareOut: {
+            /** Clips */
+            clips: number;
+            /** Right */
+            right: number;
+        };
+        /**
+         * TrialShotOut
+         * @description A shot every model films, and who films those like it in the episodes.
+         */
+        TrialShotOut: {
+            /**
+             * Chosen
+             * @description The model that films this kind of shot, by its name
+             */
+            chosen: string;
+            /** Label */
+            label: string;
+            /**
+             * Last
+             * @description The last clip of each model
+             */
+            last: components["schemas"]["TrialOut"][];
+            /** Says */
+            says: string;
+        };
+        /** TrialsEstimateOut */
+        TrialsEstimateOut: {
+            /** Blocking */
+            blocking: ("episode" | "lab" | "daily") | null;
+            /** Caps */
+            caps: components["schemas"]["CapUsageOut"][];
+            /** Clips */
+            clips: number;
+            /** Confirm Above Usd */
+            confirm_above_usd: number;
+            /** Estimated Usd */
+            estimated_usd: number;
+            /** Requires Confirmation */
+            requires_confirmation: boolean;
+        };
+        /** TrialsIn */
+        TrialsIn: {
+            /** Confirm Usd */
+            confirm_usd?: number | null;
+            /** Models */
+            models: string[];
         };
         /**
          * UnitOut
@@ -17028,6 +17248,181 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MentionOut"][];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_trials_api_v1_model_trials_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTrialsOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    launch_trials_api_v1_model_trials_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTrialsOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    estimate_trials_api_v1_model_trials_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialsEstimateOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    set_night_api_v1_model_trials_night_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NightIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTrialsOut"];
                 };
             };
             /** @description Client error */

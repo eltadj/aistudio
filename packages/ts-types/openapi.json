@@ -3328,6 +3328,11 @@
             "title": "Launched",
             "type": "boolean"
           },
+          "model": {
+            "description": "The video model that films it, by its name",
+            "title": "Model",
+            "type": "string"
+          },
           "takes": {
             "description": "The last one first",
             "items": {
@@ -3347,6 +3352,7 @@
         },
         "required": [
           "unit",
+          "model",
           "launched",
           "after",
           "waits_for_previous",
@@ -3364,15 +3370,18 @@
             "title": "Clips",
             "type": "array"
           },
-          "model": {
-            "description": "The video model that films, by its name",
-            "title": "Model",
-            "type": "string"
+          "models": {
+            "description": "The video models that film, by their names",
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
           }
         },
         "required": [
           "clips",
-          "model"
+          "models"
         ],
         "title": "ClipsOut",
         "type": "object"
@@ -7010,6 +7019,63 @@
           "id"
         ],
         "title": "FakeJobOut",
+        "type": "object"
+      },
+      "FilmModelOut": {
+        "description": "A video model that can film an episode.",
+        "properties": {
+          "clips": {
+            "$ref": "#/components/schemas/TrialShareOut",
+            "description": "Of episodes: kept, the first time it filmed them"
+          },
+          "dear": {
+            "description": "Too dear to be chosen by itself, whatever it does",
+            "title": "Dear",
+            "type": "boolean"
+          },
+          "first": {
+            "description": "It films when nothing says that another does better",
+            "title": "First",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "known": {
+            "description": "How many clips speak for it, a trial one weighing less",
+            "title": "Known",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "round_usd": {
+            "description": "Every trial shot once, judged",
+            "title": "Round Usd",
+            "type": "number"
+          },
+          "trials": {
+            "$ref": "#/components/schemas/TrialShareOut"
+          },
+          "usd_per_s": {
+            "title": "Usd Per S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "first",
+          "usd_per_s",
+          "trials",
+          "clips",
+          "known",
+          "dear",
+          "round_usd"
+        ],
+        "title": "FilmModelOut",
         "type": "object"
       },
       "ForbiddenActionRule": {
@@ -11385,6 +11451,76 @@
         "title": "ModelOut",
         "type": "object"
       },
+      "ModelTrialsOut": {
+        "properties": {
+          "every_days": {
+            "title": "Every Days",
+            "type": "integer"
+          },
+          "max_night_usd": {
+            "title": "Max Night Usd",
+            "type": "number"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/FilmModelOut"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "needed": {
+            "description": "Clips that speak for a model before it is compared",
+            "title": "Needed",
+            "type": "number"
+          },
+          "night_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the night may spend; none: nothing",
+            "title": "Night Usd"
+          },
+          "ready": {
+            "description": "Claude, who judges the clips, is there",
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "running": {
+            "title": "Running",
+            "type": "integer"
+          },
+          "seconds": {
+            "description": "The length of a trial clip",
+            "title": "Seconds",
+            "type": "integer"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/TrialShotOut"
+            },
+            "title": "Shots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ready",
+          "needed",
+          "every_days",
+          "seconds",
+          "running",
+          "night_usd",
+          "max_night_usd",
+          "models",
+          "shots"
+        ],
+        "title": "ModelTrialsOut",
+        "type": "object"
+      },
       "MomentOut": {
         "properties": {
           "at": {
@@ -11556,6 +11692,29 @@
           "location_id"
         ],
         "title": "Moved",
+        "type": "object"
+      },
+      "NightIn": {
+        "additionalProperties": false,
+        "properties": {
+          "usd": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: nothing is tried at night",
+            "title": "Usd"
+          }
+        },
+        "required": [
+          "usd"
+        ],
+        "title": "NightIn",
         "type": "object"
       },
       "NoteIn": {
@@ -18201,6 +18360,205 @@
           "payoff"
         ],
         "title": "ThreadPaidOff",
+        "type": "object"
+      },
+      "TrialOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "clip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "right": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Without a fault; none until it is judged",
+            "title": "Right"
+          },
+          "status": {
+            "description": "`filming`, `judged` or `failed`",
+            "title": "Status",
+            "type": "string"
+          },
+          "wrong": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Wrong",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "model",
+          "status",
+          "right",
+          "wrong",
+          "clip",
+          "at"
+        ],
+        "title": "TrialOut",
+        "type": "object"
+      },
+      "TrialShareOut": {
+        "properties": {
+          "clips": {
+            "title": "Clips",
+            "type": "integer"
+          },
+          "right": {
+            "title": "Right",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "right",
+          "clips"
+        ],
+        "title": "TrialShareOut",
+        "type": "object"
+      },
+      "TrialShotOut": {
+        "description": "A shot every model films, and who films those like it in the episodes.",
+        "properties": {
+          "chosen": {
+            "description": "The model that films this kind of shot, by its name",
+            "title": "Chosen",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "last": {
+            "description": "The last clip of each model",
+            "items": {
+              "$ref": "#/components/schemas/TrialOut"
+            },
+            "title": "Last",
+            "type": "array"
+          },
+          "says": {
+            "title": "Says",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "says",
+          "chosen",
+          "last"
+        ],
+        "title": "TrialShotOut",
+        "type": "object"
+      },
+      "TrialsEstimateOut": {
+        "properties": {
+          "blocking": {
+            "anyOf": [
+              {
+                "enum": [
+                  "episode",
+                  "lab",
+                  "daily"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocking"
+          },
+          "caps": {
+            "items": {
+              "$ref": "#/components/schemas/CapUsageOut"
+            },
+            "title": "Caps",
+            "type": "array"
+          },
+          "clips": {
+            "title": "Clips",
+            "type": "integer"
+          },
+          "confirm_above_usd": {
+            "title": "Confirm Above Usd",
+            "type": "number"
+          },
+          "estimated_usd": {
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "requires_confirmation": {
+            "title": "Requires Confirmation",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "clips",
+          "estimated_usd",
+          "caps",
+          "blocking",
+          "requires_confirmation",
+          "confirm_above_usd"
+        ],
+        "title": "TrialsEstimateOut",
+        "type": "object"
+      },
+      "TrialsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm Usd"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "title": "TrialsIn",
         "type": "object"
       },
       "UnitOut": {
@@ -28827,6 +29185,251 @@
         ]
       }
     },
+    "/api/v1/model-trials": {
+      "get": {
+        "operationId": "read_trials_api_v1_model_trials_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelTrialsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Trials",
+        "tags": [
+          "learning"
+        ]
+      },
+      "post": {
+        "description": "Every trial shot, filmed by these models then judged by Claude.",
+        "operationId": "launch_trials_api_v1_model_trials_post",
+        "parameters": [
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelTrialsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Launch Trials",
+        "tags": [
+          "learning"
+        ]
+      }
+    },
+    "/api/v1/model-trials/estimate": {
+      "post": {
+        "description": "What filming and judging every trial shot with these models would cost at most.",
+        "operationId": "estimate_trials_api_v1_model_trials_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialsEstimateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Estimate Trials",
+        "tags": [
+          "learning"
+        ]
+      }
+    },
+    "/api/v1/model-trials/night": {
+      "put": {
+        "description": "What the night may spend on models it never tried, or tried long ago.",
+        "operationId": "set_night_api_v1_model_trials_night_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NightIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelTrialsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Night",
+        "tags": [
+          "learning"
+        ]
+      }
+    },
     "/api/v1/prompts/resolve": {
       "post": {
         "description": "Check that every mention points to an entity of the universe (422 otherwise) and\ngive the prompt back with current names: the entity id is what counts.",
@@ -30303,7 +30906,7 @@
     },
     "/api/v1/universes": {
       "get": {
-        "description": "Oldest first; `slug` finds one universe by its slug.",
+        "description": "Oldest first; `slug` finds one universe by its slug. That of the trial clips of the models\nis not one of the creator's: « Qualité » shows them.",
         "operationId": "list_universes_api_v1_universes_get",
         "parameters": [
           {

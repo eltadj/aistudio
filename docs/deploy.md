@@ -240,12 +240,25 @@ bandeau « Mise à jour en cours » (console et API au même commit).
 | T1.7 | Sur l’une de ces images : « Animer », 6 s | La vidéo part de cette image exacte | 0,48 $ |
 | T1.8 | *Coûts* → « Vérifier auprès de fal », puis « Rapprocher » | Le total du studio et celui de fal concordent | gratuit |
 
-Facultatif, le parcours d’un lieu (**Nouveau lieu**) : directions proposées par Claude puis
-perspectives, environ 0,06 $ par image.
+**Un épisode complet**, dans le même univers. Ajoutez **8 $** de crédit fal : un premier épisode de
+45 secondes coûte environ 4 $ (dont 3,60 $ de vidéo), plus les plans à refaire. Il lui faut au moins un
+personnage et un lieu au canon.
+
+| # | Geste | Ce qu’il faut voir | Coût estimé |
+|---|---|---|---|
+| T2.1 | Accueil → **Nouveau lieu**, une phrase, puis *Directions* (4 images), *Perspectives*, *Canon* | Le même lieu sous plusieurs angles | 0,70 $ |
+| T2.2 | *Production* : une idée d’épisode, « Créer l’épisode », puis « Écrire le script » | Un script à votre goût ; chaque réplique et chaque scène se corrigent à la main ou avec Claude, à droite | 0,30 $ au plus |
+| T2.3 | « Approuver le script », puis « Dessiner le storyboard » | Une image par plan, vos personnages et votre lieu ; l’animatique avec des voix provisoires | 0,40 $ |
+| T2.4 | Refaire une image de plan, retoucher sa description, puis « Approuver l’animatique » | Seul ce plan change | 0,06 $ par image |
+| T2.5 | « Générer les clips » (le studio redemande au-dessus de 1 $) | Les clips avec les voix ; pour chacun, ce que le contrôle a vu | 3,60 $ pour 45 s |
+| T2.6 | *À valider* : garder, refuser, noter ou réparer chaque prise | Une réparation laisse l’ancienne prise intacte | selon la réparation, prix affiché |
+| T2.7 | « Approuver et publier », puis télécharger les trois fichiers et les sous-titres | Trois vidéos verticales 1080 × 1920, le son au même niveau, les sous-titres calés | gratuit |
+
+Facultatif : *Qualité* → « Lancer les essais » compare les modèles de vidéo sur six plans de 4 secondes,
+environ 2 $ par modèle au tarif de Muse Video 2.
 
 Pour chaque écart, notez l’étape (T1.3…), ce que vous attendiez et ce que vous avez vu ; une
-capture suffit. Chaque écart devient un ticket ST ; le plan initial ne reprend qu’après votre
-validation.
+capture suffit. Chaque écart devient un ticket ST.
 
 Pour isoler un problème de fournisseur sans l’interface, le smoke de la tranche verticale
 chiffre puis rejoue le parcours depuis une machine qui a les mêmes variables. La première

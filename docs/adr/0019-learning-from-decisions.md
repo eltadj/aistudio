@@ -2,7 +2,7 @@
 
 - Statut : accepté
 - Date : 2026-12-23
-- Tickets : M9-04, M9-05, M9-06, M9-07
+- Tickets : M9-04, M9-05, M9-06 (le choix du moteur, M9-07, a son propre ADR : 0020)
 
 ## Contexte
 

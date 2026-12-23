@@ -201,7 +201,7 @@ class Repairs:
             ir=ir,
             windows=await windows_of(s, take, ir),
             defects=await self._defects(s, take_id),
-            model=compiler.route(),
+            model=await compiler.route_unit(ir, unit),
             lines={i: sound.spec for i, sound in said.items() if sound.spec is not None},
         )
 

@@ -203,7 +203,7 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   image drawn on it (`stage view of <shot>`, `stage_views` in `plan_references`). A framing changed by hand leaves the camera
   (`edit_shot(view=…)`). A mark is its name: renaming one keeps whoever stands there. What the camera sees is the shot's contract
   (M9-03: `at_mark`, `left_of` in `derive_contract`), said in the prompt and checked as the shot opens (`perception/places.py`).
-- What the studio learns (M9-04 to M9-07, ADR 0019): `studio_core/learning`, settings `config/learning.yaml`, from the decisions of
+- What the studio learns (M9-04 to M9-06, ADR 0019): `studio_core/learning`, settings `config/learning.yaml`, from the decisions of
   a person only (`outcomes.py`), each night (`NightlyWorkflow`, kept by `services/worker/schedules.py`) or at once from « Qualité »
   (S18, `components/learning`, `lib/learning.ts`, `GET /learning`). Nothing learned is used before enough decisions, nor unless it does
   better on clips it has not seen. `take_confidence` is `raw_confidence` through the curve in force (`calibration.py`, table
@@ -211,6 +211,12 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   from the vectors the checks keep in `identity_figures`); `read_identity(tell=…)` sees through the head in force.
   References (M9-06): `learning/references.py` (`ReferencePolicy`, pure; ways in the config) picks how a new clip's free room is
   filled, `EpisodeCompiler` keeps the way in `reference_package.planner_version`; the storyboard's images keep `rules-1`.
+- Which model films (M9-07, ADR 0020): `learning/router.py` (`Router`, pure, reads `model_evals`) is asked by
+  `EpisodeCompiler.route_unit`: the first model of the configuration until another does clearly better on that kind of shot
+  at a close price; a clip already launched keeps its model, so read a clip's model on its row, never `route()`. Each model
+  films the trial shots of `config/evals/canaries.yaml` (`learning/canaries.py`, `ModelTrials`; rows `model_trials`,
+  `ModelTrialsWorkflow`), in a universe `GET /universes` hides; launched by a person (`routers/trials.py`,
+  `components/learning/model-trials.tsx`, `lib/model-trials.ts`) or by the night within `studio_settings`.
 - Post-production (M8, ADR 0015): pure passes in `studio_core/post` (`timeline.py` OTIO, `captions.py`, `render.py` FFmpeg:
   light previews before the final gate, files after), conducted by `production/montage.py` (`Montage`, artifact kind
   `montage`), settings in `config/production.yaml` `post`. A subtitle's text is the script's, its time is heard:

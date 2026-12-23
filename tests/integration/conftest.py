@@ -17,6 +17,7 @@ from studio_core.db.session import Database
 from studio_core.errors import OrchestratorUnavailable
 from studio_core.lab.backends import BackendPool
 from studio_core.lab.launcher import WorkflowState
+from studio_core.lab.orchestration import TrialClip
 from studio_core.providers.fake import FakeImageBackend, FakeVideoBackend
 from studio_core.providers.registry import load_capabilities
 from tests.conftest import make_settings, make_token
@@ -37,6 +38,7 @@ class RecordingLauncher:
     sheets: list[tuple[uuid.UUID, list[uuid.UUID]]] = field(default_factory=list)
     signals: list[tuple[uuid.UUID, str]] = field(default_factory=list)
     autopilots: list[uuid.UUID] = field(default_factory=list)
+    trials: list[list[TrialClip]] = field(default_factory=list)
     episodes: list[uuid.UUID] = field(default_factory=list)  # woken
     sent: list[tuple[str, ...]] = field(default_factory=list)  # (workflow id, signal, args…)
     paused: bool = False
@@ -63,6 +65,13 @@ class RecordingLauncher:
         if self.down:
             raise OrchestratorUnavailable("cannot reach Temporal: connection refused")
         self.autopilots.append(run_id)
+
+    async def start_trials(
+        self, launch_id: uuid.UUID, clips: list[TrialClip], at_once: int
+    ) -> None:
+        if self.down:
+            raise OrchestratorUnavailable("cannot reach Temporal: connection refused")
+        self.trials.append(clips)
 
     async def wake_episode(self, episode_id: uuid.UUID) -> None:
         if self.down:

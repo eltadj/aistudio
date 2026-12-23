@@ -32,7 +32,7 @@ def test_upgrade_downgrade_upgrade(migrated_url: str) -> None:
     # 23 tables of docs/plan.md section 7, ADR 0001, the 4 of revision 2 (ADR 0004) and
     # sheet_choices (ADR 0008), asset_embeddings (ADR 0009), autopilot_runs (ADR 0012),
     # calibrations, identity_figures and identity_heads (ADR 0019)
-    assert len(models.ALL_TABLES) == 35
+    assert len(models.ALL_TABLES) == 37
 
     command.downgrade(cfg, "base")
     assert _tables(migrated_url) == set()

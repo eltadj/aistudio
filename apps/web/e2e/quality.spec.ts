@@ -120,3 +120,62 @@ test("the correction is drawn, read with the arrows and written in a table", asy
   await page.getByText("Voir les chiffres").click();
   await expect(page.getByTestId("confidence-table").getByRole("row")).toHaveCount(5);
 });
+
+test("the video models are tried, judged and watched, their price first", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/quality");
+  const panel = page.getByTestId("model-trials");
+  await expect(panel.getByTestId("who-films")).toContainText("filme tous vos plans");
+  await expect(panel).toHaveAttribute("data-running", "0", { timeout: 60_000 }); // a run before this one
+
+  const launch = panel.getByTestId("launch-trials");
+  await expect(launch).toBeEnabled();
+  await expect(panel.locator('[data-slot="cost-chip"]')).toContainText("$"); // before anything starts
+  const asked = page.waitForResponse(
+    (r) => r.url().endsWith("/api/v1/model-trials") && r.request().method() === "POST",
+  );
+  await launch.click();
+  expect((await asked).status()).toBe(202);
+  await expect(panel).not.toHaveAttribute("data-running", "0");
+  await expect(launch).toBeDisabled();
+  await expect(panel).toHaveAttribute("data-running", "0", { timeout: 60_000 });
+
+  const shots = panel.getByTestId("trial-shot");
+  await expect(shots).toHaveCount(6);
+  await expect(panel.locator('[data-testid="trial-verdict"][data-status="judged"]')).toHaveCount(6);
+  await shots.first().getByTestId("media-open").click();
+  const viewer = page.getByTestId("viewer");
+  await expect(viewer).toBeVisible();
+  const film = viewer.locator("video").first();
+  await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(4, 0);
+  await page.keyboard.press("Escape");
+  await expect(viewer).toBeHidden();
+
+  // The clips of the trials are not those of a universe: none is listed.
+  const listed = await page.request.get("/api/v1/universes");
+  expect(JSON.stringify(await listed.json())).not.toContain("studio-model-trials");
+  const axe = await new AxeBuilder({ page }).include('[data-testid="model-trials"]').analyze();
+  expect(axe.violations).toEqual([]);
+});
+
+test("a person says what the night may spend on trials", async ({ page }) => {
+  await page.goto("/quality");
+  const night = page.getByTestId("night-trials");
+  const stop = night.getByRole("button", { name: "Arrêter" });
+  await expect(night).toBeVisible();
+  if (await stop.isVisible()) await stop.click(); // left by another run
+  await expect(night).toHaveAttribute("data-allowed", "none");
+  await expect(night).toContainText("Le studio ne lance rien tout seul.");
+
+  const amount = night.getByLabel(/Au plus/);
+  await amount.fill("500");
+  await expect(night.getByText(/par nuit au plus/)).toBeVisible();
+  await expect(night.getByRole("button", { name: "Autoriser" })).toBeDisabled();
+  await amount.fill("2,5");
+  await night.getByRole("button", { name: "Autoriser" }).click();
+  await expect(night).toHaveAttribute("data-allowed", "2.5");
+  await page.reload();
+  await expect(night).toHaveAttribute("data-allowed", "2.5");
+  await stop.click();
+  await expect(night).toHaveAttribute("data-allowed", "none");
+});

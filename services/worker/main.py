@@ -26,6 +26,7 @@ from services.worker.workflows.episode_build import EpisodeBuildWorkflow
 from services.worker.workflows.generate_unit import GenerateUnitWorkflow
 from services.worker.workflows.lab_autopilot import LabAutopilotWorkflow
 from services.worker.workflows.lab_generation import LabGenerationWorkflow
+from services.worker.workflows.model_trials import ModelTrialsWorkflow
 from services.worker.workflows.nightly import NightlyWorkflow
 from studio_core import __version__
 from studio_core.agents.prompts import PromptLibrary
@@ -51,6 +52,7 @@ from studio_core.deps import StudioDeps
 from studio_core.lab.backends import BackendPool
 from studio_core.lab.launcher import connect_temporal
 from studio_core.lab.runner import GenerationRunner, LabDeps
+from studio_core.learning.canaries import load_canaries
 from studio_core.logging import configure_logging, get_logger
 from studio_core.media import MediaTools
 from studio_core.providers.budget import BudgetGuard
@@ -104,6 +106,7 @@ def studio_deps(
         voices=load_voices_config(config_dir, [m.voices for m in capabilities if m.voices]),
         qc=qc,
         learning=load_learning_config(config_dir),
+        canaries=load_canaries(config_dir),
         transcriber=transcriber(settings, qc.speech, media),
         tracker=modal_tracker(settings, qc.tracker),
         agent_max_turns=settings.agent_max_turns,
@@ -128,6 +131,7 @@ def build_worker(client: Client, task_queue: str, deps: LabDeps) -> Worker:
             GenerateUnitWorkflow,
             EpisodeBuildWorkflow,
             NightlyWorkflow,
+            ModelTrialsWorkflow,
         ],
         activities=activities,
     )
@@ -145,12 +149,14 @@ async def main() -> None:
         client = await connect_temporal(settings)
         deps = studio_deps(settings, db, S3ObjectStore.from_settings(settings))
         async with build_worker(client, settings.temporal_task_queue, deps):
+            learning = load_learning_config(settings.config_dir)
             await keep_nightly(
                 client,
                 settings.temporal_task_queue,
-                cron=load_learning_config(settings.config_dir).nightly,
+                cron=learning.nightly,
                 zone=deps.guard.config.zone,
                 config=load_workflows_config(settings.config_dir),
+                trials_at_once=learning.router.at_once,
             )
             log.info("worker.started", task_queue=settings.temporal_task_queue, version=__version__)
             await stop.wait()

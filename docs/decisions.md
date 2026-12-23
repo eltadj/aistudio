@@ -220,3 +220,6 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-23 · M9-04 · L’API connaît maintenant le service de suivi quand il est configuré : le prix annoncé d’un clip compte son contrôle comme le worker le fera.
 - 2026-12-23 · M9-06 · Les images du storyboard gardent `rules-1` : on ne juge « du premier coup » que des clips, et une seule chose change à la fois dans l’essai.
 - 2026-12-23 · M9-06 · Les clips compilés avant ce ticket gardent leurs règles : seul un clip nouveau peut recevoir une autre manière.
+- 2026-12-23 · M9-07 · Les évaluations nocturnes sont payantes : elles ne partent que si une personne autorise un montant par nuit dans « Qualité ». Sans cela, un nouveau modèle attend qu’on lance ses essais, et ne filme rien tout seul.
+- 2026-12-23 · M9-07 · Un clip que Claude n’a pas pu juger (budget atteint, film refusé) ne compte ni pour ni contre le modèle : il est essayé de nouveau la nuit suivante.
+- 2026-12-23 · M9-07 · « Génération » nomme le modèle de chaque clip seulement quand plusieurs filment l’épisode.

@@ -582,12 +582,13 @@ async def get_clips(
     """The clips as they would be made now, what each costs, and the takes there are."""
     await episode_row(session, episode_id)
     compiler = deps.compiler(session)
-    model = compiler.route()
     if not await deps.shot_lists().shots(session, episode_id):
-        return ClipsOut(clips=[], model=model.label or model.backend_id)
+        first = compiler.route()
+        return ClipsOut(clips=[], models=[first.label or first.backend_id])
     compiled = await compiler.compile(episode_id)
     known = await deps.takes(session).of_units([c.row.id for c in compiled])
     status = {c.row.key: c.row.status for c in compiled}
+    names = {m.backend_id: m.label or m.backend_id for m in deps.backends.usable("video")}
     clips = []
     for c in compiled:
         after = continues(c.row)
@@ -597,6 +598,7 @@ async def get_clips(
                 unit=await unit_out(
                     c, session, deps.backends, deps.generations(session), deps.guard, ui
                 ),
+                model=names[c.row.backend_id],
                 launched=launched,
                 after=after,
                 waits_for_previous=launched
@@ -605,7 +607,7 @@ async def get_clips(
                 takes=await takes_out(session, deps, c.row, known[c.row.id]),
             )
         )
-    return ClipsOut(clips=clips, model=model.label or model.backend_id)
+    return ClipsOut(clips=clips, models=list(dict.fromkeys(c.model for c in clips)))
 
 
 @router.get("/episodes/{episode_id}/montage", response_model=MontageOut)

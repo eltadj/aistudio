@@ -20,6 +20,7 @@ LAB_AUTOPILOT_WORKFLOW = "LabAutopilotWorkflow"
 GENERATE_UNIT_WORKFLOW = "GenerateUnitWorkflow"
 EPISODE_BUILD_WORKFLOW = "EpisodeBuildWorkflow"
 NIGHTLY_WORKFLOW = "NightlyWorkflow"
+MODEL_TRIALS_WORKFLOW = "ModelTrialsWorkflow"
 CANCEL_SIGNAL = "cancel"
 PAUSE_SIGNAL = "pause"  # CharacterSheetWorkflow: no new set starts until `resume`
 RESUME_SIGNAL = "resume"
@@ -52,6 +53,8 @@ EPISODE_MAKE = "episode_make"  # a step the studio does: the animatic, the publi
 EPISODE_STOP = "episode_stop"  # cancelled: what waits is given up
 EPISODE_FAILED = "episode_failed"  # a step broke in a way it could not write itself
 LEARN = "learn"  # what the night learns from the decisions of the day, free
+TRIALS_OPEN = "trials_open"  # the trial clips of this night, within what a person allowed
+TRIAL_JUDGE = "trial_judge"  # a trial clip is there, or never will be: what it is worth
 
 # Exception class names that end a generation at once (errors.py keeps these names). An
 # activity also marks any error that is not worth retrying as non-retryable.
@@ -80,6 +83,10 @@ def lab_autopilot_workflow_id(run_id: UUID | str) -> str:
 
 def generate_unit_workflow_id(unit_id: UUID | str) -> str:
     return f"unit-{unit_id}"
+
+
+def model_trials_workflow_id(launch_id: UUID | str) -> str:
+    return f"model-trials-{launch_id}"
 
 
 def episode_build_workflow_id(episode_id: UUID | str) -> str:
@@ -308,16 +315,61 @@ class EpisodeBuildInput:
 
 
 @dataclass(frozen=True)
+class TrialClip:
+    trial_id: str
+    generation_id: str
+
+
+@dataclass(frozen=True)
+class ModelTrialsInput:
+    """The clips that say what the video models are worth (M9-07, ADR 0020)."""
+
+    clips: list[TrialClip]
+    at_once: int
+    retry: RetryInput
+    step_timeout_s: float
+    submit_timeout_s: float
+    collect_timeout_s: float
+    perceive_timeout_s: float
+
+    @classmethod
+    def of(cls, clips: list[TrialClip], at_once: int, config: WorkflowsConfig) -> ModelTrialsInput:
+        lab = config.lab_generation
+        return cls(
+            clips=clips,
+            at_once=at_once,
+            retry=RetryInput(**config.retry.model_dump()),
+            step_timeout_s=lab.step_timeout_s,
+            submit_timeout_s=lab.submit_timeout_s,
+            collect_timeout_s=lab.collect_timeout_s,
+            perceive_timeout_s=config.perceive_timeout_s,
+        )
+
+    def child(self, generation_id: str) -> LabGenerationInput:
+        return LabGenerationInput(
+            generation_id=generation_id,
+            retry=self.retry,
+            step_timeout_s=self.step_timeout_s,
+            submit_timeout_s=self.submit_timeout_s,
+            collect_timeout_s=self.collect_timeout_s,
+        )
+
+
+@dataclass(frozen=True)
 class NightlyInput:
     """What the studio does each night, on its own (M9-05, ADR 0019)."""
 
     retry: RetryInput
     learn_timeout_s: float
+    # With no clip: how the night films those it opens (M9-07).
+    trials: ModelTrialsInput
 
     @classmethod
-    def of(cls, config: WorkflowsConfig) -> NightlyInput:
+    def of(cls, config: WorkflowsConfig, *, at_once: int) -> NightlyInput:
         return cls(
-            retry=RetryInput(**config.retry.model_dump()), learn_timeout_s=config.learn_timeout_s
+            retry=RetryInput(**config.retry.model_dump()),
+            learn_timeout_s=config.learn_timeout_s,
+            trials=ModelTrialsInput.of([], at_once, config),
         )
 
 

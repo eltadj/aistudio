@@ -58,6 +58,7 @@ const SECTIONS = [
   "release-notice",
   "costs",
   "quality",
+  "model-trials",
 ] as const;
 
 test.beforeEach(async ({ page }) => {

@@ -12,6 +12,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import pytest
 
@@ -23,6 +24,7 @@ from studio_core.errors import (
     RateLimited,
 )
 from studio_core.ir.lab import Region
+from studio_core.learning.canaries import load_canaries
 from studio_core.providers.base import (
     ErrorCode,
     JobHandle,
@@ -279,6 +281,20 @@ def test_each_route_is_priced_by_its_own_rate(wire: Wire) -> None:
     assert backend(wire).build(s, resolve(s)).estimated_cost_usd == pytest.approx(
         8 * wire.usd_per_s
     )
+
+
+@by_backend
+def test_the_trial_shots_are_asked_like_a_clip_of_an_episode(wire: Wire) -> None:
+    """M9-07: a model with a dialect films the trial shots as they are, at the price announced."""
+    canaries, model = load_canaries(CONFIG), CAPS.get(wire.backend_id)
+    for name in canaries.set.clips:
+        shown = canaries.case(name, at_most=1).shown
+        stored = {picture: (uuid4(), "a" * 64) for _, picture in shown}
+        s = canaries.request(name, model, stored)
+        request = backend(wire).build(s, resolve(s))
+        assert len(wire.images(request)) == len(shown)
+        assert wire.shape(request) == (canaries.set.seconds, "9:16")
+        assert request.estimated_cost_usd == model.video_cost(canaries.set.seconds)
 
 
 # `{images}` and `{videos}` in a message are what the model accepts; "one too many" and "all"

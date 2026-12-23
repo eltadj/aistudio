@@ -53,6 +53,7 @@ def get_studio(
         voices=state.voices_config,
         qc=state.qc_config,
         learning=state.learning_config,
+        canaries=state.canaries,
         transcriber=state.transcriber,
         tracker=state.tracker,
         agent_max_turns=settings.agent_max_turns,

@@ -645,10 +645,27 @@ create table cost_ledger (
 create table model_evals (
   backend_id text not null,
   shot_class text not null,                    -- 'cu_single', 'ms_two_chars', 'ws_location'
-  metric text not null,                        -- 'first_pass_accept', 'identity_mean'
+  metric text not null,                        -- 'first_pass_accept', 'canary_right' (ADR 0020)
   value real not null, n int not null,
   updated_at timestamptz not null default now(),
   primary key (backend_id, shot_class, metric)
+);
+
+create table model_trials (                    -- un plan d’essai filmé par un modèle (ADR 0020)
+  id uuid primary key default gen_random_uuid(),
+  backend_id text not null, model text not null,
+  canary text not null, version int not null,  -- config/evals/canaries.yaml
+  shot_class text not null,
+  generation_id uuid not null unique references generations(id),
+  status text not null default 'filming',      -- 'filming', 'judged', 'failed'
+  is_right boolean, answers int not null default 0, wrong jsonb not null default '[]',
+  created_by text not null,
+  created_at timestamptz not null default now(), judged_at timestamptz
+);
+
+create table studio_settings (                 -- ce qu’une personne règle pour tout le studio
+  key text primary key, value jsonb not null,
+  updated_by text not null, updated_at timestamptz not null default now()
 );
 
 create table chat_messages (
@@ -1378,7 +1395,7 @@ Le compilateur transforme une `StoryIR` approuvée en requêtes de fournisseurs,
 3. **`lint_shots`** : règles du canon sur les plans (ex. nombre de sécheuses contre le Stage).
 4. **`group_units`** : regrouper en `GenerationUnitIR` (algorithme ci-dessous).
 5. **`plan_references`** : un `ReferencePackage` par unité (algorithme ci-dessous).
-6. **`route`** : choisir le back end par unité (phase 2 : le plus fiable sur la classe de plan d'après `model_evals`, à coût borné ; MVP : celui de la configuration).
+6. **`route`** : choisir le back end par unité (le plus fiable sur la classe de plan d'après `model_evals`, à coût borné ; sans preuve suffisante, le premier de la configuration ; un clip déjà lancé garde le sien, ADR 0020).
 7. **`emit`** : appeler `backend.build_generate(unit, refs)` et calculer la clé de cache.
 8. **`cache_lookup`** : si `artifacts[cache_key]` existe avec une prise approuvée, réutiliser sans générer.
 
@@ -1812,6 +1829,7 @@ def plan_repair(take, defects, caps, outcomes, budget_left) -> RepairPlan:
 - Chaque verdict humain sur une prise donne une paire (`take_confidence`, accepté ou non). Une régression isotone recalibre `take_confidence` chaque nuit, dès 30 décisions et si elle réduit l’écart mesuré sur des clips non vus (ADR 0019 ; page « Qualité », S18).
 - Seuil d’envoi en revue : `take_confidence < 0,85` (à calibrer), plus 10 % d’audit aléatoire parmi les prises au-dessus.
 - La tête d’identité (perte triplet sur crops approuvés et rejetés) est ré-entraînée chaque semaine dès 200 crops labellisés par personnage, univers par univers, et n’est utilisée que si elle sépare mieux que le centroïde sur des clips mis de côté (tables `identity_figures`, `identity_heads`, ADR 0019).
+- Chaque modèle de vidéo filme les mêmes six plans d’essai (`config/evals/canaries.yaml`), jugés avec les questions de la production : un modèle ajouté à `config/capabilities.yaml` est essayé la nuit suivante sans code, dans la limite du montant qu’une personne autorise et si son prix est proche, et prend la main sur les types de plans qu’il réussit nettement mieux à un prix proche (ADR 0020).
 - Garde-fou de dérive : une image approuvée n’entre dans la capsule que si sa similarité au centroïde des ancres dépasse 0,85 ; les ancres ne sont jamais remplacées automatiquement.
 
 ## 16. API backend
@@ -1857,6 +1875,9 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | GET | `/costs?since=&universe_id=` | Ce que dit `cost_ledger` depuis une date : par jour, espace, modèle, épisode, exploration, personnage ou lieu ; chaque répartition fait le même total, celui du registre |
 | GET | `/learning` | Ce que valent les vérifications du studio : calibration avant et après, bons du premier coup, audits (ADR 0019) |
 | POST | `/learning/run` | Relire les décisions tout de suite, sans attendre la nuit (une personne) |
+| GET | `/model-trials` | Ce que vaut chaque modèle de vidéo : essais, clips gardés du premier coup, qui filme quel type de plan (ADR 0020) |
+| POST | `/model-trials/estimate`, `/model-trials` | Prix puis lancement des plans d’essai pour les modèles choisis (une personne) |
+| PUT | `/model-trials/night` | Ce que la nuit peut dépenser en essais ; `null` : rien (une personne) |
 | GET | `/health` | Base, stockage, Temporal, fournisseurs configurés |
 
 ### Routes ajoutées par la révision 2
@@ -2056,7 +2077,7 @@ Redirections permanentes depuis les routes de M2-05 et du plan initial :
 | S15 | Plan | `/e/[ep]/shot/[s]` | Prises côte à côte, courbe de dérive, piste de défauts, notes par zone et temps, références utilisées et surcharges, requête exacte, adopter une génération du Lab | M7-02, M7-03 |
 | S16 | Validation | `/inbox` | File unique, clavier d’abord : références candidates, change sets, prises, portes, arrêts d’Autopilot | M7-01 (références dès L1-08) |
 | S17 | Coûts | `/costs` | Par jour, espace (Lab, production), modèle, épisode, exploration ; totaux identiques à `cost_ledger` | M7-05 |
-| S18 | Qualité | `/quality` | Confiance du studio contre vos choix, avant et après correction ; bons du premier coup ; contrôles au hasard | M9-05 |
+| S18 | Qualité | `/quality` | Confiance du studio contre vos choix, avant et après correction ; bons du premier coup ; contrôles au hasard ; visages ; choix des références ; essais des modèles de vidéo | M9-04 à M9-07 |
 | S18 | Panneau Claude | permanent | Chat SSE, contexte de sélection, cartes, mentions, historique | L1-12 |
 | S19 | Tiroir de jobs | permanent | Progression, coût, pause, annulation, liens | U1-05 |
 | S20 | Palette ⌘K et sélecteur `@` | global | Aller à, créer, mentionner, action ; vignettes | U1-06 |
@@ -2838,7 +2859,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | M9-04 | Tête d’identité apprise (perte triplet), réentraînement hebdomadaire | Meilleure séparation que le centroïde sur le jeu de validation. État : livré le 23 décembre 2026 (ADR 0019) |
 | M9-05 | Calibration isotone de `take_confidence` + audit aléatoire 10 % | Erreur de calibration mesurée et affichée. État : livré le 23 décembre 2026 (ADR 0019) |
 | M9-06 | Planificateur de références appris (Thompson sampling) | Taux d’acceptation au premier passage ≥ rules-1 sur 50 unités en A/B. État : livré le 23 décembre 2026 (ADR 0019) |
-| M9-07 | Routeur et `model_evals` avec évaluations canari nocturnes | Un nouveau modèle ajouté au YAML est évalué sans code |
+| M9-07 | Routeur et `model_evals` avec évaluations canari nocturnes | Un nouveau modèle ajouté au YAML est évalué sans code. État : livré le 23 décembre 2026 (ADR 0020) |
 
 ## 21. Fichier CLAUDE.md pour l’agent de code
 

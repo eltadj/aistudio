@@ -18,6 +18,7 @@ import { useLearnNow, useLearning } from "@/lib/learning-queries";
 import { toast } from "@/lib/toast";
 import { useNow } from "@/lib/use-now";
 import { ConfidenceChart, ConfidenceTable } from "./confidence-chart";
+import { ModelTrialsPanel } from "./model-trials";
 
 function errorText(error: unknown): string {
   return error instanceof ApiError ? error.message : "Le studio ne répond pas.";
@@ -70,6 +71,7 @@ export function QualityScreen() {
           <ConfidenceSection learning={learning.data} now={now} />
           <FacesSection faces={learning.data.faces} />
           <ReferencesSection choice={learning.data.references} />
+          <ModelTrialsPanel />
         </>
       ) : (
         !learning.isError && (

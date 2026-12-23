@@ -54,6 +54,7 @@ from studio_core.errors import ChangeSetInvalid, InvalidInput, NotFound
 from studio_core.ids import uuid7
 from studio_core.ir.base import MAX_EPISODE, end_of_episode, story_pos
 from studio_core.lab.style import StyleService
+from studio_core.learning.canaries import UNIVERSE as TRIALS
 from studio_core.ledger.changesets import ChangeSetService
 from studio_core.ledger.events import EntityCreated, EventOp
 from studio_core.ledger.lint.rules import parse_rules, rule_refs
@@ -82,8 +83,13 @@ async def list_universes(
     cursor: CursorQuery = None,
     limit: LimitQuery = DEFAULT_LIMIT,
 ) -> Page[UniverseOut]:
-    """Oldest first; `slug` finds one universe by its slug."""
-    stmt = select(models.Universe).order_by(models.Universe.created_at, models.Universe.id)
+    """Oldest first; `slug` finds one universe by its slug. That of the trial clips of the models
+    is not one of the creator's: « Qualité » shows them."""
+    stmt = (
+        select(models.Universe)
+        .where(models.Universe.slug != TRIALS)
+        .order_by(models.Universe.created_at, models.Universe.id)
+    )
     if slug is not None:
         stmt = stmt.where(models.Universe.slug == slug)
     if (after := decode_cursor(cursor, 2)) is not None:

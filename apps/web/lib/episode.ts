@@ -728,3 +728,10 @@ export function referenceItem(
     reason: "choisie pour ce plan",
   };
 }
+
+const NAMES = new Intl.ListFormat("fr", { type: "conjunction" });
+
+/** « Muse Video 2 et Seedance 2.5 ». */
+export function listNames(names: readonly string[]): string {
+  return NAMES.format(names);
+}

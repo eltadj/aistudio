@@ -67,6 +67,7 @@ import {
 import { ReleaseNoticeView } from "@/components/frame/release-notice";
 import { CostDemo } from "./cost-demo";
 import { LearningDemo } from "./learning-demo";
+import { ModelTrialsDemo } from "./model-trials-demo";
 import { HomePartsDemo, StartFormDemo } from "./start-demo";
 import { VoiceStudioDemo } from "./voice-demo";
 import { CanonStepDemo, ToastDemo } from "./canon-demo";
@@ -1042,6 +1043,14 @@ export function Gallery() {
         note="Avant trente décisions, le studio dit où il en est. Ensuite il montre à quel point il se croyait sûr, ce que la personne a gardé, et la correction qu’il en tire. Un point se lit à la souris ou aux flèches ; les chiffres sont dans le tableau."
       >
         <LearningDemo />
+      </Section>
+
+      <Section
+        id="model-trials"
+        title="Qualité : quel modèle de vidéo filme le mieux ?"
+        note="Les mêmes plans pour chaque modèle, jugés comme les clips d’un épisode. Le premier filme tout tant qu’un autre ne fait pas nettement mieux à un prix proche. Rien ne se lance tout seul : le prix d’abord, et un montant autorisé pour la nuit."
+      >
+        <ModelTrialsDemo />
       </Section>
     </main>
   );

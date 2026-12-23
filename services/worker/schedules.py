@@ -36,13 +36,17 @@ async def keep_nightly(
     cron: str,
     zone: ZoneInfo,
     config: WorkflowsConfig,
+    trials_at_once: int,
     schedule_id: str = NIGHTLY_SCHEDULE,
 ) -> bool:
     """Create the schedule, or bring it up to date. A Temporal that refuses it does not keep the
     worker from working: False, and the reason is in the log."""
     wanted = Schedule(
         action=ScheduleActionStartWorkflow(
-            NIGHTLY_WORKFLOW, NightlyInput.of(config), id=schedule_id, task_queue=task_queue
+            NIGHTLY_WORKFLOW,
+            NightlyInput.of(config, at_once=trials_at_once),
+            id=schedule_id,
+            task_queue=task_queue,
         ),
         spec=ScheduleSpec(cron_expressions=[cron], time_zone_name=zone.key),
         policy=SchedulePolicy(overlap=ScheduleOverlapPolicy.SKIP, catchup_window=CATCH_UP),

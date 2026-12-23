@@ -90,6 +90,7 @@ class Case:
     shot: ShotIR
     questions: list[Question]
     references: list[tuple[str, str]]  # the label and the file of each official reference
+    shown: list[tuple[str, str]]  # the same by slug
     wrong: frozenset[int]
     either: frozenset[int]
 
@@ -98,13 +99,13 @@ def _ref(slug: str) -> EntityRef:
     return EntityRef(entity_id=entity_id(slug), slug=slug)
 
 
-def case(of: JudgeSet, picture: Picture, *, at_most: int) -> Case:
+def case(of: JudgeSet, picture: Picture, *, at_most: int, seconds: float = 5) -> Case:
     shot_id = "ep1.sh01"
     promised: list[tuple[str, PredicateKind, str]] = [(who, "present", "") for who in picture.shows]
     shot = ShotIR(
         shot_id=shot_id,
         time=StoryTime(episode=1, scene=1),
-        duration_s=5,
+        duration_s=seconds,
         camera=CameraSpec(framing=picture.framing),
         location=_ref(of.place),
         placements=[Placement(entity=_ref(who)) for who in picture.shows],
@@ -135,6 +136,7 @@ def case(of: JudgeSet, picture: Picture, *, at_most: int) -> Case:
         shot=shot,
         questions=asked,
         references=[(f"{who.name}, {who.kind}", image) for who, image in people],
+        shown=[(slug, of.known[slug].image or "") for slug in shown],
         wrong=_numbers(picture, picture.wrong, asked),
         either=_numbers(picture, picture.either, asked),
     )

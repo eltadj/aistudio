@@ -141,6 +141,7 @@ EXPLORATION_KINDS = ("character", "location", "prop", "outfit", "voice", "scene"
 EXPLORATION_STATUSES = ("active", "archived")
 AUTOPILOT_STATUSES = ("running", "paused", "stopped", "completed", "cancelled")
 AUTOPILOT_OPEN = ("running", "paused", "stopped")  # one at most per exploration
+TRIAL_STATUSES = ("filming", "judged", "failed")
 GENERATION_MEDIA = ("image", "video", "audio")
 GENERATION_OPERATORS = (
     "generate",
@@ -1013,6 +1014,47 @@ class ModelEval(Base):
     metric: Mapped[str] = mapped_column(Text, primary_key=True)
     value: Mapped[float] = mapped_column(REAL, nullable=False)
     n: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class ModelTrial(Base):
+    """A video model filmed on one of the shots every model gets (M9-07, ADR 0020)."""
+
+    __tablename__ = "model_trials"
+    __table_args__ = (
+        CheckConstraint(_in("status", TRIAL_STATUSES), name="model_trials_status_check"),
+        CheckConstraint("(status = 'judged') = (is_right IS NOT NULL)", name="model_trials_check"),
+        Index("model_trials_last_idx", "backend_id", "canary", text("created_at DESC")),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    backend_id: Mapped[str] = mapped_column(Text, nullable=False)
+    model: Mapped[str] = mapped_column(Text, nullable=False)
+    canary: Mapped[str] = mapped_column(Text, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    shot_class: Mapped[str] = mapped_column(Text, nullable=False)
+    generation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID, _fk("generations.id"), nullable=False, unique=True
+    )
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="filming")
+    is_right: Mapped[bool | None] = mapped_column(Boolean)
+    answers: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    wrong: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default="[]")
+    created_by: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+    judged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class StudioSetting(Base):
+    """What a person set for the whole studio, from the interface."""
+
+    __tablename__ = "studio_settings"
+
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    value: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    updated_by: Mapped[str] = mapped_column(Text, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

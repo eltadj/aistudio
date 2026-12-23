@@ -232,15 +232,17 @@ class ProductionAgents:
         )
 
     async def run[T: BaseModel, U](
-        self, prepared: PreparedCall[T, U], *, episode_id: UUID
+        self, prepared: PreparedCall[T, U], *, episode_id: UUID | None = None
     ) -> AgentRun[U]:
+        """On the budget of an episode, or on that of the Lab (the trials of a model, M9-07)."""
         if self.llm is None:
             raise ProviderUnavailable(
                 "Claude is not configured here (ANTHROPIC_API_KEY is not set)", retryable=False
             )
-        call = prepared.call.model_copy(
-            update={"metadata": {**prepared.call.metadata, "episode_id": str(episode_id)}}
-        )
+        call = prepared.call
+        if episode_id is not None:
+            about = {**call.metadata, "episode_id": str(episode_id)}
+            call = call.model_copy(update={"metadata": about})
         return await run_structured(
             self.llm,
             self.budget,
@@ -250,7 +252,7 @@ class ProductionAgents:
             check=prepared.check,
             what=prepared.what,
             max_attempts=self.config.production.max_attempts,
-            scope="episode",
+            scope="lab" if episode_id is None else "episode",
             episode_id=episode_id,
         )
 

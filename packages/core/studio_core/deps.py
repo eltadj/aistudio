@@ -26,6 +26,7 @@ from studio_core.lab.assist import AssistService
 from studio_core.lab.generations import GenerationService
 from studio_core.lab.runner import LabDeps
 from studio_core.lab.voices import VoiceStudio
+from studio_core.learning.canaries import Canaries, ModelTrials
 from studio_core.learning.service import LearningService
 from studio_core.perception.identity import Tracker
 from studio_core.perception.speech import Transcriber
@@ -61,6 +62,7 @@ class StudioDeps(LabDeps):
     qc: QcConfig | None = None
     learning: LearningConfig | None = None
     transcriber: Transcriber | None = None
+    canaries: Canaries | None = None  # the shots every video model is tried on (M9-07)
     tracker: Tracker | None = None  # figures followed on a GPU (infra/modal/track.py)
     agent_max_turns: int = 12
 
@@ -101,7 +103,7 @@ class StudioDeps(LabDeps):
             lab=self.presets.references,
             production=self.production,
             amendment=self.presets.amendment,
-            learning=self.learning.references if self.learning else None,
+            learning=self.learning,
         )
 
     def voice_studio(self, session: AsyncSession) -> VoiceStudio:
@@ -154,6 +156,9 @@ class StudioDeps(LabDeps):
         if self.learning is None:
             raise ConfigError("the configuration of the learning was not given to this process")
         return LearningService(session, self.learning)
+
+    def trials(self) -> ModelTrials:
+        return ModelTrials(self)
 
     def adoption(self, session: AsyncSession) -> Adoption:
         return Adoption(session, self)

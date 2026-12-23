@@ -711,6 +711,7 @@ class ClipOut(BaseModel):
     """A clip of the episode and everything made for it."""
 
     unit: UnitOut
+    model: str = Field(description="The video model that films it, by its name")
     launched: bool = Field(description="Asked for, as it is now")
     after: str | None = Field(description="It starts from the last image of this clip")
     waits_for_previous: bool = Field(description="Launched, until that clip is chosen")
@@ -719,7 +720,7 @@ class ClipOut(BaseModel):
 
 class ClipsOut(BaseModel):
     clips: list[ClipOut]
-    model: str = Field(description="The video model that films, by its name")
+    models: list[str] = Field(description="The video models that film, by their names")
 
 
 def references_of(

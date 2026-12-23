@@ -44,4 +44,20 @@ references:
       label: Plus d’images des personnages
       quota: { character: 6, creature: 6, location: 2, prop: 1, outfit: 2 }
 
+# Which video model films a clip (M9-07, ADR 0020). The first one of config/capabilities.yaml, until
+# another does better on that kind of shot for a price that stays close.
+router:
+  needed: 6 # clips that speak for a model before it is compared
+  prior: 4 # how many clips « what it does on every kind of shot » counts for
+  canary_weight: 0.5 # a trial clip, next to a clip of an episode a person decided on
+  min_gain: 0.1 # it films this kind of shot right this much more often
+  max_cost: 1.5 # times the price of the first model, at most
+  days: 180 # the clips of episodes that count
+  # The trial clips (config/evals/canaries.yaml), paid: launched by a person, or at night up to
+  # the amount a person set.
+  every_days: 30 # a model already tried is tried again
+  rounds: 2 # the last ones that count, for each shot
+  at_once: 3
+  max_night_usd: 20
+
 first_pass_days: 90 # « right the first time », over the last days

@@ -297,6 +297,23 @@ class ReferenceLearningConfig(BaseModel):
         return self
 
 
+class RouterConfig(BaseModel):
+    """Which video model films a clip, and how each is tried (M9-07, ADR 0020)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    needed: float = Field(gt=0)
+    prior: float = Field(gt=0)
+    canary_weight: float = Field(gt=0, le=1)
+    min_gain: float = Field(ge=0, lt=1)
+    max_cost: float = Field(ge=1)
+    days: int = Field(ge=1)
+    every_days: int = Field(ge=1)
+    rounds: int = Field(ge=1)
+    at_once: int = Field(ge=1, le=10)
+    max_night_usd: float = Field(gt=0)
+
+
 class LearningConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -304,6 +321,7 @@ class LearningConfig(BaseModel):
     confidence: ConfidenceConfig
     identity_head: HeadConfig
     references: ReferenceLearningConfig
+    router: RouterConfig
     first_pass_days: int = Field(ge=1)
 
 

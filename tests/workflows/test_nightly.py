@@ -4,18 +4,27 @@ the lessons it draws. Nothing here is paid: a night reads the database."""
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+from sqlalchemy import select
 from temporalio.client import Client
 from temporalio.worker import Worker
 
+from scripts.fake_showrunner import judge_clip
+from services.worker.activities.lab import LabActivities
 from services.worker.activities.learning import LearningActivities
 from services.worker.schedules import keep_nightly
+from services.worker.workflows.lab_generation import LabGenerationWorkflow
+from services.worker.workflows.model_trials import ModelTrialsWorkflow
 from services.worker.workflows.nightly import NightlyWorkflow
 from studio_core.config import load_workflows_config
+from studio_core.db import models
 from studio_core.lab.orchestration import NIGHTLY_WORKFLOW, NightlyInput
+from studio_core.lab.runner import GenerationRunner
+from studio_core.learning.router import CANARY
 from tests.integration.conftest import lab as lab
 from tests.integration.test_episode_compiler import studio as studio
 from tests.integration.test_episodes_api import Desk
@@ -27,6 +36,10 @@ CONFIG = load_workflows_config(Path(__file__).resolve().parents[2] / "config")
 PARIS = ZoneInfo("Europe/Paris")
 
 
+def judge_all_right(desk: Desk) -> None:
+    desk.llm.on(purpose="production.judge_clip", respond=judge_clip)
+
+
 async def test_a_night_reads_the_decisions(desk: Desk, temporal_client: Client) -> None:
     queue = f"nightly-{uuid.uuid4().hex}"
     activities = LearningActivities(desk.deps)
@@ -34,11 +47,40 @@ async def test_a_night_reads_the_decisions(desk: Desk, temporal_client: Client) 
         temporal_client,
         task_queue=queue,
         workflows=[NightlyWorkflow],
-        activities=[activities.learn],
+        activities=activities.all(),
     ):
         await temporal_client.execute_workflow(
-            NIGHTLY_WORKFLOW, NightlyInput.of(CONFIG), id=queue, task_queue=queue
+            NIGHTLY_WORKFLOW, NightlyInput.of(CONFIG, at_once=2), id=queue, task_queue=queue
         )
+
+
+async def test_a_night_tries_the_models_a_person_allows(
+    desk: Desk, temporal_client: Client
+) -> None:
+    """M9-07: each trial shot is filmed, a few at once, judged, and the marks are written."""
+    judge_all_right(desk)
+    async with desk.deps.db.session() as s:
+        await desk.deps.trials().set_night(s, Decimal(5), by="creator@example.com")
+    queue = f"nightly-{uuid.uuid4().hex}"
+    async with Worker(
+        temporal_client,
+        task_queue=queue,
+        workflows=[NightlyWorkflow, ModelTrialsWorkflow, LabGenerationWorkflow],
+        activities=[
+            *LearningActivities(desk.deps).all(),
+            *LabActivities(GenerationRunner(desk.deps)).all(),
+        ],
+    ):
+        await temporal_client.execute_workflow(
+            NIGHTLY_WORKFLOW, NightlyInput.of(CONFIG, at_once=2), id=queue, task_queue=queue
+        )
+    async with desk.deps.db.session() as s:
+        trials = list(await s.scalars(select(models.ModelTrial)))
+        marks = list(await s.scalars(select(models.ModelEval)))
+    shots = desk.deps.trials().canaries.set.clips
+    assert sorted(t.canary for t in trials) == sorted(shots)
+    assert {(t.status, t.is_right) for t in trials} == {("judged", True)}
+    assert {(m.metric, m.value, m.n) for m in marks} == {(CANARY, 1.0, 1)}
 
 
 async def test_the_appointment_is_kept_up_to_date(temporal_client: Client) -> None:
@@ -48,7 +90,13 @@ async def test_the_appointment_is_kept_up_to_date(temporal_client: Client) -> No
 
     async def keep(cron: str) -> bool:
         return await keep_nightly(
-            temporal_client, name, cron=cron, zone=PARIS, config=CONFIG, schedule_id=name
+            temporal_client,
+            name,
+            cron=cron,
+            zone=PARIS,
+            config=CONFIG,
+            trials_at_once=2,
+            schedule_id=name,
         )
 
     handle = temporal_client.get_schedule_handle(name)

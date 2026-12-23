@@ -3,7 +3,15 @@
 import { Check, RefreshCw, X } from "lucide-react";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { type Episode, type Take, isClosed, shownTake, takeWorking, theClip } from "@/lib/episode";
+import {
+  type Episode,
+  type Take,
+  isClosed,
+  listNames,
+  shownTake,
+  takeWorking,
+  theClip,
+} from "@/lib/episode";
 import {
   useClips,
   useJudgeDefect,
@@ -88,10 +96,10 @@ export function ClipsTab({ episode }: { episode: Episode }) {
   }
   return (
     <div className="flex flex-col gap-4">
-      {query.data.model && (
+      {query.data.models.length > 0 && (
         <p className="text-sm text-ink-muted" data-testid="clips-model">
-          {clips.length} clip{clips.length > 1 ? "s" : ""} avec {query.data.model}, son compris. Les
-          références de chaque plan partent avec lui.
+          {clips.length} clip{clips.length > 1 ? "s" : ""} avec {listNames(query.data.models)}, son
+          compris. Les références de chaque plan partent avec lui.
         </p>
       )}
       {(review.error ?? judge.error) && (
@@ -112,6 +120,7 @@ export function ClipsTab({ episode }: { episode: Episode }) {
                 clip={clip}
                 plan={plan}
                 aspect={aspect}
+                sayModel={query.data.models.length > 1}
                 shown={shown}
                 busy={review.isPending}
                 readOnly={readOnly}

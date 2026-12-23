@@ -547,3 +547,28 @@ test("T2: the episode is in the accounts too, to the cent", async () => {
     `${billed(report)} appels retrouvés chez fal, 0 corrigé`,
   );
 });
+
+test("T3: the video models are tried on the real requests, and the cheap one films", async () => {
+  test.setTimeout(180_000);
+  await rail("Qualité").click();
+  const panel = page.getByTestId("model-trials");
+  // Seedance is there, six times dearer: it is said, and it is not ticked.
+  await expect(panel.getByRole("checkbox", { name: "Essayer Muse Video 2" })).toBeChecked();
+  await expect(panel.getByRole("checkbox", { name: "Essayer Seedance 2.5" })).not.toBeChecked();
+  await expect(panel).toContainText("6 fois plus cher : jamais choisi tout seul");
+  await panel.getByTestId("launch-trials").click();
+  const confirm = panel.getByRole("button", { name: /^Confirmer/ });
+  await expect(confirm).toBeVisible(); // six clips cost more than a dollar
+  await confirm.click();
+  await expect(panel).not.toHaveAttribute("data-running", "0");
+  await expect(panel).toHaveAttribute("data-running", "0", { timeout: 150_000 });
+  await expect(panel.locator('[data-testid="trial-verdict"][data-status="judged"]')).toHaveCount(6);
+  await expect(panel.getByTestId("who-films")).toContainText(
+    "Muse Video 2 (fal) filme tous vos plans.",
+  );
+  // They are paid like the rest, on a line of their own.
+  const report = await api<Report>("/api/v1/costs");
+  expect(report.totals.reserved_usd).toBe(0);
+  const budget = await api<Budget>("/api/v1/budget");
+  expect(budget.daily.spent_usd).toBeCloseTo(report.totals.spent_usd, 4);
+});

@@ -41,7 +41,7 @@ from studio_core.compiler.references import (
     plan_references,
 )
 from studio_core.compiler.units import group_units
-from studio_core.config import LabReferencesConfig, ProductionConfig, ReferenceLearningConfig
+from studio_core.config import LabReferencesConfig, LearningConfig, ProductionConfig
 from studio_core.db import models
 from studio_core.errors import ConfigError, InvalidInput, NotFound
 from studio_core.ir.generation import GenerationUnitIR, ReferenceItem, RefRole
@@ -62,6 +62,7 @@ from studio_core.lab.references import (
 from studio_core.lab.style import style_guide
 from studio_core.learning.outcomes import people_among, unit_class
 from studio_core.learning.references import ReferenceLearning, ReferencePolicy, settings_of
+from studio_core.learning.router import Router, can_film, marks_of
 from studio_core.ledger.projections import EntityState, Projector, WorldState
 from studio_core.production.pictures import key_images
 from studio_core.providers.base import ModelCapabilities
@@ -153,7 +154,7 @@ class EpisodeCompiler:
         lab: LabReferencesConfig,
         production: ProductionConfig,
         amendment: str = "{instruction}",
-        learning: ReferenceLearningConfig | None = None,
+        learning: LearningConfig | None = None,
     ) -> None:
         self.session = session
         self.assets = assets
@@ -163,18 +164,44 @@ class EpisodeCompiler:
         self.amendment = amendment
         self.graph = BuildGraph(session)
         self.learning = learning
-        self._policy: ReferencePolicy | None = None  # read once, for the clips that are new
+        # Both read once, for the clips that are new.
+        self._policy: ReferencePolicy | None = None
+        self._router: Router | None = None
 
     # ------------------------------------------------------------------ the model
     def route(self) -> ModelCapabilities:
-        """`route`: the first video model available that can film an episode, in the order of
-        config/capabilities.yaml (the choice by shot class comes with M9)."""
-        for model in self.backends.usable("video"):
-            if model.prompt_dialect is not None:
-                return model
-        raise ConfigError(
-            "Aucun modèle de vidéo n’est configuré : ajoutez sa clé dans les réglages"
-        )
+        """The first video model available that can film an episode, in the order of
+        config/capabilities.yaml: its limits group the shots into clips."""
+        return self._filming()[0]
+
+    def _filming(self) -> list[ModelCapabilities]:
+        found = [m for m in self.backends.usable("video") if m.prompt_dialect is not None]
+        if not found:
+            raise ConfigError(
+                "Aucun modèle de vidéo n’est configuré : ajoutez sa clé dans les réglages"
+            )
+        return found
+
+    async def route_unit(
+        self, unit: GenerationUnitIR, row: models.GenerationUnit
+    ) -> ModelCapabilities:
+        """`route`: the model that films this clip, the most reliable for its kind of shot at a
+        close price (M9-07). A clip already launched keeps the one it was launched with."""
+        films = self._filming()
+        if row.launched_key:
+            for model in films:
+                if model.backend_id == row.backend_id:
+                    return model
+        able = [m for m in films if m is films[0] or can_film(m, unit)]
+        if self.learning is None or len(able) == 1:
+            return able[0]
+        if self._router is None:
+            self._router = Router(self.learning.router, await marks_of(self.session))
+        return self._router.choose(able, await self._class_of(unit))
+
+    async def _class_of(self, unit: GenerationUnitIR) -> str:
+        placed = {p.entity.entity_id for s in unit.shots for p in s.placements}
+        return unit_class(unit.shots, await people_among(self.session, placed))
 
     # ------------------------------------------------------------------ reading
     async def _episode(self, episode_id: UUID, *, lock: bool = False) -> _Episode:
@@ -256,7 +283,8 @@ class EpisodeCompiler:
         rows = await self._rows(episode, units, known, model)
         compiled: list[CompiledUnit] = []
         for unit, row in zip(units, rows, strict=True):
-            compiled.append(await self._compile(episode, unit, row, model, rows))
+            filmed_by = await self.route_unit(unit, row)
+            compiled.append(await self._compile(episode, unit, row, filmed_by, rows))
         await self.graph.record(episode_graph([(c.node, c.unit.shots) for c in compiled]))
         await self.session.flush()
         return compiled
@@ -272,7 +300,7 @@ class EpisodeCompiler:
         if len(members) != len(before.shot_ids):
             raise InvalidInput("Les plans de ce clip ont changé : recompilez l’épisode")
         unit = before.model_copy(update={"shots": members})
-        done = await self._compile(episode, unit, row, self.route(), rows)
+        done = await self._compile(episode, unit, row, await self.route_unit(unit, row), rows)
         await self.graph.record(episode_graph([(done.node, done.unit.shots)]))
         await self.session.flush()
         return done
@@ -412,7 +440,7 @@ class EpisodeCompiler:
         shots = [s for s in whole.shots if s.shot_id in shot_ids]
         if not shots:
             raise NotFound(f"no shot {', '.join(shot_ids)} in this clip")
-        model = self.route()
+        model = await self.route_unit(whole, row)
         assert model.duration_s is not None
         length = max(model.duration_s.min, min(model.duration_s.max, math.ceil(seconds - 1e-6)))
         unit = whole.model_copy(
@@ -541,10 +569,9 @@ class EpisodeCompiler:
         if self.learning is None:
             return PLANNER_VERSION
         if self._policy is None:
-            self._policy = await ReferenceLearning(self.session, self.learning).policy()
-        placed = {p.entity.entity_id for s in unit.shots for p in s.placements}
-        people = await people_among(self.session, placed)
-        return self._policy.choose(unit_id, unit_class(unit.shots, people))
+            learned = ReferenceLearning(self.session, self.learning.references)
+            self._policy = await learned.policy()
+        return self._policy.choose(unit_id, await self._class_of(unit))
 
     async def _plan(
         self,
@@ -585,7 +612,9 @@ class EpisodeCompiler:
             members,
             time_of_day="day" if scene is None else scene.time_of_day,
             limits=limits,
-            config=settings_of(planner, self.learning, self.lab),
+            config=settings_of(
+                planner, self.learning.references if self.learning else None, self.lab
+            ),
             planner_version=planner,
             rules=self.production.references,
             style=episode.style,

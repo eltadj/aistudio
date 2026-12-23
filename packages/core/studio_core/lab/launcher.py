@@ -25,16 +25,20 @@ from studio_core.lab.orchestration import (
     EPISODE_BUILD_WORKFLOW,
     LAB_AUTOPILOT_WORKFLOW,
     LAB_GENERATION_WORKFLOW,
+    MODEL_TRIALS_WORKFLOW,
     STATUS_QUERY,
     WAKE_SIGNAL,
     CharacterSheetInput,
     EpisodeBuildInput,
     LabAutopilotInput,
     LabGenerationInput,
+    ModelTrialsInput,
+    TrialClip,
     character_sheet_workflow_id,
     episode_build_workflow_id,
     lab_autopilot_workflow_id,
     lab_generation_workflow_id,
+    model_trials_workflow_id,
 )
 from studio_core.logging import get_logger
 from studio_core.settings import Settings
@@ -63,6 +67,10 @@ class GenerationLauncher(Protocol):
         ...
 
     async def start_autopilot(self, run_id: UUID) -> None: ...
+
+    async def start_trials(self, launch_id: UUID, clips: list[TrialClip], at_once: int) -> None:
+        """The trial clips of the video models (M9-07)."""
+        ...
 
     async def wake_episode(self, episode_id: UUID) -> None:
         """Something changed in the database: the workflow of the episode reads it again, and is
@@ -162,6 +170,22 @@ class TemporalLauncher:
         except RPCError as exc:
             raise OrchestratorUnavailable(f"cannot start the Autopilot: {exc.message}") from exc
         log.info("lab.autopilot_started", run_id=str(run_id))
+
+    async def start_trials(self, launch_id: UUID, clips: list[TrialClip], at_once: int) -> None:
+        client = await self._get_client()
+        try:
+            await client.start_workflow(
+                MODEL_TRIALS_WORKFLOW,
+                ModelTrialsInput.of(clips, at_once, self.config),
+                id=model_trials_workflow_id(launch_id),
+                task_queue=self.task_queue,
+            )
+        except WorkflowAlreadyStartedError:
+            log.info("models.trials_already_started", launch_id=str(launch_id))
+            return
+        except RPCError as exc:
+            raise OrchestratorUnavailable(f"cannot start the trials: {exc.message}") from exc
+        log.info("models.trials_started", launch_id=str(launch_id), clips=len(clips))
 
     async def wake_episode(self, episode_id: UUID) -> None:
         client = await self._get_client()

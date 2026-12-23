@@ -255,6 +255,7 @@ export const take = (status: Take["status"], over: Partial<Take> = {}): Take => 
 });
 function clip(over: Partial<Clip> = {}, status = "planned"): Clip {
   return {
+    model: "Muse Video 2",
     unit: {
       id: `unit-${status}`,
       episode_id: "ep-demo",

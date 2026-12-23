@@ -42,6 +42,7 @@ from services.api.routers import (
     stages,
     stream,
     takes,
+    trials,
     units,
     universes,
     voices,
@@ -70,6 +71,7 @@ from studio_core.costs import FalPlatform
 from studio_core.db.session import Database
 from studio_core.lab.backends import BackendPool
 from studio_core.lab.launcher import GenerationLauncher, TemporalLauncher, connect_temporal
+from studio_core.learning.canaries import load_canaries
 from studio_core.logging import configure_logging, get_logger
 from studio_core.media import MediaTools
 from studio_core.providers.llm import LLMClient
@@ -126,6 +128,7 @@ def create_app(
         )
         app.state.qc_config = load_qc_config(s.config_dir)
         app.state.learning_config = load_learning_config(s.config_dir)
+        app.state.canaries = load_canaries(s.config_dir)
         app.state.tracker = modal_tracker(s, app.state.qc_config.tracker)
         app.state.transcriber = transcriber(
             s, app.state.qc_config.speech, MediaTools(app.state.assets_config.media)
@@ -216,6 +219,7 @@ def create_app(
     api.include_router(stages.router)
     api.include_router(review.router)
     api.include_router(learning.router)
+    api.include_router(trials.router)
     api.include_router(assist.router)
     api.include_router(chat.router)
     api.include_router(stream.router)

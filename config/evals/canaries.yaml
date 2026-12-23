@@ -1,0 +1,40 @@
+# The trial clips every video model films (docs/plan.md 15; ticket M9-07): the same few shots, on the
+# drawn references of config/evals/judge.yaml, asked the way an episode asks for its clips and judged
+# with the questions of production. A model added to config/capabilities.yaml gets them as it is:
+# no code. Another `version` films them all again.
+version: 1
+seconds: 4 # the shortest every model takes
+clips:
+  smile:
+    label: Un visage
+    framing: close_up
+    shows: [mira]
+    says: "Mira looks at the camera, then smiles."
+    asks: [[mira, wears, raincoat], [mira, expression, joy]]
+  wave:
+    label: Un geste
+    framing: medium
+    shows: [gus]
+    says: "Gus stands still and waves with one arm."
+  together:
+    label: Deux personnages
+    framing: medium
+    shows: [mira, gus]
+    says: "Mira stands on the left and Gus on the right. They look at each other."
+    asks: [[mira, wears, raincoat], [mira, left_of, gus]]
+  walk:
+    label: Une marche à deux
+    framing: wide
+    shows: [mira, gus]
+    says: "Mira and Gus walk side by side towards the washing machines."
+    asks: [[mira, wears, raincoat]]
+  lantern:
+    label: Un objet
+    framing: insert
+    shows: [lantern]
+    says: "The lantern stands on a washing machine, its light flickers."
+  place:
+    label: Un lieu vide
+    framing: wide
+    shows: []
+    says: "The laundromat is empty. The camera moves slowly forward."
