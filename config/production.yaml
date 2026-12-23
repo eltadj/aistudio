@@ -29,6 +29,16 @@ storyboard:
   fps: 24
   line_gap_s: 0.25 # à calibrer
 
+# The stage of a place, in metres (docs/plan.md 17.12, ADR 0018).
+stage:
+  room: { width: 8, depth: 6, height: 3, walls: true }
+  # The height of whoever the canon gives none (`height_cm` in what never changes, or a
+  # proportion between two of them).
+  heights_m: { character: 1.6, creature: 0.8, prop: 0.3 }
+  # The height of a whole body over that of the picture: a wide shot holds all of it, a close-up
+  # a fifth. From the widest to the closest, à calibrer; beyond, an extreme close-up.
+  framings: { wide: 1.05, medium_wide: 1.6, medium: 2.5, medium_close_up: 3.8, close_up: 7 }
+
 # The takes of a clip (docs/plan.md 13 and 19).
 takes:
   max_per_unit: 4 # à calibrer

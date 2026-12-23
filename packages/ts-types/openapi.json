@@ -828,6 +828,87 @@
         "title": "BeatIR",
         "type": "object"
       },
+      "Block": {
+        "additionalProperties": false,
+        "description": "A piece of furniture, a machine, a door: a grey volume standing on the floor.",
+        "properties": {
+          "depth": {
+            "default": 1,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Depth",
+            "type": "number"
+          },
+          "height": {
+            "default": 1,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Height",
+            "type": "number"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "shape": {
+            "default": "box",
+            "enum": [
+              "box",
+              "cylinder"
+            ],
+            "title": "Shape",
+            "type": "string"
+          },
+          "turn_deg": {
+            "default": 0,
+            "maximum": 360.0,
+            "minimum": -360.0,
+            "title": "Turn Deg",
+            "type": "number"
+          },
+          "width": {
+            "default": 1,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Width",
+            "type": "number"
+          },
+          "x": {
+            "default": 0,
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "default": 0,
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Y",
+            "type": "number"
+          },
+          "z": {
+            "default": 0,
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Z",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Block",
+        "type": "object"
+      },
       "Brief": {
         "additionalProperties": false,
         "description": "`explorations.brief`: what the person wrote (mentions included) and imported.",
@@ -10802,6 +10883,44 @@
         "title": "MapVersionOut",
         "type": "object"
       },
+      "Mark": {
+        "additionalProperties": false,
+        "description": "Where somebody stands or something lies. Shots name it (`Placement.mark`).",
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "x": {
+            "default": 0,
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "default": 0,
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Y",
+            "type": "number"
+          },
+          "z": {
+            "default": 0,
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Z",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "Mark",
+        "type": "object"
+      },
       "MentionOut": {
         "properties": {
           "capsule_version": {
@@ -11835,6 +11954,47 @@
         "title": "ParamOut",
         "type": "object"
       },
+      "Placed": {
+        "additionalProperties": false,
+        "description": "Somebody in a view: which part of the picture they take. Out of it counts too.",
+        "properties": {
+          "bottom": {
+            "title": "Bottom",
+            "type": "number"
+          },
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "mark": {
+            "title": "Mark",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "top": {
+            "title": "Top",
+            "type": "number"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          }
+        },
+        "required": [
+          "entity_id",
+          "slug",
+          "mark",
+          "x",
+          "top",
+          "bottom"
+        ],
+        "title": "Placed",
+        "type": "object"
+      },
       "Placement": {
         "additionalProperties": false,
         "properties": {
@@ -11953,6 +12113,58 @@
           "usd"
         ],
         "title": "PlannedStepOut",
+        "type": "object"
+      },
+      "Plate": {
+        "additionalProperties": false,
+        "description": "The view a person gave to a shot, and what it shows: both stay as they were that day,\nwhatever moves on the stage since.",
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "placed": {
+            "items": {
+              "$ref": "#/components/schemas/Placed"
+            },
+            "maxItems": 40,
+            "title": "Placed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "asset_id",
+          "key"
+        ],
+        "title": "Plate",
+        "type": "object"
+      },
+      "PlateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "description": "The picture the browser drew of what it sees",
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "camera_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Camera Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "camera_id",
+          "asset_id"
+        ],
+        "title": "PlateIn",
         "type": "object"
       },
       "Predicate": {
@@ -14168,6 +14380,40 @@
         "title": "ReviewShotOut",
         "type": "object"
       },
+      "Room": {
+        "additionalProperties": false,
+        "description": "The floor and the walls; the side towards z > 0 is open, for the camera.",
+        "properties": {
+          "depth": {
+            "default": 6,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Depth",
+            "type": "number"
+          },
+          "height": {
+            "default": 3,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Height",
+            "type": "number"
+          },
+          "walls": {
+            "default": true,
+            "title": "Walls",
+            "type": "boolean"
+          },
+          "width": {
+            "default": 8,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Width",
+            "type": "number"
+          }
+        },
+        "title": "Room",
+        "type": "object"
+      },
       "RulesIn": {
         "additionalProperties": false,
         "properties": {
@@ -14332,6 +14578,24 @@
           "beats"
         ],
         "title": "SceneIR",
+        "type": "object"
+      },
+      "Scenery": {
+        "additionalProperties": false,
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/Block"
+            },
+            "maxItems": 80,
+            "title": "Blocks",
+            "type": "array"
+          },
+          "room": {
+            "$ref": "#/components/schemas/Room"
+          }
+        },
+        "title": "Scenery",
         "type": "object"
       },
       "ScriptCardOut": {
@@ -14996,6 +15260,25 @@
             ],
             "title": "Lens Mm"
           },
+          "marks": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Where they stand: a mark of the stage of the place, by entity; null for none",
+            "maxProperties": 40,
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Marks",
+            "type": "object"
+          },
           "move": {
             "anyOf": [
               {
@@ -15547,6 +15830,254 @@
         "title": "SpecReference",
         "type": "object"
       },
+      "StageBodyOut": {
+        "description": "What stands for somebody on the stage.",
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first of their palette, #RRGGBB",
+            "title": "Colour"
+          },
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "height_m": {
+            "title": "Height M",
+            "type": "number"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "slug",
+          "name",
+          "kind",
+          "height_m",
+          "colour"
+        ],
+        "title": "StageBodyOut",
+        "type": "object"
+      },
+      "StageCamera": {
+        "additionalProperties": false,
+        "description": "`CameraSpec.stage_camera_id` names it. One made for a shot may have its plate: the image\nthis very camera gives of the grey model, with whoever the shot places.",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "lens_mm": {
+            "default": 35,
+            "maximum": 200.0,
+            "minimum": 8.0,
+            "title": "Lens Mm",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Plate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "position": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "maximum": 100.0,
+                "minimum": -100.0,
+                "type": "number"
+              },
+              {
+                "maximum": 100.0,
+                "minimum": -100.0,
+                "type": "number"
+              },
+              {
+                "maximum": 100.0,
+                "minimum": -100.0,
+                "type": "number"
+              }
+            ],
+            "title": "Position",
+            "type": "array"
+          },
+          "shot_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shot Id"
+          },
+          "target": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "maximum": 100.0,
+                "minimum": -100.0,
+                "type": "number"
+              },
+              {
+                "maximum": 100.0,
+                "minimum": -100.0,
+                "type": "number"
+              },
+              {
+                "maximum": 100.0,
+                "minimum": -100.0,
+                "type": "number"
+              }
+            ],
+            "title": "Target",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "position",
+          "target"
+        ],
+        "title": "StageCamera",
+        "type": "object"
+      },
+      "StageContent": {
+        "additionalProperties": false,
+        "description": "What a person edits of a stage. The cameras of shots are kept apart: they change with\nthe framing of their shot.",
+        "properties": {
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/StageCamera"
+            },
+            "maxItems": 200,
+            "title": "Cameras",
+            "type": "array"
+          },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/Mark"
+            },
+            "maxItems": 40,
+            "title": "Marks",
+            "type": "array"
+          },
+          "scenery": {
+            "$ref": "#/components/schemas/Scenery"
+          }
+        },
+        "title": "StageContent",
+        "type": "object"
+      },
+      "StageFigureOut": {
+        "description": "Somebody a shot shows.",
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first of their palette, #RRGGBB",
+            "title": "Colour"
+          },
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "facing": {
+            "enum": [
+              "camera",
+              "left",
+              "right",
+              "away",
+              "other"
+            ],
+            "title": "Facing",
+            "type": "string"
+          },
+          "height_m": {
+            "title": "Height M",
+            "type": "number"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where they stand; None: nobody has said",
+            "title": "Mark"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "slug",
+          "name",
+          "kind",
+          "height_m",
+          "colour",
+          "mark",
+          "facing"
+        ],
+        "title": "StageFigureOut",
+        "type": "object"
+      },
       "StageInvariantRule": {
         "additionalProperties": false,
         "properties": {
@@ -15607,6 +16138,200 @@
           "statement"
         ],
         "title": "StageInvariantRule",
+        "type": "object"
+      },
+      "StageOut": {
+        "properties": {
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/StageCamera"
+            },
+            "title": "Cameras",
+            "type": "array"
+          },
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/Mark"
+            },
+            "title": "Marks",
+            "type": "array"
+          },
+          "scenery": {
+            "$ref": "#/components/schemas/Scenery"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "entity_id",
+          "version",
+          "scenery",
+          "marks",
+          "cameras"
+        ],
+        "title": "StageOut",
+        "type": "object"
+      },
+      "StageShotOut": {
+        "description": "A shot of an episode being made, filmed in this place.",
+        "properties": {
+          "aspect": {
+            "title": "Aspect",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "editable": {
+            "description": "False: its episode takes no change now",
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "episode_id": {
+            "format": "uuid",
+            "title": "Episode Id",
+            "type": "string"
+          },
+          "episode_number": {
+            "title": "Episode Number",
+            "type": "integer"
+          },
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/StageFigureOut"
+            },
+            "title": "Figures",
+            "type": "array"
+          },
+          "framing": {
+            "$ref": "#/components/schemas/Framing"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "lens_mm": {
+            "title": "Lens Mm",
+            "type": "number"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "pitch_deg": {
+            "title": "Pitch Deg",
+            "type": "number"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StageShotViewOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "episode_id",
+          "episode_number",
+          "ordinal",
+          "aspect",
+          "description",
+          "framing",
+          "pitch_deg",
+          "lens_mm",
+          "editable",
+          "figures",
+          "view"
+        ],
+        "title": "StageShotOut",
+        "type": "object"
+      },
+      "StageShotViewOut": {
+        "description": "The view a shot was given.",
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "camera_id": {
+            "title": "Camera Id",
+            "type": "string"
+          },
+          "fresh": {
+            "description": "False: the stage has moved since",
+            "title": "Fresh",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "camera_id",
+          "asset_id",
+          "fresh"
+        ],
+        "title": "StageShotViewOut",
+        "type": "object"
+      },
+      "StageViewOut": {
+        "description": "All the screen needs: the stage if there is one, who may stand on it, its shots.",
+        "properties": {
+          "bodies": {
+            "description": "The living of the universe, the oldest first",
+            "items": {
+              "$ref": "#/components/schemas/StageBodyOut"
+            },
+            "title": "Bodies",
+            "type": "array"
+          },
+          "shots": {
+            "description": "In the order of the story",
+            "items": {
+              "$ref": "#/components/schemas/StageShotOut"
+            },
+            "title": "Shots",
+            "type": "array"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "stage",
+          "bodies",
+          "shots"
+        ],
+        "title": "StageViewOut",
         "type": "object"
       },
       "StepEstimateOut": {
@@ -23666,6 +24391,126 @@
         ]
       }
     },
+    "/api/v1/entities/{entity_id}/stage": {
+      "get": {
+        "description": "The stage of a place, None while nobody has built it, and the shots filmed there.",
+        "operationId": "read_place_stage_api_v1_entities__entity_id__stage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Place Stage",
+        "tags": [
+          "stages"
+        ]
+      },
+      "post": {
+        "description": "An empty room; the stage the place already has if it has one.",
+        "operationId": "create_stage_api_v1_entities__entity_id__stage_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Stage",
+        "tags": [
+          "stages"
+        ]
+      }
+    },
     "/api/v1/entities/{entity_id}/state": {
       "get": {
         "operationId": "state_at_api_v1_entities__entity_id__state_get",
@@ -28259,6 +29104,206 @@
         "summary": "Shot Takes",
         "tags": [
           "episodes"
+        ]
+      }
+    },
+    "/api/v1/stages/{stage_id}": {
+      "get": {
+        "operationId": "read_stage_api_v1_stages__stage_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "stage_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Stage Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Stage",
+        "tags": [
+          "stages"
+        ]
+      },
+      "put": {
+        "description": "The scenery, the marks and the cameras, whole. The view already given to a shot stays\nwith its camera, whatever is sent for it; a camera left out takes its view away.",
+        "operationId": "save_stage_api_v1_stages__stage_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "stage_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Stage Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Stage",
+        "tags": [
+          "stages"
+        ]
+      }
+    },
+    "/api/v1/stages/{stage_id}/plates": {
+      "post": {
+        "description": "The view of a camera becomes the composition of its shot: its key image is drawn on it,\nand the shot takes the camera's lens, height and framing. Its image is to be made again.",
+        "operationId": "give_view_api_v1_stages__stage_id__plates_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "stage_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Stage Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Give View",
+        "tags": [
+          "stages"
         ]
       }
     },

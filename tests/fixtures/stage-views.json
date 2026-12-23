@@ -1,0 +1,187 @@
+[
+  {
+    "name": "centre, vertical",
+    "camera": {
+      "position": [
+        0,
+        1.2,
+        4
+      ],
+      "target": [
+        0,
+        1.2,
+        0
+      ],
+      "lens_mm": 35
+    },
+    "aspect": "9:16",
+    "point": [
+      0,
+      1.2,
+      0
+    ],
+    "seen": [
+      0.5,
+      0.5,
+      4.0
+    ]
+  },
+  {
+    "name": "to the right and up",
+    "camera": {
+      "position": [
+        0,
+        1.2,
+        4
+      ],
+      "target": [
+        0,
+        1.2,
+        0
+      ],
+      "lens_mm": 35
+    },
+    "aspect": "9:16",
+    "point": [
+      0.5,
+      2,
+      0
+    ],
+    "seen": [
+      0.71605,
+      0.30556,
+      4.0
+    ]
+  },
+  {
+    "name": "from the left side",
+    "camera": {
+      "position": [
+        -5,
+        1.6,
+        1
+      ],
+      "target": [
+        0,
+        1,
+        0
+      ],
+      "lens_mm": 50
+    },
+    "aspect": "9:16",
+    "point": [
+      0.3,
+      0,
+      0.8
+    ],
+    "seen": [
+      0.8865,
+      0.7519,
+      5.3874
+    ]
+  },
+  {
+    "name": "looking down",
+    "camera": {
+      "position": [
+        2,
+        3,
+        4
+      ],
+      "target": [
+        0,
+        0.5,
+        -1
+      ],
+      "lens_mm": 24
+    },
+    "aspect": "16:9",
+    "point": [
+      -1,
+      1.4,
+      -0.5
+    ],
+    "seen": [
+      0.36431,
+      0.33172,
+      5.47399
+    ]
+  },
+  {
+    "name": "square, long lens",
+    "camera": {
+      "position": [
+        0.4,
+        1.5,
+        9
+      ],
+      "target": [
+        0,
+        1.4,
+        0
+      ],
+      "lens_mm": 85
+    },
+    "aspect": "1:1",
+    "point": [
+      0.2,
+      1.7,
+      -0.4
+    ],
+    "seen": [
+      0.55467,
+      0.42353,
+      9.39681
+    ]
+  },
+  {
+    "name": "straight down",
+    "camera": {
+      "position": [
+        0,
+        5,
+        0
+      ],
+      "target": [
+        0,
+        0,
+        0
+      ],
+      "lens_mm": 35
+    },
+    "aspect": "16:9",
+    "point": [
+      1,
+      0,
+      0.5
+    ],
+    "seen": [
+      0.69444,
+      0.67284,
+      5.0
+    ]
+  },
+  {
+    "name": "behind the camera",
+    "camera": {
+      "position": [
+        0,
+        1.2,
+        4
+      ],
+      "target": [
+        0,
+        1.2,
+        0
+      ],
+      "lens_mm": 35
+    },
+    "aspect": "9:16",
+    "point": [
+      0,
+      1.2,
+      6
+    ],
+    "seen": null
+  }
+]

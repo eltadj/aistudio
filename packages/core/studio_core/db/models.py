@@ -403,6 +403,8 @@ class Stage(Base):
     location_entity_id: Mapped[uuid.UUID] = mapped_column(UUID, _fk("entities.id"), nullable=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
     scene_asset_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("assets.id"))
+    # {room, blocks}: the grey model, in metres (ADR 0018, `studio_core/stages/model.py`)
+    scenery: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
     marks: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, server_default="[]")
     cameras: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, server_default="[]"

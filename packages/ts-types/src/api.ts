@@ -1190,6 +1190,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entities/{entity_id}/stage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Place Stage
+         * @description The stage of a place, None while nobody has built it, and the shots filmed there.
+         */
+        get: operations["read_place_stage_api_v1_entities__entity_id__stage_get"];
+        put?: never;
+        /**
+         * Create Stage
+         * @description An empty room; the stage the place already has if it has one.
+         */
+        post: operations["create_stage_api_v1_entities__entity_id__stage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entities/{entity_id}/state": {
         parameters: {
             query?: never;
@@ -2326,6 +2350,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stages/{stage_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Stage */
+        get: operations["read_stage_api_v1_stages__stage_id__get"];
+        /**
+         * Save Stage
+         * @description The scenery, the marks and the cameras, whole. The view already given to a shot stays
+         *     with its camera, whatever is sent for it; a camera left out takes its view away.
+         */
+        put: operations["save_stage_api_v1_stages__stage_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stages/{stage_id}/plates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give View
+         * @description The view of a camera becomes the composition of its shot: its key image is drawn on it,
+         *     and the shot takes the camera's lens, height and framing. Its image is to be made again.
+         */
+        post: operations["give_view_api_v1_stages__stage_id__plates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stream": {
         parameters: {
             query?: never;
@@ -3229,6 +3296,57 @@ export interface components {
             purpose: "hook" | "setup" | "turn" | "payoff" | "cliffhanger" | "other";
             /** Summary */
             summary: string;
+        };
+        /**
+         * Block
+         * @description A piece of furniture, a machine, a door: a grey volume standing on the floor.
+         */
+        Block: {
+            /**
+             * Depth
+             * @default 1
+             */
+            depth: number;
+            /**
+             * Height
+             * @default 1
+             */
+            height: number;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Shape
+             * @default box
+             * @enum {string}
+             */
+            shape: "box" | "cylinder";
+            /**
+             * Turn Deg
+             * @default 0
+             */
+            turn_deg: number;
+            /**
+             * Width
+             * @default 1
+             */
+            width: number;
+            /**
+             * X
+             * @default 0
+             */
+            x: number;
+            /**
+             * Y
+             * @default 0
+             */
+            y: number;
+            /**
+             * Z
+             * @default 0
+             */
+            z: number;
         };
         /**
          * Brief
@@ -7451,6 +7569,29 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * Mark
+         * @description Where somebody stands or something lies. Shots name it (`Placement.mark`).
+         */
+        Mark: {
+            /** Name */
+            name: string;
+            /**
+             * X
+             * @default 0
+             */
+            x: number;
+            /**
+             * Y
+             * @default 0
+             */
+            y: number;
+            /**
+             * Z
+             * @default 0
+             */
+            z: number;
+        };
         /** MentionOut */
         MentionOut: {
             /**
@@ -7808,6 +7949,27 @@ export interface components {
             /** Values */
             values: string[] | null;
         };
+        /**
+         * Placed
+         * @description Somebody in a view: which part of the picture they take. Out of it counts too.
+         */
+        Placed: {
+            /** Bottom */
+            bottom: number;
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /** Mark */
+            mark: string;
+            /** Slug */
+            slug: string;
+            /** Top */
+            top: number;
+            /** X */
+            x: number;
+        };
         /** Placement */
         Placement: {
             /**
@@ -7869,6 +8031,33 @@ export interface components {
             needed: boolean;
             /** Usd */
             usd: number;
+        };
+        /**
+         * Plate
+         * @description The view a person gave to a shot, and what it shows: both stay as they were that day,
+         *     whatever moves on the stage since.
+         */
+        Plate: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** Key */
+            key: string;
+            /** Placed */
+            placed?: components["schemas"]["Placed"][];
+        };
+        /** PlateIn */
+        PlateIn: {
+            /**
+             * Asset Id
+             * Format: uuid
+             * @description The picture the browser drew of what it sees
+             */
+            asset_id: string;
+            /** Camera Id */
+            camera_id: string;
         };
         /**
          * Predicate
@@ -8869,6 +9058,32 @@ export interface components {
             /** Key */
             key: string;
         };
+        /**
+         * Room
+         * @description The floor and the walls; the side towards z > 0 is open, for the camera.
+         */
+        Room: {
+            /**
+             * Depth
+             * @default 6
+             */
+            depth: number;
+            /**
+             * Height
+             * @default 3
+             */
+            height: number;
+            /**
+             * Walls
+             * @default true
+             */
+            walls: boolean;
+            /**
+             * Width
+             * @default 8
+             */
+            width: number;
+        };
         /** RulesIn */
         RulesIn: {
             /**
@@ -8929,6 +9144,12 @@ export interface components {
              * @default
              */
             weather: string;
+        };
+        /** Scenery */
+        Scenery: {
+            /** Blocks */
+            blocks?: components["schemas"]["Block"][];
+            room?: components["schemas"]["Room"];
         };
         /**
          * ScriptCardOut
@@ -9218,6 +9439,13 @@ export interface components {
             intent?: string | null;
             /** Lens Mm */
             lens_mm?: number | null;
+            /**
+             * Marks
+             * @description Where they stand: a mark of the stage of the place, by entity; null for none
+             */
+            marks?: {
+                [key: string]: string | null;
+            };
             /** Move */
             move?: ("static" | "push_in" | "pull_out" | "pan_left" | "pan_right" | "tilt_up" | "tilt_down" | "handheld" | "orbit") | null;
             /** Pitch Deg */
@@ -9456,6 +9684,107 @@ export interface components {
              */
             source: "auto" | "manual" | "pinned";
         };
+        /**
+         * StageBodyOut
+         * @description What stands for somebody on the stage.
+         */
+        StageBodyOut: {
+            /**
+             * Colour
+             * @description The first of their palette, #RRGGBB
+             */
+            colour: string | null;
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /** Height M */
+            height_m: number;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
+        /**
+         * StageCamera
+         * @description `CameraSpec.stage_camera_id` names it. One made for a shot may have its plate: the image
+         *     this very camera gives of the grey model, with whoever the shot places.
+         */
+        StageCamera: {
+            /** Id */
+            id: string;
+            /**
+             * Lens Mm
+             * @default 35
+             */
+            lens_mm: number;
+            /** Name */
+            name: string;
+            plate?: components["schemas"]["Plate"] | null;
+            /** Position */
+            position: [
+                number,
+                number,
+                number
+            ];
+            /** Shot Id */
+            shot_id?: string | null;
+            /** Target */
+            target: [
+                number,
+                number,
+                number
+            ];
+        };
+        /**
+         * StageContent
+         * @description What a person edits of a stage. The cameras of shots are kept apart: they change with
+         *     the framing of their shot.
+         */
+        StageContent: {
+            /** Cameras */
+            cameras?: components["schemas"]["StageCamera"][];
+            /** Marks */
+            marks?: components["schemas"]["Mark"][];
+            scenery?: components["schemas"]["Scenery"];
+        };
+        /**
+         * StageFigureOut
+         * @description Somebody a shot shows.
+         */
+        StageFigureOut: {
+            /**
+             * Colour
+             * @description The first of their palette, #RRGGBB
+             */
+            colour: string | null;
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /**
+             * Facing
+             * @enum {string}
+             */
+            facing: "camera" | "left" | "right" | "away" | "other";
+            /** Height M */
+            height_m: number;
+            /** Kind */
+            kind: string;
+            /**
+             * Mark
+             * @description Where they stand; None: nobody has said
+             */
+            mark: string | null;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
         /** StageInvariantRule */
         StageInvariantRule: {
             /**
@@ -9490,6 +9819,100 @@ export interface components {
             severity: "low" | "medium" | "high" | "blocker";
             /** Statement */
             statement: string;
+        };
+        /** StageOut */
+        StageOut: {
+            /** Cameras */
+            cameras: components["schemas"]["StageCamera"][];
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Marks */
+            marks: components["schemas"]["Mark"][];
+            scenery: components["schemas"]["Scenery"];
+            /** Version */
+            version: number;
+        };
+        /**
+         * StageShotOut
+         * @description A shot of an episode being made, filmed in this place.
+         */
+        StageShotOut: {
+            /** Aspect */
+            aspect: string;
+            /** Description */
+            description: string;
+            /**
+             * Editable
+             * @description False: its episode takes no change now
+             */
+            editable: boolean;
+            /**
+             * Episode Id
+             * Format: uuid
+             */
+            episode_id: string;
+            /** Episode Number */
+            episode_number: number;
+            /** Figures */
+            figures: components["schemas"]["StageFigureOut"][];
+            framing: components["schemas"]["Framing"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            /** Lens Mm */
+            lens_mm: number;
+            /** Ordinal */
+            ordinal: number;
+            /** Pitch Deg */
+            pitch_deg: number;
+            view: components["schemas"]["StageShotViewOut"] | null;
+        };
+        /**
+         * StageShotViewOut
+         * @description The view a shot was given.
+         */
+        StageShotViewOut: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** Camera Id */
+            camera_id: string;
+            /**
+             * Fresh
+             * @description False: the stage has moved since
+             */
+            fresh: boolean;
+        };
+        /**
+         * StageViewOut
+         * @description All the screen needs: the stage if there is one, who may stand on it, its shots.
+         */
+        StageViewOut: {
+            /**
+             * Bodies
+             * @description The living of the universe, the oldest first
+             */
+            bodies: components["schemas"]["StageBodyOut"][];
+            /**
+             * Shots
+             * @description In the order of the story
+             */
+            shots: components["schemas"]["StageShotOut"][];
+            stage: components["schemas"]["StageOut"] | null;
         };
         /** StepEstimateOut */
         StepEstimateOut: {
@@ -13978,6 +14401,90 @@ export interface operations {
             };
         };
     };
+    read_place_stage_api_v1_entities__entity_id__stage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageViewOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    create_stage_api_v1_entities__entity_id__stage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageViewOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     state_at_api_v1_entities__entity_id__state_get: {
         parameters: {
             query?: {
@@ -16697,6 +17204,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TakeOut"][];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_stage_api_v1_stages__stage_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stage_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageViewOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    save_stage_api_v1_stages__stage_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stage_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageContent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageViewOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    give_view_api_v1_stages__stage_id__plates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stage_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageViewOut"];
                 };
             };
             /** @description Client error */

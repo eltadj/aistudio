@@ -484,6 +484,7 @@ create table stages (
   cameras jsonb not null default '[]',         -- [{id, shot_id, position, target, lens_mm}]
   lights jsonb not null default '[]',
   meters_per_unit numeric not null default 1,
+  scenery jsonb not null default '{}',         -- {room, blocks} : maquette grise, en mètres (ADR 0018)
   unique (location_entity_id, version)
 );
 
@@ -1847,6 +1848,7 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | POST | `/assets/uploads` | URL présignée d’upload ; le hash est vérifié à la finalisation |
 | POST | `/assets/uploads/{id}/complete` | Finaliser, dédupliquer par SHA-256 |
 | GET | `/assets/{id}/url` | URL présignée de lecture |
+| GET, POST | `/entities/{id}/stage` | Plateau d’un lieu et plans filmés là ; en créer un |
 | GET, PUT | `/stages/{id}` | Stage, marques, caméras |
 | POST | `/stages/{id}/plates` | Enregistrer une plaque rendue par le navigateur |
 | POST | `/chat` | Message au showrunner ; réponse en SSE |
@@ -2393,11 +2395,12 @@ Cibles : une décision en moins de 10 secondes pour un cas simple ; aucune souri
 
 ### 17.12 Stage 3D (phase 3)
 
-- `@react-three/fiber` avec un modèle glTF du lieu (boîte grise acceptable), une grille, l’échelle en mètres.
-- Marques : sphères nommées déplaçables (`TransformControls`), enregistrées dans `stages.marks`.
+- Onglet « Plateau » de la fiche d’un lieu (`?tab=stage&shot=`), ouvert aussi depuis la caméra d’un plan du storyboard (ADR 0018).
+- `@react-three/fiber` avec une maquette grise du lieu (pièce et volumes nommés, `stages.scenery`), une grille, l’échelle en mètres. Un modèle glTF importé reste possible plus tard.
+- Marques : sphères nommées que l’on glisse sur le sol, ou des champs en mètres, enregistrées dans `stages.marks`. Claude les connaît quand il écrit le découpage.
 - Personnages : capsules (cylindre + sphère) à la bonne hauteur relative, couleur de la palette du personnage, étiquette.
 - Caméras : `PerspectiveCamera` par plan, focale en mm, vue « à travers l’objectif » au ratio 9:16.
-- Plaque : rendu hors écran au ratio de sortie (720×1280), export PNG, upload, enregistrement comme référence `location_plate` liée à `stage_camera_id`.
+- Plaque : rendu hors écran au ratio de sortie (720×1280), export PNG, upload, enregistrement comme référence `location_plate` liée à `stage_camera_id`. Une personne la donne au plan ; l’image clé est dessinée dessus, le clip sur l’image clé.
 - Le Stage écrit des marques et des caméras, jamais d’événements du canon directement.
 
 ### 17.13 Notes de réalisation
@@ -2822,8 +2825,8 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 
 | ID | Tâche | Critères d’acceptation |
 | --- | --- | --- |
-| M9-01 | Éditeur de Stage (R3F) : marques, caméras, proxies de personnages | Marques et caméras enregistrées et rechargées |
-| M9-02 | Plaques de point de vue rendues et restylées en keyframes | Plaque liée à `stage_camera_id` utilisée comme référence |
+| M9-01 | Éditeur de Stage (R3F) : marques, caméras, proxies de personnages | Marques et caméras enregistrées et rechargées. État : livré le 23 décembre 2026 (ADR 0018) |
+| M9-02 | Plaques de point de vue rendues et restylées en keyframes | Plaque liée à `stage_camera_id` utilisée comme référence. État : livré le 23 décembre 2026 (ADR 0018) |
 | M9-03 | Prédicats spatiaux (`at_mark`, `left_of`) vérifiés par la perception | `SPATIAL_MISMATCH` détecté sur clip de test |
 | M9-04 | Tête d’identité apprise (perte triplet), réentraînement hebdomadaire | Meilleure séparation que le centroïde sur le jeu de validation |
 | M9-05 | Calibration isotone de `take_confidence` + audit aléatoire 10 % | Erreur de calibration mesurée et affichée |

@@ -1,6 +1,6 @@
 "use client";
 
-import { FlaskConical, Pause, Play, RefreshCw } from "lucide-react";
+import { Box, FlaskConical, Pause, Play, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
@@ -30,6 +30,7 @@ import {
 import { assetMedia, isActive } from "@/lib/lab";
 import { FRAMINGS } from "@/lib/meta";
 import { useSequence } from "@/lib/sequence";
+import { stageHref } from "@/lib/stage";
 import { cn } from "@/lib/utils";
 import { ChangeRequest } from "./change-request";
 import { Findings } from "./findings";
@@ -292,7 +293,28 @@ export function ShotInspector({
         onSave={(description) => change({ description })}
       />
       <section aria-label="Caméra" aria-busy={edit.isPending || undefined}>
-        <h3 className="mb-1 text-sm font-semibold">Caméra</h3>
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">Caméra</h3>
+          {universeSlug && !readOnly && (
+            <Button asChild variant="ghost" size="sm">
+              <Link
+                href={stageHref(universeSlug, s.shot.location.slug, s.id)}
+                data-testid="place-camera"
+                title="La maquette du lieu : qui se tient où, et ce que voit la caméra"
+              >
+                <Box aria-hidden="true" />
+                {camera.stage_camera_id
+                  ? "Revoir la caméra sur le plateau"
+                  : "Placer la caméra sur le plateau"}
+              </Link>
+            </Button>
+          )}
+        </div>
+        {camera.stage_camera_id && !readOnly && (
+          <p className="mb-1 text-xs text-ink-muted" data-testid="on-stage">
+            Ce plan suit une vue du plateau. Changer ici son cadrage ou son angle la lui retire.
+          </p>
+        )}
         <MetaList>
           <MetaRow label="Cadrage">
             <ChoiceControl

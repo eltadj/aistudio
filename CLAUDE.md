@@ -195,6 +195,12 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   set changes, beside what was true until then: `ledger/diff.py`, `GET /change-sets/{id}/diff`, `components/canon/canon-diff.tsx`
   (`lib/canon-diff.ts`), the one view of a proposal in « À valider » and in the script. An event is worded by `describeEvent` or, with
   whom it happens to, `tellEvent` (`lib/canon.ts`): a new event type gets its sentence there.
+- The stage of a place (M9-01, M9-02, ADR 0018): a grey model in metres (`studio_core/stages`: `model.py`, `geometry.py`, `service.py`;
+  routes `routers/stages.py`, tab « Plateau » of a place, `components/stage`, `lib/stage.ts`, three.js only behind `lib/stage-3d.ts`,
+  loaded dynamically). The projection is written twice and both read `tests/fixtures/stage-views.json`. The browser draws what a camera
+  sees; a person gives that view to a shot (`production/staging.py`: `give_view`), which takes its lens, height and framing and has its
+  image drawn on it (`stage view of <shot>`, `stage_views` in `plan_references`). A framing changed by hand leaves the camera
+  (`edit_shot(view=…)`). A mark is its name: renaming one keeps whoever stands there.
 - Post-production (M8, ADR 0015): pure passes in `studio_core/post` (`timeline.py` OTIO, `captions.py`, `render.py` FFmpeg:
   light previews before the final gate, files after), conducted by `production/montage.py` (`Montage`, artifact kind
   `montage`), settings in `config/production.yaml` `post`. A subtitle's text is the script's, its time is heard:

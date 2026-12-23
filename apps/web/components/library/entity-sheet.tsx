@@ -17,6 +17,7 @@ import { EntityVoice } from "@/components/library/entity-voice";
 import { Wardrobe } from "@/components/library/wardrobe";
 import { Zoomable } from "@/components/media/zoomable";
 import { useScreenContext } from "@/components/selection-provider";
+import { StageTab } from "@/components/stage/stage-tab";
 import { LifecycleBadge } from "@/components/studio/lifecycle-badge";
 import { TagChip } from "@/components/studio/tag-chip";
 import { Thumb } from "@/components/studio/thumb";
@@ -45,6 +46,7 @@ export const SHEET_TABS = [
   { id: "references", label: "Références" },
   { id: "outfits", label: "Tenues" },
   { id: "voice", label: "Voix" },
+  { id: "stage", label: "Plateau" },
   { id: "versions", label: "Versions" },
   { id: "state", label: "État dans le temps" },
   { id: "history", label: "Historique" },
@@ -53,6 +55,12 @@ type SheetTab = (typeof SHEET_TABS)[number]["id"];
 
 /** Kinds that have a wardrobe (L2-02) and a voice (L2-07). */
 const WEARERS: readonly string[] = ["character", "creature"];
+
+/** Some tabs are only for whoever has a wardrobe, a voice, or a stage (M9-01). */
+function hasTab(kind: string | undefined, tab: SheetTab): boolean {
+  if (tab === "outfits" || tab === "voice") return kind !== undefined && WEARERS.includes(kind);
+  return tab !== "stage" || kind === "location";
+}
 
 function tabOf(value: string | null): SheetTab {
   return SHEET_TABS.find((t) => t.id === value)?.id ?? "identity";
@@ -225,10 +233,7 @@ export function EntitySheet({
         }
       >
         <TabsList aria-label="Fiche de l'entité">
-          {SHEET_TABS.filter(
-            (t) =>
-              (t.id !== "outfits" && t.id !== "voice") || (entity && WEARERS.includes(entity.kind)),
-          ).map((t) => (
+          {SHEET_TABS.filter((t) => hasTab(entity?.kind, t.id)).map((t) => (
             <TabsTrigger key={t.id} value={t.id}>
               {t.label}
             </TabsTrigger>
@@ -267,6 +272,12 @@ export function EntitySheet({
               universeId={universe.data?.id}
               universeSlug={universeSlug}
             />
+          </TabsContent>
+        )}
+
+        {entity?.kind === "location" && (
+          <TabsContent value="stage">
+            <StageTab entityId={entity.id} name={entity.name} />
           </TabsContent>
         )}
 

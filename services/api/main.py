@@ -38,6 +38,7 @@ from services.api.routers import (
     references,
     review,
     sheets,
+    stages,
     stream,
     takes,
     units,
@@ -208,6 +209,7 @@ def create_app(
     api.include_router(units.router)
     api.include_router(takes.router)
     api.include_router(episodes.router)
+    api.include_router(stages.router)
     api.include_router(review.router)
     api.include_router(assist.router)
     api.include_router(chat.router)

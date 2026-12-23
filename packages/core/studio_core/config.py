@@ -844,6 +844,33 @@ class EnrichConfig(BaseModel):
     place: list[Framing] = Field(min_length=1)
 
 
+class StageRoomConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    width: float = Field(gt=0, le=100)
+    depth: float = Field(gt=0, le=100)
+    height: float = Field(gt=0, le=100)
+    walls: bool
+
+
+class StageConfig(BaseModel):
+    """The stage of a place, in metres (M9-01, ADR 0018)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    room: StageRoomConfig  # an empty stage
+    heights_m: dict[str, float]  # by kind, for whom the canon gives no height
+    # The most of a body's height, over that of the picture, that still has this name.
+    framings: dict[Framing, float]
+
+    @model_validator(mode="after")
+    def _widest_first(self) -> StageConfig:
+        shares = list(self.framings.values())
+        if shares != sorted(shares) or not shares or shares[0] <= 0:
+            raise ValueError("stage.framings go from the widest to the closest")
+        return self
+
+
 class ProductionConfig(BaseModel):
     """How an episode is compiled and made (production.yaml)."""
 
@@ -856,6 +883,7 @@ class ProductionConfig(BaseModel):
     units: UnitsConfig
     references: UnitReferencesConfig
     storyboard: StoryboardConfig
+    stage: StageConfig
     post: PostConfig
     enrich: EnrichConfig
 

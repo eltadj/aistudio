@@ -25,6 +25,7 @@
     "@radix-ui/react-popover": "1.4.1",
     "@radix-ui/react-slot": "1.5.4",
     "@radix-ui/react-tabs": "1.2.6",
+    "@react-three/fiber": "^9.8.2",
     "@studio/ts-types": "workspace:*",
     "@tanstack/react-query": "5.108.9",
     "@tanstack/react-virtual": "3.15.4",
@@ -48,6 +49,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwind-merge": "3.7.3",
+    "three": "^0.188.0",
     "wavesurfer.js": "8.1.2",
     "zustand": "5.1.0"
   },
@@ -58,6 +60,7 @@
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "^0.188.0",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.5",

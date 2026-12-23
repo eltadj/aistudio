@@ -4,6 +4,7 @@ taken to the Lab to try things without touching the episode."""
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Literal
 from uuid import UUID
 
@@ -60,6 +61,11 @@ class ShotChanges(BaseModel):
     duration_s: float | None = Field(default=None, gt=0.5, le=30)
     description: str | None = Field(default=None, min_length=1, max_length=1000)
     intent: str | None = Field(default=None, max_length=500)
+    marks: dict[UUID, str | None] = Field(
+        default_factory=dict,
+        max_length=40,
+        description="Where they stand: a mark of the stage of the place, by entity; null for none",
+    )
 
 
 async def shot_of(session: AsyncSession, shot_id: UUID) -> models.Shot:
@@ -69,15 +75,26 @@ async def shot_of(session: AsyncSession, shot_id: UUID) -> models.Shot:
     return found
 
 
+# What a camera of the stage decides: changed by hand, the shot leaves that camera.
+OF_THE_STAGE = frozenset({"framing", "yaw_deg", "pitch_deg", "lens_mm"})
+_AS_IT_WAS = "as it was"
+
+
 async def edit_shot(
-    session: AsyncSession, deps: StudioDeps, shot_id: UUID, changes: ShotChanges
+    session: AsyncSession,
+    deps: StudioDeps,
+    shot_id: UUID,
+    changes: ShotChanges,
+    *,
+    view: str | None = _AS_IT_WAS,
 ) -> models.Shot:
     """A new version of the shot: its key image and its clip are made again when they are
-    launched, the others stay."""
+    launched, the others stay. `view`: the camera of the stage whose picture it is given, None
+    to leave the one it has."""
     shot = await shot_of(session, shot_id)
     row = await episode_row(session, shot.episode_id, lock=True)
     expect(row.episode, "blocking", "animatic_review", "generating", "final_review")
-    given = changes.model_dump(exclude_none=True)
+    given = changes.model_dump(exclude_none=True, exclude={"marks"})
     before = ShotIR.model_validate(shot.shot_ir)
     seconds = given.get("duration_s")
     if seconds is not None and deps.production is not None:
@@ -88,14 +105,21 @@ async def edit_shot(
             )
         seconds = given["duration_s"] = round(seconds / limits.step_s) * limits.step_s
     camera = {k: v for k, v in given.items() if k in CameraSpec.model_fields}
+    was = before.camera.model_dump(mode="json")
+    if view != _AS_IT_WAS:
+        camera["stage_camera_id"] = view
+    elif any(k in OF_THE_STAGE and camera[k] != was[k] for k in camera):
+        camera["stage_camera_id"] = None
+    if changes.marks:
+        given["placements"] = await _moved(session, before, changes.marks)
     after = ShotIR.model_validate(
         {
             **before.model_dump(mode="json"),
             **{k: v for k, v in given.items() if k not in camera},
-            "camera": {**before.camera.model_dump(mode="json"), **camera},
+            "camera": {**was, **camera},
         }
     )
-    if after == before:
+    if after == before and view == _AS_IT_WAS:
         return shot
     shot.shot_ir = after.model_dump(mode="json")
     shot.ir_version += 1
@@ -104,6 +128,34 @@ async def edit_shot(
     await progress(session, row.episode, row.universe.id)
     log.info("shot.edited", shot=shot.key, version=shot.ir_version, fields=sorted(given))
     return shot
+
+
+async def _moved(
+    session: AsyncSession, shot: ShotIR, marks: Mapping[UUID, str | None]
+) -> list[dict[str, object]]:
+    """Its placements, with whoever changes place on another mark of the stage."""
+    if unknown := set(marks) - {p.entity.entity_id for p in shot.placements}:
+        raise InvalidInput(f"entity {next(iter(unknown))} is not in this shot", field="marks")
+    s = models.Stage
+    row = await session.scalar(
+        select(s)
+        .where(s.location_entity_id == shot.location.entity_id)
+        .order_by(s.version.desc())
+        .limit(1)
+    )
+    known = {m["name"].casefold(): m["name"] for m in row.marks} if row is not None else {}
+    names = {}
+    for entity_id, name in marks.items():
+        if name is not None and name.strip().casefold() not in known:
+            raise InvalidInput(f"Le plateau n’a pas de repère « {name} »", field="marks")
+        names[entity_id] = None if name is None else known[name.strip().casefold()]
+    return [
+        {
+            **p.model_dump(mode="json"),
+            **({"mark": names[p.entity.entity_id]} if p.entity.entity_id in names else {}),
+        }
+        for p in shot.placements
+    ]
 
 
 async def shot_prompt(session: AsyncSession, shot: ShotIR) -> PromptDoc:

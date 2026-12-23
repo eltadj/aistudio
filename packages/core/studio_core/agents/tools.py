@@ -167,6 +167,7 @@ class CanonReader:
             summaries=summaries,
             passages=passages,
             outfits=await _outfits(session, universe.id, entities, world),
+            marks=await _marks(session, entities),
         )
 
     # ------------------------------------------------------------ entities
@@ -433,6 +434,20 @@ async def _outfits(
             if outfit not in held:
                 held.append(str(outfit))
     return out
+
+
+async def _marks(
+    session: AsyncSession, entities: Mapping[str, models.Entity]
+) -> dict[str, list[str]]:
+    """The marks of the stage of each place that has one (M9-01)."""
+    places = {row.id: slug for slug, row in entities.items() if row.kind == "location"}
+    s = models.Stage
+    rows = await session.scalars(
+        select(s).where(s.location_entity_id.in_(places)).order_by(s.version)
+    )
+    return {
+        places[row.location_entity_id]: [m["name"] for m in row.marks] for row in rows if row.marks
+    }
 
 
 __all__ = [

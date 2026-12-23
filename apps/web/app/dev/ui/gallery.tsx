@@ -84,6 +84,7 @@ import { StyleDemo } from "./style-demo";
 import { LineageDemo, VersionsDemo } from "./versions-demo";
 import { CanonDiffDemo, StoryDemo } from "./world-demo";
 import { ZoneDemo } from "./zone-demo";
+import { StageDemo } from "./stage-demo";
 
 // Frozen data: fixed ids and values, so every render (and every capture) is identical.
 const MIRA: MentionEntity = {
@@ -954,6 +955,14 @@ export function Gallery() {
         note="Dessinée sur l’image ou la vidéo dans la visionneuse (Z) : ce qui est hors de la zone s’assombrit. Le contour devient un masque de la taille de la source."
       >
         <ZoneDemo />
+      </Section>
+
+      <Section
+        id="stage"
+        title="Plateau d’un lieu"
+        note="La maquette grise du lieu, en mètres : volumes, repères, caméra du plan et ce qu’elle voit. Un plan a sa vue, l’attend ou doit la refaire."
+      >
+        <StageDemo />
       </Section>
 
       <Section

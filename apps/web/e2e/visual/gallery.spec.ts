@@ -48,6 +48,7 @@ const SECTIONS = [
   "library-gallery",
   "wardrobe",
   "zone",
+  "stage",
   "compare",
   "story-map",
   "canon-diff",
@@ -107,7 +108,12 @@ for (const id of SECTIONS) {
         )
         .toBe(true);
     }
-    await expect(page.getByTestId(`section-${id}`)).toHaveScreenshot(`${id}.png`);
+    // What the graphics card draws is not the same on every machine: its place is.
+    const drawn = page.getByTestId(`section-${id}`).locator("canvas[data-engine]");
+    if (id === "stage") await expect(drawn).toHaveCount(2);
+    await expect(page.getByTestId(`section-${id}`)).toHaveScreenshot(`${id}.png`, {
+      mask: id === "stage" ? [drawn] : [],
+    });
   });
 }
 
