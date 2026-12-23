@@ -13,7 +13,12 @@ lab_generation: # LabGenerationWorkflow
   # A synchronous call (image, audio) and the whole wait for a video job take the model's
   # timeout_s (capabilities.yaml), and the polling its poll_interval_s.
 think_timeout_s: 600 # a step Claude does in an Autopilot run, its attempts included
-perceive_timeout_s: 900 # reading a finished clip of an episode, its checks included
+perceive_timeout_s: 3600 # reading a finished clip of an episode, its checks included
 episode_think_timeout_s: 1800 # the script (its questions to the canon included), the shot list
-make_timeout_s: 1800 # what FFmpeg makes: the animatic, the episode, its exports
+# What FFmpeg makes: the animatic, the episode, its exports. An episode of 45 s takes about five
+# minutes of processor; a small shared machine that worked all evening gives a sixteenth of one.
+make_timeout_s: 10800
+# These long steps say they are alive. Not heard of for this long, the worker is gone (killed, or
+# its machine replaced) and the step starts again at once, on the next one.
+heartbeat_s: 120
 learn_timeout_s: 1800 # what the night learns from the decisions of the day

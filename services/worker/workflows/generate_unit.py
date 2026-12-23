@@ -22,7 +22,7 @@ from temporalio.exceptions import ActivityError
 from temporalio.workflow import ChildWorkflowHandle
 
 with workflow.unsafe.imports_passed_through():
-    from services.worker.workflows.common import activity_failure, retry_policy
+    from services.worker.workflows.common import activity_failure, heard_within, retry_policy
     from studio_core.lab.orchestration import (
         CANCEL_SIGNAL,
         GENERATE_UNIT_WORKFLOW,
@@ -91,6 +91,7 @@ class GenerateUnitWorkflow:
                         UNIT_PERCEIVE if step.do == "perceive" else UNIT_REPAIR,
                         args=[step.take_id],
                         start_to_close_timeout=timedelta(seconds=params.perceive_timeout_s),
+                        heartbeat_timeout=heard_within(params.heartbeat_s),
                         retry_policy=retry,
                         result_type=str,
                     )

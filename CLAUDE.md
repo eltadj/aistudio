@@ -230,6 +230,9 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   imports the demo (`POST /universes/demo`, idempotent); `/` (`components/home`, S1) works on the
   frame's current universe and sends an empty studio to `/welcome`. e2e: `chooseUniverse()` in
   `e2e/helpers.ts` picks the universe from the top bar.
+- The worker has 1 GB and a shared processor (ST-30): run FFmpeg only through `MediaTools` (`_quick`, `ffmpeg`), which
+  makes commands wait their turn; read a large image once, never per frame; a step that may last more than a minute gets
+  `heartbeat_timeout=heard_within(…)` in its workflow, `guarded` does the rest. Unexpected errors: `crashes.py` (Sentry, optional).
 - SQL via SQLAlchemy 2 typed models; no raw SQL outside ledger/projections.py, realtime.py (`LISTEN`) and migrations.
 - Errors: raise domain exceptions from studio_core/errors.py; API maps them to RFC 9457.
 - Logs: structlog with episode_id/unit_id/take_id bound when known.

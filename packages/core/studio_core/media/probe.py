@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
+from weakref import WeakKeyDictionary
 
 from studio_core.config import MediaConfig
 from studio_core.errors import MediaError
@@ -153,9 +154,14 @@ def _nonempty_file(path: Path) -> bool:
     return path.is_file() and path.stat().st_size > 0
 
 
-async def _run(argv: list[str], timeout_s: float) -> bytes:
-    """What the program wrote on its output."""
-    return (await _run_both(argv, timeout_s))[0]
+_places: WeakKeyDictionary[asyncio.AbstractEventLoop, dict[tuple[str, int], asyncio.Semaphore]]
+_places = WeakKeyDictionary()
+
+
+def _place(kind: str, at_once: int) -> asyncio.Semaphore:
+    """Shared by everything the process runs, whatever `MediaTools` asks."""
+    of_loop = _places.setdefault(asyncio.get_running_loop(), {})
+    return of_loop.setdefault((kind, at_once), asyncio.Semaphore(at_once))
 
 
 async def _run_both(argv: list[str], timeout_s: float) -> tuple[bytes, bytes]:
@@ -190,8 +196,18 @@ class MediaTools:
     def __init__(self, config: MediaConfig) -> None:
         self.config = config
 
+    async def _quick(self, argv: list[str], timeout_s: float) -> bytes:
+        """What the program wrote on its output."""
+        async with _place("quick", self.config.quick_at_once):
+            return (await _run_both(argv, timeout_s))[0]
+
+    async def _film(self, *args: str) -> tuple[bytes, bytes]:
+        """FFmpeg on whole films: the longest time it may take (`render_timeout_s`)."""
+        async with _place("films", self.config.films_at_once):
+            return await _run_both([self.config.ffmpeg, *args], self.config.render_timeout_s)
+
     async def probe(self, path: Path) -> MediaInfo:
-        out = await _run(
+        out = await self._quick(
             [
                 self.config.ffprobe,
                 "-v",
@@ -212,7 +228,7 @@ class MediaTools:
 
     async def comment(self, path: Path | str) -> str | None:
         """What a file says of itself, in its metadata."""
-        out = await _run(
+        out = await self._quick(
             [
                 self.config.ffprobe,
                 *("-v", "error", "-show_entries", "format_tags=comment", "-of", "json", str(path)),
@@ -236,18 +252,11 @@ class MediaTools:
         return [(a, ends[n] if n < len(ends) else float("inf")) for n, a in enumerate(starts)]
 
     async def ffmpeg(self, *args: str) -> bytes:
-        """FFmpeg on whole films: the longest time it may take (`render_timeout_s`)."""
-        return await _run(
-            [self.config.ffmpeg, "-v", "error", "-nostdin", "-y", *args],
-            self.config.render_timeout_s,
-        )
+        return (await self._film("-v", "error", "-nostdin", "-y", *args))[0]
 
     async def ffmpeg_says(self, *args: str) -> str:
         """What a measuring filter writes in FFmpeg's log."""
-        _, err = await _run_both(
-            [self.config.ffmpeg, "-hide_banner", "-nostats", "-nostdin", "-y", *args],
-            self.config.render_timeout_s,
-        )
+        _, err = await self._film("-hide_banner", "-nostats", "-nostdin", "-y", *args)
         return err.decode("utf-8", "replace")
 
     async def thumbnail(self, src: Path, dst: Path, info: MediaInfo) -> None:
@@ -260,7 +269,7 @@ class MediaTools:
         seek = []
         if info.duration_ms:
             seek = ["-ss", f"{info.duration_ms / 2000:.3f}"]
-        await _run(
+        await self._quick(
             [
                 self.config.ffmpeg,
                 "-v",
@@ -294,11 +303,11 @@ class MediaTools:
         base = [self.config.ffmpeg, "-v", "error", "-nostdin", "-y"]
         one = ["-frames:v", "1", "-update", "1", str(dst)]
         seek = [*base, "-ss", f"{max(at_s, 0):.3f}", "-i", str(src), *one]
-        await _run(seek, self.config.thumbnail_timeout_s)
+        await self._quick(seek, self.config.thumbnail_timeout_s)
         if not await asyncio.to_thread(_nonempty_file, dst):
             # Nothing left at that time: the last images, each one overwriting the one before.
             last = [*base, "-sseof", "-1", "-i", str(src), "-update", "1", str(dst)]
-            await _run(last, self.config.thumbnail_timeout_s)
+            await self._quick(last, self.config.thumbnail_timeout_s)
         if not await asyncio.to_thread(_nonempty_file, dst):
             raise MediaError("ffmpeg produced no image of the video")
         return dst
@@ -306,7 +315,7 @@ class MediaTools:
     async def still(self, src: Path, dst: Path, *, at_s: float, side_px: int) -> Path:
         """The image of a video at this time, as a JPEG that fits in a square of `side_px`."""
         whole = await self.frame(src, dst.with_suffix(".png"), at_s=at_s)
-        await _run(
+        await self._quick(
             [
                 self.config.ffmpeg,
                 *("-v", "error", "-nostdin", "-y", "-i", str(whole), "-frames:v", "1", "-vf"),
@@ -321,7 +330,7 @@ class MediaTools:
 
     async def raster(self, src: Path, width: int, height: int) -> bytes:
         """The first frame scaled to exactly width x height, as raw RGB bytes (3 a pixel)."""
-        out = await _run(
+        out = await self._quick(
             [
                 self.config.ffmpeg,
                 "-v",
@@ -345,7 +354,7 @@ class MediaTools:
 
     async def pcm(self, src: Path, *, sample_rate: int) -> bytes:
         """The sound of `src` (any container FFmpeg reads) as raw mono 16-bit samples."""
-        return await _run(
+        return await self._quick(
             [
                 self.config.ffmpeg,
                 *("-v", "error", "-nostdin", "-i", str(src), "-vn", "-ac", "1"),
@@ -356,7 +365,7 @@ class MediaTools:
 
     async def transcode_audio(self, src: Path, dest: Path) -> None:
         """`src` in the format `dest`'s name asks (`.mp3`, `.m4a`, `.wav`)."""
-        await _run(
+        await self._quick(
             [
                 self.config.ffmpeg,
                 *("-v", "error", "-nostdin", "-y", "-i", str(src), "-vn", str(dest)),
@@ -414,7 +423,7 @@ class MediaTools:
                 f"sine=frequency={tone_hz}:sample_rate=48000:duration={duration_s}",
             ]
             audio = ["-c:a", "aac", "-b:a", "64k", "-shortest"]
-        await _run(
+        await self._quick(
             [
                 self.config.ffmpeg,
                 "-v",
@@ -447,7 +456,7 @@ class MediaTools:
     ) -> Path:
         """Fit `src` into an exact `width`x`height` frame (scaled, padded), at `fps`, without
         a rotation flag; H.264 + AAC (docs/plan.md, section 10)."""
-        await _run(
+        await self._quick(
             [
                 self.config.ffmpeg,
                 "-v",
@@ -493,16 +502,30 @@ class MediaTools:
             raise MediaError("nothing to show")
         total = sum(seconds for _, seconds in images)
         inputs: list[str] = []
-        for path, seconds in images:
-            inputs += ["-loop", "1", "-framerate", str(fps), "-t", f"{seconds:.3f}"]
-            inputs += ["-i", str(path)]
-        for path, _ in sounds:
-            inputs += ["-i", str(path)]
         fit = (
             f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
-            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p"
+            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1"
         )
-        graph = [f"[{n}:v]{fit}[v{n}]" for n in range(len(images))]
+        # Each image is read once, alone, then kept on screen: read again for every frame of the
+        # film, fourteen large ones take two minutes and more memory than the worker has (ST-30).
+        for n, (path, _) in enumerate(images):
+            small = dst.with_name(f"{dst.stem}-{n:03d}.png")
+            await self._quick(
+                [
+                    self.config.ffmpeg,
+                    *("-v", "error", "-nostdin", "-y", "-i", str(path)),
+                    *("-vf", fit, "-frames:v", "1", "-update", "1", str(small)),
+                ],
+                self.config.thumbnail_timeout_s,
+            )
+            inputs += ["-i", str(small)]
+        for path, _ in sounds:
+            inputs += ["-i", str(path)]
+        graph = [
+            f"[{n}:v]format=yuv420p,loop=loop=-1:size=1,setpts=N/{fps}/TB,"
+            f"trim=duration={seconds:.3f},fps={fps}[v{n}]"
+            for n, (_, seconds) in enumerate(images)
+        ]
         joined = "".join(f"[v{n}]" for n in range(len(images)))
         graph.append(f"{joined}concat=n={len(images)}:v=1:a=0[video]")
         graph.append(f"anullsrc=r=48000:cl=stereo,atrim=duration={total:.3f}[bed]")
@@ -515,17 +538,12 @@ class MediaTools:
         graph.append(
             f"[bed]{voices}amix=inputs={len(sounds) + 1}:duration=first:normalize=0[audio]"
         )
-        await _run(
-            [
-                self.config.ffmpeg,
-                *("-v", "error", "-nostdin", "-y"),
-                *inputs,
-                *("-filter_complex", ";".join(graph), "-map", "[video]", "-map", "[audio]"),
-                *("-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p"),
-                *("-c:a", "aac", "-b:a", "128k", "-t", f"{total:.3f}"),
-                *("-movflags", "+faststart", str(dst)),
-            ],
-            self.config.render_timeout_s,
+        await self.ffmpeg(
+            *inputs,
+            *("-filter_complex", ";".join(graph), "-map", "[video]", "-map", "[audio]"),
+            *("-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p"),
+            *("-c:a", "aac", "-b:a", "128k", "-t", f"{total:.3f}"),
+            *("-movflags", "+faststart", str(dst)),
         )
         if not await asyncio.to_thread(_nonempty_file, dst):
             raise MediaError("ffmpeg produced no animatic")

@@ -17,7 +17,7 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError, ChildWorkflowError
 
 with workflow.unsafe.imports_passed_through():
-    from services.worker.workflows.common import retry_policy
+    from services.worker.workflows.common import heard_within, retry_policy
     from studio_core.lab.orchestration import (
         LAB_GENERATION_WORKFLOW,
         MODEL_TRIALS_WORKFLOW,
@@ -55,6 +55,7 @@ class ModelTrialsWorkflow:
                 TRIAL_JUDGE,
                 args=[clip.trial_id],
                 start_to_close_timeout=timedelta(seconds=asked.perceive_timeout_s),
+                heartbeat_timeout=heard_within(asked.heartbeat_s),
                 retry_policy=retry_policy(asked.retry),
                 result_type=str,
             )

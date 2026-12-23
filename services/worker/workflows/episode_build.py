@@ -30,7 +30,7 @@ from temporalio.exceptions import (
 from temporalio.workflow import ChildWorkflowHandle
 
 with workflow.unsafe.imports_passed_through():
-    from services.worker.workflows.common import activity_failure, retry_policy
+    from services.worker.workflows.common import activity_failure, heard_within, retry_policy
     from studio_core.lab.orchestration import (
         AMEND_SIGNAL,
         CANCEL_SIGNAL,
@@ -187,6 +187,7 @@ class EpisodeBuildWorkflow:
                 start_to_close_timeout=timedelta(
                     seconds=params.think_timeout_s if think else params.make_timeout_s
                 ),
+                heartbeat_timeout=heard_within(params.heartbeat_s),
                 retry_policy=retry_policy(params.retry),
             )
         except ActivityError as err:

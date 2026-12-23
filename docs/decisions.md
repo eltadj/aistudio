@@ -224,3 +224,4 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-23 · M9-07 · Un clip que Claude n’a pas pu juger (budget atteint, film refusé) ne compte ni pour ni contre le modèle : il est essayé de nouveau la nuit suivante.
 - 2026-12-23 · M9-07 · « Génération » nomme le modèle de chaque clip seulement quand plusieurs filment l’épisode.
 - 2026-12-23 · M8-07 · Sentry est optionnel (`SENTRY_DSN`) et ne reçoit que l’erreur, l’endroit du code et la version (`studio_core/crashes.py`) : ni requête, ni adresse, ni prompt. Les erreurs attendues (`StudioError`) n’y vont pas, elles sont déjà dites à l’écran.
+- 2026-12-23 · ST-30 · Plutôt qu’une plus grosse machine, moins de mémoire et plus de temps : FFmpeg attend son tour (`quick_at_once`, `films_at_once` dans `config/assets.yaml`), le montage a trois heures, et chaque longue étape dit à Temporal qu’elle est vivante (`guarded`, `heartbeat_s`).

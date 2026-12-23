@@ -8,7 +8,9 @@ normalised code when there is one (`content_policy`), else the error's code.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+import asyncio
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from uuid import UUID
 
 from temporalio import activity
@@ -36,9 +38,30 @@ def failure_of(exc: StudioError) -> GenerationFailure:
     return GenerationFailure(code=str(code), message=exc.detail, retryable=retryable)
 
 
+async def _beat(every_s: float) -> None:
+    while True:
+        activity.heartbeat()
+        await asyncio.sleep(every_s)
+
+
+@asynccontextmanager
+async def alive() -> AsyncIterator[None]:
+    """Says that a long step goes on, when its workflow waits to hear it (ST-30)."""
+    within = activity.info().heartbeat_timeout if activity.in_activity() else None
+    if not within:
+        yield
+        return
+    beating = asyncio.create_task(_beat(within.total_seconds() / 4))
+    try:
+        yield
+    finally:
+        beating.cancel()
+
+
 async def guarded[T](step: Callable[[], Awaitable[T]]) -> T:
     try:
-        return await step()
+        async with alive():
+            return await step()
     except StudioError as exc:
         failure = failure_of(exc)
         raise ApplicationError(

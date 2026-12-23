@@ -8,9 +8,15 @@ max_upload_bytes: 2147483648 # 2 GiB
 media:
   ffprobe: ffprobe
   ffmpeg: ffmpeg
-  probe_timeout_s: 30
-  thumbnail_timeout_s: 60
-  audio_timeout_s: 60
+  # FFmpeg takes 70 to 110 MB for an image or a thumbnail, 220 MB for an episode: twelve images
+  # that arrive together would fill a machine of 1 GB. The others wait their turn (ST-30).
+  quick_at_once: 2
+  films_at_once: 1
+  # Generous: a small shared machine that worked all evening gives a sixteenth of a processor.
+  probe_timeout_s: 120
+  thumbnail_timeout_s: 300
+  audio_timeout_s: 300
+  render_timeout_s: 5400 # one FFmpeg command on a whole film (see make_timeout_s, workflows.yaml)
   # Thumbnails fit in a square of this many pixels; smaller images are not enlarged.
   thumbnail_max_px: 480
   # JPEG quality as ffmpeg -q:v: 2 (best) to 31 (worst).

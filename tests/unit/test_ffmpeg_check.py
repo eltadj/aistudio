@@ -92,5 +92,7 @@ async def test_encoding_leaves_the_processor_to_the_server(tmp_path: Path) -> No
         f'#!/bin/sh\nsleep 0.2\n"{sys.executable}" -c "import os; print(os.nice(0))"\n'
     )
     program.chmod(0o755)
-    out = await probe._run([str(program)], timeout_s=20)
-    assert int(out) == os.nice(0) + probe.NICENESS
+    tools = probe.MediaTools(MediaConfig(ffmpeg=str(program)))
+    film = await tools.ffmpeg("a film")
+    sound = await tools.pcm(tmp_path / "a sound", sample_rate=16_000)
+    assert int(film) == int(sound) == os.nice(0) + probe.NICENESS

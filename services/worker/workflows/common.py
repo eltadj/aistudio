@@ -26,6 +26,11 @@ def retry_policy(r: RetryInput) -> RetryPolicy:
     )
 
 
+def heard_within(seconds: float) -> timedelta | None:
+    """How long a step may say nothing before another worker takes it (`guarded` says it)."""
+    return timedelta(seconds=seconds) if seconds else None
+
+
 def activity_failure(err: ActivityError) -> tuple[str, GenerationFailure]:
     """The class name of the error an activity ended with, and the failure to record."""
     cause = err.cause

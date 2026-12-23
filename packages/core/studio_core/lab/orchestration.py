@@ -234,6 +234,7 @@ class GenerateUnitInput:
     submit_timeout_s: float
     collect_timeout_s: float
     perceive_timeout_s: float
+    heartbeat_s: float = 0  # 0: a workflow started before ST-30, whose steps say nothing
 
     @classmethod
     def of(cls, unit_id: UUID | str, config: WorkflowsConfig) -> GenerateUnitInput:
@@ -245,6 +246,7 @@ class GenerateUnitInput:
             submit_timeout_s=lab.submit_timeout_s,
             collect_timeout_s=lab.collect_timeout_s,
             perceive_timeout_s=config.perceive_timeout_s,
+            heartbeat_s=config.heartbeat_s,
         )
 
     def child(self, generation_id: str) -> LabGenerationInput:
@@ -279,6 +281,7 @@ class EpisodeBuildInput:
     perceive_timeout_s: float
     think_timeout_s: float
     make_timeout_s: float
+    heartbeat_s: float = 0
 
     @classmethod
     def of(cls, episode_id: UUID | str, config: WorkflowsConfig) -> EpisodeBuildInput:
@@ -292,6 +295,7 @@ class EpisodeBuildInput:
             perceive_timeout_s=config.perceive_timeout_s,
             think_timeout_s=config.episode_think_timeout_s,
             make_timeout_s=config.make_timeout_s,
+            heartbeat_s=config.heartbeat_s,
         )
 
     def generation(self, generation_id: str) -> LabGenerationInput:
@@ -311,6 +315,7 @@ class EpisodeBuildInput:
             submit_timeout_s=self.submit_timeout_s,
             collect_timeout_s=self.collect_timeout_s,
             perceive_timeout_s=self.perceive_timeout_s,
+            heartbeat_s=self.heartbeat_s,
         )
 
 
@@ -331,6 +336,7 @@ class ModelTrialsInput:
     submit_timeout_s: float
     collect_timeout_s: float
     perceive_timeout_s: float
+    heartbeat_s: float = 0
 
     @classmethod
     def of(cls, clips: list[TrialClip], at_once: int, config: WorkflowsConfig) -> ModelTrialsInput:
@@ -343,6 +349,7 @@ class ModelTrialsInput:
             submit_timeout_s=lab.submit_timeout_s,
             collect_timeout_s=lab.collect_timeout_s,
             perceive_timeout_s=config.perceive_timeout_s,
+            heartbeat_s=config.heartbeat_s,
         )
 
     def child(self, generation_id: str) -> LabGenerationInput:

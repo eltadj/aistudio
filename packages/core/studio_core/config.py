@@ -54,10 +54,14 @@ class MediaConfig(BaseModel):
 
     ffprobe: str = "ffprobe"
     ffmpeg: str = "ffmpeg"
+    # How many run together in one process: each takes memory. The others wait their turn, and
+    # their time counts from there.
+    quick_at_once: int = Field(default=2, ge=1)  # a probe, a thumbnail, an image, a sound
+    films_at_once: int = Field(default=1, ge=1)  # a whole film
     probe_timeout_s: float = Field(default=30, gt=0)
     thumbnail_timeout_s: float = Field(default=60, gt=0)
     audio_timeout_s: float = Field(default=60, gt=0)  # decoding or encoding a sound
-    render_timeout_s: float = Field(default=900, gt=0)  # an animatic, an episode, an export
+    render_timeout_s: float = Field(default=5400, gt=0)  # an animatic, an episode, an export
     thumbnail_max_px: int = Field(default=480, ge=16, le=4096)
     thumbnail_jpeg_q: int = Field(default=4, ge=2, le=31)
     # Pre-flight run of the pipeline (health.check_ffmpeg): whole budget, and the time above
@@ -727,9 +731,10 @@ class WorkflowsConfig(BaseModel):
     retry: RetryConfig
     lab_generation: LabGenerationConfig
     think_timeout_s: float = Field(default=600, gt=0)  # a step Claude does, its attempts included
-    perceive_timeout_s: float = Field(default=900, gt=0)  # reading and checking a finished clip
+    perceive_timeout_s: float = Field(default=3600, gt=0)  # reading and checking a finished clip
     episode_think_timeout_s: float = Field(default=1800, gt=0)  # a script, a shot list
-    make_timeout_s: float = Field(default=1800, gt=0)  # an animatic, an episode, its exports
+    make_timeout_s: float = Field(default=10800, gt=0)  # an animatic, an episode, its exports
+    heartbeat_s: float = Field(default=120, ge=10)  # a long step not heard of for this long is lost
     learn_timeout_s: float = Field(default=1800, gt=0)  # what the night learns
 
 
