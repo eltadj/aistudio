@@ -2805,12 +2805,12 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 
 | ID | Tâche | Critères d’acceptation |
 | --- | --- | --- |
-| M8-01 | Timeline OTIO depuis les prises approuvées | Fichier `.otio` valide, rechargeable |
-| M8-02 | Assemblage FFmpeg, mixage des re-doublages, loudness | Durée finale = somme des plans ± 1 image ; −14 LUFS ± 1 |
-| M8-03 | Sous-titres ASS et SRT depuis le script, alignés | Chaque réplique affichée pendant sa diction ± 150 ms |
-| M8-04 | Upscale, profils d’export, variantes d’accroche | Trois fichiers 1080×1920 + proxy de revue |
-| M8-05 *(révisé)* | Porte finale → fusion de branche → enrichissement des capsules avec garde de dérive ; les images retenues arrivent en références candidates dans la bibliothèque et l’onglet Références de S16 | Événements dans `main` ; images sous le seuil exclues ; candidates visibles avec leur prise d’origine |
-| M8-06 | `scripts/run_golden_episode.py` en CI | L’épisode doré passe sans réseau payant |
+| M8-01 | Timeline OTIO depuis les prises approuvées | Fichier `.otio` valide, rechargeable. État : livré le 23 décembre 2026 |
+| M8-02 | Assemblage FFmpeg, mixage des re-doublages, loudness | Durée finale = somme des plans ± 1 image ; −14 LUFS ± 1. État : livré le 23 décembre 2026 |
+| M8-03 | Sous-titres ASS et SRT depuis le script, alignés | Chaque réplique affichée pendant sa diction ± 150 ms. État : livré le 23 décembre 2026 |
+| M8-04 | Upscale, profils d’export, variantes d’accroche | Trois fichiers 1080×1920 + proxy de revue. État : livré le 23 décembre 2026 |
+| M8-05 *(révisé)* | Porte finale → fusion de branche → enrichissement des capsules avec garde de dérive ; les images retenues arrivent en références candidates dans la bibliothèque et l’onglet Références de S16 | Événements dans `main` ; images sous le seuil exclues ; candidates visibles avec leur prise d’origine. État : livré le 23 décembre 2026 |
+| M8-06 | `scripts/run_golden_episode.py` en CI | L’épisode doré passe sans réseau payant. État : livré le 23 décembre 2026 |
 | M8-07 | Déploiement : images Docker, Fly.io, Vercel, Temporal Cloud, Modal, Sentry | Vérification manuelle : un épisode réel produit en production |
 
 ### M9 — Échelle (phase 3, semaines 15 à 24)

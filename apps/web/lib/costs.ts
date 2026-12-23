@@ -36,6 +36,7 @@ export const RATE_KIND_LABEL: Record<PriceRate["kind"], string> = {
 
 export const BILLED_PER_LABEL: Record<PriceRate["billed_per"], string> = {
   second: "par seconde",
+  minute: "par minute",
   image: "par image",
   "1k_chars": "par 1 000 caractères",
   token: "au token",
@@ -84,18 +85,21 @@ export function backendName(id: string, models: readonly Model[]): string {
   return model ? modelLabel(model) : id;
 }
 
-/** What the calls outside a generation cost together, and how many there were (ST-24). */
+/** What the calls outside a generation cost together, how many there were (ST-24), and for what:
+ * Claude is billed under the names of its models, the rest are services that read a media. */
 export function otherCalls(report: Pick<CostReport, "other_calls">): {
   usd: number;
   calls: number;
+  claude: number;
+  services: number;
 } {
-  return report.other_calls.reduce(
-    (sum, g) => ({
-      usd: sum.usd + g.totals.spent_usd,
-      calls: sum.calls + g.totals.generations,
-    }),
-    { usd: 0, calls: 0 },
-  );
+  const sum = { usd: 0, calls: 0, claude: 0, services: 0 };
+  for (const { key, totals } of report.other_calls) {
+    sum.usd += totals.spent_usd;
+    sum.calls += totals.generations;
+    sum[key.startsWith("claude-") ? "claude" : "services"] += totals.spent_usd;
+  }
+  return sum;
 }
 
 /** Corrections in a group, all bases together. */

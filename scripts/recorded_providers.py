@@ -47,7 +47,9 @@ from studio_core.media.fingerprint import (
     grey,
 )
 from studio_core.media.synth import tone_wav
+from studio_core.perception.speech import words_in
 from studio_core.providers.anthropic_llm import AnthropicLLM, strict_schema
+from studio_core.providers.fake import spoken_lines
 from studio_core.providers.fal_schema import input_problems
 from studio_core.providers.llm import LLMCall, LLMImage
 
@@ -63,6 +65,7 @@ QUEUE = "https://queue.fal.run"
 REFUSED = "REFUSED"
 PER_TOKEN = "fal.nano-banana-3"
 VOICES = ("fal-ai/elevenlabs/tts/", "fal-ai/qwen-3-tts/")
+HEARING = "fal.scribe-v2"
 # Every input of the fal endpoints that is an address fal downloads.
 MEDIA_FIELDS = (
     "audio_url",
@@ -164,7 +167,11 @@ class RecordedFal(httpx.AsyncBaseTransport):
         hashes = [hashlib.sha256(data).hexdigest() for _, data in got]
         spec = hashlib.sha256(json.dumps([payload["prompt"], hashes]).encode()).hexdigest()
         colour = fingerprint_colour(str(payload["prompt"]), hashes[0] if hashes else None, index)
-        return colour, band_values(index, spec), fake_metadata(spec, index, hashes, [])
+        return (
+            colour,
+            band_values(index, spec),
+            fake_metadata(spec, index, hashes, [], spoken_lines(str(payload["prompt"]))),
+        )
 
     def _keep(self, name: str, mime: str, data: bytes) -> str:
         path = f"/files/recorded/{uuid.uuid4().hex}_{name}"
@@ -202,6 +209,8 @@ class RecordedFal(httpx.AsyncBaseTransport):
         if refusal is not None:
             return refusal
         await asyncio.sleep(self.image_s)
+        if endpoint == self.registry.prices.get(HEARING).endpoint:
+            return await self._hear(endpoint, got)
         if endpoint.startswith(VOICES):
             return await self._speak(endpoint, payload, got)
         width, height = await self._frame(payload, got)
@@ -279,6 +288,34 @@ class RecordedFal(httpx.AsyncBaseTransport):
             {"audio": {"url": url, "content_type": "audio/mpeg", "duration": seconds}},
             **{"x-fal-request-id": request_id},
         )
+
+    # ------------------------------------------------------------ words (synchronous)
+    async def _hear(self, endpoint: str, got: list[tuple[str, bytes]]) -> httpx.Response:
+        """What a clip of `_film` says it holds, word by word, with the spaces Scribe writes
+        between them."""
+        with tempfile.TemporaryDirectory() as tmp:
+            sound = Path(tmp) / "sound"
+            sound.write_bytes(got[0][1])
+            words = words_in(await self.media.comment(sound))
+            seconds = ((await self.media.probe(sound)).duration_ms or 0) / 1000
+        written: list[dict[str, Any]] = []
+        for word in words:
+            if written:
+                space = {"text": " ", "start": written[-1]["end"], "end": word.start_s}
+                written.append({**space, "type": "spacing", "speaker_id": "speaker_0"})
+            said = {"text": word.text, "start": word.start_s, "end": word.end_s}
+            written.append({**said, "type": "word", "speaker_id": "speaker_0"})
+        request_id = str(uuid.uuid4())
+        minutes = round(seconds) / 60
+        usd = float(self.registry.prices.quote_units(HEARING, minutes).usd)
+        self._bill(request_id, endpoint, usd)
+        body = {
+            "text": " ".join(w.text for w in words),
+            "language_code": "fra",
+            "language_probability": 0.99,
+            "words": written,
+        }
+        return _json(200, body, **{"x-fal-request-id": request_id})
 
     # ------------------------------------------------------------ videos (the queue)
     async def _queue(self, request: httpx.Request, path: str) -> httpx.Response:
@@ -364,6 +401,17 @@ class RecordedFal(httpx.AsyncBaseTransport):
         if path.endswith("/models/pricing"):
             prices = []
             for endpoint in request.url.params.get_list("endpoint_id"):
+                if endpoint == self.registry.prices.get(HEARING).endpoint:
+                    rate = float(self.registry.prices.quote_units(HEARING, 1).usd)
+                    prices.append(
+                        {
+                            "endpoint_id": endpoint,
+                            "unit_price": rate,
+                            "unit": "minutes",
+                            "currency": "USD",
+                        }
+                    )
+                    continue
                 caps = next(m for m in self.registry if endpoint.startswith(str(m.model)))
                 usd, unit = 1.0, "unit"  # what fal publishes for a model billed per token
                 if caps.backend_id != PER_TOKEN:

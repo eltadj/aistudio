@@ -31,6 +31,11 @@ jobs:
       - run: uv run pytest -q
         env:
           TEST_TEMPORAL_ADDRESS: localhost:7233
+      # A whole episode, from an idea to its files, with no paid network (M8-06).
+      - name: Golden episode
+        run: uv run python scripts/run_golden_episode.py
+        env:
+          TEST_TEMPORAL_ADDRESS: localhost:7233
 
   web:
     name: Web (lint, types, unit tests)

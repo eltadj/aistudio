@@ -18,7 +18,7 @@ import {
 } from "../media";
 
 // The creator's first evening on the deployed studio, rehearsed (ST-05): tests T0 and T1 of the
-// deployment handoff, by clicks, on the compiled console and the API and worker in
+// deployment handoff, then T2, a first episode down to its files (M8), by clicks, on the compiled console and the API and worker in
 // `STUDIO_ENV=prod`. Claude and fal answer from recordings through their real adapters
 // (scripts/recorded_providers.py): the requests are the ones production sends. As on the live
 // studio there is no ElevenLabs and no Modal key: the voices are fal's.
@@ -36,6 +36,8 @@ const VIEWS = [
   ...["Profil gauche", "Profil droit", "Dos"],
 ];
 const EXPRESSIONS = ["Neutre", "Joie", "Colère", "Tristesse", "Surprise", "Peur"];
+/** Five perspectives, three lights, three fixed elements. */
+const PLACE_IMAGES = 11;
 const UNIVERSE = "Les Veilleurs";
 const STYLE: RGB = [180, 60, 120];
 const STYLE_IMAGE = solidPng(640, 360, STYLE);
@@ -416,5 +418,124 @@ test("T1: Coûts counts every cent once, Claude's included, and agrees with fal'
   // Every call of the studio is found at fal, at the price the studio wrote.
   await expect(page.getByTestId("cost-reconcile-result")).toContainText(
     `${report.totals.generations - 1} appels retrouvés chez fal, 0 corrigé`,
+  );
+});
+
+test("T2: a place in the canon, so that a story can happen there", async () => {
+  await rail("Accueil").click();
+  await page.getByTestId("home-new-location").click();
+  await expect(page).toHaveURL(/step=2/);
+  await page.getByRole("textbox", { name: "Description" }).click();
+  await page.keyboard.type("Une laverie automatique au bord du port, ouverte la nuit");
+  await expect(page.getByTestId("brief-saved")).toHaveText("Enregistré", { timeout: 10_000 });
+  await page.getByTestId("journey-next").click();
+  await page.getByTestId("structure").click();
+  await expect(page.getByTestId("profile-card")).toHaveAttribute("data-origin", "claude");
+  await page.getByTestId("profile-apply").click();
+  await page.getByTestId("propose-directions").click();
+  await expect(page.getByTestId("direction")).toHaveCount(4);
+  await page.getByTestId("generate-directions").click();
+  const outputs = page.getByTestId("output-card");
+  await expect(outputs).toHaveCount(4, { timeout: 60_000 });
+  await outputs.first().click();
+  await page.getByTestId("choose-selected").click();
+
+  await page.getByTestId("launch-sheet").click();
+  const done = page.locator('[data-testid="sheet-cell"][data-state="done"]');
+  await expect(done).toHaveCount(PLACE_IMAGES, { timeout: 120_000 });
+  for (let left = PLACE_IMAGES; left > 0; left -= 1) {
+    const checks = page.getByRole("button", { name: /^Valider / });
+    await checks.first().click();
+    await expect(checks).toHaveCount(left - 1);
+  }
+  await page.getByTestId("journey-next").click();
+  await page.getByTestId("make-official").getByRole("button").click();
+  await page.getByTestId("check-capsule").click();
+  await expect(page.getByTestId("capsule-checklist")).toHaveAttribute("data-complete", "true");
+  await page.getByTestId("capsule-to-canon").click();
+  await page.getByTestId("propose-canon").click();
+  await page.getByTestId("approve-canon").click();
+  await expect(page.getByTestId("canon-done")).toContainText("La Lavomatique est au canon");
+});
+
+interface Clips {
+  clips: { takes: { generation_id: string }[] }[];
+}
+interface Montage {
+  seconds: number;
+  files: { key: string; asset: { sha256: string; width: number; height: number } }[];
+}
+
+test("T2: a first episode, from an idea to files ready to publish", async () => {
+  const status = (value: string) =>
+    expect(page.getByTestId("episode")).toHaveAttribute("data-status", value, { timeout: 90_000 });
+  const action = page.getByTestId("episode-action");
+  const press = async (label: string | RegExp, { paid = true } = {}) => {
+    await expect(action).toContainText(label, { timeout: 90_000 });
+    if (paid)
+      await expect(page.getByTestId("episode-action-cost")).toContainText(/environ \d+,\d\d/);
+    await expect(action).toBeEnabled();
+    await action.click();
+  };
+  await rail("Production").click();
+  await page
+    .getByRole("textbox", { name: "Que se passe-t-il ?" })
+    .fill("Arthur trouve une lettre dans une machine à laver");
+  await page.getByTestId("create-episode").click();
+  await expect(page).toHaveURL(/\/e\/[0-9a-f-]{36}/);
+  const id = page.url().match(/e\/([0-9a-f-]{36})/)![1]!;
+
+  await press("Écrire le script");
+  await status("script_review");
+  await expect(page.getByLabel(/^Réplique de Arthur|^Réplique d’Arthur/).first()).toHaveValue(
+    "Tu as entendu ça ?",
+  );
+  await press("Approuver le script");
+  await status("blocking");
+  await press("Dessiner le storyboard");
+  await status("animatic_review");
+  await press("Approuver l’animatique", { paid: false });
+  await status("generating");
+  await press("Générer les clips");
+  // At the real price the studio asks once more, with the amount, before it spends.
+  await expect(page.getByText(/^Dépenser jusqu’à 3,\d\d\s\$ \?$/)).toBeVisible();
+  await page.getByRole("button", { name: "Confirmer" }).click();
+  await press(/Garder les \d+ prises prêtes/, { paid: false });
+  await status("final_review");
+  // What the clips say was written down by a service, so that the subtitles follow the voices.
+  const { clips } = await api<Clips>(`/api/v1/episodes/${id}/clips`);
+  for (const { takes } of clips) {
+    const made = await detail(takes[0]!.generation_id);
+    expect(made.request.endpoint).toBe("meta/muse-video-2/reference-to-video");
+    expect(made.request.input.reference_image_urls).not.toHaveLength(0);
+  }
+
+  const film = page.getByTestId("montage-film");
+  await expect(film).toBeVisible({ timeout: 120_000 });
+  await press("Approuver et publier", { paid: false });
+  await status("published");
+  await expect(page.getByTestId("export-film")).toHaveCount(3, { timeout: 30_000 });
+  const { files } = await api<Montage>(`/api/v1/episodes/${id}/montage`);
+  for (const key of ["direct", "close", "moment"]) {
+    const saved = page.waitForEvent("download");
+    await page.getByTestId(`download-${key}`).click();
+    const { asset } = files.find((f) => f.key === key)!;
+    expect([asset.width, asset.height]).toEqual([1080, 1920]);
+    expect(sha256Hex(readFileSync((await (await saved).path())!))).toBe(asset.sha256);
+  }
+});
+
+test("T2: the episode is in the accounts too, to the cent", async () => {
+  await rail("Coûts").click();
+  const report = await api<Report>("/api/v1/costs");
+  expect(report.totals.reserved_usd).toBe(0);
+  const others = report.other_calls.reduce((sum, c) => sum + c.totals.spent_usd, 0);
+  const heard = report.other_calls.find((c) => c.key === "fal.scribe-v2")!;
+  expect(heard.totals.generations).toBeGreaterThan(0);
+  const budget = await api<Budget>("/api/v1/budget");
+  expect(budget.daily.spent_usd).toBeCloseTo(report.totals.spent_usd + others, 4);
+  await page.getByRole("button", { name: "Rapprocher", exact: true }).click();
+  await expect(page.getByTestId("cost-reconcile-result")).toContainText(
+    `${report.totals.generations - 1 + heard.totals.generations} appels retrouvés chez fal, 0 corrigé`,
   );
 });

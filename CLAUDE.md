@@ -27,10 +27,13 @@ before any UI work. Milestone order: docs/plan.md section 20 (revision 2, ADR 00
 - API: `uv run uvicorn services.api.main:app --reload`
 - Worker: `uv run python -m services.worker.main` (LabGenerationWorkflow on `TEMPORAL_TASK_QUEUE`; the API only starts workflows by name)
 - Web: `pnpm --filter web dev`
+- Golden episode: `uv run python scripts/run_golden_episode.py [--out DIR]` (an idea to its files through the API and a real
+  worker, fakes only, the network refused; marker `golden`, so out of `pytest -q`; its own CI step)
 - Tests: `uv run pytest -q` ; `pnpm --filter web test` ; `pnpm --filter web e2e` ; `uv run python scripts/run_golden_episode.py`
 - Production rehearsal (ST-05): `pnpm --filter web e2e:prod` compiles the console and plays the creator's first evening
   (`e2e/production`) against `scripts/e2e_prod.py`: API and worker in `STUDIO_ENV=prod`, real Claude and fal adapters on
-  recorded HTTP answers (`scripts/recorded_providers.py`; a new endpoint needs its answer there). It starts from an empty
+  recorded HTTP answers (`scripts/recorded_providers.py`; a new endpoint needs its answer there), then makes a place and a
+  whole episode down to its downloaded files. It starts from an empty
   `studio_e2e_prod` database: restart that script between two runs
 - Visual regression: `pnpm --filter web e2e:visual:docker` ; after a deliberate UI change, `pnpm --filter web e2e:update-screenshots`. Both run in the Playwright Docker image, as CI does (text renders differently on each machine). Component gallery at `/dev/ui`, 404 when `STUDIO_ENV=prod`
 - Types: `uv run python scripts/export_schemas.py` after any change in studio_core/ir
@@ -153,6 +156,14 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   thinks), screen `components/claude/episode-cards.tsx`, `lib/story-diff.ts`. Its fake is `scripts/fake_showrunner.py`.
 - Episode screens (M5-08): `components/production`, words and the one next action in `lib/episode.ts` (`episodeNext`),
   data in `lib/episode-queries.ts`; tabs in `?tab=`, one `EpisodeBar`. A link to an episode is `episodeHref`.
+- Post-production (M8, ADR 0015): pure passes in `studio_core/post` (`timeline.py` OTIO, `captions.py`, `render.py` FFmpeg:
+  light previews before the final gate, files after), conducted by `production/montage.py` (`Montage`, artifact kind
+  `montage`), settings in `config/production.yaml` `post`. A subtitle's text is the script's, its time is heard:
+  `perception/speech.py` (`Transcriber`: fal Scribe v2, or `FakeTranscriber`), called once per clip by
+  `production/perceive.py` with `config/qc.yaml`. Export then publication then `production/enrich.py` (settings `enrich`):
+  frames of the clips proposed as references, with the shot they come from (`attrs.from_take`), never approved. A published
+  episode keeps its files in `episodes.build.release`. Screens `production/montage-tab.tsx`, `export-tab.tsx`. In e2e a frame
+  of a fake clip keeps the clip's fingerprint (`FakeStills` in `providers/fake.py`).
 - Start and home: `/welcome` (`components/start`, S2) creates a universe (`lib/start.ts` builds the
   body: logline = first paragraph of `bible_md`, `style` = format, episode_s, guide, anchors) or
   imports the demo (`POST /universes/demo`, idempotent); `/` (`components/home`, S1) works on the

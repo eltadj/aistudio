@@ -54,7 +54,7 @@ describe("costs", () => {
       by_exploration: [],
       by_episode: [],
       other_calls: [
-        { key: "claude", label: "claude", totals: totals({ spent_usd: 0.03, generations: 5 }) },
+        { key: "claude-x", label: "claude-x", totals: totals({ spent_usd: 0.03, generations: 5 }) },
         { key: "embed", label: "embed", totals: totals({ spent_usd: 0.01, generations: 1 }) },
       ],
       generations: [],
@@ -64,6 +64,8 @@ describe("costs", () => {
     // What Claude cost is said apart: it belongs to no generation (ST-24).
     expect(otherCalls(report).usd).toBeCloseTo(0.04);
     expect(otherCalls(report).calls).toBe(6);
+    expect(otherCalls(report).claude).toBeCloseTo(0.03);
+    expect(otherCalls(report).services).toBeCloseTo(0.01);
   });
 
   it("names a back end as the composer names its model", () => {

@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     import httpx
 
     from studio_core.lab.backends import BackendPool
+    from studio_core.perception.speech import FalTranscriber
     from studio_core.settings import Settings
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -98,6 +99,22 @@ def recorded_pool(settings: Settings, transport: httpx.AsyncBaseTransport) -> Ba
     )
 
 
+def recorded_ear(settings: Settings, transport: httpx.AsyncBaseTransport) -> FalTranscriber:
+    """Who writes down the lines of the clips, on the recorded transport."""
+    import httpx
+
+    from studio_core.config import load_qc_config
+    from studio_core.perception.speech import FalTranscriber
+    from studio_core.providers.pricing import load_prices
+
+    return FalTranscriber(
+        load_qc_config(settings.config_dir).speech,
+        load_prices(settings.config_dir),
+        api_key=settings.fal_key,
+        client=httpx.AsyncClient(transport=transport, timeout=60),
+    )
+
+
 async def worker() -> None:
     """`services.worker.main` with the recorded transport."""
     from e2e_api import e2e_llm
@@ -122,7 +139,9 @@ async def worker() -> None:
         deps = studio_deps(settings, db, S3ObjectStore.from_settings(settings), llm=claude)
         assert deps.media is not None
         fal = RecordedFal(deps.backends.registry, deps.media, journal=journal())
-        deps = dataclasses.replace(deps, backends=recorded_pool(settings, fal))
+        deps = dataclasses.replace(
+            deps, backends=recorded_pool(settings, fal), transcriber=recorded_ear(settings, fal)
+        )
         client = await connect_temporal(settings)
         async with build_worker(client, settings.temporal_task_queue, deps):
             await stop.wait()

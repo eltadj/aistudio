@@ -189,7 +189,7 @@ export function CostKpis({
 }: {
   totals: CostTotals;
   /** What Claude and the other calls outside a generation cost, for the whole studio. */
-  other: { usd: number; calls: number };
+  other: ReturnType<typeof otherCalls>;
 }) {
   const corrections = correctionsUsd(totals);
   const tiles = [
@@ -213,9 +213,13 @@ export function CostKpis({
     },
     {
       id: "claude",
-      label: "Claude",
+      label: other.services > 0 ? "Claude et écoute" : "Claude",
       value: formatUsd(other.usd),
-      hint: `${other.calls} appel${other.calls > 1 ? "s" : ""}, tous univers, en plus des générations`,
+      hint:
+        `${other.calls} appel${other.calls > 1 ? "s" : ""}, tous univers, en plus des générations` +
+        (other.services > 0
+          ? ` : Claude ${formatUsd(other.claude)}, écoute des clips ${formatUsd(other.services)}`
+          : ""),
     },
     {
       id: "corrections",
