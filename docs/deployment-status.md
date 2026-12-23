@@ -1,6 +1,6 @@
 # État du déploiement réel
 
-Mis à jour le 23 décembre 2026 (ChatGPT Image et choix du modèle, ST-34 à ST-36, en cours de mise en ligne). Ce document décrit ce qui tourne en ligne, ce qui a été vérifié et ce qui reste à tester. Les procédures sont dans [`deploy.md`](deploy.md).
+Mis à jour le 23 décembre 2026 (ChatGPT Image et choix du modèle, ST-34 à ST-36). Ce document décrit ce qui tourne en ligne, ce qui a été vérifié et ce qui reste à tester. Les procédures sont dans [`deploy.md`](deploy.md).
 
 Le dépôt est public. Ce document ne contient donc aucun secret, ni les identifiants internes des comptes (projets Google, Neon, Temporal, nom de l’application Fly). Le créateur les garde dans ses tableaux de bord et dans son fichier privé.
 
@@ -8,9 +8,8 @@ Le dépôt est public. Ce document ne contient donc aucun secret, ni les identif
 
 | | Version | État |
 | --- | --- | --- |
-| **En cours de mise en ligne** | `efaf0a5`, envoyée le 23 décembre 2026 | ChatGPT Image 2.6 et sa qualité au choix (ST-34) ; un seul choix du modèle d’image, modifiable à tout moment depuis chaque écran (ST-35) ; l’écran suit l’Autopilot jusqu’à son arrêt (ST-36). Elle attend une CI verte ; aucune migration |
-| **En ligne** (console et API) | `e2b29e7`, 23 décembre 2026, 17 h 28 UTC | Toute la feuille de route, de L2 à M9, et la correction du premier essai réel d’un script : l’API de Claude refusait le schéma de la réponse, trop grand à compiler (ST-32) ; la vérification du canon ne peut plus faire perdre un script payé (ST-33) |
-| Version précédente | `168264b` (ST-30, 23 décembre) | Pour un retour arrière, voir [`deploy.md`](deploy.md), « Mettre à jour » ; aucune migration entre les deux |
+| **En ligne** (console et API) | `efaf0a5`, 23 décembre 2026, 20 h 54 UTC | Toute la feuille de route, de L2 à M9 ; ChatGPT Image 2.6 et sa qualité au choix (ST-34) ; un seul choix du modèle d’image, modifiable à tout moment depuis chaque écran (ST-35) ; l’écran suit l’Autopilot jusqu’à son arrêt (ST-36) |
+| Version précédente | `e2b29e7` (ST-32 et ST-33, 23 décembre) | Pour un retour arrière, voir [`deploy.md`](deploy.md), « Mettre à jour » ; aucune migration entre les deux |
 
 Le workflow GitHub *Deploy* est configuré : chaque push dont la CI est verte met l’API puis la console en ligne. Ne rien pousser pendant une session de test du créateur, sauf avec `[skip ci]` pour une simple mise à jour de document : une mise en ligne redémarre le worker.
 
@@ -24,17 +23,18 @@ Le workflow GitHub *Deploy* est configuré : chaque push dont la CI est verte me
 | Médias | Cloudflare R2, bucket privé, URL présignées, règle CORS limitée au domaine de la console | |
 | Orchestration | Temporal Cloud, file `studio` | |
 | Connexion | Google OAuth (Auth.js), liste blanche `ALLOWED_EMAILS` des deux côtés | |
-| Fournisseurs | Claude (Anthropic) ; fal : Nano Banana 3 (images, par défaut), Muse Image 2, Muse Video 2 (vidéo, par défaut), Seedance 2.5 (vidéo, au choix dans le Lab), voix ElevenLabs v3 et Qwen 3, transcription Scribe v2 | Même clé fal qu’aujourd’hui. Pas de clé Meta directe, ni d’ElevenLabs en direct (inutile), ni de Modal (mesure d’identité) |
+| Fournisseurs | Claude (Anthropic) ; fal : Nano Banana 3 (images, par défaut), ChatGPT Image 2.6 Flare et Sunburst, Muse Image 2 (images, au choix dans tout le studio), Muse Video 2 (vidéo, par défaut), Seedance 2.5 (vidéo, au choix dans le Lab), voix ElevenLabs v3 et Qwen 3, transcription Scribe v2 | Même clé fal qu’aujourd’hui. Pas de clé Meta directe, ni d’ElevenLabs en direct (inutile), ni de Modal (mesure d’identité) |
 
 ## Vérifié avant la mise en ligne
 
-- CI verte : 1 181 tests du serveur et des workflows, les tests de la console, 130 parcours dans un navigateur, les captures de tous les composants et l’épisode de référence (d’une idée à ses fichiers, sans réseau).
+- CI verte : 1 233 tests du serveur et des workflows, 372 tests de la console, 133 parcours dans un navigateur, les captures de tous les composants et l’épisode de référence (d’une idée à ses fichiers, sans réseau).
 - La répétition en conditions de production (ST-05) part d’un studio vide et finit par trois vidéos téléchargées : un univers, un personnage et un lieu au canon, un script, un storyboard, des clips avec leurs voix, le contrôle qualité, les décisions d’une personne, le montage, la publication, puis les comptes au centime. Console compilée, `STUDIO_ENV=prod`, vrais adaptateurs, réponses de Claude et de fal enregistrées.
 - Aucun appel payant n’a été fait : la qualité des images et des vidéos d’un épisode reste à juger par le créateur.
 
 ## Vérifié en ligne
 
-- `e2b29e7` : l’API annonce ce commit, la console de production est au même. L’écriture d’un script avec la vraie API n’a pas été essayée par nous (appel payant) : le prochain essai du créateur est le premier.
+- `efaf0a5` : l’API annonce ce commit, la console de production est au même. Aucune image n’a été faite par nous avec ChatGPT Image 2.6 (appel payant) : la première du créateur est le premier essai réel. Les prix des qualités basse et moyenne sont à confirmer par la facturation de fal (« Coûts », « Rapprocher »).
+- L’écriture d’un script avec la vraie API n’a pas été essayée par nous (appel payant) : le prochain essai du créateur est le premier.
 - Les migrations `0009` à `0017` sont passées par la commande de release. Elles ajoutent des tables et des colonnes et élargissent des contraintes ; aucune donnée n’est supprimée.
 - L’API annonce ce commit et la console de production est au même. La page de connexion s’affiche (« Continuer avec Google ») et un visiteur non connecté est refusé.
 - Une seule erreur côté console sur les 24 heures précédentes, avec les versions d’avant : le flux des mises à jour en direct coupé sept fois du côté de l’API, la dernière fois hors de toute mise en ligne. La cause n’est pas connue ; le navigateur rouvre le flux seul et relit l’état.
