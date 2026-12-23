@@ -89,7 +89,10 @@ export function ExportView({
                 data-key={file.key}
                 className="flex w-52 flex-col gap-3"
               >
-                <Zoomable label={words.label} onOpen={() => onOpen?.(file.asset.id)}>
+                <Zoomable
+                  label={`${words.label}, ${formatDuration(file.asset.duration_ms)}`}
+                  onOpen={() => onOpen?.(file.asset.id)}
+                >
                   <MediaCard item={media} width={208} height={370} />
                 </Zoomable>
                 <div>
@@ -285,6 +288,7 @@ export function ExportTab({ episode }: { episode: Episode }) {
     );
   }
   const error = approve.error ?? retire.error;
+  const waiting = montage.proposed.find((p) => p.status === "candidate");
   return (
     <>
       {error && (
@@ -295,7 +299,7 @@ export function ExportTab({ episode }: { episode: Episode }) {
       <ExportView
         montage={montage}
         busy={approve.isPending || retire.isPending}
-        libraryHref={montage.proposed.some((p) => p.status === "candidate") ? "/inbox" : null}
+        libraryHref={waiting ? `/inbox?item=${waiting.item_id}` : null}
         onOpen={(assetId) => open(shown.findIndex((m) => m.assetId === assetId))}
         onDecide={(item, verdict) =>
           verdict === "approve"

@@ -238,7 +238,7 @@ test("from an idea to its files: script, a reference replaced, animatic, clips, 
   await expect(proposed.first()).toBeVisible({ timeout: 30_000 });
   // It waits with the other decisions too, where it says the shot it comes from.
   await page.getByRole("link", { name: "Voir tout ce qui attend une décision" }).click();
-  await expect(page).toHaveURL(/\/inbox/);
+  await expect(page).toHaveURL(/\/inbox\?item=/);
   const origin = page.getByTestId("reference-origin");
   await expect(origin).toHaveText(/^Vient de l’épisode \d+, plan [1-6]$/, { timeout: 15_000 });
   await expect(origin).toHaveAttribute("href", `/e/${id}?tab=clips`);

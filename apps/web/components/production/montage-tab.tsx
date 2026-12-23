@@ -194,7 +194,6 @@ export function MontageView({
                     data-key={c.key}
                     data-start={c.start_s}
                     aria-current={here || undefined}
-                    aria-label={`Aller au plan ${shotNumber(c.key)}, ${formatDuration(c.start_s * 1000)}${strong ? ", moment fort" : ""}`}
                     onClick={() => {
                       onCut(c);
                       if (video.current)
@@ -219,7 +218,13 @@ export function MontageView({
                       <span className="flex items-center gap-1 font-medium">
                         Plan {shotNumber(c.key)}
                         {strong && (
-                          <Flame aria-hidden="true" className="size-3.5 shrink-0 text-candidate" />
+                          <>
+                            <Flame
+                              aria-hidden="true"
+                              className="size-3.5 shrink-0 text-candidate"
+                            />
+                            <span className="sr-only">, moment fort</span>
+                          </>
                         )}
                       </span>
                       <span className="text-ink-muted tabular-nums">{seconds(c.seconds)}</span>

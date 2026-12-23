@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { LifecycleBadge } from "@/components/studio/lifecycle-badge";
 import { Button } from "@/components/ui/button";
 import { type InboxReference, referenceLabel } from "@/lib/capsule";
@@ -172,8 +172,15 @@ export function InboxReferences() {
   const query = useInboxReferences(filtered?.id, Boolean(!slug || filtered));
   const approve = useApproveReference();
   const retire = useRetireReference();
-  const [picked, setPicked] = useState<string | null>(null);
+  // A link may name the reference to open (`?item=`): the queue is read until it is found.
+  const wanted = params.get("item");
+  const [picked, setPicked] = useState<string | null>(wanted);
   const items = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data]);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const looking = wanted !== null && picked === wanted && !items.some((r) => r.item.id === wanted);
+  useEffect(() => {
+    if (looking && hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [looking, hasNextPage, isFetchingNextPage, fetchNextPage]);
   const slugs = useMemo(
     () => new Map((universes.data ?? []).map((u) => [u.id, u.slug])),
     [universes.data],
@@ -183,6 +190,7 @@ export function InboxReferences() {
     const query = new URLSearchParams(params.toString());
     if (next) query.set("universe", next);
     else query.delete("universe");
+    query.delete("item");
     const s = query.toString();
     setPicked(null);
     replaceUrl(`${pathname}${s ? `?${s}` : ""}`);
