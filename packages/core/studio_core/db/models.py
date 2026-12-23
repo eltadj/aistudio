@@ -750,10 +750,15 @@ class Take(Base):
     )
     # The unit's cache key when it was made: another one now, and the take is an older version.
     cache_key: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    # A repair that answers a part of the clip only: how it is put back in the clip it repairs,
+    # then the whole clip (M6, ADR 0016). Without `recipe`, the clip is the generation's output.
+    recipe: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    clip_asset_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("assets.id"))
 
 
 class QcCheck(Base):
     __tablename__ = "qc_checks"
+    __table_args__ = (Index("qc_checks_take_idx", "take_id"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     take_id: Mapped[uuid.UUID] = mapped_column(
@@ -777,6 +782,7 @@ class Defect(Base):
         CheckConstraint(_in("severity", SEVERITIES), name="defects_severity_check"),
         CheckConstraint(_in("origin", DEFECT_ORIGINS), name="defects_origin_check"),
         CheckConstraint(_in("status", DEFECT_STATUSES), name="defects_status_check"),
+        Index("defects_take_idx", "take_id"),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -797,6 +803,15 @@ class Defect(Base):
 
 class Repair(Base):
     __tablename__ = "repairs"
+    __table_args__ = (
+        Index("repairs_input_idx", "input_take_id"),
+        Index(
+            "repairs_output_idx",
+            "output_take_id",
+            unique=True,
+            postgresql_where=text("output_take_id IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     defect_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID), nullable=False)
@@ -815,6 +830,7 @@ class Review(Base):
     __table_args__ = (
         CheckConstraint(_in("item_type", REVIEW_ITEM_TYPES), name="reviews_item_type_check"),
         CheckConstraint(_in("verdict", VERDICTS), name="reviews_verdict_check"),
+        Index("reviews_item_idx", "item_type", "item_id"),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()

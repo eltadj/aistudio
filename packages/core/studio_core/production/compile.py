@@ -18,7 +18,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.assets import AssetService
@@ -52,6 +52,8 @@ from studio_core.lab.backends import BackendPool
 from studio_core.lab.references import (
     PERSON_KINDS,
     Limits,
+    by_outfit,
+    front_first,
     load_entities,
     scopes_of,
     several_people,
@@ -85,6 +87,19 @@ class Still:
     plan: UnitReferencePlan
     spec: GenerationSpec
     key: str  # what it is made from: another key, another image
+
+
+@dataclass(frozen=True)
+class Member:
+    """Somebody or something a clip shows, as the canon has it then."""
+
+    entity_id: UUID
+    slug: str
+    name: str
+    kind: str
+    look: str
+    reference: UUID | None  # the official image that shows them best, in their outfit
+    anchors: tuple[UUID, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -299,6 +314,94 @@ class EpisodeCompiler:
             out.append(Still(row=row, shot=shot, plan=plan, spec=spec, key=key))
         return out
 
+    async def members(self, episode_id: UUID, unit: GenerationUnitIR) -> list[Member]:
+        """Who and what a clip shows, its place first: what a check compares it with."""
+        episode = await self._episode(episode_id)
+        first = unit.shots[0]
+        world = (
+            await Projector(self.session).worlds(
+                episode.universe.id, {first.time.pos}, branch=episode.row.branch
+            )
+        )[first.time.pos]
+        named = {p.value for s in unit.shots for p in s.contract.invariants if p.value}
+        placed = [first.location.entity_id]
+        placed += [p.entity.entity_id for s in unit.shots for p in s.placements]
+        e = models.Entity
+        things = await self.session.scalars(
+            select(e.id).where(
+                e.universe_id == episode.universe.id,
+                e.kind.in_(("outfit", "prop")),
+                e.slug.in_(named),
+            )
+        )
+        entities = await load_entities(
+            self.session,
+            episode.universe.id,
+            [*placed, *things],
+            assets=self.assets,
+            story_pos=first.time.pos,
+            branch=episode.row.branch,
+        )
+        found = []
+        for entity in entities:
+            state = world.entity(entity.ref.entity_id)
+            images = [
+                i
+                for i in by_outfit(entity.items, state.outfit)
+                if i.media == "image" and i.capsule_role in ("anchor", "view", "outfit", "plate")
+            ]
+            best = sorted(front_first(images), key=lambda i: not i.is_anchor)
+            found.append(
+                Member(
+                    entity_id=entity.ref.entity_id,
+                    slug=entity.ref.slug,
+                    name=entity.name,
+                    kind=entity.kind,
+                    look=look_words(state),
+                    reference=best[0].asset_id if best else None,
+                    anchors=tuple(i.asset_id for i in images if i.is_anchor),
+                )
+            )
+        return found
+
+    async def style_of(self, episode_id: UUID) -> tuple[str, UUID | None]:
+        """The art direction of the universe in words, and its official image."""
+        episode = await self._episode(episode_id)
+        words = " ".join(style_guide(episode.universe.style).split())
+        return words, episode.style[0].item.asset_id if episode.style else None
+
+    async def alone(
+        self, unit_id: UUID, shot_ids: Sequence[str], seconds: float, *, tail: bool = False
+    ) -> tuple[GenerationUnitIR, UnitReferencePlan, GenerationSpec]:
+        """Some shots of a clip made by themselves, on the same references: a shot to redo, or
+        what is left of a clip to carry on (`tail`). Nothing is written."""
+        row = await self.unit(unit_id)
+        episode = await self._episode(row.episode_id)
+        whole = GenerationUnitIR.model_validate(row.unit_ir)
+        shots = [s for s in whole.shots if s.shot_id in shot_ids]
+        if not shots:
+            raise NotFound(f"no shot {', '.join(shot_ids)} in this clip")
+        model = self.route()
+        assert model.duration_s is not None
+        length = max(model.duration_s.min, min(model.duration_s.max, math.ceil(seconds - 1e-6)))
+        unit = whole.model_copy(
+            update={
+                "shots": shots,
+                "shot_ids": [s.shot_id for s in shots],
+                "duration_s": length,
+                "previous_unit_id": None,
+            }
+        )
+        plan, words = await self._plan(
+            episode,
+            unit,
+            Limits(images=model.max_ref_images, videos=0, audios=model.max_ref_audios),
+            overrides=[ReferenceOverride.model_validate(o) for o in row.reference_overrides],
+            sketches=[] if tail else await self._sketches(episode, unit),
+        )
+        spec = emit(unit, plan.references, model, planner_version=PLANNER_VERSION, words=words)
+        return unit, plan, spec
+
     # ------------------------------------------------------------------ helpers
     def _contracts(self, episode: _Episode) -> list[ShotIR]:
         out = []
@@ -473,8 +576,9 @@ class EpisodeCompiler:
         t, o, a = models.Take, models.GenerationOutput, models.Asset
         found: models.Asset | None = await self.session.scalar(
             select(a)
-            .join(o, o.asset_id == a.id)
-            .join(t, t.generation_id == o.generation_id)
+            .select_from(t)
+            .join(o, o.generation_id == t.generation_id)
+            .join(a, a.id == func.coalesce(t.clip_asset_id, o.asset_id))
             .where(t.unit_id == unit_id, t.status == "accepted")
             .order_by(t.created_at.desc(), o.index)
             .limit(1)
@@ -553,4 +657,4 @@ class EpisodeCompiler:
                 )
 
 
-__all__ = ["CompiledUnit", "EpisodeCompiler", "Still", "look_words"]
+__all__ = ["CompiledUnit", "EpisodeCompiler", "Member", "Still", "look_words"]

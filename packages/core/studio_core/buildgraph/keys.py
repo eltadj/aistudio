@@ -31,6 +31,7 @@ ArtifactKind = Literal[
     "keyframe",
     "last_frame",
     "transcript",
+    "judgement",
     "unit",
     "shot",
     "animatic",

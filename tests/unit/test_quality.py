@@ -1,0 +1,270 @@
+"""The checks of a clip, one module at a time (M6-01 to M6-05), without a network or a GPU."""
+
+from __future__ import annotations
+
+import math
+import uuid
+from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
+
+from studio_core.config import MediaConfig, load_production_config, load_qc_config
+from studio_core.ir import Placement, ShotContract, ShotIR
+from studio_core.ir.qc import DefectCode
+from studio_core.media import MediaTools
+from studio_core.perception.cuts import Cut, ShotWindow, align, find_cuts, sample_times
+from studio_core.perception.dialogue import Line, compare, wrong_voices
+from studio_core.perception.identity import Look, Person, Track, assign, centroid, read_identity
+from studio_core.perception.judge import Answer, JudgeAnswer, Known, problems, questions
+from studio_core.perception.speech import Word
+from studio_core.perception.verdict import Fault, audited, blocks, confidence_of
+from studio_core.post.render import Renderer
+from tests.factories import GUS, LAUNDROMAT, MIRA, shot
+
+ROOT = Path(__file__).resolve().parents[2]
+QC = load_qc_config(ROOT / "config")
+POST = load_production_config(ROOT / "config").post
+MEDIA = MediaTools(MediaConfig())
+
+
+# ---------------------------------------------------------------- the cuts (M6-01)
+async def cut_clip(tmp: Path, *lengths: float) -> Path:
+    """One colour per shot, cut without a fade."""
+    colours = [(200, 60, 60), (60, 60, 200), (60, 180, 60), (220, 200, 60)]
+    parts = []
+    for n, length in enumerate(lengths):
+        path = tmp / f"part{n}.mp4"
+        await MEDIA.color_clip(path, width=320, height=576, duration_s=length, rgb=colours[n])
+        parts.append((path, 0.0, length))
+    return await Renderer(MEDIA, POST).assemble(parts, tmp / "clip.mp4")
+
+
+async def test_a_clip_with_three_cuts_is_aligned_with_its_shots(tmp_path: Path) -> None:
+    """Acceptance M6-01: the shots were asked for 2, 2, 2 and 2 s; the model cut its own way."""
+    clip = await cut_clip(tmp_path, 1.5, 2.5, 1.75, 2.25)
+    cuts = await find_cuts(MEDIA, clip, QC.cuts)
+    assert [c.at_s for c in cuts] == pytest.approx([1.5, 4.0, 5.75], abs=1 / 24)
+    asked = [(name, 2.0) for name in ("a", "b", "c", "d")]
+    found = align(asked, cuts, 8.0, QC.cuts)
+    assert found.unexpected == [] and all(w.cut_seen for w in found.windows)
+    assert [w.shot_id for w in found.windows] == ["a", "b", "c", "d"]
+    assert [w.end_s for w in found.windows] == pytest.approx([1.5, 4.0, 5.75, 8.0], abs=1 / 24)
+
+
+def test_a_missing_cut_and_one_nobody_asked_for() -> None:
+    asked = [("a", 3.0), ("b", 3.0), ("c", 3.0)]
+    # The second shot opens where it should; the third was never cut; a flash at 4.4 s.
+    found = align(asked, [Cut(3.2, 0.9), Cut(4.4, 0.4)], 9.0, QC.cuts)
+    assert [(w.start_s, w.cut_seen) for w in found.windows] == [(0, True), (3.2, True), (6, False)]
+    assert found.unexpected == [Cut(4.4, 0.4)]
+    # A clip shorter than asked: its cuts are expected earlier.
+    short = align([("a", 4.0), ("b", 4.0)], [Cut(3.0, 0.8)], 6.0, QC.cuts)
+    assert [w.end_s for w in short.windows] == [3.0, 6.0]
+    one = align([("a", 5.0)], [Cut(2.0, 0.9)], 5.0, QC.cuts)
+    assert one.windows == [ShotWindow("a", 0.0, 5.0, True)] and len(one.unexpected) == 1
+
+
+def test_the_images_looked_at_share_the_clip() -> None:
+    windows = [ShotWindow("a", 0, 8, True), ShotWindow("b", 8, 10, True)]
+    times = sample_times(windows, 0.5, 12)
+    assert [s for s, _ in times] == ["a"] * 5 + ["b"] * 2
+    assert times[0][1] == 0.08 and times[4][1] == 7.92 and times[-1][1] == 9.92
+    few = sample_times(windows, 2, 6)
+    assert len(few) == 6 and {s for s, _ in few} == {"a", "b"}
+
+
+# ---------------------------------------------------------------- who is who (M6-02)
+MIRA_FACE, GUS_FACE = [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]
+MIRA_ = Person(MIRA.entity_id, "mira", "a girl", centroid([MIRA_FACE]))
+GUS_ = Person(GUS.entity_id, "gus", "a cat", centroid([GUS_FACE]))
+SHOT = [ShotWindow("sh1", 0.0, 6.0, True)]
+
+
+def track(n: int, vectors: Sequence[Sequence[float]], x: float, who: Person | None) -> Track:
+    """A figure seen twice a second, standing at `x`."""
+    looks = [Look(k / 2, (x - 0.1, 0.2, 0.2, 0.6), v) for k, v in enumerate(vectors)]
+    return Track(n, looks, 0.9, who.entity_id if who else None)
+
+
+def read(*tracks: Track, people: Sequence[Person] = (MIRA_, GUS_)) -> list[tuple[str, object]]:
+    found = read_identity(tracks, SHOT, {"sh1": people}, QC.identity)
+    return [(f.code, f.entity_id) for f in found.findings]
+
+
+def test_everybody_in_their_place() -> None:
+    tracks = [track(1, [MIRA_FACE] * 12, 0.3, MIRA_), track(2, [GUS_FACE] * 12, 0.7, GUS_)]
+    reading = read_identity(tracks, SHOT, {"sh1": [MIRA_, GUS_]}, QC.identity)
+    assert reading.findings == []
+    assert reading.placed["sh1", MIRA.entity_id] == pytest.approx(0.3)
+    assert [round(k.mean, 2) for k in reading.likeness] == [1.0, 1.0]
+
+
+def test_two_characters_with_each_others_look_are_swapped() -> None:
+    """Acceptance M6-02: the girl found by her description has the face of the cat."""
+    swapped = [track(1, [GUS_FACE] * 12, 0.3, MIRA_), track(2, [MIRA_FACE] * 12, 0.7, GUS_)]
+    assert read(*swapped) == [("ID_SWAP", MIRA.entity_id)]
+
+
+def test_faces_that_trade_places_on_the_way_are_a_swap() -> None:
+    half = [MIRA_FACE] * 7 + [GUS_FACE] * 5, [GUS_FACE] * 7 + [MIRA_FACE] * 5
+    codes = read(track(1, half[0], 0.3, None), track(2, half[1], 0.7, None))
+    assert ("ID_SWAP", MIRA.entity_id) in codes
+
+
+def test_somebody_who_stops_looking_like_themself() -> None:
+    far = [math.cos(1.0), 0.0, math.sin(1.0)]  # 0.54: still them, but not quite
+    tracks = [track(1, [MIRA_FACE] * 6 + [far] * 6, 0.3, MIRA_)]
+    reading = read_identity(tracks, SHOT, {"sh1": [MIRA_]}, QC.identity)
+    [drift] = reading.findings
+    assert (drift.code, drift.start_s, drift.end_s) == ("ID_DRIFT", 3.0, 6.0)
+    assert drift.confidence > QC.verdict.thresholds["ID_DRIFT"]
+    # One image is a blink, not a drift.
+    blink = [*[MIRA_FACE] * 6, far, *[MIRA_FACE] * 5]
+    assert read(track(1, blink, 0.3, MIRA_), people=[MIRA_]) == []
+
+
+def test_somebody_missing_and_somebody_extra() -> None:
+    stranger = [0.0, 0.0, 1.0]
+    codes = read(track(1, [MIRA_FACE] * 12, 0.3, MIRA_), track(2, [stranger] * 12, 0.7, None))
+    assert codes == [("MISSING_ENTITY", GUS.entity_id), ("EXTRA_ENTITY", None)]
+
+
+def test_the_assignment_is_the_cheapest_of_all() -> None:
+    assert assign([[1, 2], [1, 9]]) == [1, 0]  # the greedy choice would cost 10
+    assert assign([[4, 1, 3], [2, 0, 5], [3, 2, 2]]) == [1, 0, 2]
+    assert assign([[5], [1], [3]]) == [None, 0, None]
+    assert assign([]) == [] and assign([[], []]) == [None, None]
+
+
+# ---------------------------------------------------------------- the judge (M6-03)
+def known(ref: object, name: str, kind: str, look: str = "") -> Known:
+    return Known(ref.entity_id, ref.slug, name, kind, look)  # type: ignore[attr-defined]
+
+
+CAST = {
+    "mira": known(MIRA, "Mira", "character", "red hair, freckles"),
+    "gus": known(GUS, "Gus", "creature"),
+    "laundromat": known(LAUNDROMAT, "La laverie", "location"),
+}
+
+
+def scene(n: int, *who: object) -> ShotIR:
+    return shot(n).model_copy(
+        update={
+            "placements": [Placement(entity=e) for e in who],  # type: ignore[arg-type]
+            "location": LAUNDROMAT,
+            "contract": ShotContract(),
+        }
+    )
+
+
+def test_a_question_per_thing_to_check_and_yes_is_always_right() -> None:
+    shots = [scene(1, MIRA), scene(2, MIRA, GUS)]
+    compared = {MIRA.entity_id, LAUNDROMAT.entity_id}
+    asked = questions(shots, CAST, compared=compared, style="Flat colours", at_most=40)
+    assert [q.number for q in asked] == list(range(1, len(asked) + 1))
+    codes = [q.code for q in asked]
+    assert codes.count(DefectCode.ID_DRIFT) == 1  # Gus has no picture to be compared with
+    assert {DefectCode.ID_SWAP, DefectCode.EXTRA_ENTITY, DefectCode.ARTIFACT} <= set(codes)
+    assert "Flat colours" in next(q.text for q in asked if q.code == DefectCode.STYLE_DRIFT)
+    # What is measured is not asked; too many questions leave the least serious ones out.
+    fewer = questions(
+        shots,
+        CAST,
+        compared=compared,
+        measured={DefectCode.ID_DRIFT, DefectCode.ID_SWAP},
+        at_most=2,
+    )
+    assert len(fewer) == 2 and DefectCode.ARTIFACT in {q.code for q in fewer}
+
+
+def test_an_answer_is_complete_or_sent_back() -> None:
+    asked = questions([scene(1, MIRA)], CAST, compared=set(), at_most=40)
+
+    def says(number: int, **more: object) -> Answer:
+        base = {"verdict": "yes", "confidence": 0.9, "images": [], "seen": "", "fix": ""}
+        return Answer.model_validate({"question": number, **base, **more})
+
+    right = JudgeAnswer(answers=[says(q.number) for q in asked])
+    assert problems(right, asked, 4) == []
+    wrong = JudgeAnswer(answers=[says(1, verdict="no", images=[9]), says(1), says(99)])
+    said = " | ".join(problems(wrong, asked, 4))
+    for part in ("no answer", "unknown", "one answer per", "from 1 to 4", "what the images"):
+        assert part in said
+
+
+# ---------------------------------------------------------------- the lines (M6-04)
+def heard(text: str, voice: str = "A", start: float = 0.0) -> list[Word]:
+    return [
+        Word(w, start + n * 0.3, start + n * 0.3 + 0.25, voice) for n, w in enumerate(text.split())
+    ]
+
+
+LINES = [
+    Line("l1", "sh1", "mira", "Tu as vu ma chaussette rouge ?"),
+    Line("l2", "sh1", "gus", "Non, je n’ai rien vu du tout."),
+]
+
+
+NO = heard("Non je n'ai rien vu du tout", "B", 3)
+
+
+def test_a_line_said_otherwise_is_heard() -> None:
+    """Acceptance M6-04 (the sound itself is read in tests/integration/test_quality.py)."""
+    good = compare(
+        LINES,
+        [*heard("tu as vu ma chaussette rouge"), *NO],
+    )
+    assert [s.distance for s in good] == [0, 0]
+    assert (good[1].start_s, good[0].voice, good[1].voice) == (3.0, "A", "B")
+    bad = compare(LINES, [*heard("tu as vu mon chapeau vert"), *NO])
+    limit = QC.dialogue.max_distance
+    assert bad[0].distance > limit >= bad[1].distance and bad[0].heard.endswith("chapeau vert")
+    silent = compare(LINES, heard("tu as vu ma chaussette rouge"))
+    assert silent[1].distance == 1 and silent[1].start_s is None
+
+
+def test_a_line_in_the_voice_of_somebody_else() -> None:
+    lines = [*LINES, Line("l3", "sh2", "mira", "Alors c’est toi qui l’as prise !")]
+    said = compare(
+        lines,
+        [
+            *heard("tu as vu ma chaussette rouge", "A"),
+            *NO,
+            *heard("alors c'est toi qui l'as prise", "B", 6),
+        ],
+    )
+    [wrong] = wrong_voices(said, readable=QC.dialogue.readable)
+    assert wrong.other in ("mira", "gus")
+    apart = compare(
+        LINES,
+        [*heard("tu as vu ma chaussette rouge"), *NO],
+    )
+    assert wrong_voices(apart, readable=0.5) == []
+    alone = compare(LINES[:1], heard("tu as vu ma chaussette rouge"))
+    assert wrong_voices(alone, readable=0.5) == []
+
+
+# ---------------------------------------------------------------- the verdict (M6-05)
+def fault(severity: str, confidence: float, code: DefectCode = DefectCode.ARTIFACT) -> Fault:
+    return Fault(code, severity, confidence, 0, 1, "…")  # type: ignore[arg-type]
+
+
+def test_the_confidence_falls_with_what_is_wrong() -> None:
+    def sure(*faults: Fault, unsure: int = 0) -> float:
+        return confidence_of(faults, unsure, QC.verdict, unanswered_costs=0.01)
+
+    assert sure() == QC.verdict.best >= QC.verdict.accept_at
+    assert sure(fault("high", 0.9)) < 0.4 < sure(fault("medium", 0.8)) < QC.verdict.accept_at
+    assert sure(unsure=3) < sure() and 0 <= sure(*[fault("blocker", 1.0)] * 3) <= 1
+    assert blocks("ARTIFACT", "high", 0.85, QC.verdict)
+    assert not blocks("ARTIFACT", "high", 0.75, QC.verdict)  # not sure enough of it
+    assert not blocks("ARTIFACT", "medium", 0.99, QC.verdict)
+
+
+def test_one_clip_in_ten_is_looked_at() -> None:
+    ids = [uuid.uuid5(uuid.NAMESPACE_URL, str(n)) for n in range(2000)]
+    looked = [i for i in ids if audited(i, 0.1)]
+    assert 140 < len(looked) < 260 and all(audited(i, 0.1) for i in looked)
+    assert not any(audited(i, 0) for i in ids) and all(audited(i, 1) for i in ids)

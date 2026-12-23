@@ -399,7 +399,7 @@ def _under_way(takes: Sequence[models.Take]) -> bool:
 def _launched(unit: models.GenerationUnit, takes: Sequence[models.Take]) -> bool:
     """A person launched it, and no take answers its request yet."""
     launched = unit.launched_key != "" and unit.launched_key == unit.cache_key
-    return launched and (not takes or takes[0].cache_key != unit.cache_key)
+    return launched and all(t.cache_key != unit.cache_key for t in takes)
 
 
 __all__ = ["CONDUCTOR", "EpisodeBuild"]

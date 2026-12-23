@@ -1,7 +1,9 @@
 """What the studio reads in a clip once it is stored (docs/plan.md 15; tickets M5-02, M8-03).
 
     stored -> perceiving    committed first, then nothing is held while a service works
+    put back together       a repair that made a part of the clip only (`Recipe`)
     the words said          when the clip has lines: their times make the subtitles
+    everything checked      `quality.py`: a report, its defects and how sure the studio is
     perceiving -> …         its last image is kept, and somebody (or the checks) decides
 
 A service that fails never blocks a clip: what it would have said is missing, that is all.
@@ -9,8 +11,10 @@ A service that fails never blocks a clip: what it would have said is missing, th
 
 from __future__ import annotations
 
+import asyncio
 import tempfile
 from collections.abc import Sequence
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -22,10 +26,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from studio_core.assets import ObjectStore
 from studio_core.buildgraph import BuildGraph, Graph, Node
 from studio_core.db import models
-from studio_core.errors import StudioError
+from studio_core.errors import ConfigError, StudioError
 from studio_core.ir.generation import GenerationUnitIR
 from studio_core.logging import get_logger
 from studio_core.perception.speech import Transcriber, Word, dump_words, load_words
+from studio_core.post.render import Renderer
+from studio_core.production.recipe import Recipe
 
 if TYPE_CHECKING:
     from studio_core.deps import StudioDeps
@@ -79,9 +85,34 @@ class Perception:
             found = await self.deps.takes(s).perceiving(take_id)
         if isinstance(found, str):
             return found  # an earlier attempt went further
-        await self.listen(found)
+        if found.recipe is not None:
+            found = await self.assemble(found, found.recipe)
+        words = await self.listen(found)
+        report = None if self.deps.qc is None else await self.deps.quality().check(found, words)
         async with self.deps.db.session() as s:
-            return await self.deps.takes(s).perceived(take_id)
+            return await self.deps.takes(s).perceived(take_id, report)
+
+    async def assemble(self, found: ToPerceive, recipe: Recipe) -> ToPerceive:
+        """The whole clip, from what the repair made and the clip it repairs."""
+        media, production = self.deps.media, self.deps.production
+        if media is None or production is None:
+            raise ConfigError("a repaired clip needs FFmpeg")
+        renderer = Renderer(media, production.post)
+        with tempfile.TemporaryDirectory(prefix="repair-") as tmp:
+            made, source, dst = (Path(tmp) / name for name in ("made", "source", "clip.mp4"))
+            async with self.deps.db.session() as s:
+                before = await self.deps.assets(s).get(recipe.source)
+            await self.deps.store.download(found.clip.storage_key, made)
+            await self.deps.store.download(before.storage_key, source)
+            await recipe.make(renderer, made=made, source=source, dst=dst)
+            data = await asyncio.to_thread(dst.read_bytes)
+        async with self.deps.db.session() as s:
+            stored = await self.deps.assets(s).put(
+                data, mime="video/mp4", meta={"repaired_from": str(before.id)}
+            )
+            clip = await self.deps.takes(s).assembled(found.take_id, stored.asset.id)
+        log.info("take.assembled", take_id=str(found.take_id), kind=recipe.kind)
+        return replace(found, clip=clip, recipe=None)
 
     async def listen(self, found: ToPerceive) -> list[Word] | None:
         """Writes down what is said in the clip, once. None: nobody can say."""
