@@ -88,11 +88,11 @@ class FakeEmbedder:
 class FingerprintEmbedder:
     """Identity for the fake back ends (docs/plan.md, section 19): a fake image is "of" the
     first identity reference it was made from (the `studio:fake` metadata of its PNG; a
-    sketch used as keyframe or a style reference does not count), any other image of
-    itself. Images of one identity get its base vector plus a little noise of their own
-    (cosine ≈ 0.9 between them), images of different identities unrelated vectors
-    (cosine ≈ 0): a sheet made from a concept scores high against that concept, another
-    concept low."""
+    sketch used as keyframe or a style reference does not count), or whoever the image a
+    clip opens on is of (`of`); any other image is of itself. Images of one identity get
+    its base vector plus a little noise of their own (cosine ≈ 0.9 between them), images of
+    different identities unrelated vectors (cosine ≈ 0): a sheet made from a concept scores
+    high against that concept, another concept low."""
 
     NOISE = 0.35
 
@@ -115,7 +115,9 @@ class FingerprintEmbedder:
             references = [
                 r for r, role in zip(references, roles, strict=False) if role == "identity"
             ]
-        return str(references[0]) if references else hashlib.sha256(image).hexdigest()
+        if references:
+            return str(references[0])
+        return str(meta.get("of") or hashlib.sha256(image).hexdigest())
 
     @staticmethod
     def _gauss(seed: str) -> list[float]:

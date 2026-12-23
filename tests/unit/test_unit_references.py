@@ -13,6 +13,7 @@ import pytest
 
 from studio_core.compiler.references import (
     PLANNER_VERSION,
+    RULES_1,
     UnitMember,
     plan_references,
     seen_from,
@@ -299,6 +300,87 @@ def test_the_last_frame_and_the_style_come_after_the_place() -> None:
     result = plan(unit(seen(1, MIRA)), previous=frame, style=[style])
     roles = [r.item.role for r in result.references]
     assert roles[4:6] == [RefRole.CONTINUITY, RefRole.STYLE]
+
+
+# ------------------------------------------------------------------ opening on the key images
+def key_image(n: int) -> SpecReference:
+    """The storyboard's image of shot `n`."""
+    return SpecReference(
+        item=ref_item("image", 200 + n).model_copy(
+            update={
+                "asset_id": uid(200 + n),
+                "role": RefRole.KEYFRAME,
+                "entity": None,
+                "label": f"storyboard of ep14.sh{n:02d}",
+            }
+        ),
+        source="auto",
+        scope="temporary",
+    )
+
+
+def previous_frame() -> SpecReference:
+    item = ref_item("image", 7).model_copy(
+        update={"asset_id": uid(300), "role": RefRole.CONTINUITY, "entity": None}
+    )
+    return SpecReference(item=item, source="auto", scope="temporary")
+
+
+def test_a_silent_shot_starts_from_its_key_image_alone() -> None:
+    """ST-37: whoever is in it is drawn there already, in their set. Nothing else is sent."""
+    one = unit(seen(1, MIRA, GUS))
+    result = plan(one, sketches=[key_image(1)], first_frame=True)
+    assert numbers(result) == [201] and result.problems == []
+    # A model that cannot start from an image, a voice, a clip to carry on from, or an image a
+    # person added: the others go too, after it.
+    line = DialogueLine(line_id="l1", speaker=MIRA, text="Blorp.")
+    more = [
+        plan(one, sketches=[key_image(1)]),
+        plan(unit(seen(1, MIRA, dialogue=[line])), sketches=[key_image(1)], first_frame=True),
+        plan(
+            one,
+            sketches=[key_image(1)],
+            first_frame=True,
+            overrides=[ReferenceOverride(op="add", item=manual(99))],
+        ),
+        plan(unit(seen(1, MIRA), seen(2, GUS)), sketches=[key_image(1)], first_frame=True),
+    ]
+    for others in more:
+        assert numbers(others)[0] == 201 and len(numbers(others)) > 2
+    carried = plan(one, sketches=[key_image(1)], first_frame=True, previous=previous_frame())
+    assert numbers(carried)[:2] == [300, 201]
+    # Without its key image, the clip is asked for as before.
+    bare = [ReferenceOverride(op="remove", target_asset_id=uid(201))]
+    assert numbers(plan(one, sketches=[key_image(1)], first_frame=True, overrides=bare)) == (
+        numbers(plan(one))
+    )
+
+
+def test_the_key_images_come_first_and_the_others_are_fewer() -> None:
+    u = unit(seen(1, MIRA), seen(2, GUS))
+    both = [key_image(1), key_image(2)]
+    members = everybody()
+    many = tuple(item(400 + n, yaw=n * 9) for n in range(20))
+    members[MIRA.entity_id] = member(MIRA, "character", *MIRA_ITEMS, *many)
+    drawn = numbers(plan(u, members, sketches=both))
+    assert drawn[:2] == [201, 202] and len(drawn) == RULES.with_key_images
+    # A shot without its key image needs what everybody looks like: the room is the usual one.
+    half = numbers(plan(u, members, sketches=both[:1]))
+    assert half[0] == 201 and half[1:] == numbers(plan(u, members)) and len(half) > len(drawn)
+    # Nothing pushes a key image out, even where there is little room.
+    tight = Limits(images=3, videos=0, audios=0)
+    assert numbers(plan(u, members, sketches=both, limits=tight)) == [201, 202, 1]
+
+
+def test_a_clip_filmed_before_keeps_its_request() -> None:
+    """In rules-1 the key images came last and gave the framing only."""
+    u = unit(seen(1, MIRA))
+    for version in (RULES_1, "learned-1:few"):
+        old = plan(u, sketches=[key_image(1)], first_frame=True, planner_version=version)
+        assert 201 in numbers(old) and numbers(old)[0] == 1
+        hard = numbers(plan(u, planner_version=version))
+        assert [n for n in numbers(old) if n != 201] == hard[: len(numbers(old)) - 1]
+    assert numbers(plan(u, sketches=[key_image(1)], planner_version="learned-2:few"))[0] == 201
 
 
 def test_what_is_missing_is_said() -> None:

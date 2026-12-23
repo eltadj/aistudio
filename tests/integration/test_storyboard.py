@@ -13,10 +13,11 @@ from services.worker.main import studio_deps
 from studio_core.db import models
 from studio_core.deps import StudioDeps
 from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound
-from studio_core.ir.generation import RefRole
+from studio_core.ir.generation import ReferenceItem, RefRole
 from studio_core.ir.lab import ReferenceOverride
 from studio_core.ir.shot import ShotIR
 from studio_core.lab.runner import GenerationRunner
+from studio_core.production.compile import CompiledUnit
 from studio_core.production.storyboard import Storyboard, frame_size, total_usd
 from studio_core.settings import Settings
 from tests.conftest import make_settings
@@ -49,6 +50,10 @@ class Board:
         async with self.studio.db.session() as s:
             units = await self.deps.compiler(s).compile(self.episode_id)
             return {u.row.key: u.row.cache_key for u in units}
+
+    async def compiled(self) -> list[CompiledUnit]:
+        async with self.studio.db.session() as s:
+            return list(await self.deps.compiler(s).compile(self.episode_id))
 
     async def plan(self) -> Storyboard:
         async with self.studio.db.session() as s:
@@ -185,24 +190,71 @@ async def test_another_key_image_recompiles_only_its_shot(board: Board) -> None:
             await boards.choose(board.episode_id, shot, sound.asset.id)
 
 
-async def test_a_clip_is_composed_on_the_key_images_once_the_animatic_is_approved(
+def pictures(unit: CompiledUnit) -> list[ReferenceItem]:
+    return [r.item for r in unit.spec.references if r.item.media == "image"]
+
+
+async def test_the_shots_open_on_their_key_images_once_the_animatic_is_approved(
     board: Board,
 ) -> None:
+    """ST-37: what a person validated is what the clip opens on, before any other image."""
     studio = board.studio
     await board.open(studio.shot(1, "mira"), studio.shot(2, "gus"))
     await board.make()
-    async with studio.db.session() as s:
-        [unit] = await board.deps.compiler(s).compile(board.episode_id)
-    assert not [r for r in unit.spec.references if r.item.role is RefRole.KEYFRAME]
+    [unit] = await board.compiled()
+    assert not [i for i in pictures(unit) if i.role is RefRole.KEYFRAME]
+    await board.status("generating")
+    [unit] = await board.compiled()
+    labels = [i.label for i in pictures(unit)[:2]]
+    assert labels == ["storyboard of ep14.sh01", "storyboard of ep14.sh02"]
+    assert len(pictures(unit)) > 2  # Mira speaks: her voice goes, and what everybody looks like
+    for n in (1, 2):
+        assert f"exactly on @Image{n}: this very picture" in unit.spec.prompt
+
+
+async def test_a_silent_shot_is_sent_its_key_image_alone(board: Board) -> None:
+    studio = board.studio
+    await board.open(apart(studio, 1, "mira", dialogue=[]), apart(studio, 2, "mira"))
+    await board.make()
+    await board.status("generating")
+    silent, spoken = await board.compiled()
+    assert [r.item.role for r in silent.spec.references] == [RefRole.KEYFRAME]
+    assert "drawing of this first picture" in silent.spec.prompt
+    assert pictures(spoken)[0].role is RefRole.KEYFRAME and len(spoken.spec.references) > 2
+
+
+async def test_a_clip_already_filmed_keeps_its_request_until_it_is_filmed_again(
+    board: Board,
+) -> None:
+    """The clips made before ST-37 took only the framing of their key image. Nothing makes a kept
+    one « à refaire »; asked again, it opens on its image."""
+    studio = board.studio
+    await board.open(apart(studio, 1, "mira", dialogue=[]))
+    await board.make()
     await board.status("generating")
     async with studio.db.session() as s:
-        [unit] = await board.deps.compiler(s).compile(board.episode_id)
-    sketches = [r.item for r in unit.spec.references if r.item.role is RefRole.KEYFRAME]
-    assert [i.label for i in sketches] == ["storyboard of ep14.sh01", "storyboard of ep14.sh02"]
-    images = [r.item.asset_id for r in unit.spec.references if r.item.media == "image"]
-    for item in sketches:
-        tag = f"@Image{images.index(item.asset_id) + 1}"
-        assert f"Compose it as in {tag}" in unit.spec.prompt
+        [row] = await board.deps.compiler(s).units(board.episode_id)
+        row.reference_package = row.reference_package | {"planner_version": "rules-1"}
+        row.launched_key = "launched before"
+    [old] = await board.compiled()
+    assert old.row.reference_package["planner_version"] == "rules-1"
+    assert pictures(old)[-1].role is RefRole.KEYFRAME and len(pictures(old)) > 1
+    assert "What everybody looks like comes from their own references." in old.spec.prompt
+    [same] = await board.compiled()
+    assert same.row.cache_key == old.row.cache_key
+    async with studio.db.session() as s:
+        compiler = board.deps.compiler(s)
+        [unit] = await compiler.compile(board.episode_id)
+        _, repaired = await compiler.renewed(unit)  # a repair by filming it all again
+        assert [r.item.role for r in repaired.references] == [RefRole.KEYFRAME]
+        assert unit.row.cache_key == old.row.cache_key
+    async with studio.db.session() as s:
+        takes = board.deps.takes(s)
+        asked = await takes.plan(board.episode_id, [old.row.id])
+        await takes.launch(asked, created_by="creator@example.com")
+    [new] = await board.compiled()
+    assert [r.item.role for r in new.spec.references] == [RefRole.KEYFRAME]
+    assert new.row.launched_key == new.row.cache_key != old.row.cache_key
 
 
 async def test_a_line_said_again_is_not_paid_again(board: Board) -> None:

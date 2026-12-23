@@ -18,6 +18,9 @@ units:
 # the score and the quota per kind are those of the Lab (config/lab_presets.yaml, references).
 references:
   plates: 2 # images of the place
+  # When every shot opens on its key image (ST-37), other images are added up to this many in all:
+  # drawings on a plain background pull the clip away from the picture that was validated.
+  with_key_images: 8
   # The plates of a place that suit the time of day of a scene (L2-01 gives a plate its light).
   lighting: { dawn: dusk, day: day, dusk: dusk, night: night }
 

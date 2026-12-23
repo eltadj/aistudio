@@ -47,7 +47,9 @@ models:
     label: "Muse Video 2 (fal)"
     adapter: studio_core.providers.fal_muse:FalMuseVideoBackend
     model: meta/muse-video-2
-    supports: { reference_videos: false } # its reference-to-video route takes images and sounds only
+    # Its reference-to-video route takes images and sounds only; an image alone goes to its
+    # image-to-video route, which starts from it (ST-37).
+    supports: { reference_videos: false, first_frame_param: true }
     secret: FAL_KEY
 
   # The second video engine (M6-08, ADR 0017). Six times the price of Muse Video 2, but a new
@@ -256,7 +258,13 @@ models:
     duration_s: { min: 4, max: 30 }
     ratios: ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"]
     fps: 24
-    supports: { edit: true, continue: true, seed: true, audio_out: true, reference_videos: true }
+    supports:
+      edit: true
+      continue: true
+      first_frame_param: true
+      seed: true
+      audio_out: true
+      reference_videos: true
     prompt_dialect: muse_video
     cost_usd_per_s: 0.0
     concurrency: 8

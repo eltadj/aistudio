@@ -11,12 +11,18 @@ hard constraints come first, in this order:
 3. the place: its plates in the light of the scene, or its official image;
 4. the last frame of the clip this one carries on from, and the view of the stage a person gave
    to a shot, until its key image is drawn on it;
-5. the style image of the universe;
-6. the key images of the storyboard, while there is room.
+5. the style image of the universe.
 
 Then the best other images by score, keeping a margin free, never a second outfit; then one
 voice per speaker. A person's overrides come last: they may break the margin, never the
 model's limits. The planning is pure and always gives the same package for the same input.
+
+The key images of the storyboard are what a person validated: each shot opens on its own
+(rules-2, ST-37, ADR 0022). They go first, and nothing pushes them out. A clip of one silent shot
+is sent its key image and nothing else: the model then starts from that very picture, where
+everybody is drawn in their set, instead of putting separate drawings together. When every shot
+has one, fewer other images go along (`with_key_images`). In rules-1, which the clips filmed
+before keep, they came last and gave the framing only.
 """
 
 from __future__ import annotations
@@ -49,12 +55,20 @@ from studio_core.lab.references import (
 )
 from studio_core.ledger.projections import ActiveCondition
 
-PLANNER_VERSION = "rules-1"
+PLANNER_VERSION = "rules-2"
+# The storyboard's images, and the clips filmed before their key image opened them (ST-37).
+RULES_1 = "rules-1"
 TimeOfDay = Literal["dawn", "day", "dusk", "night"]
 
 # Where somebody looks in the frame, as the side of them the camera sees (0 = their face,
 # -90 = their left profile), before the camera turns around them.
 _FACING: dict[str, int] = {"camera": 0, "left": -90, "right": 90, "away": 180, "other": 0}
+
+
+def opens_on_key_images(planner_version: str) -> bool:
+    """Whether the shots of a clip planned this way open on their key image. A clip already filmed
+    another way keeps its request: nothing the studio learns makes it ask for it again."""
+    return planner_version != RULES_1 and not planner_version.startswith("learned-1:")
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +131,7 @@ def plan_references(
     previous: SpecReference | None = None,
     sketches: Sequence[SpecReference] = (),
     stage_views: Sequence[SpecReference] = (),
+    first_frame: bool = False,
     overrides: Sequence[ReferenceOverride] = (),
     scopes: Mapping[UUID, Scope] | None = None,
     planner_version: str = PLANNER_VERSION,
@@ -125,9 +140,16 @@ def plan_references(
 
     `members` holds everything the unit places, says or is set in. `previous` is the last
     frame of the clip before, when this one carries on from it, `sketches` the key images of its
-    shots, `stage_views` what the cameras of the stage see for those that have none. `config`
-    may be a way the studio learns (`planner_version` says which, M9-06): it changes only how the
-    room left by the hard constraints is filled."""
+    shots, `stage_views` what the cameras of the stage see for those that have none.
+    `first_frame`: the model starts a clip from an image sent alone. `config` may be a way the
+    studio learns (`planner_version` says which, M9-06): it changes only how the room left by the
+    hard constraints is filled."""
+    opens = opens_on_key_images(planner_version)
+    if opens:
+        gone = {o.target_asset_id for o in overrides if o.op == "remove"}
+        sketches = [s for s in sketches if s.item.asset_id not in gone]
+        if first_frame and sketches and _says_it_all(unit, previous, overrides):
+            return UnitReferencePlan([*sketches], [], planner_version=planner_version)
     problems: list[Problem] = []
     dropped: list[str] = []
     time_on_screen: dict[UUID, float] = {}
@@ -299,7 +321,8 @@ def plan_references(
         if not picker.has(ref.item.asset_id):
             picker.chosen.append(ref)
     before = list(picker.chosen)
-    while picker.count("image") > limits.images and picker.drop_one("image"):
+    kept = len(sketches) if opens else 0
+    while picker.count("image") > max(0, limits.images - kept) and picker.drop_one("image"):
         pass
     for ref in before:
         if ref not in picker.chosen:
@@ -313,16 +336,22 @@ def plan_references(
             )
         )
 
-    for ref in sketches:
-        if picker.count("image") < limits.images:
-            picker.chosen.append(ref)
-        else:
-            dropped.append(f"{ref.item.label}: no room")
+    room = limits.images - config.margin
+    if opens and sketches:
+        first = [previous] if previous is not None and previous in picker.chosen else []
+        picker.chosen = [*first, *sketches, *(r for r in picker.chosen if r not in first)]
+        if len(sketches) == len(unit.shots):
+            room = min(room, rules.with_key_images)
+    elif not opens:
+        for ref in sketches:
+            if picker.count("image") < limits.images:
+                picker.chosen.append(ref)
+            else:
+                dropped.append(f"{ref.item.label}: no room")
 
     # Complement by score, the margin left free, dealt in turn between those on screen.
-    _complete(
-        picker, [*people, *things, *([place] if place else [])], of_look, angles, light, config
-    )
+    shown = [*people, *things, *([place] if place else [])]
+    _complete(picker, shown, of_look, angles, light, config, room)
 
     # One voice per speaker.
     speakers = dict.fromkeys(line.speaker.entity_id for s in unit.shots for line in s.dialogue)
@@ -359,6 +388,21 @@ def plan_references(
     problems += check_limits(references, limits, [m.entity for m in members.values()])
     return UnitReferencePlan(
         references=references, problems=problems, dropped=dropped, planner_version=planner_version
+    )
+
+
+def _says_it_all(
+    unit: GenerationUnitIR,
+    previous: SpecReference | None,
+    overrides: Sequence[ReferenceOverride],
+) -> bool:
+    """The key image is enough: one shot, nobody to hear (a voice is a reference), no clip to
+    carry on from, and nothing a person added."""
+    return (
+        len(unit.shots) == 1
+        and previous is None
+        and not unit.shots[0].dialogue
+        and all(o.item is None for o in overrides)
     )
 
 
@@ -408,8 +452,8 @@ def _complete(
     angles: Mapping[UUID, Sequence[tuple[int, float]]],
     light: str,
     config: LabReferencesConfig,
+    room: int,
 ) -> None:
-    room = picker.limits.images - config.margin
     stamps = sorted(
         {i.approved_at or i.created_at for m in members for i in m.entity.items}, reverse=True
     )
@@ -507,9 +551,11 @@ def sources_of(
 
 __all__ = [
     "PLANNER_VERSION",
+    "RULES_1",
     "TimeOfDay",
     "UnitMember",
     "UnitReferencePlan",
+    "opens_on_key_images",
     "plan_references",
     "seen_from",
     "sources_of",

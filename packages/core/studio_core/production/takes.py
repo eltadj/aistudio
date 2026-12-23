@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.assets import AssetService
 from studio_core.buildgraph import BuildGraph, last_frame_node
+from studio_core.compiler.references import opens_on_key_images
 from studio_core.config import TakesConfig, VerdictConfig
 from studio_core.db import models
 from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound
@@ -41,7 +42,7 @@ from studio_core.logging import get_logger
 from studio_core.media import MediaTools
 from studio_core.perception.speech import Transcriber
 from studio_core.perception.verdict import Report, audited, blocks
-from studio_core.production.compile import CompiledUnit, EpisodeCompiler
+from studio_core.production.compile import CompiledUnit, EpisodeCompiler, planner_of
 from studio_core.production.perceive import price_of_hearing
 from studio_core.production.pictures import output_files
 from studio_core.production.recipe import Recipe
@@ -252,7 +253,11 @@ class TakeService:
         rows = await self.compiler.units(asked.clips[0].row.episode_id) if asked.clips else []
         status = {row.key: row.status for row in rows}
         known = await self.of_units([c.row.id for c in asked.clips])
-        for clip in asked.clips:
+        for planned in asked.clips:
+            # Filmed again, a clip is asked for the way clips are now: for the same price, since
+            # images sent are free, and the versions there are keep their own request (ST-37).
+            old = not opens_on_key_images(planner_of(planned.row))
+            clip = await self.compiler.compile_unit(planned.row.id, renew=True) if old else planned
             before = clip.unit.previous_unit_id
             seen = any(t.cache_key == clip.row.cache_key for t in known[clip.row.id])
             if before is None or status.get(before) == "approved" or seen:

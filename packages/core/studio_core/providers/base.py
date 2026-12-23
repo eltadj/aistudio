@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -458,6 +458,17 @@ class ResolvedReferences(_Frozen):
             if r.item.role is RefRole.VOICE and r.item.entity == entity:
                 return self.tag(r)
         return ""
+
+
+def only_frames(caps: ModelCapabilities, items: Sequence[ReferenceItem]) -> bool:
+    """The images a new clip starts from (and ends on, for a model that can) and nothing else: the
+    model is then given its first image as such, instead of references it draws from (ST-37)."""
+    most = 2 if caps.supports.last_frame else 1
+    return (
+        caps.supports.first_frame_param
+        and 1 <= len(items) <= most
+        and all(i.role is RefRole.KEYFRAME for i in items)
+    )
 
 
 # ---------------------------------------------------------------- back ends

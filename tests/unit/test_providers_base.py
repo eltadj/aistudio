@@ -77,7 +77,11 @@ def test_committed_capabilities_load() -> None:
     assert fal.model_dump(exclude=own) == meta.model_dump(exclude=own)
     # A nested mapping merges: fal only says that a new video takes no reference video (L2-08).
     assert meta.supports.reference_videos and not fal.supports.reference_videos
-    assert fal.supports == meta.supports.model_copy(update={"reference_videos": False})
+    # And that an image alone is the first image of the clip (ST-37).
+    assert fal.supports.first_frame_param and not meta.supports.first_frame_param
+    assert fal.supports == meta.supports.model_copy(
+        update={"reference_videos": False, "first_frame_param": True}
+    )
     # Prices come from pricing.yaml, per back end (ST-12): fal's published 0.08 $/s.
     assert (fal.cost_usd_per_s, meta.cost_usd_per_s) == (0.08, 0.16)
     assert (meta.secret, fal.secret) == ("META_MODEL_API_KEY", "FAL_KEY")

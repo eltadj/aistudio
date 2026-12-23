@@ -27,7 +27,7 @@ identity_head:
 # never move (official image, outfit, visible conditions, place); a way changes how the room left
 # is filled: `references` of config/lab_presets.yaml, only what it says here.
 references:
-  version: 1 # another number starts the test again, on nothing
+  version: 2 # another number starts the test again, on nothing (2: the key images open the shots)
   needed: 20 # clips a person decided on, before anything but the rules is tried
   trial: 50 # clips of the A/B test
   share: 0.5 # of them that try a learned way; the others keep the rules

@@ -233,3 +233,5 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-23 · ST-35 · Une retouche de zone suit le choix du studio, même si ce modèle ne lit pas les contours : l’écran le dit et propose en un clic celui qui les suit.
 - 2026-12-23 · ST-35 · `e2e/image-model.spec.ts` change un réglage de tout le studio : il tourne seul, après les autres (projet `studio-wide` de Playwright).
 - 2026-12-23 · ST-37 · À la demande du créateur, l’image de départ, l’image de fin et les dialogues sont développés sur `claude/start-end-frames`, sans mise en ligne avant sa validation : le workflow Deploy n’écoute que la branche de production, et les aperçus de Vercel sont coupés partout.
+- 2026-12-23 · ST-37 · Un clip déjà lancé ou gardé conserve sa demande (`rules-1`) : aucun ne redevient « à refaire ». Filmé de nouveau, il est demandé de la nouvelle façon (`rules-2`), au même prix. Les images du storyboard restent en `rules-1` : aucune ne se périme.
+- 2026-12-23 · ST-37 · Quand chaque plan a son image clé, les autres références s’arrêtent à huit images en tout (`with_key_images`, à calibrer) : ce sont des dessins sur fond neutre, qui tirent le clip loin de l’image validée.

@@ -39,7 +39,6 @@ import httpx
 from pydantic import SecretStr
 
 from studio_core.errors import ConfigError, ProviderError
-from studio_core.ir.generation import RefRole
 from studio_core.ir.lab import GenerationSpec
 from studio_core.logging import get_logger
 from studio_core.providers.base import (
@@ -54,6 +53,7 @@ from studio_core.providers.base import (
     ResolvedVideo,
     check_references,
     check_spec,
+    only_frames,
     provider_exception,
     region_fallback,
     video_params,
@@ -313,7 +313,7 @@ class FalMuseVideoBackend(FalVideoBackend):
             self._no_video_references(videos, "a new video")
             if not images and not audios:
                 endpoint = TEXT_TO_VIDEO
-            elif len(refs.items) == 1 and refs.items[0].item.role is RefRole.KEYFRAME:
+            elif only_frames(self.caps, [r.item for r in refs.items]):
                 endpoint = IMAGE_TO_VIDEO
                 payload["prompt"] = _FIRST_FRAME_TAG.sub("the image", spec.prompt)
                 payload["image_url"] = images[0]

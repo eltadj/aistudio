@@ -298,9 +298,10 @@ class Repairs:
         match step.operator:
             case "regenerate_unit":
                 compiled = await compiler.compile_unit(subject.unit.id)
-                if compiled.plan.blocking:
+                plan, spec = await compiler.renewed(compiled)
+                if plan.blocking:
                     raise InvalidInput("Une référence manque à ce clip", field="references")
-                spec = compiler.asked(compiled.spec, asked)
+                spec = compiler.asked(spec, asked)
                 return _Request(spec, words=asked, cache_key=compiled.row.cache_key)
             case "regenerate_shot":
                 window = subject.window(step.shot_id)

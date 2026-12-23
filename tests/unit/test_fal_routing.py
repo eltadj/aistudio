@@ -77,6 +77,12 @@ def test_a_single_keyframe_animates_that_image() -> None:
     assert "reference_image_urls" not in payload
 
 
+def test_two_images_to_start_from_are_references_for_muse() -> None:
+    """Its image-to-video route has a first image, no last one (Seedance has both)."""
+    endpoint, payload = build(references=[keyframe(0), keyframe(1)], prompt="@Image1 to @Image2.")
+    assert endpoint == "reference-to-video" and len(payload["reference_image_urls"]) == 2
+
+
 def test_a_keyframe_with_other_references_goes_to_references() -> None:
     endpoint, payload = build(
         references=[keyframe(0), ref_item("image", 1)], prompt="@Image1 then Gus @Image2."

@@ -53,6 +53,7 @@ class UnitWords:
     weather: str = ""
     style: str = ""  # the art direction of the universe, in words
     several: str = ""  # said when several people share the clip
+    opens: bool = False  # each shot opens on its key image, instead of taking its framing (ST-37)
 
     def name(self, entity: EntityRef) -> str:
         return self.names.get(entity.entity_id) or _name(entity.slug)

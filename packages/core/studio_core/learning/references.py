@@ -30,7 +30,7 @@ from studio_core.compiler.references import PLANNER_VERSION
 from studio_core.config import LabReferencesConfig, ReferenceLearningConfig
 from studio_core.learning.outcomes import FirstPass, Outcomes
 
-RULES = "rules"  # the way of `rules-1`, which the learned choice may pick too
+RULES = "rules"  # the way of `rules-2`, which the learned choice may pick too
 Stage = Literal["off", "waiting", "trial", "kept", "dropped"]
 
 
@@ -121,10 +121,11 @@ class ReferencePolicy:
 def settings_of(
     version: str | None, config: ReferenceLearningConfig | None, lab: LabReferencesConfig
 ) -> LabReferencesConfig:
-    """How `plan_references` fills the room left, the way this version says. A way that is no
-    longer in the configuration is done by the rules."""
-    way = _way(version, config) if config else None
-    if config is None or way is None or way == RULES:
+    """How `plan_references` fills the room left, the way this version says, of whichever test it
+    was: a clip keeps the way it was given. A way that is no longer in the configuration is done
+    by the rules."""
+    test, _, way = (version or "").partition(":")
+    if config is None or not test.startswith("learned-") or way not in config.ways:
         return lab
     changes = config.ways[way].model_dump(exclude={"label"}, exclude_none=True)
     return LabReferencesConfig.model_validate({**lab.model_dump(), **changes})

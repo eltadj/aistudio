@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import func, select
 
 from services.worker.activities.learning import LearningActivities
+from studio_core.compiler.references import PLANNER_VERSION
 from studio_core.db import models
 from studio_core.learning.outcomes import Outcomes
 from studio_core.learning.service import confidence_curve
@@ -218,9 +219,9 @@ async def test_the_images_of_new_clips_try_what_was_right(desk: Desk, history: H
             row = await s.get_one(models.GenerationUnit, units[0])
             await desk.deps.compiler(s).compile(row.episode_id)
 
-    assert set((await versions()).values()) == {"rules-1"}
+    assert set((await versions()).values()) == {PLANNER_VERSION}
     for n, unit in enumerate(units[: config.needed]):
-        await history.take(unit, 0.9, "accept" if n % 2 else "reject", planner="rules-1")
+        await history.take(unit, 0.9, "accept" if n % 2 else "reject", planner=PLANNER_VERSION)
     found = (await read(desk))["references"]
     assert found["stage"] == "trial" and found["rules"] == {"right": 10, "clips": 20}
     assert found["learned"] == {"right": 0, "clips": 0}
@@ -228,14 +229,14 @@ async def test_the_images_of_new_clips_try_what_was_right(desk: Desk, history: H
     assert found["ways"][0]["label"] is None
 
     await again()  # these clips had their way already
-    assert set((await versions()).values()) == {"rules-1"}
+    assert set((await versions()).values()) == {PLANNER_VERSION}
     async with desk.studio.db.session() as s:  # as if they were new
         for unit in units:
             (await s.get_one(models.GenerationUnit, unit)).reference_package = {}
     await again()
     chosen = await versions()
-    learned = {v for v in chosen.values() if v != "rules-1"}
+    learned = {v for v in chosen.values() if v != PLANNER_VERSION}
     assert learned and all(v.startswith(f"learned-{config.version}:") for v in learned)
-    assert "rules-1" in chosen.values()
+    assert PLANNER_VERSION in chosen.values()
     await again()
     assert await versions() == chosen

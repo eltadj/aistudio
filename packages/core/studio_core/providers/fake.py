@@ -30,8 +30,10 @@ from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
+import httpx
 from pydantic import BaseModel
 
+from studio_core.assets.embeddings import FingerprintEmbedder
 from studio_core.config import MediaConfig
 from studio_core.errors import MediaError, ProviderError
 from studio_core.ir.lab import GenerationSpec
@@ -325,6 +327,7 @@ class FakeVideoBackend:
             for v, (x, y, w, h) in zip(paint.band, band_cells(width, height), strict=True)
         ]
         comment = await self._as_said(body, paint.metadata[TEXT_KEY])
+        comment = await self._as_drawn(body, comment)
         key = hashlib.sha256(
             json.dumps(
                 [CLIP_FORMAT, width, height, body["duration"], fps, paint.colour, comment]
@@ -361,6 +364,20 @@ class FakeVideoBackend:
             return comment
         said = before.get("said")
         return json.dumps(json.loads(comment) | {"said": said}) if said else comment
+
+    async def _as_drawn(self, body: Mapping[str, Any], comment: str) -> str:
+        """A clip that starts from one image and nothing else shows who that image shows: read in
+        the image, when it is in a store of this machine."""
+        references = body["references"]
+        if len(references) != 1 or references[0]["role"] != "keyframe":
+            return comment
+        url = str(references[0]["url"])
+        if urlsplit(url).hostname not in ("localhost", "127.0.0.1"):
+            return comment
+        async with httpx.AsyncClient(trust_env=False) as client:
+            found = await client.get(url)
+        who = FingerprintEmbedder.identity(found.content) if found.is_success else None
+        return json.dumps(json.loads(comment) | {"of": who}) if who else comment
 
     def cost_of(self, handle: JobHandle) -> float:
         """What the job would be billed: nothing for a failure, estimate x cost_factor else."""

@@ -37,8 +37,10 @@ from studio_core.compiler.dialects import UnitWords, render_prompt, sketch_label
 from studio_core.compiler.emit import emit, tagged
 from studio_core.compiler.references import (
     PLANNER_VERSION,
+    RULES_1,
     UnitMember,
     UnitReferencePlan,
+    opens_on_key_images,
     plan_references,
 )
 from studio_core.compiler.units import group_units
@@ -115,8 +117,13 @@ def still_spec(
         references=plan.references,
         params=params,
         dialect=STILL,
-        planner_version=PLANNER_VERSION,
+        planner_version=RULES_1,
     )
+
+
+def planner_of(row: models.GenerationUnit) -> str:
+    """The way the images of a clip were chosen."""
+    return str(row.reference_package.get("planner_version") or PLANNER_VERSION)
 
 
 @dataclass(frozen=True)
@@ -314,8 +321,9 @@ class EpisodeCompiler:
         await self.session.flush()
         return compiled
 
-    async def compile_unit(self, unit_id: UUID) -> CompiledUnit:
-        """One unit again, on the canon and the shots as they are now. The groups stay."""
+    async def compile_unit(self, unit_id: UUID, *, renew: bool = False) -> CompiledUnit:
+        """One unit again, on the canon and the shots as they are now. The groups stay. `renew`: it
+        is about to be filmed again, so it is asked the way clips are asked for now (ST-37)."""
         row = await self.unit(unit_id)
         episode = await self._episode(row.episode_id, lock=True)
         shots = {s.shot_id: s for s in self._contracts(episode)}
@@ -325,7 +333,8 @@ class EpisodeCompiler:
         if len(members) != len(before.shot_ids):
             raise InvalidInput("Les plans de ce clip ont changé : recompilez l’épisode")
         unit = before.model_copy(update={"shots": members})
-        done = await self._compile(episode, unit, row, await self.route_unit(unit, row), rows)
+        filmed_by = await self.route_unit(unit, row)
+        done = await self._compile(episode, unit, row, filmed_by, rows, renew=renew)
         await self.graph.record(episode_graph([(done.node, done.unit.shots)]))
         await self.session.flush()
         return done
@@ -379,6 +388,7 @@ class EpisodeCompiler:
                         episode,
                         unit,
                         Limits(images=room, videos=0, audios=0),
+                        planner=RULES_1,
                         overrides=overrides,
                         views=views,
                     )
@@ -482,14 +492,18 @@ class EpisodeCompiler:
                 "previous_unit_id": None,
             }
         )
-        planner = str(row.reference_package.get("planner_version") or PLANNER_VERSION)
+        planner = planner_of(row)
+        if not opens_on_key_images(planner):
+            planner = PLANNER_VERSION  # made now, so asked the way clips are asked for now
+        sketches, fits = ([], False) if tail else await self._sketches(episode, unit)
         plan, words = await self._plan(
             episode,
             unit,
             Limits(images=model.max_ref_images, videos=0, audios=model.max_ref_audios),
             planner=planner,
             overrides=[ReferenceOverride.model_validate(o) for o in row.reference_overrides],
-            sketches=(sketches := [] if tail else await self._sketches(episode, unit)),
+            sketches=sketches,
+            first_frame=fits and model.supports.first_frame_param,
             views=[] if tail else await self._views(episode, unit, drawn=sketches),
         )
         spec = emit(unit, plan.references, model, planner_version=planner, words=words)
@@ -564,23 +578,15 @@ class EpisodeCompiler:
         row: models.GenerationUnit,
         model: ModelCapabilities,
         rows: Sequence[models.GenerationUnit],
+        *,
+        renew: bool = False,
     ) -> CompiledUnit:
-        planner = row.reference_package.get("planner_version") or await self._planner(unit, row.id)
-        plan, words = await self._plan(
-            episode,
-            unit,
-            Limits(
-                images=model.max_ref_images,
-                videos=model.max_ref_videos if model.supports.reference_videos else 0,
-                audios=model.max_ref_audios,
-            ),
-            planner=planner,
-            overrides=[ReferenceOverride.model_validate(o) for o in row.reference_overrides],
-            previous=await self._last_frame(unit, rows),
-            sketches=(sketches := await self._sketches(episode, unit)),
-            views=await self._views(episode, unit, drawn=sketches),
-        )
-        spec = emit(unit, plan.references, model, planner_version=planner, words=words)
+        planner = row.reference_package.get("planner_version")
+        if planner is None or (
+            not opens_on_key_images(planner) and (renew or not await self._filmed(row))
+        ):
+            planner = await self._planner(unit, row.id)
+        plan, spec = await self._ask(episode, unit, row, model, rows, planner)
         lines = [line for s in unit.shots for line in s.dialogue]
         node = unit_node(spec, model.model or model.backend_id, lines)
         row.unit_ir = unit.model_dump(mode="json")
@@ -594,6 +600,56 @@ class EpisodeCompiler:
             kept = await self._kept(row.id) if made else None
             row.status = "approved" if kept is not None and kept.id == made else "pending"
         return CompiledUnit(row=row, unit=unit, plan=plan, spec=spec, node=node)
+
+    async def _ask(
+        self,
+        episode: _Episode,
+        unit: GenerationUnitIR,
+        row: models.GenerationUnit,
+        model: ModelCapabilities,
+        rows: Sequence[models.GenerationUnit],
+        planner: str,
+    ) -> tuple[UnitReferencePlan, GenerationSpec]:
+        """The request of a clip, its references chosen this way. Nothing is written."""
+        sketches, fits = await self._sketches(episode, unit)
+        plan, words = await self._plan(
+            episode,
+            unit,
+            Limits(
+                images=model.max_ref_images,
+                videos=model.max_ref_videos if model.supports.reference_videos else 0,
+                audios=model.max_ref_audios,
+            ),
+            planner=planner,
+            overrides=[ReferenceOverride.model_validate(o) for o in row.reference_overrides],
+            previous=await self._last_frame(unit, rows),
+            sketches=sketches,
+            first_frame=fits and model.supports.first_frame_param,
+            views=await self._views(episode, unit, drawn=sketches),
+        )
+        return plan, emit(unit, plan.references, model, planner_version=planner, words=words)
+
+    async def renewed(self, compiled: CompiledUnit) -> tuple[UnitReferencePlan, GenerationSpec]:
+        """The same clip, asked the way clips are asked for now: what making it again sends.
+        Nothing is written: the clip there is keeps its request."""
+        row = compiled.row
+        if opens_on_key_images(planner_of(row)):
+            return compiled.plan, compiled.spec
+        episode = await self._episode(row.episode_id)
+        model = await self.route_unit(compiled.unit, row)
+        rows = await self.units(row.episode_id)
+        return await self._ask(episode, compiled.unit, row, model, rows, PLANNER_VERSION)
+
+    async def _filmed(self, row: models.GenerationUnit) -> bool:
+        """A clip a person launched, or has a version of to look at or to keep: what they have
+        answers the request it was made for, which stays."""
+        if row.launched_key or row.status == "approved":
+            return True
+        t = models.Take
+        stmt = select(t.id).where(
+            t.unit_id == row.id, t.status.not_in(("rejected", "abandoned", "superseded"))
+        )
+        return await self.session.scalar(stmt.limit(1)) is not None
 
     async def _planner(self, unit: GenerationUnitIR, unit_id: UUID) -> str:
         """The way the images of a new clip are chosen, kept for good with it (M9-06)."""
@@ -614,6 +670,7 @@ class EpisodeCompiler:
         overrides: Sequence[ReferenceOverride] = (),
         previous: SpecReference | None = None,
         sketches: Sequence[SpecReference] = (),
+        first_frame: bool = False,
         views: Sequence[SpecReference] = (),
     ) -> tuple[UnitReferencePlan, UnitWords]:
         """What goes with a request, and what it says of the canon at that time."""
@@ -651,6 +708,7 @@ class EpisodeCompiler:
             style=episode.style,
             previous=previous,
             sketches=sketches,
+            first_frame=first_frame,
             stage_views=views,
             overrides=overrides,
             scopes=await scopes_of(
@@ -658,7 +716,14 @@ class EpisodeCompiler:
             ),
         )
         shown = {r.item.entity.entity_id for r in plan.references if r.item.entity}
-        people = [e.name for e in entities if e.kind in PERSON_KINDS and e.ref.entity_id in placed]
+        opens = opens_on_key_images(planner)
+        people = [
+            e.name
+            for e in entities
+            if e.kind in PERSON_KINDS
+            and e.ref.entity_id in placed
+            and (e.ref.entity_id in shown or not opens)  # else no image of theirs to tell apart
+        ]
         words = UnitWords(
             names={e.ref.entity_id: e.name for e in entities},
             looks={
@@ -672,6 +737,7 @@ class EpisodeCompiler:
             weather="" if scene is None else scene.weather,
             style=" ".join(style_guide(episode.universe.style).split()),
             several=several_people(people, self.lab) if len(people) > 1 else "",
+            opens=opens,
         )
         return plan, words
 
@@ -728,16 +794,19 @@ class EpisodeCompiler:
             scope="temporary",
         )
 
-    async def _sketches(self, episode: _Episode, unit: GenerationUnitIR) -> list[SpecReference]:
+    async def _sketches(
+        self, episode: _Episode, unit: GenerationUnitIR
+    ) -> tuple[list[SpecReference], bool]:
         """The key images of its shots, once the animatic is approved: what the person said yes
-        to is what the clip is composed on."""
+        to is what the clip opens on. And whether they have the frame of the episode: a clip that
+        starts from an image alone takes the frame of that image."""
         if episode.row.status in ("draft", "planning", "script_review", "blocking"):
-            return []
+            return [], False
         rows = {s.key: s for s in episode.shots}
         images = await key_images(
             self.session, episode.row, {rows[i].id: "" for i in unit.shot_ids if i in rows}
         )
-        return [
+        found = [
             SpecReference(
                 item=ReferenceItem(
                     asset_id=image.asset.id,
@@ -753,6 +822,15 @@ class EpisodeCompiler:
             for shot_id in unit.shot_ids
             if shot_id in rows and (image := images.get(rows[shot_id].id)) is not None
         ]
+        width, height = (int(n) for n in unit.aspect.split(":"))
+        gap = self.production.takes.max_ratio_gap
+        fits = all(
+            image.asset.width
+            and image.asset.height
+            and abs(image.asset.width * height / (image.asset.height * width) - 1) <= gap
+            for image in images.values()
+        )
+        return found, fits
 
     async def _views(
         self, episode: _Episode, unit: GenerationUnitIR, *, drawn: Sequence[SpecReference] = ()

@@ -19,17 +19,16 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from studio_core.ir.generation import RefRole
 from studio_core.ir.lab import GenerationSpec
 from studio_core.providers.base import (
     ErrorCode,
     ProviderRequest,
-    ResolvedReference,
     ResolvedReferences,
     ResolvedVideo,
     billed_seconds,
     check_references,
     check_spec,
+    only_frames,
     provider_exception,
     region_fallback,
     video_params,
@@ -77,7 +76,7 @@ class SeedanceBackend(FalVideoBackend):
             payload["task"] = "extension"
         elif not refs.items:
             endpoint = TEXT_TO_VIDEO
-        elif _only_frames(refs.items):
+        elif only_frames(self.caps, [r.item for r in refs.items]):
             endpoint = IMAGE_TO_VIDEO
             payload["prompt"] = _FRAME_TAG.sub(lambda m: _FRAMES[m.group(1)], spec.prompt)
             payload["image_url"] = images[0]
@@ -120,8 +119,3 @@ class SeedanceBackend(FalVideoBackend):
                     ErrorCode.INVALID,
                     f"{self.backend_id}: {total:g}s of reference {media}, {limit:g}s at most",
                 )
-
-
-def _only_frames(items: list[ResolvedReference]) -> bool:
-    """One or two images to start from (and end on), and nothing else."""
-    return len(items) <= len(_FRAMES) and all(r.item.role is RefRole.KEYFRAME for r in items)

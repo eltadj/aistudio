@@ -825,6 +825,7 @@ class UnitReferencesConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     plates: int = Field(ge=1, le=6)
+    with_key_images: int = Field(ge=1, le=30)
     lighting: dict[Literal["dawn", "day", "dusk", "night"], str]
 
     @model_validator(mode="after")

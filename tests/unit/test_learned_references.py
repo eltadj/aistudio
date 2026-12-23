@@ -126,7 +126,8 @@ def test_what_a_clip_says_of_a_way() -> None:
     mine = f"learned-{CONFIG.version}:"
     found = tries_of(
         [
-            clip("rules-1", True),
+            clip(PLANNER_VERSION, True),
+            clip("rules-1", True),  # before the key images opened the shots (ST-37)
             clip(mine + "few", True, None),
             clip(mine + "few", False),
             clip(mine + "rules", True),
@@ -147,10 +148,12 @@ def test_what_a_clip_says_of_a_way() -> None:
 
 def test_a_way_changes_only_how_the_room_left_is_filled() -> None:
     mine = f"learned-{CONFIG.version}:"
-    for version in (None, "rules-1", mine + "rules", mine + "gone", "learned-0:few"):
+    for version in (None, "rules-1", PLANNER_VERSION, mine + "rules", mine + "gone"):
         assert settings_of(version, CONFIG, LAB) == LAB
     assert settings_of(mine + "few", None, LAB) == LAB
     few = settings_of(mine + "few", CONFIG, LAB)
     assert few.margin == 6 and few.model_copy(update={"margin": LAB.margin}) == LAB
+    # A clip of an older test keeps the way it was given: its request does not move.
+    assert settings_of("learned-0:few", CONFIG, LAB) == few
     assert settings_of(mine + "camera", CONFIG, LAB).score.angle == 0.8
     assert settings_of(mine + "people", CONFIG, LAB).quota["character"] == 6

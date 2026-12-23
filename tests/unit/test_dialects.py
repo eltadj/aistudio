@@ -4,13 +4,14 @@ every @ImageN has its media; both Muse back ends build the spec."""
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from pydantic import SecretStr
 
 from studio_core.compiler.contracts import derive_contracts
-from studio_core.compiler.dialects import UnitWords, render_prompt, timeline
+from studio_core.compiler.dialects import UnitWords, render_prompt, sketch_label, timeline
 from studio_core.compiler.emit import emit, tagged
 from studio_core.errors import ConfigError
 from studio_core.ir import (
@@ -204,6 +205,50 @@ def test_a_scene_says_who_stands_on_which_side() -> None:
     # The key image says it too; it has no opening, it is one moment.
     still = render_prompt("still", made, tagged(cast_refs()), WORDS)
     assert "As the viewer sees it: Gus is to the left of Mira." in still
+
+
+def key_image(n: int) -> SpecReference:
+    made = reference("image", 20 + n, RefRole.KEYFRAME, None)
+    label = sketch_label(scene().shot_ids[n - 1])
+    return made.model_copy(update={"item": made.item.model_copy(update={"label": label})})
+
+
+def test_the_shots_open_on_their_key_images() -> None:
+    """ST-37: the pictures a person validated say what everything looks like, and the images on a
+    plain background only what those do not show."""
+    opens = replace(WORDS, opens=True)
+    sent = [r for r in cast_refs() if r.item.role is not RefRole.CONTINUITY]
+    text = render_prompt("muse_video", scene(), tagged([key_image(1), key_image(2), *sent]), opens)
+    assert "Open exactly on @Image1: this very picture, with its people, its set" in text
+    assert "This shot opens exactly on @Image2: this very picture" in text
+    assert "never take their plain background or its light" in text
+    assert "exactly as in their reference images" not in text
+    assert_snapshot("dialects/muse_video_key_images", {"prompt": text})
+    # It carries on from the clip before: that frame is where it starts.
+    carried = render_prompt("muse_video", scene(), tagged([*cast_refs(), key_image(1)]), opens)
+    assert carried.startswith("Start exactly from the frame @Image5 and carry the movement on.")
+    assert "Compose it as in @Image7: same framing, same poses, same people, same set" in carried
+    # A clip filmed before says what it said.
+    before = render_prompt("muse_video", scene(), tagged([*sent, key_image(1)]), WORDS)
+    assert "Compose it as in @Image6: same framing, same poses. What everybody looks" in before
+    assert "Keep every character exactly as in their reference images." in before
+
+
+def test_a_shot_alone_starts_from_its_key_image() -> None:
+    made = scene()
+    alone = made.model_copy(
+        update={"shots": made.shots[:1], "shot_ids": made.shot_ids[:1], "duration_s": 4}
+    )
+    model = REGISTRY.get("fal.muse-video-2")
+    words = replace(WORDS, several="", opens=True)
+    spec = emit(alone, [key_image(1)], model, planner_version="rules-2", words=words)
+    assert_snapshot("dialects/muse_video_first_image", {"prompt": spec.prompt})
+    backend = FalMuseVideoBackend(model, api_key=SecretStr("k"))
+    sent = backend.build(spec, resolve(spec)).body
+    assert str(sent["endpoint"]).endswith("/image-to-video")
+    said = str(sent["input"]["prompt"])  # type: ignore[index]
+    assert "Open exactly on the image: this very picture" in said and "@Image" not in said
+    assert "Keep the people, the set and the drawing of this first picture" in said
 
 
 @pytest.mark.parametrize("backend_id", ["meta.muse-video-2", "fal.muse-video-2"])
