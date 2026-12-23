@@ -32,7 +32,7 @@ from studio_core.buildgraph import (
     unit_node,
 )
 from studio_core.compiler.contracts import derive_contract
-from studio_core.compiler.dialects import UnitWords, render_prompt, sketch_label
+from studio_core.compiler.dialects import UnitWords, render_prompt, sketch_label, view_label
 from studio_core.compiler.emit import emit, tagged
 from studio_core.compiler.references import (
     PLANNER_VERSION,
@@ -64,6 +64,8 @@ from studio_core.ledger.projections import EntityState, Projector, WorldState
 from studio_core.production.pictures import key_images
 from studio_core.providers.base import ModelCapabilities
 from studio_core.providers.params import framed_like
+from studio_core.stages.model import Plate, StageContent
+from studio_core.stages.service import StageService, content_of
 
 LOOK_MAX_CHARS = 200
 STILL = "still"  # the dialect of the storyboard (compiler/dialects/still.j2)
@@ -112,6 +114,13 @@ class _Episode:
     worlds: Mapping[int, WorldState]  # by story_pos
     scenes: Sequence[SceneIR] = ()
     style: list[SpecReference] = field(default_factory=list)
+    stages: Mapping[UUID, StageContent] = field(default_factory=dict)  # by place
+
+    def view_of(self, shot: ShotIR) -> Plate | None:
+        """The view of the stage a person gave to this shot (M9-02)."""
+        content = self.stages.get(shot.location.entity_id)
+        camera = content.camera(shot.camera.stage_camera_id) if content else None
+        return camera.plate if camera else None
 
     @property
     def aspect(self) -> str:
@@ -181,7 +190,8 @@ class EpisodeCompiler:
                 .order_by(models.Shot.ordinal)
             )
         )
-        positions = {ShotIR.model_validate(s.shot_ir).time.pos for s in shots}
+        read = [ShotIR.model_validate(s.shot_ir) for s in shots]
+        positions = {shot.time.pos for shot in read}
         worlds = await Projector(self.session).worlds(universe.id, positions, branch=episode.branch)
         return _Episode(
             row=episode,
@@ -190,7 +200,16 @@ class EpisodeCompiler:
             worlds=worlds,
             scenes=StoryIR.model_validate(episode.story_ir).scenes if episode.story_ir else (),
             style=style_references(universe, self.lab.style_images),
+            stages=await self._stages(read),
         )
+
+    async def _stages(self, shots: Sequence[ShotIR]) -> dict[UUID, StageContent]:
+        """The stages of the places where a camera was put for one of these shots."""
+        places = {s.location.entity_id for s in shots if s.camera.stage_camera_id is not None}
+        if not places:
+            return {}
+        rows = await StageService(self.session, self.production.stage).of_places(sorted(places))
+        return {place: content_of(row) for place, row in rows.items()}
 
     def asked(self, spec: GenerationSpec, instruction: str) -> GenerationSpec:
         """A person's words added to a request: they say how this one is made, and change
@@ -299,6 +318,7 @@ class EpisodeCompiler:
                     )
                     if o.item is None or o.item.media == "image"
                 ],
+                views=await self._views(episode, unit),
             )
             spec = GenerationSpec(
                 media="image",
@@ -397,7 +417,8 @@ class EpisodeCompiler:
             unit,
             Limits(images=model.max_ref_images, videos=0, audios=model.max_ref_audios),
             overrides=[ReferenceOverride.model_validate(o) for o in row.reference_overrides],
-            sketches=[] if tail else await self._sketches(episode, unit),
+            sketches=(sketches := [] if tail else await self._sketches(episode, unit)),
+            views=[] if tail else await self._views(episode, unit, drawn=sketches),
         )
         spec = emit(unit, plan.references, model, planner_version=PLANNER_VERSION, words=words)
         return unit, plan, spec
@@ -477,7 +498,8 @@ class EpisodeCompiler:
             ),
             overrides=[ReferenceOverride.model_validate(o) for o in row.reference_overrides],
             previous=await self._last_frame(unit, rows),
-            sketches=await self._sketches(episode, unit),
+            sketches=(sketches := await self._sketches(episode, unit)),
+            views=await self._views(episode, unit, drawn=sketches),
         )
         spec = emit(unit, plan.references, model, planner_version=PLANNER_VERSION, words=words)
         lines = [line for s in unit.shots for line in s.dialogue]
@@ -503,6 +525,7 @@ class EpisodeCompiler:
         overrides: Sequence[ReferenceOverride] = (),
         previous: SpecReference | None = None,
         sketches: Sequence[SpecReference] = (),
+        views: Sequence[SpecReference] = (),
     ) -> tuple[UnitReferencePlan, UnitWords]:
         """What goes with a request, and what it says of the canon at that time."""
         first = unit.shots[0]
@@ -536,6 +559,7 @@ class EpisodeCompiler:
             style=episode.style,
             previous=previous,
             sketches=sketches,
+            stage_views=views,
             overrides=overrides,
             scopes=await scopes_of(
                 self.session, [o.item.asset_id for o in overrides if o.item is not None]
@@ -636,6 +660,41 @@ class EpisodeCompiler:
             )
             for shot_id in unit.shot_ids
             if shot_id in rows and (image := images.get(rows[shot_id].id)) is not None
+        ]
+
+    async def _views(
+        self, episode: _Episode, unit: GenerationUnitIR, *, drawn: Sequence[SpecReference] = ()
+    ) -> list[SpecReference]:
+        """What the camera of the stage sees, for the shots that were given a view and have no
+        key image yet: that image is this very view, drawn."""
+        done = {r.item.label for r in drawn}
+        plates = {
+            shot.shot_id: plate
+            for shot in unit.shots
+            if sketch_label(shot.shot_id) not in done and (plate := episode.view_of(shot))
+        }
+        if not plates:
+            return []
+        a = models.Asset
+        wanted = [plate.asset_id for plate in plates.values()]
+        assets = {
+            row.id: row for row in await self.session.scalars(select(a).where(a.id.in_(wanted)))
+        }
+        return [
+            SpecReference(
+                item=ReferenceItem(
+                    asset_id=plate.asset_id,
+                    sha256=assets[plate.asset_id].sha256,
+                    media="image",
+                    role=RefRole.LOCATION_PLATE,
+                    label=view_label(shot_id),
+                    reason="vue du plateau donnée au plan",
+                ),
+                source="auto",
+                scope="temporary",
+            )
+            for shot_id, plate in plates.items()
+            if plate.asset_id in assets
         ]
 
     async def _check_assets(self, items: Sequence[ReferenceItem]) -> None:

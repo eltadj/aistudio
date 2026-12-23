@@ -69,6 +69,7 @@ class TimedShot:
     angle: str = ""  # where the camera stands, when it is not facing the subject
     looks: tuple[str, ...] = ()  # what the canon wants seen, said when it is new
     sketch: str = ""  # the tag of its key image, when the storyboard has one
+    view: str = ""  # the tag of what its camera sees of the stage, when it was given that view
 
 
 def _angle(shot: ShotIR) -> str:
@@ -134,6 +135,11 @@ def sketch_label(shot_id: str) -> str:
     return f"storyboard of {shot_id}"
 
 
+def view_label(shot_id: str) -> str:
+    """The label of what the camera of a shot sees of the stage."""
+    return f"stage view of {shot_id}"
+
+
 def timeline(
     unit: GenerationUnitIR,
     words: UnitWords | None = None,
@@ -160,6 +166,7 @@ def timeline(
                 angle=_angle(shot),
                 looks=tuple(looks),
                 sketch=sketches.get(sketch_label(shot.shot_id), ""),
+                view=sketches.get(view_label(shot.shot_id), ""),
             )
         )
         start += shot.duration_s

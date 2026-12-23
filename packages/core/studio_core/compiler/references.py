@@ -9,7 +9,8 @@ hard constraints come first, in this order:
    view closest to the camera, the detail of each visible condition (a bandage, a scar);
 2. each prop shown: its official image;
 3. the place: its plates in the light of the scene, or its official image;
-4. the last frame of the clip this one carries on from;
+4. the last frame of the clip this one carries on from, and the view of the stage a person gave
+   to a shot, until its key image is drawn on it;
 5. the style image of the universe;
 6. the key images of the storyboard, while there is room.
 
@@ -115,6 +116,7 @@ def plan_references(
     style: Sequence[SpecReference] = (),
     previous: SpecReference | None = None,
     sketches: Sequence[SpecReference] = (),
+    stage_views: Sequence[SpecReference] = (),
     overrides: Sequence[ReferenceOverride] = (),
     scopes: Mapping[UUID, Scope] | None = None,
 ) -> UnitReferencePlan:
@@ -122,7 +124,7 @@ def plan_references(
 
     `members` holds everything the unit places, says or is set in. `previous` is the last
     frame of the clip before, when this one carries on from it, `sketches` the key images of its
-    shots."""
+    shots, `stage_views` what the cameras of the stage see for those that have none."""
     problems: list[Problem] = []
     dropped: list[str] = []
     time_on_screen: dict[UUID, float] = {}
@@ -286,9 +288,10 @@ def plan_references(
                 )
             )
 
-    # 4 and 5. What came before, and the style.
+    # 4 and 5. What came before, the views of the stage a person chose, and the style.
     if previous is not None:
         picker.chosen.append(previous)
+    picker.chosen += stage_views
     for ref in style:
         if not picker.has(ref.item.asset_id):
             picker.chosen.append(ref)

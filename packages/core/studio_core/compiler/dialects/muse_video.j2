@@ -5,7 +5,7 @@
 {% for t in timeline %}
 {% block heading scoped %}Shot {{ loop.index }}, {{ t.start_s | seconds }}-{{ t.end_s | seconds }}s: {% endblock %}{{ t.shot.camera.framing | human }}{% if t.angle %}, {{ t.angle }}{% endif %}{% if t.shot.camera.move != "static" %}, {{ t.shot.camera.move | human }}{% endif %}.
 {{ t.shot.description }}
-{% if t.sketch %}Compose it as in {{ t.sketch }}: same framing, same poses. What everybody looks like comes from their own references.{% endif %}
+{% if t.sketch %}Compose it as in {{ t.sketch }}: same framing, same poses. What everybody looks like comes from their own references.{% elif t.view %}Compose it as in {{ t.view }}, a grey mock-up of this shot: same framing, everybody at the same place. Nothing else comes from it, no grey volume, no mannequin.{% endif %}
 
 {% for p in t.shot.placements %}{% set tags = refs.tags_for(p.entity) %}{{ words.name(p.entity) }}{% if tags %} {{ tags }}{% elif words.looks.get(p.entity.entity_id) %} ({{ words.looks[p.entity.entity_id] }}){% endif %}{% if p.action %} {{ p.action }}{% endif %}{% if p.facing in ("left", "right") %}, facing {{ p.facing }}{% elif p.facing == "away" %}, facing away from the camera{% endif %}. {% endfor %}
 

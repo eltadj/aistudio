@@ -3,6 +3,8 @@
 {% for t in timeline %}
 One frame of an animated film: {{ t.shot.camera.framing | human }}{% if t.angle %}, {{ t.angle }}{% endif %}, {{ t.shot.camera.lens_mm | seconds }} mm lens.
 {{ t.shot.description }}
+{% if t.view %}{{ t.view }} is a grey mock-up of this very frame, seen through its camera: keep its framing and its perspective, and put everybody where their mannequin stands, at the same size. Nothing else comes from it: no grey volume, no mannequin; what everything looks like comes from the other references.{% endif %}
+
 {% for p in t.shot.placements %}{% set tags = refs.tags_for(p.entity) %}{{ words.name(p.entity) }}{% if tags %} {{ tags }}{% elif words.looks.get(p.entity.entity_id) %} ({{ words.looks[p.entity.entity_id] }}){% endif %}{% if p.action %} {{ p.action }}{% endif %}{% if p.facing in ("left", "right") %}, facing {{ p.facing }}{% elif p.facing == "away" %}, facing away from the camera{% endif %}. {% endfor %}
 
 {% for look in t.looks %}{{ look }}. {% endfor %}
