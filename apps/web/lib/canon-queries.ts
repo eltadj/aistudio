@@ -141,7 +141,8 @@ export function useNewOutfit(universeId: string | undefined) {
           },
         }),
       ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["explorations"] }),
+    // Its page opens at once: the list behind it is read again meanwhile (ST-29).
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["explorations"] }),
   });
 }
 
@@ -179,6 +180,7 @@ export function useExperimentWith(universeId: string | undefined) {
           },
         }),
       ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["explorations"] }),
+    // Its page opens at once: the list behind it is read again meanwhile (ST-29).
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["explorations"] }),
   });
 }

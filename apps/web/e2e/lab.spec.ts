@@ -268,6 +268,26 @@ test("@Mira brings her references, one removed and one import added, 4 images ar
   await expect(page.getByTestId("output-card")).toHaveAttribute("data-output-id", rejectedId);
 });
 
+test("a new exploration opens at once, even while the list is slow to come back", async ({
+  page,
+}) => {
+  await page.goto("/u/moon-laundromat/lab");
+  await expect(page.getByTestId("exploration-card").first()).toBeVisible();
+  let asked = 0;
+  await page.route("**/api/v1/universes/*/explorations*", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    asked += 1;
+    await new Promise((done) => setTimeout(done, 20_000));
+    await route.fulfill({ json: { items: [], next_cursor: null } }).catch(() => undefined);
+  });
+  await page.getByTestId("lab-new").click();
+  await page.getByRole("menuitem", { name: "Scène" }).click();
+  await expect(page).toHaveURL(/\/lab\/[0-9a-f-]{36}$/, { timeout: 10_000 });
+  await expect(page.getByRole("textbox", { name: "Prompt" })).toBeVisible();
+  expect(asked).toBeGreaterThan(0);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 test("keyboard: K keeps and X rejects the selected output; the exploration list shows the new one", async ({
   page,
 }) => {

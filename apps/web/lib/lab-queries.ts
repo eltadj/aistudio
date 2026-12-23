@@ -117,7 +117,8 @@ export function useCreateExploration(universeId: string | undefined) {
           body: { kind },
         }),
       ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["explorations"] }),
+    // Its page opens at once: the list behind it is read again meanwhile (ST-29).
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["explorations"] }),
   });
 }
 

@@ -305,7 +305,8 @@ export function useShotToLab() {
           params: { path: { shot_id: shotId } },
         }),
       ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["explorations"] }),
+    // Its page opens at once: the list behind it is read again meanwhile (ST-29).
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["explorations"] }),
   });
 }
 
