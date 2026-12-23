@@ -35,9 +35,21 @@ personne voit si c’est utile.
    Sans lui, le pilote automatique garderait tout dès que la dernière marche est pleine.
 7. **L’audit au hasard existe depuis M6** (`verdict.audit`, 10 %) : la page dit combien de ces clips, que
    le studio aurait gardés seul, étaient vraiment bons.
+8. **La tête d’identité est une matrice par univers** (M9-04, migration `0016`). Le contrôle qualité garde
+   quelques moments de chaque personnage reconnu dans un clip (`identity_figures`, les vecteurs seuls). Un
+   clip gardé dit « c’est bien lui » ; un clip refusé avec un défaut de visage dit « ce n’est pas lui », à
+   ce moment-là seulement ; le reste ne dit rien. Une perte triplet sur les cas les plus durs apprend ce
+   qui distingue ces personnages-là. Elle repart de zéro chaque semaine, dès 200 images de deux
+   personnages, et se mesure sur un clip sur quatre, mis de côté.
+9. **Ses ressemblances gardent l’échelle des réglages** : la limite entre deux personnages est dite 0,5, celle
+   d’une dérive 0,8. Les seuils de `config/qc.yaml` veulent dire la même chose avec et sans elle.
+10. **Elle demande le service de suivi des silhouettes** (`infra/modal/track.py`, optionnel). Sans lui, rien
+    n’est appris : Claude compare les images, et « Qualité » le dit.
 
 ## Conséquences
 
 - La régression et la mesure sont écrites en Python simple (`learning/calibration.py`) : quarante lignes
   vérifiées par des propriétés, plutôt que scikit-learn dans l’image du worker.
+- L’apprentissage des visages tient dans le worker, avec numpy seul : 200 pas sur quelques milliers de
+  vecteurs. PyTorch et un GPU n’auraient rien apporté à une matrice de 64 lignes.
 - « Qualité » porte sur tous les univers : ce sont les yeux du studio qu’on mesure, pas une histoire.

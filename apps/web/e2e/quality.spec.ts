@@ -57,6 +57,28 @@ test("the correction is drawn, read with the arrows and written in a table", asy
         audits: { right: 4, clips: 5 },
         audit_share: 0.1,
         accept_at: 0.85,
+        faces: {
+          measured: true,
+          needed: 200,
+          every_days: 7,
+          universes: [
+            {
+              name: "Moon Laundromat",
+              slug: "moon-laundromat",
+              people: [
+                { name: "Mira", figures: 400 },
+                { name: "Gus", figures: 230 },
+              ],
+              lesson: {
+                learned_at: new Date().toISOString(),
+                figures: 480,
+                mistakes_before: 0.11,
+                mistakes_after: 0.03,
+                active: true,
+              },
+            },
+          ],
+        },
       },
     }),
   );
@@ -65,6 +87,10 @@ test("the correction is drawn, read with the arrows and written in a table", asy
   await expect(error).toContainText("4 points");
   await expect(error).toContainText("28 points avant correction");
   await expect(page.getByTestId("quality-first")).toContainText(/70\s%/);
+
+  await expect(page.getByTestId("faces-universe")).toContainText(
+    /Moon Laundromat.*sur 3\s% des images, contre 11\s%/,
+  );
 
   const chart = page.getByTestId("confidence-chart");
   await expect(chart).toHaveAttribute("data-points", "4");

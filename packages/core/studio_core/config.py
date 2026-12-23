@@ -234,11 +234,29 @@ class ConfidenceConfig(BaseModel):
     prior: float = Field(ge=0)
 
 
+class HeadConfig(BaseModel):
+    """Telling the characters of a universe apart, learned from kept clips (M9-04)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    every_days: int = Field(ge=1)
+    min_figures: int = Field(ge=4)
+    max_figures: int = Field(ge=4)
+    figures_per_shot: int = Field(ge=1)
+    one_clip_in: int = Field(ge=2)
+    kept: int = Field(ge=2)
+    margin: float = Field(gt=0, lt=1)
+    steps: int = Field(ge=1)
+    rate: float = Field(gt=0, lt=1)
+    min_gain: float = Field(ge=0)
+
+
 class LearningConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     nightly: str = Field(pattern=r"^\S+( \S+){4}$")  # cron
     confidence: ConfidenceConfig
+    identity_head: HeadConfig
     first_pass_days: int = Field(ge=1)
 
 

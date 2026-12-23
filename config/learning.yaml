@@ -9,4 +9,18 @@ confidence:
   bins: 10
   prior: 1 # imaginary clips added to each step, half of them kept: three kept are no certainty
 
+# Telling the characters of a universe apart in a clip, learned from the figures of the clips a
+# person kept. Needs the GPU service that finds them (docs/deploy.md); nothing without it.
+identity_head:
+  every_days: 7
+  min_figures: 200 # for each character; at least two characters
+  max_figures: 400 # for each character, the last ones
+  figures_per_shot: 8 # kept from each shot of a clip, for each character
+  one_clip_in: 4 # kept aside to measure it on clips it has not seen
+  kept: 64 # how much of the 1,024 numbers of the embedder it keeps
+  margin: 0.2 # how much closer to themself than to anybody else
+  steps: 200
+  rate: 0.01
+  min_gain: 0.05 # used when it tells them apart this much better
+
 first_pass_days: 90 # « right the first time », over the last days

@@ -213,7 +213,7 @@ Python porte tout ce qui touche à l’IA, aux données et à l’orchestration 
 | Besoin | Choix | Détail |
 | --- | --- | --- |
 | Exécution GPU | Modal (fonctions serverless) | Aucune machine GPU à gérer ; appelé depuis les activités Temporal |
-| Embeddings d’identité | DINOv2 ViT-L/14 (1 024 dimensions) via `transformers` ; tête apprise en PyTorch | Score de ressemblance par personnage |
+| Embeddings d’identité | DINOv2 ViT-L/14 (1 024 dimensions) via `transformers` ; tête apprise par univers, avec numpy (ADR 0019) | Score de ressemblance par personnage |
 | Détection | Grounding DINO (vocabulaire ouvert) | Trouver personnages et accessoires par description |
 | Segmentation et suivi | SAM 2 | Masques et pistes par personnage dans un clip |
 | Profondeur | Depth Anything V2 | Positions relatives approximatives |
@@ -1811,7 +1811,7 @@ def plan_repair(take, defects, caps, outcomes, budget_left) -> RepairPlan:
 
 - Chaque verdict humain sur une prise donne une paire (`take_confidence`, accepté ou non). Une régression isotone recalibre `take_confidence` chaque nuit, dès 30 décisions et si elle réduit l’écart mesuré sur des clips non vus (ADR 0019 ; page « Qualité », S18).
 - Seuil d’envoi en revue : `take_confidence < 0,85` (à calibrer), plus 10 % d’audit aléatoire parmi les prises au-dessus.
-- La tête d’identité (perte triplet sur crops approuvés et rejetés) est ré-entraînée chaque semaine dès 200 crops labellisés par personnage.
+- La tête d’identité (perte triplet sur crops approuvés et rejetés) est ré-entraînée chaque semaine dès 200 crops labellisés par personnage, univers par univers, et n’est utilisée que si elle sépare mieux que le centroïde sur des clips mis de côté (tables `identity_figures`, `identity_heads`, ADR 0019).
 - Garde-fou de dérive : une image approuvée n’entre dans la capsule que si sa similarité au centroïde des ancres dépasse 0,85 ; les ancres ne sont jamais remplacées automatiquement.
 
 ## 16. API backend
@@ -2835,7 +2835,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | M9-01 | Éditeur de Stage (R3F) : marques, caméras, proxies de personnages | Marques et caméras enregistrées et rechargées. État : livré le 23 décembre 2026 (ADR 0018) |
 | M9-02 | Plaques de point de vue rendues et restylées en keyframes | Plaque liée à `stage_camera_id` utilisée comme référence. État : livré le 23 décembre 2026 (ADR 0018) |
 | M9-03 | Prédicats spatiaux (`at_mark`, `left_of`) vérifiés par la perception | `SPATIAL_MISMATCH` détecté sur clip de test. État : livré le 23 décembre 2026 (ADR 0018) |
-| M9-04 | Tête d’identité apprise (perte triplet), réentraînement hebdomadaire | Meilleure séparation que le centroïde sur le jeu de validation |
+| M9-04 | Tête d’identité apprise (perte triplet), réentraînement hebdomadaire | Meilleure séparation que le centroïde sur le jeu de validation. État : livré le 23 décembre 2026 (ADR 0019) |
 | M9-05 | Calibration isotone de `take_confidence` + audit aléatoire 10 % | Erreur de calibration mesurée et affichée. État : livré le 23 décembre 2026 (ADR 0019) |
 | M9-06 | Planificateur de références appris (Thompson sampling) | Taux d’acceptation au premier passage ≥ rules-1 sur 50 unités en A/B |
 | M9-07 | Routeur et `model_evals` avec évaluations canari nocturnes | Un nouveau modèle ajouté au YAML est évalué sans code |

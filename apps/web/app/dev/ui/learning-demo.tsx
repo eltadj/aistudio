@@ -1,6 +1,10 @@
 "use client";
 
-import { ConfidenceSection, QualityTiles } from "@/components/learning/quality-screen";
+import {
+  ConfidenceSection,
+  FacesSection,
+  QualityTiles,
+} from "@/components/learning/quality-screen";
 import type { Learning } from "@/lib/learning";
 
 const NOW = Date.parse("2026-12-24T09:00:00Z");
@@ -14,6 +18,7 @@ const FIRST: Learning = {
   audits: { right: 0, clips: 0 },
   audit_share: 0.1,
   accept_at: 0.85,
+  faces: { measured: false, needed: 200, every_days: 7, universes: [] },
 };
 
 const LEARNED: Learning = {
@@ -41,6 +46,37 @@ const LEARNED: Learning = {
       { said: 0.84, kept: 0.84, clips: 39 },
     ],
   },
+  faces: {
+    measured: true,
+    needed: 200,
+    every_days: 7,
+    universes: [
+      {
+        name: "Moon Laundromat",
+        slug: "moon-laundromat",
+        people: [
+          { name: "Mira", figures: 400 },
+          { name: "Gus", figures: 312 },
+        ],
+        lesson: {
+          learned_at: "2026-12-21T03:18:00Z",
+          figures: 540,
+          mistakes_before: 0.11,
+          mistakes_after: 0.03,
+          active: true,
+        },
+      },
+      {
+        name: "Le Phare",
+        slug: "le-phare",
+        people: [
+          { name: "Lila", figures: 96 },
+          { name: "Nour", figures: 1 },
+        ],
+        lesson: null,
+      },
+    ],
+  },
 };
 
 /** « Qualité » before the first lessons, then once the studio corrects itself (M9-05). */
@@ -50,10 +86,12 @@ export function LearningDemo() {
       <div className="space-y-6">
         <QualityTiles learning={FIRST} />
         <ConfidenceSection learning={FIRST} now={NOW} id="first" />
+        <FacesSection faces={FIRST.faces} id="first" />
       </div>
       <div className="space-y-6">
         <QualityTiles learning={LEARNED} />
         <ConfidenceSection learning={LEARNED} now={NOW} id="learned" />
+        <FacesSection faces={LEARNED.faces} id="learned" />
       </div>
     </div>
   );

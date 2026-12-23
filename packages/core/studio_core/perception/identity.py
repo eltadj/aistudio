@@ -13,7 +13,7 @@ service: without one, the judge looks at the images instead (`judge.py`).
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import pairwise
 from pathlib import Path
@@ -99,6 +99,7 @@ class IdentityReading:
     likeness: list[Likeness]
     placed: dict[tuple[str, UUID], float]  # where each one stands in each shot (0 left, 1 right)
     opening: dict[tuple[str, UUID], float] = field(default_factory=dict)  # the same, as it opens
+    tracks: dict[tuple[str, UUID], int] = field(default_factory=dict)  # which figure it is
 
 
 def centroid(vectors: Sequence[Sequence[float]]) -> list[float]:
@@ -158,13 +159,20 @@ def assign(cost: Sequence[Sequence[float]]) -> list[int | None]:
     return out
 
 
-def _likeness(looks: Sequence[Look], person: Person) -> float:
-    return sum(cosine(k.vector, person.centroid) for k in looks) / len(looks)
+Tell = Callable[[float], float]
 
 
-def _who(tracks: Sequence[list[Look]], people: Sequence[Person]) -> list[int | None]:
+def as_it_is(likeness: float) -> float:
+    return likeness
+
+
+def _likeness(looks: Sequence[Look], person: Person, tell: Tell) -> float:
+    return sum(tell(cosine(k.vector, person.centroid)) for k in looks) / len(looks)
+
+
+def _who(tracks: Sequence[list[Look]], people: Sequence[Person], tell: Tell) -> list[int | None]:
     """The person each track is, all at once."""
-    return assign([[1 - _likeness(looks, p) for p in people] for looks in tracks])
+    return assign([[1 - _likeness(looks, p, tell) for p in people] for looks in tracks])
 
 
 def read_identity(
@@ -174,12 +182,15 @@ def read_identity(
     config: IdentityConfig,
     *,
     opening_s: float = 1.0,
+    tell: Tell = as_it_is,
 ) -> IdentityReading:
-    """`expected`: who must be on screen in each shot. `opening_s`: how long a shot opens."""
+    """`expected`: who must be on screen in each shot. `opening_s`: how long a shot opens.
+    `tell`: what a likeness is worth, when the vectors come through a learned head (M9-04)."""
     findings: list[Finding] = []
     curves: dict[UUID, list[tuple[float, float]]] = {}
     placed: dict[tuple[str, UUID], float] = {}
     opening: dict[tuple[str, UUID], float] = {}
+    which: dict[tuple[str, UUID], int] = {}
     for window in windows:
         people = list(expected.get(window.shot_id, ()))
         seen = []
@@ -188,13 +199,15 @@ def read_identity(
             if looks:
                 seen.append((track, looks))
         given = (
-            _who([looks for _, looks in seen], people) if seen and people else [None] * len(seen)
+            _who([looks for _, looks in seen], people, tell)
+            if seen and people
+            else [None] * len(seen)
         )
         found: dict[int, int] = {}  # person -> its place in `seen`
         for t, p in enumerate(given):
-            if p is not None and _likeness(seen[t][1], people[p]) >= config.min_likeness:
+            if p is not None and _likeness(seen[t][1], people[p], tell) >= config.min_likeness:
                 found[p] = t
-        findings += _swaps(window, seen, people, found, config)
+        findings += _swaps(window, seen, people, found, config, tell)
         for p, person in enumerate(people):
             if p not in found:
                 findings.append(
@@ -204,13 +217,14 @@ def read_identity(
                         person.entity_id,
                         window.start_s,
                         window.end_s,
-                        1 - max((_likeness(k, person) for _, k in seen), default=0.0),
+                        1 - max((_likeness(k, person, tell) for _, k in seen), default=0.0),
                         {"figures": len(seen)},
                     )
                 )
                 continue
-            looks = seen[found[p]][1]
-            curve = [(k.at_s, cosine(k.vector, person.centroid)) for k in looks]
+            track, looks = seen[found[p]]
+            which[window.shot_id, person.entity_id] = track.track_id
+            curve = [(k.at_s, tell(cosine(k.vector, person.centroid))) for k in looks]
             curves.setdefault(person.entity_id, []).extend(curve)
             xs = [k.centre_x for k in looks]
             placed[window.shot_id, person.entity_id] = sum(xs) / len(xs)
@@ -232,7 +246,7 @@ def read_identity(
                     )
                 )
     likeness = [Likeness(who, sorted(curve)) for who, curve in curves.items()]
-    return IdentityReading(findings, likeness, placed, opening)
+    return IdentityReading(findings, likeness, placed, opening, which)
 
 
 def _swaps(
@@ -241,6 +255,7 @@ def _swaps(
     people: Sequence[Person],
     found: Mapping[int, int],
     config: IdentityConfig,
+    tell: Tell,
 ) -> list[Finding]:
     """Two figures with each other's face: found with the description of one, looking like the
     other; or whose faces trade places between the two halves of the shot."""
@@ -259,7 +274,7 @@ def _swaps(
     for early in (True, False):
         part = {t: [k for k in seen[t][1] if (k.at_s < middle) == early] for t in of}
         known = [t for t, looks in part.items() if looks]
-        who = _who([part[t] for t in known], people) if known else []
+        who = _who([part[t] for t in known], people, tell) if known else []
         halves.append(dict(zip(known, who, strict=True)))
     for t, first in halves[0].items():
         second = halves[1].get(t)

@@ -6886,6 +6886,40 @@
         "title": "ExportFileOut",
         "type": "object"
       },
+      "FacesOut": {
+        "description": "Telling the characters of a universe apart (M9-04).",
+        "properties": {
+          "every_days": {
+            "title": "Every Days",
+            "type": "integer"
+          },
+          "measured": {
+            "description": "The service that follows the figures of a clip is there",
+            "title": "Measured",
+            "type": "boolean"
+          },
+          "needed": {
+            "description": "Images of each character, for two of them at least",
+            "title": "Needed",
+            "type": "integer"
+          },
+          "universes": {
+            "items": {
+              "$ref": "#/components/schemas/UniverseFacesOut"
+            },
+            "title": "Universes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "measured",
+          "needed",
+          "every_days",
+          "universes"
+        ],
+        "title": "FacesOut",
+        "type": "object"
+      },
       "FactDeclared": {
         "additionalProperties": false,
         "properties": {
@@ -9499,6 +9533,25 @@
         "title": "KnowledgeGained",
         "type": "object"
       },
+      "KnownOut": {
+        "properties": {
+          "figures": {
+            "description": "Good images of them, from the clips a person decided on",
+            "title": "Figures",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "figures"
+        ],
+        "title": "KnownOut",
+        "type": "object"
+      },
       "LabVideoOut": {
         "description": "A video of the Lab, seen from a clip of an episode.",
         "properties": {
@@ -9645,6 +9698,9 @@
             "title": "Decisions",
             "type": "integer"
           },
+          "faces": {
+            "$ref": "#/components/schemas/FacesOut"
+          },
           "first_pass": {
             "$ref": "#/components/schemas/ShareOut",
             "description": "Clips whose first version was the right one"
@@ -9667,7 +9723,8 @@
           "first_pass_days",
           "audits",
           "audit_share",
-          "accept_at"
+          "accept_at",
+          "faces"
         ],
         "title": "LearningOut",
         "type": "object"
@@ -9701,6 +9758,43 @@
           "settlements"
         ],
         "title": "LedgerTotalOut",
+        "type": "object"
+      },
+      "LessonOut": {
+        "properties": {
+          "active": {
+            "description": "False: it does not do better, it is not used",
+            "title": "Active",
+            "type": "boolean"
+          },
+          "figures": {
+            "title": "Figures",
+            "type": "integer"
+          },
+          "learned_at": {
+            "format": "date-time",
+            "title": "Learned At",
+            "type": "string"
+          },
+          "mistakes_after": {
+            "description": "The same with what it learned, on unseen clips",
+            "title": "Mistakes After",
+            "type": "number"
+          },
+          "mistakes_before": {
+            "description": "Taken for somebody else, by the likeness alone",
+            "title": "Mistakes Before",
+            "type": "number"
+          }
+        },
+        "required": [
+          "learned_at",
+          "figures",
+          "mistakes_before",
+          "mistakes_after",
+          "active"
+        ],
+        "title": "LessonOut",
         "type": "object"
       },
       "LibraryEntityOut": {
@@ -18169,6 +18263,43 @@
           "estimate"
         ],
         "title": "UnitOut",
+        "type": "object"
+      },
+      "UniverseFacesOut": {
+        "properties": {
+          "lesson": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LessonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/KnownOut"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "slug",
+          "people",
+          "lesson"
+        ],
+        "title": "UniverseFacesOut",
         "type": "object"
       },
       "UniverseIn": {
@@ -28442,7 +28573,7 @@
     },
     "/api/v1/learning/run": {
       "post": {
-        "description": "What the night does, at once. It pays for nothing and decides nothing.",
+        "description": "How sure to be of a clip, from every decision so far, without waiting for the night. It pays\nfor nothing and decides nothing.",
         "operationId": "learn_now_api_v1_learning_run_post",
         "responses": {
           "200": {

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   type Calibration,
   type Learning,
+  type UniverseFaces,
   chartPoints,
+  facesText,
   nearestPoint,
   percent,
   pointText,
@@ -33,6 +35,7 @@ const LEARNING: Learning = {
   audits: { right: 9, clips: 10 },
   audit_share: 0.1,
   accept_at: 0.85,
+  faces: { measured: false, needed: 200, every_days: 7, universes: [] },
 };
 
 const tile = (learning: Learning, id: string) => tilesOf(learning).find((t) => t.id === id)!;
@@ -86,5 +89,34 @@ describe("learning", () => {
     expect(pointText(all[2]!).replace(/\s/g, " ")).toBe(
       "Le studio se disait sûr à 90 % ; vous avez gardé 52 % de ces 23 clips",
     );
+  });
+
+  it("says where it is with the faces of a universe", () => {
+    const faces = (mira: number, gus: number, lesson?: Partial<UniverseFaces["lesson"]>) =>
+      facesText(
+        {
+          name: "Moon Laundromat",
+          slug: "moon-laundromat",
+          people: [
+            { name: "Mira", figures: mira },
+            { name: "Gus", figures: gus },
+          ],
+          lesson: lesson
+            ? {
+                learned_at: "2026-12-23T03:18:00Z",
+                figures: 480,
+                mistakes_before: 0.11,
+                mistakes_after: 0.03,
+                active: true,
+                ...lesson,
+              }
+            : null,
+        },
+        200,
+      );
+    expect(faces(250, 12)).toMatch(/à partir de 200 images de deux personnages/);
+    expect(faces(250, 200)).toMatch(/cette nuit/);
+    expect(faces(400, 230, {})).toMatch(/sur 3\s% des images, contre 11\s%/);
+    expect(faces(400, 230, { active: false })).toMatch(/ne ferait pas mieux/);
   });
 });

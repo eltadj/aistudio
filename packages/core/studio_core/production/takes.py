@@ -511,6 +511,13 @@ class TakeService:
                     evidence={**fault.evidence, **who, "fix": fault.fix},
                 )
             )
+        f = models.IdentityFigure
+        await self.session.execute(delete(f).where(f.take_id == take.id))
+        seen = {(x.entity_id, round(x.at_s * 1000)): x for x in report.figures}
+        self.session.add_all(
+            f(take_id=take.id, entity_id=who, at_ms=at, model=x.model, vector=list(x.vector))
+            for (who, at), x in seen.items()
+        )
         take.raw_confidence = take.take_confidence = report.confidence
         curve = await confidence_curve(self.session)
         if report.confidence is not None and curve is not None:

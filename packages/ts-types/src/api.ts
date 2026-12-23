@@ -2138,7 +2138,8 @@ export interface paths {
         put?: never;
         /**
          * Learn Now
-         * @description What the night does, at once. It pays for nothing and decides nothing.
+         * @description How sure to be of a clip, from every decision so far, without waiting for the night. It pays
+         *     for nothing and decides nothing.
          */
         post: operations["learn_now_api_v1_learning_run_post"];
         delete?: never;
@@ -5922,6 +5923,26 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * FacesOut
+         * @description Telling the characters of a universe apart (M9-04).
+         */
+        FacesOut: {
+            /** Every Days */
+            every_days: number;
+            /**
+             * Measured
+             * @description The service that follows the figures of a clip is there
+             */
+            measured: boolean;
+            /**
+             * Needed
+             * @description Images of each character, for two of them at least
+             */
+            needed: number;
+            /** Universes */
+            universes: components["schemas"]["UniverseFacesOut"][];
+        };
         /** FactDeclared */
         FactDeclared: {
             /** Fact Id */
@@ -6986,6 +7007,16 @@ export interface components {
              */
             type: "KnowledgeGained";
         };
+        /** KnownOut */
+        KnownOut: {
+            /**
+             * Figures
+             * @description Good images of them, from the clips a person decided on
+             */
+            figures: number;
+            /** Name */
+            name: string;
+        };
         /**
          * LabVideoOut
          * @description A video of the Lab, seen from a clip of an episode.
@@ -7060,6 +7091,7 @@ export interface components {
              * @description The clips a person decided on, that were checked before
              */
             decisions: number;
+            faces: components["schemas"]["FacesOut"];
             /** @description Clips whose first version was the right one */
             first_pass: components["schemas"]["ShareOut"];
             /** First Pass Days */
@@ -7089,6 +7121,31 @@ export interface components {
              * Format: date-time
              */
             since: string;
+        };
+        /** LessonOut */
+        LessonOut: {
+            /**
+             * Active
+             * @description False: it does not do better, it is not used
+             */
+            active: boolean;
+            /** Figures */
+            figures: number;
+            /**
+             * Learned At
+             * Format: date-time
+             */
+            learned_at: string;
+            /**
+             * Mistakes After
+             * @description The same with what it learned, on unseen clips
+             */
+            mistakes_after: number;
+            /**
+             * Mistakes Before
+             * @description Taken for somebody else, by the likeness alone
+             */
+            mistakes_before: number;
         };
         /**
          * LibraryEntityOut
@@ -10837,6 +10894,16 @@ export interface components {
             shots: string[];
             /** Status */
             status: string;
+        };
+        /** UniverseFacesOut */
+        UniverseFacesOut: {
+            lesson: components["schemas"]["LessonOut"] | null;
+            /** Name */
+            name: string;
+            /** People */
+            people: components["schemas"]["KnownOut"][];
+            /** Slug */
+            slug: string;
         };
         /** UniverseIn */
         UniverseIn: {

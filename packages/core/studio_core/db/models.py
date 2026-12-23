@@ -24,6 +24,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Integer,
+    LargeBinary,
     MetaData,
     Numeric,
     SmallInteger,
@@ -951,6 +952,56 @@ class Calibration(Base):
     error_before: Mapped[float] = mapped_column(REAL, nullable=False)
     error_after: Mapped[float] = mapped_column(REAL, nullable=False)
     bins: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+
+class IdentityFigure(Base):
+    """Somebody recognised at a moment of a clip, as the embedder saw them: what the studio
+    learns their face from, once a person has decided on the clip (M9-04)."""
+
+    __tablename__ = "identity_figures"
+    __table_args__ = (
+        UniqueConstraint("take_id", "entity_id", "at_ms"),
+        Index("identity_figures_entity_idx", "entity_id", "model"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    take_id: Mapped[uuid.UUID] = mapped_column(
+        UUID, _fk("takes.id", ondelete="CASCADE"), nullable=False
+    )
+    entity_id: Mapped[uuid.UUID] = mapped_column(
+        UUID, _fk("entities.id", ondelete="CASCADE"), nullable=False
+    )
+    at_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    model: Mapped[str] = mapped_column(Text, nullable=False)
+    vector: Mapped[list[float]] = mapped_column(Vector(1024), nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class IdentityHead(Base):
+    """What tells the characters of a universe apart, learned from kept clips (M9-04). The last
+    row of a universe is the one in force, when it is active."""
+
+    __tablename__ = "identity_heads"
+    __table_args__ = (
+        Index("identity_heads_last_idx", "universe_id", "model", text("created_at DESC")),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    universe_id: Mapped[uuid.UUID] = mapped_column(
+        UUID, _fk("universes.id", ondelete="CASCADE"), nullable=False
+    )
+    model: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+    figures: Mapped[int] = mapped_column(Integer, nullable=False)
+    measured_on: Mapped[int] = mapped_column(Integer, nullable=False)
+    kept: Mapped[int] = mapped_column(Integer, nullable=False)
+    weights: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    scale: Mapped[list[list[float]]] = mapped_column(JSONB, nullable=False)
+    gap_before: Mapped[float] = mapped_column(REAL, nullable=False)
+    gap_after: Mapped[float] = mapped_column(REAL, nullable=False)
+    mistakes_before: Mapped[float] = mapped_column(REAL, nullable=False)
+    mistakes_after: Mapped[float] = mapped_column(REAL, nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
 

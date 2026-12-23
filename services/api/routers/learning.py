@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from services.api.deps import HumanDep, SessionDep, require_user
 from services.api.studio import StudioDep
 from studio_core.db import models
+from studio_core.learning.heads import Heads
 from studio_core.learning.service import ConfidenceReport
 
 router = APIRouter(tags=["learning"], dependencies=[Depends(require_user)])
@@ -40,6 +41,35 @@ class ShareOut(BaseModel):
     clips: int
 
 
+class KnownOut(BaseModel):
+    name: str
+    figures: int = Field(description="Good images of them, from the clips a person decided on")
+
+
+class LessonOut(BaseModel):
+    learned_at: datetime
+    figures: int
+    mistakes_before: float = Field(description="Taken for somebody else, by the likeness alone")
+    mistakes_after: float = Field(description="The same with what it learned, on unseen clips")
+    active: bool = Field(description="False: it does not do better, it is not used")
+
+
+class UniverseFacesOut(BaseModel):
+    name: str
+    slug: str
+    people: list[KnownOut]
+    lesson: LessonOut | None
+
+
+class FacesOut(BaseModel):
+    """Telling the characters of a universe apart (M9-04)."""
+
+    measured: bool = Field(description="The service that follows the figures of a clip is there")
+    needed: int = Field(description="Images of each character, for two of them at least")
+    every_days: int
+    universes: list[UniverseFacesOut]
+
+
 class LearningOut(BaseModel):
     decisions: int = Field(description="The clips a person decided on, that were checked before")
     needed: int = Field(description="From how many the studio corrects itself")
@@ -51,6 +81,7 @@ class LearningOut(BaseModel):
     )
     audit_share: float
     accept_at: float = Field(description="Sure enough to keep a clip by itself, in Autopilot")
+    faces: FacesOut
 
 
 def _calibration(row: models.Calibration) -> CalibrationOut:
@@ -68,7 +99,37 @@ def _calibration(row: models.Calibration) -> CalibrationOut:
     )
 
 
-def _out(report: ConfidenceReport, deps: StudioDep) -> LearningOut:
+def _lesson(row: models.IdentityHead) -> LessonOut:
+    return LessonOut(
+        learned_at=row.created_at,
+        figures=row.figures,
+        mistakes_before=row.mistakes_before,
+        mistakes_after=row.mistakes_after,
+        active=row.active,
+    )
+
+
+async def _faces(session: SessionDep, deps: StudioDep) -> FacesOut:
+    assert deps.learning is not None
+    config, embedder = deps.learning.identity_head, deps.embedder
+    found = await Heads(session).faces(embedder.model, config.max_figures) if embedder else []
+    return FacesOut(
+        measured=deps.tracker is not None and embedder is not None,
+        needed=config.min_figures,
+        every_days=config.every_days,
+        universes=[
+            UniverseFacesOut(
+                name=u.name,
+                slug=u.slug,
+                people=[KnownOut(name=p.name, figures=p.figures) for p in u.people],
+                lesson=_lesson(u.head) if u.head else None,
+            )
+            for u in found
+        ],
+    )
+
+
+async def _out(session: SessionDep, report: ConfidenceReport, deps: StudioDep) -> LearningOut:
     assert deps.qc is not None
     return LearningOut(
         decisions=report.decided,
@@ -79,18 +140,20 @@ def _out(report: ConfidenceReport, deps: StudioDep) -> LearningOut:
         audits=ShareOut(right=sum(v.kept for v in report.audits), clips=len(report.audits)),
         audit_share=deps.qc.verdict.audit,
         accept_at=deps.qc.verdict.accept_at,
+        faces=await _faces(session, deps),
     )
 
 
 @router.get("/learning")
 async def read_learning(session: SessionDep, deps: StudioDep) -> LearningOut:
     """What the studio has learned so far, over every universe."""
-    return _out(await deps.learn(session).confidence(), deps)
+    return await _out(session, await deps.learn(session).confidence(), deps)
 
 
 @router.post("/learning/run")
 async def learn_now(session: SessionDep, deps: StudioDep, by: HumanDep) -> LearningOut:
-    """What the night does, at once. It pays for nothing and decides nothing."""
+    """How sure to be of a clip, from every decision so far, without waiting for the night. It pays
+    for nothing and decides nothing."""
     service = deps.learn(session)
     await service.calibrate()
-    return _out(await service.confidence(), deps)
+    return await _out(session, await service.confidence(), deps)

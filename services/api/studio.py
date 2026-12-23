@@ -54,6 +54,7 @@ def get_studio(
         qc=state.qc_config,
         learning=state.learning_config,
         transcriber=state.transcriber,
+        tracker=state.tracker,
         agent_max_turns=settings.agent_max_turns,
     )
 

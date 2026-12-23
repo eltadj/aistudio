@@ -216,3 +216,5 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-23 · M9-05 · « Qualité » devient le huitième espace de la navigation (touche Q, au pied) : ce que valent les vérifications du studio n’est ni un coût ni une décision à prendre.
 - 2026-12-23 · M9-05 · Des clips notés exactement pareil forment une seule marche de la courbe avant toute comparaison ; pris un par un, le premier refus entraînait tout le groupe vers le bas.
 - 2026-12-23 · ST-29 · Créer un objet ouvre sa page tout de suite : la relecture des listes part à côté (`onSuccess: () => void …`), elle ne retient plus la navigation.
+- 2026-12-23 · M9-04 · Un clip refusé sans défaut de visage n’apprend rien sur les visages : on ne sait pas ce qui déplaisait. Au-delà de deux fois 400 images par personnage, les plus anciennes sont effacées.
+- 2026-12-23 · M9-04 · L’API connaît maintenant le service de suivi quand il est configuré : le prix annoncé d’un clip compte son contrôle comme le worker le fera.

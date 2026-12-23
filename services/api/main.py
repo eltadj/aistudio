@@ -50,7 +50,7 @@ from services.api.routers import (
 from studio_core import __version__
 from studio_core.agents.prompts import PromptLibrary
 from studio_core.assets import ImageEmbedder, ObjectStore, S3ObjectStore
-from studio_core.clients import claude_client, modal_embedder, transcriber
+from studio_core.clients import claude_client, modal_embedder, modal_tracker, transcriber
 from studio_core.config import (
     load_assets_config,
     load_budget_config,
@@ -126,6 +126,7 @@ def create_app(
         )
         app.state.qc_config = load_qc_config(s.config_dir)
         app.state.learning_config = load_learning_config(s.config_dir)
+        app.state.tracker = modal_tracker(s, app.state.qc_config.tracker)
         app.state.transcriber = transcriber(
             s, app.state.qc_config.speech, MediaTools(app.state.assets_config.media)
         )

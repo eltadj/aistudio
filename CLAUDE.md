@@ -207,7 +207,8 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   a person only (`outcomes.py`), each night (`NightlyWorkflow`, kept by `services/worker/schedules.py`) or at once from « Qualité »
   (S18, `components/learning`, `lib/learning.ts`, `GET /learning`). Nothing learned is used before enough decisions, nor unless it does
   better on clips it has not seen. `take_confidence` is `raw_confidence` through the curve in force (`calibration.py`, table
-  `calibrations`, never edited).
+  `calibrations`, never edited). Faces (M9-04): `identity_head.py` (pure, numpy) and `heads.py` (`FaceLearning`, weekly, per universe,
+  from the vectors the checks keep in `identity_figures`); `read_identity(tell=…)` sees through the head in force.
 - Post-production (M8, ADR 0015): pure passes in `studio_core/post` (`timeline.py` OTIO, `captions.py`, `render.py` FFmpeg:
   light previews before the final gate, files after), conducted by `production/montage.py` (`Montage`, artifact kind
   `montage`), settings in `config/production.yaml` `post`. A subtitle's text is the script's, its time is heard:

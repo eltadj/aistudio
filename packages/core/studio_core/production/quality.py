@@ -17,7 +17,7 @@ import json
 import tempfile
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -36,14 +36,23 @@ from studio_core.ir.generation import GenerationUnitIR
 from studio_core.ir.qc import DefectCode
 from studio_core.ir.shot import Severity
 from studio_core.lab.references import PERSON_KINDS
+from studio_core.learning.heads import Heads
 from studio_core.logging import get_logger
 from studio_core.perception.cuts import Alignment, ShotWindow, align, find_cuts, sample_times
 from studio_core.perception.dialogue import Line, compare, wrong_voices
-from studio_core.perception.identity import Finding, Person, centroid, read_identity
+from studio_core.perception.identity import (
+    Finding,
+    IdentityReading,
+    Person,
+    Track,
+    as_it_is,
+    centroid,
+    read_identity,
+)
 from studio_core.perception.judge import Answer, Known, Question, questions
 from studio_core.perception.places import Seat, at_fault, read_places, said_by, side_of
 from studio_core.perception.speech import Word
-from studio_core.perception.verdict import Check, Fault, Report, confidence_of
+from studio_core.perception.verdict import Check, Fault, Report, Seen, confidence_of
 from studio_core.production.compile import Member
 from studio_core.providers.budget import Spend
 from studio_core.providers.llm import LLMImage
@@ -92,8 +101,16 @@ class _Frame:
     image: LLMImage
 
 
-# What a service read: its checks, what is wrong, and the defects it answers for.
-_Part = tuple[list[Check], list[Fault], frozenset[DefectCode]]
+@dataclass(frozen=True)
+class _Part:
+    """What a service read: its checks, what is wrong, and the defects it answers for."""
+
+    checks: list[Check]
+    faults: list[Fault]
+    answers: frozenset[DefectCode] = frozenset()
+    figures: list[Seen] = field(default_factory=list)
+
+
 IDENTITY = frozenset(
     {
         DefectCode.ID_DRIFT,
@@ -131,15 +148,16 @@ class QualityControl:
             measured: set[DefectCode] = set()
             said = self._dialogue(clip, words, missing)
             frames = await self._frames(clip, Path(tmp))
-            looks = await self._measured(clip, frames)
-            for seen, wrong, codes in [(*said, frozenset[DefectCode]()), *looks]:
-                checks += seen
-                faults += wrong
-                measured |= codes
+            figures: list[Seen] = []
+            for part in [_Part(*said), *await self._measured(clip, frames)]:
+                checks += part.checks
+                faults += part.faults
+                measured |= part.answers
+                figures += part.figures
             judged = await self._judge(clip, frames, measured)
             if judged is None:
                 missing.append(NO_CLAUDE)
-                return Report(checks, faults, clip.windows, None, missing)
+                return Report(checks, faults, clip.windows, None, missing, figures)
             asked, answers = judged
             seen, wrong = self._answers(clip, frames, asked, answers)
             checks += seen
@@ -151,7 +169,7 @@ class QualityControl:
                 self.config.verdict,
                 unanswered_costs=self.config.judge.cannot_tell_costs,
             )
-            return Report(checks, faults, clip.windows, sure, missing)
+            return Report(checks, faults, clip.windows, sure, missing, figures)
 
     async def _read(self, found: ToPerceive, tmp: Path) -> _Clip:
         media = self.deps.media
@@ -309,9 +327,19 @@ class QualityControl:
             return None
         config = self.config.identity
         vectors = await self._vectors(clip, embedder, [i for m in living for i in m.anchors])
+        async with self.deps.db.session() as s:
+            head = await Heads(s).in_force(clip.take.episode_id, embedder.model)
+
+        def seen_by(raw: Sequence[Sequence[float]]) -> Sequence[Sequence[float]]:
+            """What the head keeps of these vectors, when the studio has learned one (M9-04)."""
+            return raw if head is None or not raw else head.project(raw).tolist()
+
         people = {
             m.entity_id: Person(
-                m.entity_id, m.slug, m.look or m.name, centroid([vectors[i] for i in m.anchors])
+                m.entity_id,
+                m.slug,
+                m.look or m.name,
+                centroid(seen_by([vectors[i] for i in m.anchors])),
             )
             for m in living
         }
@@ -325,7 +353,25 @@ class QualityControl:
             for shot in clip.unit.shots
         }
         places = self.config.places
-        reading = read_identity(tracks, clip.windows, expected, config, opening_s=places.opening_s)
+        reading = read_identity(
+            [
+                replace(
+                    t,
+                    looks=[
+                        replace(look, vector=v)
+                        for look, v in zip(
+                            t.looks, seen_by([k.vector for k in t.looks]), strict=True
+                        )
+                    ],
+                )
+                for t in tracks
+            ],
+            clip.windows,
+            expected,
+            config,
+            opening_s=places.opening_s,
+            tell=head.tell if head else as_it_is,
+        )
         seats = read_places(clip.unit.shots, clip.seen, reading.opening, places)
         names = {m.entity_id: m.name for m in clip.members}
         checks = [
@@ -365,7 +411,30 @@ class QualityControl:
         for seat in at_fault(seats):
             start, _ = clip.window(seat.shot_id)
             faults.append(_place_fault(seat, slugs, start, start + places.opening_s))
-        return [*checks, *placed, *marks], faults, IDENTITY | {DefectCode.SPATIAL_MISMATCH}
+        return _Part(
+            [*checks, *placed, *marks],
+            faults,
+            IDENTITY | {DefectCode.SPATIAL_MISMATCH},
+            self._figures(clip, tracks, reading, embedder.model),
+        )
+
+    def _figures(
+        self, clip: _Clip, tracks: Sequence[Track], reading: IdentityReading, model: str
+    ) -> list[Seen]:
+        """A few moments of each person in each shot, as the embedder saw them: what the studio
+        learns their face from (M9-04)."""
+        if self.deps.learning is None:
+            return []
+        most = self.deps.learning.identity_head.figures_per_shot
+        of = {t.track_id: t.looks for t in tracks}
+        out = []
+        for (shot_id, entity_id), track_id in reading.tracks.items():
+            start, end = clip.window(shot_id)
+            looks = [k for k in of[track_id] if start <= k.at_s < end]
+            step = max(1.0, len(looks) / most)
+            chosen = [looks[int(n * step)] for n in range(min(most, len(looks)))]
+            out += [Seen(entity_id, k.at_s, k.vector, model) for k in chosen]
+        return out
 
     async def _vectors(
         self, clip: _Clip, embedder: ImageEmbedder, ids: Sequence[UUID]
@@ -419,7 +488,9 @@ class QualityControl:
                     evidence={"likeness": round(mean, 3), "threshold": limit, "whole": True},
                 )
             )
-        return [Check("style", right, round(mean, 3))], faults, frozenset({DefectCode.STYLE_DRIFT})
+        return _Part(
+            [Check("style", right, round(mean, 3))], faults, frozenset({DefectCode.STYLE_DRIFT})
+        )
 
     # ------------------------------------------------------------------ the judge
     async def _frames(self, clip: _Clip, tmp: Path) -> list[_Frame]:

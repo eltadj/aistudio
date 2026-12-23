@@ -49,12 +49,24 @@ class Fault:
 
 
 @dataclass(frozen=True)
+class Seen:
+    """Somebody recognised at a moment of a clip: what the studio learns their face from, once a
+    person has decided on the clip (M9-04)."""
+
+    entity_id: UUID
+    at_s: float
+    vector: Sequence[float]
+    model: str  # what the vector was made by
+
+
+@dataclass(frozen=True)
 class Report:
     checks: list[Check]
     faults: list[Fault]
     windows: list[ShotWindow]
     confidence: float | None
     missing: list[str] = field(default_factory=list)  # who could not do their part, and why
+    figures: list[Seen] = field(default_factory=list)
 
 
 def counts(code: str, confidence: float, config: VerdictConfig) -> bool:

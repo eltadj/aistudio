@@ -9,6 +9,7 @@ from temporalio import activity
 from services.worker.activities.lab import guarded
 from studio_core.deps import StudioDeps
 from studio_core.lab.orchestration import LEARN
+from studio_core.learning.heads import FaceLearning
 
 
 class LearningActivities:
@@ -23,5 +24,6 @@ class LearningActivities:
         async def night() -> None:
             async with self.deps.db.session() as s:
                 await self.deps.learn(s).calibrate()
+            await FaceLearning(self.deps).learn()
 
         await guarded(night)

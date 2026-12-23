@@ -21,6 +21,7 @@ dependencies = [
     "anthropic>=1.0",
     "jsonschema>=4.23",
     "opentimelineio>=0.18",
+    "numpy>=2.1",
 ]
 
 [build-system]

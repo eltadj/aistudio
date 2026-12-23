@@ -5,6 +5,8 @@ export type Learning = components["schemas"]["LearningOut"];
 export type Calibration = components["schemas"]["CalibrationOut"];
 export type ConfidenceBin = components["schemas"]["ConfidenceBinOut"];
 export type Share = components["schemas"]["ShareOut"];
+export type Faces = components["schemas"]["FacesOut"];
+export type UniverseFaces = components["schemas"]["UniverseFacesOut"];
 
 const PERCENT = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 0 });
 const POINTS = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
@@ -120,4 +122,19 @@ export function nearestPoint(all: ChartPoint[], x: number, y: number): number | 
     if (far < least) [best, least] = [i, far];
   });
   return best;
+}
+
+/** Where the studio is with the faces of a universe, in a sentence (M9-04). */
+export function facesText({ people, lesson }: UniverseFaces, needed: number): string {
+  if (lesson) {
+    const before = percent(lesson.mistakes_before);
+    return lesson.active
+      ? `Il se trompe de personnage sur ${percent(lesson.mistakes_after)} des images, contre ${before} avant d’apprendre.`
+      : `Il ne se trompe que sur ${before} des images : ce qu’il a appris ne ferait pas mieux, il ne s’en sert pas.`;
+  }
+  const short = people.filter((p) => p.figures < needed);
+  if (people.length < 2) return "Il lui faut deux personnages au moins.";
+  return short.length > 0
+    ? `Il apprend à partir de ${needed} images de deux personnages, prises dans les clips que vous avez jugés.`
+    : "Il a de quoi apprendre : ce sera fait cette nuit.";
 }

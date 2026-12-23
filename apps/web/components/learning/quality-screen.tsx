@@ -4,7 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/browser-api";
 import { formatAgo } from "@/lib/format";
-import { type Learning, percent, tilesOf } from "@/lib/learning";
+import { type Faces, type Learning, facesText, percent, tilesOf } from "@/lib/learning";
 import { useLearnNow, useLearning } from "@/lib/learning-queries";
 import { toast } from "@/lib/toast";
 import { useNow } from "@/lib/use-now";
@@ -59,6 +59,7 @@ export function QualityScreen() {
         <>
           <QualityTiles learning={learning.data} />
           <ConfidenceSection learning={learning.data} now={now} />
+          <FacesSection faces={learning.data.faces} />
         </>
       ) : (
         !learning.isError && (
@@ -126,6 +127,48 @@ export function ConfidenceSection({
           le studio compare sa confiance à vos choix et la corrige. Vous en êtes à{" "}
           {learning.decisions}.
         </p>
+      )}
+    </section>
+  );
+}
+
+/** Who is who in a clip: what the studio learned of the faces of each universe (M9-04). */
+export function FacesSection({ faces, id = "quality" }: { faces: Faces; id?: string }) {
+  return (
+    <section aria-labelledby={`${id}-faces`} className="space-y-4" data-testid="faces">
+      <div>
+        <h2 id={`${id}-faces`} className="text-sm font-medium">
+          Reconnaît-il vos personnages ?
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm text-ink-muted">
+          {faces.measured
+            ? "Il suit chaque silhouette dans les clips et la compare aux références officielles. Les clips que vous gardez lui apprennent, univers par univers, ce qui distingue vos personnages."
+            : "Le service qui suit chaque silhouette n’est pas branché : Claude compare lui-même les images des clips aux références officielles. Rien n’est à faire pour continuer."}
+        </p>
+      </div>
+      {faces.universes.length > 0 && (
+        <ul className="grid gap-3 lg:grid-cols-2">
+          {faces.universes.map((u) => (
+            <li
+              key={u.slug}
+              data-testid="faces-universe"
+              className="space-y-3 rounded-card border border-line bg-panel p-4"
+            >
+              <h3 className="text-sm font-medium">{u.name}</h3>
+              <p className="text-sm text-ink-muted">{facesText(u, faces.needed)}</p>
+              <ul className="flex flex-wrap gap-2 text-xs">
+                {u.people.map((p) => (
+                  <li key={p.name} className="rounded-chip border border-line px-2 py-1">
+                    {p.name}{" "}
+                    <span className="text-ink-muted tabular-nums">
+                      {p.figures} image{p.figures > 1 ? "s" : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );
