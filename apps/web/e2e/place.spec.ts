@@ -202,7 +202,18 @@ test("Nouveau lieu, from its description to a scene: permanent features, four di
   await expect(page.getByTestId("journey-next")).toHaveText("Continuer ainsi");
   await page.getByTestId("journey-next").click();
   await step(page, "capsule");
+  // However long the decision takes to be kept, the check waits for it: it never says that the
+  // reference just made official is missing.
+  let keep = () => {};
+  const kept = new Promise<void>((resolve) => (keep = resolve));
+  await page.route("**/capsule-items/*/approve", async (route) => {
+    await kept;
+    await route.continue();
+  });
+  await expect(page.getByTestId("check-capsule")).toBeEnabled();
   await page.getByTestId("make-official").getByRole("button", { name: "Oui, c’est lui" }).click();
+  await expect(page.getByTestId("check-capsule")).toBeDisabled();
+  keep();
   await expect(page.getByTestId("make-official")).toHaveCount(0);
   await expect(page.getByTestId("capsule-approved")).toHaveAttribute("data-count", "8");
   await page.getByTestId("check-capsule").click();

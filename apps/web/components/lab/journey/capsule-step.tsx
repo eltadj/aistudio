@@ -11,6 +11,7 @@ import {
   useBuildCapsule,
   useBuildEstimate,
   useCapsuleBoard,
+  useCapsuleBusy,
   useLastBuild,
 } from "@/lib/capsule-queries";
 import { assetContentUrl } from "@/lib/browser-api";
@@ -149,12 +150,13 @@ export function CapsuleStep({
   const estimate = useBuildEstimate(entityId);
   const { mutate: check } = useBuildCapsule(entityId);
   const checked = useRef(false);
+  const busy = useCapsuleBusy();
   const free = estimate.data?.model === null;
   useEffect(() => {
-    if (!free || last || checked.current) return;
+    if (!free || last || busy || checked.current) return;
     checked.current = true;
     check(null);
-  }, [free, last, check]);
+  }, [free, last, busy, check]);
   const anchor = items.find((i) => i.role === "anchor" && i.status === "candidate");
   const anchored = items.some((i) => i.is_anchor && i.status === "approved");
   const stale = last !== null && board.isSuccess && staleBuild(last, items);

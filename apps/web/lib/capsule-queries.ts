@@ -4,7 +4,13 @@
  * with "entities" so the event stream's notices and every decision refresh them; the last build
  * is kept apart ("capsule-build"), only a new build replaces it.
  */
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { browserApi, unwrap } from "./browser-api";
 import {
   type AddReferenceChoice,
@@ -16,6 +22,8 @@ import { key } from "./lab-queries";
 
 /** The most references a board loads (the API's largest page). */
 const BOARD_LIMIT = 200;
+// What changes a capsule or says what it lacks, while it is on its way.
+const CAPSULE = ["capsule"];
 
 /** Every reference of the entity, retired ones included (their outputs are not proposed
  * again). */
@@ -145,6 +153,7 @@ export function useAddReference() {
 export function useApproveReference() {
   const refresh = useRefreshLater();
   return useMutation({
+    mutationKey: [...CAPSULE, "decision"],
     mutationFn: async ({ itemId, anchor }: { itemId: string; anchor: boolean }) =>
       unwrap(
         await browserApi.POST("/api/v1/capsule-items/{item_id}/approve", {
@@ -156,10 +165,17 @@ export function useApproveReference() {
   });
 }
 
+/** A decision on a reference, or a check, is on its way. A new check waits: made before the
+ * decision is kept, it would say that it is missing, and an older answer could come after. */
+export function useCapsuleBusy(): boolean {
+  return useIsMutating({ mutationKey: CAPSULE }) > 0;
+}
+
 /** Reject a candidate, or retire an approved reference, with its reason. */
 export function useRetireReference() {
   const refresh = useRefreshLater();
   return useMutation({
+    mutationKey: [...CAPSULE, "decision"],
     mutationFn: async ({ itemId, reason }: { itemId: string; reason: string }) =>
       unwrap(
         await browserApi.POST("/api/v1/capsule-items/{item_id}/retire", {
@@ -204,6 +220,7 @@ export function useLastBuild(entityId: string | null | undefined) {
 export function useBuildCapsule(entityId: string | null | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: [...CAPSULE, "check"],
     mutationFn: async (confirmUsd: number | null) =>
       unwrap(
         await browserApi.POST("/api/v1/entities/{entity_id}/capsule/build", {

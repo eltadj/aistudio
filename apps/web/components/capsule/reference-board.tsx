@@ -21,6 +21,7 @@ import {
   useBuildCapsule,
   useBuildEstimate,
   useCapsuleBoard,
+  useCapsuleBusy,
   useLastBuild,
   useRetireReference,
 } from "@/lib/capsule-queries";
@@ -239,6 +240,7 @@ export function MeasureButton({
 }) {
   const estimate = useBuildEstimate(entityId);
   const build = useBuildCapsule(entityId);
+  const busy = useCapsuleBusy();
   const [confirming, setConfirming] = useState(false);
   const send = (usd: number | null) => build.mutate(usd, { onSettled: () => setConfirming(false) });
   return (
@@ -249,7 +251,7 @@ export function MeasureButton({
         quiet={quiet}
         free={estimate.data?.model === null}
         estimate={estimate.data}
-        estimating={estimate.isFetching}
+        estimating={estimate.isFetching || (busy && !build.isPending)}
         disabledReason={estimate.isError ? estimate.error.message : null}
         launching={build.isPending}
         confirming={confirming}
