@@ -251,12 +251,59 @@ class HeadConfig(BaseModel):
     min_gain: float = Field(ge=0)
 
 
+class ReferenceScoreWeights(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    angle: float = Field(ge=0)
+    approval: float = Field(ge=0)
+    recency: float = Field(ge=0)
+
+
+class ReferenceWay(BaseModel):
+    """Another way to fill the room the hard rules leave: what it changes of `references` in
+    config/lab_presets.yaml."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    label: str = Field(min_length=1)  # shown in the interface (French)
+    margin: int | None = Field(default=None, ge=0, le=10)
+    score: ReferenceScoreWeights | None = None
+    quota: dict[str, int] | None = None
+
+    @model_validator(mode="after")
+    def _changes(self) -> ReferenceWay:
+        if self.margin is None and self.score is None and self.quota is None:
+            raise ValueError("a way changes the margin, the score or the quota")
+        return self
+
+
+class ReferenceLearningConfig(BaseModel):
+    """Which images to send with a clip, learned from the clips right the first time (M9-06)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    version: int = Field(ge=1)
+    needed: int = Field(ge=1)
+    trial: int = Field(ge=2)
+    share: float = Field(gt=0, lt=1)
+    share_after: float = Field(gt=0, lt=1)
+    by_class_from: int = Field(ge=1)
+    ways: dict[str, ReferenceWay]
+
+    @model_validator(mode="after")
+    def _named(self) -> ReferenceLearningConfig:
+        if any(way == "rules" or not re.fullmatch(r"[a-z][a-z0-9_]*", way) for way in self.ways):
+            raise ValueError("a way is a short name in lower case; « rules » is taken")
+        return self
+
+
 class LearningConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     nightly: str = Field(pattern=r"^\S+( \S+){4}$")  # cron
     confidence: ConfidenceConfig
     identity_head: HeadConfig
+    references: ReferenceLearningConfig
     first_pass_days: int = Field(ge=1)
 
 
@@ -412,14 +459,6 @@ class CameraPreset(BaseModel):
     label: str = Field(min_length=1)  # shown in the interface and the reasons (French)
     prompt: str = Field(min_length=1)  # English phrase of the reference labels
     yaw: int = Field(ge=-180, le=180)  # same sense as capsule_items.view_yaw
-
-
-class ReferenceScoreWeights(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    angle: float = Field(ge=0)
-    approval: float = Field(ge=0)
-    recency: float = Field(ge=0)
 
 
 class LabReferencesConfig(BaseModel):

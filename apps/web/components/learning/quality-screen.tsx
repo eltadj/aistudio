@@ -4,7 +4,16 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/browser-api";
 import { formatAgo } from "@/lib/format";
-import { type Faces, type Learning, facesText, percent, tilesOf } from "@/lib/learning";
+import {
+  type Faces,
+  type Learning,
+  type ReferenceChoice,
+  choiceText,
+  countedShare,
+  facesText,
+  percent,
+  tilesOf,
+} from "@/lib/learning";
 import { useLearnNow, useLearning } from "@/lib/learning-queries";
 import { toast } from "@/lib/toast";
 import { useNow } from "@/lib/use-now";
@@ -60,6 +69,7 @@ export function QualityScreen() {
           <QualityTiles learning={learning.data} />
           <ConfidenceSection learning={learning.data} now={now} />
           <FacesSection faces={learning.data.faces} />
+          <ReferencesSection choice={learning.data.references} />
         </>
       ) : (
         !learning.isError && (
@@ -169,6 +179,63 @@ export function FacesSection({ faces, id = "quality" }: { faces: Faces; id?: str
             </li>
           ))}
         </ul>
+      )}
+    </section>
+  );
+}
+
+/** Which images go with a clip: the rules, or what the studio tried beside them (M9-06). */
+export function ReferencesSection({
+  choice,
+  id = "quality",
+}: {
+  choice: ReferenceChoice;
+  id?: string;
+}) {
+  const tried = choice.learned.clips > 0;
+  return (
+    <section
+      aria-labelledby={`${id}-references`}
+      className="space-y-4"
+      data-testid="references"
+      data-stage={choice.stage}
+    >
+      <div>
+        <h2 id={`${id}-references`} className="text-sm font-medium">
+          Choisit-il mieux les images de référence ?
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm text-ink-muted">{choiceText(choice)}</p>
+        <p className="mt-1 max-w-2xl text-sm text-ink-muted">
+          L’image officielle, la tenue du moment et le lieu partent toujours : seules les images
+          ajoutées ensuite changent.
+        </p>
+      </div>
+      {tried && (
+        <div className="overflow-x-auto rounded-card border border-line bg-panel">
+          <table className="w-full text-sm">
+            <caption className="sr-only">Clips bons du premier coup, par choix d’images</caption>
+            <thead className="text-left text-xs text-ink-muted">
+              <tr className="border-b border-line">
+                <th scope="col" className="px-4 py-2 font-normal">
+                  Choix des images
+                </th>
+                <th scope="col" className="px-4 py-2 text-right font-normal">
+                  Bons du premier coup
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {choice.ways.map((way) => (
+                <tr key={way.label ?? "rules"} className="border-b border-line last:border-0">
+                  <th scope="row" className="px-4 py-2 text-left font-normal">
+                    {way.label ?? "Ses règles"}
+                  </th>
+                  <td className="px-4 py-2 text-right tabular-nums">{countedShare(way.share)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

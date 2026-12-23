@@ -48,6 +48,7 @@ class History:
         operator: str = "generate",
         by: str = "creator@example.com",
         audit: bool = False,
+        planner: str | None = None,
     ) -> uuid.UUID:
         self.minutes += 1
         at = SINCE + timedelta(minutes=self.minutes)
@@ -60,7 +61,7 @@ class History:
                 operator="generate",
                 backend_id="fake.video",
                 model="fake",
-                spec={},
+                spec={"planner_version": planner} if planner else {},
                 status="completed",
                 created_by="t@example.com",
             )
@@ -198,3 +199,43 @@ async def test_a_new_clip_is_said_as_sure_as_the_studio_was_right(bench: Bench) 
     assert take.raw_confidence is not None and take.raw_confidence > 0.85
     assert take.take_confidence == pytest.approx(0.1 + 0.4 * take.raw_confidence, abs=1e-3)
     assert take.status == "needs_review"  # sure of itself, but it was wrong one time in two
+
+
+async def test_the_images_of_new_clips_try_what_was_right(desk: Desk, history: History) -> None:
+    """M9-06: before enough decisions every clip follows the rules; then half of the new ones try
+    another way, which each keeps for good."""
+    assert desk.deps.learning is not None
+    config = desk.deps.learning.references
+    units = await history.units(config.needed + 4)
+
+    async def versions() -> dict[uuid.UUID, str]:
+        async with desk.studio.db.session() as s:
+            found = await s.scalars(select(models.GenerationUnit))
+            return {u.id: u.reference_package["planner_version"] for u in found}
+
+    async def again() -> None:
+        async with desk.studio.db.session() as s:
+            row = await s.get_one(models.GenerationUnit, units[0])
+            await desk.deps.compiler(s).compile(row.episode_id)
+
+    assert set((await versions()).values()) == {"rules-1"}
+    for n, unit in enumerate(units[: config.needed]):
+        await history.take(unit, 0.9, "accept" if n % 2 else "reject", planner="rules-1")
+    found = (await read(desk))["references"]
+    assert found["stage"] == "trial" and found["rules"] == {"right": 10, "clips": 20}
+    assert found["learned"] == {"right": 0, "clips": 0}
+    assert [w["share"]["clips"] for w in found["ways"]] == [20, 0, 0, 0]
+    assert found["ways"][0]["label"] is None
+
+    await again()  # these clips had their way already
+    assert set((await versions()).values()) == {"rules-1"}
+    async with desk.studio.db.session() as s:  # as if they were new
+        for unit in units:
+            (await s.get_one(models.GenerationUnit, unit)).reference_package = {}
+    await again()
+    chosen = await versions()
+    learned = {v for v in chosen.values() if v != "rules-1"}
+    assert learned and all(v.startswith(f"learned-{config.version}:") for v in learned)
+    assert "rules-1" in chosen.values()
+    await again()
+    assert await versions() == chosen

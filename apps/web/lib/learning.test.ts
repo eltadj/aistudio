@@ -4,6 +4,7 @@ import {
   type Learning,
   type UniverseFaces,
   chartPoints,
+  choiceText,
   facesText,
   nearestPoint,
   percent,
@@ -36,6 +37,15 @@ const LEARNING: Learning = {
   audit_share: 0.1,
   accept_at: 0.85,
   faces: { measured: false, needed: 200, every_days: 7, universes: [] },
+  references: {
+    stage: "waiting",
+    decided: 7,
+    needed: 20,
+    trial: 50,
+    learned: { right: 0, clips: 0 },
+    rules: { right: 5, clips: 7 },
+    ways: [{ label: null, share: { right: 5, clips: 7 } }],
+  },
 };
 
 const tile = (learning: Learning, id: string) => tilesOf(learning).find((t) => t.id === id)!;
@@ -118,5 +128,21 @@ describe("learning", () => {
     expect(faces(250, 200)).toMatch(/cette nuit/);
     expect(faces(400, 230, {})).toMatch(/sur 3\s% des images, contre 11\s%/);
     expect(faces(400, 230, { active: false })).toMatch(/ne ferait pas mieux/);
+  });
+
+  it("says where the test of the reference images is", () => {
+    const { references } = LEARNING;
+    const done = {
+      ...references,
+      learned: { right: 20, clips: 25 },
+      rules: { right: 27, clips: 45 },
+    };
+    expect(choiceText(references)).toMatch(/Après 20 clips jugés.*Vous en êtes à 7\./);
+    expect(choiceText({ ...done, stage: "trial" })).toMatch(/Essai en cours sur 50 clips/);
+    expect(choiceText({ ...done, stage: "kept" })).toMatch(
+      /^Oui : 80\s% \(20 sur 25\) .* contre 60\s% \(27 sur 45\)/,
+    );
+    expect(choiceText({ ...done, stage: "dropped" })).toMatch(/^Non .* revenu à ses règles/);
+    expect(choiceText({ ...references, stage: "off" })).toMatch(/Il suit ses règles/);
   });
 });

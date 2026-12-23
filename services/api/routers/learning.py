@@ -4,6 +4,7 @@ it at once, which is free."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 
 from fastapi import APIRouter, Depends
@@ -13,7 +14,8 @@ from services.api.deps import HumanDep, SessionDep, require_user
 from services.api.studio import StudioDep
 from studio_core.db import models
 from studio_core.learning.heads import Heads
-from studio_core.learning.service import ConfidenceReport
+from studio_core.learning.references import Stage, Try
+from studio_core.learning.service import ReferencesReport
 
 router = APIRouter(tags=["learning"], dependencies=[Depends(require_user)])
 
@@ -70,6 +72,26 @@ class FacesOut(BaseModel):
     universes: list[UniverseFacesOut]
 
 
+class WayOut(BaseModel):
+    label: str | None = Field(description="None: the rules the studio started with")
+    share: ShareOut
+
+
+class ReferenceChoiceOut(BaseModel):
+    """Which images go with a clip: the rules, or what was learned (M9-06)."""
+
+    stage: Stage = Field(
+        description="`waiting` for enough decisions, `trial` of both, then what was learned is "
+        "`kept` or `dropped`; `off`: nothing to try"
+    )
+    decided: int
+    needed: int
+    trial: int = Field(description="Clips of the test, those of the rules included")
+    learned: ShareOut
+    rules: ShareOut
+    ways: list[WayOut]
+
+
 class LearningOut(BaseModel):
     decisions: int = Field(description="The clips a person decided on, that were checked before")
     needed: int = Field(description="From how many the studio corrects itself")
@@ -82,6 +104,7 @@ class LearningOut(BaseModel):
     audit_share: float
     accept_at: float = Field(description="Sure enough to keep a clip by itself, in Autopilot")
     faces: FacesOut
+    references: ReferenceChoiceOut
 
 
 def _calibration(row: models.Calibration) -> CalibrationOut:
@@ -109,6 +132,22 @@ def _lesson(row: models.IdentityHead) -> LessonOut:
     )
 
 
+def _share(tries: Sequence[Try]) -> ShareOut:
+    return ShareOut(right=sum(t.kept for t in tries), clips=len(tries))
+
+
+def _references(report: ReferencesReport) -> ReferenceChoiceOut:
+    return ReferenceChoiceOut(
+        stage=report.stage,
+        decided=report.decided,
+        needed=report.needed,
+        trial=report.trial,
+        learned=_share(report.learned),
+        rules=_share(report.rules),
+        ways=[WayOut(label=w.label, share=_share(w.tries)) for w in report.ways],
+    )
+
+
 async def _faces(session: SessionDep, deps: StudioDep) -> FacesOut:
     assert deps.learning is not None
     config, embedder = deps.learning.identity_head, deps.embedder
@@ -129,8 +168,10 @@ async def _faces(session: SessionDep, deps: StudioDep) -> FacesOut:
     )
 
 
-async def _out(session: SessionDep, report: ConfidenceReport, deps: StudioDep) -> LearningOut:
+async def _out(session: SessionDep, deps: StudioDep) -> LearningOut:
     assert deps.qc is not None
+    service = deps.learn(session)
+    report = await service.confidence()
     return LearningOut(
         decisions=report.decided,
         needed=report.needed,
@@ -141,19 +182,19 @@ async def _out(session: SessionDep, report: ConfidenceReport, deps: StudioDep) -
         audit_share=deps.qc.verdict.audit,
         accept_at=deps.qc.verdict.accept_at,
         faces=await _faces(session, deps),
+        references=_references(await service.references()),
     )
 
 
 @router.get("/learning")
 async def read_learning(session: SessionDep, deps: StudioDep) -> LearningOut:
     """What the studio has learned so far, over every universe."""
-    return await _out(session, await deps.learn(session).confidence(), deps)
+    return await _out(session, deps)
 
 
 @router.post("/learning/run")
 async def learn_now(session: SessionDep, deps: StudioDep, by: HumanDep) -> LearningOut:
     """How sure to be of a clip, from every decision so far, without waiting for the night. It pays
     for nothing and decides nothing."""
-    service = deps.learn(session)
-    await service.calibrate()
-    return await _out(session, await service.confidence(), deps)
+    await deps.learn(session).calibrate()
+    return await _out(session, deps)

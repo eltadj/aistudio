@@ -7,7 +7,7 @@ itself, or that a person refused or had corrected, was not.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -53,6 +53,18 @@ def unit_class(shots: Sequence[ShotIR], people: Iterable[UUID]) -> str:
     return max(seconds, key=lambda of: seconds[of])
 
 
+async def people_among(session: AsyncSession, entities: Collection[UUID]) -> set[UUID]:
+    """Those of these entities who are somebody, not a prop."""
+    e = models.Entity
+    if not entities:
+        return set()
+    return set(
+        await session.scalars(
+            select(e.id).where(e.id.in_(entities), e.kind.in_(("character", "creature")))
+        )
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class Verdict:
     """The last word of a person on a take."""
@@ -74,6 +86,8 @@ class FirstPass:
     backend_id: str
     shot_class: str
     at: datetime
+    said: float | None = None  # how sure the studio was, before any correction
+    planner_version: str | None = None  # how its images were chosen (M9-06)
 
 
 class Outcomes:
@@ -102,16 +116,17 @@ class Outcomes:
 
     async def first_passes(self, since: datetime | None = None) -> list[FirstPass]:
         """The clips decided on, by the first version that was filmed of each."""
-        r, t, g, u, e = (
-            models.Review,
-            models.Take,
-            models.Generation,
-            models.GenerationUnit,
-            models.Entity,
-        )
+        r, t = models.Review, models.Take
+        g, u = models.Generation, models.GenerationUnit
         decided = select(t.unit_id).join(r, r.item_id == t.id).where(r.item_type == "take")
         filmed = (
-            select(t.id, t.unit_id, g.backend_id)
+            select(
+                t.id,
+                t.unit_id,
+                g.backend_id,
+                t.raw_confidence,
+                g.spec["planner_version"].astext.label("planner"),
+            )
             .join(g, g.id == t.generation_id)
             .where(t.unit_id.in_(decided), t.operator == "generate", g.status == "completed")
             .ext(distinct_on(t.unit_id))
@@ -141,6 +156,8 @@ class Outcomes:
                     last.c.verdict,
                     u.unit_ir,
                     at,
+                    filmed.c.raw_confidence,
+                    filmed.c.planner,
                 )
                 .join(u, u.id == filmed.c.unit_id)
                 .outerjoin(last, last.c.item_id == filmed.c.id)
@@ -151,11 +168,7 @@ class Outcomes:
         placed = {
             p.entity.entity_id for unit in units.values() for s in unit.shots for p in s.placements
         }
-        people = set(
-            await self.session.scalars(
-                select(e.id).where(e.id.in_(placed), e.kind.in_(("character", "creature")))
-            )
-        )
+        people = await people_among(self.session, placed)
         return [
             FirstPass(
                 unit_id,
@@ -164,8 +177,10 @@ class Outcomes:
                 backend_id,
                 unit_class(units[unit_id].shots, people),
                 when,
+                said,
+                planner,
             )
-            for unit_id, take_id, backend_id, verdict, _, when in rows
+            for unit_id, take_id, backend_id, verdict, _, when, said, planner in rows
             if since is None or when >= since
         ]
 
@@ -180,6 +195,7 @@ __all__ = [
     "Outcomes",
     "Verdict",
     "decisions",
+    "people_among",
     "shot_class",
     "unit_class",
 ]

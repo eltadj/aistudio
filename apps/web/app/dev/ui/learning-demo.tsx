@@ -3,6 +3,7 @@
 import {
   ConfidenceSection,
   FacesSection,
+  ReferencesSection,
   QualityTiles,
 } from "@/components/learning/quality-screen";
 import type { Learning } from "@/lib/learning";
@@ -19,6 +20,15 @@ const FIRST: Learning = {
   audit_share: 0.1,
   accept_at: 0.85,
   faces: { measured: false, needed: 200, every_days: 7, universes: [] },
+  references: {
+    stage: "waiting",
+    decided: 7,
+    needed: 20,
+    trial: 50,
+    learned: { right: 0, clips: 0 },
+    rules: { right: 5, clips: 7 },
+    ways: [{ label: null, share: { right: 5, clips: 7 } }],
+  },
 };
 
 const LEARNED: Learning = {
@@ -77,6 +87,20 @@ const LEARNED: Learning = {
       },
     ],
   },
+  references: {
+    stage: "kept",
+    decided: 84,
+    needed: 20,
+    trial: 50,
+    learned: { right: 26, clips: 33 },
+    rules: { right: 34, clips: 51 },
+    ways: [
+      { label: null, share: { right: 40, clips: 60 } },
+      { label: "L’angle de la caméra d’abord", share: { right: 14, clips: 16 } },
+      { label: "Moins d’images", share: { right: 2, clips: 4 } },
+      { label: "Plus d’images des personnages", share: { right: 4, clips: 4 } },
+    ],
+  },
 };
 
 /** « Qualité » before the first lessons, then once the studio corrects itself (M9-05). */
@@ -87,11 +111,13 @@ export function LearningDemo() {
         <QualityTiles learning={FIRST} />
         <ConfidenceSection learning={FIRST} now={NOW} id="first" />
         <FacesSection faces={FIRST.faces} id="first" />
+        <ReferencesSection choice={FIRST.references} id="first" />
       </div>
       <div className="space-y-6">
         <QualityTiles learning={LEARNED} />
         <ConfidenceSection learning={LEARNED} now={NOW} id="learned" />
         <FacesSection faces={LEARNED.faces} id="learned" />
+        <ReferencesSection choice={LEARNED.references} id="learned" />
       </div>
     </div>
   );

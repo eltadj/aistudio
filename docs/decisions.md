@@ -218,3 +218,5 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-23 · ST-29 · Créer un objet ouvre sa page tout de suite : la relecture des listes part à côté (`onSuccess: () => void …`), elle ne retient plus la navigation.
 - 2026-12-23 · M9-04 · Un clip refusé sans défaut de visage n’apprend rien sur les visages : on ne sait pas ce qui déplaisait. Au-delà de deux fois 400 images par personnage, les plus anciennes sont effacées.
 - 2026-12-23 · M9-04 · L’API connaît maintenant le service de suivi quand il est configuré : le prix annoncé d’un clip compte son contrôle comme le worker le fera.
+- 2026-12-23 · M9-06 · Les images du storyboard gardent `rules-1` : on ne juge « du premier coup » que des clips, et une seule chose change à la fois dans l’essai.
+- 2026-12-23 · M9-06 · Les clips compilés avant ce ticket gardent leurs règles : seul un clip nouveau peut recevoir une autre manière.

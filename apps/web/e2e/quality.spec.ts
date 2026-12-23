@@ -79,6 +79,18 @@ test("the correction is drawn, read with the arrows and written in a table", asy
             },
           ],
         },
+        references: {
+          stage: "kept",
+          decided: 84,
+          needed: 20,
+          trial: 50,
+          learned: { right: 26, clips: 33 },
+          rules: { right: 34, clips: 51 },
+          ways: [
+            { label: null, share: { right: 40, clips: 60 } },
+            { label: "Moins d’images", share: { right: 20, clips: 24 } },
+          ],
+        },
       },
     }),
   );
@@ -91,6 +103,10 @@ test("the correction is drawn, read with the arrows and written in a table", asy
   await expect(page.getByTestId("faces-universe")).toContainText(
     /Moon Laundromat.*sur 3\s% des images, contre 11\s%/,
   );
+
+  const choice = page.getByTestId("references");
+  await expect(choice).toContainText(/Oui : 79\s% \(26 sur 33\)/);
+  await expect(choice.getByRole("row", { name: "Moins d’images 83 % (20 sur 24)" })).toBeVisible();
 
   const chart = page.getByTestId("confidence-chart");
   await expect(chart).toHaveAttribute("data-points", "4");

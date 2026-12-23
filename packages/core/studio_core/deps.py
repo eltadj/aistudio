@@ -101,6 +101,7 @@ class StudioDeps(LabDeps):
             lab=self.presets.references,
             production=self.production,
             amendment=self.presets.amendment,
+            learning=self.learning.references if self.learning else None,
         )
 
     def voice_studio(self, session: AsyncSession) -> VoiceStudio:

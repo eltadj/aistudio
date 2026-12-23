@@ -18,6 +18,7 @@ from studio_core.config import LearningConfig
 from studio_core.db import models
 from studio_core.learning.calibration import Bin, Curve, calibrate
 from studio_core.learning.outcomes import FirstPass, Outcomes, Verdict, decisions
+from studio_core.learning.references import RULES, ReferenceLearning, Stage, Try
 from studio_core.logging import get_logger
 
 log = get_logger("learning")
@@ -52,6 +53,25 @@ class ConfidenceReport:
     first: Sequence[FirstPass]  # of the last days
     days: int
     audits: Sequence[Verdict]
+
+
+@dataclass(frozen=True)
+class WayReport:
+    label: str | None  # None: the rules
+    tries: Sequence[Try]
+
+
+@dataclass(frozen=True)
+class ReferencesReport:
+    """Whether the images of a clip are better chosen by what was learned (M9-06)."""
+
+    stage: Stage
+    decided: int
+    needed: int
+    trial: int
+    learned: Sequence[Try]
+    rules: Sequence[Try]
+    ways: Sequence[WayReport]  # whoever picked them
 
 
 class LearningService:
@@ -123,6 +143,23 @@ class LearningService:
             audits=[v for v in verdicts if v.audited],
         )
 
+    async def references(self) -> ReferencesReport:
+        config = self.config.references
+        policy = await ReferenceLearning(self.session, config).policy()
+        labels = {RULES: None, **{name: way.label for name, way in config.ways.items()}}
+        return ReferencesReport(
+            stage=policy.stage,
+            decided=len(policy.tries),
+            needed=config.needed,
+            trial=config.trial,
+            learned=policy.learned,
+            rules=policy.rules,
+            ways=[
+                WayReport(label, [t for t in policy.tries if t.way == name])
+                for name, label in labels.items()
+            ],
+        )
+
 
 def _bins(found: Sequence[Bin]) -> list[dict[str, Any]]:
     return [{"said": round(b.said, 4), "kept": round(b.kept, 4), "n": b.n} for b in found]
@@ -131,6 +168,8 @@ def _bins(found: Sequence[Bin]) -> list[dict[str, Any]]:
 __all__ = [
     "ConfidenceReport",
     "LearningService",
+    "ReferencesReport",
+    "WayReport",
     "confidence_curve",
     "curve_of",
     "last_calibration",

@@ -45,6 +45,18 @@ personne voit si c’est utile.
    d’une dérive 0,8. Les seuils de `config/qc.yaml` veulent dire la même chose avec et sans elle.
 10. **Elle demande le service de suivi des silhouettes** (`infra/modal/track.py`, optionnel). Sans lui, rien
     n’est appris : Claude compare les images, et « Qualité » le dit.
+11. **Le choix des images de référence s’apprend par un essai A/B** (M9-06). Les contraintes dures de
+    `plan_references` ne bougent pas ; une « manière » change seulement la façon de remplir les places
+    restantes (poids du score, marge, quotas), en quelques lignes de `config/learning.yaml`. Rien
+    n’est essayé avant 20 clips jugés. Ensuite, la moitié des nouveaux clips reçoit une manière tirée
+    par échantillonnage de Thompson (loi bêta par manière et par type de plan), l’autre moitié garde
+    `rules-1`.
+12. **L’essai conclut seul, dans les deux sens.** Après 50 clips, le choix appris est gardé (pour neuf
+    clips sur dix) s’il réussit du premier coup au moins aussi souvent que les règles ; sinon tous les
+    clips reviennent aux règles. La récompense est le score du contrôle qualité si la personne a gardé la
+    première version, zéro sinon.
+13. **Un clip garde sa manière** (`ReferencePackage.planner_version`, `learned-1:few`) : le recompiler ne
+    change ni sa demande ni sa clé. Changer `version` recommence l’essai à zéro.
 
 ## Conséquences
 

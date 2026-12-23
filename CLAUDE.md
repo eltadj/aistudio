@@ -209,6 +209,8 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   better on clips it has not seen. `take_confidence` is `raw_confidence` through the curve in force (`calibration.py`, table
   `calibrations`, never edited). Faces (M9-04): `identity_head.py` (pure, numpy) and `heads.py` (`FaceLearning`, weekly, per universe,
   from the vectors the checks keep in `identity_figures`); `read_identity(tell=…)` sees through the head in force.
+  References (M9-06): `learning/references.py` (`ReferencePolicy`, pure; ways in the config) picks how a new clip's free room is
+  filled, `EpisodeCompiler` keeps the way in `reference_package.planner_version`; the storyboard's images keep `rules-1`.
 - Post-production (M8, ADR 0015): pure passes in `studio_core/post` (`timeline.py` OTIO, `captions.py`, `render.py` FFmpeg:
   light previews before the final gate, files after), conducted by `production/montage.py` (`Montage`, artifact kind
   `montage`), settings in `config/production.yaml` `post`. A subtitle's text is the script's, its time is heard:

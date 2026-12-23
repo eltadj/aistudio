@@ -23,4 +23,25 @@ identity_head:
   rate: 0.01
   min_gain: 0.05 # used when it tells them apart this much better
 
+# Which images go with a clip, learned from the clips right the first time (M9-06). The hard rules
+# never move (official image, outfit, visible conditions, place); a way changes how the room left
+# is filled: `references` of config/lab_presets.yaml, only what it says here.
+references:
+  version: 1 # another number starts the test again, on nothing
+  needed: 20 # clips a person decided on, before anything but the rules is tried
+  trial: 50 # clips of the A/B test
+  share: 0.5 # of them that try a learned way; the others keep the rules
+  share_after: 0.9 # once it did as well as the rules
+  by_class_from: 12 # clips of a kind (framing, how many people) before that kind speaks alone
+  ways:
+    camera:
+      label: L’angle de la caméra d’abord
+      score: { angle: 0.8, approval: 0.1, recency: 0.1 }
+    few:
+      label: Moins d’images
+      margin: 6
+    people:
+      label: Plus d’images des personnages
+      quota: { character: 6, creature: 6, location: 2, prop: 1, outfit: 2 }
+
 first_pass_days: 90 # « right the first time », over the last days

@@ -119,12 +119,15 @@ def plan_references(
     stage_views: Sequence[SpecReference] = (),
     overrides: Sequence[ReferenceOverride] = (),
     scopes: Mapping[UUID, Scope] | None = None,
+    planner_version: str = PLANNER_VERSION,
 ) -> UnitReferencePlan:
     """The references of a unit, in the order that fixes @Image1, @Image2, @Audio1…
 
     `members` holds everything the unit places, says or is set in. `previous` is the last
     frame of the clip before, when this one carries on from it, `sketches` the key images of its
-    shots, `stage_views` what the cameras of the stage see for those that have none."""
+    shots, `stage_views` what the cameras of the stage see for those that have none. `config`
+    may be a way the studio learns (`planner_version` says which, M9-06): it changes only how the
+    room left by the hard constraints is filled."""
     problems: list[Problem] = []
     dropped: list[str] = []
     time_on_screen: dict[UUID, float] = {}
@@ -354,7 +357,9 @@ def plan_references(
 
     references = _overridden(picker.chosen, overrides, scopes or {})
     problems += check_limits(references, limits, [m.entity for m in members.values()])
-    return UnitReferencePlan(references=references, problems=problems, dropped=dropped)
+    return UnitReferencePlan(
+        references=references, problems=problems, dropped=dropped, planner_version=planner_version
+    )
 
 
 _LIGHTS = {"day": "lumière du jour", "dusk": "lumière du soir", "night": "lumière de nuit"}

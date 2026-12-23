@@ -5,6 +5,7 @@ export type Learning = components["schemas"]["LearningOut"];
 export type Calibration = components["schemas"]["CalibrationOut"];
 export type ConfidenceBin = components["schemas"]["ConfidenceBinOut"];
 export type Share = components["schemas"]["ShareOut"];
+export type ReferenceChoice = components["schemas"]["ReferenceChoiceOut"];
 export type Faces = components["schemas"]["FacesOut"];
 export type UniverseFaces = components["schemas"]["UniverseFacesOut"];
 
@@ -137,4 +138,27 @@ export function facesText({ people, lesson }: UniverseFaces, needed: number): st
   return short.length > 0
     ? `Il apprend à partir de ${needed} images de deux personnages, prises dans les clips que vous avez jugés.`
     : "Il a de quoi apprendre : ce sera fait cette nuit.";
+}
+
+/** « 71 % (5 sur 7) », or nothing to say yet. */
+export function countedShare({ right, clips }: Share): string {
+  return clips === 0 ? "—" : `${percent(right / clips)} (${right} sur ${clips})`;
+}
+
+/** Where the test of the reference images is, in a sentence (M9-06). */
+export function choiceText(choice: ReferenceChoice): string {
+  const { learned, rules } = choice;
+  const compared = `${countedShare(learned)} de clips bons du premier coup, contre ${countedShare(rules)} avec ses règles`;
+  switch (choice.stage) {
+    case "off":
+      return "Il suit ses règles pour tous les clips.";
+    case "waiting":
+      return `Il suit ses règles pour tous les clips. Après ${choice.needed} clips jugés, il en essaiera d’autres sur la moitié des nouveaux. Vous en êtes à ${choice.decided}.`;
+    case "trial":
+      return `Essai en cours sur ${choice.trial} clips : la moitié suit ses règles, l’autre essaie d’autres choix.`;
+    case "kept":
+      return `Oui : ${compared}. Il choisit ainsi pour presque tous les nouveaux clips.`;
+    case "dropped":
+      return `Non : ${compared}. Il est revenu à ses règles pour tous les clips.`;
+  }
 }

@@ -4647,7 +4647,7 @@ export interface components {
             /** Explanation */
             explanation: string;
             /** Options */
-            options: components["schemas"]["WayOut"][];
+            options: components["schemas"]["studio_core__production__state__WayOut"][];
         };
         /**
          * CoreAttributeSet
@@ -7101,6 +7101,7 @@ export interface components {
              * @description From how many the studio corrects itself
              */
             needed: number;
+            references: components["schemas"]["ReferenceChoiceOut"];
         };
         /** LedgerTotalOut */
         LedgerTotalOut: {
@@ -8770,6 +8771,31 @@ export interface components {
             preset?: string | null;
             /** View Yaw */
             view_yaw?: number | null;
+        };
+        /**
+         * ReferenceChoiceOut
+         * @description Which images go with a clip: the rules, or what was learned (M9-06).
+         */
+        ReferenceChoiceOut: {
+            /** Decided */
+            decided: number;
+            learned: components["schemas"]["ShareOut"];
+            /** Needed */
+            needed: number;
+            rules: components["schemas"]["ShareOut"];
+            /**
+             * Stage
+             * @description `waiting` for enough decisions, `trial` of both, then what was learned is `kept` or `dropped`; `off`: nothing to try
+             * @enum {string}
+             */
+            stage: "off" | "waiting" | "trial" | "kept" | "dropped";
+            /**
+             * Trial
+             * @description Clips of the test, those of the rules included
+             */
+            trial: number;
+            /** Ways */
+            ways: components["schemas"]["services__api__routers__learning__WayOut"][];
         };
         /** ReferenceItem */
         ReferenceItem: {
@@ -11249,13 +11275,6 @@ export interface components {
              */
             worn: string | null;
         };
-        /** WayOut */
-        WayOut: {
-            /** Intent */
-            intent: string;
-            /** Label */
-            label: string;
-        };
         /** WearerOut */
         WearerOut: {
             /**
@@ -11358,6 +11377,15 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** WayOut */
+        services__api__routers__learning__WayOut: {
+            /**
+             * Label
+             * @description None: the rules the studio started with
+             */
+            label: string | null;
+            share: components["schemas"]["ShareOut"];
+        };
         /**
          * TakeOriginOut
          * @description The shot of an episode a reference comes from (M8-05).
@@ -11389,6 +11417,13 @@ export interface components {
              * Format: uuid
              */
             take_id: string;
+        };
+        /** WayOut */
+        studio_core__production__state__WayOut: {
+            /** Intent */
+            intent: string;
+            /** Label */
+            label: string;
         };
     };
     responses: never;

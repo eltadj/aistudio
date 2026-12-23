@@ -1436,7 +1436,7 @@ def score(c, unit) -> float:
     return (0.5 * angle_match(c, unit) + 0.3 * c.approval_rate + 0.2 * recency(c)) * (0 if c.role == "negative" else 1)
 ```
 
-En phase 3, `score` est remplacé par une politique apprise (Thompson sampling sur des packages candidats ; récompense = score QC × acceptation humaine). Les contraintes dures restent.
+En phase 3, `score` est remplacé par une politique apprise (Thompson sampling sur des manières de remplir les places restantes ; récompense = score QC × acceptation humaine au premier passage), essayée sur la moitié des clips et gardée si elle fait au moins aussi bien que `rules-1` (ADR 0019). Les contraintes dures restent.
 
 **Révision 2 : capsules versionnées, surcharges manuelles et usage dans le Lab.**
 
@@ -2837,7 +2837,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | M9-03 | Prédicats spatiaux (`at_mark`, `left_of`) vérifiés par la perception | `SPATIAL_MISMATCH` détecté sur clip de test. État : livré le 23 décembre 2026 (ADR 0018) |
 | M9-04 | Tête d’identité apprise (perte triplet), réentraînement hebdomadaire | Meilleure séparation que le centroïde sur le jeu de validation. État : livré le 23 décembre 2026 (ADR 0019) |
 | M9-05 | Calibration isotone de `take_confidence` + audit aléatoire 10 % | Erreur de calibration mesurée et affichée. État : livré le 23 décembre 2026 (ADR 0019) |
-| M9-06 | Planificateur de références appris (Thompson sampling) | Taux d’acceptation au premier passage ≥ rules-1 sur 50 unités en A/B |
+| M9-06 | Planificateur de références appris (Thompson sampling) | Taux d’acceptation au premier passage ≥ rules-1 sur 50 unités en A/B. État : livré le 23 décembre 2026 (ADR 0019) |
 | M9-07 | Routeur et `model_evals` avec évaluations canari nocturnes | Un nouveau modèle ajouté au YAML est évalué sans code |
 
 ## 21. Fichier CLAUDE.md pour l’agent de code

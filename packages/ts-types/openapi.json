@@ -3884,7 +3884,7 @@
           },
           "options": {
             "items": {
-              "$ref": "#/components/schemas/WayOut"
+              "$ref": "#/components/schemas/studio_core__production__state__WayOut"
             },
             "title": "Options",
             "type": "array"
@@ -9713,6 +9713,9 @@
             "description": "From how many the studio corrects itself",
             "title": "Needed",
             "type": "integer"
+          },
+          "references": {
+            "$ref": "#/components/schemas/ReferenceChoiceOut"
           }
         },
         "required": [
@@ -9724,7 +9727,8 @@
           "audits",
           "audit_share",
           "accept_at",
-          "faces"
+          "faces",
+          "references"
         ],
         "title": "LearningOut",
         "type": "object"
@@ -13570,6 +13574,60 @@
           }
         },
         "title": "ReferenceAttrs",
+        "type": "object"
+      },
+      "ReferenceChoiceOut": {
+        "description": "Which images go with a clip: the rules, or what was learned (M9-06).",
+        "properties": {
+          "decided": {
+            "title": "Decided",
+            "type": "integer"
+          },
+          "learned": {
+            "$ref": "#/components/schemas/ShareOut"
+          },
+          "needed": {
+            "title": "Needed",
+            "type": "integer"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/ShareOut"
+          },
+          "stage": {
+            "description": "`waiting` for enough decisions, `trial` of both, then what was learned is `kept` or `dropped`; `off`: nothing to try",
+            "enum": [
+              "off",
+              "waiting",
+              "trial",
+              "kept",
+              "dropped"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "trial": {
+            "description": "Clips of the test, those of the rules included",
+            "title": "Trial",
+            "type": "integer"
+          },
+          "ways": {
+            "items": {
+              "$ref": "#/components/schemas/services__api__routers__learning__WayOut"
+            },
+            "title": "Ways",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stage",
+          "decided",
+          "needed",
+          "trial",
+          "learned",
+          "rules",
+          "ways"
+        ],
+        "title": "ReferenceChoiceOut",
         "type": "object"
       },
       "ReferenceItem": {
@@ -19082,24 +19140,6 @@
         "title": "WardrobeOut",
         "type": "object"
       },
-      "WayOut": {
-        "properties": {
-          "intent": {
-            "title": "Intent",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          }
-        },
-        "required": [
-          "label",
-          "intent"
-        ],
-        "title": "WayOut",
-        "type": "object"
-      },
       "WearerOut": {
         "properties": {
           "entity_id": {
@@ -19314,6 +19354,31 @@
         "title": "TakeOriginOut",
         "type": "object"
       },
+      "services__api__routers__learning__WayOut": {
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: the rules the studio started with",
+            "title": "Label"
+          },
+          "share": {
+            "$ref": "#/components/schemas/ShareOut"
+          }
+        },
+        "required": [
+          "label",
+          "share"
+        ],
+        "title": "WayOut",
+        "type": "object"
+      },
       "services__api__schemas__TakeOriginOut": {
         "description": "The shot of an episode a reference comes from (M8-05).",
         "properties": {
@@ -19360,6 +19425,24 @@
           "at_s"
         ],
         "title": "TakeOriginOut",
+        "type": "object"
+      },
+      "studio_core__production__state__WayOut": {
+        "properties": {
+          "intent": {
+            "title": "Intent",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "intent"
+        ],
+        "title": "WayOut",
         "type": "object"
       }
     },

@@ -41,7 +41,7 @@ from studio_core.compiler.references import (
     plan_references,
 )
 from studio_core.compiler.units import group_units
-from studio_core.config import LabReferencesConfig, ProductionConfig
+from studio_core.config import LabReferencesConfig, ProductionConfig, ReferenceLearningConfig
 from studio_core.db import models
 from studio_core.errors import ConfigError, InvalidInput, NotFound
 from studio_core.ir.generation import GenerationUnitIR, ReferenceItem, RefRole
@@ -60,6 +60,8 @@ from studio_core.lab.references import (
     style_references,
 )
 from studio_core.lab.style import style_guide
+from studio_core.learning.outcomes import people_among, unit_class
+from studio_core.learning.references import ReferenceLearning, ReferencePolicy, settings_of
 from studio_core.ledger.projections import EntityState, Projector, WorldState
 from studio_core.production.pictures import key_images
 from studio_core.providers.base import ModelCapabilities
@@ -151,6 +153,7 @@ class EpisodeCompiler:
         lab: LabReferencesConfig,
         production: ProductionConfig,
         amendment: str = "{instruction}",
+        learning: ReferenceLearningConfig | None = None,
     ) -> None:
         self.session = session
         self.assets = assets
@@ -159,6 +162,8 @@ class EpisodeCompiler:
         self.production = production
         self.amendment = amendment
         self.graph = BuildGraph(session)
+        self.learning = learning
+        self._policy: ReferencePolicy | None = None  # read once, for the clips that are new
 
     # ------------------------------------------------------------------ the model
     def route(self) -> ModelCapabilities:
@@ -418,15 +423,17 @@ class EpisodeCompiler:
                 "previous_unit_id": None,
             }
         )
+        planner = str(row.reference_package.get("planner_version") or PLANNER_VERSION)
         plan, words = await self._plan(
             episode,
             unit,
             Limits(images=model.max_ref_images, videos=0, audios=model.max_ref_audios),
+            planner=planner,
             overrides=[ReferenceOverride.model_validate(o) for o in row.reference_overrides],
             sketches=(sketches := [] if tail else await self._sketches(episode, unit)),
             views=[] if tail else await self._views(episode, unit, drawn=sketches),
         )
-        spec = emit(unit, plan.references, model, planner_version=PLANNER_VERSION, words=words)
+        spec = emit(unit, plan.references, model, planner_version=planner, words=words)
         return unit, plan, spec
 
     # ------------------------------------------------------------------ helpers
@@ -499,6 +506,7 @@ class EpisodeCompiler:
         model: ModelCapabilities,
         rows: Sequence[models.GenerationUnit],
     ) -> CompiledUnit:
+        planner = row.reference_package.get("planner_version") or await self._planner(unit, row.id)
         plan, words = await self._plan(
             episode,
             unit,
@@ -507,12 +515,13 @@ class EpisodeCompiler:
                 videos=model.max_ref_videos if model.supports.reference_videos else 0,
                 audios=model.max_ref_audios,
             ),
+            planner=planner,
             overrides=[ReferenceOverride.model_validate(o) for o in row.reference_overrides],
             previous=await self._last_frame(unit, rows),
             sketches=(sketches := await self._sketches(episode, unit)),
             views=await self._views(episode, unit, drawn=sketches),
         )
-        spec = emit(unit, plan.references, model, planner_version=PLANNER_VERSION, words=words)
+        spec = emit(unit, plan.references, model, planner_version=planner, words=words)
         lines = [line for s in unit.shots for line in s.dialogue]
         node = unit_node(spec, model.model or model.backend_id, lines)
         row.unit_ir = unit.model_dump(mode="json")
@@ -527,12 +536,23 @@ class EpisodeCompiler:
             row.status = "approved" if kept is not None and kept.id == made else "pending"
         return CompiledUnit(row=row, unit=unit, plan=plan, spec=spec, node=node)
 
+    async def _planner(self, unit: GenerationUnitIR, unit_id: UUID) -> str:
+        """The way the images of a new clip are chosen, kept for good with it (M9-06)."""
+        if self.learning is None:
+            return PLANNER_VERSION
+        if self._policy is None:
+            self._policy = await ReferenceLearning(self.session, self.learning).policy()
+        placed = {p.entity.entity_id for s in unit.shots for p in s.placements}
+        people = await people_among(self.session, placed)
+        return self._policy.choose(unit_id, unit_class(unit.shots, people))
+
     async def _plan(
         self,
         episode: _Episode,
         unit: GenerationUnitIR,
         limits: Limits,
         *,
+        planner: str = PLANNER_VERSION,
         overrides: Sequence[ReferenceOverride] = (),
         previous: SpecReference | None = None,
         sketches: Sequence[SpecReference] = (),
@@ -565,7 +585,8 @@ class EpisodeCompiler:
             members,
             time_of_day="day" if scene is None else scene.time_of_day,
             limits=limits,
-            config=self.lab,
+            config=settings_of(planner, self.learning, self.lab),
+            planner_version=planner,
             rules=self.production.references,
             style=episode.style,
             previous=previous,
