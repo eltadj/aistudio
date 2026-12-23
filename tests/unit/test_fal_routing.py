@@ -59,7 +59,12 @@ def test_every_published_schema_loads() -> None:
     for path in files:
         endpoint = path.stem.replace("_", "/")
         schema, _ = input_schema(endpoint)
-        what = {"prompt", "text", "audio_url"}  # a picture, a line said, a voice to clone
+        what = {
+            "prompt",
+            "text",
+            "audio_url",
+            "source_audio_url",
+        }  # a picture, a line said, a voice to clone
         assert what & set(schema["properties"]), path.name
 
 
