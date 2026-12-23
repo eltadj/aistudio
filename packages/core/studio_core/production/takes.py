@@ -148,10 +148,16 @@ class TakeService:
 
     # ------------------------------------------------------------------ launching
     async def plan(
-        self, episode_id: UUID, unit_ids: Sequence[UUID] | None = None, *, instruction: str = ""
+        self,
+        episode_id: UUID,
+        unit_ids: Sequence[UUID] | None = None,
+        *,
+        instruction: str = "",
+        only_ready: bool = False,
     ) -> ClipLaunch:
         """What a launch would make. Without `unit_ids`: every clip that has none for its request
-        of the moment. With them: these, again. A clip under way is left alone."""
+        of the moment. With them: these, again. A clip under way is left alone. `only_ready` skips
+        those that lack a reference instead of refusing."""
         compiled = await self.compiler.compile(episode_id)
         known = await self.of_units([c.row.id for c in compiled])
         if unit_ids is not None and (unknown := set(unit_ids) - {c.row.id for c in compiled}):
@@ -170,6 +176,8 @@ class TakeService:
                 if clip.row.status == "approved" or launched or current:
                     continue
             elif clip.row.id not in unit_ids:
+                continue
+            if clip.plan.blocking and only_ready:
                 continue
             if clip.plan.blocking:
                 raise InvalidInput(BLOCKED, field="references", unit_id=str(clip.row.id))

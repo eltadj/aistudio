@@ -1060,9 +1060,23 @@ class AutopilotRunsOut(BaseModel):
 
 
 class WorkflowSignalIn(_In):
-    signal: Literal["pause", "resume", "cancel", "amend", "set_mode"]
-    instruction: str | None = Field(default=None, max_length=1000, description="For amend")
+    signal: Literal[
+        "pause", "resume", "cancel", "amend", "set_mode", "replace_reference", "regenerate"
+    ]
+    instruction: str | None = Field(
+        default=None, max_length=1000, description="For amend, and for regenerate if any"
+    )
     mode: Mode | None = Field(default=None, description="For set_mode")
+    unit_id: UUID | None = Field(default=None, description="For replace_reference: the clip")
+    overrides: list[ReferenceOverride] = Field(
+        default=[], max_length=50, description="For replace_reference: all the person's changes"
+    )
+    shots: list[UUID] = Field(
+        default=[], max_length=60, description="For regenerate: the shots whose clips are redone"
+    )
+    confirm_usd: float | None = Field(
+        default=None, ge=0, description="For regenerate, above confirm_above_usd"
+    )
 
 
 class WorkflowOut(BaseModel):

@@ -677,6 +677,73 @@
         "title": "AutopilotStopOut",
         "type": "object"
       },
+      "BeatIR": {
+        "additionalProperties": false,
+        "properties": {
+          "beat_id": {
+            "title": "Beat Id",
+            "type": "string"
+          },
+          "cast": {
+            "items": {
+              "$ref": "#/components/schemas/EntityRef"
+            },
+            "title": "Cast",
+            "type": "array"
+          },
+          "dialogue": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DialogueLine"
+            },
+            "title": "Dialogue",
+            "type": "array"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/EntityRef"
+          },
+          "proposed_events": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Proposed Events",
+            "type": "array"
+          },
+          "purpose": {
+            "enum": [
+              "hook",
+              "setup",
+              "turn",
+              "payoff",
+              "cliffhanger",
+              "other"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "beat_id",
+          "purpose",
+          "summary",
+          "location",
+          "cast"
+        ],
+        "title": "BeatIR",
+        "type": "object"
+      },
       "Brief": {
         "additionalProperties": false,
         "description": "`explorations.brief`: what the person wrote (mentions included) and imported.",
@@ -752,6 +819,66 @@
         "title": "BudgetOut",
         "type": "object"
       },
+      "BuildProblem": {
+        "description": "What stopped a step, in the creator's words; launching it again clears it.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "retryable": {
+            "default": false,
+            "title": "Retryable",
+            "type": "boolean"
+          },
+          "step": {
+            "enum": [
+              "script",
+              "shots",
+              "storyboard",
+              "animatic",
+              "clips",
+              "assembly",
+              "publication"
+            ],
+            "title": "Step",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "step",
+          "code",
+          "message"
+        ],
+        "title": "BuildProblem",
+        "type": "object"
+      },
       "CameraPresetOut": {
         "properties": {
           "id": {
@@ -774,6 +901,67 @@
           "yaw"
         ],
         "title": "CameraPresetOut",
+        "type": "object"
+      },
+      "CameraSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "framing": {
+            "$ref": "#/components/schemas/Framing"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "lens_mm": {
+            "default": 35,
+            "title": "Lens Mm",
+            "type": "number"
+          },
+          "move": {
+            "default": "static",
+            "enum": [
+              "static",
+              "push_in",
+              "pull_out",
+              "pan_left",
+              "pan_right",
+              "tilt_up",
+              "tilt_down",
+              "handheld",
+              "orbit"
+            ],
+            "title": "Move",
+            "type": "string"
+          },
+          "pitch_deg": {
+            "default": 0,
+            "title": "Pitch Deg",
+            "type": "number"
+          },
+          "stage_camera_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Camera Id"
+          },
+          "yaw_deg": {
+            "default": 0,
+            "title": "Yaw Deg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "framing"
+        ],
+        "title": "CameraSpec",
         "type": "object"
       },
       "CanonEntryOut": {
@@ -2468,6 +2656,75 @@
         "title": "CheckResult",
         "type": "object"
       },
+      "ClipOut": {
+        "description": "A clip of the episode and everything made for it.",
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "It starts from the last image of this clip",
+            "title": "After"
+          },
+          "launched": {
+            "description": "Asked for, as it is now",
+            "title": "Launched",
+            "type": "boolean"
+          },
+          "takes": {
+            "description": "The last one first",
+            "items": {
+              "$ref": "#/components/schemas/TakeOut"
+            },
+            "title": "Takes",
+            "type": "array"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/UnitOut"
+          },
+          "waits_for_previous": {
+            "description": "Launched, until that clip is chosen",
+            "title": "Waits For Previous",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "unit",
+          "launched",
+          "after",
+          "waits_for_previous",
+          "takes"
+        ],
+        "title": "ClipOut",
+        "type": "object"
+      },
+      "ClipsOut": {
+        "properties": {
+          "clips": {
+            "items": {
+              "$ref": "#/components/schemas/ClipOut"
+            },
+            "title": "Clips",
+            "type": "array"
+          },
+          "model": {
+            "description": "The video model that films, by its name",
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clips",
+          "model"
+        ],
+        "title": "ClipsOut",
+        "type": "object"
+      },
       "CoherenceOut": {
         "properties": {
           "compared_with": {
@@ -2911,6 +3168,28 @@
         "title": "Conflict",
         "type": "object"
       },
+      "Contradiction": {
+        "description": "What the creator asked goes against the canon: the showrunner says so, and offers two\nways out instead of a script.",
+        "properties": {
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/WayOut"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "explanation",
+          "options"
+        ],
+        "title": "Contradiction",
+        "type": "object"
+      },
       "CoreAttributeSet": {
         "additionalProperties": false,
         "description": "Changes the identity core. Always needs human approval.",
@@ -3286,6 +3565,40 @@
           "id"
         ],
         "title": "DerivedRule",
+        "type": "object"
+      },
+      "DialogueLine": {
+        "additionalProperties": false,
+        "properties": {
+          "delivery": {
+            "default": "",
+            "title": "Delivery",
+            "type": "string"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
+          },
+          "speaker": {
+            "$ref": "#/components/schemas/EntityRef"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line_id",
+          "speaker",
+          "text"
+        ],
+        "title": "DialogueLine",
         "type": "object"
       },
       "DialogueLineOut": {
@@ -4154,6 +4467,652 @@
         "title": "Envelope",
         "type": "object"
       },
+      "EpisodeBudgetOut": {
+        "properties": {
+          "cap_usd": {
+            "title": "Cap Usd",
+            "type": "number"
+          },
+          "remaining_usd": {
+            "title": "Remaining Usd",
+            "type": "number"
+          },
+          "reserved_usd": {
+            "title": "Reserved Usd",
+            "type": "number"
+          },
+          "spent_usd": {
+            "title": "Spent Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "cap_usd",
+          "spent_usd",
+          "reserved_usd",
+          "remaining_usd"
+        ],
+        "title": "EpisodeBudgetOut",
+        "type": "object"
+      },
+      "EpisodeCardOut": {
+        "description": "An episode in a list.",
+        "properties": {
+          "budget": {
+            "$ref": "#/components/schemas/EpisodeBudgetOut"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "intent": {
+            "title": "Intent",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "director",
+              "copilot",
+              "autopilot"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildProblem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What stopped it, in the creator's words"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "planning",
+              "script_review",
+              "blocking",
+              "animatic_review",
+              "generating",
+              "paused_budget",
+              "final_review",
+              "publishing",
+              "published",
+              "abandoned"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "thumbnail_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The key image of its first shot",
+            "title": "Thumbnail Asset Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          },
+          "waits": {
+            "anyOf": [
+              {
+                "enum": [
+                  "script",
+                  "answer",
+                  "script_gate",
+                  "shots",
+                  "storyboard",
+                  "animatic_gate",
+                  "clips",
+                  "takes",
+                  "final_gate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The decision it waits for, from its stage alone",
+            "title": "Waits"
+          }
+        },
+        "required": [
+          "id",
+          "universe_id",
+          "number",
+          "title",
+          "intent",
+          "status",
+          "mode",
+          "paused",
+          "problem",
+          "waits",
+          "budget",
+          "thumbnail_asset_id",
+          "created_at",
+          "published_at"
+        ],
+        "title": "EpisodeCardOut",
+        "type": "object"
+      },
+      "EpisodeCostOut": {
+        "description": "What the episode cost, and what is left to pay to finish it as it is.",
+        "properties": {
+          "budget_usd": {
+            "title": "Budget Usd",
+            "type": "number"
+          },
+          "clips": {
+            "title": "Clips",
+            "type": "integer"
+          },
+          "clips_usd": {
+            "title": "Clips Usd",
+            "type": "number"
+          },
+          "images": {
+            "title": "Images",
+            "type": "integer"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "reserved_usd": {
+            "title": "Reserved Usd",
+            "type": "number"
+          },
+          "spent_usd": {
+            "title": "Spent Usd",
+            "type": "number"
+          },
+          "storyboard_usd": {
+            "title": "Storyboard Usd",
+            "type": "number"
+          },
+          "total_usd": {
+            "description": "Spent, reserved and left to pay",
+            "title": "Total Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "spent_usd",
+          "reserved_usd",
+          "images",
+          "lines",
+          "storyboard_usd",
+          "clips",
+          "clips_usd",
+          "total_usd",
+          "budget_usd"
+        ],
+        "title": "EpisodeCostOut",
+        "type": "object"
+      },
+      "EpisodeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "budget_usd": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Usd"
+          },
+          "intent": {
+            "description": "What happens, in the creator's words",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Intent",
+            "type": "string"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "director",
+                  "copilot",
+                  "autopilot"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Default: after the last one",
+            "title": "Number"
+          },
+          "target_seconds": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": 15.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Seconds"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "intent"
+        ],
+        "title": "EpisodeIn",
+        "type": "object"
+      },
+      "EpisodeOut": {
+        "description": "The whole episode, and where it is.",
+        "properties": {
+          "aspect": {
+            "enum": [
+              "9:16",
+              "16:9",
+              "1:1",
+              "4:3",
+              "3:4",
+              "21:9"
+            ],
+            "title": "Aspect",
+            "type": "string"
+          },
+          "behind": {
+            "description": "Facts the canon received since the episode last read it",
+            "title": "Behind",
+            "type": "integer"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/EpisodeBudgetOut"
+          },
+          "change_set_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the script under review changes in the canon",
+            "title": "Change Set Id"
+          },
+          "conflict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Contradiction"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it wrote none: what was asked contradicts the canon, and two ways out"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "doing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "script",
+                  "shots",
+                  "storyboard",
+                  "animatic",
+                  "clips",
+                  "assembly",
+                  "publication"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the studio is doing now",
+            "title": "Doing"
+          },
+          "done": {
+            "description": "Of `total`: images and lines, or clips",
+            "title": "Done",
+            "type": "integer"
+          },
+          "drawn": {
+            "description": "Its shots are those of its script",
+            "title": "Drawn",
+            "type": "boolean"
+          },
+          "findings": {
+            "description": "What the rules of the canon say of it",
+            "items": {
+              "$ref": "#/components/schemas/LintFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "intent": {
+            "title": "Intent",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "director",
+              "copilot",
+              "autopilot"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildProblem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What stopped it, in the creator's words"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "reply": {
+            "description": "What the showrunner said of its script",
+            "title": "Reply",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "planning",
+              "script_review",
+              "blocking",
+              "animatic_review",
+              "generating",
+              "paused_budget",
+              "final_review",
+              "publishing",
+              "published",
+              "abandoned"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "story": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryIR"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_seconds": {
+            "title": "Target Seconds",
+            "type": "integer"
+          },
+          "thumbnail_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The key image of its first shot",
+            "title": "Thumbnail Asset Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          },
+          "waits": {
+            "anyOf": [
+              {
+                "enum": [
+                  "script",
+                  "answer",
+                  "script_gate",
+                  "shots",
+                  "storyboard",
+                  "animatic_gate",
+                  "clips",
+                  "takes",
+                  "final_gate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The decision it waits for, from its stage alone",
+            "title": "Waits"
+          },
+          "workflow_id": {
+            "title": "Workflow Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "universe_id",
+          "number",
+          "title",
+          "intent",
+          "status",
+          "mode",
+          "paused",
+          "problem",
+          "waits",
+          "budget",
+          "thumbnail_asset_id",
+          "created_at",
+          "published_at",
+          "workflow_id",
+          "target_seconds",
+          "aspect",
+          "doing",
+          "done",
+          "total",
+          "story",
+          "reply",
+          "conflict",
+          "change_set_id",
+          "findings",
+          "drawn",
+          "behind"
+        ],
+        "title": "EpisodeOut",
+        "type": "object"
+      },
+      "EpisodePatch": {
+        "additionalProperties": false,
+        "description": "Omitted fields are kept.",
+        "properties": {
+          "budget_usd": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Usd"
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "director",
+                  "copilot",
+                  "autopilot"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "paused": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Paused, what was asked for finishes and nothing else starts",
+            "title": "Paused"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "EpisodePatch",
+        "type": "object"
+      },
       "EpisodePublished": {
         "additionalProperties": false,
         "properties": {
@@ -4182,6 +5141,60 @@
           }
         },
         "title": "EpisodePublished",
+        "type": "object"
+      },
+      "EpisodesOut": {
+        "properties": {
+          "aspect": {
+            "enum": [
+              "9:16",
+              "16:9",
+              "1:1",
+              "4:3",
+              "3:4",
+              "21:9"
+            ],
+            "title": "Aspect",
+            "type": "string"
+          },
+          "episodes": {
+            "description": "The last one first",
+            "items": {
+              "$ref": "#/components/schemas/EpisodeCardOut"
+            },
+            "title": "Episodes",
+            "type": "array"
+          },
+          "missing": {
+            "description": "What the canon lacks for an episode to be written",
+            "items": {
+              "enum": [
+                "character",
+                "location"
+              ],
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "next_number": {
+            "title": "Next Number",
+            "type": "integer"
+          },
+          "target_seconds": {
+            "description": "The usual length of an episode here",
+            "title": "Target Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "episodes",
+          "next_number",
+          "target_seconds",
+          "aspect",
+          "missing"
+        ],
+        "title": "EpisodesOut",
         "type": "object"
       },
       "EstimateIn": {
@@ -5300,6 +6313,55 @@
           "models"
         ],
         "title": "GalleryPageOut",
+        "type": "object"
+      },
+      "GateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "changes"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "description": "What the person asks of it",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "shots": {
+            "default": [],
+            "description": "Only these, again; empty: whatever is missing",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 60,
+            "title": "Shots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "GateIn",
         "type": "object"
       },
       "GenerationCardOut": {
@@ -9154,6 +10216,53 @@
         "title": "ParamOut",
         "type": "object"
       },
+      "Placement": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "default": "",
+            "title": "Action",
+            "type": "string"
+          },
+          "entity": {
+            "$ref": "#/components/schemas/EntityRef"
+          },
+          "facing": {
+            "default": "camera",
+            "enum": [
+              "camera",
+              "left",
+              "right",
+              "away",
+              "other"
+            ],
+            "title": "Facing",
+            "type": "string"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mark"
+          }
+        },
+        "required": [
+          "entity"
+        ],
+        "title": "Placement",
+        "type": "object"
+      },
       "PlannedReferenceOut": {
         "properties": {
           "asset": {
@@ -9225,6 +10334,63 @@
           "usd"
         ],
         "title": "PlannedStepOut",
+        "type": "object"
+      },
+      "Predicate": {
+        "additionalProperties": false,
+        "description": "Checkable assertion on the picture or the sound.",
+        "properties": {
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "present",
+              "absent",
+              "wears",
+              "holds",
+              "condition",
+              "at_mark",
+              "left_of",
+              "says",
+              "expression"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "predicate_id": {
+            "title": "Predicate Id",
+            "type": "string"
+          },
+          "severity": {
+            "default": "high",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "blocker"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/EntityRef"
+          },
+          "value": {
+            "default": "",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "predicate_id",
+          "subject",
+          "kind"
+        ],
+        "title": "Predicate",
         "type": "object"
       },
       "PresignedUploadOut": {
@@ -9445,6 +10611,37 @@
           "code"
         ],
         "title": "Problem",
+        "type": "object"
+      },
+      "ProductionJobOut": {
+        "description": "The last thing asked for, when it is not there.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationErrorOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generation_id": {
+            "format": "uuid",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "generation_id",
+          "status",
+          "error"
+        ],
+        "title": "ProductionJobOut",
         "type": "object"
       },
       "ProfileIn": {
@@ -10785,6 +11982,58 @@
         "title": "Retcon",
         "type": "object"
       },
+      "ReviewIn": {
+        "additionalProperties": false,
+        "description": "A person's word on something the studio made.",
+        "properties": {
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_type": {
+            "const": "take",
+            "title": "Item Type",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reasons": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Reasons",
+            "type": "array"
+          },
+          "verdict": {
+            "enum": [
+              "accept",
+              "reject"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_type",
+          "item_id",
+          "verdict"
+        ],
+        "title": "ReviewIn",
+        "type": "object"
+      },
       "RulesIn": {
         "additionalProperties": false,
         "properties": {
@@ -10901,6 +12150,67 @@
           "items"
         ],
         "title": "SavedFiltersOut",
+        "type": "object"
+      },
+      "SceneIR": {
+        "additionalProperties": false,
+        "properties": {
+          "beats": {
+            "items": {
+              "$ref": "#/components/schemas/BeatIR"
+            },
+            "title": "Beats",
+            "type": "array"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/EntityRef"
+          },
+          "scene_id": {
+            "title": "Scene Id",
+            "type": "string"
+          },
+          "time_of_day": {
+            "enum": [
+              "dawn",
+              "day",
+              "dusk",
+              "night"
+            ],
+            "title": "Time Of Day",
+            "type": "string"
+          },
+          "weather": {
+            "default": "",
+            "title": "Weather",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scene_id",
+          "location",
+          "time_of_day",
+          "beats"
+        ],
+        "title": "SceneIR",
+        "type": "object"
+      },
+      "ScriptIn": {
+        "additionalProperties": false,
+        "properties": {
+          "story": {
+            "$ref": "#/components/schemas/StoryIR"
+          }
+        },
+        "required": [
+          "story"
+        ],
+        "title": "ScriptIn",
         "type": "object"
       },
       "SheetCellApprovalOut": {
@@ -11342,6 +12652,349 @@
         "title": "SheetSignalOut",
         "type": "object"
       },
+      "ShotChanges": {
+        "additionalProperties": false,
+        "description": "Omitted fields are kept.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.5,
+                "maximum": 30.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "framing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Framing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent"
+          },
+          "lens_mm": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 8.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lens Mm"
+          },
+          "move": {
+            "anyOf": [
+              {
+                "enum": [
+                  "static",
+                  "push_in",
+                  "pull_out",
+                  "pan_left",
+                  "pan_right",
+                  "tilt_up",
+                  "tilt_down",
+                  "handheld",
+                  "orbit"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Move"
+          },
+          "pitch_deg": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": -90.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pitch Deg"
+          },
+          "yaw_deg": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": -180.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yaw Deg"
+          }
+        },
+        "title": "ShotChanges",
+        "type": "object"
+      },
+      "ShotContract": {
+        "additionalProperties": false,
+        "properties": {
+          "invariants": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Predicate"
+            },
+            "title": "Invariants",
+            "type": "array"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "post": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Predicate"
+            },
+            "title": "Post",
+            "type": "array"
+          },
+          "pre": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Predicate"
+            },
+            "title": "Pre",
+            "type": "array"
+          }
+        },
+        "title": "ShotContract",
+        "type": "object"
+      },
+      "ShotEntityOut": {
+        "properties": {
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "thumbnail_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Asset Id"
+          }
+        },
+        "required": [
+          "entity_id",
+          "kind",
+          "slug",
+          "name",
+          "thumbnail_asset_id"
+        ],
+        "title": "ShotEntityOut",
+        "type": "object"
+      },
+      "ShotIR": {
+        "additionalProperties": false,
+        "properties": {
+          "camera": {
+            "$ref": "#/components/schemas/CameraSpec"
+          },
+          "continuous_with_previous": {
+            "default": false,
+            "title": "Continuous With Previous",
+            "type": "boolean"
+          },
+          "contract": {
+            "$ref": "#/components/schemas/ShotContract"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "dialogue": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DialogueLine"
+            },
+            "title": "Dialogue",
+            "type": "array"
+          },
+          "duration_s": {
+            "exclusiveMinimum": 0.5,
+            "maximum": 30.0,
+            "title": "Duration S",
+            "type": "number"
+          },
+          "intent": {
+            "default": "",
+            "title": "Intent",
+            "type": "string"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/EntityRef"
+          },
+          "placements": {
+            "items": {
+              "$ref": "#/components/schemas/Placement"
+            },
+            "title": "Placements",
+            "type": "array"
+          },
+          "shot_id": {
+            "title": "Shot Id",
+            "type": "string"
+          },
+          "time": {
+            "$ref": "#/components/schemas/StoryTime"
+          }
+        },
+        "required": [
+          "shot_id",
+          "time",
+          "duration_s",
+          "camera",
+          "location",
+          "placements",
+          "description"
+        ],
+        "title": "ShotIR",
+        "type": "object"
+      },
+      "ShotImageIn": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Any image; null: back to the last one made",
+            "title": "Asset Id"
+          }
+        },
+        "required": [
+          "asset_id"
+        ],
+        "title": "ShotImageIn",
+        "type": "object"
+      },
+      "ShotLineOut": {
+        "properties": {
+          "audio": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductionJobOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line": {
+            "$ref": "#/components/schemas/DialogueLine"
+          },
+          "silent": {
+            "description": "No model of the studio can say it",
+            "title": "Silent",
+            "type": "boolean"
+          },
+          "speaker": {
+            "title": "Speaker",
+            "type": "string"
+          },
+          "temporary": {
+            "description": "A ready voice: the character has none of their own",
+            "title": "Temporary",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "line",
+          "speaker",
+          "temporary",
+          "silent",
+          "audio",
+          "job"
+        ],
+        "title": "ShotLineOut",
+        "type": "object"
+      },
       "SimilarEstimateOut": {
         "properties": {
           "blocking": {
@@ -11597,6 +13250,227 @@
         "title": "StageInvariantRule",
         "type": "object"
       },
+      "StepEstimateOut": {
+        "properties": {
+          "blocking": {
+            "anyOf": [
+              {
+                "enum": [
+                  "episode",
+                  "lab",
+                  "daily"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocking"
+          },
+          "caps": {
+            "items": {
+              "$ref": "#/components/schemas/CapUsageOut"
+            },
+            "title": "Caps",
+            "type": "array"
+          },
+          "clips": {
+            "title": "Clips",
+            "type": "integer"
+          },
+          "confirm_above_usd": {
+            "title": "Confirm Above Usd",
+            "type": "number"
+          },
+          "estimated_usd": {
+            "description": "What the launch would reserve",
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "images": {
+            "title": "Images",
+            "type": "integer"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "max_usd": {
+            "description": "If every attempt were needed",
+            "title": "Max Usd",
+            "type": "number"
+          },
+          "model": {
+            "description": "The Claude model that writes; empty for images and clips",
+            "title": "Model",
+            "type": "string"
+          },
+          "requires_confirmation": {
+            "title": "Requires Confirmation",
+            "type": "boolean"
+          },
+          "step": {
+            "enum": [
+              "script",
+              "shots",
+              "storyboard",
+              "clips"
+            ],
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "images",
+          "lines",
+          "clips",
+          "model",
+          "estimated_usd",
+          "max_usd",
+          "caps",
+          "blocking",
+          "requires_confirmation",
+          "confirm_above_usd"
+        ],
+        "title": "StepEstimateOut",
+        "type": "object"
+      },
+      "StepIn": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "default": "",
+            "description": "What the person asks of it",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "shots": {
+            "default": [],
+            "description": "Only these, again; empty: whatever is missing",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 60,
+            "title": "Shots",
+            "type": "array"
+          }
+        },
+        "title": "StepIn",
+        "type": "object"
+      },
+      "StepLaunchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "note": {
+            "default": "",
+            "description": "What the person asks of it",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "shots": {
+            "default": [],
+            "description": "Only these, again; empty: whatever is missing",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 60,
+            "title": "Shots",
+            "type": "array"
+          }
+        },
+        "title": "StepLaunchIn",
+        "type": "object"
+      },
+      "StoryIR": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect": {
+            "default": "9:16",
+            "enum": [
+              "9:16",
+              "16:9",
+              "1:1"
+            ],
+            "title": "Aspect",
+            "type": "string"
+          },
+          "episode_number": {
+            "title": "Episode Number",
+            "type": "integer"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "logline": {
+            "title": "Logline",
+            "type": "string"
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/SceneIR"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "target_seconds": {
+            "maximum": 90.0,
+            "minimum": 15.0,
+            "title": "Target Seconds",
+            "type": "integer"
+          },
+          "threads_opened": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Threads Opened",
+            "type": "array"
+          },
+          "threads_paid_off": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Threads Paid Off",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "episode_number",
+          "title",
+          "logline",
+          "target_seconds",
+          "scenes"
+        ],
+        "title": "StoryIR",
+        "type": "object"
+      },
       "StoryTime": {
         "additionalProperties": false,
         "properties": {
@@ -11638,6 +13512,209 @@
           "scene"
         ],
         "title": "StoryTime",
+        "type": "object"
+      },
+      "StoryboardOut": {
+        "properties": {
+          "animatic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last one made"
+          },
+          "animatic_current": {
+            "description": "It is the one of the storyboard as it is",
+            "title": "Animatic Current",
+            "type": "boolean"
+          },
+          "findings": {
+            "description": "What the rules say of the whole list",
+            "items": {
+              "$ref": "#/components/schemas/LintFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "lab_model": {
+            "description": "The image model that draws",
+            "title": "Lab Model",
+            "type": "string"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/StoryboardShotOut"
+            },
+            "title": "Shots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shots",
+          "animatic",
+          "animatic_current",
+          "findings",
+          "lab_model"
+        ],
+        "title": "StoryboardOut",
+        "type": "object"
+      },
+      "StoryboardShotOut": {
+        "properties": {
+          "chosen": {
+            "description": "A person picked it",
+            "title": "Chosen",
+            "type": "boolean"
+          },
+          "entities": {
+            "description": "Who and what it shows, the place last",
+            "items": {
+              "$ref": "#/components/schemas/ShotEntityOut"
+            },
+            "title": "Entities",
+            "type": "array"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/LintFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "fresh": {
+            "description": "The image is the one of the shot as it is now",
+            "title": "Fresh",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "image_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What drawing it again would cost",
+            "title": "Image Usd"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductionJobOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ShotLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceProblemOut"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedReferenceOut"
+            },
+            "title": "References",
+            "type": "array"
+          },
+          "shot": {
+            "$ref": "#/components/schemas/ShotIR"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "unit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The clip that films it",
+            "title": "Unit Id"
+          },
+          "unit_key": {
+            "title": "Unit Key",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "versions": {
+            "description": "The images made for it, the last one first",
+            "items": {
+              "$ref": "#/components/schemas/AssetOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "ordinal",
+          "version",
+          "status",
+          "shot",
+          "entities",
+          "image",
+          "fresh",
+          "chosen",
+          "versions",
+          "image_usd",
+          "job",
+          "lines",
+          "references",
+          "problems",
+          "findings",
+          "unit_id",
+          "unit_key"
+        ],
+        "title": "StoryboardShotOut",
         "type": "object"
       },
       "StreamEvent": {
@@ -12175,6 +14252,133 @@
           "count"
         ],
         "title": "TagCountOut",
+        "type": "object"
+      },
+      "TakeOut": {
+        "properties": {
+          "clip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "current": {
+            "description": "It answers the clip's request as it is now",
+            "title": "Current",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationErrorOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generation_id": {
+            "format": "uuid",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "instruction": {
+            "description": "What the person asked of this one",
+            "title": "Instruction",
+            "type": "string"
+          },
+          "operator": {
+            "title": "Operator",
+            "type": "string"
+          },
+          "parent_take_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Take Id"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "submitted",
+              "budget_blocked",
+              "running",
+              "provider_failed",
+              "abandoned",
+              "stored",
+              "perceiving",
+              "failed_qc",
+              "needs_review",
+              "accepted",
+              "repairing",
+              "rejected",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "unit_id",
+          "generation_id",
+          "parent_take_id",
+          "operator",
+          "status",
+          "current",
+          "clip",
+          "instruction",
+          "cost_usd",
+          "confidence",
+          "error",
+          "created_by",
+          "created_at"
+        ],
+        "title": "TakeOut",
         "type": "object"
       },
       "TextSegment": {
@@ -13157,6 +15361,24 @@
         "title": "WardrobeOut",
         "type": "object"
       },
+      "WayOut": {
+        "properties": {
+          "intent": {
+            "title": "Intent",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "intent"
+        ],
+        "title": "WayOut",
+        "type": "object"
+      },
       "WearerOut": {
         "properties": {
           "entity_id": {
@@ -13222,6 +15444,19 @@
       "WorkflowSignalIn": {
         "additionalProperties": false,
         "properties": {
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For regenerate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
           "instruction": {
             "anyOf": [
               {
@@ -13232,7 +15467,7 @@
                 "type": "null"
               }
             ],
-            "description": "For amend",
+            "description": "For amend, and for regenerate if any",
             "title": "Instruction"
           },
           "mode": {
@@ -13252,16 +15487,52 @@
             "description": "For set_mode",
             "title": "Mode"
           },
+          "overrides": {
+            "default": [],
+            "description": "For replace_reference: all the person's changes",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceOverride"
+            },
+            "maxItems": 50,
+            "title": "Overrides",
+            "type": "array"
+          },
+          "shots": {
+            "default": [],
+            "description": "For regenerate: the shots whose clips are redone",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 60,
+            "title": "Shots",
+            "type": "array"
+          },
           "signal": {
             "enum": [
               "pause",
               "resume",
               "cancel",
               "amend",
-              "set_mode"
+              "set_mode",
+              "replace_reference",
+              "regenerate"
             ],
             "title": "Signal",
             "type": "string"
+          },
+          "unit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For replace_reference: the clip",
+            "title": "Unit Id"
           }
         },
         "required": [
@@ -18520,6 +20791,992 @@
         ]
       }
     },
+    "/api/v1/episodes/{episode_id}": {
+      "get": {
+        "description": "The episode, its script, what the studio is doing and what it waits for.",
+        "operationId": "get_episode_api_v1_episodes__episode_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Episode",
+        "tags": [
+          "episodes"
+        ]
+      },
+      "patch": {
+        "description": "Its name, its intent, who leads, its budget, or a pause.",
+        "operationId": "update_episode_api_v1_episodes__episode_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EpisodePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Episode",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/abandon": {
+      "post": {
+        "description": "Puts it away. Its facts never reach the canon; its images and clips stay in the\ngallery.",
+        "operationId": "abandon_episode_api_v1_episodes__episode_id__abandon_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Abandon Episode",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/build": {
+      "post": {
+        "description": "Has the workflow read the episode again: when it stopped for a reason of its own.",
+        "operationId": "build_episode_api_v1_episodes__episode_id__build_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Build Episode",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/cancel": {
+      "post": {
+        "description": "Stops what waits, which then costs nothing. What a provider was asked for finishes. The\nepisode stays where it is.",
+        "operationId": "cancel_episode_api_v1_episodes__episode_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Episode",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/catch-up": {
+      "post": {
+        "description": "The episode reads the canon as it is now: what changed there changes its images.",
+        "operationId": "catch_up_api_v1_episodes__episode_id__catch_up_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Catch Up",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/clips": {
+      "get": {
+        "description": "The clips as they would be made now, what each costs, and the takes there are.",
+        "operationId": "get_clips_api_v1_episodes__episode_id__clips_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClipsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Clips",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/costs": {
+      "get": {
+        "description": "The whole episode: what it cost, and what its missing images and clips would.",
+        "operationId": "episode_costs_api_v1_episodes__episode_id__costs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeCostOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Episode Costs",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/gates/{gate}": {
+      "post": {
+        "description": "The person's word at a gate. `approve`: the episode goes on (409 when it is not there).\n`changes`: the step before is launched again with their note, for `shots` when they name\nsome; its price is the one of that step.",
+        "operationId": "decide_gate_api_v1_episodes__episode_id__gates__gate__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "gate",
+            "required": true,
+            "schema": {
+              "enum": [
+                "script",
+                "animatic",
+                "final"
+              ],
+              "title": "Gate",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide Gate",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/retry": {
+      "post": {
+        "description": "The step that failed, again.",
+        "operationId": "retry_episode_api_v1_episodes__episode_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Retry Episode",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/script": {
+      "put": {
+        "description": "A person's own version of the script: it is under review again, and what it changes in\nthe canon with it.",
+        "operationId": "edit_script_api_v1_episodes__episode_id__script_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScriptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Script",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/steps/{step}": {
+      "post": {
+        "description": "Launches a step: the script, the shot list, the missing images or clips, or those of\n`shots` again with `note`.",
+        "operationId": "launch_step_api_v1_episodes__episode_id__steps__step__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "enum": [
+                "script",
+                "shots",
+                "storyboard",
+                "clips"
+              ],
+              "title": "Step",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepLaunchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Launch Step",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/steps/{step}/estimate": {
+      "post": {
+        "description": "What launching this step would make and cost. Nothing is launched.",
+        "operationId": "estimate_step_api_v1_episodes__episode_id__steps__step__estimate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "enum": [
+                "script",
+                "shots",
+                "storyboard",
+                "clips"
+              ],
+              "title": "Step",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepEstimateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Estimate Step",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/storyboard": {
+      "get": {
+        "description": "Each shot as it is now, with its image, its lines, its references and its price.",
+        "operationId": "get_storyboard_api_v1_episodes__episode_id__storyboard_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryboardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Storyboard",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
     "/api/v1/explorations/{exploration_id}": {
       "get": {
         "operationId": "get_exploration_api_v1_explorations__exploration_id__get",
@@ -21222,6 +24479,65 @@
         ]
       }
     },
+    "/api/v1/reviews": {
+      "post": {
+        "description": "Keep a take (it becomes the clip of its shots) or set it aside. The last clip kept takes\nthe episode to its final gate.",
+        "operationId": "review_api_v1_reviews_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Review",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
     "/api/v1/saved-filters/{filter_id}": {
       "delete": {
         "operationId": "forget_filter_api_v1_saved_filters__filter_id__delete",
@@ -21272,6 +24588,274 @@
         "summary": "Forget Filter",
         "tags": [
           "gallery"
+        ]
+      }
+    },
+    "/api/v1/shots/{shot_id}": {
+      "patch": {
+        "description": "The camera, the length or the words of a shot. Only its image and its clip are to be\nmade again.",
+        "operationId": "update_shot_api_v1_shots__shot_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShotChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Shot",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/shots/{shot_id}/image": {
+      "put": {
+        "description": "Another key image for the shot: an older one, or any image of the studio.",
+        "operationId": "choose_image_api_v1_shots__shot_id__image_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShotImageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Choose Image",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/shots/{shot_id}/lab": {
+      "post": {
+        "description": "Opens the shot in the Lab, in an exploration of its own. The episode does not change.",
+        "operationId": "shot_to_lab_api_v1_shots__shot_id__lab_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplorationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Shot To Lab",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/shots/{shot_id}/takes": {
+      "get": {
+        "description": "Everything filmed for this shot, the last take first.",
+        "operationId": "shot_takes_api_v1_shots__shot_id__takes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TakeOut"
+                  },
+                  "title": "Response Shot Takes Api V1 Shots  Shot Id  Takes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Shot Takes",
+        "tags": [
+          "episodes"
         ]
       }
     },
@@ -21336,6 +24920,66 @@
         "summary": "Stream",
         "tags": [
           "stream"
+        ]
+      }
+    },
+    "/api/v1/takes/{take_id}": {
+      "get": {
+        "operationId": "get_take_api_v1_takes__take_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "take_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Take Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Take",
+        "tags": [
+          "episodes"
         ]
       }
     },
@@ -22099,6 +25743,156 @@
         "summary": "Create Entity",
         "tags": [
           "universes"
+        ]
+      }
+    },
+    "/api/v1/universes/{universe_id}/episodes": {
+      "get": {
+        "description": "The episodes of a universe (S13), the last one first, and what the next one would be.",
+        "operationId": "list_episodes_api_v1_universes__universe_id__episodes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Episodes",
+        "tags": [
+          "episodes"
+        ]
+      },
+      "post": {
+        "description": "A new episode and its branch of the canon. Nothing is written yet, nothing is paid.",
+        "operationId": "create_episode_api_v1_universes__universe_id__episodes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "universe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Universe Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EpisodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Episode",
+        "tags": [
+          "episodes"
         ]
       }
     },

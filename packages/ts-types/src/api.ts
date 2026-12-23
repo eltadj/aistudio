@@ -1144,6 +1144,276 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/episodes/{episode_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Episode
+         * @description The episode, its script, what the studio is doing and what it waits for.
+         */
+        get: operations["get_episode_api_v1_episodes__episode_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Episode
+         * @description Its name, its intent, who leads, its budget, or a pause.
+         */
+        patch: operations["update_episode_api_v1_episodes__episode_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/abandon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Abandon Episode
+         * @description Puts it away. Its facts never reach the canon; its images and clips stay in the
+         *     gallery.
+         */
+        post: operations["abandon_episode_api_v1_episodes__episode_id__abandon_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/build": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Build Episode
+         * @description Has the workflow read the episode again: when it stopped for a reason of its own.
+         */
+        post: operations["build_episode_api_v1_episodes__episode_id__build_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Episode
+         * @description Stops what waits, which then costs nothing. What a provider was asked for finishes. The
+         *     episode stays where it is.
+         */
+        post: operations["cancel_episode_api_v1_episodes__episode_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/catch-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Catch Up
+         * @description The episode reads the canon as it is now: what changed there changes its images.
+         */
+        post: operations["catch_up_api_v1_episodes__episode_id__catch_up_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/clips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Clips
+         * @description The clips as they would be made now, what each costs, and the takes there are.
+         */
+        get: operations["get_clips_api_v1_episodes__episode_id__clips_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Episode Costs
+         * @description The whole episode: what it cost, and what its missing images and clips would.
+         */
+        get: operations["episode_costs_api_v1_episodes__episode_id__costs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/gates/{gate}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Gate
+         * @description The person's word at a gate. `approve`: the episode goes on (409 when it is not there).
+         *     `changes`: the step before is launched again with their note, for `shots` when they name
+         *     some; its price is the one of that step.
+         */
+        post: operations["decide_gate_api_v1_episodes__episode_id__gates__gate__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Episode
+         * @description The step that failed, again.
+         */
+        post: operations["retry_episode_api_v1_episodes__episode_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/script": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit Script
+         * @description A person's own version of the script: it is under review again, and what it changes in
+         *     the canon with it.
+         */
+        put: operations["edit_script_api_v1_episodes__episode_id__script_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/steps/{step}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Launch Step
+         * @description Launches a step: the script, the shot list, the missing images or clips, or those of
+         *     `shots` again with `note`.
+         */
+        post: operations["launch_step_api_v1_episodes__episode_id__steps__step__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/steps/{step}/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Step
+         * @description What launching this step would make and cost. Nothing is launched.
+         */
+        post: operations["estimate_step_api_v1_episodes__episode_id__steps__step__estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/storyboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Storyboard
+         * @description Each shot as it is now, with its image, its lines, its references and its price.
+         */
+        get: operations["get_storyboard_api_v1_episodes__episode_id__storyboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/explorations/{exploration_id}": {
         parameters: {
             query?: never;
@@ -1791,6 +2061,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review
+         * @description Keep a take (it becomes the clip of its shots) or set it aside. The last clip kept takes
+         *     the episode to its final gate.
+         */
+        post: operations["review_api_v1_reviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/saved-filters/{filter_id}": {
         parameters: {
             query?: never;
@@ -1803,6 +2094,87 @@ export interface paths {
         post?: never;
         /** Forget Filter */
         delete: operations["forget_filter_api_v1_saved_filters__filter_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shots/{shot_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Shot
+         * @description The camera, the length or the words of a shot. Only its image and its clip are to be
+         *     made again.
+         */
+        patch: operations["update_shot_api_v1_shots__shot_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/shots/{shot_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Image
+         * @description Another key image for the shot: an older one, or any image of the studio.
+         */
+        put: operations["choose_image_api_v1_shots__shot_id__image_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shots/{shot_id}/lab": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shot To Lab
+         * @description Opens the shot in the Lab, in an exploration of its own. The episode does not change.
+         */
+        post: operations["shot_to_lab_api_v1_shots__shot_id__lab_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shots/{shot_id}/takes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shot Takes
+         * @description Everything filmed for this shot, the last take first.
+         */
+        get: operations["shot_takes_api_v1_shots__shot_id__takes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1822,6 +2194,23 @@ export interface paths {
          *     The stream ends after `stream.max_s`; the browser reconnects by itself.
          */
         get: operations["stream_api_v1_stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/takes/{take_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Take */
+        get: operations["get_take_api_v1_takes__take_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1935,6 +2324,30 @@ export interface paths {
          * @description Create an entity through a change set authored by the caller.
          */
         post: operations["create_entity_api_v1_universes__universe_id__entities_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/universes/{universe_id}/episodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Episodes
+         * @description The episodes of a universe (S13), the last one first, and what the next one would be.
+         */
+        get: operations["list_episodes_api_v1_universes__universe_id__episodes_get"];
+        put?: never;
+        /**
+         * Create Episode
+         * @description A new episode and its branch of the canon. Nothing is written yet, nothing is paid.
+         */
+        post: operations["create_episode_api_v1_universes__universe_id__episodes_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2480,6 +2893,39 @@ export interface components {
              */
             title: string;
         };
+        /** BeatIR */
+        BeatIR: {
+            /** Beat Id */
+            beat_id: string;
+            /** Cast */
+            cast: components["schemas"]["EntityRef"][];
+            /**
+             * Dialogue
+             * @default []
+             */
+            dialogue: components["schemas"]["DialogueLine"][];
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            location: components["schemas"]["EntityRef"];
+            /**
+             * Proposed Events
+             * @default []
+             */
+            proposed_events: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "hook" | "setup" | "turn" | "payoff" | "cliffhanger" | "other";
+            /** Summary */
+            summary: string;
+        };
         /**
          * Brief
          * @description `explorations.brief`: what the person wrote (mentions included) and imported.
@@ -2511,6 +2957,30 @@ export interface components {
             /** @description Creative Lab generations today */
             lab: components["schemas"]["CapUsageOut"];
         };
+        /**
+         * BuildProblem
+         * @description What stopped a step, in the creator's words; launching it again clears it.
+         */
+        BuildProblem: {
+            /** Code */
+            code: string;
+            /** Hint */
+            hint?: string | null;
+            /** Message */
+            message: string;
+            /**
+             * Retryable
+             * @default false
+             */
+            retryable: boolean;
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "script" | "shots" | "storyboard" | "animatic" | "clips" | "assembly" | "publication";
+            /** Title */
+            title?: string | null;
+        };
         /** CameraPresetOut */
         CameraPresetOut: {
             /** Id */
@@ -2522,6 +2992,39 @@ export interface components {
              * @description Same sense as capsule items: 0 = facing the camera
              */
             yaw: number;
+        };
+        /** CameraSpec */
+        CameraSpec: {
+            framing: components["schemas"]["Framing"];
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * Lens Mm
+             * @default 35
+             */
+            lens_mm: number;
+            /**
+             * Move
+             * @default static
+             * @enum {string}
+             */
+            move: "static" | "push_in" | "pull_out" | "pan_left" | "pan_right" | "tilt_up" | "tilt_down" | "handheld" | "orbit";
+            /**
+             * Pitch Deg
+             * @default 0
+             */
+            pitch_deg: number;
+            /** Stage Camera Id */
+            stage_camera_id?: string | null;
+            /**
+             * Yaw Deg
+             * @default 0
+             */
+            yaw_deg: number;
         };
         /**
          * CanonEntryOut
@@ -3234,6 +3737,43 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /**
+         * ClipOut
+         * @description A clip of the episode and everything made for it.
+         */
+        ClipOut: {
+            /**
+             * After
+             * @description It starts from the last image of this clip
+             */
+            after: string | null;
+            /**
+             * Launched
+             * @description Asked for, as it is now
+             */
+            launched: boolean;
+            /**
+             * Takes
+             * @description The last one first
+             */
+            takes: components["schemas"]["TakeOut"][];
+            unit: components["schemas"]["UnitOut"];
+            /**
+             * Waits For Previous
+             * @description Launched, until that clip is chosen
+             */
+            waits_for_previous: boolean;
+        };
+        /** ClipsOut */
+        ClipsOut: {
+            /** Clips */
+            clips: components["schemas"]["ClipOut"][];
+            /**
+             * Model
+             * @description The video model that films, by its name
+             */
+            model: string;
+        };
         /** CoherenceOut */
         CoherenceOut: {
             /**
@@ -3462,6 +4002,17 @@ export interface components {
             type: string;
         };
         /**
+         * Contradiction
+         * @description What the creator asked goes against the canon: the showrunner says so, and offers two
+         *     ways out instead of a script.
+         */
+        Contradiction: {
+            /** Explanation */
+            explanation: string;
+            /** Options */
+            options: components["schemas"]["WayOut"][];
+        };
+        /**
          * CoreAttributeSet
          * @description Changes the identity core. Always needs human approval.
          */
@@ -3648,6 +4199,25 @@ export interface components {
             severity: "low" | "medium" | "high" | "blocker";
             /** Subject */
             subject?: string | null;
+        };
+        /** DialogueLine */
+        DialogueLine: {
+            /**
+             * Delivery
+             * @default
+             */
+            delivery: string;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /** Line Id */
+            line_id: string;
+            speaker: components["schemas"]["EntityRef"];
+            /** Text */
+            text: string;
         };
         /** DialogueLineOut */
         DialogueLineOut: {
@@ -4059,6 +4629,244 @@ export interface components {
              */
             stop_on: ("concept" | "doubt")[];
         };
+        /** EpisodeBudgetOut */
+        EpisodeBudgetOut: {
+            /** Cap Usd */
+            cap_usd: number;
+            /** Remaining Usd */
+            remaining_usd: number;
+            /** Reserved Usd */
+            reserved_usd: number;
+            /** Spent Usd */
+            spent_usd: number;
+        };
+        /**
+         * EpisodeCardOut
+         * @description An episode in a list.
+         */
+        EpisodeCardOut: {
+            budget: components["schemas"]["EpisodeBudgetOut"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Intent */
+            intent: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "director" | "copilot" | "autopilot";
+            /** Number */
+            number: number;
+            /** Paused */
+            paused: boolean;
+            /** @description What stopped it, in the creator's words */
+            problem: components["schemas"]["BuildProblem"] | null;
+            /** Published At */
+            published_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "planning" | "script_review" | "blocking" | "animatic_review" | "generating" | "paused_budget" | "final_review" | "publishing" | "published" | "abandoned";
+            /**
+             * Thumbnail Asset Id
+             * @description The key image of its first shot
+             */
+            thumbnail_asset_id: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+            /**
+             * Waits
+             * @description The decision it waits for, from its stage alone
+             */
+            waits: ("script" | "answer" | "script_gate" | "shots" | "storyboard" | "animatic_gate" | "clips" | "takes" | "final_gate") | null;
+        };
+        /**
+         * EpisodeCostOut
+         * @description What the episode cost, and what is left to pay to finish it as it is.
+         */
+        EpisodeCostOut: {
+            /** Budget Usd */
+            budget_usd: number;
+            /** Clips */
+            clips: number;
+            /** Clips Usd */
+            clips_usd: number;
+            /** Images */
+            images: number;
+            /** Lines */
+            lines: number;
+            /** Reserved Usd */
+            reserved_usd: number;
+            /** Spent Usd */
+            spent_usd: number;
+            /** Storyboard Usd */
+            storyboard_usd: number;
+            /**
+             * Total Usd
+             * @description Spent, reserved and left to pay
+             */
+            total_usd: number;
+        };
+        /** EpisodeIn */
+        EpisodeIn: {
+            /** Budget Usd */
+            budget_usd?: number | string | null;
+            /**
+             * Intent
+             * @description What happens, in the creator's words
+             */
+            intent: string;
+            /** Mode */
+            mode?: ("director" | "copilot" | "autopilot") | null;
+            /**
+             * Number
+             * @description Default: after the last one
+             */
+            number?: number | null;
+            /** Target Seconds */
+            target_seconds?: number | null;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
+        /**
+         * EpisodeOut
+         * @description The whole episode, and where it is.
+         */
+        EpisodeOut: {
+            /**
+             * Aspect
+             * @enum {string}
+             */
+            aspect: "9:16" | "16:9" | "1:1" | "4:3" | "3:4" | "21:9";
+            /**
+             * Behind
+             * @description Facts the canon received since the episode last read it
+             */
+            behind: number;
+            budget: components["schemas"]["EpisodeBudgetOut"];
+            /**
+             * Change Set Id
+             * @description What the script under review changes in the canon
+             */
+            change_set_id: string | null;
+            /** @description Why it wrote none: what was asked contradicts the canon, and two ways out */
+            conflict: components["schemas"]["Contradiction"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Doing
+             * @description What the studio is doing now
+             */
+            doing: ("script" | "shots" | "storyboard" | "animatic" | "clips" | "assembly" | "publication") | null;
+            /**
+             * Done
+             * @description Of `total`: images and lines, or clips
+             */
+            done: number;
+            /**
+             * Drawn
+             * @description Its shots are those of its script
+             */
+            drawn: boolean;
+            /**
+             * Findings
+             * @description What the rules of the canon say of it
+             */
+            findings: components["schemas"]["LintFinding"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Intent */
+            intent: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "director" | "copilot" | "autopilot";
+            /** Number */
+            number: number;
+            /** Paused */
+            paused: boolean;
+            /** @description What stopped it, in the creator's words */
+            problem: components["schemas"]["BuildProblem"] | null;
+            /** Published At */
+            published_at: string | null;
+            /**
+             * Reply
+             * @description What the showrunner said of its script
+             */
+            reply: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "planning" | "script_review" | "blocking" | "animatic_review" | "generating" | "paused_budget" | "final_review" | "publishing" | "published" | "abandoned";
+            story: components["schemas"]["StoryIR"] | null;
+            /** Target Seconds */
+            target_seconds: number;
+            /**
+             * Thumbnail Asset Id
+             * @description The key image of its first shot
+             */
+            thumbnail_asset_id: string | null;
+            /** Title */
+            title: string;
+            /** Total */
+            total: number;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+            /**
+             * Waits
+             * @description The decision it waits for, from its stage alone
+             */
+            waits: ("script" | "answer" | "script_gate" | "shots" | "storyboard" | "animatic_gate" | "clips" | "takes" | "final_gate") | null;
+            /** Workflow Id */
+            workflow_id: string;
+        };
+        /**
+         * EpisodePatch
+         * @description Omitted fields are kept.
+         */
+        EpisodePatch: {
+            /** Budget Usd */
+            budget_usd?: number | string | null;
+            /** Intent */
+            intent?: string | null;
+            /** Mode */
+            mode?: ("director" | "copilot" | "autopilot") | null;
+            /**
+             * Paused
+             * @description Paused, what was asked for finishes and nothing else starts
+             */
+            paused?: boolean | null;
+            /** Title */
+            title?: string | null;
+        };
         /** EpisodePublished */
         EpisodePublished: {
             /**
@@ -4073,6 +4881,31 @@ export interface components {
              * @enum {string}
              */
             type: "EpisodePublished";
+        };
+        /** EpisodesOut */
+        EpisodesOut: {
+            /**
+             * Aspect
+             * @enum {string}
+             */
+            aspect: "9:16" | "16:9" | "1:1" | "4:3" | "3:4" | "21:9";
+            /**
+             * Episodes
+             * @description The last one first
+             */
+            episodes: components["schemas"]["EpisodeCardOut"][];
+            /**
+             * Missing
+             * @description What the canon lacks for an episode to be written
+             */
+            missing: ("character" | "location")[];
+            /** Next Number */
+            next_number: number;
+            /**
+             * Target Seconds
+             * @description The usual length of an episode here
+             */
+            target_seconds: number;
         };
         /** EstimateIn */
         EstimateIn: {
@@ -4492,6 +5325,31 @@ export interface components {
              * @description How many match; on the first page only
              */
             total: number | null;
+        };
+        /** GateIn */
+        GateIn: {
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "changes";
+            /**
+             * Note
+             * @description What the person asks of it
+             * @default
+             */
+            note: string;
+            /**
+             * Shots
+             * @description Only these, again; empty: whatever is missing
+             * @default []
+             */
+            shots: string[];
         };
         /** GenerationCardOut */
         GenerationCardOut: {
@@ -6039,6 +6897,29 @@ export interface components {
             /** Values */
             values: string[] | null;
         };
+        /** Placement */
+        Placement: {
+            /**
+             * Action
+             * @default
+             */
+            action: string;
+            entity: components["schemas"]["EntityRef"];
+            /**
+             * Facing
+             * @default camera
+             * @enum {string}
+             */
+            facing: "camera" | "left" | "right" | "away" | "other";
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /** Mark */
+            mark?: string | null;
+        };
         /** PlannedReferenceOut */
         PlannedReferenceOut: {
             asset: components["schemas"]["AssetOut"];
@@ -6077,6 +6958,37 @@ export interface components {
             needed: boolean;
             /** Usd */
             usd: number;
+        };
+        /**
+         * Predicate
+         * @description Checkable assertion on the picture or the sound.
+         */
+        Predicate: {
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "present" | "absent" | "wears" | "holds" | "condition" | "at_mark" | "left_of" | "says" | "expression";
+            /** Predicate Id */
+            predicate_id: string;
+            /**
+             * Severity
+             * @default high
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high" | "blocker";
+            subject: components["schemas"]["EntityRef"];
+            /**
+             * Value
+             * @default
+             */
+            value: string;
         };
         /** PresignedUploadOut */
         PresignedUploadOut: {
@@ -6171,6 +7083,20 @@ export interface components {
             type: string;
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * ProductionJobOut
+         * @description The last thing asked for, when it is not there.
+         */
+        ProductionJobOut: {
+            error: components["schemas"]["GenerationErrorOut"] | null;
+            /**
+             * Generation Id
+             * Format: uuid
+             */
+            generation_id: string;
+            /** Status */
+            status: string;
         };
         /** ProfileIn */
         ProfileIn: {
@@ -6789,6 +7715,34 @@ export interface components {
              */
             type: "Retcon";
         };
+        /**
+         * ReviewIn
+         * @description A person's word on something the studio made.
+         */
+        ReviewIn: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Item Type
+             * @constant
+             */
+            item_type: "take";
+            /** Note */
+            note?: string | null;
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: string[];
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "accept" | "reject";
+        };
         /** RulesIn */
         RulesIn: {
             /**
@@ -6825,6 +7779,34 @@ export interface components {
         SavedFiltersOut: {
             /** Items */
             items: components["schemas"]["SavedFilterOut"][];
+        };
+        /** SceneIR */
+        SceneIR: {
+            /** Beats */
+            beats: components["schemas"]["BeatIR"][];
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            location: components["schemas"]["EntityRef"];
+            /** Scene Id */
+            scene_id: string;
+            /**
+             * Time Of Day
+             * @enum {string}
+             */
+            time_of_day: "dawn" | "day" | "dusk" | "night";
+            /**
+             * Weather
+             * @default
+             */
+            weather: string;
+        };
+        /** ScriptIn */
+        ScriptIn: {
+            story: components["schemas"]["StoryIR"];
         };
         /**
          * SheetCellApprovalOut
@@ -7039,6 +8021,129 @@ export interface components {
              */
             signal: "pause" | "resume" | "cancel";
         };
+        /**
+         * ShotChanges
+         * @description Omitted fields are kept.
+         */
+        ShotChanges: {
+            /** Description */
+            description?: string | null;
+            /** Duration S */
+            duration_s?: number | null;
+            framing?: components["schemas"]["Framing"] | null;
+            /** Intent */
+            intent?: string | null;
+            /** Lens Mm */
+            lens_mm?: number | null;
+            /** Move */
+            move?: ("static" | "push_in" | "pull_out" | "pan_left" | "pan_right" | "tilt_up" | "tilt_down" | "handheld" | "orbit") | null;
+            /** Pitch Deg */
+            pitch_deg?: number | null;
+            /** Yaw Deg */
+            yaw_deg?: number | null;
+        };
+        /** ShotContract */
+        ShotContract: {
+            /**
+             * Invariants
+             * @default []
+             */
+            invariants: components["schemas"]["Predicate"][];
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * Post
+             * @default []
+             */
+            post: components["schemas"]["Predicate"][];
+            /**
+             * Pre
+             * @default []
+             */
+            pre: components["schemas"]["Predicate"][];
+        };
+        /** ShotEntityOut */
+        ShotEntityOut: {
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Thumbnail Asset Id */
+            thumbnail_asset_id: string | null;
+        };
+        /** ShotIR */
+        ShotIR: {
+            camera: components["schemas"]["CameraSpec"];
+            /**
+             * Continuous With Previous
+             * @default false
+             */
+            continuous_with_previous: boolean;
+            contract?: components["schemas"]["ShotContract"];
+            /** Description */
+            description: string;
+            /**
+             * Dialogue
+             * @default []
+             */
+            dialogue: components["schemas"]["DialogueLine"][];
+            /** Duration S */
+            duration_s: number;
+            /**
+             * Intent
+             * @default
+             */
+            intent: string;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            location: components["schemas"]["EntityRef"];
+            /** Placements */
+            placements: components["schemas"]["Placement"][];
+            /** Shot Id */
+            shot_id: string;
+            time: components["schemas"]["StoryTime"];
+        };
+        /** ShotImageIn */
+        ShotImageIn: {
+            /**
+             * Asset Id
+             * @description Any image; null: back to the last one made
+             */
+            asset_id: string | null;
+        };
+        /** ShotLineOut */
+        ShotLineOut: {
+            audio: components["schemas"]["AssetOut"] | null;
+            job: components["schemas"]["ProductionJobOut"] | null;
+            line: components["schemas"]["DialogueLine"];
+            /**
+             * Silent
+             * @description No model of the studio can say it
+             */
+            silent: boolean;
+            /** Speaker */
+            speaker: string;
+            /**
+             * Temporary
+             * @description A ready voice: the character has none of their own
+             */
+            temporary: boolean;
+        };
         /** SimilarEstimateOut */
         SimilarEstimateOut: {
             /** Blocking */
@@ -7156,6 +8261,113 @@ export interface components {
             /** Statement */
             statement: string;
         };
+        /** StepEstimateOut */
+        StepEstimateOut: {
+            /** Blocking */
+            blocking: ("episode" | "lab" | "daily") | null;
+            /** Caps */
+            caps: components["schemas"]["CapUsageOut"][];
+            /** Clips */
+            clips: number;
+            /** Confirm Above Usd */
+            confirm_above_usd: number;
+            /**
+             * Estimated Usd
+             * @description What the launch would reserve
+             */
+            estimated_usd: number;
+            /** Images */
+            images: number;
+            /** Lines */
+            lines: number;
+            /**
+             * Max Usd
+             * @description If every attempt were needed
+             */
+            max_usd: number;
+            /**
+             * Model
+             * @description The Claude model that writes; empty for images and clips
+             */
+            model: string;
+            /** Requires Confirmation */
+            requires_confirmation: boolean;
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "script" | "shots" | "storyboard" | "clips";
+        };
+        /** StepIn */
+        StepIn: {
+            /**
+             * Note
+             * @description What the person asks of it
+             * @default
+             */
+            note: string;
+            /**
+             * Shots
+             * @description Only these, again; empty: whatever is missing
+             * @default []
+             */
+            shots: string[];
+        };
+        /** StepLaunchIn */
+        StepLaunchIn: {
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /**
+             * Note
+             * @description What the person asks of it
+             * @default
+             */
+            note: string;
+            /**
+             * Shots
+             * @description Only these, again; empty: whatever is missing
+             * @default []
+             */
+            shots: string[];
+        };
+        /** StoryIR */
+        StoryIR: {
+            /**
+             * Aspect
+             * @default 9:16
+             * @enum {string}
+             */
+            aspect: "9:16" | "16:9" | "1:1";
+            /** Episode Number */
+            episode_number: number;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /** Logline */
+            logline: string;
+            /** Scenes */
+            scenes: components["schemas"]["SceneIR"][];
+            /** Target Seconds */
+            target_seconds: number;
+            /**
+             * Threads Opened
+             * @default []
+             */
+            threads_opened: string[];
+            /**
+             * Threads Paid Off
+             * @default []
+             */
+            threads_paid_off: string[];
+            /** Title */
+            title: string;
+        };
         /** StoryTime */
         StoryTime: {
             /**
@@ -7178,6 +8390,87 @@ export interface components {
              * @default 0
              */
             shot: number;
+        };
+        /** StoryboardOut */
+        StoryboardOut: {
+            /** @description The last one made */
+            animatic: components["schemas"]["AssetOut"] | null;
+            /**
+             * Animatic Current
+             * @description It is the one of the storyboard as it is
+             */
+            animatic_current: boolean;
+            /**
+             * Findings
+             * @description What the rules say of the whole list
+             */
+            findings: components["schemas"]["LintFinding"][];
+            /**
+             * Lab Model
+             * @description The image model that draws
+             */
+            lab_model: string;
+            /** Shots */
+            shots: components["schemas"]["StoryboardShotOut"][];
+        };
+        /** StoryboardShotOut */
+        StoryboardShotOut: {
+            /**
+             * Chosen
+             * @description A person picked it
+             */
+            chosen: boolean;
+            /**
+             * Entities
+             * @description Who and what it shows, the place last
+             */
+            entities: components["schemas"]["ShotEntityOut"][];
+            /** Findings */
+            findings: components["schemas"]["LintFinding"][];
+            /**
+             * Fresh
+             * @description The image is the one of the shot as it is now
+             */
+            fresh: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            image: components["schemas"]["AssetOut"] | null;
+            /**
+             * Image Usd
+             * @description What drawing it again would cost
+             */
+            image_usd: number | null;
+            job: components["schemas"]["ProductionJobOut"] | null;
+            /** Key */
+            key: string;
+            /** Lines */
+            lines: components["schemas"]["ShotLineOut"][];
+            /** Ordinal */
+            ordinal: number;
+            /** Problems */
+            problems: components["schemas"]["ReferenceProblemOut"][];
+            /** References */
+            references: components["schemas"]["PlannedReferenceOut"][];
+            shot: components["schemas"]["ShotIR"];
+            /** Status */
+            status: string;
+            /**
+             * Unit Id
+             * @description The clip that films it
+             */
+            unit_id: string | null;
+            /** Unit Key */
+            unit_key: string;
+            /** Version */
+            version: number;
+            /**
+             * Versions
+             * @description The images made for it, the last one first
+             */
+            versions: components["schemas"]["AssetOut"][];
         };
         /**
          * StreamEvent
@@ -7466,6 +8759,56 @@ export interface components {
             count: number;
             /** Tag */
             tag: string;
+        };
+        /** TakeOut */
+        TakeOut: {
+            clip: components["schemas"]["AssetOut"] | null;
+            /** Confidence */
+            confidence: number | null;
+            /** Cost Usd */
+            cost_usd: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string;
+            /**
+             * Current
+             * @description It answers the clip's request as it is now
+             */
+            current: boolean;
+            error: components["schemas"]["GenerationErrorOut"] | null;
+            /**
+             * Generation Id
+             * Format: uuid
+             */
+            generation_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Instruction
+             * @description What the person asked of this one
+             */
+            instruction: string;
+            /** Operator */
+            operator: string;
+            /** Parent Take Id */
+            parent_take_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "submitted" | "budget_blocked" | "running" | "provider_failed" | "abandoned" | "stored" | "perceiving" | "failed_qc" | "needs_review" | "accepted" | "repairing" | "rejected" | "superseded";
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
         };
         /** TextSegment */
         TextSegment: {
@@ -7906,6 +9249,13 @@ export interface components {
              */
             worn: string | null;
         };
+        /** WayOut */
+        WayOut: {
+            /** Intent */
+            intent: string;
+            /** Label */
+            label: string;
+        };
         /** WearerOut */
         WearerOut: {
             /**
@@ -7940,8 +9290,13 @@ export interface components {
         /** WorkflowSignalIn */
         WorkflowSignalIn: {
             /**
+             * Confirm Usd
+             * @description For regenerate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /**
              * Instruction
-             * @description For amend
+             * @description For amend, and for regenerate if any
              */
             instruction?: string | null;
             /**
@@ -7950,10 +9305,27 @@ export interface components {
              */
             mode?: ("director" | "copilot" | "autopilot") | null;
             /**
+             * Overrides
+             * @description For replace_reference: all the person's changes
+             * @default []
+             */
+            overrides: components["schemas"]["ReferenceOverride"][];
+            /**
+             * Shots
+             * @description For regenerate: the shots whose clips are redone
+             * @default []
+             */
+            shots: string[];
+            /**
              * Signal
              * @enum {string}
              */
-            signal: "pause" | "resume" | "cancel" | "amend" | "set_mode";
+            signal: "pause" | "resume" | "cancel" | "amend" | "set_mode" | "replace_reference" | "regenerate";
+            /**
+             * Unit Id
+             * @description For replace_reference: the clip
+             */
+            unit_id?: string | null;
         };
         /**
          * WorkingCopyOut
@@ -11068,6 +12440,623 @@ export interface operations {
             };
         };
     };
+    get_episode_api_v1_episodes__episode_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    update_episode_api_v1_episodes__episode_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EpisodePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    abandon_episode_api_v1_episodes__episode_id__abandon_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    build_episode_api_v1_episodes__episode_id__build_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    cancel_episode_api_v1_episodes__episode_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    catch_up_api_v1_episodes__episode_id__catch_up_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_clips_api_v1_episodes__episode_id__clips_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipsOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    episode_costs_api_v1_episodes__episode_id__costs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeCostOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    decide_gate_api_v1_episodes__episode_id__gates__gate__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                episode_id: string;
+                gate: "script" | "animatic" | "final";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    retry_episode_api_v1_episodes__episode_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    edit_script_api_v1_episodes__episode_id__script_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScriptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    launch_step_api_v1_episodes__episode_id__steps__step__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                episode_id: string;
+                step: "script" | "shots" | "storyboard" | "clips";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepLaunchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    estimate_step_api_v1_episodes__episode_id__steps__step__estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+                step: "script" | "shots" | "storyboard" | "clips";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepEstimateOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_storyboard_api_v1_episodes__episode_id__storyboard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryboardOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     get_exploration_api_v1_explorations__exploration_id__get: {
         parameters: {
             query?: never;
@@ -12665,6 +14654,50 @@ export interface operations {
             };
         };
     };
+    review_api_v1_reviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     forget_filter_api_v1_saved_filters__filter_id__delete: {
         parameters: {
             query?: never;
@@ -12682,6 +14715,182 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    update_shot_api_v1_shots__shot_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShotChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    choose_image_api_v1_shots__shot_id__image_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShotImageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    shot_to_lab_api_v1_shots__shot_id__lab_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplorationOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    shot_takes_api_v1_shots__shot_id__takes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakeOut"][];
+                };
             };
             /** @description Client error */
             "4XX": {
@@ -12723,6 +14932,48 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_take_api_v1_takes__take_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                take_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakeOut"];
                 };
             };
             /** @description Client error */
@@ -13109,6 +15360,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EntityCreatedOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_episodes_api_v1_universes__universe_id__episodes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodesOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    create_episode_api_v1_universes__universe_id__episodes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                universe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EpisodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeOut"];
                 };
             };
             /** @description Client error */

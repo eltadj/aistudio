@@ -223,6 +223,7 @@ class StoryboardService:
         *,
         instruction: str = "",
         never_asked: bool = False,
+        only_ready: bool = False,
     ) -> list[Wanted]:
         """What a launch would make. Without `shots`: whatever is missing. With them: their
         images again, whatever they show now, and the lines they lack."""
@@ -236,6 +237,8 @@ class StoryboardService:
                 continue
             busy = card.job is not None and (never_asked or _busy(card.job))
             if not busy and (shots is not None or card.made is None):
+                if card.still.plan.blocking and only_ready:
+                    continue
                 if card.still.plan.blocking:
                     raise InvalidInput(
                         f"Une référence manque au plan {n} : corrigez ses références",

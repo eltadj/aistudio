@@ -15,7 +15,12 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.db import models
-from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound
+from studio_core.errors import (
+    BranchConflict,
+    InvalidInput,
+    InvalidStateTransition,
+    NotFound,
+)
 from studio_core.ir.base import MAX_EPISODE, split_story_pos
 from studio_core.lab.autopilot import amend_queued
 from studio_core.lab.orchestration import episode_build_workflow_id
@@ -25,7 +30,7 @@ from studio_core.ledger.store import MAIN, EventStore
 from studio_core.logging import get_logger
 from studio_core.production.gates import pass_gate
 from studio_core.production.script import EpisodeRow, episode_row
-from studio_core.production.state import BuildState, Gate, expect, progress
+from studio_core.production.state import CLOSED, BuildState, Gate, Step, expect, progress
 
 if TYPE_CHECKING:
     from studio_core.deps import StudioDeps
@@ -40,8 +45,9 @@ class EpisodeService:
         self.deps = deps
 
     # ------------------------------------------------------------------ opening
-    async def series(self, universe_id: UUID) -> models.Series:
-        """The series of a universe, opened with its first episode: its name and its format."""
+    async def series_or_default(self, universe_id: UUID) -> models.Series:
+        """The series of a universe, or the one its first episode would open: its name and its
+        format."""
         se = models.Series
         found: models.Series | None = await self.session.scalar(
             select(se).where(se.universe_id == universe_id).order_by(se.slug).limit(1)
@@ -52,12 +58,15 @@ class EpisodeService:
         if universe is None:
             raise NotFound(f"universe {universe_id} not found")
         aspect, seconds = universe_format(universe.style)
-        found = models.Series(
+        return models.Series(
             universe_id=universe_id,
             slug=SERIES,
             name=universe.name,
             format={"aspect": aspect, "target_seconds": seconds},
         )
+
+    async def series(self, universe_id: UUID) -> models.Series:
+        found = await self.series_or_default(universe_id)
         self.session.add(found)
         await self.session.flush()
         return found
@@ -174,6 +183,28 @@ class EpisodeService:
         row.episode.status = "blocking"
         return await self._save(row, state)
 
+    async def launched(self, episode_id: UUID, step: Step) -> models.Episode:
+        """Images or clips were asked for: what had stopped them no longer does."""
+        row, state = await self._open(episode_id)
+        state.done(step)
+        return await self._save(row, state)
+
+    async def catch_up(self, episode_id: UUID) -> models.Episode:
+        """The episode reads the canon as it is now."""
+        row, state = await self._open(episode_id)
+        if row.episode.status in CLOSED:
+            raise InvalidStateTransition("Cet épisode est terminé")
+        conflicts = await BranchService(self.session).catch_up(row.universe.id, row.episode.branch)
+        if conflicts:
+            raise BranchConflict(
+                "Le canon contredit maintenant cet épisode",
+                branch=row.episode.branch,
+                conflicts=[c.model_dump(mode="json") for c in conflicts],
+            )
+        if await self.deps.shot_lists().shots(self.session, episode_id):
+            await self.deps.compiler(self.session).compile(episode_id)
+        return await self._save(row, state)
+
     async def retry(self, episode_id: UUID) -> models.Episode:
         """What failed for a reason that may have passed, again."""
         row, state = await self._open(episode_id)
@@ -204,7 +235,7 @@ class EpisodeService:
         *,
         reviewer: str,
         note: str = "",
-        shots: Sequence[str] = (),
+        shots: Sequence[UUID] = (),
     ) -> None:
         """A person says no: kept with their words. What is made again is another call."""
         self.session.add(
@@ -213,7 +244,7 @@ class EpisodeService:
                 item_id=episode_id,
                 verdict="fix",
                 note=note.strip() or None,
-                note_anchor={"gate": gate, "shots": list(shots)},
+                note_anchor={"gate": gate, "shots": [str(i) for i in shots]},
                 reviewer=reviewer,
             )
         )

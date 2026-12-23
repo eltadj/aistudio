@@ -232,8 +232,11 @@ class ScriptService:
 
         return await self._showrunner().write(task, canon, episode_id=episode_id, lint=lint)
 
-    async def lint(self, row: EpisodeRow, story: StoryIR) -> list[LintFinding]:
-        """The rules of the canon on a script, and whether its changes hold in the ledger."""
+    async def lint(
+        self, row: EpisodeRow, story: StoryIR, *, judge: bool = True
+    ) -> list[LintFinding]:
+        """The rules of the canon on a script, and whether its changes hold in the ledger.
+        Without `judge`, only the rules that need no reading by Claude: they cost nothing."""
         deps = self.deps
         if deps.lint is None or deps.llm_config is None:
             return []
@@ -260,13 +263,13 @@ class ScriptService:
                         LintFinding(rule_id="canon", severity="blocker", message=report.to_text())
                     ]
         async with deps.db.session() as s:
-            judge = (
+            reader = (
                 None
-                if deps.llm is None
+                if deps.llm is None or not judge
                 else EpisodeLLM(deps.llm, deps.guard, deps.llm_config, row.episode.id)
             )
             linter = UniverseLinter(
-                s, judge, model=deps.agent_models.for_agent("lint"), config=deps.lint
+                s, reader, model=deps.agent_models.for_agent("lint"), config=deps.lint
             )
             found = await linter.lint_story(row.universe.id, row.episode.branch, story)
         assumed = {
@@ -337,8 +340,8 @@ class ScriptService:
     async def edit(
         self, session: AsyncSession, episode_id: UUID, story: StoryIR, *, author: str
     ) -> models.ChangeSet | None:
-        """A person's own version of the script. What the rules say of it is read again when
-        they ask (`check`), since that costs."""
+        """A person's own version of the script. The rules that cost nothing are read again; those
+        Claude reads are, on the shots it becomes."""
         row = await episode_row(session, episode_id)
         await BranchService(session).catch_up(row.universe.id, row.episode.branch)
         canon = await CanonReader.open(
@@ -353,7 +356,13 @@ class ScriptService:
                     raise InvalidInput(f"{ref.slug} n’est pas dans le canon", field="story")
         if self.deps.production is not None:
             check_length(story, self.deps.production.shots)
-        return await self.record(session, episode_id, story, author=author)
+        return await self.record(
+            session,
+            episode_id,
+            story,
+            author=author,
+            findings=await self.lint(row, story, judge=False),
+        )
 
     async def approve(self, session: AsyncSession, row: EpisodeRow, *, reviewer: str) -> None:
         """What the script changes enters the branch of the episode."""

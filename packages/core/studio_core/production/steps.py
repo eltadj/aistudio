@@ -1,0 +1,129 @@
+"""The steps of an episode a person launches, priced the same way (docs/plan.md 12, 17):
+
+    script       the showrunner writes it, with what the person asks
+    shots        the shot list again
+    storyboard   the key images and the voices that are missing; with `shots`, their images again
+    clips        the clips that are missing; with `shots`, the clips that hold them again
+
+`plan` says what a launch would make and cost, `start` asks for exactly that.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import TYPE_CHECKING, Literal
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from studio_core.db import models
+from studio_core.errors import InvalidStateTransition, NotFound
+from studio_core.production.episodes import EpisodeService
+from studio_core.production.pictures import STORYBOARD
+from studio_core.production.script import episode_row
+from studio_core.production.state import CLOSED, Gate, Step, expect
+from studio_core.production.storyboard import Wanted, total_usd
+from studio_core.production.takes import ClipLaunch
+
+if TYPE_CHECKING:
+    from studio_core.deps import StudioDeps
+
+Launchable = Literal["script", "shots", "storyboard", "clips"]
+STAGES: dict[Launchable, tuple[str, ...]] = {
+    "storyboard": ("blocking", "animatic_review", "generating", "final_review"),
+    "clips": ("generating", "final_review"),
+}
+
+
+@dataclass(frozen=True)
+class StepPlan:
+    step: Launchable
+    usd: Decimal
+    max_usd: Decimal
+    note: str = ""
+    model: str = ""
+    wanted: Sequence[Wanted] = ()  # storyboard
+    launch: ClipLaunch | None = None  # clips
+
+    @property
+    def images(self) -> int:
+        return sum(w.kind == STORYBOARD for w in self.wanted)
+
+    @property
+    def lines(self) -> int:
+        return len(self.wanted) - self.images
+
+    @property
+    def clips(self) -> int:
+        return len(self.launch.clips) if self.launch else 0
+
+
+def step_of_refusal(gate: Gate, shots: Sequence[UUID]) -> Launchable:
+    """What is done again when a person asks for changes at a gate."""
+    if gate == "script":
+        return "script"
+    if gate == "animatic":
+        return "storyboard" if shots else "shots"
+    return "clips"
+
+
+class StepService:
+    def __init__(self, session: AsyncSession, deps: StudioDeps) -> None:
+        self.session = session
+        self.deps = deps
+
+    async def plan(
+        self, episode_id: UUID, step: Launchable, *, note: str = "", shots: Sequence[UUID] = ()
+    ) -> StepPlan:
+        row = await episode_row(self.session, episode_id)
+        if row.episode.status in CLOSED:
+            raise InvalidStateTransition("Cet épisode est terminé")
+        if step in STAGES:
+            expect(row.episode, *STAGES[step])  # type: ignore[arg-type]
+        if step == "script":
+            cost = await self.deps.scripts().estimate(self.session, episode_id, message=note)
+            return StepPlan(step, cost.usd, cost.max_usd, note, cost.model)
+        if step == "shots":
+            cost = await self.deps.shot_lists().estimate(self.session, episode_id)
+            return StepPlan(step, cost.usd, cost.max_usd, note, cost.model)
+        if step == "storyboard":
+            boards = self.deps.storyboards(self.session)
+            wanted = await boards.wanted(
+                await boards.plan(episode_id), list(shots) or None, instruction=note
+            )
+            usd = total_usd(wanted)
+            return StepPlan(step, usd, usd, note, wanted=wanted)
+        launch = await self.deps.takes(self.session).plan(
+            episode_id,
+            await self._units(episode_id, shots) if shots else None,
+            instruction=note,
+        )
+        return StepPlan(step, launch.usd, launch.usd, note, launch=launch)
+
+    async def _units(self, episode_id: UUID, shots: Sequence[UUID]) -> list[UUID]:
+        units = await self.deps.compiler(self.session).units(episode_id)
+        held = [u.id for u in units if set(u.shot_ids) & set(shots)]
+        if set(shots) - {i for u in units for i in u.shot_ids}:
+            raise NotFound("Un de ces plans n’est plus dans l’épisode")
+        return held
+
+    async def start(self, episode_id: UUID, plan: StepPlan, *, by: str) -> models.Episode:
+        """Asks for what was priced. The caller commits, then wakes the episode."""
+        episodes = EpisodeService(self.session, self.deps)
+        if plan.step == "script":
+            return await episodes.write_script(episode_id, plan.note)
+        if plan.step == "shots":
+            return await episodes.redraw(episode_id, plan.note)
+        if not (plan.wanted if plan.step == "storyboard" else plan.clips):
+            raise InvalidStateTransition("Il n’y a rien à lancer")
+        if plan.step == "storyboard":
+            await self.deps.storyboards(self.session).launch(episode_id, plan.wanted, by=by)
+        else:
+            assert plan.launch is not None
+            await self.deps.takes(self.session).launch(plan.launch, created_by=by)
+        return await episodes.launched(episode_id, plan.step)
+
+
+__all__ = ["Launchable", "Step", "StepPlan", "StepService", "step_of_refusal"]

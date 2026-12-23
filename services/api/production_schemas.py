@@ -3,22 +3,43 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime
+from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from services.api.schemas import (
     AssetOut,
+    CapUsageOut,
     EstimateOut,
+    GenerationErrorOut,
     PlannedReferenceOut,
     ReferenceLimitsOut,
     ReferenceProblemOut,
 )
+from studio_core.compiler.references import UnitReferencePlan
 from studio_core.db import models
 from studio_core.ir.generation import Aspect
 from studio_core.ir.lab import ReferenceOverride
+from studio_core.ir.shot import ShotIR
+from studio_core.ir.story import DialogueLine, StoryIR
+from studio_core.lab.explorations import Mode
 from studio_core.lab.references import tags_by_asset
+from studio_core.ledger.lint.base import LintFinding
 from studio_core.production.compile import CompiledUnit
+from studio_core.production.situation import Situation, Wait
+from studio_core.production.state import (
+    BuildProblem,
+    BuildState,
+    Contradiction,
+    EpisodeStatus,
+    Step,
+)
+from studio_core.production.steps import Launchable, StepPlan
+from studio_core.production.take_state import TakeStatus
+from studio_core.providers.budget import Estimate
 
 
 class _In(BaseModel):
@@ -29,6 +50,343 @@ class ReferenceOverridesIn(_In):
     overrides: list[ReferenceOverride] = Field(
         max_length=50, description="All the changes of the person, in order; empty takes them back"
     )
+
+
+# ------------------------------------------------------------------ episodes
+class EpisodeIn(_In):
+    intent: str = Field(
+        min_length=1, max_length=2000, description="What happens, in the creator's words"
+    )
+    title: str = Field(default="", max_length=200)
+    number: int | None = Field(default=None, ge=1, description="Default: after the last one")
+    target_seconds: int | None = Field(default=None, ge=15, le=90)
+    mode: Mode | None = None
+    budget_usd: Decimal | None = Field(default=None, gt=0, le=10_000, decimal_places=2)
+
+
+class EpisodePatch(_In):
+    """Omitted fields are kept."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    intent: str | None = Field(default=None, min_length=1, max_length=2000)
+    mode: Mode | None = None
+    budget_usd: Decimal | None = Field(default=None, gt=0, le=10_000, decimal_places=2)
+    paused: bool | None = Field(
+        default=None, description="Paused, what was asked for finishes and nothing else starts"
+    )
+
+
+class EpisodeBudgetOut(BaseModel):
+    cap_usd: float
+    spent_usd: float
+    reserved_usd: float
+    remaining_usd: float
+
+    @classmethod
+    def of(cls, e: models.Episode) -> EpisodeBudgetOut:
+        return cls(
+            cap_usd=float(e.budget_usd),
+            spent_usd=float(e.spent_usd),
+            reserved_usd=float(e.reserved_usd),
+            remaining_usd=float(e.budget_usd - e.spent_usd - e.reserved_usd),
+        )
+
+
+class EpisodeCardOut(BaseModel):
+    """An episode in a list."""
+
+    id: UUID
+    universe_id: UUID
+    number: int
+    title: str
+    intent: str
+    status: EpisodeStatus
+    mode: Mode
+    paused: bool
+    problem: BuildProblem | None = Field(description="What stopped it, in the creator's words")
+    waits: Wait | None = Field(description="The decision it waits for, from its stage alone")
+    budget: EpisodeBudgetOut
+    thumbnail_asset_id: UUID | None = Field(description="The key image of its first shot")
+    created_at: datetime
+    published_at: datetime | None
+
+    @classmethod
+    def of(
+        cls,
+        e: models.Episode,
+        universe_id: UUID,
+        waits: Wait | None,
+        thumbnail_asset_id: UUID | None,
+    ) -> EpisodeCardOut:
+        state = BuildState.read(e)
+        return cls(
+            id=e.id,
+            universe_id=universe_id,
+            number=e.number,
+            title=e.title,
+            intent=e.intent,
+            status=e.status,
+            mode=e.mode,
+            paused=state.paused,
+            problem=state.problem,
+            waits=waits,
+            budget=EpisodeBudgetOut.of(e),
+            thumbnail_asset_id=thumbnail_asset_id,
+            created_at=e.created_at,
+            published_at=e.published_at,
+        )
+
+
+class EpisodesOut(BaseModel):
+    episodes: list[EpisodeCardOut] = Field(description="The last one first")
+    next_number: int
+    target_seconds: int = Field(description="The usual length of an episode here")
+    aspect: Aspect
+    missing: list[Literal["character", "location"]] = Field(
+        description="What the canon lacks for an episode to be written"
+    )
+
+
+class EpisodeOut(EpisodeCardOut):
+    """The whole episode, and where it is."""
+
+    workflow_id: str
+    target_seconds: int
+    aspect: Aspect
+    doing: Step | None = Field(description="What the studio is doing now")
+    done: int = Field(description="Of `total`: images and lines, or clips")
+    total: int
+    story: StoryIR | None
+    reply: str = Field(description="What the showrunner said of its script")
+    conflict: Contradiction | None = Field(
+        description="Why it wrote none: what was asked contradicts the canon, and two ways out"
+    )
+    change_set_id: UUID | None = Field(
+        description="What the script under review changes in the canon"
+    )
+    findings: list[LintFinding] = Field(description="What the rules of the canon say of it")
+    drawn: bool = Field(description="Its shots are those of its script")
+    behind: int = Field(description="Facts the canon received since the episode last read it")
+
+    @classmethod
+    def full(
+        cls,
+        card: EpisodeCardOut,
+        e: models.Episode,
+        now: Situation,
+        *,
+        target_seconds: int,
+        aspect: Aspect,
+        drawn: bool,
+        behind: int,
+    ) -> EpisodeOut:
+        state = BuildState.read(e)
+        return cls(
+            **{**card.model_dump(), "waits": now.waits},
+            workflow_id=e.workflow_id or "",
+            target_seconds=target_seconds,
+            aspect=aspect,
+            doing=now.doing,
+            done=now.done,
+            total=now.total,
+            story=StoryIR.model_validate(e.story_ir) if e.story_ir else None,
+            reply=state.reply,
+            conflict=state.conflict,
+            change_set_id=state.change_set_id,
+            findings=state.findings,
+            drawn=drawn,
+            behind=behind,
+        )
+
+
+class ScriptIn(_In):
+    story: StoryIR
+
+
+# ------------------------------------------------------------------ steps and gates
+class StepIn(_In):
+    note: str = Field(default="", max_length=2000, description="What the person asks of it")
+    shots: list[UUID] = Field(
+        default=[], max_length=60, description="Only these, again; empty: whatever is missing"
+    )
+
+
+class StepLaunchIn(StepIn):
+    confirm_usd: float | None = Field(
+        default=None, ge=0, description="Required, ≥ the estimate, above confirm_above_usd"
+    )
+
+
+class GateIn(StepLaunchIn):
+    decision: Literal["approve", "changes"]
+
+
+class StepEstimateOut(BaseModel):
+    step: Launchable
+    images: int
+    lines: int
+    clips: int
+    model: str = Field(description="The Claude model that writes; empty for images and clips")
+    estimated_usd: float = Field(description="What the launch would reserve")
+    max_usd: float = Field(description="If every attempt were needed")
+    caps: list[CapUsageOut]
+    blocking: Literal["episode", "lab", "daily"] | None
+    requires_confirmation: bool
+    confirm_above_usd: float
+
+    @classmethod
+    def of(cls, plan: StepPlan, estimate: Estimate) -> StepEstimateOut:
+        cap = estimate.blocking
+        return cls(
+            step=plan.step,
+            images=plan.images,
+            lines=plan.lines,
+            clips=plan.clips,
+            model=plan.model,
+            estimated_usd=float(estimate.usd),
+            max_usd=float(plan.max_usd),
+            caps=[CapUsageOut.of(c) for c in estimate.caps],
+            blocking=None if cap is None else cap.scope,
+            requires_confirmation=estimate.requires_confirmation,
+            confirm_above_usd=float(estimate.confirm_above_usd),
+        )
+
+
+class EpisodeCostOut(BaseModel):
+    """What the episode cost, and what is left to pay to finish it as it is."""
+
+    spent_usd: float
+    reserved_usd: float
+    images: int
+    lines: int
+    storyboard_usd: float
+    clips: int
+    clips_usd: float
+    total_usd: float = Field(description="Spent, reserved and left to pay")
+    budget_usd: float
+
+
+# ------------------------------------------------------------------ the storyboard
+class ShotEntityOut(BaseModel):
+    entity_id: UUID
+    kind: str
+    slug: str
+    name: str
+    thumbnail_asset_id: UUID | None
+
+
+class ProductionJobOut(BaseModel):
+    """The last thing asked for, when it is not there."""
+
+    generation_id: UUID
+    status: str
+    error: GenerationErrorOut | None
+
+    @classmethod
+    def of(cls, g: models.Generation | None) -> ProductionJobOut | None:
+        if g is None or g.status == "completed":
+            return None
+        return cls(
+            generation_id=g.id,
+            status=g.status,
+            error=GenerationErrorOut.model_validate(g.error) if g.error else None,
+        )
+
+
+class ShotLineOut(BaseModel):
+    line: DialogueLine
+    speaker: str
+    temporary: bool = Field(description="A ready voice: the character has none of their own")
+    silent: bool = Field(description="No model of the studio can say it")
+    audio: AssetOut | None
+    job: ProductionJobOut | None
+
+
+class StoryboardShotOut(BaseModel):
+    id: UUID
+    key: str
+    ordinal: int
+    version: int
+    status: str
+    shot: ShotIR
+    entities: list[ShotEntityOut] = Field(description="Who and what it shows, the place last")
+    image: AssetOut | None
+    fresh: bool = Field(description="The image is the one of the shot as it is now")
+    chosen: bool = Field(description="A person picked it")
+    versions: list[AssetOut] = Field(description="The images made for it, the last one first")
+    image_usd: float | None = Field(description="What drawing it again would cost")
+    job: ProductionJobOut | None
+    lines: list[ShotLineOut]
+    references: list[PlannedReferenceOut]
+    problems: list[ReferenceProblemOut]
+    findings: list[LintFinding]
+    unit_id: UUID | None = Field(description="The clip that films it")
+    unit_key: str
+
+
+class StoryboardOut(BaseModel):
+    shots: list[StoryboardShotOut]
+    animatic: AssetOut | None = Field(description="The last one made")
+    animatic_current: bool = Field(description="It is the one of the storyboard as it is")
+    findings: list[LintFinding] = Field(description="What the rules say of the whole list")
+    lab_model: str = Field(description="The image model that draws")
+
+
+class ShotImageIn(_In):
+    asset_id: UUID | None = Field(description="Any image; null: back to the last one made")
+
+
+# ------------------------------------------------------------------ clips and takes
+class TakeOut(BaseModel):
+    id: UUID
+    unit_id: UUID
+    generation_id: UUID
+    parent_take_id: UUID | None
+    operator: str
+    status: TakeStatus
+    current: bool = Field(description="It answers the clip's request as it is now")
+    clip: AssetOut | None
+    instruction: str = Field(description="What the person asked of this one")
+    cost_usd: float
+    confidence: float | None
+    error: GenerationErrorOut | None
+    created_by: str
+    created_at: datetime
+
+    @classmethod
+    def of(
+        cls,
+        take: models.Take,
+        generation: models.Generation,
+        unit: models.GenerationUnit,
+        clip: models.Asset | None,
+    ) -> TakeOut:
+        return cls(
+            id=take.id,
+            unit_id=take.unit_id,
+            generation_id=take.generation_id,
+            parent_take_id=take.parent_take_id,
+            operator=take.operator,
+            status=take.status,
+            current=take.cache_key == unit.cache_key,
+            clip=None if clip is None else AssetOut.of(clip),
+            instruction=generation.instruction,
+            cost_usd=float(generation.cost_usd),
+            confidence=take.take_confidence,
+            error=GenerationErrorOut.model_validate(generation.error) if generation.error else None,
+            created_by=generation.created_by,
+            created_at=take.created_at,
+        )
+
+
+class ReviewIn(_In):
+    """A person's word on something the studio made."""
+
+    item_type: Literal["take"]
+    item_id: UUID
+    verdict: Literal["accept", "reject"]
+    reasons: list[str] = Field(default=[], max_length=20)
+    note: str | None = Field(default=None, max_length=2000)
 
 
 class UnitOut(BaseModel):
@@ -63,7 +421,6 @@ class UnitOut(BaseModel):
         estimate: EstimateOut | None,
     ) -> UnitOut:
         row, unit, plan = compiled.row, compiled.unit, compiled.plan
-        tags = tags_by_asset(plan.references)
         return cls(
             id=row.id,
             episode_id=row.episode_id,
@@ -75,23 +432,49 @@ class UnitOut(BaseModel):
             backend_id=row.backend_id,
             prompt=compiled.spec.prompt,
             cache_key=row.cache_key,
-            references=[
-                PlannedReferenceOut(
-                    reference=r,
-                    tag=tags[r.item.asset_id],
-                    asset=AssetOut.of(assets[r.item.asset_id]),
-                    entity_name=names.get(r.item.entity.entity_id) if r.item.entity else None,
-                )
-                for r in plan.references
-            ],
-            problems=[
-                ReferenceProblemOut(
-                    code=p.code, message=p.message, blocking=p.blocking, entity_id=p.entity_id
-                )
-                for p in plan.problems
-            ],
+            references=references_of(plan, assets, names),
+            problems=problems_of(plan),
             limits=limits,
             overrides=[ReferenceOverride.model_validate(o) for o in row.reference_overrides],
             planner_version=plan.planner_version,
             estimate=estimate,
         )
+
+
+class ClipOut(BaseModel):
+    """A clip of the episode and everything made for it."""
+
+    unit: UnitOut
+    launched: bool = Field(description="Asked for, as it is now")
+    after: str | None = Field(description="It starts from the last image of this clip")
+    waits_for_previous: bool = Field(description="Launched, until that clip is chosen")
+    takes: list[TakeOut] = Field(description="The last one first")
+
+
+class ClipsOut(BaseModel):
+    clips: list[ClipOut]
+    model: str = Field(description="The video model that films, by its name")
+
+
+def references_of(
+    plan: UnitReferencePlan, assets: Mapping[UUID, models.Asset], names: Mapping[UUID, str]
+) -> list[PlannedReferenceOut]:
+    tags = tags_by_asset(plan.references)
+    return [
+        PlannedReferenceOut(
+            reference=r,
+            tag=tags[r.item.asset_id],
+            asset=AssetOut.of(assets[r.item.asset_id]),
+            entity_name=names.get(r.item.entity.entity_id) if r.item.entity else None,
+        )
+        for r in plan.references
+    ]
+
+
+def problems_of(plan: UnitReferencePlan) -> list[ReferenceProblemOut]:
+    return [
+        ReferenceProblemOut(
+            code=p.code, message=p.message, blocking=p.blocking, entity_id=p.entity_id
+        )
+        for p in plan.problems
+    ]

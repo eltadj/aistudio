@@ -1,0 +1,115 @@
+"""Where an episode is, in one answer: what the studio is doing, and what it waits for from a
+person (docs/plan.md 17; ticket M5-08). Read from the database, never stored."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Literal
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from studio_core.db import models
+from studio_core.production.shotlist import is_drawn
+from studio_core.production.state import BuildState, Step
+from studio_core.production.take_state import UNDER_WAY
+
+if TYPE_CHECKING:
+    from studio_core.deps import StudioDeps
+
+Wait = Literal[
+    "script",  # ask for the script
+    "answer",  # the canon says otherwise: choose a way out
+    "script_gate",
+    "shots",  # ask for the shot list
+    "storyboard",  # launch the key images that are missing
+    "animatic_gate",
+    "clips",  # launch the clips that are missing
+    "takes",  # choose or refuse the clips that are ready
+    "final_gate",
+]
+
+
+@dataclass(frozen=True)
+class Situation:
+    doing: Step | None = None
+    waits: Wait | None = None
+    done: int = 0  # of `total`: images and lines, or clips
+    total: int = 0
+
+
+def waits_of(episode: models.Episode) -> Wait | None:
+    """The same for a list of episodes, from the stage alone."""
+    stage: dict[str, Wait] = {
+        "draft": "script",
+        "script_review": "script_gate",
+        "blocking": "storyboard",
+        "animatic_review": "animatic_gate",
+        "generating": "clips",
+        "final_review": "final_gate",
+    }
+    return stage.get(episode.status)
+
+
+async def situation(deps: StudioDeps, session: AsyncSession, episode: models.Episode) -> Situation:
+    state = BuildState.read(episode)
+    match episode.status:
+        case "draft":
+            return Situation(waits="answer" if state.conflict else "script")
+        case "planning":
+            return Situation(doing="script")
+        case "script_review":
+            return Situation(waits="script_gate")
+        case "publishing":
+            return Situation(doing="publication")
+        case "final_review":
+            return Situation(waits="final_gate")
+        case "generating":
+            return await _clips(deps, session, episode)
+        case "blocking" | "animatic_review":
+            pass
+        case _:
+            return Situation()
+    if not is_drawn(episode, state):
+        asked = "shots" in state.asked
+        return Situation(doing="shots" if asked else None, waits=None if asked else "shots")
+    boards = deps.storyboards(session)
+    board = await boards.plan(episode.id)
+    sounds = [s for c in board.cards for s in c.sounds if s.spec is not None]
+    done = sum(c.made is not None for c in board.cards) + sum(s.made is not None for s in sounds)
+    total = len(board.cards) + len(sounds)
+    if board.jobs():
+        return Situation(doing="storyboard", done=done, total=total)
+    if not (board.drawn and board.heard):
+        return Situation(waits="storyboard", done=done, total=total)
+    if await boards.animatic(episode.id, board) is None or episode.status == "blocking":
+        failed = state.problem is not None and state.problem.step == "animatic"
+        return Situation(doing=None if failed else "animatic", done=done, total=total)
+    return Situation(waits="animatic_gate", done=done, total=total)
+
+
+async def _clips(deps: StudioDeps, session: AsyncSession, episode: models.Episode) -> Situation:
+    units = await deps.compiler(session).units(episode.id)
+    known = await deps.takes(session).of_units([u.id for u in units])
+    working = ready = missing = 0
+    for unit in units:
+        takes = known[unit.id]
+        launched = unit.launched_key != "" and unit.launched_key == unit.cache_key
+        if takes and takes[0].status in (*UNDER_WAY, "provider_failed"):
+            working += 1
+        elif unit.status == "approved":
+            continue
+        elif any(t.status == "needs_review" for t in takes):
+            ready += 1
+        elif launched:
+            working += 1
+        else:
+            missing += 1
+    return Situation(
+        doing="clips" if working else None,
+        waits="takes" if ready else "clips" if missing else None,
+        done=sum(u.status == "approved" for u in units),
+        total=len(units),
+    )
+
+
+__all__ = ["Situation", "Wait", "situation", "waits_of"]

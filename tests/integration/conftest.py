@@ -37,6 +37,7 @@ class RecordingLauncher:
     sheets: list[tuple[uuid.UUID, list[uuid.UUID]]] = field(default_factory=list)
     signals: list[tuple[uuid.UUID, str]] = field(default_factory=list)
     autopilots: list[uuid.UUID] = field(default_factory=list)
+    episodes: list[uuid.UUID] = field(default_factory=list)  # woken
     sent: list[tuple[str, ...]] = field(default_factory=list)  # (workflow id, signal, args…)
     paused: bool = False
 
@@ -62,6 +63,11 @@ class RecordingLauncher:
         if self.down:
             raise OrchestratorUnavailable("cannot reach Temporal: connection refused")
         self.autopilots.append(run_id)
+
+    async def wake_episode(self, episode_id: uuid.UUID) -> None:
+        if self.down:
+            raise OrchestratorUnavailable("cannot reach Temporal: connection refused")
+        self.episodes.append(episode_id)
 
     async def signal(self, workflow_id: str, signal: str, *args: str) -> bool:
         self.sent.append((workflow_id, signal, *args))

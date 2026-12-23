@@ -46,7 +46,7 @@ async def marked(
     return list(await session.scalars(stmt))
 
 
-async def _files(session: AsyncSession, ids: Sequence[UUID]) -> dict[UUID, models.Asset]:
+async def output_files(session: AsyncSession, ids: Sequence[UUID]) -> dict[UUID, models.Asset]:
     """The first file of each generation that is not refused."""
     if not ids:
         return {}
@@ -76,7 +76,7 @@ async def key_images(
         if asset_id in assets
     }
     done = await marked(session, episode.id, STORYBOARD, statuses=("completed",))
-    files = await _files(session, [g.id for g in done])
+    files = await output_files(session, [g.id for g in done])
     for shot, key in wanted.items():
         if shot in found:
             continue
@@ -91,7 +91,7 @@ async def key_images(
 async def spoken(session: AsyncSession, episode_id: UUID, keys: Sequence[str]) -> dict[str, Made]:
     """The sounds already made for these lines, by key: nothing said twice is paid twice."""
     done = await marked(session, episode_id, LINE, statuses=("completed",))
-    files = await _files(session, [g.id for g in done])
+    files = await output_files(session, [g.id for g in done])
     found: dict[str, Made] = {}
     for g in done:
         key = str((g.sheet or {}).get("key", ""))
@@ -100,4 +100,4 @@ async def spoken(session: AsyncSession, episode_id: UUID, keys: Sequence[str]) -
     return found
 
 
-__all__ = ["LINE", "STORYBOARD", "Made", "key_images", "marked", "spoken"]
+__all__ = ["LINE", "STORYBOARD", "Made", "key_images", "marked", "output_files", "spoken"]

@@ -319,7 +319,7 @@ class EpisodeBuild:
         log.warning("episode.step_failed", episode_id=str(episode_id), step=step, error=str(exc))
 
     # ------------------------------------------------------------------ stopping
-    async def stop(self, episode_id: UUID) -> None:
+    async def stop(self, episode_id: UUID, *, keep_mode: bool = False) -> None:
         """What waits is given up and costs nothing; what a provider was asked for finishes.
         The Autopilot hands the episode back."""
         async with self.deps.db.session() as s:
@@ -328,7 +328,7 @@ class EpisodeBuild:
             state.asked = [i for i in state.asked if i == "publication"]
             if row.episode.status == "planning":
                 row.episode.status = state.before
-            if row.episode.mode == "autopilot":
+            if row.episode.mode == "autopilot" and not keep_mode:
                 row.episode.mode = "copilot"
             state.write(row.episode)
             takes = self.deps.takes(s)

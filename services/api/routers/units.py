@@ -6,36 +6,29 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from sqlalchemy import select
 
 from services.api.deps import (
-    AssetServiceDep,
     BackendsDep,
     BudgetGuardDep,
     GenerationServiceDep,
+    LauncherDep,
     SessionDep,
     UiConfigDep,
     require_user,
 )
 from services.api.production_schemas import ReferenceOverridesIn, UnitOut
 from services.api.schemas import EstimateOut, ReferenceLimitsOut
+from services.api.studio import StudioDep, nudge
 from studio_core.db import models
 from studio_core.production.compile import CompiledUnit, EpisodeCompiler
 
 router = APIRouter(tags=["production"], dependencies=[Depends(require_user)])
 
 
-def get_compiler(
-    request: Request, session: SessionDep, assets: AssetServiceDep, backends: BackendsDep
-) -> EpisodeCompiler:
-    return EpisodeCompiler(
-        session,
-        assets=assets,
-        backends=backends,
-        lab=request.app.state.lab_presets.references,
-        production=request.app.state.production_config,
-    )
+def get_compiler(session: SessionDep, deps: StudioDep) -> EpisodeCompiler:
+    return deps.compiler(session)
 
 
 CompilerDep = Annotated[EpisodeCompiler, Depends(get_compiler)]
@@ -99,6 +92,7 @@ async def get_unit(
 async def set_reference_overrides(
     unit_id: UUID,
     body: ReferenceOverridesIn,
+    launcher: LauncherDep,
     compiler: CompilerDep,
     session: SessionDep,
     backends: BackendsDep,
@@ -109,4 +103,6 @@ async def set_reference_overrides(
     """Remove, replace, add or pin references of a clip. They are applied after the automatic
     choice and kept from one compilation to the next; only this clip has to be made again."""
     compiled = await compiler.set_overrides(unit_id, body.overrides)
+    episode = await session.get_one(models.Episode, compiled.row.episode_id)
+    await nudge(session, launcher, episode)
     return await unit_out(compiled, session, backends, generations, guard, ui)
