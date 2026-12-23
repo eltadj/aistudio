@@ -32,6 +32,14 @@ async function routeLibrary(page: Page): Promise<URL[]> {
     const response = await route.fetch({ url: url.toString() });
     const body = await response.json();
     type Card = { slug: string; tags: string[] };
+    // Gus has none: an episode made by another spec may have given him one.
+    const none = {
+      thumbnail_asset_id: null,
+      image_asset_id: null,
+      references: 0,
+      anchors: 0,
+      candidates: 0,
+    };
     const items = body.items.map((e: Card) =>
       e.slug === "mira"
         ? {
@@ -43,7 +51,7 @@ async function routeLibrary(page: Page): Promise<URL[]> {
             references: 3,
             anchors: 1,
           }
-        : e,
+        : { ...e, ...(e.slug === "gus" ? none : {}) },
     );
     const kept = items.filter(
       (e: Card) => DEMO.includes(e.slug) && tags.every((t) => e.tags.includes(t)),
