@@ -44,6 +44,7 @@ AUTOPILOT_THINK = "autopilot_think"  # a step Claude does: the profile, the rank
 AUTOPILOT_FINISH = "autopilot_finish"  # cancelled, or taken over
 UNIT_NEXT = "unit_next"  # what the clip needs now, read from its takes
 UNIT_PERCEIVE = "unit_perceive"  # the clip is there: its last image, its checks
+UNIT_REPAIR = "unit_repair"  # it failed them, in Autopilot: a repair, or a person
 EPISODE_NEXT = "episode_next"  # what can start now, read from the database
 EPISODE_THINK = "episode_think"  # a step Claude does: the script, the shot list
 EPISODE_MAKE = "episode_make"  # a step the studio does: the animatic, the publication
@@ -251,7 +252,7 @@ class GenerateUnitInput:
 class UnitStep:
     """What a clip needs now. `outcome` at the end: the state of its last take."""
 
-    do: Literal["generate", "perceive", "end"]
+    do: Literal["generate", "perceive", "repair", "end"]
     take_id: str | None = None
     generation_id: str | None = None
     outcome: str = ""

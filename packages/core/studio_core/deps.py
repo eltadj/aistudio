@@ -4,6 +4,7 @@ its decisions read. Built once per process (the worker), or per test."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,11 +25,14 @@ from studio_core.lab.assist import AssistService
 from studio_core.lab.generations import GenerationService
 from studio_core.lab.runner import LabDeps
 from studio_core.lab.voices import VoiceStudio
+from studio_core.perception.identity import Tracker
 from studio_core.perception.speech import Transcriber
 from studio_core.production.compile import EpisodeCompiler
 from studio_core.production.enrich import Enrichment
 from studio_core.production.montage import MontageService
 from studio_core.production.perceive import Perception
+from studio_core.production.quality import QualityControl
+from studio_core.production.repairs import Repairs
 from studio_core.production.script import ScriptService
 from studio_core.production.shotlist import ShotListService
 from studio_core.production.storyboard import StoryboardService
@@ -52,6 +56,7 @@ class StudioDeps(LabDeps):
     voices: VoicesConfig | None = None
     qc: QcConfig | None = None
     transcriber: Transcriber | None = None
+    tracker: Tracker | None = None  # figures followed on a GPU (infra/modal/track.py)
     agent_max_turns: int = 12
 
     def assets(self, session: AsyncSession) -> AssetService:
@@ -118,6 +123,8 @@ class StudioDeps(LabDeps):
             config=self.production.takes,
             media=self.media,
             transcriber=self.transcriber,
+            verdict=self.qc.verdict if self.qc else None,
+            judging=lambda s: self.quality().price(s) if self.qc else Decimal(0),
         )
 
     def enrichment(self) -> Enrichment:
@@ -125,6 +132,12 @@ class StudioDeps(LabDeps):
 
     def montage(self) -> MontageService:
         return MontageService(self)
+
+    def quality(self) -> QualityControl:
+        return QualityControl(self)
+
+    def repairs(self) -> Repairs:
+        return Repairs(self)
 
     def perception(self) -> Perception:
         return Perception(self)

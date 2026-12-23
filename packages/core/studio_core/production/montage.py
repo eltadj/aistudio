@@ -76,6 +76,7 @@ class Kept:
     take: models.Take
     clip: models.Asset
     shots: tuple[tuple[UUID, ShotIR], ...]
+    cuts: tuple[float, ...] = ()  # when each shot starts, as the checks of the clip read it
 
     def lines(self) -> list[DialogueLine]:
         return [line for _, shot in self.shots for line in shot.dialogue]
@@ -172,7 +173,8 @@ class MontageService:
                 continue
             ir = GenerationUnitIR.model_validate(unit.unit_ir)
             shots = tuple(zip(unit.shot_ids, ir.shots, strict=True))
-            found.append(Kept(unit, take, clip, shots))
+            cuts = await takes.cuts(take, unit.shot_ids)
+            found.append(Kept(unit, take, clip, shots, cuts))
         return found, bool(units) and len(found) == len(units)
 
     async def plan(self, s: AsyncSession, episode_id: UUID) -> MontagePlan:
@@ -199,6 +201,7 @@ class MontageService:
                             [str(i), shot.duration_s, [[x.line_id, x.text] for x in shot.dialogue]]
                             for i, shot in k.shots
                         ],
+                        **({"cuts": list(k.cuts)} if k.cuts else {}),
                     }
                     for k in kept
                 ],
@@ -373,6 +376,7 @@ class MontageService:
                         for i, shot in k.shots
                     ),
                     speech_end_s=max(heard, default=None),
+                    cuts=k.cuts,
                 )
             )
             spoken.append((k.clip.id, said))

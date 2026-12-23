@@ -28,11 +28,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel
 
 from studio_core.config import MediaConfig
-from studio_core.errors import ProviderError
+from studio_core.errors import MediaError, ProviderError
 from studio_core.ir.lab import GenerationSpec
 from studio_core.media.fingerprint import (
     RGB,
@@ -315,7 +316,7 @@ class FakeVideoBackend:
             (x, y, w, h, grey(v))
             for v, (x, y, w, h) in zip(paint.band, band_cells(width, height), strict=True)
         ]
-        comment = paint.metadata[TEXT_KEY]
+        comment = await self._as_said(body, paint.metadata[TEXT_KEY])
         key = hashlib.sha256(
             json.dumps(
                 [CLIP_FORMAT, width, height, body["duration"], fps, paint.colour, comment]
@@ -339,6 +340,19 @@ class FakeVideoBackend:
         await asyncio.to_thread(dest.parent.mkdir, parents=True, exist_ok=True)
         await asyncio.to_thread(shutil.copyfile, cached, dest)
         return dest
+
+    async def _as_said(self, body: Mapping[str, Any], comment: str) -> str:
+        """A changed clip keeps its words, as the models leave the sound alone: what its source
+        says it holds is read there, when it is in a store of this machine."""
+        url = str(body.get("source", {}).get("url", ""))
+        if body["operation"] != "edit" or urlsplit(url).hostname not in ("localhost", "127.0.0.1"):
+            return comment
+        try:
+            before = json.loads(await self.media.comment(url) or "{}")
+        except (MediaError, json.JSONDecodeError):
+            return comment
+        said = before.get("said")
+        return json.dumps(json.loads(comment) | {"said": said}) if said else comment
 
     def cost_of(self, handle: JobHandle) -> float:
         """What the job would be billed: nothing for a failure, estimate x cost_factor else."""

@@ -148,7 +148,7 @@ class StoryboardService:
         last: dict[str, models.Generation] = {}
         for g in asked:  # newest first
             last.setdefault(str((g.sheet or {}).get("key", "")), g)
-        lines = await self._sounds(row, stills)
+        lines = await self.sounds(row, [line for x in stills for line in x.shot.dialogue])
         said = await spoken(self.session, episode_id, [s.key for s in lines.values() if s.key])
         cards = []
         for still in stills:
@@ -176,9 +176,8 @@ class StoryboardService:
             )
         return Storyboard(cards)
 
-    async def _sounds(self, row: EpisodeRow, stills: Sequence[Still]) -> dict[str, Sound]:
+    async def sounds(self, row: EpisodeRow, lines: Sequence[DialogueLine]) -> dict[str, Sound]:
         """How each line is said, by line id."""
-        lines = [line for s in stills for line in s.shot.dialogue]
         speakers = list(dict.fromkeys(line.speaker.entity_id for line in lines))
         e = models.Entity
         names = {

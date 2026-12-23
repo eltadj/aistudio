@@ -224,6 +224,50 @@ class Renderer:
         )
         return dst
 
+    async def assemble(
+        self, parts: Sequence[tuple[Path, float, float]], dst: Path, *, like: int = 0
+    ) -> Path:
+        """Stretches of clips (file, from, to, in seconds) as one clip of the size and the pace
+        of one of them, `like`: a shot put back in its clip, an end made again, a beginning kept
+        (M6)."""
+        first = await self.media.probe(parts[like][0])
+        fps, width, height = first.fps or self.config.fps, first.width, first.height
+        fade = self.config.fade_ms / 1000
+        inputs: list[str] = []
+        graph: list[str] = []
+        for n, (path, start, end) in enumerate(parts):
+            inputs += ["-i", str(path)]
+            length = max(round((end - start) * float(fps)), 1) / float(fps)
+            keep = f"duration={length:.6f}"
+            graph.append(
+                f"[{n}:v]trim=start={start:.6f}:end={end:.6f},setpts=PTS-STARTPTS,"
+                f"scale={width}:{height}:force_original_aspect_ratio=decrease:flags=lanczos,"
+                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},"
+                f"tpad=stop=-1:stop_mode=clone,trim={keep},setpts=PTS-STARTPTS,"
+                f"format=yuv420p[v{n}]"
+            )
+            info = await self.media.probe(path)
+            heard = (
+                f"[{n}:a]atrim=start={start:.6f}:end={end:.6f},asetpts=PTS-STARTPTS,"
+                if info.has_audio
+                else f"anullsrc=r={SAMPLE_RATE}:cl=stereo,"
+            )
+            graph.append(
+                f"{heard}aresample={SAMPLE_RATE},aformat=channel_layouts=stereo,apad,"
+                f"atrim={keep},asetpts=PTS-STARTPTS,afade=t=in:d={fade},"
+                f"afade=t=out:st={max(length - fade, 0):.4f}:d={fade}[a{n}]"
+            )
+        chain = "".join(f"[v{n}][a{n}]" for n in range(len(parts)))
+        graph.append(f"{chain}concat=n={len(parts)}:v=1:a=1[v][a]")
+        await self._ffmpeg(
+            *(*inputs, "-filter_complex", ";".join(graph), "-map", "[v]", "-map", "[a]"),
+            *("-c:v", "libx264", "-preset", self.config.working.preset),
+            *("-crf", str(self.config.working.crf), *_BT709, "-r", str(fps)),
+            *("-c:a", "aac", "-b:a", "192k", "-map_metadata", str(like), "-movflags", "+faststart"),
+            str(dst),
+        )
+        return dst
+
     # ------------------------------------------------------------------ the files
     async def render(
         self,

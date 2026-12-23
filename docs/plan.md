@@ -2787,7 +2787,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | M6-03 | Juge VLM des prédicats (JSON strict) | FakeLLM en CI ; jeu de 20 images labellisées évalué à la main. État : livré le 23 décembre 2026 |
 | M6-04 | ASR WhisperX, comparaison au script, attribution des locuteurs | WAV de test avec réplique fausse = `DIALOGUE_MISMATCH`. État : livré le 23 décembre 2026 (écoute de fal Scribe v2) |
 | M6-05 | Agrégation des défauts et `take_confidence` (heuristique initiale) | Lignes `qc_checks` et `defects` écrites ; confiance entre 0 et 1. État : livré le 23 décembre 2026 |
-| M6-06 | Opérateurs de réparation (edit, trim\_continue, redub, regenerate\_shot, regenerate\_unit) | Chaque opérateur crée une prise enfant liée à sa source |
+| M6-06 | Opérateurs de réparation (edit, trim\_continue, redub, regenerate\_shot, regenerate\_unit) | Chaque opérateur crée une prise enfant liée à sa source. État : livré le 23 décembre 2026 |
 | M6-07 | Planificateur de réparation intégré à `GenerateUnitWorkflow` | Test : défaut → édition → QC OK ; profondeur max respectée puis escalade en revue |
 | M6-08 | `SeedanceBackend` (second back end) | Suite de contrat paramétrée passe |
 
