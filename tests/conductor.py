@@ -38,8 +38,7 @@ async def make_clip(deps: StudioDeps, unit_id: UUID) -> None:
             await make_generation(deps, UUID(step.generation_id))
         elif step.do == "perceive":
             assert step.take_id is not None
-            async with deps.db.session() as s:
-                await deps.takes(s).perceive(UUID(step.take_id))
+            await deps.perception().take(UUID(step.take_id))
         else:
             return
 

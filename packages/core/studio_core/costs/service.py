@@ -26,8 +26,18 @@ from studio_core.providers.pricing import PriceBook, Rate, usd4
 
 _ZERO = Decimal(0)
 _TOLERANCE = Decimal("0.0001")
-UNIT_OF_LEDGER = {"seconds": "second", "images": "image", "characters": "1k_chars"}
-_UNIT_FR = {"seconds": "s", "images": "image(s)", "characters": "caractères"}
+UNIT_OF_LEDGER = {
+    "seconds": "second",
+    "minutes": "minute",
+    "images": "image",
+    "characters": "1k_chars",
+}
+_UNIT_FR = {
+    "seconds": "s",
+    "minutes": "min",
+    "images": "image(s)",
+    "characters": "caractères",
+}
 
 
 def money(value: Decimal) -> str:

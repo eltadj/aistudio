@@ -15,6 +15,7 @@ from studio_core.config import (
     LintConfig,
     LLMConfig,
     ProductionConfig,
+    QcConfig,
     UiConfig,
     VoicesConfig,
 )
@@ -23,7 +24,11 @@ from studio_core.lab.assist import AssistService
 from studio_core.lab.generations import GenerationService
 from studio_core.lab.runner import LabDeps
 from studio_core.lab.voices import VoiceStudio
+from studio_core.perception.speech import Transcriber
 from studio_core.production.compile import EpisodeCompiler
+from studio_core.production.enrich import Enrichment
+from studio_core.production.montage import MontageService
+from studio_core.production.perceive import Perception
 from studio_core.production.script import ScriptService
 from studio_core.production.shotlist import ShotListService
 from studio_core.production.storyboard import StoryboardService
@@ -45,6 +50,8 @@ class StudioDeps(LabDeps):
     production: ProductionConfig | None = None
     lint: LintConfig | None = None
     voices: VoicesConfig | None = None
+    qc: QcConfig | None = None
+    transcriber: Transcriber | None = None
     agent_max_turns: int = 12
 
     def assets(self, session: AsyncSession) -> AssetService:
@@ -110,4 +117,14 @@ class StudioDeps(LabDeps):
             compiler=self.compiler(session),
             config=self.production.takes,
             media=self.media,
+            transcriber=self.transcriber,
         )
+
+    def enrichment(self) -> Enrichment:
+        return Enrichment(self)
+
+    def montage(self) -> MontageService:
+        return MontageService(self)
+
+    def perception(self) -> Perception:
+        return Perception(self)

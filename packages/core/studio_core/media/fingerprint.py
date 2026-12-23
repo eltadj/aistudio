@@ -155,6 +155,16 @@ def png_text(data: bytes) -> dict[str, str]:
     return found
 
 
+def with_png_text(data: bytes, text: Mapping[str, str]) -> bytes:
+    """The same PNG with these tEXt chunks, right after its header."""
+    header, *rest = _png_chunks(data)
+    said = [
+        (b"tEXt", key.encode("latin-1") + b"\x00" + value.encode("latin-1"))
+        for key, value in text.items()
+    ]
+    return PNG_SIGNATURE + b"".join(png_chunk(kind, body) for kind, body in [header, *said, *rest])
+
+
 def _paeth(a: int, b: int, c: int) -> int:
     p = a + b - c
     pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
@@ -241,9 +251,10 @@ def fake_metadata(
     index: int,
     references: Sequence[str],
     roles: Sequence[str] | None = None,
+    said: Sequence[Mapping[str, object]] = (),
 ) -> dict[str, str]:
     """The `studio:fake` text of a fake output; `roles` (one per reference: identity,
-    keyframe, style…) when known."""
+    keyframe, style…) when known; `said`: the lines a clip claims to hold, with their time."""
     body: dict[str, object] = {
         "spec_hash": spec_hash,
         "index": index,
@@ -251,4 +262,6 @@ def fake_metadata(
     }
     if roles is not None:
         body["roles"] = list(roles)
+    if said:
+        body["said"] = [dict(line) for line in said]
     return {TEXT_KEY: json.dumps(body, separators=(",", ":"))}

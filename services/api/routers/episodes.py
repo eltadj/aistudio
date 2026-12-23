@@ -27,16 +27,23 @@ from services.api.deps import (
 from services.api.idempotency import IdempotencyDep
 from services.api.launching import check_launch
 from services.api.production_schemas import (
+    CaptionOut,
     ClipOut,
     ClipsOut,
+    CutOut,
     EpisodeCardOut,
     EpisodeCostOut,
     EpisodeIn,
     EpisodeOut,
     EpisodePatch,
     EpisodesOut,
+    ExportFileOut,
     GateIn,
+    MontageOut,
+    MontagePatch,
+    OpeningOut,
     ProductionJobOut,
+    ProposedReferenceOut,
     ReviewIn,
     ScriptIn,
     ShotEntityOut,
@@ -60,10 +67,12 @@ from studio_core.deps import StudioDeps
 from studio_core.errors import InvalidInput
 from studio_core.ir.lab import ReferenceOverride
 from studio_core.lab.explorations import ExplorationService
+from studio_core.lab.generations import FROM_TAKE
 from studio_core.lab.orchestration import CANCEL_SIGNAL, episode_build_workflow_id
 from studio_core.ledger.branches import BranchService
 from studio_core.production.build import EpisodeBuild
 from studio_core.production.episodes import EpisodeService
+from studio_core.production.montage import OPENINGS
 from studio_core.production.pictures import STORYBOARD, key_images, marked, output_files
 from studio_core.production.script import EpisodeRow, episode_row, story_of, target_of
 from studio_core.production.shotlist import is_drawn
@@ -608,6 +617,100 @@ async def get_clips(
             )
         )
     return ClipsOut(clips=clips, model=model.label or model.backend_id)
+
+
+@router.get("/episodes/{episode_id}/montage", response_model=MontageOut)
+async def get_montage(episode_id: UUID, session: SessionDep, deps: StudioDep) -> MontageOut:
+    """The film with its three openings, then the files to publish and what the episode gives
+    back to the library."""
+    service = deps.montage()
+    view = await service.view(session, episode_id)
+    state = BuildState.read((await episode_row(session, episode_id)).episode)
+    a = models.Asset
+    ids = [*view.previews.values(), *view.files.values()]
+    assets = {x.id: x for x in await session.scalars(select(a).where(a.id.in_(ids)))}
+    film = view.montage.timeline if view.montage else None
+    starts = film.starts() if film else []
+    names = {f.key: f.name for f in view.plan.files}
+    return MontageOut(
+        complete=view.plan.complete,
+        fps=service.config.fps,
+        aspect=view.plan.aspect,
+        seconds=film.seconds if film else 0,
+        cuts=[
+            CutOut(
+                shot_id=cut.shot_id,
+                key=cut.key,
+                unit_key=cut.unit_key,
+                start_s=start / film.fps,
+                seconds=cut.frames / film.fps,
+                lines=list(cut.lines),
+            )
+            for cut, start in zip(film.cuts, starts, strict=True)
+        ]
+        if film
+        else [],
+        captions=[
+            CaptionOut(start_s=c.start_s, end_s=c.end_s, lines=list(c.lines))
+            for c in (view.montage.captions if view.montage else ())
+        ],
+        openings=[
+            OpeningOut(
+                key=key,
+                preview=AssetOut.of(assets[view.previews[key]]) if key in view.previews else None,
+            )
+            for key in OPENINGS
+        ],
+        opening_s=service.config.openings.seconds,
+        moment_shot_id=view.moment,
+        moment_chosen=view.plan.chosen,
+        released=view.released,
+        files=[
+            ExportFileOut(key=key, name=names[key], asset=AssetOut.of(assets[view.files[key]]))
+            for key in names
+            if key in view.files
+        ],
+        proposed=await _proposed(session, state.candidates),
+    )
+
+
+async def _proposed(session: AsyncSession, items: Sequence[UUID]) -> list[ProposedReferenceOut]:
+    ci, a, e = models.CapsuleItem, models.Asset, models.Entity
+    rows = await session.execute(
+        select(ci, a, e)
+        .join(a, a.id == ci.asset_id)
+        .join(e, e.id == ci.entity_id)
+        .where(ci.id.in_(items))
+        .order_by(e.kind, e.name, ci.created_at, ci.id)
+    )
+    return [
+        ProposedReferenceOut(
+            item_id=item.id,
+            entity_id=entity.id,
+            entity_name=entity.name,
+            status=item.status,
+            asset=AssetOut.of(asset),
+            shot_key=item.attrs[FROM_TAKE]["shot"],
+            identity=(item.scores or {}).get("identity"),
+        )
+        for item, asset, entity in rows
+    ]
+
+
+@router.patch("/episodes/{episode_id}/montage", response_model=EpisodeOut)
+async def change_montage(
+    episode_id: UUID,
+    body: MontagePatch,
+    session: SessionDep,
+    deps: StudioDep,
+    episodes: EpisodesDep,
+    launcher: LauncherDep,
+    user: HumanDep,
+) -> EpisodeOut:
+    """The shot the third opening starts on. Free: only that opening is made again."""
+    await episodes.set_moment(episode_id, body.moment_shot_id)
+    await wake(session, launcher, deps, episode_id)
+    return await episode_out(session, deps, episode_id)
 
 
 @router.get("/shots/{shot_id}/takes", response_model=list[TakeOut])

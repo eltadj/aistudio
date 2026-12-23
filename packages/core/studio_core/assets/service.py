@@ -48,6 +48,9 @@ MIME_RE = re.compile(r"^[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*$")
 
 _KIND_BY_MIME: dict[str, AssetKind] = {
     "application/json": "json",
+    "application/x-otio+json": "timeline",
+    "application/x-subrip": "text",
+    "application/zip": "timeline",
     "model/gltf-binary": "mesh",
     "model/gltf+json": "mesh",
     "model/obj": "mesh",
@@ -63,15 +66,20 @@ _EXTENSIONS = {
     "image/jpeg": "jpg",
     "image/png": "png",
     "image/webp": "webp",
+    "image/gif": "gif",
     "video/mp4": "mp4",
     "video/quicktime": "mov",
     "video/webm": "webm",
     "audio/mpeg": "mp3",
     "audio/wav": "wav",
     "audio/x-wav": "wav",
+    "audio/mp4": "m4a",
     "model/gltf-binary": "glb",
     "model/gltf+json": "gltf",
     "application/json": "json",
+    "application/x-otio+json": "otio",
+    "application/x-subrip": "srt",
+    "application/zip": "zip",
     "text/plain": "txt",
 }
 
@@ -386,21 +394,9 @@ class AssetService:
         return StoredAsset(asset, created=True)
 
 
-_EXTENSIONS = {
-    "image/png": "png",
-    "image/jpeg": "jpg",
-    "image/webp": "webp",
-    "image/gif": "gif",
-    "video/mp4": "mp4",
-    "video/webm": "webm",
-    "audio/mpeg": "mp3",
-    "audio/wav": "wav",
-    "audio/x-wav": "wav",
-    "application/json": "json",
-}
-
-
 def download_name(asset: models.Asset) -> str:
-    """ "image-3f2a7c19e0d8.png": the kind and the start of the hash, ASCII only."""
-    extension = _EXTENSIONS.get(asset.mime, "bin")
-    return f"{asset.kind}-{asset.sha256[:12]}.{extension}"
+    """Its own name when it was given one ("ep14-moment-fort.mp4"), else its kind and the start
+    of its hash ("image-3f2a7c19e0d8.png"). ASCII only."""
+    if isinstance(name := asset.meta.get("filename"), str) and name.isascii():
+        return name
+    return f"{asset.kind}-{asset.sha256[:12]}.{extension(asset.mime)}"

@@ -3,7 +3,8 @@
     open      a take and its generation, priced on the request of the moment
     step      what the clip needs now, read from its last take: GenerateUnitWorkflow asks this
               between two steps, so a restarted worker carries on from the database
-    perceive  the clip is stored: its last image is kept for the clip that continues it
+    perceiving, perceived   the clip is stored, then read (`production/perceive.py`): its last
+              image is kept for the clip that continues it
     choose    a person keeps this take: its shots are approved, the others are set aside
     refuse    a person does not want it
 
@@ -35,7 +36,9 @@ from studio_core.lab.jobs import announce
 from studio_core.lab.orchestration import UnitStep
 from studio_core.logging import get_logger
 from studio_core.media import MediaTools
+from studio_core.perception.speech import Transcriber
 from studio_core.production.compile import CompiledUnit, EpisodeCompiler
+from studio_core.production.perceive import price_of_hearing
 from studio_core.production.take_state import UNDER_WAY, TakeStatus, move
 
 log = get_logger("production.takes")
@@ -50,6 +53,16 @@ class ClipLaunch:
     clips: list[CompiledUnit]
     usd: Decimal
     instruction: str = ""
+
+
+@dataclass(frozen=True)
+class ToPerceive:
+    """A stored clip to read (`production/perceive.py`), out of any transaction."""
+
+    take_id: UUID
+    episode_id: UUID
+    clip: models.Asset
+    unit: GenerationUnitIR
 
 
 @dataclass(frozen=True)
@@ -71,6 +84,7 @@ class TakeService:
         compiler: EpisodeCompiler,
         config: TakesConfig,
         media: MediaTools | None = None,
+        transcriber: Transcriber | None = None,
     ) -> None:
         self.session = session
         self.assets = assets
@@ -78,6 +92,7 @@ class TakeService:
         self.compiler = compiler
         self.config = config
         self.media = media
+        self.transcriber = transcriber
         self.graph = BuildGraph(session)
 
     # ------------------------------------------------------------------ reading
@@ -185,7 +200,9 @@ class TakeService:
         priced = [
             await self.generations.price(self.compiler.asked(c.spec, instruction)) for c in clips
         ]
-        return ClipLaunch(clips, sum((p.usd for p in priced), Decimal(0)), instruction)
+        heard = [price_of_hearing(self.transcriber, c.unit) for c in clips]
+        usd = sum((p.usd for p in priced), Decimal(0)) + sum(heard, Decimal(0))
+        return ClipLaunch(clips, usd, instruction)
 
     async def launch(self, asked: ClipLaunch, *, created_by: str) -> None:
         """Their takes, waiting for their turn. A clip that carries on from another one waits
@@ -317,17 +334,28 @@ class TakeService:
             return UnitStep("perceive", str(take.id), str(take.generation_id))
         return UnitStep("end", outcome="cancelled")
 
-    async def perceive(self, take_id: UUID) -> str:
-        """The clip is stored: keep its last image, then say what happens to it."""
+    async def perceiving(self, take_id: UUID) -> ToPerceive | str:
+        """The clip is stored: what there is to read, or the state of a take already read."""
         take = await self.get(take_id, lock=True)
         if take.status not in ("stored", "perceiving"):
-            return take.status  # an earlier attempt went further
+            return take.status
         owner = await self._owner(take.unit_id)
         if take.status == "stored":
             await self._move(owner, take, "perceiving")
         clip = await self.clip(take)
         if clip is None:  # pragma: no cover - a stored take has a clip
             raise InvalidStateTransition(f"take {take_id} has no clip")
+        unit = GenerationUnitIR.model_validate(owner.unit.unit_ir)
+        return ToPerceive(take.id, owner.episode.id, clip, unit)
+
+    async def perceived(self, take_id: UUID) -> str:
+        """The clip is read: keep its last image, then say what happens to it."""
+        take = await self.get(take_id, lock=True)
+        if take.status != "perceiving":
+            return take.status
+        owner = await self._owner(take.unit_id)
+        clip = await self.clip(take)
+        assert clip is not None
         await self.last_frame(clip)
         await self._move(owner, take, "needs_review")
         owner.unit.status = "needs_review"
@@ -466,4 +494,4 @@ def continues(unit: models.GenerationUnit) -> str | None:
     return GenerationUnitIR.model_validate(unit.unit_ir).previous_unit_id
 
 
-__all__ = ["BLOCKED", "ClipLaunch", "TakeService", "continues"]
+__all__ = ["BLOCKED", "ClipLaunch", "TakeService", "ToPerceive", "continues"]

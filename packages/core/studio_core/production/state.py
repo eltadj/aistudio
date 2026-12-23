@@ -22,7 +22,16 @@ from studio_core.providers.explain import explain
 from studio_core.realtime import StreamEvent, publish
 
 Gate = Literal["script", "animatic", "final"]
-Step = Literal["script", "shots", "storyboard", "animatic", "clips", "assembly", "publication"]
+Step = Literal[
+    "script",
+    "shots",
+    "storyboard",
+    "animatic",
+    "clips",
+    "assembly",
+    "export",
+    "publication",
+]
 EpisodeStatus = Literal[
     "draft",
     "planning",
@@ -97,6 +106,17 @@ class Contradiction(BaseModel):
     options: list[WayOut]
 
 
+class Release(BaseModel):
+    """What a published episode is, whatever the settings become: its files, by name."""
+
+    model_config = ConfigDict(frozen=True)
+
+    montage: UUID  # assets, here and below
+    moment: UUID | None = None  # a shot
+    previews: dict[str, UUID] = Field(default_factory=dict)
+    files: dict[str, UUID] = Field(default_factory=dict)
+
+
 class BuildState(BaseModel):
     """`episodes.build`."""
 
@@ -117,6 +137,9 @@ class BuildState(BaseModel):
     images: dict[str, UUID] = Field(default_factory=dict)  # by shot id: the one a person chose
     asked: list[Step] = Field(default_factory=list)  # launched by a person, not finished yet
     animatic: str = ""  # the key of the animatic a person watched and approved
+    moment: UUID | None = None  # the shot of the strong moment, when a person chose it
+    release: Release | None = None  # once published
+    candidates: list[UUID] = Field(default_factory=list)  # the references it then proposed
     publisher: str = ""  # who said yes to the finished episode
     problem: BuildProblem | None = None
     notes: dict[Gate, str] = Field(default_factory=dict)

@@ -44,19 +44,23 @@ OutputState = Literal["new", "kept", "rejected"]
 UNSET: Any = object()
 
 
+DETECTED = "detected"
+FROM_TAKE = "from_take"  # the shot, the take and the second an image was read in (M8-05)
+
+
 def split_attrs(attrs: dict[str, Any]) -> tuple[ReferenceAttrs, ReferenceAttrs | None]:
     """`generation_outputs.attrs`: what is known (preset, person) and, under `detected`, what
-    the archivist saw."""
-    known = {k: v for k, v in attrs.items() if k != "detected"}
-    detected = attrs.get("detected")
+    the archivist saw. A reference read in a clip also says which one (`FROM_TAKE`)."""
+    known = {k: v for k, v in attrs.items() if k not in (DETECTED, FROM_TAKE)}
+    detected = attrs.get(DETECTED)
     return ReferenceAttrs.model_validate(known), (
         ReferenceAttrs.model_validate(detected) if detected else None
     )
 
 
 def merge_attrs(attrs: dict[str, Any], change: ReferenceAttrs) -> dict[str, Any]:
-    """The known attrs with the fields `change` was given (a null clears one); `detected`
-    is kept as it is."""
+    """The known attrs with the fields `change` was given (a null clears one); what was
+    detected and the take of origin are kept as they are."""
     known, _ = split_attrs(attrs)
     given = change.model_fields_set - {"ir_version"}
     merged = {
@@ -65,7 +69,7 @@ def merge_attrs(attrs: dict[str, Any], change: ReferenceAttrs) -> dict[str, Any]
     }
     clean = {k: v for k, v in merged.items() if v is not None}
     ReferenceAttrs.model_validate(clean)
-    return {**clean, **({"detected": attrs["detected"]} if attrs.get("detected") else {})}
+    return {**clean, **{k: attrs[k] for k in (DETECTED, FROM_TAKE) if attrs.get(k)}}
 
 
 def billing_units(

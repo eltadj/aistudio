@@ -19,6 +19,7 @@ from services.api.schemas import (
     ReferenceLimitsOut,
     ReferenceProblemOut,
 )
+from studio_core.assets.capsules import CapsuleStatus
 from studio_core.compiler.references import UnitReferencePlan
 from studio_core.db import models
 from studio_core.ir.generation import Aspect
@@ -493,3 +494,64 @@ def problems_of(plan: UnitReferencePlan) -> list[ReferenceProblemOut]:
         )
         for p in plan.problems
     ]
+
+
+# ------------------------------------------------------------------ the montage and the files
+class CutOut(BaseModel):
+    """A shot in the film."""
+
+    shot_id: UUID
+    key: str
+    unit_key: str
+    start_s: float
+    seconds: float
+    lines: list[DialogueLine]
+
+
+class CaptionOut(BaseModel):
+    start_s: float
+    end_s: float
+    lines: list[str]
+
+
+class OpeningOut(BaseModel):
+    key: Literal["direct", "close", "moment"]
+    preview: AssetOut | None = Field(description="A light copy to watch; null: being made")
+
+
+class ExportFileOut(BaseModel):
+    key: Literal["direct", "close", "moment", "clean", "subtitles", "timeline"]
+    name: str
+    asset: AssetOut
+
+
+class ProposedReferenceOut(BaseModel):
+    """An image of the episode proposed as a reference: a person approves it or not."""
+
+    item_id: UUID
+    entity_id: UUID
+    entity_name: str
+    status: CapsuleStatus
+    asset: AssetOut
+    shot_key: str
+    identity: float | None = Field(description="Likeness to the official images; null: unknown")
+
+
+class MontageOut(BaseModel):
+    complete: bool = Field(description="Every clip is chosen")
+    fps: int
+    aspect: str
+    seconds: float
+    cuts: list[CutOut] = Field(description="Empty until the film is assembled")
+    captions: list[CaptionOut]
+    openings: list[OpeningOut]
+    opening_s: float = Field(description="How long an opening lasts")
+    moment_shot_id: UUID | None
+    moment_chosen: bool = Field(description="By a person; else the studio chose it")
+    released: bool
+    files: list[ExportFileOut]
+    proposed: list[ProposedReferenceOut]
+
+
+class MontagePatch(_In):
+    moment_shot_id: UUID | None = Field(description="null: the studio chooses the strong moment")

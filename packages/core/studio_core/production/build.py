@@ -3,7 +3,7 @@ M5-03, ADR 0014).
 
     next   read from the database: what can start now, inside `build` of production.yaml
     think  a step Claude does: the script, the shot list
-    make   a step the studio does: the animatic, the publication
+    make   a step the studio does: the animatic, the montage, the files, the publication
     stop   the person cancels: what waits is given up, what was asked for finishes
 
 `EpisodeBuildWorkflow` asks `next` at each turn and ends when nothing is left to do without a
@@ -72,7 +72,10 @@ class EpisodeBuild:
             case "planning":
                 return [BuildJob("think", "script", "script")] if "script" in state.asked else []
             case "publishing":
-                return [BuildJob("make", "publication", "publication")]
+                montage = self.deps.montage()
+                ready = await montage.exported(s, await montage.plan(s, episode.id))
+                step = "publication" if ready else "export"
+                return [BuildJob("make", step, step)]
             case "blocking" if not is_drawn(episode, state):
                 return [BuildJob("think", "shots", "shots")] if "shots" in state.asked else []
             case "blocking" | "animatic_review" | "generating" | "final_review":
@@ -168,7 +171,11 @@ class EpisodeBuild:
             if episode.status == "generating":
                 episode.status = "final_review"
                 log.info("episode.clips_ready", episode_id=str(episode.id))
-            return []
+            montage = self.deps.montage()
+            if await montage.assembled(s, await montage.plan(s, episode.id)):
+                return []
+            failed = state.problem is not None and state.problem.step == "assembly"
+            return [] if failed else [BuildJob("make", "assembly", "assembly")]
         episode.status = "generating"  # a clip was refused, or changed, after the last one
         status = {u.key: u.status for u in units}
         room = self.deps.production.build.clips - _count(running, "clip")
@@ -273,13 +280,19 @@ class EpisodeBuild:
     async def make(self, episode_id: UUID, step: Step) -> None:
         """What the studio does itself. It costs nothing, and gives the same thing twice."""
         try:
-            async with self.deps.db.session() as s:
-                if step == "animatic":
+            if step == "assembly":
+                await self.deps.montage().assemble(episode_id)
+            elif step == "export":
+                await self.deps.montage().export(episode_id)
+            elif step == "animatic":
+                async with self.deps.db.session() as s:
                     await self.deps.storyboards(s).make_animatic(episode_id)
-                elif step == "publication":
+            elif step == "publication":
+                async with self.deps.db.session() as s:
                     await self._publish(s, episode_id)
-                else:  # pragma: no cover - the workflow asks what `next` gave it
-                    raise ConfigError(f"nobody makes {step!r}")
+                await self._enrich(episode_id)
+            else:  # pragma: no cover - the workflow asks what `next` gave it
+                raise ConfigError(f"nobody makes {step!r}")
         except StudioError as exc:
             await self.failed(episode_id, step, exc)
 
@@ -289,6 +302,7 @@ class EpisodeBuild:
         state = BuildState.read(row.episode)
         if row.episode.status != "publishing":
             return
+        state.release = await self.deps.montage().release(s, episode_id)
         await BranchService(s).publish(
             row.universe.id,
             row.episode.branch,
@@ -302,6 +316,21 @@ class EpisodeBuild:
         await s.flush()
         await progress(s, row.episode, row.universe.id)
         log.info("episode.published", episode_id=str(episode_id))
+
+    async def _enrich(self, episode_id: UUID) -> None:
+        """The episode is out: what follows is a gift to the next ones, never a failure."""
+        try:
+            found = await self.deps.enrichment().propose(episode_id)
+        except Exception:
+            log.exception("episode.not_enriched", episode_id=str(episode_id))
+            return
+        if found:
+            async with self.deps.db.session() as s:
+                row = await episode_row(s, episode_id, lock=True)
+                state = BuildState.read(row.episode)
+                state.candidates = [*state.candidates, *found]
+                state.write(row.episode)
+                await progress(s, row.episode, row.universe.id)
 
     async def failed(self, episode_id: UUID, step: Step, exc: Exception) -> None:
         """What stopped a step, for the person; the episode goes back to where it can be asked

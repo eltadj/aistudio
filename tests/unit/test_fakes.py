@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel
 
+from studio_core.assets.embeddings import FingerprintEmbedder
 from studio_core.config import MediaConfig
 from studio_core.errors import ContentPolicyViolation, ProviderError, ProviderUnavailable
 from studio_core.ir.lab import Region
@@ -47,6 +48,7 @@ from studio_core.providers.fake import (
     FakeFailures,
     FakeImageBackend,
     FakeLLM,
+    FakeStills,
     FakeVideoBackend,
     fake_voice_wav,
 )
@@ -214,6 +216,19 @@ async def test_download_matches_the_spec_and_carries_the_fingerprint(tmp_path: P
     again = await backend.download(handle, tmp_path / "again.mp4")
     assert again.read_bytes() == out.read_bytes()
     assert len(list((tmp_path / "cache").glob("*.mp4"))) == 1
+
+
+@needs_ffmpeg
+async def test_a_still_of_a_fake_clip_is_of_whoever_the_clip_is(tmp_path: Path) -> None:
+    backend = video(cache_dir=tmp_path / "cache")
+    s = spec(params={"duration": 4, "ratio": "9:16"})
+    handle = await backend.submit(backend.build(s, resolve(s)))
+    await backend.poll(handle)
+    clip = await backend.download(handle, tmp_path / "clip.mp4")
+    still = await FakeStills(MediaConfig()).frame(clip, tmp_path / "still.png", at_s=1.0)
+    data = await asyncio.to_thread(still.read_bytes)
+    assert png_size(data) == (720, 1280)
+    assert FingerprintEmbedder.identity(data) == s.references[0].item.sha256
 
 
 async def test_scripted_failures_at_poll() -> None:

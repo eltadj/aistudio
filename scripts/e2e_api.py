@@ -25,6 +25,7 @@ import os
 import re
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -510,6 +511,7 @@ async def serve(host: str, port: int) -> None:
     from studio_core.assets import FingerprintEmbedder, S3ObjectStore
     from studio_core.db.session import Database
     from studio_core.lab.launcher import connect_temporal
+    from studio_core.providers.fake import FakeStills
     from studio_core.settings import load_settings
 
     settings = load_settings()
@@ -526,6 +528,8 @@ async def serve(host: str, port: int) -> None:
     try:
         store = S3ObjectStore.from_settings(settings)
         deps = studio_deps(settings, db, store, llm=llm, embedder=embedder)
+        assert deps.media is not None
+        deps = replace(deps, media=FakeStills(deps.media.config))
         async with build_worker(client, settings.temporal_task_queue, deps):
             await server.serve()
     finally:

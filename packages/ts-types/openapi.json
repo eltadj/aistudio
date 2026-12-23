@@ -854,6 +854,7 @@
               "animatic",
               "clips",
               "assembly",
+              "export",
               "publication"
             ],
             "title": "Step",
@@ -1497,6 +1498,17 @@
             "title": "Entity Id",
             "type": "string"
           },
+          "from_take": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TakeOriginOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The clip of an episode it was read in"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1598,6 +1610,7 @@
           "embedding_model",
           "attrs",
           "source_output_id",
+          "from_take",
           "approved_at",
           "created_at",
           "asset"
@@ -1912,6 +1925,32 @@
           "pending"
         ],
         "title": "CapsuleVersionsOut",
+        "type": "object"
+      },
+      "CaptionOut": {
+        "properties": {
+          "end_s": {
+            "title": "End S",
+            "type": "number"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "start_s": {
+            "title": "Start S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "start_s",
+          "end_s",
+          "lines"
+        ],
+        "title": "CaptionOut",
         "type": "object"
       },
       "CardProblem": {
@@ -3535,6 +3574,49 @@
         "title": "CostTotalsOut",
         "type": "object"
       },
+      "CutOut": {
+        "description": "A shot in the film.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/DialogueLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "shot_id": {
+            "format": "uuid",
+            "title": "Shot Id",
+            "type": "string"
+          },
+          "start_s": {
+            "title": "Start S",
+            "type": "number"
+          },
+          "unit_key": {
+            "title": "Unit Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shot_id",
+          "key",
+          "unit_key",
+          "start_s",
+          "seconds",
+          "lines"
+        ],
+        "title": "CutOut",
+        "type": "object"
+      },
       "DeliveredReferenceOut": {
         "properties": {
           "asset_id": {
@@ -4963,6 +5045,7 @@
                   "animatic",
                   "clips",
                   "assembly",
+                  "export",
                   "publication"
                 ],
                 "type": "string"
@@ -5954,6 +6037,36 @@
           }
         },
         "title": "ExplorationPatch",
+        "type": "object"
+      },
+      "ExportFileOut": {
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/AssetOut"
+          },
+          "key": {
+            "enum": [
+              "direct",
+              "close",
+              "moment",
+              "clean",
+              "subtitles",
+              "timeline"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "asset"
+        ],
+        "title": "ExportFileOut",
         "type": "object"
       },
       "FactDeclared": {
@@ -9786,6 +9899,129 @@
         "title": "ModelOut",
         "type": "object"
       },
+      "MontageOut": {
+        "properties": {
+          "aspect": {
+            "title": "Aspect",
+            "type": "string"
+          },
+          "captions": {
+            "items": {
+              "$ref": "#/components/schemas/CaptionOut"
+            },
+            "title": "Captions",
+            "type": "array"
+          },
+          "complete": {
+            "description": "Every clip is chosen",
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "cuts": {
+            "description": "Empty until the film is assembled",
+            "items": {
+              "$ref": "#/components/schemas/CutOut"
+            },
+            "title": "Cuts",
+            "type": "array"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ExportFileOut"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "fps": {
+            "title": "Fps",
+            "type": "integer"
+          },
+          "moment_chosen": {
+            "description": "By a person; else the studio chose it",
+            "title": "Moment Chosen",
+            "type": "boolean"
+          },
+          "moment_shot_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moment Shot Id"
+          },
+          "opening_s": {
+            "description": "How long an opening lasts",
+            "title": "Opening S",
+            "type": "number"
+          },
+          "openings": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningOut"
+            },
+            "title": "Openings",
+            "type": "array"
+          },
+          "proposed": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedReferenceOut"
+            },
+            "title": "Proposed",
+            "type": "array"
+          },
+          "released": {
+            "title": "Released",
+            "type": "boolean"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "complete",
+          "fps",
+          "aspect",
+          "seconds",
+          "cuts",
+          "captions",
+          "openings",
+          "opening_s",
+          "moment_shot_id",
+          "moment_chosen",
+          "released",
+          "files",
+          "proposed"
+        ],
+        "title": "MontageOut",
+        "type": "object"
+      },
+      "MontagePatch": {
+        "additionalProperties": false,
+        "properties": {
+          "moment_shot_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the studio chooses the strong moment",
+            "title": "Moment Shot Id"
+          }
+        },
+        "required": [
+          "moment_shot_id"
+        ],
+        "title": "MontagePatch",
+        "type": "object"
+      },
       "Moved": {
         "additionalProperties": false,
         "properties": {
@@ -9816,6 +10052,36 @@
           "location_id"
         ],
         "title": "Moved",
+        "type": "object"
+      },
+      "OpeningOut": {
+        "properties": {
+          "key": {
+            "enum": [
+              "direct",
+              "close",
+              "moment"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A light copy to watch; null: being made"
+          }
+        },
+        "required": [
+          "key",
+          "preview"
+        ],
+        "title": "OpeningOut",
         "type": "object"
       },
       "OutfitChanged": {
@@ -10675,6 +10941,7 @@
           "billed_per": {
             "enum": [
               "second",
+              "minute",
               "image",
               "1k_chars",
               "token"
@@ -11234,6 +11501,64 @@
           "tolerance"
         ],
         "title": "ProportionRule",
+        "type": "object"
+      },
+      "ProposedReferenceOut": {
+        "description": "An image of the episode proposed as a reference: a person approves it or not.",
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/AssetOut"
+          },
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "entity_name": {
+            "title": "Entity Name",
+            "type": "string"
+          },
+          "identity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Likeness to the official images; null: unknown",
+            "title": "Identity"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "shot_key": {
+            "title": "Shot Key",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "candidate",
+              "approved",
+              "retired"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "entity_id",
+          "entity_name",
+          "status",
+          "asset",
+          "shot_key",
+          "identity"
+        ],
+        "title": "ProposedReferenceOut",
         "type": "object"
       },
       "Provenance": {
@@ -14669,6 +14994,54 @@
           "count"
         ],
         "title": "TagCountOut",
+        "type": "object"
+      },
+      "TakeOriginOut": {
+        "description": "The shot of an episode a reference comes from (M8-05).",
+        "properties": {
+          "at_s": {
+            "title": "At S",
+            "type": "number"
+          },
+          "clip_id": {
+            "format": "uuid",
+            "title": "Clip Id",
+            "type": "string"
+          },
+          "episode_id": {
+            "format": "uuid",
+            "title": "Episode Id",
+            "type": "string"
+          },
+          "episode_number": {
+            "title": "Episode Number",
+            "type": "integer"
+          },
+          "shot": {
+            "title": "Shot",
+            "type": "string"
+          },
+          "shot_id": {
+            "format": "uuid",
+            "title": "Shot Id",
+            "type": "string"
+          },
+          "take_id": {
+            "format": "uuid",
+            "title": "Take Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "episode_id",
+          "episode_number",
+          "shot_id",
+          "shot",
+          "take_id",
+          "clip_id",
+          "at_s"
+        ],
+        "title": "TakeOriginOut",
         "type": "object"
       },
       "TakeOut": {
@@ -21910,6 +22283,136 @@
           }
         ],
         "summary": "Decide Gate",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/montage": {
+      "get": {
+        "description": "The film with its three openings, then the files to publish and what the episode gives\nback to the library.",
+        "operationId": "get_montage_api_v1_episodes__episode_id__montage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MontageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Montage",
+        "tags": [
+          "episodes"
+        ]
+      },
+      "patch": {
+        "description": "The shot the third opening starts on. Free: only that opening is made again.",
+        "operationId": "change_montage_api_v1_episodes__episode_id__montage_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MontagePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change Montage",
         "tags": [
           "episodes"
         ]

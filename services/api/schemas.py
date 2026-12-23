@@ -57,7 +57,7 @@ from studio_core.lab.explorations import (
     Mode,
 )
 from studio_core.lab.gallery import GalleryItem
-from studio_core.lab.generations import Priced, split_attrs
+from studio_core.lab.generations import FROM_TAKE, Priced, split_attrs
 from studio_core.lab.orchestration import lab_autopilot_workflow_id
 from studio_core.lab.sheet_checks import doubts
 from studio_core.lab.sheets import SheetSetRequest
@@ -71,7 +71,7 @@ from studio_core.providers.base import ModelCapabilities
 from studio_core.providers.budget import BudgetView, CapUsage, Estimate
 from studio_core.providers.explain import explain
 from studio_core.providers.params import ParamSpec
-from studio_core.providers.pricing import PriceBook, Rate
+from studio_core.providers.pricing import PriceBook, PriceUnit, Rate
 
 
 class _In(BaseModel):
@@ -517,6 +517,18 @@ class CapsuleRetireIn(_In):
     reason: str = Field(min_length=1)
 
 
+class TakeOriginOut(BaseModel):
+    """The shot of an episode a reference comes from (M8-05)."""
+
+    episode_id: UUID
+    episode_number: int
+    shot_id: UUID
+    shot: str
+    take_id: UUID
+    clip_id: UUID
+    at_s: float
+
+
 class CapsuleItemOut(BaseModel):
     id: UUID
     entity_id: UUID
@@ -530,6 +542,7 @@ class CapsuleItemOut(BaseModel):
     embedding_model: str | None
     attrs: ReferenceAttrs = Field(description="Metadata (angle, expression, pose, preset)")
     source_output_id: UUID | None = Field(description="The Lab output it was promoted from")
+    from_take: TakeOriginOut | None = Field(description="The clip of an episode it was read in")
     approved_at: datetime | None
     created_at: datetime
     asset: AssetOut
@@ -537,6 +550,7 @@ class CapsuleItemOut(BaseModel):
     @classmethod
     def of(cls, item: models.CapsuleItem, asset: models.Asset) -> CapsuleItemOut:
         known, _ = split_attrs(item.attrs or {})
+        origin = (item.attrs or {}).get(FROM_TAKE)
         return cls(
             id=item.id,
             entity_id=item.entity_id,
@@ -550,6 +564,7 @@ class CapsuleItemOut(BaseModel):
             embedding_model=item.embedding_model,
             attrs=known,
             source_output_id=item.source_output_id,
+            from_take=TakeOriginOut.model_validate(origin) if origin else None,
             approved_at=item.approved_at,
             created_at=item.created_at,
             asset=AssetOut.of(asset),
@@ -801,7 +816,7 @@ class PriceRateOut(BaseModel):
     kind: Literal["list", "promotion", "unconfirmed"] = Field(
         description="unconfirmed: no provider has published this price"
     )
-    billed_per: Literal["second", "image", "1k_chars", "token"]
+    billed_per: PriceUnit
     source: str
     checked: date | None = Field(description="When the price was read at its source")
     until: date | None = Field(description="Last day of a promotion")

@@ -187,6 +187,8 @@ class EpisodeService:
         """Images or clips were asked for: what had stopped them no longer does."""
         row, state = await self._open(episode_id)
         state.done(step)
+        if step == "clips" and row.episode.status == "final_review":
+            row.episode.status = "generating"  # its montage waits for them
         return await self._save(row, state)
 
     async def catch_up(self, episode_id: UUID) -> models.Episode:
@@ -213,11 +215,23 @@ class EpisodeService:
         step = state.problem.step
         if step == "script":
             return await self.write_script(episode_id, state.message)
-        if step == "publication":
+        if step in ("export", "publication"):
             raise InvalidStateTransition("Validez de nouveau l’épisode pour le publier")
         state.ask(step)
         if step != "shots":
             state.done(step)
+        return await self._save(row, state)
+
+    # ------------------------------------------------------------------ the montage
+    async def set_moment(self, episode_id: UUID, shot_id: UUID | None) -> models.Episode:
+        """The shot one of the openings shows first; none: the studio chooses it."""
+        row, state = await self._open(episode_id)
+        expect(row.episode, "final_review")
+        if shot_id is not None:
+            shot = await self.session.get(models.Shot, shot_id)
+            if shot is None or shot.episode_id != episode_id:
+                raise NotFound(f"shot {shot_id} is not in this episode")
+        state.moment = shot_id
         return await self._save(row, state)
 
     # ------------------------------------------------------------------ the gates

@@ -67,6 +67,9 @@ async def pass_gate(
         await deps.compiler(session).compile(episode.id)  # clips follow the key images now
     else:
         expect(episode, "final_review")
+        montage = deps.montage()
+        if not await montage.assembled(session, await montage.plan(session, episode.id)):
+            raise InvalidStateTransition("Le montage se prépare encore : attendez-le")
         merge = await BranchService(session).preview_merge(row.universe.id, episode.branch)
         if merge:
             raise BranchConflict(
@@ -74,6 +77,7 @@ async def pass_gate(
                 branch=episode.branch,
                 conflicts=[c.model_dump(mode="json") for c in merge],
             )
+        state.problem = None
         state.publisher = reviewer
         state.ask("publication")
         episode.status = "publishing"

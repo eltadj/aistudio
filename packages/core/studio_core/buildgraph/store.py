@@ -74,6 +74,17 @@ class BuildGraph:
         )
         return {key: asset_id for key, asset_id in rows if asset_id is not None}
 
+    async def transcripts(self, videos: Sequence[str]) -> dict[str, UUID]:
+        """The words known of these clips (their sha256), whoever wrote them down."""
+        a = models.Artifact
+        video = a.inputs["video"].astext
+        rows = await self.session.execute(
+            select(video, a.asset_id)
+            .where(a.kind == "transcript", video.in_(list(videos)), a.asset_id.is_not(None))
+            .order_by(a.created_at, a.cache_key)
+        )
+        return {sha256: asset_id for sha256, asset_id in rows.all() if asset_id is not None}
+
     async def invalidate(
         self, key: str, kinds: Sequence[ArtifactKind] = ()
     ) -> list[models.Artifact]:
@@ -95,9 +106,11 @@ ORDER: tuple[ArtifactKind, ...] = (
     "audio",
     "keyframe",
     "last_frame",
+    "transcript",
     "unit",
     "shot",
     "animatic",
+    "montage",
     "episode",
     "export",
 )

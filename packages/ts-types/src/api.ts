@@ -1334,6 +1334,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/episodes/{episode_id}/montage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Montage
+         * @description The film with its three openings, then the files to publish and what the episode gives
+         *     back to the library.
+         */
+        get: operations["get_montage_api_v1_episodes__episode_id__montage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Montage
+         * @description The shot the third opening starts on. Free: only that opening is made again.
+         */
+        patch: operations["change_montage_api_v1_episodes__episode_id__montage_patch"];
+        trace?: never;
+    };
     "/api/v1/episodes/{episode_id}/retry": {
         parameters: {
             query?: never;
@@ -2999,7 +3024,7 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "script" | "shots" | "storyboard" | "animatic" | "clips" | "assembly" | "publication";
+            step: "script" | "shots" | "storyboard" | "animatic" | "clips" | "assembly" | "export" | "publication";
             /** Title */
             title?: string | null;
         };
@@ -3290,6 +3315,8 @@ export interface components {
              * Format: uuid
              */
             entity_id: string;
+            /** @description The clip of an episode it was read in */
+            from_take: components["schemas"]["TakeOriginOut"] | null;
             /**
              * Id
              * Format: uuid
@@ -3451,6 +3478,15 @@ export interface components {
              */
             versions: components["schemas"]["CapsuleVersionOut"][];
             working: components["schemas"]["WorkingCopyOut"];
+        };
+        /** CaptionOut */
+        CaptionOut: {
+            /** End S */
+            end_s: number;
+            /** Lines */
+            lines: string[];
+            /** Start S */
+            start_s: number;
         };
         /** CardProblem */
         CardProblem: {
@@ -4199,6 +4235,27 @@ export interface components {
              */
             spent_usd: number;
         };
+        /**
+         * CutOut
+         * @description A shot in the film.
+         */
+        CutOut: {
+            /** Key */
+            key: string;
+            /** Lines */
+            lines: components["schemas"]["DialogueLine"][];
+            /** Seconds */
+            seconds: number;
+            /**
+             * Shot Id
+             * Format: uuid
+             */
+            shot_id: string;
+            /** Start S */
+            start_s: number;
+            /** Unit Key */
+            unit_key: string;
+        };
         /** DeliveredReferenceOut */
         DeliveredReferenceOut: {
             /**
@@ -4860,7 +4917,7 @@ export interface components {
              * Doing
              * @description What the studio is doing now
              */
-            doing: ("script" | "shots" | "storyboard" | "animatic" | "clips" | "assembly" | "publication") | null;
+            doing: ("script" | "shots" | "storyboard" | "animatic" | "clips" | "assembly" | "export" | "publication") | null;
             /**
              * Done
              * @description Of `total`: images and lines, or clips
@@ -5200,6 +5257,17 @@ export interface components {
             step?: number | null;
             /** Title */
             title?: string | null;
+        };
+        /** ExportFileOut */
+        ExportFileOut: {
+            asset: components["schemas"]["AssetOut"];
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "direct" | "close" | "moment" | "clean" | "subtitles" | "timeline";
+            /** Name */
+            name: string;
         };
         /** FactDeclared */
         FactDeclared: {
@@ -6821,6 +6889,55 @@ export interface components {
                 [key: string]: boolean;
             };
         };
+        /** MontageOut */
+        MontageOut: {
+            /** Aspect */
+            aspect: string;
+            /** Captions */
+            captions: components["schemas"]["CaptionOut"][];
+            /**
+             * Complete
+             * @description Every clip is chosen
+             */
+            complete: boolean;
+            /**
+             * Cuts
+             * @description Empty until the film is assembled
+             */
+            cuts: components["schemas"]["CutOut"][];
+            /** Files */
+            files: components["schemas"]["ExportFileOut"][];
+            /** Fps */
+            fps: number;
+            /**
+             * Moment Chosen
+             * @description By a person; else the studio chose it
+             */
+            moment_chosen: boolean;
+            /** Moment Shot Id */
+            moment_shot_id: string | null;
+            /**
+             * Opening S
+             * @description How long an opening lasts
+             */
+            opening_s: number;
+            /** Openings */
+            openings: components["schemas"]["OpeningOut"][];
+            /** Proposed */
+            proposed: components["schemas"]["ProposedReferenceOut"][];
+            /** Released */
+            released: boolean;
+            /** Seconds */
+            seconds: number;
+        };
+        /** MontagePatch */
+        MontagePatch: {
+            /**
+             * Moment Shot Id
+             * @description null: the studio chooses the strong moment
+             */
+            moment_shot_id: string | null;
+        };
         /** Moved */
         Moved: {
             /**
@@ -6835,6 +6952,16 @@ export interface components {
              * @enum {string}
              */
             type: "Moved";
+        };
+        /** OpeningOut */
+        OpeningOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "direct" | "close" | "moment";
+            /** @description A light copy to watch; null: being made */
+            preview: components["schemas"]["AssetOut"] | null;
         };
         /** OutfitChanged */
         OutfitChanged: {
@@ -7140,7 +7267,7 @@ export interface components {
              * Billed Per
              * @enum {string}
              */
-            billed_per: "second" | "image" | "1k_chars" | "token";
+            billed_per: "second" | "minute" | "image" | "1k_chars" | "token";
             /**
              * Checked
              * @description When the price was read at its source
@@ -7382,6 +7509,37 @@ export interface components {
             severity: "low" | "medium" | "high" | "blocker";
             /** Tolerance */
             tolerance: number;
+        };
+        /**
+         * ProposedReferenceOut
+         * @description An image of the episode proposed as a reference: a person approves it or not.
+         */
+        ProposedReferenceOut: {
+            asset: components["schemas"]["AssetOut"];
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /** Entity Name */
+            entity_name: string;
+            /**
+             * Identity
+             * @description Likeness to the official images; null: unknown
+             */
+            identity: number | null;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Shot Key */
+            shot_key: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "candidate" | "approved" | "retired";
         };
         /**
          * Provenance
@@ -8954,6 +9112,38 @@ export interface components {
             count: number;
             /** Tag */
             tag: string;
+        };
+        /**
+         * TakeOriginOut
+         * @description The shot of an episode a reference comes from (M8-05).
+         */
+        TakeOriginOut: {
+            /** At S */
+            at_s: number;
+            /**
+             * Clip Id
+             * Format: uuid
+             */
+            clip_id: string;
+            /**
+             * Episode Id
+             * Format: uuid
+             */
+            episode_id: string;
+            /** Episode Number */
+            episode_number: number;
+            /** Shot */
+            shot: string;
+            /**
+             * Shot Id
+             * Format: uuid
+             */
+            shot_id: string;
+            /**
+             * Take Id
+             * Format: uuid
+             */
+            take_id: string;
         };
         /** TakeOut */
         TakeOut: {
@@ -13060,6 +13250,94 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_montage_api_v1_episodes__episode_id__montage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MontageOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    change_montage_api_v1_episodes__episode_id__montage_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MontagePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

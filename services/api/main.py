@@ -46,7 +46,7 @@ from services.api.routers import (
 from studio_core import __version__
 from studio_core.agents.prompts import PromptLibrary
 from studio_core.assets import ImageEmbedder, ObjectStore, S3ObjectStore
-from studio_core.clients import claude_client, modal_embedder
+from studio_core.clients import claude_client, modal_embedder, transcriber
 from studio_core.config import (
     load_assets_config,
     load_budget_config,
@@ -56,6 +56,7 @@ from studio_core.config import (
     load_lint_config,
     load_llm_config,
     load_production_config,
+    load_qc_config,
     load_ui_config,
     load_voices_config,
     load_workflows_config,
@@ -117,6 +118,10 @@ def create_app(
             include_fakes=s.studio_env != "prod",
             secret=lambda name: getattr(s, name.lower(), None),
             media=MediaTools(app.state.assets_config.media),
+        )
+        app.state.qc_config = load_qc_config(s.config_dir)
+        app.state.transcriber = transcriber(
+            s, app.state.qc_config.speech, MediaTools(app.state.assets_config.media)
         )
         app.state.launcher = launcher or TemporalLauncher(
             lambda: connect_temporal(s),

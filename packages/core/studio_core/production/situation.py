@@ -60,9 +60,9 @@ async def situation(deps: StudioDeps, session: AsyncSession, episode: models.Epi
         case "script_review":
             return Situation(waits="script_gate")
         case "publishing":
-            return Situation(doing="publication")
+            return await _files(deps, session, episode, final=True)
         case "final_review":
-            return Situation(waits="final_gate")
+            return await _files(deps, session, episode, final=False)
         case "generating":
             return await _clips(deps, session, episode)
         case "blocking" | "animatic_review":
@@ -85,6 +85,26 @@ async def situation(deps: StudioDeps, session: AsyncSession, episode: models.Epi
         failed = state.problem is not None and state.problem.step == "animatic"
         return Situation(doing=None if failed else "animatic", done=done, total=total)
     return Situation(waits="animatic_gate", done=done, total=total)
+
+
+async def _files(
+    deps: StudioDeps, session: AsyncSession, episode: models.Episode, *, final: bool
+) -> Situation:
+    """The montage to watch, then, once it is approved, the files to publish."""
+    service = deps.montage()
+    plan = await service.plan(session, episode.id)
+    if not plan.complete:  # a clip was refused or changed: the build goes back to them
+        return await _clips(deps, session, episode)
+    files = plan.files if final else plan.previews
+    done, total = len(await service.found(session, files)), len(files)
+    if done < total:
+        problem = BuildState.read(episode).problem
+        failed = not final and problem is not None and problem.step == "assembly"
+        step: Step = "export" if final else "assembly"
+        return Situation(doing=None if failed else step, done=done, total=total)
+    if final:
+        return Situation(doing="publication", done=done, total=total)
+    return Situation(waits="final_gate", done=done, total=total)
 
 
 async def _clips(deps: StudioDeps, session: AsyncSession, episode: models.Episode) -> Situation:

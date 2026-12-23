@@ -19,7 +19,6 @@ from studio_core.providers.fake import FakeLLM
 from studio_core.providers.llm import LLMCall
 
 KNOWN = re.compile(r"^(?:- |#+ )?([a-z0-9][a-z0-9-]*) \((\w+)\)", re.M)
-FACT = "episode-secret"
 
 
 def _known(call: LLMCall, *kinds: str) -> list[str]:
@@ -84,7 +83,11 @@ def write_story(call: LLMCall) -> dict[str, Any]:
                 ],
             },
         }
-    fact = "Une lettre était cachée dans la machine."
+    # What it reveals is new in each episode, as many of a universe are published.
+    told = re.search(r"wants for episode (\d+)", call.prompt)
+    number = told.group(1) if told else "0"
+    fact_id = f"secret-{number}"
+    fact = f"Une lettre était cachée dans la machine, dit l’épisode {number}."
     beats = [
         [
             ("hook", "Une machine s’arrête toute seule.", [friend], [], []),
@@ -103,14 +106,12 @@ def write_story(call: LLMCall) -> dict[str, Any]:
                 [lead],
                 [_line(lead, asked or "Elle est pour moi.", "émerveillé")],
                 [
-                    {"type": "fact", "fact_id": FACT, "statement": fact},
-                    {"type": "learns", "who": lead, "fact_id": FACT},
+                    {"type": "fact", "fact_id": fact_id, "statement": fact},
+                    {"type": "learns", "who": lead, "fact_id": fact_id},
                 ],
             ),
         ],
     ]
-    # Declared by an episode before this one: the script as it is keeps its own.
-    already = FACT not in call.prompt and re.search(rf"fact {FACT}\b|{FACT}:", call.system)
     script = {
         "title": "La lettre tiède" + (", nouvelle version" if asked else ""),
         "logline": intent.splitlines()[0][:200] if intent else "Une nuit pas comme les autres.",
@@ -126,7 +127,7 @@ def write_story(call: LLMCall) -> dict[str, Any]:
                         "summary": summary,
                         "cast": list(dict.fromkeys(cast)),
                         "dialogue": lines,
-                        "changes": [] if already else changes,
+                        "changes": changes,
                     }
                     for purpose, summary, cast, lines, changes in scene
                 ],
@@ -170,7 +171,10 @@ def lower_story(call: LLMCall) -> dict[str, Any]:
                     ],
                     "line_ids": lines if k == 0 else [],
                     "description": (
-                        f"Beat {n + 1}, shot {k + 1}: they look at the washing machine"
+                        # Its own words in each episode: the fakes draw the same image
+                        # for the same request.
+                        f"Beat {n + 1}, shot {k + 1} of {beat_id.partition('.')[0]}: "
+                        "they look at the washing machine"
                         + (f" ({note.group(1).strip()})" if note else "")
                         + "."
                     ),

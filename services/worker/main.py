@@ -27,7 +27,7 @@ from services.worker.workflows.lab_generation import LabGenerationWorkflow
 from studio_core import __version__
 from studio_core.agents.prompts import PromptLibrary
 from studio_core.assets import ImageEmbedder, ObjectStore, S3ObjectStore
-from studio_core.clients import claude_client, modal_embedder
+from studio_core.clients import claude_client, modal_embedder, transcriber
 from studio_core.config import (
     load_assets_config,
     load_budget_config,
@@ -37,6 +37,7 @@ from studio_core.config import (
     load_lint_config,
     load_llm_config,
     load_production_config,
+    load_qc_config,
     load_ui_config,
     load_voices_config,
 )
@@ -69,6 +70,7 @@ def studio_deps(
     media = MediaTools(assets_config.media)
     presets = load_lab_presets(config_dir)
     llm_config = load_llm_config(config_dir)
+    qc = load_qc_config(config_dir)
     capabilities = load_capabilities(config_dir)
     backends = BackendPool(
         capabilities,
@@ -95,6 +97,8 @@ def studio_deps(
         production=load_production_config(config_dir),
         lint=load_lint_config(config_dir),
         voices=load_voices_config(config_dir, [m.voices for m in capabilities if m.voices]),
+        qc=qc,
+        transcriber=transcriber(settings, qc.speech, media),
         agent_max_turns=settings.agent_max_turns,
         embedder=embedder or modal_embedder(settings, load_embedding_config(config_dir)),
     )

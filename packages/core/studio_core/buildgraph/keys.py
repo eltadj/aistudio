@@ -26,7 +26,17 @@ from studio_core.ir.story import DialogueLine
 from studio_core.providers.base import canonical_json
 
 ArtifactKind = Literal[
-    "line", "audio", "keyframe", "last_frame", "unit", "shot", "animatic", "episode", "export"
+    "line",
+    "audio",
+    "keyframe",
+    "last_frame",
+    "transcript",
+    "unit",
+    "shot",
+    "animatic",
+    "montage",
+    "episode",
+    "export",
 ]
 
 

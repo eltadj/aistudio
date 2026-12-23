@@ -20,6 +20,7 @@ import asyncio
 import hashlib
 import json
 import random
+import re
 import shutil
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
@@ -44,6 +45,7 @@ from studio_core.media.fingerprint import (
     fingerprint_png,
     fingerprint_text,
     grey,
+    with_png_text,
 )
 from studio_core.media.probe import MediaTools
 from studio_core.media.synth import tone_wav, voice_comment
@@ -67,6 +69,9 @@ from studio_core.providers.llm import LLMCall, LLMResult, LLMUsage, parse_answer
 
 # Bumped when MediaTools.color_clip encodes differently, so cached fake clips are remade.
 CLIP_FORMAT = "bt709-1"
+# How the characters of a fake clip speak: steadily, a little after their shot starts.
+SPEECH_CHARS_PER_S = 15.0
+SPEECH_LEAD_S = 0.2
 
 
 # ---------------------------------------------------------------- shared knobs
@@ -153,11 +158,54 @@ class Paint:
         return cls(
             colour=fingerprint_colour(text, references[0] if references else None, index),
             band=band_values(index, body["spec_hash"]),
-            metadata=fake_metadata(body["spec_hash"], index, references, roles),
+            metadata=fake_metadata(
+                body["spec_hash"], index, references, roles, spoken_lines(body["prompt"])
+            ),
         )
 
 
+_SHOT = re.compile(r"^Shot \d+, ([\d.]+)-([\d.]+)s:")
+_LINE = re.compile(r'^([^:,"]+)(?:, [^:"]*)?: "(.+)"$')
+
+
+def spoken_lines(prompt: str) -> list[dict[str, object]]:
+    """The lines a video prompt asks for (`compiler/dialects`), where a fake clip says them: one
+    after the other in their shot, at a steady pace, a little after it starts."""
+    said: list[dict[str, object]] = []
+    at = till = 0.0
+    for row in prompt.splitlines():
+        if shot := _SHOT.match(row):
+            at, till = float(shot[1]) + SPEECH_LEAD_S, float(shot[2])
+        elif line := _LINE.match(row.strip()):
+            text = " ".join(re.sub(r"\[[^\]]*\]", " ", line[2]).split())
+            end = min(at + len(text) / SPEECH_CHARS_PER_S, till)
+            if text and end > at:
+                said.append(
+                    {
+                        "speaker": line[1].strip(),
+                        "text": text,
+                        "start": round(at, 3),
+                        "end": round(end, 3),
+                    }
+                )
+                at = end + SPEECH_LEAD_S
+    return said
+
+
 # ---------------------------------------------------------------- video
+class FakeStills(MediaTools):
+    """An image read in a fake clip is of whoever the clip is: it keeps what the clip says of
+    its references, for the `FingerprintEmbedder`, as the images of the fakes do."""
+
+    async def frame(self, src: Path, dst: Path, *, at_s: float) -> Path:
+        await super().frame(src, dst, at_s=at_s)
+        said = await self.comment(src)
+        if said and '"spec_hash"' in said:
+            image = await asyncio.to_thread(dst.read_bytes)
+            await asyncio.to_thread(dst.write_bytes, with_png_text(image, {TEXT_KEY: said}))
+        return dst
+
+
 @dataclass
 class _Job:
     request: ProviderRequest

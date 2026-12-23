@@ -80,8 +80,4 @@ class ProductionActivities:
 
     @activity.defn(name=UNIT_PERCEIVE)
     async def unit_perceive(self, take_id: str) -> str:
-        async def perceive() -> str:
-            async with self.deps.db.session() as s:
-                return await self.deps.takes(s).perceive(UUID(take_id))
-
-        return await guarded(perceive)
+        return await guarded(lambda: self.deps.perception().take(UUID(take_id)))
