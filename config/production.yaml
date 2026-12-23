@@ -37,3 +37,35 @@ takes:
 
 # What an episode makes at the same time (its models have their own limits too).
 build: { images: 4, voices: 4, clips: 3 }
+
+# The edit, the subtitles and the files of a finished episode (docs/plan.md 18).
+post:
+  fps: 24
+  fade_ms: 20 # the sound of a piece comes in and goes out: a cut never clicks
+  tail_s: 0.3 # a clip is not cut while somebody speaks: the last word, then this
+  working: { short_side_px: 720, preset: ultrafast, crf: 12 } # the pieces, before the files
+  loudness: { target_lufs: -14, peak_dbtp: -1, range_lu: 11 } # usual on the platforms
+  captions:
+    max_lines: 2
+    max_chars: 28 # 32 at most (docs/plan.md 18); what fits between the margins at this size
+    min_s: 0.7
+    font: Inter
+    size: 0.05 # of the short side
+    edge: 0.005
+    # What the applications draw: their buttons on the right, their text at the bottom.
+    vertical: { left: 0.07, right: 0.14, bottom: 0.21 }
+    other: { left: 0.1, right: 0.1, bottom: 0.08 }
+  openings: { seconds: 2, zoom: 1.25 }
+  profiles:
+    vertical_master:
+      { short_side_px: 1080, crf: 18, preset: veryfast, audio_kbps: 192, captions: true }
+    vertical_clean:
+      { short_side_px: 1080, crf: 18, preset: veryfast, audio_kbps: 192, captions: false }
+    review_proxy: { short_side_px: 540, crf: 28, preset: veryfast, audio_kbps: 128, captions: true }
+
+# What a published episode gives back: images of its clips proposed as references (M8-05).
+enrich:
+  min_identity: 0.85 # likeness to the official references (docs/plan.md 15), à calibrer
+  per_entity: 2
+  character: [medium_close_up, medium, close_up, medium_wide] # alone in the frame, best first
+  place: [wide, medium_wide] # with nobody in it

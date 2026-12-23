@@ -222,6 +222,7 @@ class Spend:
         self.reservation = reservation
         self.usd: Decimal | None = None
         self.units: Decimal | None = None
+        self.provider_request_id: str | None = None
 
     def record(self, usd: Number, units: Number | None = None) -> None:
         self.usd = _dec(usd)
@@ -826,4 +827,5 @@ class BudgetGuard:
             reservation.id,
             reservation.usd if handle.usd is None else handle.usd,
             units=handle.units,
+            provider_request_id=handle.provider_request_id,
         )

@@ -20,7 +20,7 @@ from studio_core.config import load_yaml
 from studio_core.errors import ConfigError, NotFound
 
 PRICING_FILE = "pricing.yaml"
-PriceUnit = Literal["second", "image", "1k_chars", "token"]
+PriceUnit = Literal["second", "minute", "image", "1k_chars", "token"]
 RateKind = Literal["list", "promotion", "unconfirmed"]
 _MILLION = Decimal(1_000_000)
 _CENT_TENTHS = Decimal("0.0001")
@@ -126,7 +126,12 @@ def _today() -> date:
     return datetime.now(UTC).date()
 
 
-_UNIT_LABEL = {"second": "s", "image": "image", "1k_chars": "1 000 caractères"}
+_UNIT_LABEL = {
+    "second": "s",
+    "minute": "min",
+    "image": "image",
+    "1k_chars": "1 000 caractères",
+}
 
 
 class PriceBook:
@@ -174,7 +179,7 @@ class PriceBook:
     def quote_units(
         self, backend_id: str, quantity: Decimal | int | float, day: date | None = None
     ) -> Quote:
-        """A model priced per second, image or 1,000 characters (characters are given as is)."""
+        """Priced per second, minute, image or 1,000 characters (characters given as is)."""
         pricing = self.get(backend_id)
         if pricing.unit == "token":
             raise ConfigError(f"{backend_id} is priced per token: use quote_tokens")

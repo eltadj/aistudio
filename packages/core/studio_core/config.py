@@ -13,6 +13,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from studio_core.errors import ConfigError
+from studio_core.ir.shot import Framing
 
 
 def load_yaml(name: str, config_dir: Path) -> dict[str, Any]:
@@ -96,6 +97,33 @@ def load_embedding_config(config_dir: Path) -> EmbeddingConfig:
         return EmbeddingConfig.model_validate(load_yaml("embeddings.yaml", config_dir))
     except ValidationError as exc:
         raise ConfigError(f"invalid {config_dir / 'embeddings.yaml'}: {exc}") from exc
+
+
+class SpeechConfig(BaseModel):
+    """Who writes down what is said in a clip."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    provider: str = Field(min_length=1, description="Its name in config/pricing.yaml")
+    endpoint: str = Field(min_length=1)
+    timeout_s: float = Field(gt=0)
+    silence_db: float = Field(lt=0, description="Under this level there is nothing to hear")
+    silence_s: float = Field(gt=0, description="The shortest silence")
+
+
+class QcConfig(BaseModel):
+    """config/qc.yaml: what is read back from a clip (docs/plan.md 15)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    speech: SpeechConfig
+
+
+def load_qc_config(config_dir: Path) -> QcConfig:
+    try:
+        return QcConfig.model_validate(load_yaml("qc.yaml", config_dir))
+    except ValidationError as exc:
+        raise ConfigError(f"invalid {config_dir / 'qc.yaml'}: {exc}") from exc
 
 
 class BudgetConfig(BaseModel):
@@ -628,6 +656,105 @@ class StoryboardConfig(BaseModel):
     line_gap_s: float = Field(ge=0, le=2)  # before a line, and between two of them
 
 
+class WorkingConfig(BaseModel):
+    """The pieces of a film between two encodings: nearly no loss, fast."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    short_side_px: int = Field(ge=180, le=2160, multiple_of=2)
+    preset: str
+    crf: int = Field(ge=0, le=30)
+
+
+class LoudnessConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    target_lufs: float = Field(ge=-30, le=-5)
+    peak_dbtp: float = Field(ge=-9, le=0)
+    range_lu: float = Field(ge=1, le=50)
+
+
+class SafeArea(BaseModel):
+    """Margins of the subtitles, as parts of the frame: what applications draw over it."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    left: float = Field(ge=0, le=0.4)
+    right: float = Field(ge=0, le=0.4)
+    bottom: float = Field(ge=0, le=0.6)
+
+
+class CaptionsConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    max_lines: int = Field(ge=1, le=3)
+    max_chars: int = Field(ge=12, le=60)
+    min_s: float = Field(ge=0, le=3)
+    font: str
+    size: float = Field(gt=0, le=0.2)  # of the short side
+    edge: float = Field(ge=0, le=0.05)
+    vertical: SafeArea
+    other: SafeArea
+
+    def margins(self, width: int, height: int) -> SafeArea:
+        return self.vertical if height > width else self.other
+
+
+class OpeningsConfig(BaseModel):
+    """The three ways an episode may start (docs/plan.md 18)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    seconds: float = Field(gt=0, le=5)
+    zoom: float = Field(ge=1, le=2)
+
+
+class ProfileConfig(BaseModel):
+    """An export profile (docs/plan.md 18)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    short_side_px: int = Field(ge=180, le=2160, multiple_of=2)
+    crf: int = Field(ge=0, le=40)
+    preset: str
+    audio_kbps: int = Field(ge=64, le=320)
+    captions: bool
+
+
+class ProfilesConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    vertical_master: ProfileConfig
+    vertical_clean: ProfileConfig
+    review_proxy: ProfileConfig
+
+
+class PostConfig(BaseModel):
+    """The edit, the sound, the subtitles and the files of an episode (M8)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    fps: int = Field(ge=12, le=60)
+    fade_ms: int = Field(ge=0, le=500)
+    tail_s: float = Field(ge=0, le=2)
+    working: WorkingConfig
+    loudness: LoudnessConfig
+    captions: CaptionsConfig
+    openings: OpeningsConfig
+    profiles: ProfilesConfig
+
+
+class EnrichConfig(BaseModel):
+    """What an approved episode gives back to its characters and its places (M8-05)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    min_identity: float = Field(ge=0, le=1)
+    per_entity: int = Field(ge=0, le=6)
+    character: list[Framing] = Field(min_length=1)  # the framings that show one, the best first
+    place: list[Framing] = Field(min_length=1)
+
+
 class ProductionConfig(BaseModel):
     """How an episode is compiled and made (production.yaml)."""
 
@@ -640,6 +767,8 @@ class ProductionConfig(BaseModel):
     units: UnitsConfig
     references: UnitReferencesConfig
     storyboard: StoryboardConfig
+    post: PostConfig
+    enrich: EnrichConfig
 
 
 def load_production_config(config_dir: Path) -> ProductionConfig:

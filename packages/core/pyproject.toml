@@ -20,6 +20,7 @@ dependencies = [
     "modal>=1.7",
     "anthropic>=1.0",
     "jsonschema>=4.23",
+    "opentimelineio>=0.18",
 ]
 
 [build-system]

@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from studio_core.assets import ImageEmbedder, ModalEmbedder
-from studio_core.config import EmbeddingConfig, LLMConfig
+from studio_core.config import EmbeddingConfig, LLMConfig, SpeechConfig
+from studio_core.media import MediaTools
+from studio_core.perception.speech import FakeTranscriber, FalTranscriber, Transcriber
 from studio_core.providers.anthropic_llm import AnthropicLLM
 from studio_core.providers.llm import LLMClient
+from studio_core.providers.pricing import load_prices
 from studio_core.providers.tracing import LangfuseTracer, LLMTracer, NullTracer, TracedLLM
 from studio_core.settings import Settings
 
@@ -34,3 +37,12 @@ def modal_embedder(s: Settings, config: EmbeddingConfig) -> ImageEmbedder | None
         token_id=s.modal_token_id.get_secret_value(),
         token_secret=s.modal_token_secret.get_secret_value(),
     )
+
+
+def transcriber(s: Settings, config: SpeechConfig, media: MediaTools) -> Transcriber | None:
+    """Who writes down the lines of a clip: ElevenLabs Scribe on fal when its key is set; never in
+    tests (rule 1), where the fake reads what the fake clips say of themselves. Without one the
+    subtitles follow the sound of each shot, and the lines are not checked."""
+    if s.studio_env != "test" and s.fal_key is not None:
+        return FalTranscriber(config, load_prices(s.config_dir), api_key=s.fal_key)
+    return None if s.studio_env == "prod" else FakeTranscriber(media)

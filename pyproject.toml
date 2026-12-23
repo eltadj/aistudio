@@ -45,9 +45,10 @@ pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
-addopts = "-ra --strict-markers"
+addopts = "-ra --strict-markers -m 'not golden'"
 markers = [
     "integration: needs Postgres (testcontainers or TEST_DATABASE_URL)",
+    "golden: the golden episode, run by scripts/run_golden_episode.py",
 ]
 filterwarnings = [
     "ignore::DeprecationWarning:testcontainers.*",
@@ -90,5 +91,5 @@ module = "studio_core.*"
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["testcontainers.*", "vcr.*", "pgvector.*"]
+module = ["testcontainers.*", "vcr.*", "pgvector.*", "opentimelineio.*"]
 ignore_missing_imports = true

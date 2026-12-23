@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -148,6 +149,11 @@ def _nonempty_file(path: Path) -> bool:
 
 
 async def _run(argv: list[str], timeout_s: float) -> bytes:
+    """What the program wrote on its output."""
+    return (await _run_both(argv, timeout_s))[0]
+
+
+async def _run_both(argv: list[str], timeout_s: float) -> tuple[bytes, bytes]:
     try:
         proc = await asyncio.create_subprocess_exec(
             *argv, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
@@ -170,7 +176,7 @@ async def _run(argv: list[str], timeout_s: float) -> bytes:
         raise MediaError(
             f"{Path(argv[0]).name} failed: {message[-1] if message else proc.returncode}"
         )
-    return out
+    return out, err
 
 
 class MediaTools:
@@ -196,6 +202,46 @@ class MediaTools:
         except json.JSONDecodeError as exc:
             raise MediaError("ffprobe returned invalid JSON") from exc
         return parse_probe(data)
+
+    async def comment(self, path: Path) -> str | None:
+        """What a file says of itself, in its metadata."""
+        out = await _run(
+            [
+                self.config.ffprobe,
+                *("-v", "error", "-show_entries", "format_tags=comment", "-of", "json", str(path)),
+            ],
+            self.config.probe_timeout_s,
+        )
+        tags = json.loads(out).get("format", {}).get("tags", {})
+        return next((str(v) for k, v in tags.items() if k.lower() == "comment"), None)
+
+    async def silences(
+        self, src: Path, *, under_db: float, at_least_s: float
+    ) -> list[tuple[float, float]]:
+        """When there is nothing to hear."""
+        said = await self.ffmpeg_says(
+            *("-i", str(src), "-vn"),
+            *("-af", f"silencedetect=noise={under_db}dB:d={at_least_s}", "-f", "null", "-"),
+        )
+        starts = [max(float(v), 0.0) for v in re.findall(r"silence_start: (-?[\d.]+)", said)]
+        ends = [float(v) for v in re.findall(r"silence_end: (-?[\d.]+)", said)]
+        # A silence that lasts to the end of the file has no end in some versions of FFmpeg.
+        return [(a, ends[n] if n < len(ends) else float("inf")) for n, a in enumerate(starts)]
+
+    async def ffmpeg(self, *args: str) -> bytes:
+        """FFmpeg on whole films: the longest time it may take (`render_timeout_s`)."""
+        return await _run(
+            [self.config.ffmpeg, "-v", "error", "-nostdin", "-y", *args],
+            self.config.render_timeout_s,
+        )
+
+    async def ffmpeg_says(self, *args: str) -> str:
+        """What a measuring filter writes in FFmpeg's log."""
+        _, err = await _run_both(
+            [self.config.ffmpeg, "-hide_banner", "-nostats", "-nostdin", "-y", *args],
+            self.config.render_timeout_s,
+        )
+        return err.decode("utf-8", "replace")
 
     async def thumbnail(self, src: Path, dst: Path, info: MediaInfo) -> None:
         """JPEG of the middle frame (the picture itself for a still), fitted in a square of

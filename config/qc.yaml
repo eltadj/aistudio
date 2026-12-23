@@ -1,0 +1,12 @@
+# What the studio reads back from a clip, and how it judges it (docs/plan.md, section 15).
+# Values to calibrate.
+
+# The words said in a clip, each with its time: the subtitles follow them, and each line is
+# compared with the script. Priced in config/pricing.yaml, part of what a clip costs.
+speech:
+  provider: fal.scribe-v2
+  endpoint: fal-ai/elevenlabs/speech-to-text/scribe-v2
+  timeout_s: 120
+  # Without the words (no service, a clip made before), a line is placed where there is a sound.
+  silence_db: -35
+  silence_s: 0.25
