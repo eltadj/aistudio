@@ -1020,8 +1020,8 @@ export function Gallery() {
 
       <Section
         id="costs"
-        title="Coûts : estimé, réservé, dépensé"
-        note="Chaque montant réglé dit sur quoi il repose : nos tarifs, le chiffre du fournisseur ou un test gratuit. Une correction s’écrit à part, avec sa raison ; le registre n’est jamais réécrit."
+        title="Coûts : jour par jour, par espace, par objet"
+        note="Les lignes d’une répartition font le total, et le total est celui du registre. Chaque montant réglé dit sur quoi il repose : nos tarifs, le chiffre du fournisseur ou un test gratuit. Une correction s’écrit à part, avec sa raison ; le registre n’est jamais réécrit."
       >
         <CostDemo />
       </Section>

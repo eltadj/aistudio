@@ -116,6 +116,7 @@ models:
           (0,0008 $ la minute), compté comme dix caractères de plus.
 
   fal.scribe-v2: # ce qui est dit dans un clip, mot par mot : sous-titres et contrôle des répliques
+    label: Écoute des clips (Scribe v2)
     unit: minute
     endpoint: fal-ai/elevenlabs/speech-to-text/scribe-v2
     rates:

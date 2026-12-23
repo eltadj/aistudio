@@ -81,6 +81,9 @@ class TokenUse(_Frozen):
 
 class ModelPricing(_Frozen):
     unit: PriceUnit
+    label: str | None = Field(
+        default=None, description="Its name on screen, for a service that is not a model to pick"
+    )
     endpoint: str | None = Field(default=None, description="fal endpoint id, for its pricing API")
     rates: list[Rate] = Field(min_length=1)
     estimate: TokenEstimate | None = None

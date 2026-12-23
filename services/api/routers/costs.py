@@ -61,17 +61,21 @@ def _human(actor: ActorDep) -> None:
 
 @router.get("/costs", response_model=CostReportOut)
 async def cost_report(
+    request: Request,
     session: SessionDep,
+    guard: BudgetGuardDep,
     universe_id: UUID | None = None,
     since: datetime | None = None,
 ) -> CostReportOut:
-    """Spending since `since` (30 days by default), per day, model, entity, exploration and
-    episode, and the most recent generations with their estimate, settlement and corrections."""
+    """What the ledger holds since `since` (30 days by default), per day, space, model, entity,
+    exploration and episode: each grouping adds up to the same total, the ledger's (M7-05). Then
+    the most recent generations with their estimate, settlement and corrections."""
     if universe_id is not None:
         await get_universe(session, universe_id)
     start = since or datetime.now(UTC) - timedelta(days=DEFAULT_DAYS)
-    report = await CostReporter(session).report(since=start, universe_id=universe_id)
-    return CostReportOut.of(report)
+    zone = guard.config.zone
+    report = await CostReporter(session, zone).report(since=start, universe_id=universe_id)
+    return CostReportOut.of(report, str(zone), _prices(request).label)
 
 
 @router.get("/costs/corrections", response_model=list[RepricingOut])

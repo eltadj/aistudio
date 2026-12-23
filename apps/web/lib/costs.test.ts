@@ -2,21 +2,23 @@ import { describe, expect, it } from "vitest";
 import { sinceOf } from "./cost-queries";
 import {
   type CostReport,
-  backendName,
+  barText,
   correctionsUsd,
+  dayAt,
+  dayBars,
   dayLabel,
   groupingOf,
-  groupsOf,
-  otherCalls,
+  modelName,
   periodOf,
   repricingDelta,
+  rowsOf,
   signedUsd,
+  topOf,
 } from "./costs";
 import { formatUsd } from "./format";
-import type { Model } from "./lab";
 
 const totals = (over: Partial<CostReport["totals"]> = {}): CostReport["totals"] => ({
-  generations: 1,
+  calls: 1,
   estimated_usd: 0.96,
   reserved_usd: 0,
   spent_usd: 0.48,
@@ -43,36 +45,89 @@ describe("costs", () => {
     expect(signedUsd(0, formatUsd)).toBe("0,00\u202f$");
   });
 
-  it("picks the groups of a grouping", () => {
-    const group = { key: "fal.muse-video-2", label: "fal.muse-video-2", totals: totals() };
-    const report = {
-      since: "2026-12-01T00:00:00Z",
-      totals: totals(),
-      by_day: [],
-      by_model: [group],
-      by_entity: [],
-      by_exploration: [],
-      by_episode: [],
-      other_calls: [
-        { key: "claude-x", label: "claude-x", totals: totals({ spent_usd: 0.03, generations: 5 }) },
-        { key: "embed", label: "embed", totals: totals({ spent_usd: 0.01, generations: 1 }) },
-      ],
-      generations: [],
-    } satisfies CostReport;
-    expect(groupsOf(report, "model")).toEqual([group]);
-    expect(groupsOf(report, "day")).toEqual([]);
-    // What Claude cost is said apart: it belongs to no generation (ST-24).
-    expect(otherCalls(report).usd).toBeCloseTo(0.04);
-    expect(otherCalls(report).calls).toBe(6);
-    expect(otherCalls(report).claude).toBeCloseTo(0.03);
-    expect(otherCalls(report).services).toBeCloseTo(0.01);
+  const report = (over: Partial<CostReport> = {}): CostReport => ({
+    since: "2026-12-18T22:30:00Z",
+    timezone: "Europe/Paris",
+    totals: totals(),
+    by_day: [],
+    by_space: [],
+    by_model: [],
+    by_entity: [],
+    by_exploration: [],
+    by_episode: [],
+    unassigned: null,
+    generations: [],
+    ...over,
+  });
+  const group = (over: Partial<CostReport["by_model"][number]>) => ({
+    key: "",
+    label: null,
+    universe: null,
+    slug: null,
+    number: null,
+    totals: totals(),
+    ...over,
   });
 
-  it("names a back end as the composer names its model", () => {
-    const model = { backend_id: "fal.nano-banana-3", label: "Nano Banana 3 (fal)", model: "x" };
-    const models = [{ ...model, fake: false }] as unknown as Model[];
-    expect(backendName("fal.nano-banana-3", models)).toBe("Nano Banana 3 (fal)");
-    expect(backendName("fal.gone", models)).toBe("fal.gone");
+  it("names each line of a breakdown and opens what it is about", () => {
+    const u = { universe: "moon" };
+    const all = report({
+      by_space: [group({ key: "episode" }), group({ key: "lab" })],
+      by_episode: [group({ key: "e1", label: "La lettre", number: 14, ...u }), group({})],
+      by_exploration: [group({ key: "x1", label: "Mira", ...u }), group({})],
+      by_entity: [group({ key: "m1", label: "Mira", slug: "mira", ...u }), group({})],
+      by_day: [{ day: "2026-12-21", totals: totals(), spaces: { lab: 0.48 } }],
+    });
+    const said = (by: Parameters<typeof rowsOf>[1]) => rowsOf(all, by).map((r) => [r.name, r.href]);
+    expect(said("space")).toEqual([
+      ["Production", null],
+      ["Creative Lab", null],
+    ]);
+    expect(said("episode")).toEqual([
+      ["Épisode 14 · La lettre", "/e/e1"],
+      ["Hors épisode", null],
+    ]);
+    expect(said("exploration")[0]).toEqual(["Mira", "/u/moon/lab/x1"]);
+    expect(said("entity")[0]).toEqual(["Mira", "/u/moon/library/mira"]);
+    expect(said("day")[0]![0]).toMatch(/21 déc/);
+  });
+
+  it("names a model as the studio does, and Claude from its id", () => {
+    expect(modelName("fal.nano-banana-3", "Nano Banana 3")).toBe("Nano Banana 3");
+    expect(modelName("claude-x-5-5")).toBe("Claude X 5.5");
+    expect(modelName("claude-x-4-20250514")).toBe("Claude X 4");
+    expect(modelName("fal.gone")).toBe("fal.gone");
+  });
+
+  it("draws every day of the period, those without a call too, on the report's clock", () => {
+    // 22:30 UTC is already 23:30 in Paris, and 23:30 UTC the next day there.
+    expect(dayAt(Date.parse("2026-12-20T23:30:00Z"), "Europe/Paris")).toBe("2026-12-21");
+    const bars = dayBars(
+      report({
+        by_day: [
+          {
+            day: "2026-12-21",
+            totals: totals({ spent_usd: 1.2 }),
+            spaces: { lab: 0.8, episode: 0.4 },
+          },
+          { day: "2026-12-19", totals: totals({ spent_usd: -0.1 }), spaces: { lab: -0.1 } },
+        ],
+      }),
+      Date.parse("2026-12-20T23:30:00Z"),
+    );
+    expect(bars.map((b) => [b.day, b.usd])).toEqual([
+      ["2026-12-18", 0],
+      ["2026-12-19", -0.1],
+      ["2026-12-20", 0],
+      ["2026-12-21", 1.2],
+    ]);
+    expect(barText(bars[3]!, formatUsd)).toMatch(
+      /21 déc.* : 1,20.*Creative Lab 0,80.*Production 0,40/,
+    );
+    expect(barText(bars[0]!, formatUsd)).toMatch(/ : rien$/);
+    expect(topOf(bars)).toBe(2);
+    expect(topOf([])).toBe(1);
+    expect(topOf([{ day: "x", usd: 0.3, spaces: [{ id: "lab", label: "", usd: 0.3 }] }])).toBe(0.5);
   });
 
   it("totals what a repricing would write", () => {

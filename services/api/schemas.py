@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Any, Literal, cast
+from typing import Annotated, Any, Literal, Self, cast
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -19,6 +20,7 @@ from studio_core.assets import (
 from studio_core.costs import (
     CostReport,
     GenerationCost,
+    Named,
     PriceCheck,
     Reconciliation,
     Repricing,
@@ -2323,7 +2325,7 @@ class ChatLaunchOut(BaseModel):
 
 # ------------------------------------------------------------------ costs (ST-12)
 class CostTotalsOut(BaseModel):
-    generations: int
+    calls: int = Field(description="Calls settled; a refused one costs nothing")
     estimated_usd: float = Field(description="Sum of the estimates shown at launch")
     reserved_usd: float = Field(description="Held now by calls not settled yet")
     spent_usd: float = Field(description="Settled, plus the corrections")
@@ -2338,7 +2340,7 @@ class CostTotalsOut(BaseModel):
     @classmethod
     def of(cls, t: Totals) -> CostTotalsOut:
         return cls(
-            generations=t.generations,
+            calls=t.calls,
             estimated_usd=float(t.estimated_usd),
             reserved_usd=float(t.reserved_usd),
             spent_usd=float(t.spent_usd),
@@ -2349,9 +2351,21 @@ class CostTotalsOut(BaseModel):
 
 
 class CostGroupOut(BaseModel):
-    key: str = Field(description="Day, backend id, entity, exploration or episode id")
-    label: str
+    key: str = Field(
+        description="Day, space (lab, episode, system), model, or the id of an entity, exploration "
+        "or episode; empty for what belongs to none"
+    )
+    label: str | None = Field(description="Its name; null when it has none")
+    universe: str | None = Field(default=None, description="Slug, to open it")
+    slug: str | None = Field(default=None, description="Of an entity")
+    number: int | None = Field(default=None, description="Of an episode")
     totals: CostTotalsOut
+
+
+class CostDayOut(BaseModel):
+    day: date
+    totals: CostTotalsOut
+    spaces: dict[str, float] = Field(description="Spent, per space")
 
 
 class CostAdjustmentOut(BaseModel):
@@ -2371,6 +2385,8 @@ class GenerationCostOut(BaseModel):
     exploration_title: str | None
     entity_id: UUID | None
     entity_name: str | None
+    episode_id: UUID | None
+    episode_number: int | None
     estimated_usd: float
     settled_usd: float | None
     settled_basis: Literal["estimate", "provider", "fake"] | None
@@ -2391,6 +2407,8 @@ class GenerationCostOut(BaseModel):
             exploration_title=c.exploration_title,
             entity_id=c.entity_id,
             entity_name=c.entity_name,
+            episode_id=c.episode_id,
+            episode_number=c.episode_number,
             estimated_usd=float(c.estimated_usd),
             settled_usd=None if c.settled_usd is None else float(c.settled_usd),
             settled_basis=c.settled_basis,
@@ -2403,53 +2421,67 @@ class GenerationCostOut(BaseModel):
 
 
 class CostReportOut(BaseModel):
+    """What the cost ledger says of a period. Every grouping adds up to `totals`."""
+
     since: datetime
+    timezone: str = Field(description="Of the days, as the daily cap counts them")
     totals: CostTotalsOut
-    by_day: list[CostGroupOut]
+    by_day: list[CostDayOut] = Field(description="Most recent first; a day without calls is absent")
+    by_space: list[CostGroupOut]
     by_model: list[CostGroupOut]
     by_entity: list[CostGroupOut]
     by_exploration: list[CostGroupOut]
     by_episode: list[CostGroupOut]
-    other_calls: list[CostGroupOut] = Field(
-        description="Paid calls that make no generation (Claude, visual fingerprints), per "
-        "provider, for the whole studio whatever the universe asked; `totals.generations` "
-        "counts the calls. Not in `totals`."
+    unassigned: CostTotalsOut | None = Field(
+        description="Of one universe: calls the studio ties to none (Claude, asked in the Lab), "
+        "not in `totals`. Null for the whole studio, where they are counted."
     )
     generations: list[GenerationCostOut] = Field(description="Most recent first (200 at most)")
 
     @classmethod
-    def of(cls, r: CostReport) -> CostReportOut:
-        def groups(
-            items: dict[str, Totals], labels: dict[str, str] | None = None
-        ) -> list[CostGroupOut]:
-            out = [
-                CostGroupOut(
-                    key=k,
-                    label=(labels or {}).get(k, k) if k else "Sans objet",
-                    totals=CostTotalsOut.of(t),
+    def of(cls, r: CostReport, timezone: str, model_label: Callable[[str], str | None]) -> Self:
+        def groups(items: dict[str, Totals], name: Callable[[str], Named | None]) -> Any:
+            out = []
+            for key, totals in items.items():
+                named = name(key) if key else None
+                out.append(
+                    CostGroupOut(
+                        key=key,
+                        label=named.label if named else None,
+                        universe=named.universe if named else None,
+                        slug=named.slug if named else None,
+                        number=named.number if named else None,
+                        totals=CostTotalsOut.of(totals),
+                    )
                 )
-                for k, t in items.items()
-            ]
             return sorted(
-                out, key=lambda g: g.totals.spent_usd + g.totals.reserved_usd, reverse=True
+                out,
+                key=lambda g: (g.totals.spent_usd + g.totals.reserved_usd, g.totals.calls),
+                reverse=True,
             )
+
+        def of_model(key: str) -> Named | None:
+            label = model_label(key)
+            return Named(label) if label else None
 
         return cls(
             since=r.since,
+            timezone=timezone,
             totals=CostTotalsOut.of(r.totals),
-            by_day=sorted(
-                (
-                    CostGroupOut(key=k, label=k, totals=CostTotalsOut.of(t))
-                    for k, t in r.by_day.items()
-                ),
-                key=lambda g: g.key,
-                reverse=True,
-            ),
-            by_model=groups(r.by_model),
-            by_entity=groups(r.by_entity, r.entity_names),
-            by_exploration=groups(r.by_exploration, r.exploration_titles),
-            by_episode=groups(r.by_episode),
-            other_calls=groups(r.other_calls),
+            by_day=[
+                CostDayOut(
+                    day=date.fromisoformat(day),
+                    totals=CostTotalsOut.of(r.by_day[day]),
+                    spaces={k: float(v) for k, v in r.by_day_space.get(day, {}).items()},
+                )
+                for day in sorted(r.by_day, reverse=True)
+            ],
+            by_space=groups(r.by_space, lambda _: None),
+            by_model=groups(r.by_model, of_model),
+            by_entity=groups(r.by_entity, r.names.get),
+            by_exploration=groups(r.by_exploration, r.names.get),
+            by_episode=groups(r.by_episode, r.names.get),
+            unassigned=CostTotalsOut.of(r.unassigned) if r.unassigned else None,
             generations=[GenerationCostOut.of(g) for g in r.generations],
         )
 

@@ -118,7 +118,10 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   real back end. A settlement carries its `basis` (estimate, provider, fake); a past error is fixed by a
   signed `adjustment` row (`BudgetGuard.adjust`, basis repricing or reconciliation, a note required),
   never by editing the ledger (ADR 0006). Reports, repricing and fal reconciliation: `studio_core/costs`,
-  routes `services/api/routers/costs.py`, page `/costs`.
+  routes `services/api/routers/costs.py`, page `/costs`. The report (M7-05) sums every row of the ledger, Claude's
+  included, by the row's own day in the budget's time zone: whatever it is grouped by, its lines add up to the ledger;
+  what belongs to no object is a line of its own, what belongs to no universe is `unassigned`. A priced service that is
+  not a model to pick gets its screen name from `label` in `config/pricing.yaml`. Chart: `costs/day-chart.tsx`.
 - Video models: the first video entry of `config/capabilities.yaml` films the episodes (Muse Video 2). Seedance 2.5
   (`providers/seedance.py`, ADR 0017) is the second engine: it bills the seconds sent with those made
   (`with_video_usd`, `billed_seconds`, ledger unit `video_seconds`). Every video adapter passes

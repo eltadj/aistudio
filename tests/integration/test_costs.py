@@ -7,11 +7,12 @@ import uuid
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from services.api.main import create_app
 from studio_core.assets import ObjectStore
@@ -285,24 +286,92 @@ async def test_catalogue_and_estimate_say_where_the_price_comes_from(
     # Real back ends are listed only with their key; the price is checked in test_pricing.
 
 
-async def test_calls_that_make_no_generation_are_reported_apart(
+GROUPINGS = ("by_day", "by_space", "by_model", "by_entity", "by_exploration", "by_episode")
+
+
+async def ledger_sum(db: Database, since: datetime) -> Decimal:
+    e = models.CostLedgerEntry
+    async with db.session() as s:
+        found = await s.scalar(
+            select(func.sum(e.usd)).where(e.kind.in_(models.SPENT_KINDS), e.created_at >= since)
+        )
+        return found or Decimal(0)
+
+
+def adds_up(report: dict[str, Any]) -> None:
+    """Every grouping tells the same money, the same calls."""
+    for grouping in GROUPINGS:
+        groups = [g["totals"] for g in report[grouping]]
+        for amount in ("spent_usd", "reserved_usd", "estimated_usd", "calls"):
+            assert sum(g[amount] for g in groups) == pytest.approx(report["totals"][amount]), (
+                grouping,
+                amount,
+            )
+    for day in report["by_day"]:
+        assert sum(day["spaces"].values()) == pytest.approx(day["totals"]["spent_usd"])
+
+
+async def test_every_grouping_is_the_ledger_to_the_cent(
     app: FastAPI, api: httpx.AsyncClient, db: Database
 ) -> None:
-    """ST-24: what Claude cost was in the ledger and nowhere on the Costs page."""
+    """M7-05: the Lab, an episode, Claude and a correction, whatever they are grouped by."""
     g = guard(app, db)
-    before = {o["key"]: o for o in (await api.get("/costs")).json()["other_calls"]}
-    provider = f"claude-test-{uuid.uuid4().hex[:6]}"
-    assert provider not in before
-    answered = await g.reserve(provider=provider, usd="0.16", units=1, unit="tokens", scope="lab")
-    await g.settle(answered.id, "0.0123")
-    refused = await g.reserve(provider=provider, usd="0.10", units=1, unit="tokens", scope="lab")
+    since = datetime.now(UTC) - timedelta(days=400)
+    gen_id = await generation(db, "fal.muse-image-2")
+    wrong = await settled(g, gen_id, "fal.muse-image-2", "0.16", 4, "images")
+    async with db.session() as s:
+        gen = await s.get(models.Generation, gen_id)
+        assert gen is not None
+        universe = await s.get(models.Universe, gen.universe_id)
+        assert universe is not None
+        series = models.Series(universe_id=universe.id, slug="s1", name="S1")
+        s.add(series)
+        await s.flush()
+        episode = models.Episode(
+            series_id=series.id, number=14, branch="ep-14", title="La lettre", budget_usd=50
+        )
+        s.add(episode)
+        await s.flush()
+        episode_id, slug = episode.id, universe.slug
+        universe_id, exploration_id = universe.id, gen.exploration_id
+    claude = f"claude-test-{uuid.uuid4().hex[:6]}"
+    written = await g.reserve(
+        provider=claude, usd="0.50", units=1, unit="tokens", scope="episode", episode_id=episode_id
+    )
+    await g.settle(written.id, "0.3021")
+    # Claude in the Lab, a call refused (it cost nothing), one still running.
+    before = (await api.get("/costs", params={"universe_id": str(universe_id)})).json()
+    asked = await g.reserve(provider=claude, usd="0.16", units=1, unit="tokens", scope="lab")
+    await g.settle(asked.id, "0.0123")
+    refused = await g.reserve(provider=claude, usd="0.10", units=1, unit="tokens", scope="lab")
     await g.release(refused.id)
-    await g.reserve(provider=provider, usd="0.05", units=1, unit="tokens", scope="lab")
+    await g.reserve(provider=claude, usd="0.05", units=1, unit="tokens", scope="lab")
+    await g.adjust(wrong.id, "-0.12", basis="repricing", note="tarif")
 
-    report = (await api.get("/costs")).json()
-    (mine,) = [o for o in report["other_calls"] if o["key"] == provider]
-    totals = mine["totals"]
-    assert totals["generations"] == 1
-    assert totals["spent_usd"] == pytest.approx(0.0123)
-    assert totals["reserved_usd"] == pytest.approx(0.05)
-    assert provider not in {m["key"] for m in report["by_model"]}  # not a generation
+    params = {"since": since.isoformat()}
+    report = (await api.get("/costs", params=params)).json()
+    adds_up(report)
+    assert report["totals"]["spent_usd"] == pytest.approx(float(await ledger_sum(db, since)))
+    assert report["unassigned"] is None  # the whole studio: nothing is left out
+    (asked_of,) = [m["totals"] for m in report["by_model"] if m["key"] == claude]
+    assert asked_of["calls"] == 2 and asked_of["spent_usd"] == pytest.approx(0.3144)
+    assert asked_of["reserved_usd"] == pytest.approx(0.05)
+    assert asked_of["estimated_usd"] == pytest.approx(0.81)
+    (told,) = [e for e in report["by_episode"] if e["key"] == str(episode_id)]
+    assert (told["label"], told["number"], told["universe"]) == ("La lettre", 14, slug)
+    assert told["totals"]["spent_usd"] == pytest.approx(0.3021)
+    today = report["by_day"][0]
+    assert today["day"] == datetime.now(app.state.budget_config.zone).date().isoformat()
+
+    # Of one universe: its own money, and apart what the studio ties to none.
+    mine = (await api.get("/costs", params={**params, "universe_id": str(universe_id)})).json()
+    adds_up(mine)
+    assert mine["totals"]["spent_usd"] == pytest.approx(0.16 - 0.12 + 0.3021)
+    assert {s["key"]: s["totals"]["spent_usd"] for s in mine["by_space"]} == {
+        "lab": pytest.approx(0.04),
+        "episode": pytest.approx(0.3021),
+    }
+    (explored,) = [e for e in mine["by_exploration"] if e["key"]]
+    assert (explored["key"], explored["label"]) == (str(exploration_id), "Mira")
+    gained = mine["unassigned"]["spent_usd"] - before["unassigned"]["spent_usd"]
+    assert gained == pytest.approx(0.0123)

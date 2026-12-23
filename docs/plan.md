@@ -1851,7 +1851,7 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | POST | `/stages/{id}/plates` | Enregistrer une plaque rendue par le navigateur |
 | POST | `/chat` | Message au showrunner ; réponse en SSE |
 | GET | `/stream?episode_id=` | SSE : progression des workflows, nouvelles prises, items de revue |
-| GET | `/costs?episode_id=&from=&to=` | Dépenses par fournisseur et par épisode |
+| GET | `/costs?since=&universe_id=` | Ce que dit `cost_ledger` depuis une date : par jour, espace, modèle, épisode, exploration, personnage ou lieu ; chaque répartition fait le même total, celui du registre |
 | GET | `/health` | Base, stockage, Temporal, fournisseurs configurés |
 
 ### Routes ajoutées par la révision 2
@@ -2804,7 +2804,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | M7-02 *(révisé)* | Notes par zone et temps sur une prise (composant de zone de L2-03) → défaut manuel → réparation | Une note crée un défaut et lance la réparation. État : livré le 23 décembre 2026 |
 | M7-03 *(révisé)* | Page de plan S15 : prises côte à côte, courbe de dérive, piste de défauts, tiroir de lignage, surcharges de références, « Adopter une génération du Lab » (`POST /takes/adopt`) | Requête exacte et références visibles pour chaque prise ; une génération adoptée passe par la QC et garde son lignage vers l’exploration. État : livré le 23 décembre 2026 |
 | M7-04 *(révisé)* | Univers S12 : carte de l’histoire, chronologie du canon avec versions de capsule ; diffs de canon dans S16 | Fils ouverts affichés ; approbation d’un diff. État : livré le 23 décembre 2026 |
-| M7-05 *(révisé)* | Page des coûts : par jour, espace (Lab, production), modèle, épisode, exploration | Totaux identiques à `cost_ledger` |
+| M7-05 *(révisé)* | Page des coûts : par jour, espace (Lab, production), modèle, épisode, exploration | Totaux identiques à `cost_ledger`. État : livré le 23 décembre 2026 |
 
 ### M8 — Post-production, export et déploiement (semaines 9 et 10, juste après M5)
 

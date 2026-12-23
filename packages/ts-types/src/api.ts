@@ -727,8 +727,9 @@ export interface paths {
         };
         /**
          * Cost Report
-         * @description Spending since `since` (30 days by default), per day, model, entity, exploration and
-         *     episode, and the most recent generations with their estimate, settlement and corrections.
+         * @description What the ledger holds since `since` (30 days by default), per day, space, model, entity,
+         *     exploration and episode: each grouping adds up to the same total, the ledger's (M7-05). Then
+         *     the most recent generations with their estimate, settlement and corrections.
          */
         get: operations["cost_report_api_v1_costs_get"];
         put?: never;
@@ -4469,6 +4470,22 @@ export interface components {
             /** Usd */
             usd: number;
         };
+        /** CostDayOut */
+        CostDayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Spaces
+             * @description Spent, per space
+             */
+            spaces: {
+                [key: string]: number;
+            };
+            totals: components["schemas"]["CostTotalsOut"];
+        };
         /** CostFormulaOut */
         CostFormulaOut: {
             /**
@@ -4483,17 +4500,41 @@ export interface components {
         CostGroupOut: {
             /**
              * Key
-             * @description Day, backend id, entity, exploration or episode id
+             * @description Day, space (lab, episode, system), model, or the id of an entity, exploration or episode; empty for what belongs to none
              */
             key: string;
-            /** Label */
-            label: string;
+            /**
+             * Label
+             * @description Its name; null when it has none
+             */
+            label: string | null;
+            /**
+             * Number
+             * @description Of an episode
+             */
+            number?: number | null;
+            /**
+             * Slug
+             * @description Of an entity
+             */
+            slug?: string | null;
             totals: components["schemas"]["CostTotalsOut"];
+            /**
+             * Universe
+             * @description Slug, to open it
+             */
+            universe?: string | null;
         };
-        /** CostReportOut */
+        /**
+         * CostReportOut
+         * @description What the cost ledger says of a period. Every grouping adds up to `totals`.
+         */
         CostReportOut: {
-            /** By Day */
-            by_day: components["schemas"]["CostGroupOut"][];
+            /**
+             * By Day
+             * @description Most recent first; a day without calls is absent
+             */
+            by_day: components["schemas"]["CostDayOut"][];
             /** By Entity */
             by_entity: components["schemas"]["CostGroupOut"][];
             /** By Episode */
@@ -4502,22 +4543,26 @@ export interface components {
             by_exploration: components["schemas"]["CostGroupOut"][];
             /** By Model */
             by_model: components["schemas"]["CostGroupOut"][];
+            /** By Space */
+            by_space: components["schemas"]["CostGroupOut"][];
             /**
              * Generations
              * @description Most recent first (200 at most)
              */
             generations: components["schemas"]["GenerationCostOut"][];
             /**
-             * Other Calls
-             * @description Paid calls that make no generation (Claude, visual fingerprints), per provider, for the whole studio whatever the universe asked; `totals.generations` counts the calls. Not in `totals`.
-             */
-            other_calls: components["schemas"]["CostGroupOut"][];
-            /**
              * Since
              * Format: date-time
              */
             since: string;
+            /**
+             * Timezone
+             * @description Of the days, as the daily cap counts them
+             */
+            timezone: string;
             totals: components["schemas"]["CostTotalsOut"];
+            /** @description Of one universe: calls the studio ties to none (Claude, asked in the Lab), not in `totals`. Null for the whole studio, where they are counted. */
+            unassigned: components["schemas"]["CostTotalsOut"] | null;
         };
         /** CostTotalsOut */
         CostTotalsOut: {
@@ -4529,12 +4574,15 @@ export interface components {
                 [key: string]: number;
             };
             /**
+             * Calls
+             * @description Calls settled; a refused one costs nothing
+             */
+            calls: number;
+            /**
              * Estimated Usd
              * @description Sum of the estimates shown at launch
              */
             estimated_usd: number;
-            /** Generations */
-            generations: number;
             /**
              * Provider Usd
              * @description The part that rests on the provider's figures
@@ -6004,6 +6052,10 @@ export interface components {
             entity_id: string | null;
             /** Entity Name */
             entity_name: string | null;
+            /** Episode Id */
+            episode_id: string | null;
+            /** Episode Number */
+            episode_number: number | null;
             /** Estimated Usd */
             estimated_usd: number;
             /** Exploration Id */

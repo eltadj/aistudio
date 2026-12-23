@@ -55,13 +55,18 @@ interface Detail {
 }
 interface Group {
   key: string;
-  totals: { spent_usd: number; reserved_usd: number; generations: number };
+  totals: { spent_usd: number; reserved_usd: number; calls: number };
 }
 interface Report {
   totals: Group["totals"];
   by_model: Group[];
-  other_calls: Group[];
+  by_space: Group[];
 }
+/** The calls fal billed: a refused one is not in the ledger. */
+const billed = (report: Report) =>
+  report.by_model
+    .filter((m) => m.key.startsWith("fal."))
+    .reduce((sum, m) => sum + m.totals.calls, 0);
 interface Budget {
   lab: { remaining_usd: number };
   daily: { spent_usd: number; remaining_usd: number };
@@ -393,16 +398,15 @@ test("T1: Coûts counts every cent once, Claude's included, and agrees with fal'
   const report = await api<Report>("/api/v1/costs");
   const videos = report.by_model.find((m) => m.key === "fal.muse-video-2")!;
   // Two videos of 6 s at 0.08 $/s: the refused submit cost nothing.
-  expect(videos.totals.generations).toBe(2);
+  expect(videos.totals.calls).toBe(2);
   expect(videos.totals.spent_usd).toBeCloseTo(0.96, 4);
   expect(report.totals.reserved_usd).toBe(0);
-  const claude = report.other_calls.reduce((sum, c) => sum + c.totals.spent_usd, 0);
-  expect(claude).toBeGreaterThan(0);
+  const claude = report.by_model.filter((m) => m.key.startsWith("claude-"));
+  expect(claude.reduce((sum, m) => sum + m.totals.spent_usd, 0)).toBeGreaterThan(0);
 
   // The budget of every page is the cap less all of it.
   const budget = await api<Budget>("/api/v1/budget");
-  expect(budget.daily.spent_usd).toBeCloseTo(report.totals.spent_usd + claude, 4);
-  await expect(page.getByTestId("cost-kpi-claude")).toContainText(dollars(claude));
+  expect(budget.daily.spent_usd).toBeCloseTo(report.totals.spent_usd, 4);
 
   // The creator's words, not ours.
   await expect(page.getByTestId("cost-groups")).toContainText("Nano Banana 3");
@@ -417,7 +421,7 @@ test("T1: Coûts counts every cent once, Claude's included, and agrees with fal'
   await page.getByRole("button", { name: "Rapprocher", exact: true }).click();
   // Every call of the studio is found at fal, at the price the studio wrote.
   await expect(page.getByTestId("cost-reconcile-result")).toContainText(
-    `${report.totals.generations - 1} appels retrouvés chez fal, 0 corrigé`,
+    `${billed(report)} appels retrouvés chez fal, 0 corrigé`,
   );
 });
 
@@ -529,13 +533,17 @@ test("T2: the episode is in the accounts too, to the cent", async () => {
   await rail("Coûts").click();
   const report = await api<Report>("/api/v1/costs");
   expect(report.totals.reserved_usd).toBe(0);
-  const others = report.other_calls.reduce((sum, c) => sum + c.totals.spent_usd, 0);
-  const heard = report.other_calls.find((c) => c.key === "fal.scribe-v2")!;
-  expect(heard.totals.generations).toBeGreaterThan(0);
+  const heard = report.by_model.find((m) => m.key === "fal.scribe-v2")!;
+  expect(heard.totals.calls).toBeGreaterThan(0);
   const budget = await api<Budget>("/api/v1/budget");
-  expect(budget.daily.spent_usd).toBeCloseTo(report.totals.spent_usd + others, 4);
+  expect(budget.daily.spent_usd).toBeCloseTo(report.totals.spent_usd, 4);
+  // The one episode of the studio is of the universe on screen.
+  const production = report.by_space.find((s) => s.key === "episode")!;
+  await expect(page.getByTestId("cost-kpi-production")).toContainText(
+    dollars(production.totals.spent_usd),
+  );
   await page.getByRole("button", { name: "Rapprocher", exact: true }).click();
   await expect(page.getByTestId("cost-reconcile-result")).toContainText(
-    `${report.totals.generations - 1 + heard.totals.generations} appels retrouvés chez fal, 0 corrigé`,
+    `${billed(report)} appels retrouvés chez fal, 0 corrigé`,
   );
 });

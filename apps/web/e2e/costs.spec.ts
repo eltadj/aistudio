@@ -44,16 +44,39 @@ test("a Lab generation appears on the Costs page with its estimate, settlement a
   await page.getByRole("tab", { name: "Modèle" }).click();
   await expect(page.getByTestId("cost-groups")).toContainText("fake.image");
 
-  // The report reads the ledger: this generation's settlement is the ledger's own row. Other
-  // specs running at the same time spend too (Claude actions), so only this row is compared.
+  // The page ends each breakdown with the total it adds up to, and opens what was paid for.
+  await page.getByRole("tab", { name: "Exploration" }).click();
+  const total = page.getByTestId("cost-total");
+  await expect(total).toContainText("Total");
+  await expect(page.getByTestId("cost-group").getByRole("link").first()).toHaveAttribute(
+    "href",
+    /^\/u\/[a-z0-9-]+\/lab\/[0-9a-f-]{36}$/,
+  );
+
+  // The report reads the ledger: this generation's settlement is the ledger's own row.
   const report = await (await page.request.get(`/api/v1/costs?since=${since}`)).json();
   const mine = report.generations.find(
     (g: { generation_id: string }) => g.generation_id === generationId,
   );
   expect(mine).toMatchObject({ settled_basis: "fake", backend_id: "fake.image" });
   expect(Number(mine.settled_usd)).toBe(0);
-  const ledger = await (await page.request.get(`/api/v1/dev/cost-ledger?since=${since}`)).json();
-  expect(Number(ledger.settled_usd)).toBeGreaterThanOrEqual(Number(report.totals.spent_usd) - 1e-4);
+
+  // The total is the ledger's, to the cent (M7-05): read between two equal readings of it.
+  const from = encodeURIComponent(new Date(Date.now() - 6 * 3_600_000).toISOString());
+  const spent = async () => {
+    const ledger = await page.request.get(`/api/v1/dev/cost-ledger?since=${from}`);
+    return Number((await ledger.json()).settled_usd);
+  };
+  await expect(async () => {
+    const before = await spent();
+    const all = await (await page.request.get(`/api/v1/costs?since=${from}`)).json();
+    expect(await spent()).toBe(before);
+    expect(Number(all.totals.spent_usd)).toBeCloseTo(before, 4);
+    for (const by of ["day", "space", "model", "episode", "exploration", "entity"]) {
+      const lines: { totals: { spent_usd: number } }[] = all[`by_${by}`];
+      expect(lines.reduce((sum, l) => sum + l.totals.spent_usd, 0)).toBeCloseTo(before, 4);
+    }
+  }).toPass({ timeout: 30_000 });
 
   // Nothing was settled at a wrong rate; without a fal key the price check says why.
   await expect(page.getByTestId("cost-corrections-none")).toBeVisible();

@@ -9,12 +9,14 @@ billing events. Each correction is written once per settlement.
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import Date, Label, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -58,7 +60,7 @@ class Totals:
     reserved_usd: Decimal = _ZERO
     settled: dict[str, Decimal] = field(default_factory=lambda: defaultdict(lambda: _ZERO))
     adjusted: dict[str, Decimal] = field(default_factory=lambda: defaultdict(lambda: _ZERO))
-    generations: int = 0
+    calls: int = 0  # settled ones: a refused call costs nothing and is not counted
 
     @property
     def spent_usd(self) -> Decimal:
@@ -82,6 +84,8 @@ class GenerationCost:
     exploration_title: str | None
     entity_id: UUID | None
     entity_name: str | None
+    episode_id: UUID | None
+    episode_number: int | None
     estimated_usd: Decimal
     settled_usd: Decimal | None = None
     settled_basis: str | None = None
@@ -93,41 +97,156 @@ class GenerationCost:
         return (self.settled_usd or _ZERO) + sum((a[1] for a in self.adjustments), _ZERO)
 
 
+@dataclass(frozen=True)
+class Named:
+    """What a group of the report is about, and where to open it."""
+
+    label: str
+    universe: str | None = None  # slug
+    slug: str | None = None  # of an entity
+    number: int | None = None  # of an episode
+
+
 @dataclass
 class CostReport:
+    """What `cost_ledger` says of a period: every grouping adds up to `totals` (M7-05)."""
+
     since: datetime
     totals: Totals
     by_day: dict[str, Totals]
+    by_day_space: dict[str, dict[str, Decimal]]  # spent, per space of each day
+    by_space: dict[str, Totals]  # models.COST_SCOPES
     by_model: dict[str, Totals]
-    by_entity: dict[str, Totals]  # entity id, or "" for generations of no entity
+    by_entity: dict[str, Totals]  # entity id, or "" for calls of no entity
     by_exploration: dict[str, Totals]
     by_episode: dict[str, Totals]
     generations: list[GenerationCost]
-    entity_names: dict[str, str]
-    exploration_titles: dict[str, str]
-    # Paid calls that make no generation (Claude, visual fingerprints), per provider. The
-    # ledger does not say which universe asked: they are those of the whole studio (ST-24).
-    other_calls: dict[str, Totals] = field(default_factory=dict)
+    names: dict[str, Named]  # entities, explorations and episodes by id
+    # Of one universe: what the studio cannot tie to any (Claude, asked in the Lab). Not in
+    # `totals`; None for the whole studio, where it is counted like the rest.
+    unassigned: Totals | None = None
 
 
 class CostReporter:
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, zone: tzinfo = UTC) -> None:
         self.session = session
+        self.zone = zone  # of the days, as the daily cap counts them
 
     async def report(
         self, *, since: datetime, universe_id: UUID | None = None, limit: int = 200
     ) -> CostReport:
-        g, x, ent = models.Generation, models.Exploration, models.Entity
+        """Rows count on the day they were written, a correction like the rest: the total of a
+        period is the sum of the ledger's settlements and adjustments of that period."""
+        dims = ("day", "space", "model", "entity", "exploration", "episode")
+        groups: dict[str, dict[str, Totals]] = {k: defaultdict(Totals) for k in dims}
+        by_day_space: dict[str, dict[str, Decimal]] = defaultdict(dict)
+        totals, unassigned = Totals(), Totals()
+        for row in await self._ledger(since):
+            if universe_id is not None and row.universe_id != universe_id:
+                if row.universe_id is None:
+                    _count(unassigned, row)
+                continue
+            day = row.day.isoformat()
+            keys = {
+                "day": day,
+                "space": row.scope,
+                "model": row.provider,
+                "entity": str(row.entity_id or ""),
+                "exploration": str(row.exploration_id or ""),
+                "episode": str(row.episode_id or ""),
+            }
+            for target in (totals, *(groups[k][v] for k, v in keys.items())):
+                _count(target, row)
+            if row.kind in models.SPENT_KINDS:
+                spaces = by_day_space[day]
+                spaces[row.scope] = spaces.get(row.scope, _ZERO) + row.usd
+        return CostReport(
+            since=since,
+            totals=totals,
+            by_day=dict(groups["day"]),
+            by_day_space=dict(by_day_space),
+            by_space=dict(groups["space"]),
+            by_model=dict(groups["model"]),
+            by_entity=dict(groups["entity"]),
+            by_exploration=dict(groups["exploration"]),
+            by_episode=dict(groups["episode"]),
+            generations=await self._generations(since, universe_id, limit),
+            names=await self._names(groups),
+            unassigned=unassigned if universe_id is not None else None,
+        )
+
+    async def _ledger(self, since: datetime) -> Sequence[Any]:
+        """The ledger's rows of the period, summed by all that the report groups by."""
+        e, closing = models.CostLedgerEntry, aliased(models.CostLedgerEntry)
+        g, run, x = models.Generation, models.AutopilotRun, models.Exploration
+        ep, series = models.Episode, models.Series
+        is_open = ~select(1).where(closing.reservation_id == e.id).exists()
+        keys = (
+            cast(func.timezone(str(self.zone), e.created_at), Date).label("day"),
+            e.scope,
+            e.provider,
+            e.episode_id,
+            x.id.label("exploration_id"),
+            x.entity_id,
+            func.coalesce(g.universe_id, run.universe_id, series.universe_id).label("universe_id"),
+            e.kind,
+            e.basis,
+            (is_open & (e.kind == "reservation")).label("open"),
+        )
+        rows = await self.session.execute(
+            select(*keys, func.sum(e.usd).label("usd"), func.count().label("n"))
+            .outerjoin(g, g.id == e.generation_id)
+            .outerjoin(run, run.id == e.autopilot_run_id)
+            .outerjoin(x, x.id == func.coalesce(g.exploration_id, run.exploration_id))
+            .outerjoin(ep, ep.id == e.episode_id)
+            .outerjoin(series, series.id == ep.series_id)
+            .where(e.created_at >= since)
+            .group_by(*(k.element if isinstance(k, Label) else k for k in keys))
+        )
+        return rows.all()
+
+    async def _names(self, groups: dict[str, dict[str, Totals]]) -> dict[str, Named]:
+        ids = {k: [UUID(i) for i in groups[k] if i] for k in ("entity", "exploration", "episode")}
+        u, ent, x = models.Universe, models.Entity, models.Exploration
+        ep, series = models.Episode, models.Series
+        names: dict[str, Named] = {}
+        for entity_id, name, slug, universe in await self.session.execute(
+            select(ent.id, ent.name, ent.slug, u.slug)
+            .join(u, u.id == ent.universe_id)
+            .where(ent.id.in_(ids["entity"]))
+        ):
+            names[str(entity_id)] = Named(name, universe=universe, slug=slug)
+        for exploration_id, title, universe in await self.session.execute(
+            select(x.id, x.title, u.slug)
+            .join(u, u.id == x.universe_id)
+            .where(x.id.in_(ids["exploration"]))
+        ):
+            names[str(exploration_id)] = Named(title, universe=universe)
+        for episode_id, title, number, universe in await self.session.execute(
+            select(ep.id, ep.title, ep.number, u.slug)
+            .join(series, series.id == ep.series_id)
+            .join(u, u.id == series.universe_id)
+            .where(ep.id.in_(ids["episode"]))
+        ):
+            names[str(episode_id)] = Named(title, universe=universe, number=number)
+        return names
+
+    async def _generations(
+        self, since: datetime, universe_id: UUID | None, limit: int
+    ) -> list[GenerationCost]:
+        """The most recent ones, each with its estimate, settlement and corrections."""
+        g, x, ent, ep = models.Generation, models.Exploration, models.Entity, models.Episode
         stmt = (
-            select(g, x.title, x.entity_id, ent.name)
+            select(g, x.title, x.entity_id, ent.name, ep.number)
             .outerjoin(x, x.id == g.exploration_id)
             .outerjoin(ent, ent.id == x.entity_id)
+            .outerjoin(ep, ep.id == g.episode_id)
             .where(g.created_at >= since)
             .order_by(g.created_at.desc())
+            .limit(limit)
         )
         if universe_id is not None:
             stmt = stmt.where(g.universe_id == universe_id)
-        rows = (await self.session.execute(stmt)).all()
         costs = {
             gen.id: GenerationCost(
                 generation_id=gen.id,
@@ -140,100 +259,39 @@ class CostReporter:
                 exploration_title=title,
                 entity_id=entity_id,
                 entity_name=name,
+                episode_id=gen.episode_id,
+                episode_number=number,
                 estimated_usd=gen.estimated_usd,
                 provider_request_id=(gen.billing or {}).get("request_id") or gen.provider_job_id,
             )
-            for gen, title, entity_id, name in rows
+            for gen, title, entity_id, name, number in await self.session.execute(stmt)
         }
         ledger = models.CostLedgerEntry
-        entries = (
-            await self.session.scalars(
-                select(ledger)
-                .where(ledger.generation_id.in_(list(costs)))
-                .order_by(ledger.created_at)
-            )
-        ).all()
-        open_reservations: dict[UUID, Decimal] = {}
-        closed: set[UUID] = set()
-        for row in entries:
+        for row in await self.session.scalars(
+            select(ledger)
+            .where(ledger.generation_id.in_(list(costs)), ledger.kind.in_(models.SPENT_KINDS))
+            .order_by(ledger.created_at)
+        ):
             item = costs[row.generation_id]  # type: ignore[index]  # filtered above
-            if row.kind == "reservation":
-                open_reservations[row.id] = row.usd
-            elif row.kind in ("settlement", "release"):
-                closed.add(row.reservation_id)  # type: ignore[arg-type]  # a closing row
-                if row.kind == "settlement":
-                    item.settled_usd = (item.settled_usd or _ZERO) + row.usd
-                    item.settled_basis = row.basis
-                    item.provider_request_id = row.provider_request_id or item.provider_request_id
-            elif row.kind == "adjustment":
+            if row.kind == "settlement":
+                item.settled_usd = (item.settled_usd or _ZERO) + row.usd
+                item.settled_basis = row.basis
+                item.provider_request_id = row.provider_request_id or item.provider_request_id
+            else:
                 item.adjustments.append((row.basis, row.usd, row.note))
-        reserved_of: dict[UUID | None, Decimal] = defaultdict(lambda: _ZERO)
-        for row in entries:
-            if row.kind == "reservation" and row.id not in closed:
-                reserved_of[row.generation_id] += row.usd
+        return list(costs.values())
 
-        totals = Totals()
-        groups: dict[str, dict[str, Totals]] = {
-            k: defaultdict(Totals) for k in ("day", "model", "entity", "exploration", "episode")
-        }
-        episodes = {gen.id: gen.episode_id for gen, *_ in rows}
-        for item in costs.values():
-            keys = {
-                "day": item.created_at.date().isoformat(),
-                "model": item.backend_id,
-                "entity": str(item.entity_id or ""),
-                "exploration": str(item.exploration_id or ""),
-                "episode": str(episodes[item.generation_id] or ""),
-            }
-            for target in (totals, *(groups[k][v] for k, v in keys.items())):
-                target.generations += 1
-                target.estimated_usd += item.estimated_usd
-                target.reserved_usd += reserved_of[item.generation_id]
-                if item.settled_usd is not None and item.settled_basis is not None:
-                    target.settled[item.settled_basis] += item.settled_usd
-                for basis, usd, _ in item.adjustments:
-                    target.adjusted[basis] += usd
-        return CostReport(
-            since=since,
-            totals=totals,
-            by_day=dict(groups["day"]),
-            by_model=dict(groups["model"]),
-            by_entity=dict(groups["entity"]),
-            by_exploration=dict(groups["exploration"]),
-            by_episode=dict(groups["episode"]),
-            generations=list(costs.values())[:limit],
-            entity_names={
-                str(i.entity_id): i.entity_name or "" for i in costs.values() if i.entity_id
-            },
-            exploration_titles={
-                str(i.exploration_id): i.exploration_title or ""
-                for i in costs.values()
-                if i.exploration_id
-            },
-            other_calls=await self._other_calls(since),
-        )
 
-    async def _other_calls(self, since: datetime) -> dict[str, Totals]:
-        ledger = models.CostLedgerEntry
-        rows = (
-            await self.session.scalars(
-                select(ledger).where(ledger.generation_id.is_(None), ledger.created_at >= since)
-            )
-        ).all()
-        closed = {r.reservation_id for r in rows if r.reservation_id is not None}
-        found: dict[str, Totals] = defaultdict(Totals)
-        for row in rows:
-            totals = found[row.provider]
-            if row.kind == "reservation":
-                totals.estimated_usd += row.usd
-                if row.id not in closed:
-                    totals.reserved_usd += row.usd
-            elif row.kind == "settlement":
-                totals.generations += 1
-                totals.settled[row.basis] += row.usd
-            elif row.kind == "adjustment":
-                totals.adjusted[row.basis] += row.usd
-        return dict(found)
+def _count(totals: Totals, row: Any) -> None:
+    if row.kind == "reservation":
+        totals.estimated_usd += row.usd
+        if row.open:
+            totals.reserved_usd += row.usd
+    elif row.kind == "settlement":
+        totals.calls += row.n
+        totals.settled[row.basis] += row.usd
+    elif row.kind == "adjustment":
+        totals.adjusted[row.basis] += row.usd
 
 
 # ------------------------------------------------------------------ repricing

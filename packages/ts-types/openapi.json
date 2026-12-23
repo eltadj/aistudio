@@ -3790,6 +3790,33 @@
         "title": "CostAdjustmentOut",
         "type": "object"
       },
+      "CostDayOut": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "spaces": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Spent, per space",
+            "title": "Spaces",
+            "type": "object"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/CostTotalsOut"
+          }
+        },
+        "required": [
+          "day",
+          "totals",
+          "spaces"
+        ],
+        "title": "CostDayOut",
+        "type": "object"
+      },
       "CostFormulaOut": {
         "properties": {
           "unit": {
@@ -3816,16 +3843,60 @@
       "CostGroupOut": {
         "properties": {
           "key": {
-            "description": "Day, backend id, entity, exploration or episode id",
+            "description": "Day, space (lab, episode, system), model, or the id of an entity, exploration or episode; empty for what belongs to none",
             "title": "Key",
             "type": "string"
           },
           "label": {
-            "title": "Label",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its name; null when it has none",
+            "title": "Label"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of an episode",
+            "title": "Number"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of an entity",
+            "title": "Slug"
           },
           "totals": {
             "$ref": "#/components/schemas/CostTotalsOut"
+          },
+          "universe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Slug, to open it",
+            "title": "Universe"
           }
         },
         "required": [
@@ -3837,10 +3908,12 @@
         "type": "object"
       },
       "CostReportOut": {
+        "description": "What the cost ledger says of a period. Every grouping adds up to `totals`.",
         "properties": {
           "by_day": {
+            "description": "Most recent first; a day without calls is absent",
             "items": {
-              "$ref": "#/components/schemas/CostGroupOut"
+              "$ref": "#/components/schemas/CostDayOut"
             },
             "title": "By Day",
             "type": "array"
@@ -3873,6 +3946,13 @@
             "title": "By Model",
             "type": "array"
           },
+          "by_space": {
+            "items": {
+              "$ref": "#/components/schemas/CostGroupOut"
+            },
+            "title": "By Space",
+            "type": "array"
+          },
           "generations": {
             "description": "Most recent first (200 at most)",
             "items": {
@@ -3881,32 +3961,42 @@
             "title": "Generations",
             "type": "array"
           },
-          "other_calls": {
-            "description": "Paid calls that make no generation (Claude, visual fingerprints), per provider, for the whole studio whatever the universe asked; `totals.generations` counts the calls. Not in `totals`.",
-            "items": {
-              "$ref": "#/components/schemas/CostGroupOut"
-            },
-            "title": "Other Calls",
-            "type": "array"
-          },
           "since": {
             "format": "date-time",
             "title": "Since",
             "type": "string"
           },
+          "timezone": {
+            "description": "Of the days, as the daily cap counts them",
+            "title": "Timezone",
+            "type": "string"
+          },
           "totals": {
             "$ref": "#/components/schemas/CostTotalsOut"
+          },
+          "unassigned": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostTotalsOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of one universe: calls the studio ties to none (Claude, asked in the Lab), not in `totals`. Null for the whole studio, where they are counted."
           }
         },
         "required": [
           "since",
+          "timezone",
           "totals",
           "by_day",
+          "by_space",
           "by_model",
           "by_entity",
           "by_exploration",
           "by_episode",
-          "other_calls",
+          "unassigned",
           "generations"
         ],
         "title": "CostReportOut",
@@ -3922,14 +4012,15 @@
             "title": "Adjusted",
             "type": "object"
           },
+          "calls": {
+            "description": "Calls settled; a refused one costs nothing",
+            "title": "Calls",
+            "type": "integer"
+          },
           "estimated_usd": {
             "description": "Sum of the estimates shown at launch",
             "title": "Estimated Usd",
             "type": "number"
-          },
-          "generations": {
-            "title": "Generations",
-            "type": "integer"
           },
           "provider_usd": {
             "description": "The part that rests on the provider's figures",
@@ -3956,7 +4047,7 @@
           }
         },
         "required": [
-          "generations",
+          "calls",
           "estimated_usd",
           "reserved_usd",
           "spent_usd",
@@ -7424,6 +7515,29 @@
             ],
             "title": "Entity Name"
           },
+          "episode_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Id"
+          },
+          "episode_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Number"
+          },
           "estimated_usd": {
             "title": "Estimated Usd",
             "type": "number"
@@ -7518,6 +7632,8 @@
           "exploration_title",
           "entity_id",
           "entity_name",
+          "episode_id",
+          "episode_number",
           "estimated_usd",
           "settled_usd",
           "settled_basis",
@@ -21402,7 +21518,7 @@
     },
     "/api/v1/costs": {
       "get": {
-        "description": "Spending since `since` (30 days by default), per day, model, entity, exploration and\nepisode, and the most recent generations with their estimate, settlement and corrections.",
+        "description": "What the ledger holds since `since` (30 days by default), per day, space, model, entity,\nexploration and episode: each grouping adds up to the same total, the ledger's (M7-05). Then\nthe most recent generations with their estimate, settlement and corrections.",
         "operationId": "cost_report_api_v1_costs_get",
         "parameters": [
           {

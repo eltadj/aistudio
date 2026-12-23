@@ -93,6 +93,13 @@ class CapabilityRegistry:
         self._models = dict(models)
         self.prices = prices or PriceBook({})
 
+    def label(self, backend_id: str) -> str | None:
+        """The name people see, of a model or of a service that is only priced."""
+        found = self._models.get(backend_id)
+        if found is not None:
+            return found.label
+        return self.prices.get(backend_id).label if backend_id in self.prices else None
+
     @classmethod
     def from_mapping(
         cls,

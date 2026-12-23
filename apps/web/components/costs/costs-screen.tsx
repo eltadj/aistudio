@@ -10,7 +10,9 @@ import {
   RefreshCw,
   Scale,
 } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { useFrame } from "@/components/frame/frame-provider";
 import { CostChip } from "@/components/studio/cost-chip";
 import { Button } from "@/components/ui/button";
@@ -26,28 +28,28 @@ import {
 import {
   BASIS_HINT,
   BASIS_LABEL,
-  type CostGroup,
+  type CostReport,
+  type CostRow,
   type CostTotals,
   GROUPINGS,
   type GenerationCost,
   PERIODS,
   PRICE_CHECK_LABEL,
-  backendName,
   correctionsUsd,
-  dayLabel,
   groupingOf,
-  groupsOf,
-  otherCalls,
+  modelName,
   periodOf,
   repricingDelta,
+  rowsOf,
   signedUsd,
 } from "@/lib/costs";
+import { episodeHref } from "@/lib/episode";
 import { formatUsd } from "@/lib/format";
-import { useCapabilities } from "@/lib/lab-queries";
 import { useUniverses } from "@/lib/queries";
 import { toast } from "@/lib/toast";
-import { cn } from "@/lib/utils";
 import { replaceUrl } from "@/lib/url";
+import { cn } from "@/lib/utils";
+import { DayChart } from "./day-chart";
 
 const MEDIA_ICON = { video: Film, image: ImageIcon, voice: Mic, audio: Mic } as const;
 
@@ -56,13 +58,13 @@ function errorText(error: unknown): string {
   return "L’action a échoué.";
 }
 
-/** S17 Costs: estimated, reserved and billed, per object; prices and corrections (ST-12). */
+/** S17 Costs: the ledger per day, space and object (M7-05); prices and corrections (ST-12). */
 export function CostsScreen() {
   const pathname = usePathname();
   const params = useSearchParams();
   const { universe, universeId } = useFrame();
   const universeName = useUniverses().data?.find((u) => u.slug === universe)?.name;
-  const models = useCapabilities().data ?? [];
+  const [now] = useState(() => Date.now());
   // Before the first universe there is nothing to narrow to.
   const allUniverses = params.get("scope") === "all" || !universe;
   const days = periodOf(params.get("days"));
@@ -83,8 +85,8 @@ export function CostsScreen() {
         <div>
           <h1 className="text-2xl font-semibold">Coûts</h1>
           <p className="mt-1 text-sm text-ink-muted">
-            {allUniverses ? "Tous les univers" : (universeName ?? "Cet univers")} · ce que chaque
-            génération a coûté, et sur quoi repose chaque montant.
+            {allUniverses ? "Tous les univers" : (universeName ?? "Cet univers")} · tout ce qui a
+            été payé, Claude compris, et sur quoi repose chaque montant.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -123,9 +125,23 @@ export function CostsScreen() {
       )}
       {report.data ? (
         <>
-          <CostKpis totals={report.data.totals} other={otherCalls(report.data)} />
+          <CostKpis report={report.data} />
+          {report.data.unassigned && (
+            <Unassigned
+              totals={report.data.unassigned}
+              onShowAll={() => setParam("scope", "all")}
+            />
+          )}
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <div className="min-w-0 space-y-8">
+              {report.data.by_day.some((d) => d.totals.spent_usd !== 0) && (
+                <section aria-labelledby="costs-days" className="space-y-3">
+                  <h2 id="costs-days" className="text-sm font-medium">
+                    Jour par jour
+                  </h2>
+                  <DayChart report={report.data} now={now} />
+                </section>
+              )}
               <section aria-labelledby="costs-breakdown" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 id="costs-breakdown" className="text-sm font-medium">
@@ -144,16 +160,7 @@ export function CostsScreen() {
                     </TabsList>
                   </Tabs>
                 </div>
-                <GroupTable
-                  groups={groupsOf(report.data, grouping)}
-                  nameOf={(g) =>
-                    grouping === "day"
-                      ? dayLabel(g.key)
-                      : grouping === "model"
-                        ? backendName(g.key, models)
-                        : g.label
-                  }
-                />
+                <CostTable rows={rowsOf(report.data, grouping)} totals={report.data.totals} />
               </section>
               <section aria-labelledby="costs-generations" className="space-y-3">
                 <h2 id="costs-generations" className="text-sm font-medium">
@@ -161,7 +168,9 @@ export function CostsScreen() {
                 </h2>
                 <CostGenerationList
                   items={report.data.generations}
-                  modelOf={(id) => backendName(id, models)}
+                  modelOf={(id) =>
+                    modelName(id, report.data.by_model.find((m) => m.key === id)?.label)
+                  }
                 />
               </section>
             </div>
@@ -183,22 +192,41 @@ export function CostsScreen() {
   );
 }
 
-export function CostKpis({
-  totals,
-  other,
-}: {
-  totals: CostTotals;
-  /** What Claude and the other calls outside a generation cost, for the whole studio. */
-  other: ReturnType<typeof otherCalls>;
-}) {
-  const corrections = correctionsUsd(totals);
+export function CostKpis({ report }: { report: Pick<CostReport, "totals" | "by_space"> }) {
+  const { totals } = report;
+  const space = (id: string) => report.by_space.find((s) => s.key === id)?.totals;
+  const calls = (t: CostTotals | undefined) =>
+    t?.calls ? `${t.calls} appel${t.calls > 1 ? "s" : ""}` : "Aucun appel";
+  const studio = space("system");
   const tiles = [
     {
-      id: "estimated",
-      label: "Estimé au lancement",
-      value: formatUsd(totals.estimated_usd),
-      hint: `${totals.generations} génération${totals.generations > 1 ? "s" : ""}`,
+      id: "spent",
+      label: "Dépensé",
+      value: formatUsd(totals.spent_usd),
+      hint: `Estimé ${formatUsd(totals.estimated_usd)} au lancement ; ${formatUsd(totals.provider_usd)} confirmés par le fournisseur`,
     },
+    {
+      id: "lab",
+      label: "Creative Lab",
+      value: formatUsd(space("lab")?.spent_usd ?? 0),
+      hint: calls(space("lab")),
+    },
+    {
+      id: "production",
+      label: "Production",
+      value: formatUsd(space("episode")?.spent_usd ?? 0),
+      hint: calls(space("episode")),
+    },
+    ...(studio?.spent_usd
+      ? [
+          {
+            id: "studio",
+            label: "Studio",
+            value: formatUsd(studio.spent_usd),
+            hint: calls(studio),
+          },
+        ]
+      : []),
     {
       id: "reserved",
       label: "Réservé en ce moment",
@@ -206,30 +234,19 @@ export function CostKpis({
       hint: "Appels pas encore réglés",
     },
     {
-      id: "spent",
-      label: "Dépensé",
-      value: formatUsd(totals.spent_usd),
-      hint: `dont ${formatUsd(totals.provider_usd)} confirmés par le fournisseur`,
-    },
-    {
-      id: "claude",
-      label: other.services > 0 ? "Claude et écoute" : "Claude",
-      value: formatUsd(other.usd),
-      hint:
-        `${other.calls} appel${other.calls > 1 ? "s" : ""}, tous univers, en plus des générations` +
-        (other.services > 0
-          ? ` : Claude ${formatUsd(other.claude)}, écoute des clips ${formatUsd(other.services)}`
-          : ""),
-    },
-    {
       id: "corrections",
       label: "Corrections",
-      value: signedUsd(corrections, formatUsd),
-      hint: "Écrites à part, le registre n’est jamais réécrit",
+      value: signedUsd(correctionsUsd(totals), formatUsd),
+      hint: "Déjà comptées dans le dépensé",
     },
   ];
   return (
-    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+    <dl
+      className={cn(
+        "grid grid-cols-2 gap-3",
+        tiles.length > 5 ? "lg:grid-cols-6" : "lg:grid-cols-5",
+      )}
+    >
       {tiles.map((t) => (
         <div
           key={t.id}
@@ -245,47 +262,90 @@ export function CostKpis({
   );
 }
 
-function GroupTable({
-  groups,
-  nameOf,
-}: {
-  groups: CostGroup[];
-  nameOf: (group: CostGroup) => string;
-}) {
-  if (groups.length === 0) {
-    return <p className="text-sm text-ink-muted">Aucune génération sur cette période.</p>;
+/** What this universe's figures leave out, said beside them. */
+export function Unassigned({ totals, onShowAll }: { totals: CostTotals; onShowAll: () => void }) {
+  if (totals.calls === 0 && totals.reserved_usd === 0) return null;
+  return (
+    <p className="text-sm text-ink-muted" data-testid="cost-unassigned">
+      S’y ajoutent {formatUsd(totals.spent_usd)} qui ne sont rattachés à aucun univers : l’aide de
+      Claude dans le Lab, surtout.{" "}
+      <button
+        type="button"
+        onClick={onShowAll}
+        className="text-ink underline underline-offset-4 hover:no-underline"
+      >
+        Tout compter
+      </button>
+    </p>
+  );
+}
+
+const AMOUNTS: { label: string; of: (t: CostTotals) => string; strong?: boolean }[] = [
+  { label: "Appels", of: (t) => String(t.calls) },
+  { label: "Estimé", of: (t) => formatUsd(t.estimated_usd) },
+  { label: "Dépensé", of: (t) => formatUsd(t.spent_usd), strong: true },
+  { label: "Confirmé", of: (t) => formatUsd(t.provider_usd) },
+  { label: "Corrections", of: (t) => signedUsd(correctionsUsd(t), formatUsd) },
+];
+
+/** The breakdown: its lines add up to the last one, which is the total of the page. */
+export function CostTable({ rows, totals }: { rows: CostRow[]; totals: CostTotals }) {
+  if (rows.length === 0) {
+    return <p className="text-sm text-ink-muted">Rien n’a été payé sur cette période.</p>;
   }
+  const amounts = (t: CostTotals) =>
+    AMOUNTS.map((a) => (
+      <td
+        key={a.label}
+        className={cn("px-3 py-2 text-right tabular-nums", !a.strong && "text-ink-muted")}
+      >
+        {a.of(t)}
+      </td>
+    ));
   return (
     <div className="overflow-x-auto rounded-card border border-line">
       <table className="w-full text-sm" data-testid="cost-groups">
         <thead className="bg-panel text-xs text-ink-muted">
           <tr>
-            <th className="px-3 py-2 text-left font-normal">Objet</th>
-            <th className="px-3 py-2 text-right font-normal">Générations</th>
-            <th className="px-3 py-2 text-right font-normal">Estimé</th>
-            <th className="px-3 py-2 text-right font-normal">Dépensé</th>
-            <th className="px-3 py-2 text-right font-normal">Dont fournisseur</th>
-            <th className="px-3 py-2 text-right font-normal">Corrections</th>
+            <th scope="col" className="px-3 py-2 text-left font-normal">
+              Objet
+            </th>
+            {AMOUNTS.map((a) => (
+              <th key={a.label} scope="col" className="px-3 py-2 text-right font-normal">
+                {a.label}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
-          {groups.map((g) => (
-            <tr key={g.key || "none"} className="border-t border-line">
-              <td className="px-3 py-2">{nameOf(g)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{g.totals.generations}</td>
-              <td className="px-3 py-2 text-right tabular-nums text-ink-muted">
-                {formatUsd(g.totals.estimated_usd)}
-              </td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatUsd(g.totals.spent_usd)}</td>
-              <td className="px-3 py-2 text-right tabular-nums text-ink-muted">
-                {formatUsd(g.totals.provider_usd)}
-              </td>
-              <td className="px-3 py-2 text-right tabular-nums text-ink-muted">
-                {signedUsd(correctionsUsd(g.totals), formatUsd)}
-              </td>
+          {rows.map((row) => (
+            <tr
+              key={row.key || "none"}
+              data-testid="cost-group"
+              data-key={row.key}
+              className="border-t border-line"
+            >
+              <th scope="row" className="px-3 py-2 text-left font-normal">
+                {row.href ? (
+                  <Link href={row.href} className="underline-offset-4 hover:underline">
+                    {row.name}
+                  </Link>
+                ) : (
+                  row.name
+                )}
+              </th>
+              {amounts(row.totals)}
             </tr>
           ))}
         </tbody>
+        <tfoot>
+          <tr className="border-t border-line-strong font-medium" data-testid="cost-total">
+            <th scope="row" className="px-3 py-2 text-left font-medium">
+              Total
+            </th>
+            {amounts(totals)}
+          </tr>
+        </tfoot>
       </table>
     </div>
   );
@@ -331,7 +391,16 @@ export function CostGenerationList({
           >
             <Icon aria-hidden="true" className="size-4 text-ink-muted" />
             <span className="min-w-0 flex-1 truncate">
-              {g.entity_name ?? g.exploration_title ?? "Sans exploration"}
+              {g.episode_id ? (
+                <Link
+                  href={episodeHref(g.episode_id)}
+                  className="underline-offset-4 hover:underline"
+                >
+                  Épisode {g.episode_number}
+                </Link>
+              ) : (
+                (g.entity_name ?? g.exploration_title ?? "Sans exploration")
+              )}
               <span className="text-ink-muted"> · {modelOf(g.backend_id)}</span>
             </span>
             <time className="text-xs text-ink-muted tabular-nums" dateTime={g.created_at}>
