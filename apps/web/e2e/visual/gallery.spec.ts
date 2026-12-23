@@ -35,6 +35,10 @@ const SECTIONS = [
   "claude-chat",
   "claude-cards",
   "autopilot",
+  "episodes",
+  "episode-script",
+  "episode-chat",
+  "episode-shots",
   "start-form",
   "home",
   "library-gallery",
@@ -56,6 +60,10 @@ test.beforeEach(async ({ page }) => {
 
 for (const id of SECTIONS) {
   test(`section ${id}`, async ({ page }) => {
+    // Alone on the page: a section never moves, by a fraction of a pixel, with those above.
+    await page.addStyleTag({
+      content: `[data-testid^="section-"]:not([data-testid="section-${id}"]) { display: none; }`,
+    });
     if (id === "media" || id === "journey-voice" || id === "capsule-card") {
       // Waveforms are drawn once wavesurfer.js has loaded (and decoded the tones).
       const waves = page.getByTestId(`section-${id}`).getByTestId("waveform");
@@ -76,6 +84,7 @@ for (const id of SECTIONS) {
     if (
       id === "library" ||
       id === "lab-explorations" ||
+      id.startsWith("episode") ||
       id.startsWith("journey-") ||
       id.startsWith("capsule-")
     ) {

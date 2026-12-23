@@ -60,9 +60,9 @@ function ReferenceTile({
           data-testid="shot-reference"
           data-asset-id={item.asset_id}
           data-source={r.reference.source}
-          aria-label={`Référence : ${name}, ${REF_ROLE_LABELS[item.role]}`}
           className="flex w-20 flex-col gap-1 rounded-chip p-1 text-left hover:bg-raised"
         >
+          <span className="sr-only">Référence : </span>
           <span className="relative block">
             <Thumb
               src={r.asset.kind === "image" ? srcOf(r.asset) : null}

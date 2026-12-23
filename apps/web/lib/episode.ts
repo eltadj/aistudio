@@ -348,7 +348,12 @@ export function takeWorking(take: Pick<Take, "status">): boolean {
   ].includes(take.status);
 }
 
-/** "Clip A" for `ep14.uA`. */
+/** « le clip A » of `ep14.uA`, in a sentence. */
+export function theClip(unitKey: string): string {
+  return `le ${clipName(unitKey).replace(/^C/, "c")}`;
+}
+
+/** « Clip A » of `ep14.uA`. */
 export function clipName(unitKey: string): string {
   return `Clip ${unitKey.split(".u").at(-1)}`;
 }

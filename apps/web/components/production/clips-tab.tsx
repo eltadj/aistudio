@@ -21,9 +21,11 @@ import {
   shotsLabel,
   shownTake,
   takeWorking,
+  theClip,
 } from "@/lib/episode";
 import { useClips, useLaunchStep, useReviewTakes, useStoryboard } from "@/lib/episode-queries";
 import { assetMedia } from "@/lib/lab";
+import { formatDuration } from "@/lib/media";
 import { useViewer } from "@/lib/viewer";
 import { cn } from "@/lib/utils";
 import { ChangeRequest } from "./change-request";
@@ -39,7 +41,7 @@ export function clipState(clip: Clip): {
   if (clip.takes.some((t) => t.status === "needs_review"))
     return { text: "À regarder", tone: "ask" };
   if (clip.launched && clip.waits_for_previous && clip.after)
-    return { text: `Attend le ${clipName(clip.after).toLowerCase()}`, tone: "wait" };
+    return { text: `Attend ${theClip(clip.after)}`, tone: "wait" };
   if (clip.launched) return { text: "En file", tone: "wait" };
   if (last?.error) return { text: last.error.title ?? "Échec", tone: "bad" };
   return { text: "À générer", tone: "wait" };
@@ -95,7 +97,10 @@ export function ClipCard({
       className="flex flex-wrap gap-5 rounded-card bg-panel p-4"
     >
       {media ? (
-        <Zoomable label={`le ${name.toLowerCase()}`} onOpen={() => onOpen(shown!.id)}>
+        <Zoomable
+          label={`${theClip(unit.key)}, ${formatDuration(media.durationMs)}`}
+          onOpen={() => onOpen(shown!.id)}
+        >
           <MediaCard item={media} width={200} height={300} />
         </Zoomable>
       ) : (
@@ -135,7 +140,7 @@ export function ClipCard({
           </p>
         )}
         {plan.length > 0 && (
-          <ol className="flex flex-wrap gap-3" aria-label={`Storyboard du ${name.toLowerCase()}`}>
+          <ol className="flex flex-wrap gap-3" aria-label={`Storyboard, ${name}`}>
             {plan.map((shot) => (
               <li
                 key={shot.id}
@@ -159,7 +164,7 @@ export function ClipCard({
           <p className="text-sm text-ink-muted">Demandé : « {shown.instruction} »</p>
         )}
         {clip.takes.filter((t) => t.clip).length > 1 && (
-          <ul className="flex flex-wrap gap-2" aria-label={`Prises du ${name.toLowerCase()}`}>
+          <ul className="flex flex-wrap gap-2" aria-label={`Prises, ${name}`}>
             {clip.takes
               .filter((t) => t.clip)
               .map((t, i, all) => (
@@ -170,7 +175,6 @@ export function ClipCard({
                     data-take-id={t.id}
                     data-status={t.status}
                     onClick={() => onOpen(t.id)}
-                    aria-label={`Prise ${all.length - i}, ${TAKE_LABELS[t.status].toLowerCase()}`}
                     className={cn(
                       "flex flex-col gap-1 rounded-chip p-1 text-xs hover:bg-raised",
                       t.id === shown?.id && "bg-raised",
@@ -181,9 +185,10 @@ export function ClipCard({
                       alt=""
                       seed={t.id}
                       ratio={aspect}
-                      label={String(all.length - i)}
+                      label=""
                       className="h-20"
                     />
+                    <span>Prise {all.length - i}</span>
                     <span
                       className={
                         t.status === "accepted" ? "font-medium text-approved" : "text-ink-muted"
@@ -286,7 +291,7 @@ export function ClipsTab({ episode }: { episode: Episode }) {
 
   if (query.isPending) {
     return (
-      <div aria-busy="true" aria-label="Chargement des clips" className="flex flex-col gap-3">
+      <div role="status" aria-label="Chargement des clips" className="flex flex-col gap-3">
         {[0, 1].map((i) => (
           <div key={i} className="h-72 animate-pulse rounded-card bg-panel" />
         ))}
@@ -338,7 +343,7 @@ export function ClipsTab({ episode }: { episode: Episode }) {
                       episodeId={episode.id}
                       step="clips"
                       shots={ids}
-                      title={`Que changer dans le ${clipName(clip.unit.key).toLowerCase()} ?`}
+                      title={`Que changer dans ${theClip(clip.unit.key)} ?`}
                       placeholder="Laissez vide pour une autre prise du même clip."
                       label="Refaire le clip"
                       testId="redo-clip"

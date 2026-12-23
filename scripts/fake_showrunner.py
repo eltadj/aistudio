@@ -5,7 +5,9 @@ the prompt as Claude would: the characters, the places and the ids are those of 
 on screen, so an episode can be played in a universe made a minute before.
 
 - an intent with `VOLE` contradicts the canon: two ways out, the first one plays;
-- what the person says of the script goes into the last line, and into the title.
+- what the person says of the script goes into the last line, and into the title;
+- in the panel (`talk`, M5-06): "refais" makes the shot on screen again with those words,
+  "script", "fin" or "réplique" gives a script, anything else a reply.
 """
 
 from __future__ import annotations
@@ -33,14 +35,45 @@ def _line(speaker: str, text: str, delivery: str = "") -> dict[str, Any]:
     return {"id": None, "speaker": speaker, "delivery": delivery, "text": text}
 
 
+def talk(call: LLMCall) -> dict[str, Any]:
+    asked = _quoted(call.prompt, "What the creator says now")
+    here = re.search(r"On the creator's screen now: shot (\d+)", call.prompt)
+    said = asked.lower()
+    if here and "refais" in said:
+        again = {"step": "storyboard", "shots": [int(here.group(1))], "note": asked}
+        reply = f"Je peux refaire l’image du plan {here.group(1)} ainsi."
+        return _answer(redo=again, reply=reply)
+    if "VOLE" in asked or any(word in said for word in ("script", "fin", "réplique")):
+        return {**write_story(call), "redo": None}
+    return _answer(redo=None, reply="L’épisode tient en deux scènes. Que voulez-vous y changer ?")
+
+
+def _answer(**said: Any) -> dict[str, Any]:
+    return {"look_ups": [], "conflict": None, "script": None, "reply": "", **said}
+
+
+def _keep_ids(script: dict[str, Any], prompt: str) -> None:
+    """The beats and the lines it rewrites are those of the script it was shown."""
+    beats = re.findall(r"^\[(\S+?)\] scene", prompt, re.M)
+    lines = re.findall(r"^- line (\S+?),", prompt, re.M)
+    written = [b for scene in script["scenes"] for b in scene["beats"]]
+    if len(beats) == len(written):
+        for beat, known in zip(written, beats, strict=True):
+            beat["id"] = known
+    said = [line for beat in written for line in beat["dialogue"]]
+    if len(lines) == len(said):
+        for line, known in zip(said, lines, strict=True):
+            line["id"] = known
+
+
 def write_story(call: LLMCall) -> dict[str, Any]:
     intent = _quoted(call.prompt, "What the creator wants for episode")
     asked = _quoted(call.prompt, "What the creator says now")
-    answer: dict[str, Any] = {"look_ups": [], "conflict": None, "script": None, "reply": ""}
+    answer = _answer()
     people = _known(call, "character", "creature")
     place = _known(call, "location")[0]
     lead, friend = people[0], people[1] if len(people) > 1 else people[0]
-    if "VOLE" in intent:
+    if "VOLE" in intent or "VOLE" in asked:
         return answer | {
             "reply": "Votre idée contredit une règle du canon.",
             "conflict": {
@@ -76,7 +109,8 @@ def write_story(call: LLMCall) -> dict[str, Any]:
             ),
         ],
     ]
-    already = re.search(rf"fact {FACT}\b|{FACT}:", call.system)
+    # Declared by an episode before this one: the script as it is keeps its own.
+    already = FACT not in call.prompt and re.search(rf"fact {FACT}\b|{FACT}:", call.system)
     script = {
         "title": "La lettre tiède" + (", nouvelle version" if asked else ""),
         "logline": intent.splitlines()[0][:200] if intent else "Une nuit pas comme les autres.",
@@ -100,6 +134,7 @@ def write_story(call: LLMCall) -> dict[str, Any]:
             for scene in beats
         ],
     }
+    _keep_ids(script, call.prompt)
     said = "J’ai repris la fin comme vous le demandez." if asked else "Une nuit, une lettre."
     return answer | {"script": script, "reply": said}
 
@@ -155,6 +190,7 @@ def judge(call: LLMCall) -> dict[str, Any]:
 
 def with_showrunner(llm: FakeLLM) -> FakeLLM:
     llm.on(purpose="production.write_story", respond=write_story)
+    llm.on(purpose="production.talk", respond=talk)
     llm.on(purpose="production.lower_story", respond=lower_story)
     llm.responders.append(lambda call: judge(call) if call.purpose.startswith("lint.") else None)
     return llm

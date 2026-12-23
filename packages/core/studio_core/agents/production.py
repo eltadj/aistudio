@@ -31,7 +31,7 @@ from studio_core.errors import ProviderUnavailable
 from studio_core.ir.shot import ShotIR
 from studio_core.ir.story import StoryIR
 from studio_core.providers.budget import BudgetGuard
-from studio_core.providers.llm import LLMCall, LLMClient
+from studio_core.providers.llm import LLMCall, LLMClient, LLMImage
 from studio_core.settings import AgentModels
 
 
@@ -185,13 +185,21 @@ class ProductionAgents:
             episode_id=episode_id,
         )
 
-    def _call(self, action: ProductionAction, *, system: str, prompt: str) -> LLMCall:
+    def _call(
+        self,
+        action: ProductionAction,
+        *,
+        system: str,
+        prompt: str,
+        images: tuple[LLMImage, ...] = (),
+    ) -> LLMCall:
         settings = self.config.production.actions[action]
         return LLMCall(
             purpose=f"production.{action}",
             model=self.models.for_agent(settings.agent),
             system=system,
             prompt=prompt,
+            images=images,
             max_tokens=settings.max_tokens,
             effort=settings.effort,
             timeout_s=self.config.production.timeout_s,

@@ -284,6 +284,8 @@ function useDemoLaunch(): CardLaunch {
     pending,
     errors: { "m-refused:0": "Plafond Lab du jour atteint (30 $)." },
     onLaunch: (messageId, cardIndex) => setPending(`${messageId}:${cardIndex}`),
+    onDecide: () => {},
+    onSay: () => {},
   };
 }
 

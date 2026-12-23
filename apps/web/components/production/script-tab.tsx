@@ -30,7 +30,7 @@ import { type Place, StoryEditor } from "./story-editor";
 export function ScriptSkeleton() {
   return (
     <div
-      aria-busy="true"
+      role="status"
       aria-label="Claude écrit le script"
       data-testid="script-skeleton"
       className="flex max-w-4xl flex-col gap-6"

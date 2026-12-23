@@ -1938,6 +1938,26 @@
         "title": "CardProblem",
         "type": "object"
       },
+      "CardShot": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number"
+        ],
+        "title": "CardShot",
+        "type": "object"
+      },
       "CardSource": {
         "additionalProperties": false,
         "description": "The image a card modifies (ST-22).",
@@ -2021,6 +2041,25 @@
           "estimated_usd"
         ],
         "title": "CardVariant",
+        "type": "object"
+      },
+      "CardWayOut": {
+        "additionalProperties": false,
+        "properties": {
+          "intent": {
+            "title": "Intent",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "intent"
+        ],
+        "title": "CardWayOut",
         "type": "object"
       },
       "ChangeSetIn": {
@@ -2197,6 +2236,40 @@
           "requires_confirmation"
         ],
         "title": "ChatCardEstimateOut",
+        "type": "object"
+      },
+      "ChatDecisionIn": {
+        "additionalProperties": false,
+        "description": "A person's word on a card of the showrunner (M5-06).",
+        "properties": {
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required, ≥ the estimate, above confirm_above_usd",
+            "title": "Confirm Usd"
+          },
+          "decision": {
+            "description": "approve: launch it, or approve the script; use: put the script under review",
+            "enum": [
+              "approve",
+              "use",
+              "refuse"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ChatDecisionIn",
         "type": "object"
       },
       "ChatEstimateIn": {
@@ -2437,7 +2510,10 @@
                 "mapping": {
                   "autopilot": "#/components/schemas/AutopilotCard",
                   "comparison": "#/components/schemas/ComparisonCardOut",
-                  "generation": "#/components/schemas/GenerationCardOut"
+                  "conflict": "#/components/schemas/ConflictCard",
+                  "generation": "#/components/schemas/GenerationCardOut",
+                  "redo": "#/components/schemas/RedoCard",
+                  "script": "#/components/schemas/ScriptCardOut"
                 },
                 "propertyName": "kind"
               },
@@ -2450,6 +2526,15 @@
                 },
                 {
                   "$ref": "#/components/schemas/AutopilotCard"
+                },
+                {
+                  "$ref": "#/components/schemas/ScriptCardOut"
+                },
+                {
+                  "$ref": "#/components/schemas/ConflictCard"
+                },
+                {
+                  "$ref": "#/components/schemas/RedoCard"
                 }
               ]
             },
@@ -2616,11 +2701,12 @@
             "type": "string"
           },
           "kind": {
-            "description": "An entity, a generation output, or a capsule reference (its item id)",
+            "description": "An entity, a generation output, a capsule reference (its item id), or a shot of the episode on screen",
             "enum": [
               "entity",
               "output",
-              "reference"
+              "reference",
+              "shot"
             ],
             "title": "Kind",
             "type": "string"
@@ -3166,6 +3252,35 @@
           "type"
         ],
         "title": "Conflict",
+        "type": "object"
+      },
+      "ConflictCard": {
+        "additionalProperties": false,
+        "description": "What was asked contradicts the canon: why, and two other things to ask.",
+        "properties": {
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "kind": {
+            "const": "conflict",
+            "default": "conflict",
+            "title": "Kind",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/CardWayOut"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "explanation",
+          "options"
+        ],
+        "title": "ConflictCard",
         "type": "object"
       },
       "Contradiction": {
@@ -11299,6 +11414,84 @@
         "title": "ReconciliationOut",
         "type": "object"
       },
+      "RedoCard": {
+        "additionalProperties": false,
+        "description": "Images or clips of some shots, or the whole shot list, to make again: `approved`\nlaunches it.",
+        "properties": {
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "approved",
+                  "used",
+                  "refused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "kind": {
+            "const": "redo",
+            "default": "redo",
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/CardShot"
+            },
+            "title": "Shots",
+            "type": "array"
+          },
+          "step": {
+            "enum": [
+              "shots",
+              "storyboard",
+              "clips"
+            ],
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "shots",
+          "note"
+        ],
+        "title": "RedoCard",
+        "type": "object"
+      },
       "RefRole": {
         "enum": [
           "identity",
@@ -12254,6 +12447,137 @@
           "beats"
         ],
         "title": "SceneIR",
+        "type": "object"
+      },
+      "ScriptCardOut": {
+        "additionalProperties": false,
+        "description": "A script of the showrunner, not taken yet: nothing in the episode has changed.",
+        "properties": {
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryIR"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changes": {
+            "description": "What it changes in the canon",
+            "items": {
+              "$ref": "#/components/schemas/ScriptChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "approved",
+                  "used",
+                  "refused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatCardEstimateOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What approving it launches (its shot list); null once decided or stale"
+          },
+          "findings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LintFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "kind": {
+            "const": "script",
+            "default": "script",
+            "title": "Kind",
+            "type": "string"
+          },
+          "stale": {
+            "description": "The episode holds another script since: ask for it again",
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "story": {
+            "$ref": "#/components/schemas/StoryIR"
+          }
+        },
+        "required": [
+          "story",
+          "before",
+          "changes",
+          "stale",
+          "estimate"
+        ],
+        "title": "ScriptCardOut",
+        "type": "object"
+      },
+      "ScriptChangeOut": {
+        "properties": {
+          "event": {
+            "additionalProperties": true,
+            "description": "The event, as a change set holds it",
+            "title": "Event",
+            "type": "object"
+          },
+          "sign": {
+            "description": "Against the script the proposal was written from",
+            "enum": [
+              "added",
+              "removed",
+              "kept"
+            ],
+            "title": "Sign",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sign",
+          "event"
+        ],
+        "title": "ScriptChangeOut",
         "type": "object"
       },
       "ScriptIn": {
@@ -18434,7 +18758,7 @@
     },
     "/api/v1/chat/messages": {
       "get": {
-        "description": "The conversation of a universe's workspace and exploration (or of none), oldest\nfirst: its last `limit` messages.",
+        "description": "The conversation of a universe's workspace, with its exploration or its episode (or\nneither), oldest first: its last `limit` messages.",
         "operationId": "list_messages_api_v1_chat_messages_get",
         "parameters": [
           {
@@ -18552,6 +18876,112 @@
           }
         ],
         "summary": "List Messages",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/chat/messages/{message_id}/cards/{card_index}/decision": {
+      "post": {
+        "description": "The person's word on a card of the showrunner: a script approved (its changes enter the\nepisode's branch and its shot list starts) or put under review, images or clips made again,\nor the proposal refused. 409 when the script changed since.",
+        "operationId": "decide_card_api_v1_chat_messages__message_id__cards__card_index__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "card_index",
+            "required": true,
+            "schema": {
+              "title": "Card Index",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatDecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatMessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "confirmation_required or budget_exceeded"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "503": {
+            "description": "Claude is not configured or unreachable"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide Card",
         "tags": [
           "chat"
         ]

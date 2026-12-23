@@ -9,6 +9,11 @@ BudgetGuard (scope `lab`) and shows its estimate first (`POST /chat/estimate`).
 A generation card is launched by the person (`POST /chat/messages/{id}/cards/{n}/launch`):
 the variants as they were planned and priced, in the conversation's exploration (a new one
 when it was asked in the library).
+
+In `production` the showrunner answers about the episode on screen, on its budget (M5-06,
+`production/chat.py`); the person's word on its cards is
+`POST /chat/messages/{id}/cards/{n}/decision`, which goes through the steps and gates of the
+episode.
 """
 
 from __future__ import annotations
@@ -27,6 +32,7 @@ from services.api.deps import (
     BudgetGuardDep,
     DatabaseDep,
     GenerationRunnerDep,
+    HumanDep,
     LauncherDep,
     SessionDep,
     UiConfigDep,
@@ -34,12 +40,14 @@ from services.api.deps import (
     require_user,
 )
 from services.api.idempotency import IdempotencyDep
+from services.api.launching import check_launch
 from services.api.routers.universes import get_universe
 from services.api.schemas import (
     AssetOut,
     AssistEstimateOut,
     CapUsageOut,
     ChatCardEstimateOut,
+    ChatDecisionIn,
     ChatEstimateIn,
     ChatIn,
     ChatLaunchIn,
@@ -51,12 +59,16 @@ from services.api.schemas import (
     ComparisonCardOut,
     GenerationCardOut,
     GenerationOut,
+    ScriptCardOut,
+    ScriptChangeOut,
 )
+from services.api.studio import StudioDep, wake
 from studio_core.agents.prompts import PromptLibrary
 from studio_core.assets import AssetService
 from studio_core.config import AssetsConfig, LabPresetsConfig, LLMConfig, UiConfig
 from studio_core.db import models
 from studio_core.db.session import Database
+from studio_core.deps import StudioDeps
 from studio_core.errors import (
     InvalidInput,
     OrchestratorUnavailable,
@@ -67,22 +79,25 @@ from studio_core.lab.assist import AssistService
 from studio_core.lab.backends import BackendPool
 from studio_core.lab.chat import (
     AssistantContent,
-    AutopilotCard,
     ChatScope,
     ChatService,
     ComparisonCard,
     GenerationCard,
     PreparedTurn,
+    ScriptCard,
     SelectedRef,
     Selection,
     UserContent,
+    conversation,
+    store_user,
 )
 from studio_core.lab.generations import GenerationService
 from studio_core.lab.orchestration import GenerationFailure
 from studio_core.logging import get_logger
 from studio_core.media import MediaTools
+from studio_core.production.chat import EpisodeChat, EpisodeTurn, script_changes
 from studio_core.providers.base import ModelCapabilities
-from studio_core.providers.budget import BudgetGuard
+from studio_core.providers.budget import BudgetGuard, Estimate
 from studio_core.providers.llm import LLMClient
 from studio_core.providers.registry import CapabilityRegistry
 from studio_core.settings import Settings
@@ -164,18 +179,45 @@ def _selection(items: Sequence[ChatSelectedIn]) -> list[SelectedRef]:
     return [SelectedRef(kind=i.kind, id=i.id) for i in items]
 
 
-async def _prepare(body: ChatIn, service: ChatService, *, allow_empty: bool) -> PreparedTurn:
+async def _prepare(
+    body: ChatIn,
+    session: AsyncSession,
+    service: ChatService,
+    deps: StudioDeps,
+    *,
+    allow_empty: bool,
+) -> PreparedTurn | EpisodeTurn:
+    scope, picked = _scope(body), _selection(body.selection)
+    if body.workspace == "production":
+        return await EpisodeChat(deps).prepare(
+            session, scope, body.message, picked, mode=body.mode, allow_empty=allow_empty
+        )
     return await service.prepare(
-        _scope(body),
-        body.message,
-        _selection(body.selection),
-        mode=body.mode,
-        allow_empty=allow_empty,
+        scope, body.message, picked, mode=body.mode, allow_empty=allow_empty
+    )
+
+
+async def _script_card(
+    session: AsyncSession, deps: StudioDeps, episode_id: UUID | None, card: ScriptCard
+) -> ScriptCardOut:
+    open_, price = (
+        (False, None)
+        if episode_id is None
+        else await EpisodeChat(deps).approval(session, episode_id, card)
+    )
+    return ScriptCardOut(
+        **card.model_dump(),
+        changes=[
+            ScriptChangeOut(sign=c.sign, event=c.op.event.model_dump(mode="json"))
+            for c in script_changes(card)
+        ],
+        stale=card.decision is None and not open_,
+        estimate=None if price is None else ChatCardEstimateOut.of(price),
     )
 
 
 async def message_out(
-    session: AsyncSession, service: ChatService, message: models.ChatMessage
+    session: AsyncSession, service: ChatService, deps: StudioDeps, message: models.ChatMessage
 ) -> ChatMessageOut:
     """A stored message as the panel shows it; a generation card not launched yet carries
     what launching it would cost now."""
@@ -213,7 +255,7 @@ async def message_out(
         if ids
         else {}
     )
-    cards: list[ComparisonCardOut | GenerationCardOut | AutopilotCard] = []
+    cards: list[Any] = []
     for card in content.cards:
         if isinstance(card, GenerationCard):
             estimate = None
@@ -224,7 +266,9 @@ async def message_out(
                     **card.model_dump(), estimate=estimate, total_usd=float(card.estimated_usd)
                 )
             )
-        elif isinstance(card, AutopilotCard):
+        elif isinstance(card, ScriptCard):
+            cards.append(await _script_card(session, deps, message.episode_id, card))
+        elif not isinstance(card, ComparisonCard):
             cards.append(card)
         else:
             cards.append(
@@ -256,19 +300,31 @@ def sse(event: str, data: Any) -> str:
 
 @router.post("/chat/estimate", response_model=AssistEstimateOut)
 async def estimate_chat(
-    body: ChatEstimateIn, service: ChatServiceDep, guard: BudgetGuardDep, ui: UiConfigDep
+    body: ChatEstimateIn,
+    session: SessionDep,
+    service: ChatServiceDep,
+    deps: StudioDep,
+    guard: BudgetGuardDep,
+    ui: UiConfigDep,
 ) -> AssistEstimateOut:
     """What a turn would reserve with this selection, the caps it draws on and whether it
     needs a confirmation. Claude is not called; nothing is written."""
-    turn = await _prepare(body, service, allow_empty=True)
-    usd = service.estimate_usd(turn)
-    estimate = await guard.estimate_usd(usd, confirm_above_usd=ui.confirm_above_usd, scope="lab")
+    turn = await _prepare(body, session, service, deps, allow_empty=True)
+    if isinstance(turn, EpisodeTurn):
+        estimate, cost = await EpisodeChat(deps).price(turn)
+        model, most = cost.model, cost.max_usd
+    else:
+        usd = service.estimate_usd(turn)
+        estimate = await guard.estimate_usd(
+            usd, confirm_above_usd=ui.confirm_above_usd, scope="lab"
+        )
+        model, most = turn.call.model, usd * service.config.assist.max_attempts
     blocking = estimate.blocking
     return AssistEstimateOut(
         action="chat",
-        model=turn.call.model,
+        model=model,
         estimated_usd=float(estimate.usd),
-        max_usd=float(usd * service.config.assist.max_attempts),
+        max_usd=float(most),
         caps=[CapUsageOut.of(c) for c in estimate.caps],
         blocking=None if blocking is None else blocking.scope,
         requires_confirmation=estimate.requires_confirmation,
@@ -289,24 +345,29 @@ async def chat(
     request: Request,
     session: SessionDep,
     service: ChatServiceDep,
+    deps: StudioDep,
     guard: BudgetGuardDep,
     db: DatabaseDep,
 ) -> StreamingResponse:
     """Send a message to Claude. Events: `message` (a `ChatMessageOut`: the person's, then
     Claude's with its cards), `status` (`{"state": "thinking"}`), `error` (a problem),
     `done`. Above `confirm_above_usd` the body confirms at least the estimate."""
-    turn = await _prepare(body, service, allow_empty=False)
-    await service.check_budget(turn, body.confirm_usd)
+    turn = await _prepare(body, session, service, deps, allow_empty=False)
+    if isinstance(turn, EpisodeTurn):
+        estimate, _ = await EpisodeChat(deps).price(turn)
+        check_launch(estimate, body.confirm_usd)
+    else:
+        await service.check_budget(turn, body.confirm_usd)
     if service.assist.llm is None:
         raise ProviderUnavailable(
             "Claude is not configured here (ANTHROPIC_API_KEY is not set)", retryable=False
         )
-    sent = await service.record_user(turn)
-    user_out = await message_out(session, service, sent)
+    sent = await store_user(session, turn)
+    user_out = await message_out(session, service, deps, sent)
     await session.commit()  # the person's message stays, whatever Claude answers
     path = request.url.path
     return StreamingResponse(
-        _answer(request, db, guard, turn, user_out, path),
+        _answer(request, db, guard, deps, turn, user_out, path),
         media_type="text/event-stream",
         headers=STREAM_HEADERS,
     )
@@ -316,17 +377,23 @@ async def _answer(
     request: Request,
     db: Database,
     guard: BudgetGuard,
-    turn: PreparedTurn,
+    deps: StudioDeps,
+    turn: PreparedTurn | EpisodeTurn,
     user_out: ChatMessageOut,
     path: str,
 ) -> AsyncIterator[str]:
     yield sse("message", user_out.model_dump(mode="json"))
     yield sse("status", {"state": "thinking"})
     try:
+        # The showrunner may look things up for minutes: no session is held meanwhile.
+        told = await EpisodeChat(deps).answer(turn) if isinstance(turn, EpisodeTurn) else None
         async with db.session() as session:
             service = chat_service(request, session, guard)
-            answer = await service.answer(turn)
-            out = await message_out(session, service, answer)
+            if isinstance(turn, EpisodeTurn):
+                answer = await session.get_one(models.ChatMessage, told)
+            else:
+                answer = await service.answer(turn)
+            out = await message_out(session, service, deps, answer)
         yield sse("message", out.model_dump(mode="json"))
     except StudioError as exc:
         log.warning("chat.failed", code=exc.code, detail=exc.detail)
@@ -338,14 +405,15 @@ async def _answer(
 async def list_messages(
     session: SessionDep,
     service: ChatServiceDep,
+    deps: StudioDep,
     universe_id: UUID,
     workspace: ChatWorkspace,
     exploration_id: UUID | None = None,
     episode_id: UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
 ) -> list[ChatMessageOut]:
-    """The conversation of a universe's workspace and exploration (or of none), oldest
-    first: its last `limit` messages."""
+    """The conversation of a universe's workspace, with its exploration or its episode (or
+    neither), oldest first: its last `limit` messages."""
     await get_universe(session, universe_id)
     scope = ChatScope(
         universe_id=universe_id,
@@ -354,7 +422,8 @@ async def list_messages(
         episode_id=episode_id,
     )
     return [
-        await message_out(session, service, m) for m in await service.history(scope, limit=limit)
+        await message_out(session, service, deps, m)
+        for m in await conversation(session, scope, limit=limit)
     ]
 
 
@@ -370,6 +439,7 @@ async def launch_card(
     body: ChatLaunchIn,
     session: SessionDep,
     service: ChatServiceDep,
+    deps: StudioDep,
     runner: GenerationRunnerDep,
     launcher: LauncherDep,
     user: UserDep,
@@ -387,7 +457,7 @@ async def launch_card(
         message_id, card_index, confirm_usd=body.confirm_usd, created_by=user
     )
     out = ChatLaunchOut(
-        message=await message_out(session, service, launched.message),
+        message=await message_out(session, service, deps, launched.message),
         generations=[GenerationOut.of(g, []) for g in launched.generations],
     )
     response = await idem.respond(session, 202, out)
@@ -409,4 +479,39 @@ async def launch_card(
                 GenerationFailure(code=exc.code, message=exc.detail, retryable=True),
             )
             log.warning("chat.launch_failed", generation_id=str(generation.id), detail=exc.detail)
+    return response
+
+
+@router.post(
+    "/chat/messages/{message_id}/cards/{card_index}/decision",
+    status_code=202,
+    response_model=ChatMessageOut,
+    responses=PROBLEMS,
+)
+async def decide_card(
+    message_id: UUID,
+    card_index: int,
+    body: ChatDecisionIn,
+    session: SessionDep,
+    service: ChatServiceDep,
+    deps: StudioDep,
+    launcher: LauncherDep,
+    user: HumanDep,
+    idem: IdempotencyDep,
+) -> JSONResponse:
+    """The person's word on a card of the showrunner: a script approved (its changes enter the
+    episode's branch and its shot list starts) or put under review, images or clips made again,
+    or the proposal refused. 409 when the script changed since."""
+    if (replay := await idem.replay(session)) is not None:
+        return replay
+
+    def check(estimate: Estimate) -> None:
+        check_launch(estimate, body.confirm_usd)
+
+    decided = await EpisodeChat(deps).decide(
+        session, message_id, card_index, body.decision, by=user, check=check
+    )
+    response = await idem.respond(session, 202, await message_out(session, service, deps, decided))
+    if body.decision == "approve" and decided.episode_id is not None:
+        await wake(session, launcher, deps, decided.episode_id, idem=idem)
     return response

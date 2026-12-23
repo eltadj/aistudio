@@ -48,7 +48,8 @@ test("a fake generation goes from the queue to done without a reload", async ({ 
   await expect(card).toHaveAttribute("data-status", "running");
   await expect(page.getByTestId("jobs-indicator")).toContainText("1");
   await expect(card).toHaveAttribute("data-status", "completed", { timeout: 10_000 });
-  await expect.poll(finished).toBeGreaterThan(before);
+  // The drawer keeps the last 50: one more finished, unless it is full already.
+  await expect.poll(finished).toBeGreaterThanOrEqual(Math.min(before + 1, 50));
   expect(await page.evaluate(() => "sameDocument" in window)).toBe(true);
 });
 

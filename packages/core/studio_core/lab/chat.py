@@ -14,7 +14,9 @@ the selection (entities, outputs and capsule references; their images sent in vi
 most `assist.max_images`), the exploration with the entity it is about and its profile, and
 the conversation so far. Its tools that
 write become cards: nothing is launched, applied or approved by the agent, in any mode.
-The conversation is kept per universe, workspace and exploration (`chat_messages`).
+The conversation is kept per universe, workspace and exploration (`chat_messages`). In
+production Claude is the showrunner of the episode on screen: `production/chat.py` (M5-06),
+whose cards are kept here with the others.
 """
 
 from __future__ import annotations
@@ -46,10 +48,12 @@ from studio_core.errors import (
 from studio_core.ir.base import EntityRef
 from studio_core.ir.lab import EntityProfile, GenerationSpec
 from studio_core.ir.prompt import MentionSegment, PromptDoc
+from studio_core.ir.story import StoryIR
 from studio_core.lab.assist import AssistService, marked_text, parse_marked
 from studio_core.lab.explorations import Brief, ExplorationService, Mode
 from studio_core.lab.generations import GenerationService
 from studio_core.lab.planning import plan_prompt
+from studio_core.ledger.lint.base import LintFinding
 from studio_core.logging import get_logger
 from studio_core.mentions import resolve_prompt
 from studio_core.providers.base import ModelCapabilities
@@ -60,7 +64,7 @@ from studio_core.providers.params import check_params, framed_like
 log = get_logger("lab.chat")
 
 Workspace = Literal["lab", "world", "production"]
-SelectedKind = Literal["entity", "output", "reference"]
+SelectedKind = Literal["entity", "output", "reference", "shot"]
 CardMedia = Literal["image", "video"]
 PURPOSE = "chat.lab"
 
@@ -179,7 +183,58 @@ class AutopilotCard(_Stored):
     step: str
 
 
-Card = Annotated[ComparisonCard | GenerationCard | AutopilotCard, Field(discriminator="kind")]
+CardDecision = Literal["approved", "used", "refused"]
+
+
+class _Decided(_Stored):
+    """A proposal of the showrunner: the episode stays as it is until a person decides."""
+
+    decision: CardDecision | None = None
+    decided_at: datetime | None = None
+    decided_by: str | None = None
+
+
+class ScriptCard(_Decided):
+    """A script (M5-06): `used` puts it under review, `approved` also passes its gate."""
+
+    kind: Literal["script"] = "script"
+    story: StoryIR
+    before: StoryIR | None  # the script it was written from
+    findings: list[LintFinding] = []
+
+
+class CardWayOut(_Stored):
+    label: str
+    intent: str
+
+
+class ConflictCard(_Stored):
+    """What was asked contradicts the canon: why, and two other things to ask."""
+
+    kind: Literal["conflict"] = "conflict"
+    explanation: str
+    options: list[CardWayOut]
+
+
+class CardShot(_Stored):
+    id: UUID
+    number: int
+
+
+class RedoCard(_Decided):
+    """Images or clips of some shots, or the whole shot list, to make again: `approved`
+    launches it."""
+
+    kind: Literal["redo"] = "redo"
+    step: Literal["shots", "storyboard", "clips"]
+    shots: list[CardShot]
+    note: str
+
+
+Card = Annotated[
+    ComparisonCard | GenerationCard | AutopilotCard | ScriptCard | ConflictCard | RedoCard,
+    Field(discriminator="kind"),
+]
 
 
 class SelectedRef(_Stored):
@@ -227,13 +282,17 @@ class SentImage:
 
 
 @dataclass(frozen=True)
-class PreparedTurn:
-    """A turn ready to price or run; plain data, usable from another session."""
+class Turn:
+    """What a person says, ready to price or answer; plain data, usable from another session."""
 
     scope: ChatScope
     mode: Mode
     message: PromptDoc
     selection: Selection
+
+
+@dataclass(frozen=True)
+class PreparedTurn(Turn):
     call: LLMCall
     images: list[SentImage]
     mentions: dict[str, MentionSegment]
@@ -285,14 +344,67 @@ def message_text(message: models.ChatMessage) -> str:
             parts.append(f"[comparison card: {card.verdict}]")
         elif isinstance(card, AutopilotCard):
             parts.append(f"[the Autopilot stopped: {card.reason}]")
+        elif isinstance(card, ConflictCard):
+            ways = "; ".join(o.label for o in card.options)
+            parts.append(f"[conflict with the canon: {card.explanation} Ways out: {ways}]")
+        elif isinstance(card, ScriptCard):
+            state = card.decision or "not decided"
+            parts.append(f"[script proposed, {card.story.title!r}: {state}]")
+        elif isinstance(card, RedoCard):
+            state = card.decision or "not decided"
+            about = ", ".join(str(i.number) for i in card.shots) or "all"
+            parts.append(f"[proposed to redo {card.step}, shots {about}, {card.note!r}: {state}]")
         else:
             labels = "; ".join(v.label for v in card.variants)
-            state = "launched" if card.launched_at else "not launched"
-            parts.append(f"[generation card, {card.media}, {state}: {labels}]")
+            done = "launched" if card.launched_at else "not launched"
+            parts.append(f"[generation card, {card.media}, {done}: {labels}]")
     return "\n".join(p for p in parts if p)
 
 
-def _clip(text: str, limit: int) -> str:
+def new_message(
+    scope: ChatScope, role: str, content: _Stored, selection: Selection | None
+) -> models.ChatMessage:
+    return models.ChatMessage(
+        universe_id=scope.universe_id,
+        episode_id=scope.episode_id,
+        exploration_id=scope.exploration_id,
+        workspace=scope.workspace,
+        role=role,
+        content=content.model_dump(mode="json"),
+        selection=None if selection is None else selection.model_dump(mode="json"),
+    )
+
+
+async def store_user(session: AsyncSession, turn: Turn) -> models.ChatMessage:
+    """The person's message, as they wrote it."""
+    message = new_message(
+        turn.scope,
+        "user",
+        UserContent(
+            prompt_doc=turn.message, text=turn.message.plain_text().strip(), mode=turn.mode
+        ),
+        turn.selection,
+    )
+    session.add(message)
+    await session.flush()
+    return message
+
+
+async def conversation(
+    session: AsyncSession, scope: ChatScope, *, limit: int | None = None
+) -> list[models.ChatMessage]:
+    """The conversation, oldest first (the last `limit` messages when given)."""
+    stmt = (
+        select(models.ChatMessage)
+        .where(*thread_filter(scope))
+        .order_by(models.ChatMessage.created_at.desc(), models.ChatMessage.id.desc())
+    )
+    if limit is not None:
+        stmt = stmt.limit(limit)
+    return list(reversed((await session.scalars(stmt)).all()))
+
+
+def clip(text: str, limit: int) -> str:
     text = text.strip()
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
@@ -321,20 +433,6 @@ class ChatService:
         self.ui = ui
         self.models_by_media = models_by_media
 
-    # -------------------------------------------------------------- history
-    async def history(
-        self, scope: ChatScope, *, limit: int | None = None
-    ) -> list[models.ChatMessage]:
-        """The conversation, oldest first (the last `limit` messages when given)."""
-        stmt = (
-            select(models.ChatMessage)
-            .where(*thread_filter(scope))
-            .order_by(models.ChatMessage.created_at.desc(), models.ChatMessage.id.desc())
-        )
-        if limit is not None:
-            stmt = stmt.limit(limit)
-        return list(reversed((await self.session.scalars(stmt)).all()))
-
     # -------------------------------------------------------------- prepare
     async def prepare(
         self,
@@ -348,9 +446,7 @@ class ChatService:
         """Check and gather everything a turn sends; nothing is written or spent."""
         if scope.workspace != "lab":
             raise InvalidInput(
-                "Claude answers in the Lab and the library for now; the showrunner comes "
-                "to production with M5",
-                field="workspace",
+                "Claude answers in the Lab, the library and an episode", field="workspace"
             )
         universe = await self.assist.universe(scope.universe_id)
         exploration = None
@@ -396,7 +492,7 @@ class ChatService:
             )
             subject = {"slug": about.slug, "name": about.name, **await self._profile(about.id)}
         sent = await self.assist.images([i.asset_id for i in images])
-        history = await self.history(scope, limit=self.config.chat.history_messages)
+        history = await conversation(self.session, scope, limit=self.config.chat.history_messages)
         prompt = self.assist.prompts.render(
             "chat/lab.md",
             exploration=None
@@ -419,7 +515,7 @@ class ChatService:
             ],
             images=image_notes,
             history=[
-                {"role": h.role, "text": _clip(message_text(h), self.config.chat.history_chars)}
+                {"role": h.role, "text": clip(message_text(h), self.config.chat.history_chars)}
                 for h in history
             ],
             message=marked_text(resolved),
@@ -612,32 +708,6 @@ class ChatService:
         return estimate
 
     # -------------------------------------------------------------- record and answer
-    def _message(
-        self, scope: ChatScope, role: str, content: _Stored, selection: Selection | None
-    ) -> models.ChatMessage:
-        return models.ChatMessage(
-            universe_id=scope.universe_id,
-            episode_id=scope.episode_id,
-            exploration_id=scope.exploration_id,
-            workspace=scope.workspace,
-            role=role,
-            content=content.model_dump(mode="json"),
-            selection=None if selection is None else selection.model_dump(mode="json"),
-        )
-
-    async def record_user(self, turn: PreparedTurn) -> models.ChatMessage:
-        message = self._message(
-            turn.scope,
-            "user",
-            UserContent(
-                prompt_doc=turn.message, text=turn.message.plain_text().strip(), mode=turn.mode
-            ),
-            turn.selection,
-        )
-        self.session.add(message)
-        await self.session.flush()
-        return message
-
     def _check(self, turn: PreparedTurn) -> Any:
         count = len(turn.images)
         refs = [i.asset_id for i in turn.images]
@@ -742,7 +812,7 @@ class ChatService:
             cost_usd=float(run.cost_usd),
             trace_id=run.trace_id,
         )
-        message = self._message(turn.scope, "assistant", content, None)
+        message = new_message(turn.scope, "assistant", content, None)
         self.session.add(message)
         await self.session.flush()
         log.info(

@@ -32,7 +32,7 @@ const noop = () => {};
 const CLIENT = new QueryClient();
 const AT = "2026-12-23T10:00:00Z";
 const ref = (entity_id: string) => ({ ir_version: "1" as const, entity_id, slug: entity_id });
-const NAMES = new Map([
+export const NAMES = new Map([
   ["mira", "Mira"],
   ["gus", "Gus"],
   ["laverie", "La laverie"],
@@ -66,7 +66,7 @@ const PROBLEM = {
   hint: "Augmentez le budget de l’épisode, ou refaites moins de clips.",
 } as NonNullable<InList["problem"]>;
 
-const STORY: Story = {
+export const STORY: Story = {
   ir_version: "1",
   episode_number: 14,
   title: "La lettre tiède",

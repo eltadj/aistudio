@@ -33,7 +33,7 @@ test("Mira's state changes between episode 11 and episode 12", async ({ page }) 
   await page.goto("/u/moon-laundromat/library/mira");
   await page.getByRole("tab", { name: "État dans le temps" }).click();
   await expect(page).toHaveURL(/\/library\/mira\?tab=state$/);
-  const slider = page.getByLabel("Épisode");
+  const slider = page.getByRole("slider", { name: "Épisode" });
   const state = page.getByTestId("entity-state");
   const conditions = page.getByTestId("entity-conditions");
 

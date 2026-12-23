@@ -4,9 +4,10 @@ import type { PromptDoc } from "@studio/ts-types/ir";
 import { Sparkles } from "lucide-react";
 import { PromptView } from "@/components/prompt/prompt-view";
 import { CostChip } from "@/components/studio/cost-chip";
-import type { ChatMessage } from "@/lib/chat";
+import type { CardDecision, ChatMessage } from "@/lib/chat";
 import { AutopilotCardView } from "./autopilot-card";
 import { ComparisonCardView, GenerationCardView, type ResultFor, type SrcFor } from "./chat-cards";
+import { ConflictCardView, RedoCardView, ScriptCardView } from "./episode-cards";
 
 export interface CardLaunch {
   /** The card being launched, as "messageId:index"; null when none. */
@@ -14,6 +15,15 @@ export interface CardLaunch {
   /** Why the last launch of a card was refused, by "messageId:index". */
   errors: Record<string, string>;
   onLaunch: (messageId: string, cardIndex: number, confirmUsd: number | null) => void;
+  /** The person's word on a card of the showrunner. */
+  onDecide: (
+    messageId: string,
+    cardIndex: number,
+    decision: CardDecision,
+    confirmUsd: number | null,
+  ) => void;
+  /** A way out of a contradiction goes into the message box. */
+  onSay: (text: string) => void;
 }
 
 /** One message of the conversation: the person's (as written) or Claude's with its cards. */
@@ -67,11 +77,26 @@ export function ChatMessageView({
       </p>
       {message.cards.map((card, n) => {
         const id = `${message.id}:${n}`;
-        return card.kind === "comparison" ? (
-          <ComparisonCardView key={id} card={card} srcFor={srcFor} />
-        ) : card.kind === "autopilot" ? (
-          <AutopilotCardView key={id} card={card} />
-        ) : (
+        if (card.kind === "comparison")
+          return <ComparisonCardView key={id} card={card} srcFor={srcFor} />;
+        if (card.kind === "autopilot") return <AutopilotCardView key={id} card={card} />;
+        if (card.kind === "conflict")
+          return <ConflictCardView key={id} card={card} onTake={launch.onSay} />;
+        const deciding = {
+          deciding: launch.pending === id,
+          error: launch.errors[id] ?? null,
+          onDecide: (decision: CardDecision, usd: number | null) =>
+            launch.onDecide(message.id, n, decision, usd),
+        };
+        if (card.kind === "script")
+          return (
+            <ScriptCardView key={id} card={card} universeId={message.universe_id} {...deciding} />
+          );
+        if (card.kind === "redo")
+          return message.episode_id ? (
+            <RedoCardView key={id} card={card} episodeId={message.episode_id} {...deciding} />
+          ) : null;
+        return (
           <GenerationCardView
             key={id}
             card={card}

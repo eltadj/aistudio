@@ -40,7 +40,15 @@ from studio_core.ir.lab import (
 )
 from studio_core.ir.prompt import PromptDoc
 from studio_core.lab.autopilot import PlannedStep, RunView, StopReason
-from studio_core.lab.chat import AutopilotCard, ComparedImage, ComparisonCard, GenerationCard
+from studio_core.lab.chat import (
+    AutopilotCard,
+    ComparedImage,
+    ComparisonCard,
+    ConflictCard,
+    GenerationCard,
+    RedoCard,
+    ScriptCard,
+)
 from studio_core.lab.explorations import (
     AutopilotStep,
     Brief,
@@ -2156,8 +2164,9 @@ ChatWorkspace = Literal["lab", "world", "production"]
 
 
 class ChatSelectedIn(_In):
-    kind: Literal["entity", "output", "reference"] = Field(
-        description="An entity, a generation output, or a capsule reference (its item id)"
+    kind: Literal["entity", "output", "reference", "shot"] = Field(
+        description="An entity, a generation output, a capsule reference (its item id), or a "
+        "shot of the episode on screen"
     )
     id: UUID
 
@@ -2218,8 +2227,26 @@ class GenerationCardOut(GenerationCard):
     total_usd: float = Field(description="The launchable variants' estimates, added")
 
 
+class ScriptChangeOut(BaseModel):
+    sign: Literal["added", "removed", "kept"] = Field(
+        description="Against the script the proposal was written from"
+    )
+    event: dict[str, Any] = Field(description="The event, as a change set holds it")
+
+
+class ScriptCardOut(ScriptCard):
+    """A script of the showrunner, not taken yet: nothing in the episode has changed."""
+
+    changes: list[ScriptChangeOut] = Field(description="What it changes in the canon")
+    stale: bool = Field(description="The episode holds another script since: ask for it again")
+    estimate: ChatCardEstimateOut | None = Field(
+        description="What approving it launches (its shot list); null once decided or stale"
+    )
+
+
 ChatCardOut = Annotated[
-    ComparisonCardOut | GenerationCardOut | AutopilotCard, Field(discriminator="kind")
+    ComparisonCardOut | GenerationCardOut | AutopilotCard | ScriptCardOut | ConflictCard | RedoCard,
+    Field(discriminator="kind"),
 ]
 
 
@@ -2245,6 +2272,17 @@ class ChatMessageOut(BaseModel):
 class ChatLaunchIn(_In):
     confirm_usd: float | None = Field(
         default=None, ge=0, description="Required, ≥ the card's total, above confirm_above_usd"
+    )
+
+
+class ChatDecisionIn(_In):
+    """A person's word on a card of the showrunner (M5-06)."""
+
+    decision: Literal["approve", "use", "refuse"] = Field(
+        description="approve: launch it, or approve the script; use: put the script under review"
+    )
+    confirm_usd: float | None = Field(
+        default=None, ge=0, description="Required, ≥ the estimate, above confirm_above_usd"
     )
 
 

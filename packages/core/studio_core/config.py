@@ -723,7 +723,7 @@ class ChatConfig(BaseModel):
     outputs_per_variant: int = Field(ge=1, le=10)
 
 
-ProductionAction = Literal["write_story", "lower_story"]
+ProductionAction = Literal["write_story", "lower_story", "talk"]
 
 
 class ContextPackConfig(BaseModel):

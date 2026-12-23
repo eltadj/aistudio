@@ -641,12 +641,34 @@ export interface paths {
         };
         /**
          * List Messages
-         * @description The conversation of a universe's workspace and exploration (or of none), oldest
-         *     first: its last `limit` messages.
+         * @description The conversation of a universe's workspace, with its exploration or its episode (or
+         *     neither), oldest first: its last `limit` messages.
          */
         get: operations["list_messages_api_v1_chat_messages_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/messages/{message_id}/cards/{card_index}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Card
+         * @description The person's word on a card of the showrunner: a script approved (its changes enter the
+         *     episode's branch and its shot list starts) or put under review, images or clips made again,
+         *     or the proposal refused. 409 when the script changed since.
+         */
+        post: operations["decide_card_api_v1_chat_messages__message_id__cards__card_index__decision_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3442,6 +3464,16 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** CardShot */
+        CardShot: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+        };
         /**
          * CardSource
          * @description The image a card modifies (ST-22).
@@ -3478,6 +3510,13 @@ export interface components {
             problems: components["schemas"]["CardProblem"][];
             prompt_doc: components["schemas"]["PromptDoc"];
             spec: components["schemas"]["GenerationSpec"] | null;
+        };
+        /** CardWayOut */
+        CardWayOut: {
+            /** Intent */
+            intent: string;
+            /** Label */
+            label: string;
         };
         /** ChangeSetIn */
         ChangeSetIn: {
@@ -3554,6 +3593,23 @@ export interface components {
             estimated_usd: number;
             /** Requires Confirmation */
             requires_confirmation: boolean;
+        };
+        /**
+         * ChatDecisionIn
+         * @description A person's word on a card of the showrunner (M5-06).
+         */
+        ChatDecisionIn: {
+            /**
+             * Confirm Usd
+             * @description Required, ≥ the estimate, above confirm_above_usd
+             */
+            confirm_usd?: number | null;
+            /**
+             * Decision
+             * @description approve: launch it, or approve the script; use: put the script under review
+             * @enum {string}
+             */
+            decision: "approve" | "use" | "refuse";
         };
         /** ChatEstimateIn */
         ChatEstimateIn: {
@@ -3663,7 +3719,7 @@ export interface components {
              * Cards
              * @description Claude's proposals, applied by a person
              */
-            cards: (components["schemas"]["ComparisonCardOut"] | components["schemas"]["GenerationCardOut"] | components["schemas"]["AutopilotCard"])[];
+            cards: (components["schemas"]["ComparisonCardOut"] | components["schemas"]["GenerationCardOut"] | components["schemas"]["AutopilotCard"] | components["schemas"]["ScriptCardOut"] | components["schemas"]["ConflictCard"] | components["schemas"]["RedoCard"])[];
             /** Cost Usd */
             cost_usd: number | null;
             /**
@@ -3723,10 +3779,10 @@ export interface components {
             id: string;
             /**
              * Kind
-             * @description An entity, a generation output, or a capsule reference (its item id)
+             * @description An entity, a generation output, a capsule reference (its item id), or a shot of the episode on screen
              * @enum {string}
              */
-            kind: "entity" | "output" | "reference";
+            kind: "entity" | "output" | "reference" | "shot";
         };
         /** CheckResult */
         CheckResult: {
@@ -4000,6 +4056,21 @@ export interface components {
             subject: string;
             /** Type */
             type: string;
+        };
+        /**
+         * ConflictCard
+         * @description What was asked contradicts the canon: why, and two other things to ask.
+         */
+        ConflictCard: {
+            /** Explanation */
+            explanation: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "conflict";
+            /** Options */
+            options: components["schemas"]["CardWayOut"][];
         };
         /**
          * Contradiction
@@ -7422,6 +7493,33 @@ export interface components {
             without_event: number;
         };
         /**
+         * RedoCard
+         * @description Images or clips of some shots, or the whole shot list, to make again: `approved`
+         *     launches it.
+         */
+        RedoCard: {
+            /** Decided At */
+            decided_at?: string | null;
+            /** Decided By */
+            decided_by?: string | null;
+            /** Decision */
+            decision?: ("approved" | "used" | "refused") | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "redo";
+            /** Note */
+            note: string;
+            /** Shots */
+            shots: components["schemas"]["CardShot"][];
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "shots" | "storyboard" | "clips";
+        };
+        /**
          * RefRole
          * @enum {string}
          */
@@ -7830,6 +7928,58 @@ export interface components {
              * @default
              */
             weather: string;
+        };
+        /**
+         * ScriptCardOut
+         * @description A script of the showrunner, not taken yet: nothing in the episode has changed.
+         */
+        ScriptCardOut: {
+            before: components["schemas"]["StoryIR"] | null;
+            /**
+             * Changes
+             * @description What it changes in the canon
+             */
+            changes: components["schemas"]["ScriptChangeOut"][];
+            /** Decided At */
+            decided_at?: string | null;
+            /** Decided By */
+            decided_by?: string | null;
+            /** Decision */
+            decision?: ("approved" | "used" | "refused") | null;
+            /** @description What approving it launches (its shot list); null once decided or stale */
+            estimate: components["schemas"]["ChatCardEstimateOut"] | null;
+            /**
+             * Findings
+             * @default []
+             */
+            findings: components["schemas"]["LintFinding"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "script";
+            /**
+             * Stale
+             * @description The episode holds another script since: ask for it again
+             */
+            stale: boolean;
+            story: components["schemas"]["StoryIR"];
+        };
+        /** ScriptChangeOut */
+        ScriptChangeOut: {
+            /**
+             * Event
+             * @description The event, as a change set holds it
+             */
+            event: {
+                [key: string]: unknown;
+            };
+            /**
+             * Sign
+             * @description Against the script the proposal was written from
+             * @enum {string}
+             */
+            sign: "added" | "removed" | "kept";
         };
         /** ScriptIn */
         ScriptIn: {
@@ -11130,6 +11280,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChatMessageOut"][];
                 };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    decide_card_api_v1_chat_messages__message_id__cards__card_index__decision_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                message_id: string;
+                card_index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageOut"];
+                };
+            };
+            /** @description confirmation_required or budget_exceeded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Claude is not configured or unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Client error */
             "4XX": {

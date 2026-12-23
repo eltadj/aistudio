@@ -15,19 +15,35 @@ export type ChatMessage = Awaited<ReturnType<typeof fetchHistory>>[number];
 export type ChatCard = ChatMessage["cards"][number];
 export type ComparisonCard = Extract<ChatCard, { kind: "comparison" }>;
 export type GenerationCard = Extract<ChatCard, { kind: "generation" }>;
+/** The cards of the showrunner beside an episode (M5-06). */
+export type ScriptCard = Extract<ChatCard, { kind: "script" }>;
+export type ConflictCard = Extract<ChatCard, { kind: "conflict" }>;
+export type RedoCard = Extract<ChatCard, { kind: "redo" }>;
+export type CardDecision = components["schemas"]["ChatDecisionIn"]["decision"];
 export type CardVariant = GenerationCard["variants"][number];
 export type ChatIn = components["schemas"]["ChatIn"];
 
-/** Whose conversation it is: a universe's workspace and the exploration on screen. */
+/** Whose conversation it is: a universe's workspace, and the exploration or the episode on screen. */
 export interface ChatScope {
   universeId: string;
   workspace: Workspace;
   explorationId: string | null;
+  episodeId: string | null;
 }
 
-/** Claude answers in the Lab and the library; the showrunner comes to production with M5. */
-export function chatAvailable(workspace: Workspace | null): workspace is "lab" {
-  return workspace === "lab";
+/** Claude answers in the Lab, in the library and beside an episode (its showrunner). */
+export function chatAvailable(workspace: Workspace | null, episodeId: string | null): boolean {
+  return workspace === "lab" || (workspace === "production" && episodeId !== null);
+}
+
+/** Who a turn is about, as the API reads it. */
+export function scopeBody(scope: ChatScope) {
+  return {
+    universe_id: scope.universeId,
+    workspace: scope.workspace,
+    exploration_id: scope.explorationId,
+    episode_id: scope.episodeId,
+  };
 }
 
 export function selectionRefs(items: readonly SelectedItem[]): ChatIn["selection"] {
@@ -76,6 +92,7 @@ export function chatKey(scope: ChatScope | null) {
     scope?.universeId ?? null,
     scope?.workspace ?? null,
     scope?.explorationId ?? null,
+    scope?.episodeId ?? null,
   ];
 }
 
@@ -87,6 +104,7 @@ async function fetchHistory(scope: ChatScope) {
           universe_id: scope.universeId,
           workspace: scope.workspace,
           ...(scope.explorationId ? { exploration_id: scope.explorationId } : {}),
+          ...(scope.episodeId ? { episode_id: scope.episodeId } : {}),
         },
       },
     }),
@@ -97,7 +115,7 @@ async function fetchHistory(scope: ChatScope) {
 export function useChatHistory(scope: ChatScope | null) {
   return useQuery({
     queryKey: chatKey(scope),
-    enabled: scope !== null && chatAvailable(scope.workspace),
+    enabled: scope !== null && chatAvailable(scope.workspace, scope.episodeId),
     queryFn: () => fetchHistory(scope!),
   });
 }
@@ -207,6 +225,39 @@ export function useLaunchCard(scope: ChatScope | null) {
       );
       // Not awaited, as for any launch (`showLaunched`).
       for (const name of ["generations", "budget", "explorations"]) {
+        void queryClient.invalidateQueries({ queryKey: [name] });
+      }
+    },
+  });
+}
+
+/** The person's word on a card of the showrunner; the episode it changes is read again. */
+export function useDecideCard(scope: ChatScope | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      messageId,
+      cardIndex,
+      decision,
+      confirmUsd,
+    }: {
+      messageId: string;
+      cardIndex: number;
+      decision: CardDecision;
+      confirmUsd: number | null;
+    }) =>
+      unwrap(
+        await browserApi.POST("/api/v1/chat/messages/{message_id}/cards/{card_index}/decision", {
+          params: { path: { message_id: messageId, card_index: cardIndex }, header: key() },
+          body: { decision, confirm_usd: confirmUsd },
+        }),
+      ),
+    onSuccess: (message) => {
+      queryClient.setQueryData<ChatMessage[]>(chatKey(scope), (all) => withMessage(all, message));
+    },
+    // A refusal too: the card was proposed for an episode that has changed since.
+    onSettled: () => {
+      for (const name of ["episodes", "budget", "change-sets", "chat"]) {
         void queryClient.invalidateQueries({ queryKey: [name] });
       }
     },

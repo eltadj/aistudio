@@ -2,12 +2,20 @@
 
 import { Clapperboard, ListRestart } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
+import { useScreenContext } from "@/components/selection-provider";
 import { Button } from "@/components/ui/button";
 import { assetContentUrl } from "@/lib/browser-api";
-import { type Episode, type Storyboard, isClosed, shotNumber } from "@/lib/episode";
+import {
+  type Episode,
+  type Storyboard,
+  type StoryboardShot,
+  isClosed,
+  shotNumber,
+} from "@/lib/episode";
 import { useLaunchStep, useStoryboard } from "@/lib/episode-queries";
 import { assetMedia } from "@/lib/lab";
 import { formatDuration } from "@/lib/media";
+import type { SelectedItem } from "@/lib/selection";
 import { useViewer } from "@/lib/viewer";
 import { ChangeRequest } from "./change-request";
 import { Findings } from "./findings";
@@ -59,6 +67,18 @@ export function Animatic({
   );
 }
 
+/** A shot as Claude's context: its number and its image. */
+function shotSelection(shot: StoryboardShot): SelectedItem {
+  const image = shot.image;
+  return {
+    kind: "shot",
+    id: shot.id,
+    label: `Plan ${shotNumber(shot.key)}`,
+    thumbUrl: image ? assetContentUrl(image.thumbnail_asset_id ?? image.id) : null,
+    ratio: image?.width && image.height ? image.width / image.height : null,
+  };
+}
+
 /** Tab « Storyboard » (gate 2): the shots, the one picked in full, and the animatic. */
 export function StoryboardTab({
   episode,
@@ -92,12 +112,14 @@ export function StoryboardTab({
     [open, drawn],
   );
   const aspect = episode.aspect.replace(":", " / ");
+  // The shot shown in full is what « ce plan » means to Claude.
+  useScreenContext(selected ? [shotSelection(selected)] : []);
   const readOnly = isClosed(episode);
 
   if (episode.doing === "shots" || query.isPending) {
     return (
       <div
-        aria-busy="true"
+        role="status"
         aria-label={episode.doing === "shots" ? "Découpage en cours" : "Chargement du storyboard"}
         data-testid="storyboard-skeleton"
         className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3"

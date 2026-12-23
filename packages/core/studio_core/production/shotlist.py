@@ -103,8 +103,10 @@ class ShotListService:
     def __init__(self, deps: StudioDeps) -> None:
         self.deps = deps
 
-    async def _brief(self, session: AsyncSession, row: EpisodeRow) -> tuple[ShotBrief, StoryIR]:
-        story = story_of(row.episode)
+    async def _brief(
+        self, session: AsyncSession, row: EpisodeRow, story: StoryIR | None = None
+    ) -> tuple[ShotBrief, StoryIR]:
+        story = story or story_of(row.episode)
         if story is None:
             raise InvalidStateTransition("Cet épisode n’a pas encore de script")
         canon = await CanonReader.open(
@@ -124,8 +126,11 @@ class ShotListService:
             story,
         )
 
-    async def estimate(self, session: AsyncSession, episode_id: UUID) -> AgentEstimate:
-        brief, _ = await self._brief(session, await episode_row(session, episode_id))
+    async def estimate(
+        self, session: AsyncSession, episode_id: UUID, *, story: StoryIR | None = None
+    ) -> AgentEstimate:
+        """The shot list of the script of the episode, or of another it may take."""
+        brief, _ = await self._brief(session, await episode_row(session, episode_id), story)
         agents = self.deps.scripts().agents()
         return agents.estimate(agents.shots(brief))
 

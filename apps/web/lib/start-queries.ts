@@ -62,7 +62,8 @@ export function useRecentGenerations(universeId: string | null | undefined) {
   });
 }
 
-/** Change sets of the universe waiting for a person's approval (canon entries). */
+/** Change sets of the universe waiting for a person's approval (canon entries). Those of an
+ * episode's branch are decided with its script, on the episode (gate 1). */
 export function usePendingChangeSets(universeId: string | null | undefined) {
   return useQuery({
     queryKey: ["change-sets", "awaiting", universeId],
@@ -74,7 +75,7 @@ export function usePendingChangeSets(universeId: string | null | undefined) {
             query: { universe_id: universeId!, status: ["awaiting_approval"], limit: 50 },
           },
         }),
-      ).items,
+      ).items.filter((c) => c.branch === "main"),
   });
 }
 

@@ -139,6 +139,20 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   Build graph: `buildgraph` (`cache_key` of what the provider receives; nothing is ever marked dirty, another
   input is another key; `BuildGraph.lookup`, `invalidate`). Agents of an episode: `agents/production.py`. Production
   DTOs: `services/api/production_schemas.py`, clip routes `routers/units.py`.
+- Orchestration (M5, ADR 0014): `EpisodeBuildWorkflow` and `GenerateUnitWorkflow` (`services/worker/workflows`) hold no
+  state: they read the database and end when only a person can go on; a decision commits, then wakes them
+  (`services/api/studio.py`: `wake`, `nudge`). `production/situation.py` says what an episode does or waits for,
+  `steps.py` (`StepService`: plan, price, start) and `gates.py` are the only ways forward, `episodes.py` the decisions,
+  `takes.py` the take states. A clip is launched with its key (`launched_key`), a take is kept by a person. Tests drive
+  both without Temporal with `tests/conductor.py`.
+- Showrunner (M5-04, M5-06): `agents/showrunner.py` asks the canon through `look_ups` in a structured answer
+  (`production.write_story`; `production.talk` in the panel, which may also answer `redo`), context from
+  `agents/context_pack.py`; `production/script.py` (`ScriptService`: record, lint, change set on the episode's branch,
+  applied by gate 1). Beside an episode Claude's panel is `production/chat.py` (`EpisodeChat`; cards `script`, `conflict`,
+  `redo`, decided by a person through `POST /chat/messages/{id}/cards/{n}/decision`; never hold a session while Claude
+  thinks), screen `components/claude/episode-cards.tsx`, `lib/story-diff.ts`. Its fake is `scripts/fake_showrunner.py`.
+- Episode screens (M5-08): `components/production`, words and the one next action in `lib/episode.ts` (`episodeNext`),
+  data in `lib/episode-queries.ts`; tabs in `?tab=`, one `EpisodeBar`. A link to an episode is `episodeHref`.
 - Start and home: `/welcome` (`components/start`, S2) creates a universe (`lib/start.ts` builds the
   body: logline = first paragraph of `bible_md`, `style` = format, episode_s, guide, anchors) or
   imports the demo (`POST /universes/demo`, idempotent); `/` (`components/home`, S1) works on the

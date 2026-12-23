@@ -15,7 +15,7 @@ export function subjectKind(kind: string | null | undefined): SubjectKind {
 export interface CopilotContext {
   items: readonly Pick<SelectedItem, "kind" | "media">[];
   subject: SubjectKind | null;
-  /** The step of a journey on screen; undefined elsewhere. */
+  /** The step of a journey on screen, or the tab of an episode; undefined elsewhere. */
   view?: string;
 }
 
@@ -27,6 +27,13 @@ const AT_STEP: Record<string, readonly string[]> = {
   canon: ["Imagine une première scène", "Résume ce qui ne change jamais"],
 };
 
+/** Beside an episode, by its tab: the showrunner writes the script and has images redone. */
+const IN_EPISODE: Record<string, readonly string[]> = {
+  script: ["Rends la fin plus drôle", "Raccourcis les répliques", "Qu’est-ce qui manque ?"],
+  storyboard: ["Refais ce plan de nuit", "Refais ce plan de plus près", "Le rythme tient-il ?"],
+  clips: ["Quel clip refaire en premier ?", "Refais le clip A plus lentement"],
+};
+
 const ABOUT_ANY = ["Change la lumière", "Crée une autre version", "Anime cette image"];
 
 function aboutImage(subject: SubjectKind | null): readonly string[] {
@@ -34,7 +41,7 @@ function aboutImage(subject: SubjectKind | null): readonly string[] {
 }
 
 export function suggestions({ items, subject, view }: CopilotContext): string[] {
-  const here = view ? AT_STEP[view] : undefined;
+  const here = view ? (AT_STEP[view] ?? IN_EPISODE[view]) : undefined;
   if (here) return [...here];
   const media = items.filter((i) => i.kind !== "entity" && i.media !== "audio");
   if (media.length > 1) return ["Compare ces images", "Laquelle garder, et pourquoi ?"];

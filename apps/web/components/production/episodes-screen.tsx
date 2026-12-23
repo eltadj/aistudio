@@ -200,7 +200,7 @@ export function EpisodesScreen({ universeSlug }: { universeSlug: string }) {
         </p>
       )}
       {data === undefined && !error && (
-        <div aria-busy="true" aria-label="Chargement des épisodes" className="grid gap-3">
+        <div role="status" aria-label="Chargement des épisodes" className="grid gap-3">
           {[0, 1].map((i) => (
             <div key={i} className="h-40 max-w-3xl animate-pulse rounded-card bg-panel" />
           ))}

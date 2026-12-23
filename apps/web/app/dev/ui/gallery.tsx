@@ -35,6 +35,7 @@ import type { SelectedItem } from "@/lib/selection";
 import type { PromptDoc } from "@studio/ts-types/ir";
 import { cn } from "@/lib/utils";
 import { AutopilotDemo } from "./autopilot-demo";
+import { EpisodeChatDemo } from "./episode-chat-demo";
 import { EpisodeListDemo, EpisodeScriptDemo, EpisodeShotsDemo } from "./production-demo";
 import { ChatCardStatesDemo, ChatConversationDemo } from "./chat-demo";
 import {
@@ -856,6 +857,14 @@ export function Gallery() {
         note="Les étapes et le budget, une étape arrêtée, une contradiction et ses deux voies, le script à corriger sur place, ce qu’il change au canon, une règle enfreinte, l’écriture en cours."
       >
         <EpisodeScriptDemo />
+      </Section>
+
+      <Section
+        id="episode-chat"
+        title="Épisode : ce que Claude propose"
+        note="Un script comparé à celui de l’épisode, mots et canon ; un premier script ; une contradiction ; un plan à refaire, des clips relancés ; un script dépassé, un autre repris."
+      >
+        <EpisodeChatDemo />
       </Section>
 
       <Section

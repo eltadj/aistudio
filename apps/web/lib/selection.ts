@@ -11,8 +11,9 @@ import type { SpaceId } from "./spaces";
 /** Workspace of a chat message (`chat_messages.workspace`). */
 export type Workspace = "lab" | "world" | "production";
 
-/** Entities, generation outputs, and capsule references (an image of a capsule). */
-export type SelectedKind = "entity" | "output" | "reference";
+/** Entities, generation outputs, capsule references (an image of a capsule), and the shots of
+ * an episode. */
+export type SelectedKind = "entity" | "output" | "reference" | "shot";
 
 export interface SelectedItem {
   kind: SelectedKind;
@@ -208,6 +209,7 @@ const WORDS = {
   image: ["image", "images"],
   video: ["vidéo", "vidéos"],
   audio: ["son", "sons"],
+  shot: ["plan", "plans"],
   reference: ["référence", "références"],
 } as const;
 
@@ -217,8 +219,7 @@ export function selectionSummary(
 ): string {
   if (items.length === 0) return "aucune sélection";
   if (items.length === 1 && items[0]!.label) return items[0]!.label;
-  const word = (i: (typeof items)[number]) =>
-    i.kind === "output" ? (i.media ?? "image") : i.kind === "reference" ? "reference" : "entity";
+  const word = (i: (typeof items)[number]) => (i.kind === "output" ? (i.media ?? "image") : i.kind);
   return (Object.keys(WORDS) as (keyof typeof WORDS)[])
     .map((kind) => {
       const n = items.filter((i) => word(i) === kind).length;

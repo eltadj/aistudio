@@ -105,17 +105,17 @@ def target_of(series: models.Series) -> tuple[int, Any]:
 def differences(story: StoryIR, applied: Sequence[StoredEvent]) -> list[EventOp]:
     """What the branch lacks to hold what the script says, and no longer more."""
     wanted = list(story_ops(story))
-    held = Counter(_same(ev.subject_id, ev.story_pos, ev.event) for ev in applied)
+    held = Counter(same_event(ev.subject_id, ev.story_pos, ev.event) for ev in applied)
     new: list[EventOp] = []
     for op in wanted:
-        key = _same(op.subject_id, op.pos, op.event)
+        key = same_event(op.subject_id, op.pos, op.event)
         if held[key]:
             held[key] -= 1
         else:
             new.append(op)
     gone: list[EventOp] = []
     for ev in reversed(applied):
-        key = _same(ev.subject_id, ev.story_pos, ev.event)
+        key = same_event(ev.subject_id, ev.story_pos, ev.event)
         if held[key]:
             held[key] -= 1
             gone.append(
@@ -127,7 +127,8 @@ def differences(story: StoryIR, applied: Sequence[StoredEvent]) -> list[EventOp]
     return [*reversed(gone), *new]
 
 
-def _same(subject: UUID | None, pos: int, event: Any) -> str:
+def same_event(subject: UUID | None, pos: int, event: Any) -> str:
+    """The key of a fact: whom it is about, when, and what it says."""
     said = event.model_dump(mode="json")
     return canonical_json({"subject": str(subject), "pos": pos, "event": said})
 
@@ -137,7 +138,7 @@ class ScriptService:
         self.deps = deps
 
     # ------------------------------------------------------------------ the showrunner
-    def _showrunner(self) -> Showrunner:
+    def showrunner(self) -> Showrunner:
         return Showrunner(self.agents(), max_turns=self.deps.agent_max_turns)
 
     def agents(self) -> ProductionAgents:
@@ -218,7 +219,7 @@ class ScriptService:
         self, session: AsyncSession, episode_id: UUID, **asked: Any
     ) -> AgentEstimate:
         task, canon, _ = await self.task(session, episode_id, **asked)
-        return self._showrunner().estimate(task, canon)
+        return self.showrunner().estimate(task, canon)
 
     async def write(self, episode_id: UUID, **asked: Any) -> Written:
         """The showrunner at work. Nothing is recorded; no session is held while it thinks."""
@@ -226,11 +227,15 @@ class ScriptService:
             before = await episode_row(s, episode_id)
             await BranchService(s).catch_up(before.universe.id, before.episode.branch)
             task, canon, row = await self.task(s, episode_id, **asked)
+        return await self.run(task, canon, row)
+
+    async def run(self, task: WritingTask, canon: CanonReader, row: EpisodeRow) -> Written:
+        """One conversation of the showrunner with the canon, whatever comes out of it."""
 
         async def lint(story: StoryIR) -> list[LintFinding]:
             return await self.lint(row, story)
 
-        return await self._showrunner().write(task, canon, episode_id=episode_id, lint=lint)
+        return await self.showrunner().write(task, canon, episode_id=row.episode.id, lint=lint)
 
     async def lint(
         self, row: EpisodeRow, story: StoryIR, *, judge: bool = True
@@ -412,6 +417,7 @@ __all__ = [
     "ScriptService",
     "differences",
     "episode_row",
+    "same_event",
     "story_hash",
     "story_of",
     "target_of",

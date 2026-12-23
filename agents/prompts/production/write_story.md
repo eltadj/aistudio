@@ -20,6 +20,17 @@ Cast: {{ beat.cast | join(", ") or "nobody" }}
 {% endfor %}
 {% endfor %}
 {% endif %}
+{% if task.board %}
+
+The shots made from it:
+{% for shot in task.board %}
+- shot {{ shot.number }} [{{ shot.beat }}], {{ shot.framing }}, {{ shot.seconds }} s: {{ shot.description }} (image {{ shot.image }}{% if shot.clip %}, clip {{ shot.clip }}{% endif %})
+{% endfor %}
+{% endif %}
+{% if task.on_screen %}
+
+On the creator's screen now: shot {{ task.on_screen | join(", shot ") }}{% if task.images %}, its image attached{% endif %}. "This shot", "this image" mean it.
+{% endif %}
 {% if task.history %}
 
 The conversation so far:
@@ -54,7 +65,7 @@ Hand it in again with this fixed. Only if the creator explicitly asked for it, k
 {% if task.write %}
 Write the script.
 {% else %}
-Answer the creator. Hand in a script only if they ask for one or for a change to it; then change what they ask and keep the rest word for word.
+Answer the creator. Hand in a script only if they ask for one or for a change to it; then change what they ask and keep the rest word for word, ids included.
 {% endif %}
 {% if last %}
 You cannot look anything up any more: answer now.

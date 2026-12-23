@@ -26,9 +26,11 @@ import { Button } from "@/components/ui/button";
 import {
   type ChatScope,
   chatAvailable,
+  scopeBody,
   selectionRefs,
   useChatEstimate,
   useChatHistory,
+  useDecideCard,
   useLaunchCard,
   useSendChat,
 } from "@/lib/chat";
@@ -44,17 +46,18 @@ import { ModeSwitcher } from "./mode-switcher";
 
 /** Whether the panel takes its width: opened by the person, and Claude answers here (ST-21). */
 export function useClaudeOpen(): boolean {
-  const { frame } = useFrame();
+  const { frame, modeContext } = useFrame();
   const pathname = usePathname();
-  return frame.claudeOpen && chatAvailable(workspaceOf(activeSpace(pathname)));
+  const episodeId = modeContext?.kind === "episode" ? modeContext.id : null;
+  return frame.claudeOpen && chatAvailable(workspaceOf(activeSpace(pathname)), episodeId);
 }
 
 /**
  * Claude panel (docs/plan.md 14 and 17.3, revision 2): permanent, resizable, collapsible
  * (⌘J). The selection is its context; the message box is the prompt editor (`@` mentions
  * bound to entity ids). A message goes to `POST /chat` with the workspace, the exploration
- * on screen and its mode; the answer arrives on the stream with its cards. The conversation
- * is the exploration's (or the library's), kept by the API.
+ * or the episode on screen and its mode; the answer arrives on the stream with its cards. The
+ * conversation is the exploration's, the episode's or the library's, kept by the API.
  */
 export function ClaudePanel() {
   const {
@@ -78,6 +81,7 @@ export function ClaudePanel() {
   const bottom = useRef<HTMLDivElement>(null);
 
   const explorationId = modeContext?.kind === "exploration" ? modeContext.id : null;
+  const episodeId = modeContext?.kind === "episode" ? modeContext.id : null;
   const mode = modeContext?.mode ?? "copilot";
   // What it is about: the exploration's entity, or the one whose sheet is open.
   const shownEntity = useSelection((s) => s.focus.find((i) => i.kind === "entity"));
@@ -85,45 +89,45 @@ export function ClaudePanel() {
     modeContext?.subject ??
     (shownEntity ? { name: shownEntity.label, kind: shownEntity.subject ?? "other" } : null);
   const scope = useMemo<ChatScope | null>(
-    () => (universeId && workspace ? { universeId, workspace, explorationId } : null),
-    [universeId, workspace, explorationId],
+    () => (universeId && workspace ? { universeId, workspace, explorationId, episodeId } : null),
+    [universeId, workspace, explorationId, episodeId],
   );
-  const available = chatAvailable(workspace);
+  const available = chatAvailable(workspace, episodeId);
   const history = useChatHistory(scope);
   const chat = useSendChat(scope);
   const refs = useMemo(() => selectionRefs(selection), [selection]);
   const estimateBody =
-    scope && available && frame.claudeOpen
-      ? {
-          universe_id: scope.universeId,
-          workspace: scope.workspace,
-          exploration_id: scope.explorationId,
-          mode,
-          selection: refs,
-        }
-      : null;
+    scope && available && frame.claudeOpen ? { ...scopeBody(scope), mode, selection: refs } : null;
   const estimate = useChatEstimate(useDebounced(estimateBody));
   const [confirming, setConfirming] = useState<PromptDoc | null>(null);
 
   const launchCard = useLaunchCard(scope);
+  const decideCard = useDecideCard(scope);
   const [launchErrors, setLaunchErrors] = useState<Record<string, string>>({});
+  const acting = [launchCard, decideCard].find((m) => m.isPending)?.variables;
+  /** What the card says when its action is refused; the last refusal is forgotten meanwhile. */
+  const refusalOf = (messageId: string, cardIndex: number) => {
+    const id = `${messageId}:${cardIndex}`;
+    setLaunchErrors((all) => {
+      const rest = { ...all };
+      delete rest[id];
+      return rest;
+    });
+    return {
+      onError: (error: Error) => setLaunchErrors((all) => ({ ...all, [id]: error.message })),
+    };
+  };
   const launch: CardLaunch = {
-    pending: launchCard.isPending
-      ? `${launchCard.variables.messageId}:${launchCard.variables.cardIndex}`
-      : null,
+    pending: acting ? `${acting.messageId}:${acting.cardIndex}` : null,
     errors: launchErrors,
-    onLaunch: (messageId, cardIndex, confirmUsd) => {
-      const id = `${messageId}:${cardIndex}`;
-      setLaunchErrors((all) => {
-        const rest = { ...all };
-        delete rest[id];
-        return rest;
-      });
-      launchCard.mutate(
-        { messageId, cardIndex, confirmUsd },
-        { onError: (error) => setLaunchErrors((all) => ({ ...all, [id]: error.message })) },
-      );
-    },
+    onLaunch: (messageId, cardIndex, confirmUsd) =>
+      launchCard.mutate({ messageId, cardIndex, confirmUsd }, refusalOf(messageId, cardIndex)),
+    onDecide: (messageId, cardIndex, decision, confirmUsd) =>
+      decideCard.mutate(
+        { messageId, cardIndex, decision, confirmUsd },
+        refusalOf(messageId, cardIndex),
+      ),
+    onSay: (text) => editor.current?.insertText(text),
   };
 
   const messages = history.data ?? [];
@@ -134,13 +138,11 @@ export function ClaudePanel() {
 
   const deliver = useCallback(
     async (prompt: PromptDoc, confirmUsd: number | null) => {
-      if (!scope || !chatAvailable(scope.workspace)) return;
+      if (!scope || !chatAvailable(scope.workspace, scope.episodeId)) return;
       setConfirming(null);
       await chat.send(
         {
-          universe_id: scope.universeId,
-          workspace: scope.workspace,
-          exploration_id: scope.explorationId,
+          ...scopeBody(scope),
           mode,
           message: toApiPromptDoc(prompt),
           selection: refs,
@@ -176,7 +178,13 @@ export function ClaudePanel() {
           type="button"
           onClick={toggleClaude}
           disabled={!available}
-          title={available ? undefined : "Claude vous aide dans le Creative Lab et la bibliothèque"}
+          title={
+            available
+              ? undefined
+              : workspace === "production"
+                ? "Ouvrez un épisode : Claude vous aide à l’écrire et à le reprendre"
+                : "Claude vous aide dans le Creative Lab, la bibliothèque et les épisodes"
+          }
           aria-expanded="false"
           aria-keyshortcuts="Control+J Meta+J"
           aria-label={
@@ -273,8 +281,9 @@ export function ClaudePanel() {
       >
         {messages.length === 0 && !chat.sending ? (
           <p className="text-ink-muted">
-            Claude voit l’image affichée ou celles que vous sélectionnez. Demandez-lui un avis, un
-            changement, une autre version : il prépare la génération, vous la lancez.
+            {episodeId
+              ? "Claude connaît le script, les plans et le canon. Demandez-lui un avis, une autre fin, un plan à refaire. Rien ne change dans l’épisode tant que vous n’avez pas approuvé."
+              : "Claude voit l’image affichée ou celles que vous sélectionnez. Demandez-lui un avis, un changement, une autre version : il prépare la génération, vous la lancez."}
           </p>
         ) : (
           messages.map((message) => (

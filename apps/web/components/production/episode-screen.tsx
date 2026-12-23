@@ -2,7 +2,7 @@
 
 import { CirclePause, TriangleAlert } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useFrame } from "@/components/frame/frame-provider";
 import { NextSlotProvider } from "@/components/lab/journey/next-slot";
 import { useScreenContext } from "@/components/selection-provider";
@@ -80,17 +80,17 @@ export function EpisodeScreen({ episodeId }: { episodeId: string }) {
   }
   if (!episode) {
     return (
-      <div
-        aria-busy="true"
-        aria-label="Chargement de l’épisode"
-        className="flex flex-col gap-4 p-8"
-      >
+      <div role="status" aria-label="Chargement de l’épisode" className="flex flex-col gap-4 p-8">
         <div className="h-8 w-80 animate-pulse rounded-chip bg-panel" />
         <div className="h-64 max-w-4xl animate-pulse rounded-card bg-panel" />
       </div>
     );
   }
   return <EpisodeWorkspace episode={episode} />;
+}
+
+function except(all: Readonly<Record<string, Story>>, key: string): Record<string, Story> {
+  return Object.fromEntries(Object.entries(all).filter(([k]) => k !== key));
 }
 
 function EpisodeWorkspace({ episode }: { episode: Episode }) {
@@ -104,10 +104,10 @@ function EpisodeWorkspace({ episode }: { episode: Episode }) {
   useEffect(() => {
     if (slug && slug !== current) chooseUniverse(slug);
   }, [slug, current, chooseUniverse]);
-  useScreenContext([]);
 
   const asked = tabOf(search, episode);
   const tab = tabOpen(asked, episode) ? asked : workTab(episode);
+  useScreenContext(tab === "storyboard" ? null : []); // there, the shot shown in full
   const goTo = (next: EpisodeTab) => {
     const params = new URLSearchParams(search);
     params.set("tab", next);
@@ -137,7 +137,14 @@ function EpisodeWorkspace({ episode }: { episode: Episode }) {
     return () => setModeContext(null);
   }, [id, title, mode, tab, closed, changeMode, setModeContext]);
 
-  const [draft, setDraft] = useState<Story | null>(null);
+  // Another script than the one being corrected (Claude's, taken from the panel) sets the
+  // corrections aside instead of being overwritten by them.
+  const saved = useMemo(() => JSON.stringify(episode.story), [episode.story]);
+  const [edits, setEdits] = useState<Readonly<Record<string, Story>>>({}); // by script corrected
+  const draft = edits[saved] ?? null;
+  const aside = Object.entries(edits).find(([of]) => of !== saved)?.[1] ?? null;
+  const keepOnly = (story: Story | null) => setEdits(story ? { [saved]: story } : {});
+  const forget = () => setEdits((all) => except(all, saved));
   // Corrections given up: the editors start again from the script saved.
   const [given, setGiven] = useState(0);
   const [typed, setTyped] = useState<string | null>(null);
@@ -181,17 +188,45 @@ function EpisodeWorkspace({ episode }: { episode: Episode }) {
               En pause : rien de nouveau ne part tant que vous n’avez pas repris.
             </p>
           )}
+          {tab === "script" && aside && (
+            <div
+              role="status"
+              data-testid="edits-aside"
+              className="flex max-w-4xl flex-wrap items-center gap-2 text-sm text-candidate"
+            >
+              <p className="min-w-0 flex-1">
+                Le script a changé. Vos corrections non enregistrées portaient sur le précédent.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  keepOnly(aside);
+                  setGiven((n) => n + 1);
+                }}
+              >
+                Revenir à mes corrections
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => keepOnly(draft)}>
+                Les oublier
+              </Button>
+            </div>
+          )}
           {tab === "script" && (
             <ScriptTab
               episode={episode}
               universeId={episode.universe_id}
               story={draft ?? episode.story}
-              version={`${episode.change_set_id ?? "script"}-${given}`}
+              version={`${given}-${saved}`}
               intent={intent}
               onIntent={setTyped}
               onEdit={(edit) => {
-                const saved = episode.story;
-                if (saved) setDraft((d) => draftOf(saved, edit(d ?? saved)));
+                const story = episode.story;
+                if (!story) return;
+                setEdits((all) => {
+                  const next = draftOf(story, edit(all[saved] ?? story));
+                  return next ? { ...all, [saved]: next } : except(all, saved);
+                });
               }}
             />
           )}
@@ -206,9 +241,9 @@ function EpisodeWorkspace({ episode }: { episode: Episode }) {
           intent={intent}
           ready={ready}
           onTab={goTo}
-          onSaved={() => setDraft(null)}
+          onSaved={forget}
           onDiscard={() => {
-            setDraft(null);
+            forget();
             setGiven((n) => n + 1);
           }}
         />

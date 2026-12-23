@@ -259,3 +259,93 @@ test("a shot opens in the Lab with its words and its image, the episode unchange
   await page.getByTestId("gallery-origin").click();
   await expect(page).toHaveURL(new RegExp(`/e/${id}\\?tab=storyboard`));
 });
+
+/** Says something to Claude in its panel, priced before it is sent. */
+async function say(page: Page, message: string) {
+  const panel = page.getByTestId("chat-panel");
+  await expect(panel).toHaveAttribute("data-open", "true");
+  await panel.getByRole("textbox", { name: "Message à Claude" }).fill(message);
+  await expect(panel.getByTestId("claude-cost")).toContainText(/environ \d+,\d\d/, {
+    timeout: 15_000,
+  });
+  await panel.getByRole("button", { name: "Envoyer" }).click();
+}
+
+const cards = (page: Page) => page.getByTestId("chat-panel").getByTestId("chat-card");
+
+test("a change set is approved from the conversation with Claude", async ({ page }, info) => {
+  test.setTimeout(180_000);
+  const id = await newEpisode(page, "Mira trouve une lettre dans une machine à laver");
+  await press(page, "Écrire le script");
+  await status(page, "script_review");
+
+  // ----- an opinion changes nothing
+  await say(page, "Le rythme tient ?");
+  await expect(page.getByTestId("claude-answer")).toContainText("deux scènes", { timeout: 30_000 });
+  await expect(cards(page)).toHaveCount(0);
+
+  // ----- a new script: what it changes, next to what is there, the canon included
+  await page.getByRole("button", { name: "Rends la fin plus drôle" }).click();
+  await say(page, "La fin : Encore toi, vieux boulon !");
+  const card = cards(page).last();
+  await expect(card).toHaveAttribute("data-kind", "script", { timeout: 30_000 });
+  await expect(card).toHaveAttribute("data-decision", "open");
+  await expect(card.getByTestId("line-change").last()).toContainText("Encore toi, vieux boulon !");
+  await expect(card.getByTestId("canon-diff")).toContainText("sans changement");
+  const last = page.getByLabel(/^Réplique de/).last();
+  await expect(last).not.toHaveValue(/vieux boulon/);
+  await expect(card.getByTestId("approve-script-card-cost")).toContainText(/environ \d+,\d\d/);
+  await shot(page, info, "chat-1-proposal");
+
+  // ----- approved from the conversation: gate 1 passes, its shots are drawn up
+  await card.getByTestId("approve-script-card").click();
+  await expect(card).toHaveAttribute("data-decision", "approved", { timeout: 30_000 });
+  await status(page, "blocking");
+  await expect(page.getByTestId("shot-card")).toHaveCount(6, { timeout: 30_000 });
+  const episode = await api<{ change_set_id: string }>(page, `/api/v1/episodes/${id}`);
+  const changes = await api<{ status: string }>(
+    page,
+    `/api/v1/change-sets/${episode.change_set_id}`,
+  );
+  expect(changes.status).toBe("applied");
+  await page.getByTestId("episode-tabs").getByRole("button", { name: "Script" }).click();
+  await expect(last).toHaveValue(/vieux boulon/);
+
+  // ----- the shot on screen, made again from the conversation
+  await page.getByTestId("episode-tabs").getByRole("button", { name: "Storyboard" }).click();
+  await page.getByTestId("shot-card").nth(1).click();
+  await expect(page.getByTestId("claude-context")).toContainText("Plan 2");
+  await say(page, "Refais ce plan de nuit");
+  const redo = cards(page).last();
+  await expect(redo).toHaveAttribute("data-kind", "redo", { timeout: 30_000 });
+  await expect(redo).toContainText("Refaire l’image du plan 2");
+  await shot(page, info, "chat-2-redo");
+  await redo.getByTestId("approve-redo-card").click();
+  await expect(redo).toHaveAttribute("data-decision", "approved", { timeout: 30_000 });
+  await expect(page.getByTestId("shot-card").nth(1)).toHaveAttribute("data-asset-id", /.+/, {
+    timeout: 60_000,
+  });
+  await expect(page.getByTestId("shot-card").nth(0)).not.toHaveAttribute("data-asset-id", /.+/);
+});
+
+test("corrections not saved are not lost when Claude's script is taken", async ({ page }) => {
+  test.setTimeout(120_000);
+  await newEpisode(page, "Mira trouve un bouton qui parle");
+  await press(page, "Écrire le script");
+  await status(page, "script_review");
+  await page
+    .getByLabel(/^Réplique de Mira/)
+    .first()
+    .fill("Ma phrase à moi.");
+  await say(page, "Change la fin : Bonne nuit, petit bouton.");
+  const card = cards(page).last();
+  await expect(card).toHaveAttribute("data-kind", "script", { timeout: 30_000 });
+  await card.getByTestId("use-script-card").click();
+  await expect(card).toHaveAttribute("data-decision", "used", { timeout: 30_000 });
+  await status(page, "script_review");
+  await expect(page.getByLabel(/^Réplique de/).last()).toHaveValue(/petit bouton/);
+  await expect(page.getByLabel(/^Réplique de Mira/).first()).not.toHaveValue("Ma phrase à moi.");
+  await page.getByTestId("edits-aside").getByRole("button", { name: "Revenir" }).click();
+  await expect(page.getByLabel(/^Réplique de Mira/).first()).toHaveValue("Ma phrase à moi.");
+  await expect(page.getByTestId("save-script")).toBeVisible();
+});

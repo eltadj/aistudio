@@ -458,7 +458,9 @@ async def test_a_question_needs_no_script() -> None:
             "history": history,
         }
     )
-    llm, _, showrunner = answers(answer(reply="Parce que la chaussette est devenue écharpe."))
+    llm, _, showrunner = answers(
+        {**answer(reply="Parce que la chaussette est devenue écharpe."), "redo": None}
+    )
     done = await showrunner.write(task, canon(), episode_id=uuid.uuid4())
     assert done.story is None and done.reply.startswith("Parce que")
     asked = llm.calls[0].prompt

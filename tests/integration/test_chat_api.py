@@ -605,7 +605,7 @@ async def test_refusals_before_claude_is_called(
     production = await lab.api.post(
         "/chat", json={"universe_id": uid, "workspace": "production", "message": text("hey")}
     )
-    assert production.status_code == 422 and production.json()["field"] == "workspace"
+    assert production.status_code == 422 and production.json()["field"] == "episode_id"
     empty = await lab.api.post(
         "/chat", json={"universe_id": uid, "workspace": "lab", "message": {"segments": []}}
     )

@@ -31,6 +31,7 @@ from studio_core.errors import AgentOutputInvalid
 from studio_core.ir.story import StoryIR
 from studio_core.ledger.lint.base import LintFinding
 from studio_core.logging import get_logger
+from studio_core.providers.llm import LLMImage
 
 log = get_logger("agents.showrunner")
 Lint = Callable[[StoryIR], Awaitable[list[LintFinding]]]
@@ -64,6 +65,23 @@ class ShowrunnerAnswer(_Answer):
     reply: str
 
 
+RedoStep = Literal["shots", "storyboard", "clips"]
+
+
+class Redo(_Answer):
+    """Something already made, to make again as the creator asks (M5-06)."""
+
+    step: RedoStep
+    shots: list[int]  # by their number; none for the whole shot list
+    note: str
+
+
+class PanelAnswer(ShowrunnerAnswer):
+    """In the panel of the episode, where the creator talks about anything of it."""
+
+    redo: Redo | None
+
+
 # ------------------------------------------------------------------ what it is asked
 @dataclass(frozen=True)
 class WritingTask:
@@ -79,6 +97,12 @@ class WritingTask:
     named: Sequence[str] = ()  # slugs mentioned by the creator
     style: Mapping[str, Any] = field(default_factory=dict)
     write: bool = True  # a script is expected; False: only if the message asks for one
+    # Of a conversation (`write` False): the shots as they are, those on screen, what can be
+    # made again now.
+    board: Sequence[Mapping[str, Any]] = ()  # number, beat, seconds, framing, description...
+    on_screen: Sequence[int] = ()
+    redo: Sequence[RedoStep] = ()
+    images: tuple[LLMImage, ...] = ()  # of the shots on screen, in their order
 
 
 @dataclass(frozen=True)
@@ -87,6 +111,7 @@ class Checked:
     conflict: CanonConflict | None
     story: StoryIR | None
     reply: str
+    redo: Redo | None = None
 
 
 @dataclass(frozen=True)
@@ -103,6 +128,7 @@ class Written:
     model: str
     attempts: int
     trace_id: str
+    redo: Redo | None = None
 
 
 def cast_of(canon: CanonReader) -> dict[str, CastEntry]:
@@ -152,7 +178,7 @@ class Showrunner:
         known = cast_of(canon)
         prompts = self.agents.prompts
         call = self.agents._call(
-            "write_story",
+            "write_story" if task.write else "talk",
             system=prompts.render(
                 "showrunner.md",
                 series=task.series,
@@ -164,6 +190,8 @@ class Showrunner:
                 context_pack=pack.text,
                 max_beats=int((task.target_seconds + rules.tolerance_s) // rules.min_s),
                 speech_chars=int(task.target_seconds * rules.speech_chars_per_s),
+                redo=list(task.redo),
+                talk=not task.write,
             ),
             prompt=prompts.render(
                 "production/write_story.md",
@@ -176,7 +204,9 @@ class Showrunner:
                 feedback=list(feedback),
                 last=last,
             ),
+            images=task.images,
         )
+        numbers = {int(shot["number"]) for shot in task.board}
 
         def check(answer: ShowrunnerAnswer) -> Checked:
             errors: list[str] = []
@@ -191,6 +221,19 @@ class Showrunner:
                 errors.append("script: hand in the script, or say what conflicts with the canon")
             if not answer.reply.strip():
                 errors.append("reply: say something to the creator")
+            redo = answer.redo if isinstance(answer, PanelAnswer) else None
+            if redo is not None:
+                if redo.step not in task.redo:
+                    can = ", ".join(task.redo) or "nothing"
+                    errors.append(f"redo.step: what can be made again now: {can}")
+                if not redo.note.strip():
+                    errors.append("redo.note: say what to change")
+                if redo.step == "shots" and redo.shots:
+                    errors.append("redo.shots: the shot list is made again whole: an empty list")
+                if redo.step != "shots" and not (redo.shots and set(redo.shots) <= numbers):
+                    errors.append(f"redo.shots: numbers from 1 to {len(numbers)}")
+                if answer.script is not None:
+                    errors.append("redo: a new script changes the shots: null with a script")
             story = None
             if answer.script is not None and answer.conflict is None:
                 try:
@@ -210,10 +253,13 @@ class Showrunner:
                     errors += [f"script: {e}" for e in exc.errors]
             if errors:
                 raise CheckFailed(errors)
-            return Checked([], answer.conflict, story, answer.reply.strip())
+            return Checked([], answer.conflict, story, answer.reply.strip(), redo)
 
         return PreparedCall(
-            call=call, schema=ShowrunnerAnswer, check=check, what="a script or an answer"
+            call=call,
+            schema=ShowrunnerAnswer if task.write else PanelAnswer,
+            check=check,
+            what="a script or an answer",
         )
 
     def estimate(self, task: WritingTask, canon: CanonReader) -> AgentEstimate:
@@ -271,6 +317,7 @@ class Showrunner:
                 model=run.model,
                 attempts=attempts,
                 trace_id=run.trace_id,
+                redo=answer.redo,
             )
         raise AgentOutputInvalid(  # pragma: no cover - the last turn answers or raises
             "Claude did not hand in a script", attempts=self.max_turns, errors=[]
@@ -316,6 +363,9 @@ def _change_line(raw: Mapping[str, Any]) -> str:
 __all__ = [
     "CanonConflict",
     "LookUp",
+    "PanelAnswer",
+    "Redo",
+    "RedoStep",
     "Showrunner",
     "ShowrunnerAnswer",
     "WayOut",

@@ -73,20 +73,25 @@ describe("chat stream", () => {
 });
 
 describe("chat scope", () => {
-  it("answers in the Lab only for now", () => {
-    expect(chatAvailable("lab")).toBe(true);
-    expect(chatAvailable("production")).toBe(false);
-    expect(chatAvailable(null)).toBe(false);
+  it("answers in the Lab, and in production beside an episode", () => {
+    expect(chatAvailable("lab", null)).toBe(true);
+    expect(chatAvailable("production", null)).toBe(false);
+    expect(chatAvailable("production", "ep")).toBe(true);
+    expect(chatAvailable(null, null)).toBe(false);
   });
 
-  it("keeps one conversation per exploration", () => {
-    expect(chatKey({ universeId: "u", workspace: "lab", explorationId: "e" })).toEqual([
+  it("keeps one conversation per exploration and per episode", () => {
+    const lab = { universeId: "u", workspace: "lab" as const, explorationId: "e", episodeId: null };
+    expect(chatKey(lab)).toEqual(["chat", "u", "lab", "e", null]);
+    const beside = { ...lab, workspace: "production" as const, explorationId: null };
+    expect(chatKey({ ...beside, episodeId: "ep" })).toEqual([
       "chat",
       "u",
-      "lab",
-      "e",
+      "production",
+      null,
+      "ep",
     ]);
-    expect(chatKey(null)).toEqual(["chat", null, null, null]);
+    expect(chatKey(null)).toEqual(["chat", null, null, null, null]);
   });
 
   it("sends the selection as kinds and ids, in the order picked", () => {

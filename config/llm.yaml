@@ -72,5 +72,8 @@ production:
     # M5-04: the script of an episode, or a new version of it. Each look-up of the canon is
     # one more call (AGENT_MAX_TURNS at most).
     write_story: { agent: showrunner, max_tokens: 16000, effort: medium }
+    # M5-06: the creator talks with the showrunner in the panel of the episode; the answer may
+    # hold a whole script.
+    talk: { agent: showrunner, max_tokens: 16000, effort: medium }
     # M4-01: the shot list of an approved script.
     lower_story: { agent: cinematographer, max_tokens: 16000, effort: medium }
