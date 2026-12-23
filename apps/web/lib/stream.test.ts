@@ -1,6 +1,7 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import {
+  isHere,
   MAX_JOBS,
   STREAM_EVENTS,
   invalidations,
@@ -9,7 +10,6 @@ import {
   refetchChanged,
   reopenDelayMs,
   resyncKeys,
-  streamUrl,
   toJobView,
   upsertJob,
 } from "./stream";
@@ -60,9 +60,10 @@ describe("live updates", () => {
     ]);
   });
 
-  it("opens the stream of a universe", () => {
-    expect(streamUrl(U)).toBe(`/api/v1/stream?universe_id=${U}`);
-    expect(streamUrl(null)).toBe("/api/v1/stream");
+  it("keeps the drawer to the universe on screen", () => {
+    const from = (universe_id: string | null) => ({ universe_id, data: {} });
+    expect([U, null, "other"].map((id) => isHere(from(id), U))).toEqual([true, true, false]);
+    expect(isHere(from("other"), null)).toBe(true);
   });
 
   it("parses messages and ignores garbage", () => {

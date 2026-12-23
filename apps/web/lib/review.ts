@@ -210,13 +210,13 @@ export function stopAnswer(run: AutopilotRun): StopAnswer {
 
 // ------------------------------------------------------------------ keys
 export type DecisionKey =
-  | { kind: "next" | "previous" | "approve" | "refuse" | "fix" | "play" | "cancel" }
+  | { kind: "next" | "previous" | "approve" | "refuse" | "fix" | "note" | "play" | "cancel" }
   | { kind: "step"; frames: 1 | -1 }
   | { kind: "reason"; reason: string };
 
 /**
  * What a key does in the queue (docs/plan.md 17.11): J next, K previous, A approve, R refuse then
- * 1 to 9 for the reason, F or E to have it done again, the space bar and the arrows on a video.
+ * 1 to 9 for the reason, F or E to have it done again, N to note what is wrong, the space bar and the arrows on a video.
  */
 export function decisionKey(
   event: Pick<KeyboardEvent, "key" | "shiftKey">,
@@ -244,6 +244,8 @@ export function decisionKey(
     case "f":
     case "e":
       return { kind: "fix" };
+    case "n":
+      return { kind: "note" };
     default:
       return null;
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, MessageSquareWarning, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Key } from "@/components/studio/key";
 import { Button } from "@/components/ui/button";
@@ -41,11 +41,13 @@ export interface Refuse {
 export interface FilmKeys {
   toggle: () => void;
   step: (frames: number) => void;
+  /** Stops it, and says where it is. */
+  hold: () => number;
 }
 
 /**
  * The decision on the item shown (S16, docs/plan.md 17.5 and 17.11): A approves, R refuses then
- * 1 to 9 says why, F has it done again, J and K move. Nothing needs the mouse, and nothing that
+ * 1 to 9 says why, F has it done again, N notes what is wrong at this moment, J and K move. Nothing needs the mouse, and nothing that
  * costs above the threshold or cannot be undone goes on one key.
  */
 export function Decision({
@@ -56,6 +58,7 @@ export function Decision({
   refuse = null,
   fix = null,
   onFix = null,
+  onNote = null,
   film = null,
   children,
   initial = null,
@@ -68,6 +71,8 @@ export function Decision({
   /** The button of `onFix`, drawn by its panel. */
   fix?: ReactNode;
   onFix?: (() => void) | null;
+  /** Notes what is wrong in the film, at the moment it shows. */
+  onNote?: ((atMs: number) => void) | null;
   film?: FilmKeys | null;
   /** Other ways, never the main one. */
   children?: ReactNode;
@@ -82,6 +87,7 @@ export function Decision({
     if (approve.confirm) setAsking("confirm");
     else approve.onApprove();
   };
+  const note = onNote && (() => onNote(film?.hold() ?? 0));
   const refused = (reason: string) => {
     if (busy || !refuse) return;
     setAsking(null);
@@ -132,8 +138,14 @@ export function Decision({
           refused(key.reason);
           break;
         case "fix":
-          if (!onFix || busy) return;
-          onFix();
+          if (busy) return;
+          if (onFix) onFix();
+          else if (note) note();
+          else return;
+          break;
+        case "note":
+          if (!note || busy) return;
+          note();
           break;
       }
       event.preventDefault();
@@ -251,6 +263,12 @@ export function Decision({
             </Button>
           )}
           {fix}
+          {note && (
+            <Button variant="outline" disabled={busy} data-testid="note-open" onClick={note}>
+              <MessageSquareWarning aria-hidden="true" />
+              Signaler un défaut <Key>N</Key>
+            </Button>
+          )}
           {children}
         </div>
       )}

@@ -341,17 +341,47 @@ export function useSetMoment(episodeId: string) {
 
 // ------------------------------------------------------------------ takes
 /** The ways to repair a take, each with its price; null: not asked yet. */
-export function useRepairs(episodeId: string, takeId: string | null) {
+export function useRepairs(episodeId: string, takeId: string | null, defects?: string[]) {
   return useQuery({
-    queryKey: [...one(episodeId), "repairs", takeId],
+    queryKey: [...one(episodeId), "repairs", takeId, defects ?? null],
     enabled: takeId !== null,
     retry: false,
     queryFn: async () =>
       unwrap(
         await browserApi.GET("/api/v1/takes/{take_id}/repairs", {
-          params: { path: { take_id: takeId! } },
+          params: { path: { take_id: takeId! }, query: { defects } },
         }),
       ),
+  });
+}
+
+/** What a person sees wrong at a moment of a take: a defect like the studio's (M7-02). */
+export function useNoteTake() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ takeId, ...body }: { takeId: string } & Schemas["NoteIn"]) =>
+      unwrap(
+        await browserApi.POST("/api/v1/takes/{take_id}/notes", {
+          params: { path: { take_id: takeId }, header: key() },
+          body,
+        }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["episodes"] }),
+  });
+}
+
+/** Says that a defect is none, or that it counts again. */
+export function useJudgeDefect() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: "open" | "wontfix" }) =>
+      unwrap(
+        await browserApi.PATCH("/api/v1/defects/{defect_id}", {
+          params: { path: { defect_id: id } },
+          body: { status },
+        }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["episodes"] }),
   });
 }
 
@@ -362,6 +392,8 @@ export function useRepairTake() {
     mutationFn: async (r: {
       takeId: string;
       option: RepairOption;
+      /** Only these defects; by default those that count. */
+      defects?: string[];
       note: string;
       usd: number | null;
     }) =>
@@ -372,6 +404,7 @@ export function useRepairTake() {
             operator: r.option.operator,
             shot: r.option.shot,
             line: r.option.line,
+            defects: r.defects ?? null,
             note: r.note,
             confirm_usd: r.usd,
           },

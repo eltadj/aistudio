@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CircleAlert, Clock, LoaderCircle, X } from "lucide-react";
+import { Check, CircleAlert, Clock, LoaderCircle, MessageSquareWarning, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { MediaCard } from "@/components/media/media-card";
 import { Zoomable } from "@/components/media/zoomable";
@@ -22,6 +22,7 @@ import {
 } from "@/lib/episode";
 import { assetMedia } from "@/lib/lab";
 import { formatDuration } from "@/lib/media";
+import { type Defect, isNotable } from "@/lib/quality";
 import { cn } from "@/lib/utils";
 import { TakeVerdict } from "./take-verdict";
 
@@ -67,6 +68,8 @@ export function ClipCard({
   redo,
   onOpen,
   onDecide,
+  onNote,
+  onJudge,
 }: {
   clip: Clip;
   /** Its shots as the storyboard draws them: what the clip is compared with. */
@@ -82,6 +85,9 @@ export function ClipCard({
   redo?: ReactNode;
   onOpen: (takeId: string) => void;
   onDecide: (take: Take, verdict: "accept" | "reject") => void;
+  /** « Signaler un défaut » on the take shown. */
+  onNote?: (take: Take) => void;
+  onJudge?: (defect: Defect, status: "open" | "wontfix") => void;
 }) {
   const { unit } = clip;
   const state = clipState(clip);
@@ -162,7 +168,7 @@ export function ClipCard({
             ))}
           </ol>
         )}
-        {shown?.clip && <TakeVerdict take={shown} />}
+        {shown?.clip && <TakeVerdict take={shown} onJudge={readOnly ? undefined : onJudge} />}
         {shown?.instruction && (
           <p className="text-sm text-ink-muted">Demandé : « {shown.instruction} »</p>
         )}
@@ -229,6 +235,12 @@ export function ClipCard({
               </Button>
             )}
             {repair}
+            {onNote && shown && isNotable(shown) && (
+              <Button variant="ghost" data-testid="note-open" onClick={() => onNote(shown)}>
+                <MessageSquareWarning aria-hidden="true" />
+                Signaler un défaut
+              </Button>
+            )}
             {redo}
           </div>
         )}

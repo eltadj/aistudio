@@ -199,31 +199,11 @@ class Repairs:
             episode=episode,
             clip=clip,
             ir=ir,
-            windows=await self._windows(s, take, ir),
+            windows=await windows_of(s, take, ir),
             defects=await self._defects(s, take_id),
             model=compiler.route(),
             lines={i: sound.spec for i, sound in said.items() if sound.spec is not None},
         )
-
-    async def _windows(
-        self, s: AsyncSession, take: models.Take, ir: GenerationUnitIR
-    ) -> list[ShotWindow]:
-        """When each shot is on screen: as the check read it, else as it was asked."""
-        c, sh = models.QcCheck, models.Shot
-        rows = await s.execute(
-            select(sh.key, c.t_start_ms, c.t_end_ms, c.passed)
-            .join(sh, sh.id == c.shot_id)
-            .where(c.take_id == take.id, c.check_type == "shot")
-            .order_by(c.t_start_ms)
-        )
-        found = [ShotWindow(k, (a or 0) / 1000, (b or 0) / 1000, bool(p)) for k, a, b, p in rows]
-        if found:
-            return found
-        at = 0.0
-        for shot in ir.shots:
-            found.append(ShotWindow(shot.shot_id, at, at + shot.duration_s, False))
-            at += shot.duration_s
-        return found
 
     @staticmethod
     async def _defects(s: AsyncSession, take_id: UUID) -> list[Found]:
@@ -499,6 +479,25 @@ class Repairs:
         return blocks(code, severity, confidence, self.qc.verdict)
 
 
+async def windows_of(s: AsyncSession, take: models.Take, ir: GenerationUnitIR) -> list[ShotWindow]:
+    """When each shot is on screen: as the check read it, else as it was asked."""
+    c, sh = models.QcCheck, models.Shot
+    rows = await s.execute(
+        select(sh.key, c.t_start_ms, c.t_end_ms, c.passed)
+        .join(sh, sh.id == c.shot_id)
+        .where(c.take_id == take.id, c.check_type == "shot")
+        .order_by(c.t_start_ms)
+    )
+    found = [ShotWindow(k, (a or 0) / 1000, (b or 0) / 1000, bool(p)) for k, a, b, p in rows]
+    if found:
+        return found
+    at = 0.0
+    for shot in ir.shots:
+        found.append(ShotWindow(shot.shot_id, at, at + shot.duration_s, False))
+        at += shot.duration_s
+    return found
+
+
 def _wrong(defects: Sequence[Found]) -> str:
     """What the next version must show, in the words of the check."""
     return edit_words(defects).removesuffix(" Change nothing else.")
@@ -520,4 +519,4 @@ def _region(defects: Sequence[Found], seconds: float) -> Region | None:
     return Region(box=box, t_start_ms=round(start * 1000), t_end_ms=round(end * 1000))
 
 
-__all__ = ["RepairOption", "Repairs", "key_of"]
+__all__ = ["RepairOption", "Repairs", "key_of", "windows_of"]

@@ -214,7 +214,7 @@ export function ReviewPanel({
   const openLarge = () => openViewer(0);
   // « Refaire une zone » is the viewer's tool: it opens ready to draw.
   const canFix = item.status !== "retired" && item.asset.kind !== "audio" && !busy;
-  const fix = useCallback(() => openViewer(0, undefined, true), [openViewer]);
+  const fix = useCallback(() => openViewer(0, { zoning: true }), [openViewer]);
 
   useEffect(() => {
     if (!keyboard) return;

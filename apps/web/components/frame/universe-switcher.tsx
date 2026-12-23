@@ -43,7 +43,9 @@ export function UniverseSwitcher() {
           value={universe ?? ""}
           onValueChange={(slug) => {
             chooseUniverse(slug);
-            router.push(switchUniverseHref(pathname, slug));
+            // From the home, there is nowhere to go: a click made meanwhile would be lost.
+            const href = switchUniverseHref(pathname, slug);
+            if (href !== pathname) router.push(href);
           }}
         >
           {(universes.data ?? []).map((u) => (

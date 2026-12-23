@@ -53,6 +53,7 @@ export function GateReview({
   const keys: FilmKeys = {
     toggle: () => film.current?.toggle(),
     step: (frames) => film.current?.step(frames),
+    hold: () => film.current?.hold() ?? 0,
   };
   const { episode, gate } = item;
   const next = episodeNext(episode);

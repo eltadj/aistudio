@@ -169,6 +169,11 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   words `lib/quality.ts`, screen `production/clip-card.tsx`, `take-verdict.tsx`, `repair-take.tsx`. How good Claude's eyes
   are: `scripts/eval_judge.py` (paid, by hand, `--dry-run`) on the labelled drawings of `config/evals/judge.yaml`.
   In e2e a shot described with « ses deux mains » fails once, then its repair is right (`third_hand` in `fake_showrunner.py`).
+- Notes on a take (M7-02): `production/notes.py` (`TakeNotes`): what a person says is wrong at a moment, in a zone or in the voice, is
+  a defect of origin `human` (and a `reviews` row, verdict `fix`), repaired like the studio's; only a person says whether that repair
+  is right, `wontfix` is « ce n’est pas un défaut » and no longer counts. Screen `production/note-panel.tsx`, which the viewer opens in
+  place of the zone tool when `MediaItem.take` is set; the viewer opens on a comparison, a zone or a moment with `ViewerStart`.
+  One stream carries the notices of every universe (`STREAM_URL`); the drawer and the toasts keep to the one on screen (`isHere`).
 - « À valider » (M7-01, S16): one queue read from the database, never stored: `studio_core/review.py` (`ReviewQueue`, kinds
   in the order they are asked), route `routers/review.py` (`GET /review-queue`, `/counts` for the rail and the home). Decisions
   keep their own routes. Screen `components/review`: one panel per kind over the same `Decision` bar (keys, reasons, the

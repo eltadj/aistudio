@@ -111,6 +111,8 @@ export function ReviewDemo() {
         <TakeReview
           {...clip}
           position={{ at: 4, total: 5 }}
+          onNote={noop}
+          onJudge={noop}
           fix={
             <Button variant="outline">
               <Wrench aria-hidden="true" />

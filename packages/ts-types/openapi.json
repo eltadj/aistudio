@@ -3859,6 +3859,25 @@
         "title": "DefectOut",
         "type": "object"
       },
+      "DefectPatch": {
+        "additionalProperties": false,
+        "description": "`wontfix`: it is not a defect. `open`: it counts again.",
+        "properties": {
+          "status": {
+            "enum": [
+              "open",
+              "wontfix"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "DefectPatch",
+        "type": "object"
+      },
       "DeliveredReferenceOut": {
         "properties": {
           "asset_id": {
@@ -10366,6 +10385,37 @@
           "location_id"
         ],
         "title": "Moved",
+        "type": "object"
+      },
+      "NoteIn": {
+        "additionalProperties": false,
+        "description": "What a person sees wrong: when, where on the image when it is there, and what it should\nbe.",
+        "properties": {
+          "about": {
+            "default": "image",
+            "enum": [
+              "image",
+              "voice"
+            ],
+            "title": "About",
+            "type": "string"
+          },
+          "region": {
+            "$ref": "#/components/schemas/Region",
+            "description": "The moment (needed), and a zone of the image"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "region"
+        ],
+        "title": "NoteIn",
         "type": "object"
       },
       "OpeningOut": {
@@ -20645,6 +20695,77 @@
         ]
       }
     },
+    "/api/v1/defects/{defect_id}": {
+      "patch": {
+        "description": "A person says that a defect is none, or that it counts again.",
+        "operationId": "judge_defect_api_v1_defects__defect_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "defect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Defect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefectPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Judge Defect",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
     "/api/v1/dev/cost-ledger": {
       "get": {
         "description": "Settled spending since `since` (settlements and their adjustments, ST-12), read from\n`cost_ledger` itself (not BudgetGuard); `settlements` counts the settlements alone.",
@@ -26960,7 +27081,7 @@
     },
     "/api/v1/stream": {
       "get": {
-        "description": "`generation.updated`, `output.added`, `entity.updated`, `job.progress` and\n`autopilot.stopped` notices of a universe (and global ones), as they are committed.\nThe stream ends after `stream.max_s`; the browser reconnects by itself.",
+        "description": "`generation.updated`, `output.added`, `entity.updated`, `job.progress` and\n`autopilot.stopped` notices of a universe (and global ones), as they are committed; without\n`universe_id`, those of every universe: « À valider » shows them all.\nThe stream ends after `stream.max_s`; the browser reconnects by itself.",
         "operationId": "stream_api_v1_stream_get",
         "parameters": [
           {
@@ -27077,6 +27198,97 @@
           }
         ],
         "summary": "Get Take",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/takes/{take_id}/notes": {
+      "post": {
+        "description": "A person's note on a moment and a zone of a take: a defect, which `GET …/repairs` can\nthen repair.",
+        "operationId": "add_note_api_v1_takes__take_id__notes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "take_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Take Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Note",
         "tags": [
           "episodes"
         ]

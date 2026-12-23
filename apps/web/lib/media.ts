@@ -1,6 +1,9 @@
 /** Media shown by the cards, the gallery and the viewer (docs/plan.md 17.13). */
+import type { components } from "@studio/ts-types/api";
 
 export type MediaKind = "image" | "video" | "audio";
+
+type DialogueLine = components["schemas"]["DialogueLine"];
 
 export interface MediaItem {
   id: string;
@@ -25,6 +28,9 @@ export interface MediaItem {
   generationId?: string | null;
   /** The entity it shows, when known: « Ajouter aux références » proposes it first. */
   entityId?: string | null;
+  /** The take of an episode it is: its zone tool notes what is wrong (M7-02), a clip of the
+   * Lab is changed. */
+  take?: { id: string; episodeId: string; lines: readonly DialogueLine[] } | null;
 }
 
 /** Ratio drawn for audio, which has no picture: a waveform band. */

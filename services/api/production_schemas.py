@@ -23,7 +23,7 @@ from studio_core.assets.capsules import CapsuleStatus
 from studio_core.compiler.references import UnitReferencePlan
 from studio_core.db import models
 from studio_core.ir.generation import Aspect
-from studio_core.ir.lab import ReferenceOverride
+from studio_core.ir.lab import ReferenceOverride, Region
 from studio_core.ir.qc import DefectCode
 from studio_core.ir.shot import Severity, ShotIR
 from studio_core.ir.story import DialogueLine, StoryIR
@@ -435,6 +435,21 @@ class RepairOptionOut(BaseModel):
 class RepairsOut(BaseModel):
     options: list[RepairOptionOut]
     confirm_above_usd: float
+
+
+class NoteIn(_In):
+    """What a person sees wrong: when, where on the image when it is there, and what it should
+    be."""
+
+    text: str = Field(min_length=1, max_length=2000)
+    region: Region = Field(description="The moment (needed), and a zone of the image")
+    about: Literal["image", "voice"] = "image"
+
+
+class DefectPatch(_In):
+    """`wontfix`: it is not a defect. `open`: it counts again."""
+
+    status: Literal["open", "wontfix"]
 
 
 class RepairIn(_In):

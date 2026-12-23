@@ -1,7 +1,7 @@
 "use client";
 
 import { Wrench } from "lucide-react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { RepairTake } from "@/components/production/repair-take";
 import { TakeVerdict } from "@/components/production/take-verdict";
 import { Key } from "@/components/studio/key";
@@ -9,9 +9,11 @@ import { Thumb } from "@/components/studio/thumb";
 import { Button } from "@/components/ui/button";
 import { assetContentUrl } from "@/lib/browser-api";
 import { clipName, shotNumber } from "@/lib/episode";
-import { useReviewTakes } from "@/lib/episode-queries";
-import { isClean } from "@/lib/quality";
+import { useJudgeDefect, useReviewTakes } from "@/lib/episode-queries";
+import { assetMedia } from "@/lib/lab";
+import { type Defect, isClean } from "@/lib/quality";
 import { type ReviewOf, TAKE_REASONS, reviewHref, reviewTitle } from "@/lib/review";
+import { useViewer } from "@/lib/viewer";
 import { Decision, type FilmKeys, type Walk } from "./decision";
 import { type Position, ReviewFilm, ReviewHeader, ReviewShell } from "./review-parts";
 
@@ -28,6 +30,8 @@ export function TakeReview({
   srcOf = assetContentUrl,
   fix,
   onFix,
+  onNote,
+  onJudge,
   onKeep,
   onRefuse,
   initial = null,
@@ -41,6 +45,8 @@ export function TakeReview({
   srcOf?: (assetId: string) => string;
   fix?: React.ReactNode;
   onFix?: (() => void) | null;
+  onNote?: ((atMs: number) => void) | null;
+  onJudge?: (defect: Defect, status: "open" | "wontfix") => void;
   onKeep: () => void;
   onRefuse: (reason: string) => void;
   initial?: "refuse" | null;
@@ -49,6 +55,7 @@ export function TakeReview({
   const keys: FilmKeys = {
     toggle: () => film.current?.toggle(),
     step: (frames) => film.current?.step(frames),
+    hold: () => film.current?.hold() ?? 0,
   };
   const { take } = item;
   const name = clipName(item.unit_key);
@@ -112,7 +119,7 @@ export function TakeReview({
       {take.instruction && (
         <p className="text-sm text-ink-muted">Demandé : « {take.instruction} »</p>
       )}
-      <TakeVerdict take={take} />
+      <TakeVerdict take={take} onJudge={onJudge} />
       <Decision
         walk={walk}
         busy={busy}
@@ -128,6 +135,7 @@ export function TakeReview({
         }}
         fix={fix}
         onFix={onFix}
+        onNote={onNote}
         initial={initial}
       />
     </ReviewShell>
@@ -148,6 +156,7 @@ export function TakeReviewConnected({
   onDone: (said: string) => void;
 }) {
   const review = useReviewTakes();
+  const judge = useJudgeDefect();
   const [fixing, setFixing] = useState(false);
   const name = clipName(item.unit_key);
   // Not `mutate`'s callback: the clip leaves the queue before it would be called.
@@ -159,17 +168,32 @@ export function TakeReviewConnected({
       () => undefined, // shown on the clip
     );
   const wrong = !isClean(item.take);
+  const film = useMemo(
+    () =>
+      item.take.clip
+        ? [
+            {
+              ...assetMedia(item.take.clip, clipName(item.unit_key), item.id),
+              take: { id: item.id, episodeId: item.episode.id, lines: item.lines },
+            },
+          ]
+        : [],
+    [item],
+  );
+  const open = useViewer(film);
   return (
     <TakeReview
       item={item}
       now={now}
       position={position}
       walk={{ ...walk, keyboard: walk.keyboard && !fixing }}
-      busy={review.isPending}
-      error={review.error?.message ?? null}
+      busy={review.isPending || judge.isPending}
+      error={(review.error ?? judge.error)?.message ?? null}
       onKeep={() => decide("accept")}
       onRefuse={(reason) => decide("reject", [reason])}
       onFix={wrong ? () => setFixing(true) : null}
+      onNote={film.length > 0 ? (atMs) => open(0, { zoning: true, atMs }) : null}
+      onJudge={(defect, status) => judge.mutate({ id: defect.id, status })}
       fix={
         wrong ? (
           <RepairTake

@@ -102,9 +102,12 @@ test.describe("component gallery", () => {
     await expect(pill.getByRole("img", { name: "Canon v2" })).toBeVisible();
 
     // Keyboard first: focus opens the card as hovering does.
-    await pill.focus();
     const card = page.locator('[data-slot="mention-card"]');
-    await expect(card).toBeVisible();
+    await expect(async () => {
+      await pill.blur(); // focused before the page listens, it would stay without its card
+      await pill.focus();
+      await expect(card).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
     await expect(card).toHaveAttribute("data-entity-id", "0b6f3c1e-1d2a-4c55-9a39-5f1d2a6b7c01");
     await expect(card).toContainText("Personnage");
     await expect(card).toContainText("Gérante de la laverie");

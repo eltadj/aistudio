@@ -1078,7 +1078,7 @@ export function ExplorationScreen({
             setViewerIndex(null);
             setCompareWith(null);
           }}
-          compareWith={compareWith}
+          start={{ compareWith }}
           actions={(item) => {
             const found = outputs.find((o) => o.output.id === item.id)?.output;
             if (!found) return null;

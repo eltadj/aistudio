@@ -93,6 +93,13 @@ export function regionOf(
   } as Region;
 }
 
+/** The `Region` of a note (M7-02): the range set, else the image on screen, and the zone when one
+ * is drawn (its box: nothing is cut out). */
+export function momentOf(zone: Zone): Region {
+  const range = zone.range ?? { startMs: zone.atMs, endMs: zone.atMs + 1 };
+  return regionOf(zone.points, null, range)!;
+}
+
 /** The bounds of a time range as they are set one after the other; the later one wins. */
 export function withBound(
   range: TimeRange | null,

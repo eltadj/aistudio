@@ -190,6 +190,7 @@ class RepairConfig(_Qc):
     unknown_success: float = Field(gt=0, le=1)
     max_fixes: int = Field(ge=1, le=5)
     tempo: float = Field(ge=1, le=2)
+    note_s: float = Field(gt=0, le=4)
 
 
 class QcConfig(_Qc):

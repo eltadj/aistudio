@@ -136,7 +136,8 @@ class RealtimeHub:
     async def subscribe(
         self, universe_id: UUID | None
     ) -> AsyncIterator[asyncio.Queue[StreamEvent]]:
-        """Events of `universe_id` and global ones, from now until the block exits."""
+        """Events of `universe_id` and global ones (None: of every universe), from now until the
+        block exits."""
         await self.start()
         queue: asyncio.Queue[StreamEvent] = asyncio.Queue(maxsize=QUEUE_SIZE)
         subscriber: Subscriber = (universe_id, queue)
@@ -157,7 +158,7 @@ class RealtimeHub:
             log.warning("realtime.bad_payload", size=len(payload))
             return
         for universe_id, queue in list(self._subscribers):
-            if event.universe_id is not None and universe_id != event.universe_id:
+            if None not in (event.universe_id, universe_id) and universe_id != event.universe_id:
                 continue
             if queue.full():
                 queue.get_nowait()  # a slow reader loses the oldest notice, not the newest

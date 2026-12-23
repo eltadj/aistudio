@@ -190,7 +190,7 @@ test("from an idea to its files: script, a reference replaced, animatic, clips, 
   const wrong = page.locator(
     `[data-testid="clip"][data-unit="${board.shots.find((s) => s.key.endsWith("sh06"))!.unit_key}"]`,
   );
-  await expect(wrong.getByTestId("take-verdict")).toHaveText("Un défaut trouvé");
+  await expect(wrong.getByTestId("take-verdict")).toHaveText("Un défaut à réparer");
   await expect(wrong.getByTestId("defect")).toContainText("Une troisième main apparaît.");
   // It is not kept with the others.
   await expect(main(page)).toContainText(

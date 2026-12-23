@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { E2E_ALLOWED_EMAIL } from "../playwright.config";
+import { castUniverse, episodeAt, get, post, proposed } from "./episodes";
 import { login } from "./helpers";
 import { fetchBytes, videoFrame } from "./media";
 
@@ -16,124 +17,13 @@ interface Queue {
   counts: Record<Item["kind"], number>;
 }
 
-async function get<T>(page: Page, path: string): Promise<T> {
-  const r = await page.request.get(`/api/v1${path}`);
-  expect(r.ok(), `${path}: ${await r.text()}`).toBe(true);
-  return (await r.json()) as T;
-}
-async function post<T>(page: Page, path: string, data: object = {}): Promise<T> {
-  const r = await page.request.post(`/api/v1${path}`, {
-    data,
-    headers: { "Idempotency-Key": crypto.randomUUID() },
-  });
-  expect(r.ok(), `${path}: ${await r.text()}`).toBe(true);
-  return (await r.json()) as T;
-}
-
-/** The approved images of the demo universe: as many different pictures. */
-async function pictures(page: Page): Promise<string[]> {
-  const { items: universes } = await get<{ items: { id: string; slug: string }[] }>(
-    page,
-    "/universes?limit=200",
-  );
-  const demo = universes.find((u) => u.slug === "moon-laundromat")!.id;
-  const { items } = await get<{ items: { id: string; name: string }[] }>(
-    page,
-    `/universes/${demo}/entities?limit=50`,
-  );
-  const mira = items.find((e) => e.name === "Mira")!;
-  const board = await get<{ items: { asset: { id: string }; status: string }[] }>(
-    page,
-    `/entities/${mira.id}/capsule?limit=50`,
-  );
-  return board.items.filter((i) => i.status === "approved").map((i) => i.asset.id);
-}
-
-const AT = { ir_version: "1", episode: 0, scene: 0, beat: 0, shot: 0 };
-
-/** A character or a place with one official image, proposed for the canon. */
-async function proposed(
-  page: Page,
-  universe: string,
-  who: { kind: string; name: string; slug: string; image: string },
-) {
-  const { entity } = await post<{ entity: { id: string } }>(page, `/universes/${universe}/drafts`, {
-    kind: who.kind,
-    name: who.name,
-  });
-  const named = await page.request.patch(`/api/v1/entities/${entity.id}`, {
-    data: { slug: who.slug },
-  });
-  expect(named.ok(), await named.text()).toBe(true);
-  await post(page, `/entities/${entity.id}/capsule`, {
-    asset_id: who.image,
-    role: who.kind === "location" ? "plate" : "anchor",
-    approve: true,
-  });
-  const made = await post<{ change_set: { id: string } }>(page, `/entities/${entity.id}/canonize`, {
-    branch: "main",
-    at: AT,
-  });
-  return { entity: entity.id, change: made.change_set.id };
-}
-
-/** An episode taken by the studio to where it waits for this. */
-async function episodeAt(page: Page, universe: string, intent: string, stop: string) {
-  const { id } = await post<{ id: string }>(page, `/universes/${universe}/episodes`, { intent });
-  const until = (waits: string) =>
-    expect
-      .poll(
-        async () => {
-          const now = await get<{ waits: string; doing: string | null }>(page, `/episodes/${id}`);
-          return now.doing ?? now.waits;
-        },
-        { timeout: 90_000 },
-      )
-      .toBe(waits);
-  const launch = (step: string) => post(page, `/episodes/${id}/steps/${step}`, { confirm_usd: 50 });
-  const approve = (gate: string) =>
-    post(page, `/episodes/${id}/gates/${gate}`, { decision: "approve", confirm_usd: 50 });
-  await launch("script");
-  await until("script_gate");
-  if (stop === "script_gate") return id;
-  await approve("script");
-  await until("storyboard");
-  await launch("storyboard");
-  await until("animatic_gate");
-  if (stop === "animatic_gate") return id;
-  await approve("animatic");
-  await until("clips");
-  await launch("clips");
-  await until("takes");
-  return id;
-}
-
 test("ten decisions of every kind, with the keyboard alone", async ({ page }, info) => {
   test.setTimeout(240_000);
   await login(page, E2E_ALLOWED_EMAIL);
   await expect(page).toHaveURL(/\/$/);
-  const suffix = Date.now().toString(36);
-  const slug = `decisions-${suffix}`;
-  const { id: universe } = await post<{ id: string }>(page, "/universes", {
-    slug,
-    name: `Décisions ${suffix}`,
-  });
-  const images = await pictures(page);
-  expect(images.length).toBeGreaterThanOrEqual(3);
-
   // The canon an episode needs, approved; then two places that ask to enter it.
-  const cast = [
-    { kind: "character", name: "Zoé", slug: "zoe", image: images[0]! },
-    { kind: "location", name: "Le phare", slug: "le-phare", image: images[1]! },
-  ];
-  const [zoe] = [
-    await proposed(page, universe, cast[0]!),
-    await proposed(page, universe, cast[1]!).then(async (made) => {
-      await post(page, `/change-sets/${made.change}/approve`);
-      return made;
-    }),
-  ];
-  await post(page, `/change-sets/${zoe!.change}/approve`);
+  const { id: universe, slug, images, zoe } = await castUniverse(page, "decisions");
+  expect(images.length).toBeGreaterThanOrEqual(3);
   await Promise.all([
     episodeAt(page, universe, "Zoé allume le phare", "takes"),
     episodeAt(page, universe, "Zoé trouve une carte", "animatic_gate"),
@@ -152,7 +42,7 @@ test("ten decisions of every kind, with the keyboard alone", async ({ page }, in
     image: images[1]!,
   });
   for (const [i, role] of ["view", "expression", "detail", "outfit"].entries()) {
-    await post(page, `/entities/${zoe!.entity}/capsule`, {
+    await post(page, `/entities/${zoe}/capsule`, {
       asset_id: images[i % images.length]!,
       role,
     });
@@ -301,7 +191,7 @@ test("ten decisions of every kind, with the keyboard alone", async ({ page }, in
     .toEqual([]);
   const board = await get<{ items: { id: string; status: string; is_anchor: boolean }[] }>(
     page,
-    `/entities/${zoe!.entity}/capsule?limit=50&status=approved&status=retired&status=candidate`,
+    `/entities/${zoe}/capsule?limit=50&status=approved&status=retired&status=candidate`,
   );
   const state = (id: string) => {
     const item = board.items.find((i) => i.id === id)!;

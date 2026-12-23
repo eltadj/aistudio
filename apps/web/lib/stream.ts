@@ -44,10 +44,13 @@ export interface JobUpdateData {
 /** Jobs kept in the drawer, newest first. */
 export const MAX_JOBS = 50;
 
-export function streamUrl(universeId: string | null): string {
-  return universeId
-    ? `/api/v1/stream?universe_id=${encodeURIComponent(universeId)}`
-    : "/api/v1/stream";
+/** One stream for every universe: « À valider », an episode or the costs show another one than
+ * the frame's. */
+export const STREAM_URL = "/api/v1/stream";
+
+/** The drawer and the toasts are about the universe on screen. */
+export function isHere(message: StreamMessage, universeId: string | null): boolean {
+  return universeId === null || !message.universe_id || message.universe_id === universeId;
 }
 
 export function parseMessage(raw: string): StreamMessage | null {

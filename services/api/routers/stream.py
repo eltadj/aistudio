@@ -1,6 +1,6 @@
 """Live updates as Server-Sent Events (docs/plan.md 16 and 17.13; U1-05, ST-02).
 
-The console opens one EventSource per universe. A first `ready` message says the
+The console opens one EventSource, on every universe. A first `ready` message says the
 subscription is active, a comment every few seconds keeps proxies from closing the
 connection, and each NOTIFY of the universe (or a global one) becomes one message.
 
@@ -57,7 +57,8 @@ async def stream(
     session: SessionDep, hub: RealtimeDep, ui: UiConfigDep, universe_id: UUID | None = None
 ) -> StreamingResponse:
     """`generation.updated`, `output.added`, `entity.updated`, `job.progress` and
-    `autopilot.stopped` notices of a universe (and global ones), as they are committed.
+    `autopilot.stopped` notices of a universe (and global ones), as they are committed; without
+    `universe_id`, those of every universe: « À valider » shows them all.
     The stream ends after `stream.max_s`; the browser reconnects by itself."""
     if universe_id is not None:
         await get_universe(session, universe_id)

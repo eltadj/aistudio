@@ -7,8 +7,10 @@ import {
   defectTitle,
   defectWhere,
   isClean,
+  isNotable,
   repairStory,
   repairWay,
+  setAside,
   takeVerdict,
 } from "./quality";
 
@@ -60,14 +62,27 @@ describe("what the studio says of a clip", () => {
       "Mauvaise tenue : Gus",
     );
     expect(defectTitle(defect({ code: "ARTIFACT" }))).toBe("Défaut visible");
+    expect(defectTitle(defect({ origin: "human", code: "INTENT_MISMATCH" }))).toBe("Votre note");
+    expect(defectTitle(defect({ origin: "human", code: "DIALOGUE_MISMATCH" }))).toBe(
+      "Votre note sur la voix",
+    );
+  });
+
+  it("lets a person say that a defect is none", () => {
+    const take_ = take([defect({ status: "wontfix" })]);
+    expect(isClean(take_)).toBe(true);
+    expect(setAside(take_)).toHaveLength(1);
+    expect(isNotable({ status: "needs_review", clip: {} as never })).toBe(true);
+    expect(isNotable({ status: "superseded", clip: {} as never })).toBe(false);
+    expect(isNotable({ status: "accepted", clip: null })).toBe(false);
   });
 
   it("never says a clip is good when it could not look at it", () => {
     expect(takeVerdict(take([], 0.9, false))).toBeNull();
     expect(takeVerdict(take([]))).toEqual({ tone: "good", text: "Vérifié : rien à signaler" });
     expect(takeVerdict(take([], null))!.tone).toBe("unknown");
-    expect(takeVerdict(take([defect()]))).toEqual({ tone: "bad", text: "Un défaut trouvé" });
-    expect(takeVerdict(take([defect(), defect({ id: "e" })]))!.text).toBe("2 défauts trouvés");
+    expect(takeVerdict(take([defect()]))).toEqual({ tone: "bad", text: "Un défaut à réparer" });
+    expect(takeVerdict(take([defect(), defect({ id: "e" })]))!.text).toBe("2 défauts à réparer");
     expect(takeVerdict(take([defect({ sure: false })]))!.text).toBe("Aucun défaut sûr, un doute");
   });
 

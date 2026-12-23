@@ -9,7 +9,7 @@
  */
 import { createHash } from "node:crypto";
 import { deflateSync } from "node:zlib";
-import type { Locator, Page } from "@playwright/test";
+import { type Locator, type Page, expect } from "@playwright/test";
 
 export type RGB = [number, number, number];
 
@@ -259,4 +259,15 @@ export function solidPng(width: number, height: number, [r, g, b]: RGB): Buffer 
     chunk("IDAT", deflateSync(raw)),
     chunk("IEND", Buffer.alloc(0)),
   ]);
+}
+
+/** Press at the first point, go through the others, release: fractions of the picture. */
+export async function draw(page: Page, layer: Locator, points: [number, number][]) {
+  const box = (await layer.boundingBox())!;
+  const at = ([x, y]: [number, number]) => [box.x + x * box.width, box.y + y * box.height] as const;
+  await page.mouse.move(...at(points[0]!));
+  await page.mouse.down();
+  for (const p of points.slice(1)) await page.mouse.move(...at(p), { steps: 6 });
+  await page.mouse.up();
+  await expect(layer).toHaveAttribute("data-drawn", "true");
 }

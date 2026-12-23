@@ -787,6 +787,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/defects/{defect_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Judge Defect
+         * @description A person says that a defect is none, or that it counts again.
+         */
+        patch: operations["judge_defect_api_v1_defects__defect_id__patch"];
+        trace?: never;
+    };
     "/api/v1/dev/cost-ledger": {
         parameters: {
             query?: never;
@@ -2275,7 +2295,8 @@ export interface paths {
         /**
          * Stream
          * @description `generation.updated`, `output.added`, `entity.updated`, `job.progress` and
-         *     `autopilot.stopped` notices of a universe (and global ones), as they are committed.
+         *     `autopilot.stopped` notices of a universe (and global ones), as they are committed; without
+         *     `universe_id`, those of every universe: « À valider » shows them all.
          *     The stream ends after `stream.max_s`; the browser reconnects by itself.
          */
         get: operations["stream_api_v1_stream_get"];
@@ -2298,6 +2319,27 @@ export interface paths {
         get: operations["get_take_api_v1_takes__take_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/takes/{take_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Note
+         * @description A person's note on a moment and a zone of a take: a defect, which `GET …/repairs` can
+         *     then repair.
+         */
+        post: operations["add_note_api_v1_takes__take_id__notes_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4441,6 +4483,17 @@ export interface components {
              * @description Sure enough to say it is wrong
              */
             sure: boolean;
+        };
+        /**
+         * DefectPatch
+         * @description `wontfix`: it is not a defect. `open`: it counts again.
+         */
+        DefectPatch: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "wontfix";
         };
         /** DeliveredReferenceOut */
         DeliveredReferenceOut: {
@@ -7174,6 +7227,23 @@ export interface components {
              * @enum {string}
              */
             type: "Moved";
+        };
+        /**
+         * NoteIn
+         * @description What a person sees wrong: when, where on the image when it is there, and what it should
+         *     be.
+         */
+        NoteIn: {
+            /**
+             * About
+             * @default image
+             * @enum {string}
+             */
+            about: "image" | "voice";
+            /** @description The moment (needed), and a zone of the image */
+            region: components["schemas"]["Region"];
+            /** Text */
+            text: string;
         };
         /** OpeningOut */
         OpeningOut: {
@@ -12292,6 +12362,52 @@ export interface operations {
             };
         };
     };
+    judge_defect_api_v1_defects__defect_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                defect_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefectPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefectOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     ledger_total_api_v1_dev_cost_ledger_get: {
         parameters: {
             query: {
@@ -16066,6 +16182,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TakeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    add_note_api_v1_takes__take_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                take_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefectOut"];
                 };
             };
             /** @description Client error */

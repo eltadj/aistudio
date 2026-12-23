@@ -55,6 +55,7 @@ async def test_a_committed_event_reaches_its_universe_only(db: Database, migrate
         hub_for(migrated_url) as hub,
         hub.subscribe(moon) as mine,
         hub.subscribe(other) as theirs,
+        hub.subscribe(None) as every,
     ):
         async with db.session() as session:
             await publish(session, event(moon, entity_id="e1"))
@@ -68,6 +69,8 @@ async def test_a_committed_event_reaches_its_universe_only(db: Database, migrate
         assert (await next_event(mine)).type == "autopilot.stopped"
         assert (await next_event(theirs)).type == "autopilot.stopped"
         assert theirs.empty()
+        # « À valider » shows every universe, and hears them all.
+        assert [(await next_event(every)).universe_id for _ in range(2)] == [moon, None]
 
 
 async def test_a_rolled_back_event_is_never_delivered(db: Database, migrated_url: str) -> None:

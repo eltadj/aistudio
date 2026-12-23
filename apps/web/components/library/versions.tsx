@@ -158,7 +158,7 @@ export function VersionComparison({
             size="sm"
             className="ml-auto"
             data-testid="compare-official"
-            onClick={() => openFaces(1, faces[0]!.id)}
+            onClick={() => openFaces(1, { compareWith: faces[0]!.id })}
           >
             <Columns2 aria-hidden="true" />
             Comparer les images officielles

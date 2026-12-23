@@ -19,6 +19,8 @@ from services.api.idempotency import IdempotencyDep
 from services.api.launching import check_launch
 from services.api.production_schemas import (
     DefectOut,
+    DefectPatch,
+    NoteIn,
     RepairIn,
     RepairOptionOut,
     RepairsOut,
@@ -125,6 +127,11 @@ async def _take_out(session: AsyncSession, deps: StudioDeps, take: models.Take) 
     return out
 
 
+async def _defect_out(session: AsyncSession, deps: StudioDeps, defect: models.Defect) -> DefectOut:
+    take = await _take_out(session, deps, await deps.takes(session).get(defect.take_id))
+    return next(d for d in take.defects if d.id == defect.id)
+
+
 @router.get("/shots/{shot_id}/takes", response_model=list[TakeOut])
 async def shot_takes(shot_id: UUID, session: SessionDep, deps: StudioDep) -> list[TakeOut]:
     """Everything filmed for this shot, the last take first."""
@@ -140,6 +147,34 @@ async def shot_takes(shot_id: UUID, session: SessionDep, deps: StudioDep) -> lis
 @router.get("/takes/{take_id}", response_model=TakeOut)
 async def get_take(take_id: UUID, session: SessionDep, deps: StudioDep) -> TakeOut:
     return await _take_out(session, deps, await deps.takes(session).get(take_id))
+
+
+@router.post("/takes/{take_id}/notes", status_code=201, response_model=DefectOut)
+async def add_note(
+    take_id: UUID,
+    body: NoteIn,
+    session: SessionDep,
+    deps: StudioDep,
+    user: HumanDep,
+    idem: IdempotencyDep,
+) -> JSONResponse:
+    """A person's note on a moment and a zone of a take: a defect, which `GET …/repairs` can
+    then repair."""
+    if (replay := await idem.replay(session)) is not None:
+        return replay
+    defect = await deps.notes(session).add(
+        take_id, text=body.text, region=body.region, about=body.about, by=user
+    )
+    return await idem.respond(session, 201, await _defect_out(session, deps, defect))
+
+
+@router.patch("/defects/{defect_id}", response_model=DefectOut)
+async def judge_defect(
+    defect_id: UUID, body: DefectPatch, session: SessionDep, deps: StudioDep, user: HumanDep
+) -> DefectOut:
+    """A person says that a defect is none, or that it counts again."""
+    defect = await deps.notes(session).set(defect_id, body.status, by=user)
+    return await _defect_out(session, deps, defect)
 
 
 @router.get("/takes/{take_id}/repairs", response_model=RepairsOut)

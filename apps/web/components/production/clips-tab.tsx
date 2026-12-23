@@ -13,9 +13,15 @@ import {
   takeWorking,
   theClip,
 } from "@/lib/episode";
-import { useClips, useLaunchStep, useReviewTakes, useStoryboard } from "@/lib/episode-queries";
+import {
+  useClips,
+  useJudgeDefect,
+  useLaunchStep,
+  useReviewTakes,
+  useStoryboard,
+} from "@/lib/episode-queries";
 import { assetMedia } from "@/lib/lab";
-import { isClean } from "@/lib/quality";
+import { isClean, isNotable } from "@/lib/quality";
 import { useViewer } from "@/lib/viewer";
 import { ChangeRequest } from "./change-request";
 import { ClipCard } from "./clip-card";
@@ -26,30 +32,40 @@ export function ClipsTab({ episode }: { episode: Episode }) {
   const query = useClips(episode.id, true);
   const board = useStoryboard(episode.id, true);
   const review = useReviewTakes();
+  const judge = useJudgeDefect();
   const launch = useLaunchStep(episode.id);
   const clips = useMemo(() => query.data?.clips ?? [], [query.data]);
   const aspect = episode.aspect.replace(":", " / ");
   const readOnly = isClosed(episode);
   const shots = new Map((board.data?.shots ?? []).map((s) => [s.key, s]));
-  const films = useMemo(
-    () =>
-      clips.flatMap((c) =>
-        c.takes.flatMap((t) =>
-          t.clip
-            ? [
-                {
-                  ...assetMedia(
-                    t.clip,
-                    `${clipName(c.unit.key)}, ${TAKE_LABELS[t.status].toLowerCase()}`,
-                  ),
-                  id: t.id,
-                },
-              ]
-            : [],
-        ),
+  const films = useMemo(() => {
+    const lines = new Map(
+      (board.data?.shots ?? []).map((s) => [s.key, s.lines.map((l) => l.line)]),
+    );
+    return clips.flatMap((c) =>
+      c.takes.flatMap((t) =>
+        t.clip
+          ? [
+              {
+                ...assetMedia(
+                  t.clip,
+                  `${clipName(c.unit.key)}, ${TAKE_LABELS[t.status].toLowerCase()}`,
+                ),
+                id: t.id,
+                take:
+                  !readOnly && isNotable(t)
+                    ? {
+                        id: t.id,
+                        episodeId: episode.id,
+                        lines: c.unit.shots.flatMap((k) => lines.get(k) ?? []),
+                      }
+                    : null,
+              },
+            ]
+          : [],
       ),
-    [clips],
-  );
+    );
+  }, [clips, board.data, episode.id, readOnly]);
   const decide = (take: Take, verdict: "accept" | "reject") =>
     review.mutate({ takeIds: [take.id], verdict });
   const open = useViewer(films, (item) => {
@@ -104,9 +120,9 @@ export function ClipsTab({ episode }: { episode: Episode }) {
           références de chaque plan partent avec lui.
         </p>
       )}
-      {review.isError && (
+      {(review.error ?? judge.error) && (
         <p role="alert" className="text-sm text-danger">
-          La décision n’est pas enregistrée : {review.error.message}
+          La décision n’est pas enregistrée : {(review.error ?? judge.error)!.message}
         </p>
       )}
       <ul className="grid gap-4 2xl:grid-cols-2">
@@ -127,6 +143,13 @@ export function ClipsTab({ episode }: { episode: Episode }) {
                 readOnly={readOnly}
                 onOpen={(takeId) => open(films.findIndex((f) => f.id === takeId))}
                 onDecide={decide}
+                onNote={(take) =>
+                  open(
+                    films.findIndex((f) => f.id === take.id),
+                    { zoning: true },
+                  )
+                }
+                onJudge={(defect, status) => judge.mutate({ id: defect.id, status })}
                 repair={
                   idle && shown?.clip && !isClean(shown) ? (
                     <RepairTake

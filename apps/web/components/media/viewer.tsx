@@ -10,6 +10,7 @@ import {
   Info,
   LayoutGrid,
   Maximize,
+  MessageSquareWarning,
   Pause,
   Play,
   SkipBack,
@@ -44,13 +45,14 @@ import {
 import { Thumb } from "@/components/studio/thumb";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { downloadUrl } from "@/lib/viewer";
+import { type ViewerStart, downloadUrl } from "@/lib/viewer";
 import type { FrameCallbackVideo } from "@/lib/paired-player";
 import { NO_ZONE, type Zone, withBound } from "@/lib/zone";
 import { AudioPlayer } from "./audio-player";
 import { CompareChanges } from "./compare-changes";
 import { CompareStage } from "./compare-stage";
 import { IconButton, useSize, useVideoKeys } from "./viewer-parts";
+import { NotePanel } from "@/components/production/note-panel";
 import { ZoneLayer } from "./zone-layer";
 import { ZonePanel } from "./zone-panel";
 
@@ -77,8 +79,7 @@ export function Viewer({
   onLoadMore,
   onCloseAutoFocus,
   actions,
-  compareWith = null,
-  zoning = false,
+  start = {},
 }: {
   items: readonly MediaItem[];
   index: number | null;
@@ -89,10 +90,7 @@ export function Viewer({
   onCloseAutoFocus?: (event: Event) => void;
   /** What can be done with the item shown (« Animer cette image »…), in the header. */
   actions?: (item: MediaItem) => ReactNode;
-  /** Opens on the comparison of this item with the one shown. */
-  compareWith?: string | null;
-  /** Opens ready to draw the zone to change. */
-  zoning?: boolean;
+  start?: ViewerStart;
 }) {
   const item = index !== null ? items[index] : undefined;
   const [info, setInfo] = useState(true);
@@ -103,7 +101,7 @@ export function Viewer({
   if (opened !== (index !== null)) {
     // Opening starts from the comparison asked for, or none.
     setOpened(index !== null);
-    if (index !== null) setPinned(compareWith);
+    if (index !== null) setPinned(start.compareWith ?? null);
   }
   const content = useRef<HTMLDivElement>(null);
   const atEnd = index !== null && index >= items.length - 1;
@@ -187,7 +185,8 @@ export function Viewer({
               previous={index > 0 ? () => go(-1) : null}
               next={index < items.length - 1 ? () => go(1) : null}
               actions={actions?.(item)}
-              zoning={zoning}
+              zoning={start.zoning ?? false}
+              startMs={start.atMs ?? 0}
               fullscreen={fullscreen}
               onToggleFullscreen={toggleFullscreen}
               several={items.length > 1}
@@ -228,6 +227,7 @@ function ViewerBody({
   next,
   actions,
   zoning,
+  startMs,
   fullscreen,
   onToggleFullscreen,
   several,
@@ -247,6 +247,7 @@ function ViewerBody({
   next: (() => void) | null;
   actions?: ReactNode;
   zoning: boolean;
+  startMs: number;
   fullscreen: boolean;
   onToggleFullscreen: () => void;
   /** More than one item: comparison and the overview make sense. */
@@ -264,11 +265,14 @@ function ViewerBody({
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   // Null: no zone is being drawn.
-  const [zone, setZone] = useState<Zone | null>(zoning ? NO_ZONE : null);
+  const [zone, setZone] = useState<Zone | null>(zoning ? { ...NO_ZONE, atMs: startMs } : null);
+  // The moment on screen: what a note is about.
+  const at = useRef(startMs);
   const zonable =
     !stage && item.kind !== "audio" && Boolean(item.assetId && item.width && item.height);
+  const { take } = item;
   const drawing = zonable ? zone : null;
-  const toggleZone = () => setZone((z) => (z ? null : NO_ZONE));
+  const toggleZone = () => setZone((z) => (z ? null : { ...NO_ZONE, atMs: at.current }));
   const setZoomAndRecentre = (z: number) => {
     setZoom(z);
     if (z === 1) setPan({ x: 0, y: 0 });
@@ -336,8 +340,16 @@ function ViewerBody({
             data-testid="viewer-zone"
             onClick={toggleZone}
           >
-            <SquareDashedMousePointer aria-hidden="true" />
-            {item.kind === "video" ? "Modifier la vidéo" : "Modifier une zone"}
+            {take ? (
+              <MessageSquareWarning aria-hidden="true" />
+            ) : (
+              <SquareDashedMousePointer aria-hidden="true" />
+            )}
+            {take
+              ? "Signaler un défaut"
+              : item.kind === "video"
+                ? "Modifier la vidéo"
+                : "Modifier une zone"}
           </Button>
         )}
         {several && (
@@ -410,7 +422,17 @@ function ViewerBody({
             />
           )}
           {!stage && item.kind === "video" && (
-            <VideoStage item={item} zone={drawing} onZone={setZone} />
+            <VideoStage
+              item={item}
+              zone={drawing}
+              onZone={setZone}
+              startMs={startMs}
+              onTime={(ms) => {
+                at.current = ms;
+                // What a model changes keeps the frame it was drawn on; a note follows the film.
+                if (take) setZone((z) => (z && z.atMs !== ms ? { ...z, atMs: ms } : z));
+              }}
+            />
           )}
           {!stage && item.kind === "audio" && (
             <AudioPlayer
@@ -425,7 +447,15 @@ function ViewerBody({
         <NavButton label="Média suivant" shortcut="ArrowRight" onClick={next}>
           <ChevronRight className="size-6" />
         </NavButton>
-        {drawing ? (
+        {drawing && take ? (
+          <NotePanel
+            take={take}
+            zone={drawing}
+            onZone={setZone}
+            onClose={() => setZone(null)}
+            onLaunched={onClose}
+          />
+        ) : drawing ? (
           <ZonePanel
             item={item}
             zone={drawing}
@@ -539,10 +569,15 @@ function VideoStage({
   item,
   zone,
   onZone,
+  startMs,
+  onTime,
 }: {
   item: MediaItem;
   zone: Zone | null;
   onZone: (zone: Zone) => void;
+  startMs: number;
+  /** The moment on screen, a few times a second. */
+  onTime: (ms: number) => void;
 }) {
   const [ref, size] = useSize<HTMLDivElement>();
   const video = useRef<FrameCallbackVideo>(null);
@@ -601,12 +636,17 @@ function VideoStage({
             onPause={() => setPlaying(false)}
             onTimeUpdate={(e) => {
               if (!video.current?.requestVideoFrameCallback) setTime(e.currentTarget.currentTime);
+              onTime(Math.round(e.currentTarget.currentTime * 1000));
             }}
             onSeeked={(e) => {
               setTime(e.currentTarget.currentTime);
               setWanted(null);
+              onTime(Math.round(e.currentTarget.currentTime * 1000));
             }}
-            onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+            onLoadedMetadata={(e) => {
+              setDuration(e.currentTarget.duration);
+              if (startMs > 0) e.currentTarget.currentTime = startMs / 1000;
+            }}
             className="block h-full w-full bg-black object-contain"
           />
           {zone && (

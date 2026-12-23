@@ -98,6 +98,7 @@ describe("the keys (docs/plan.md 17.11)", () => {
     expect(press("1", true)).toEqual({ kind: "reason", reason: TAKE_REASONS[0] });
     expect(press("9", true)).toEqual({ kind: "reason", reason: TAKE_REASONS[8] });
     expect(decisionKey({ key: "9", shiftKey: false }, true, ["une seule"])).toBeNull();
+    expect(press("n")).toEqual({ kind: "note" });
     expect(press("A", false, true)).toBeNull(); // ⇧A is the official reference's
   });
 });

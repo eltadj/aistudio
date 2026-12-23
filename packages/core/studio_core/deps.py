@@ -30,6 +30,7 @@ from studio_core.perception.speech import Transcriber
 from studio_core.production.compile import EpisodeCompiler
 from studio_core.production.enrich import Enrichment
 from studio_core.production.montage import MontageService
+from studio_core.production.notes import TakeNotes
 from studio_core.production.perceive import Perception
 from studio_core.production.quality import QualityControl
 from studio_core.production.repairs import Repairs
@@ -138,6 +139,11 @@ class StudioDeps(LabDeps):
 
     def repairs(self) -> Repairs:
         return Repairs(self)
+
+    def notes(self, session: AsyncSession) -> TakeNotes:
+        if self.qc is None:
+            raise ConfigError("the configuration of the checks was not given to this process")
+        return TakeNotes(session, self.takes(session), self.qc.repair)
 
     def perception(self) -> Perception:
         return Perception(self)

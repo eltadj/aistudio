@@ -885,7 +885,7 @@ export function Gallery() {
       <Section
         id="episode-repairs"
         title="Épisode : défauts et réparations"
-        note="Un clip où quelqu’un manque, avec un doute ; sa réparation, qui a réglé le défaut ; un clip que Claude n’a pas pu regarder ; les façons de réparer, chacune avec son prix."
+        note="Un clip où quelqu’un manque, avec une note de la personne et un doute ; sa réparation, qui a réglé le défaut ; un clip que Claude n’a pas pu regarder ; les façons de réparer, chacune avec son prix ; « Signaler un défaut », à côté du film."
       >
         <EpisodeRepairsDemo />
       </Section>

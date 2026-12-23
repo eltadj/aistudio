@@ -5,6 +5,7 @@ import { Flame, RefreshCw, Wrench } from "lucide-react";
 import { useState } from "react";
 import { EpisodeHero } from "@/components/home/home-screen";
 import { ClipCard } from "@/components/production/clip-card";
+import { NotePanel } from "@/components/production/note-panel";
 import { EpisodeCard } from "@/components/production/episode-card";
 import { EpisodeBudget, EpisodeTabs } from "@/components/production/episode-header";
 import { EpisodeProblem } from "@/components/production/episode-screen";
@@ -31,6 +32,7 @@ import type {
   Take,
 } from "@/lib/episode";
 import type { Defect, RepairOption } from "@/lib/quality";
+import { NO_ZONE, type Zone } from "@/lib/zone";
 import { asset, fingerprint } from "./lab-demo";
 
 const noop = () => {};
@@ -304,6 +306,17 @@ export const HAND = defect({
   shot: "ep14.sh03",
   entity: null,
 });
+const NOTE = defect({
+  id: "defect-3",
+  code: "INTENT_MISMATCH",
+  confidence: 1,
+  origin: "human",
+  start_s: 1,
+  end_s: 2,
+  description: "Mira tient la lettre de la main droite.",
+  shot: "ep14.sh01",
+  entity: null,
+});
 const WAYS: RepairOption[] = [
   { operator: "regenerate_shot" as const, shot: "ep14.sh02", usd: 0.41, recommended: true },
   { operator: "edit" as const, usd: 1.21 },
@@ -409,11 +422,34 @@ export function EpisodeScriptDemo() {
   );
 }
 
-/** S14, what the studio says of a clip it read, and the ways to repair it (M6). */
+/** « Signaler un défaut » (M7-02), as the viewer opens it beside the film. */
+function NoteDemo() {
+  const [zone, setZone] = useState<Zone>({ ...NO_ZONE, atMs: 1500 });
+  return (
+    <div className="flex rounded-card border border-line-strong">
+      <QueryClientProvider client={CLIENT}>
+        <NotePanel
+          take={{
+            id: "take",
+            episodeId: "episode",
+            lines: STORY.scenes.flatMap((s) => s.beats.flatMap((b) => b.dialogue)),
+          }}
+          zone={zone}
+          onZone={setZone}
+          onClose={noop}
+          onLaunched={noop}
+        />
+      </QueryClientProvider>
+    </div>
+  );
+}
+
+/** S14, what the studio says of a clip it read, what a person notes on it, and the ways to
+ * repair it (M6, M7-02). */
 export function EpisodeRepairsDemo() {
   const [way, setWay] = useState("regenerate_shot|ep14.sh02|");
   const clips: Take[] = [
-    take("needs_review", { checked: true, confidence: 0.2, defects: [defect(), HAND] }),
+    take("needs_review", { checked: true, confidence: 0.2, defects: [defect(), NOTE, HAND] }),
     take("needs_review", {
       checked: true,
       confidence: 0.96,
@@ -449,15 +485,20 @@ export function EpisodeRepairsDemo() {
           }
           onOpen={noop}
           onDecide={noop}
+          onNote={noop}
+          onJudge={noop}
         />
       ))}
-      <div className="max-w-md rounded-card border border-line-strong bg-panel p-4">
-        <RepairWays
-          options={WAYS}
-          lines={STORY.scenes.flatMap((s) => s.beats.flatMap((b) => b.dialogue))}
-          chosen={way}
-          onChoose={setWay}
-        />
+      <div className="flex flex-wrap items-start gap-5">
+        <div className="max-w-md rounded-card border border-line-strong bg-panel p-4">
+          <RepairWays
+            options={WAYS}
+            lines={STORY.scenes.flatMap((s) => s.beats.flatMap((b) => b.dialogue))}
+            chosen={way}
+            onChoose={setWay}
+          />
+        </div>
+        <NoteDemo />
       </div>
     </div>
   );

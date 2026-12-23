@@ -113,7 +113,7 @@ export function GalleryGrid({
     (a: GalleryItem, b: GalleryItem) =>
       open(
         media.findIndex((m) => m.id === b.output.id),
-        a.output.id,
+        { compareWith: a.output.id },
       ),
     [open, media],
   );

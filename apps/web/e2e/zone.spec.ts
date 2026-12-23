@@ -1,7 +1,7 @@
-import { type Locator, type Page, expect, test } from "@playwright/test";
+import { type Page, expect, test } from "@playwright/test";
 import { E2E_ALLOWED_EMAIL } from "../playwright.config";
 import { login } from "./helpers";
-import { fetchBytes, pixels } from "./media";
+import { draw, fetchBytes, pixels } from "./media";
 
 // L2-03: part of an image or of a video is changed from the viewer. The zone is drawn with the
 // mouse, the mask stored has the size of the source, and the request carries the mask, or the
@@ -62,17 +62,6 @@ async function made(page: Page, media: "image" | "video") {
   await expect.poll(async () => (await read()).outputs.length, { timeout: 60_000 }).toBe(1);
   await page.goto(`/u/${slug}/lab/${x.id}`);
   return { explorationId: x.id, source: (await read()).outputs[0]! };
-}
-
-/** Press at the first point, go through the others, release: fractions of the picture. */
-async function draw(page: Page, layer: Locator, points: [number, number][]) {
-  const box = (await layer.boundingBox())!;
-  const at = ([x, y]: [number, number]) => [box.x + x * box.width, box.y + y * box.height] as const;
-  await page.mouse.move(...at(points[0]!));
-  await page.mouse.down();
-  for (const p of points.slice(1)) await page.mouse.move(...at(p), { steps: 6 });
-  await page.mouse.up();
-  await expect(layer).toHaveAttribute("data-drawn", "true");
 }
 
 async function edited(page: Page, explorationId: string): Promise<Generation> {

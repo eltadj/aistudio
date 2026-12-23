@@ -23,7 +23,7 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import UUID
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.assets import AssetService
@@ -424,6 +424,8 @@ class TakeService:
             await self._write(owner, take, report)
         await self._back(owner, take, succeeded=await self._repaired(take, report))
         to = self._says(owner, take, report)
+        if to == "accepted" and await self._noted(take):
+            to = "needs_review"  # it answers a person's note: they say whether it is right
         if to == "accepted":
             await self.choose(take_id, reviewer=CHECKS)
             return take.status
@@ -587,23 +589,45 @@ class TakeService:
         return found
 
     async def _repaired(self, take: models.Take, report: Report | None) -> bool | None:
-        """What the repair was for is gone. None: nobody could tell, or it is no repair."""
+        """What the repair was for is gone. None: nobody could tell, or it is no repair. What a
+        person noted, only a person can say it is right (`_told`)."""
         repair = await self._repair_of(take)
         config = self.verdict
         if repair is None or report is None or report.confidence is None or config is None:
             return None
         d = models.Defect
         rows = await self.session.execute(
-            select(d.code, models.Shot.key)
+            select(d.code, models.Shot.key, d.origin)
             .outerjoin(models.Shot, models.Shot.id == d.shot_id)
             .where(d.id.in_(repair.defect_ids))
         )
-        targets = {(code, key) for code, key in rows}
-        return not any(
+        found = rows.all()
+        targets = {(code, key) for code, key, _ in found}
+        if any(
             (f.code.value, f.shot_id) in targets
             and blocks(f.code, f.severity, f.confidence, config)
             for f in report.faults
+        ):
+            return False
+        return None if any(origin == "human" for *_, origin in found) else True
+
+    async def _told(self, take: models.Take, *, right: bool) -> None:
+        """A person says whether the repair of what they had noted is right."""
+        repair = await self._repair_of(take)
+        if repair is None or repair.succeeded is not None:
+            return
+        repair.succeeded = right
+        await self._defects(repair.defect_ids, "fixed" if right else "open")
+
+    async def _noted(self, take: models.Take) -> bool:
+        """It repairs what a person noted."""
+        repair, d = await self._repair_of(take), models.Defect
+        if repair is None:
+            return False
+        found: bool | None = await self.session.scalar(
+            select(exists().where(d.id.in_(repair.defect_ids), d.origin == "human"))
         )
+        return bool(found)
 
     async def _back(self, owner: _Owner, take: models.Take, *, succeeded: bool | None) -> None:
         """A repair is over: how it went, and the clip it repairs can be chosen again."""
@@ -679,6 +703,8 @@ class TakeService:
             .values(status="approved", approved_take_id=take.id)
         )
         await self.graph.fill(owner.unit.cache_key, clip.id)
+        if reviewer != CHECKS:
+            await self._told(take, right=True)
         self.session.add(
             models.Review(
                 item_type="take",
@@ -734,6 +760,7 @@ class TakeService:
             .where(models.Shot.approved_take_id == take.id)
             .values(approved_take_id=None)
         )
+        await self._told(take, right=False)
         await self._as_before(owner)
         if owner.unit.status == "pending":
             owner.unit.launched_key = ""

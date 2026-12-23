@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { BoxSelect, Eraser, Lasso, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useFrame } from "@/components/frame/frame-provider";
 import { LaunchButton } from "@/components/lab/launch-button";
 import { PromptEditor } from "@/components/prompt/prompt-editor";
@@ -16,19 +16,15 @@ import {
   useCapabilities,
   useReferencePlan,
 } from "@/lib/lab-queries";
-import { type MediaItem, formatDuration } from "@/lib/media";
+import type { MediaItem } from "@/lib/media";
 import { emptyPromptDoc, isEmptyPrompt, toApiPromptDoc } from "@/lib/prompt-doc";
 import type { PromptDoc } from "@studio/ts-types/ir";
 import { toast } from "@/lib/toast";
 import { useUniverses } from "@/lib/queries";
 import { cn } from "@/lib/utils";
-import { type Zone, type ZoneShape, regionOf } from "@/lib/zone";
+import { type Zone, regionOf } from "@/lib/zone";
 import { useZoneExploration, useZoneFiles } from "@/lib/zone-queries";
-
-const SHAPES: { value: ZoneShape; label: string; Icon: typeof Lasso }[] = [
-  { value: "rect", label: "Rectangle", Icon: BoxSelect },
-  { value: "lasso", label: "Lasso", Icon: Lasso },
-];
+import { ZoneRange, ZoneShapes } from "./zone-tools";
 
 /** The models that can change a picture or a clip, the ones that take a mask first. */
 export function editModels(models: readonly Model[], kind: "image" | "video"): Model[] {
@@ -175,47 +171,14 @@ export function ZonePanel({
         <h3 className="text-xs text-ink-muted">
           {video ? "1. Dessinez une zone, ou gardez toute la vidéo" : "1. Dessinez sur l’image"}
         </h3>
-        <div className="flex items-center gap-1" role="group" aria-label="Forme de la zone">
-          {SHAPES.map(({ value, label, Icon }) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={zone.shape === value}
-              onClick={() => onZone({ ...zone, shape: value, points: [] })}
-              className="flex h-8 items-center gap-1.5 rounded-chip border border-line px-2 text-xs text-ink-muted aria-pressed:border-ink aria-pressed:bg-raised aria-pressed:text-ink [&_svg]:size-4"
-            >
-              <Icon aria-hidden="true" />
-              {label}
-            </button>
-          ))}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="ml-auto"
-            disabled={!drawn}
-            onClick={() => onZone({ ...zone, points: [] })}
-          >
-            <Eraser aria-hidden="true" />
-            Effacer
-          </Button>
-        </div>
+        <ZoneShapes zone={zone} onZone={onZone} />
         {video && (
-          <p className="flex items-center justify-between gap-2 text-xs" data-testid="zone-range">
-            {zone.range ? (
-              <>
-                <span className="tabular-nums">
-                  De {formatDuration(zone.range.startMs)} à {formatDuration(zone.range.endMs)}
-                </span>
-                <Button variant="ghost" size="sm" onClick={() => onZone({ ...zone, range: null })}>
-                  Toute la vidéo
-                </Button>
-              </>
-            ) : (
-              <span className="text-ink-muted">
-                Toute la durée. Pour un passage : « Début ici » et « Fin ici » sous la vidéo.
-              </span>
-            )}
-          </p>
+          <ZoneRange
+            zone={zone}
+            onZone={onZone}
+            whole="Toute la durée. Pour un passage : « Début ici » et « Fin ici » sous la vidéo."
+            clear="Toute la vidéo"
+          />
         )}
       </section>
 

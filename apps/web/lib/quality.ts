@@ -32,7 +32,9 @@ export const DEFECT_LABELS: Record<DefectCode, string> = {
 };
 
 /** The kind of defect, with whom it is about. */
-export function defectTitle(d: Pick<Defect, "code" | "entity">): string {
+export function defectTitle(d: Pick<Defect, "code" | "entity" | "origin">): string {
+  if (d.origin === "human")
+    return d.code === "DIALOGUE_MISMATCH" ? "Votre note sur la voix" : "Votre note";
   if (!d.entity) return DEFECT_LABELS[d.code];
   if (d.code === "MISSING_ENTITY") return `${d.entity.name} manque à l’image`;
   return `${DEFECT_LABELS[d.code]} : ${d.entity.name}`;
@@ -64,6 +66,18 @@ export function doubts(take: Pick<Take, "defects">): Defect[] {
   return take.defects.filter((d) => !d.sure && isOpen(d));
 }
 
+/** What a person said is no defect: it no longer counts, and can count again. */
+export function setAside(take: Pick<Take, "defects">): Defect[] {
+  return take.defects.filter((d) => d.status === "wontfix");
+}
+/** This take can be repaired: a note on it leads somewhere. */
+export function isNotable(take: Pick<Take, "status" | "clip">): boolean {
+  return (
+    take.clip !== null &&
+    ["failed_qc", "needs_review", "accepted", "rejected"].includes(take.status)
+  );
+}
+
 export type VerdictTone = "good" | "bad" | "unknown";
 /** What the studio says of a clip it read; null while it has not. */
 export function takeVerdict(
@@ -72,7 +86,7 @@ export function takeVerdict(
   if (!take.checked) return null;
   const sure = sureDefects(take).length;
   if (sure > 0)
-    return { tone: "bad", text: sure > 1 ? `${sure} défauts trouvés` : "Un défaut trouvé" };
+    return { tone: "bad", text: sure > 1 ? `${sure} défauts à réparer` : "Un défaut à réparer" };
   if (take.confidence === null)
     return { tone: "unknown", text: "Vérification incomplète : regardez ce clip vous-même" };
   if (doubts(take).length > 0) return { tone: "unknown", text: "Aucun défaut sûr, un doute" };

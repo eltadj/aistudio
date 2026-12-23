@@ -6,6 +6,7 @@ import {
   defectWhere,
   doubts,
   repairStory,
+  setAside,
   sureDefects,
   takeVerdict,
 } from "@/lib/quality";
@@ -17,29 +18,57 @@ const TONES = {
   unknown: { icon: CircleHelp, className: "text-ink-muted" },
 } as const;
 
-function DefectRow({ defect }: { defect: Defect }) {
+/** `onJudge`: a person says that a defect is none, or that it counts again. */
+type Judge = (defect: Defect, status: "open" | "wontfix") => void;
+
+function DefectRow({ defect, onJudge }: { defect: Defect; onJudge?: Judge }) {
+  const aside = defect.status === "wontfix";
   return (
-    <li data-testid="defect" data-code={defect.code} className="flex items-start gap-2 text-sm">
+    <li
+      data-testid="defect"
+      data-code={defect.code}
+      data-status={defect.status}
+      data-origin={defect.origin}
+      className="flex items-start gap-2 text-sm"
+    >
       <CircleAlert
         aria-hidden="true"
-        className={cn("mt-0.5 size-4 shrink-0", defect.sure ? "text-danger" : "text-cost")}
+        className={cn(
+          "mt-0.5 size-4 shrink-0",
+          aside ? "text-ink-muted" : defect.sure ? "text-danger" : "text-cost",
+        )}
       />
       <span>
         <span className="font-medium">{defectTitle(defect)}</span>
         <span className="text-ink-muted"> · {defectWhere(defect)}</span>
         {defect.description && <span className="block">{defect.description}</span>}
+        {onJudge && (defect.status === "open" || aside) && (
+          <button
+            type="button"
+            data-testid="judge-defect"
+            onClick={() => onJudge(defect, aside ? "open" : "wontfix")}
+            className="mt-0.5 text-xs text-ink-muted underline-offset-2 hover:text-ink hover:underline"
+          >
+            {aside
+              ? "Le compter de nouveau"
+              : defect.origin === "human"
+                ? "Retirer cette note"
+                : "Ce n’est pas un défaut"}
+          </button>
+        )}
       </span>
     </li>
   );
 }
 
 /** What the studio found in a take: its defects first, then its doubts and what it did not see. */
-export function TakeVerdict({ take }: { take: Take }) {
+export function TakeVerdict({ take, onJudge }: { take: Take; onJudge?: Judge }) {
   const verdict = takeVerdict(take);
   const story = repairStory(take);
   if (!verdict && !story) return null;
   const sure = sureDefects(take);
   const maybe = doubts(take);
+  const aside = setAside(take);
   const Icon = verdict ? TONES[verdict.tone].icon : null;
   return (
     <div className="flex flex-col gap-2">
@@ -64,20 +93,22 @@ export function TakeVerdict({ take }: { take: Take }) {
       {sure.length > 0 && (
         <ul aria-label="Défauts trouvés" className="flex flex-col gap-1.5">
           {sure.map((d) => (
-            <DefectRow key={d.id} defect={d} />
+            <DefectRow key={d.id} defect={d} onJudge={onJudge} />
           ))}
         </ul>
       )}
-      {(maybe.length > 0 || take.unseen.length > 0) && (
+      {(maybe.length > 0 || take.unseen.length > 0 || aside.length > 0) && (
         <details className="text-sm">
           <summary className="cursor-pointer text-ink-muted hover:text-ink">
             {maybe.length > 0
               ? `${maybe.length} ${maybe.length > 1 ? "doutes" : "doute"} à regarder`
-              : "Ce qui n’a pas été vérifié"}
+              : take.unseen.length > 0
+                ? "Ce qui n’a pas été vérifié"
+                : "Ce qui ne compte pas"}
           </summary>
           <ul className="mt-2 flex flex-col gap-1.5">
-            {maybe.map((d) => (
-              <DefectRow key={d.id} defect={d} />
+            {[...maybe, ...aside].map((d) => (
+              <DefectRow key={d.id} defect={d} onJudge={onJudge} />
             ))}
             {take.unseen.map((why) => (
               <li key={why} data-testid="unseen" className="text-ink-muted">

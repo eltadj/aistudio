@@ -124,6 +124,10 @@ export function ReviewFilm({
           film.duration,
         );
       },
+      hold: () => {
+        video.current?.pause();
+        return Math.round((video.current?.currentTime ?? 0) * 1000);
+      },
     }),
     [asset.fps],
   );

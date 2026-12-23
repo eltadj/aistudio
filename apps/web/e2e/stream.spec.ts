@@ -71,7 +71,7 @@ test("a notice refetches the data it concerns", async ({ page }) => {
   await expect.poll(() => fetches).toBeGreaterThan(before);
 });
 
-test("notices of another universe are not delivered", async ({ page }) => {
+test("jobs of another universe stay out of the drawer", async ({ page }) => {
   await page.evaluate(() => Object.assign(window, { sameDocument: true }));
   const response = await page.request.post("/api/v1/dev/fake-jobs", {
     data: {
@@ -82,7 +82,7 @@ test("notices of another universe are not delivered", async ({ page }) => {
     },
   });
   expect(response.status()).toBe(202);
-  // A notice of this universe, published after, arrives: the other one never did.
+  // A job of this universe, published after, arrives: the other one is not shown.
   const mine = await page.request.post("/api/v1/dev/fake-jobs", {
     data: {
       universe_id: await universeId(page, "moon-laundromat"),

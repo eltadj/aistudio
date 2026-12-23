@@ -6,22 +6,23 @@ import { useUniverses } from "@/lib/queries";
 import {
   type JobUpdateData,
   STREAM_EVENTS,
+  STREAM_URL,
   fetchJobs,
   invalidations,
+  isHere,
   parseMessage,
   refetchChanged,
   reopenDelayMs,
   resyncKeys,
   stopNotice,
-  streamUrl,
   toJobView,
 } from "@/lib/stream";
 import { toast } from "@/lib/toast";
 import { useFrame } from "./frame-provider";
 
 /**
- * One EventSource on the current universe (docs/plan.md 17.13): job notices update the jobs
- * drawer, and every notice invalidates the queries it concerns.
+ * One EventSource on every universe (docs/plan.md 17.13): the job notices of the one on screen
+ * update the jobs drawer, and every notice invalidates the queries it concerns.
  *
  * Nothing is lost when the stream is cut (ST-02). The API ends each stream after a few
  * minutes and the browser reconnects; on every `ready` the drawer is read back from
@@ -64,7 +65,7 @@ export function LiveUpdates() {
     };
 
     const open = () => {
-      const current = new EventSource(streamUrl(universeId));
+      const current = new EventSource(STREAM_URL);
       source = current;
       setStream("connecting");
       current.addEventListener("ready", () => {
@@ -88,10 +89,11 @@ export function LiveUpdates() {
         current.addEventListener(type, (event) => {
           const message = parseMessage((event as MessageEvent<string>).data);
           if (!message) return;
-          if (type === "generation.updated" || type === "job.progress") {
+          const here = isHere(message, universeId);
+          if (here && (type === "generation.updated" || type === "job.progress")) {
             applyJob(toJobView(message.data as unknown as JobUpdateData));
           }
-          if (type === "autopilot.stopped") {
+          if (here && type === "autopilot.stopped") {
             const notice = stopNotice(message);
             if (notice) toast(notice, "info");
           }
