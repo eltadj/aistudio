@@ -112,7 +112,8 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   are `lib/copilot.ts`. « Change … » modifies the image shown (`GenerationAnswer.edits_image`, operator
   `edit`); a result keeps the frame of the image it starts from (`framed_like` in `providers/params.py`,
   `framedLike` in `lib/animate.ts`). A card asked in the library opens its own exploration at launch.
-  A live notice refreshes queries through `refetchChanged` (`lib/stream.ts`), never `invalidateQueries` alone.
+  A live notice refreshes queries through `gathered` and `refetchChanged` (`lib/stream.ts`: the notices of half a
+  second together, a read under way never cancelled), never `invalidateQueries` alone.
 - Prices: `config/pricing.yaml` (per back end, dated rates, promotions, token models with an `estimate`
   block), read by `providers/pricing.py` (`PriceBook`); never a cost field in `capabilities.yaml` for a
   real back end. A settlement carries its `basis` (estimate, provider, fake); a past error is fixed by a

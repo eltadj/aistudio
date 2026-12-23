@@ -4,6 +4,7 @@ import {
   isHere,
   MAX_JOBS,
   STREAM_EVENTS,
+  gathered,
   invalidations,
   mergeJobs,
   parseMessage,
@@ -44,6 +45,54 @@ describe("a change that lands while its query is first read", () => {
     await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe("archived"));
     expect(queryFn).toHaveBeenCalledTimes(3);
     stop();
+  });
+});
+
+describe("a studio at work", () => {
+  it("never drops a read under way, and reads once more after it", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    let spent = 0;
+    const waiting: (() => void)[] = [];
+    const queryFn = vi.fn(async ({ signal }: { signal: AbortSignal }) => {
+      const seen = spent;
+      if (queryFn.mock.calls.length > 1) await new Promise<void>((r) => waiting.push(r));
+      return { seen, aborted: signal.aborted };
+    });
+    const observer = new QueryObserver(queryClient, { queryKey: ["budget"], queryFn });
+    const stop = observer.subscribe(() => undefined);
+    await vi.waitFor(() => expect(observer.getCurrentResult().data?.seen).toBe(0));
+
+    // Ten notices while the second read is on its way: it lands, then one more read.
+    for (spent = 1; spent < 10; spent++) refetchChanged(queryClient, ["budget"]);
+    expect(queryFn).toHaveBeenCalledTimes(2);
+    waiting.shift()!();
+    await vi.waitFor(() =>
+      expect(observer.getCurrentResult().data).toEqual({ seen: 1, aborted: false }),
+    );
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    waiting.shift()!();
+    await vi.waitFor(() => expect(observer.getCurrentResult().data?.seen).toBe(10));
+    expect(queryFn).toHaveBeenCalledTimes(3);
+    stop();
+  });
+
+  it("reads the first notice at once and those that follow together", () => {
+    vi.useFakeTimers();
+    const read = vi.fn();
+    const refresh = gathered(read, 500);
+    for (let i = 0; i < 20; i++) refresh.add([["budget"], ["generations"]]);
+    expect(read.mock.calls).toEqual([[["budget"]], [["generations"]]]);
+    vi.advanceTimersByTime(500);
+    expect(read).toHaveBeenCalledTimes(4);
+    vi.advanceTimersByTime(5_000);
+    expect(read).toHaveBeenCalledTimes(4);
+    refresh.add([["episodes"]]);
+    expect(read).toHaveBeenLastCalledWith(["episodes"]);
+    refresh.add([["episodes"]]);
+    refresh.stop();
+    vi.advanceTimersByTime(5_000);
+    expect(read).toHaveBeenCalledTimes(5);
+    vi.useRealTimers();
   });
 });
 

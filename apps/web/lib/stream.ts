@@ -201,17 +201,18 @@ export function resyncKeys(universeId: string | null): QueryKey[] {
 const rereading = new WeakSet<object>();
 
 /**
- * Reads again what an event changed. TanStack Query leaves a first read alone (it has no data
- * yet): it may have left before the change, and its answer would stay on screen, « en cours »
- * for a generation that is done. So a first read under way is read again once it lands.
+ * Reads again what an event changed, without ever dropping a read under way: under a stream of
+ * notices each would cancel the one before, and nothing would arrive. Such a read may have left
+ * before the change, and its answer would stay on screen, « en cours » for a generation that is
+ * done: it is read once more after it lands.
  */
 export function refetchChanged(queryClient: QueryClient, queryKey: QueryKey): void {
-  const first = queryClient
+  const underWay = queryClient
     .getQueryCache()
     .findAll({ queryKey, fetchStatus: "fetching" })
-    .filter((query) => query.state.data === undefined && !rereading.has(query));
-  void queryClient.invalidateQueries({ queryKey });
-  for (const query of first) {
+    .filter((query) => !rereading.has(query));
+  void queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false });
+  for (const query of underWay) {
     rereading.add(query);
     const again = () =>
       // After the answer is stored, not before.
@@ -221,6 +222,40 @@ export function refetchChanged(queryClient: QueryClient, queryKey: QueryKey): vo
       }, 0);
     query.promise?.then(again, again);
   }
+}
+
+/** A studio at work sends dozens of notices a second: the screen reads again this often. */
+export const REFRESH_EVERY_MS = 500;
+
+/**
+ * The first notice is read at once, those that follow it together a little later: a page that is
+ * being opened is never kept waiting by the ones that refresh behind it.
+ */
+export function gathered(
+  read: (queryKey: QueryKey) => void,
+  everyMs = REFRESH_EVERY_MS,
+): { add: (keys: readonly QueryKey[]) => void; stop: () => void } {
+  const waiting = new Map<string, QueryKey>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const flush = () => {
+    timer = null;
+    if (waiting.size === 0) return;
+    const keys = [...waiting.values()];
+    waiting.clear();
+    timer = setTimeout(flush, everyMs);
+    for (const key of keys) read(key);
+  };
+  return {
+    add: (keys) => {
+      for (const key of keys) waiting.set(JSON.stringify(key), key);
+      if (timer === null) flush();
+    },
+    stop: () => {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+      waiting.clear();
+    },
+  };
 }
 
 /** Wait before reopening a stream the browser gave up on (an error status): 3 s, doubling,

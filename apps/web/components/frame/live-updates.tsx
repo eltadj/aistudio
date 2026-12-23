@@ -8,6 +8,7 @@ import {
   STREAM_EVENTS,
   STREAM_URL,
   fetchJobs,
+  gathered,
   invalidations,
   isHere,
   parseMessage,
@@ -45,6 +46,7 @@ export function LiveUpdates() {
     let failures = 0;
     let stopped = false;
     resetJobs();
+    const refresh = gathered((queryKey) => refetchChanged(queryClient, queryKey));
 
     const resync = () => {
       void queryClient
@@ -57,11 +59,7 @@ export function LiveUpdates() {
           if (!stopped) syncJobs(jobs);
         })
         .catch(() => undefined);
-      if (connections > 1) {
-        for (const queryKey of resyncKeys(universeId)) {
-          refetchChanged(queryClient, queryKey);
-        }
-      }
+      if (connections > 1) refresh.add(resyncKeys(universeId));
     };
 
     const open = () => {
@@ -97,9 +95,7 @@ export function LiveUpdates() {
             const notice = stopNotice(message);
             if (notice) toast(notice, "info");
           }
-          for (const queryKey of invalidations(type, message)) {
-            refetchChanged(queryClient, queryKey);
-          }
+          refresh.add(invalidations(type, message));
         });
       }
     };
@@ -108,6 +104,7 @@ export function LiveUpdates() {
     return () => {
       stopped = true;
       if (reopen) clearTimeout(reopen);
+      refresh.stop();
       source?.close();
       setStream("closed");
     };
