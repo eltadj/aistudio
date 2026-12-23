@@ -4,13 +4,7 @@
  * with "entities" so the event stream's notices and every decision refresh them; the last build
  * is kept apart ("capsule-build"), only a new build replaces it.
  */
-import {
-  keepPreviousData,
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { browserApi, unwrap } from "./browser-api";
 import {
   type AddReferenceChoice,
@@ -22,7 +16,6 @@ import { key } from "./lab-queries";
 
 /** The most references a board loads (the API's largest page). */
 const BOARD_LIMIT = 200;
-const INBOX_PAGE = 20;
 
 /** Every reference of the entity, retired ones included (their outputs are not proposed
  * again). */
@@ -225,27 +218,5 @@ export function useBuildCapsule(entityId: string | null | undefined) {
         queryClient.invalidateQueries({ queryKey: ["budget"] }),
       ]);
     },
-  });
-}
-
-/** S16, Références: candidates waiting for a decision, oldest first, page by page. */
-export function useInboxReferences(universeId?: string, enabled = true) {
-  return useInfiniteQuery({
-    queryKey: ["entities", "inbox", universeId ?? "all"],
-    enabled,
-    initialPageParam: null as string | null,
-    queryFn: async ({ pageParam }) =>
-      unwrap(
-        await browserApi.GET("/api/v1/capsule-items", {
-          params: {
-            query: {
-              limit: INBOX_PAGE,
-              ...(universeId ? { universe_id: universeId } : {}),
-              ...(pageParam ? { cursor: pageParam } : {}),
-            },
-          },
-        }),
-      ),
-    getNextPageParam: (page) => page.next_cursor ?? null,
   });
 }

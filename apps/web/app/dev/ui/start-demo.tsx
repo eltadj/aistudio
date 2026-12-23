@@ -78,9 +78,9 @@ export function HomePartsDemo() {
         <QuickActions pending="character" onNew={NOOP} />
       </div>
       <div className="flex flex-col gap-4 rounded-card border border-line bg-panel p-4">
-        <ToValidate references={0} changeSets={0} />
-        <ToValidate references={50} moreReferences changeSets={1} />
-        <ToValidate references={null} changeSets={null} />
+        <ToValidate counts={{ gate: 0, autopilot: 0, take: 0, canon: 0, reference: 0 }} />
+        <ToValidate counts={{ gate: 1, autopilot: 1, take: 2, canon: 1, reference: 50 }} />
+        <ToValidate counts={null} />
       </div>
     </div>
   );

@@ -5,10 +5,11 @@ import { type ReactNode, useMemo, useState } from "react";
 import { type Estimate, LaunchButton } from "@/components/lab/launch-button";
 import { PaidButton } from "@/components/lab/paid-button";
 import { Findings } from "@/components/production/findings";
+import { StoryOutline, nameIn } from "@/components/production/story-outline";
 import { Button } from "@/components/ui/button";
 import { type CanonEvent, type Names, describeEvent, withFacts } from "@/lib/canon";
 import type { CardDecision, ConflictCard, RedoCard, ScriptCard } from "@/lib/chat";
-import { type EntityRef, type Story, storyCounts } from "@/lib/episode";
+import { storyCounts } from "@/lib/episode";
 import { useStepEstimate } from "@/lib/episode-queries";
 import { useEntities } from "@/lib/queries";
 import { type BeatChange, storyDiff } from "@/lib/story-diff";
@@ -71,34 +72,6 @@ function Shell({
       </header>
       {children}
     </section>
-  );
-}
-
-const nameIn = (names: Names) => (ref: EntityRef) => names.get(ref.entity_id) ?? ref.slug;
-
-/** The whole script, short enough for the panel. */
-function StoryOutline({ story, names }: { story: Story; names: Names }) {
-  const nameOf = nameIn(names);
-  return (
-    <ol className="space-y-3" data-testid="script-outline">
-      {story.scenes.map((scene, i) => (
-        <li key={scene.scene_id} className="space-y-1.5">
-          <p className="text-xs font-semibold text-ink-muted">
-            Scène {i + 1}, {nameOf(scene.location)}
-          </p>
-          {scene.beats.map((beat) => (
-            <div key={beat.beat_id} className="space-y-0.5">
-              <p>{beat.summary}</p>
-              {beat.dialogue.map((l) => (
-                <p key={l.line_id} className="border-l-2 border-line pl-2">
-                  <span className="font-medium">{nameOf(l.speaker)}</span> : {l.text}
-                </p>
-              ))}
-            </div>
-          ))}
-        </li>
-      ))}
-    </ol>
   );
 }
 

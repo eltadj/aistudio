@@ -9,6 +9,7 @@ for them (`act` claim of the token), which may never mark or retire an anchor.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Annotated
 from uuid import UUID
@@ -643,45 +644,28 @@ async def canon_entry(
     return None if latest is None else _entry_out(entity_id, await service.read(latest))
 
 
-@router.get("/capsule-items", response_model=Page[InboxReferenceOut])
-async def list_candidates(
+async def references_out(
+    session: AsyncSession,
     request: Request,
-    session: SessionDep,
-    universe_id: UUID | None = None,
-    cursor: CursorQuery = None,
-    limit: LimitQuery = DEFAULT_LIMIT,
-) -> Page[InboxReferenceOut]:
-    """S16, Références: candidates waiting for a decision, oldest first."""
+    rows: Sequence[tuple[models.CapsuleItem, models.Asset, models.Entity]],
+) -> list[InboxReferenceOut]:
+    """Candidate references, each beside the official ones of its entity and judged against them."""
     capsules: CapsulesConfig = request.app.state.capsules_config
     measured = request.app.state.embedder is not None
-    ci, e = models.CapsuleItem, models.Entity
-    stmt = (
-        select(ci, models.Asset, e)
+    ci = models.CapsuleItem
+    anchors: dict[UUID, list[tuple[models.CapsuleItem, models.Asset]]] = {
+        entity.id: [] for _, _, entity in rows
+    }
+    found = await session.execute(
+        select(ci, models.Asset)
         .join(models.Asset, models.Asset.id == ci.asset_id)
-        .join(e, e.id == ci.entity_id)
-        .where(ci.status == "candidate", e.lifecycle != "archived")
+        .where(ci.entity_id.in_(anchors), ci.status == "approved", ci.is_anchor.is_(True))
         .order_by(ci.created_at, ci.id)
     )
-    if universe_id is not None:
-        stmt = stmt.where(e.universe_id == universe_id)
-    if (after := decode_cursor(cursor, 2)) is not None:
-        created, last_id = datetime.fromisoformat(after[0]), UUID(after[1])
-        stmt = stmt.where(
-            or_(ci.created_at > created, and_(ci.created_at == created, ci.id > last_id))
-        )
-    rows = (await session.execute(stmt.limit(limit + 1))).tuples().all()
-    anchors: dict[UUID, list[tuple[models.CapsuleItem, models.Asset]]] = {}
-    for _, _, entity in rows[:limit]:
-        if entity.id not in anchors:
-            found = await session.execute(
-                select(ci, models.Asset)
-                .join(models.Asset, models.Asset.id == ci.asset_id)
-                .where(ci.entity_id == entity.id, ci.status == "approved", ci.is_anchor.is_(True))
-                .order_by(ci.created_at, ci.id)
-            )
-            anchors[entity.id] = list(found.tuples())
+    for anchor, asset in found.all():
+        anchors[anchor.entity_id].append((anchor, asset))
     items = []
-    for item, asset, entity in rows[:limit]:
+    for item, asset, entity in rows:
         refs = [a for a, _ in anchors[entity.id] if a.embedding_model == item.embedding_model]
         scores = identity_scores([item], refs, capsules.identity_threshold)
         items.append(
@@ -702,6 +686,35 @@ async def list_candidates(
                 measured=measured,
             )
         )
+    return items
+
+
+@router.get("/capsule-items", response_model=Page[InboxReferenceOut])
+async def list_candidates(
+    request: Request,
+    session: SessionDep,
+    universe_id: UUID | None = None,
+    cursor: CursorQuery = None,
+    limit: LimitQuery = DEFAULT_LIMIT,
+) -> Page[InboxReferenceOut]:
+    """S16, Références: candidates waiting for a decision, oldest first."""
+    ci, e = models.CapsuleItem, models.Entity
+    stmt = (
+        select(ci, models.Asset, e)
+        .join(models.Asset, models.Asset.id == ci.asset_id)
+        .join(e, e.id == ci.entity_id)
+        .where(ci.status == "candidate", e.lifecycle != "archived")
+        .order_by(ci.created_at, ci.id)
+    )
+    if universe_id is not None:
+        stmt = stmt.where(e.universe_id == universe_id)
+    if (after := decode_cursor(cursor, 2)) is not None:
+        created, last_id = datetime.fromisoformat(after[0]), UUID(after[1])
+        stmt = stmt.where(
+            or_(ci.created_at > created, and_(ci.created_at == created, ci.id > last_id))
+        )
+    rows = [(r[0], r[1], r[2]) for r in (await session.execute(stmt.limit(limit + 1))).all()]
+    items = await references_out(session, request, rows[:limit])
     more = len(rows) > limit
     return Page(
         items=items,

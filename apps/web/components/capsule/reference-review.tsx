@@ -1,8 +1,17 @@
 "use client";
 
-import { Anchor, Check, ChevronLeft, ChevronRight, Film, X } from "lucide-react";
+import {
+  Anchor,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Film,
+  SquareDashedMousePointer,
+  X,
+} from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { Key } from "@/components/studio/key";
 import { LifecycleBadge } from "@/components/studio/lifecycle-badge";
 import { TagChip } from "@/components/studio/tag-chip";
 import { Thumb } from "@/components/studio/thumb";
@@ -120,14 +129,6 @@ export function useOpenReferences(
     );
 }
 
-function Key({ children }: { children: ReactNode }) {
-  return (
-    <kbd className="rounded border border-line-strong px-1 font-sans text-[0.6875rem] text-ink-muted">
-      {children}
-    </kbd>
-  );
-}
-
 /**
  * One reference under review (step 10, S9, S16): the anchors it is judged against on the left,
  * the image with its metadata and identity score, and the decision. A approves, R rejects then
@@ -211,11 +212,16 @@ export function ReviewPanel({
       ) : null,
   );
   const openLarge = () => openViewer(0);
+  // « Refaire une zone » is the viewer's tool: it opens ready to draw.
+  const canFix = item.status !== "retired" && item.asset.kind !== "audio" && !busy;
+  const fix = useCallback(() => openViewer(0, undefined, true), [openViewer]);
 
   useEffect(() => {
     if (!keyboard) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return;
+      // The viewer open over the panel has its own keys.
+      if ((event.target as HTMLElement | null)?.closest?.("[role='dialog']")) return;
       const action = reviewKey(event, rejecting);
       if (!action) return;
       switch (action.kind) {
@@ -247,6 +253,10 @@ export function ReviewPanel({
           if (!canReject || anchoring) return;
           setRejecting(true);
           break;
+        case "fix":
+          if (!canFix || rejecting || anchoring) return;
+          fix();
+          break;
         case "reason":
           setRejecting(false);
           onReject(action.reason);
@@ -264,6 +274,8 @@ export function ReviewPanel({
     asAnchor,
     canAnchor,
     canReject,
+    canFix,
+    fix,
     onApprove,
     onReject,
     onNext,
@@ -456,6 +468,12 @@ export function ReviewPanel({
                     <Anchor aria-hidden="true" />
                     Référence officielle <Key>Maj</Key>
                     <Key>A</Key>
+                  </Button>
+                )}
+                {canFix && candidate && (
+                  <Button size="sm" variant="outline" onClick={fix} data-testid="review-fix">
+                    <SquareDashedMousePointer aria-hidden="true" />
+                    Refaire une zone <Key>E</Key>
                   </Button>
                 )}
               </div>

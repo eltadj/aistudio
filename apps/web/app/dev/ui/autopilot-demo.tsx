@@ -4,13 +4,12 @@ import { useState } from "react";
 import { AutopilotCardBody } from "@/components/claude/autopilot-card";
 import { ControlCard } from "@/components/frame/job-controls";
 import { EnvelopeBox } from "@/components/lab/autopilot/envelope-box";
-import { InboxStopsView } from "@/components/lab/autopilot/inbox-stops";
 import { RunBar } from "@/components/lab/autopilot/run-bar";
 import type { AutopilotEstimate, AutopilotRun, StopReason } from "@/lib/autopilot";
 
 const noop = () => {};
 const AT = "2026-12-22T10:00:00Z";
-const NOW = Date.parse("2026-12-22T10:20:00Z");
+export const NOW = Date.parse("2026-12-22T10:20:00Z");
 
 const ESTIMATE: AutopilotEstimate = {
   steps: [
@@ -79,7 +78,7 @@ const stopped = (
   ...patch,
 });
 
-const RUNS: [string, AutopilotRun][] = [
+export const RUNS: [string, AutopilotRun][] = [
   ["Au travail", RUN],
   ["En pause, avec une consigne", { ...RUN, status: "paused", instruction: "une casquette rouge" }],
   [
@@ -172,11 +171,6 @@ export function AutopilotDemo() {
         />
         <AutopilotCardBody run={RUNS[2]![1]} reason="references" />
       </div>
-      <InboxStopsView
-        runs={[RUNS[2]![1], { ...RUNS[2]![1], id: "demo-ready", ready: true }]}
-        now={NOW}
-        hrefOf={() => "/dev/ui"}
-      />
     </div>
   );
 }

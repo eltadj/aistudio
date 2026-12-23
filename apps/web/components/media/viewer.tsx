@@ -78,6 +78,7 @@ export function Viewer({
   onCloseAutoFocus,
   actions,
   compareWith = null,
+  zoning = false,
 }: {
   items: readonly MediaItem[];
   index: number | null;
@@ -90,6 +91,8 @@ export function Viewer({
   actions?: (item: MediaItem) => ReactNode;
   /** Opens on the comparison of this item with the one shown. */
   compareWith?: string | null;
+  /** Opens ready to draw the zone to change. */
+  zoning?: boolean;
 }) {
   const item = index !== null ? items[index] : undefined;
   const [info, setInfo] = useState(true);
@@ -184,6 +187,7 @@ export function Viewer({
               previous={index > 0 ? () => go(-1) : null}
               next={index < items.length - 1 ? () => go(1) : null}
               actions={actions?.(item)}
+              zoning={zoning}
               fullscreen={fullscreen}
               onToggleFullscreen={toggleFullscreen}
               several={items.length > 1}
@@ -223,6 +227,7 @@ function ViewerBody({
   previous,
   next,
   actions,
+  zoning,
   fullscreen,
   onToggleFullscreen,
   several,
@@ -241,6 +246,7 @@ function ViewerBody({
   previous: (() => void) | null;
   next: (() => void) | null;
   actions?: ReactNode;
+  zoning: boolean;
   fullscreen: boolean;
   onToggleFullscreen: () => void;
   /** More than one item: comparison and the overview make sense. */
@@ -258,7 +264,7 @@ function ViewerBody({
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   // Null: no zone is being drawn.
-  const [zone, setZone] = useState<Zone | null>(null);
+  const [zone, setZone] = useState<Zone | null>(zoning ? NO_ZONE : null);
   const zonable =
     !stage && item.kind !== "audio" && Boolean(item.assetId && item.width && item.height);
   const drawing = zonable ? zone : null;

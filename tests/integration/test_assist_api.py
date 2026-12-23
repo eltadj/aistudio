@@ -527,7 +527,7 @@ async def test_an_image_is_compared_with_the_approved_references_aspect_by_aspec
     body = {"action": "compare_identity", "entity_id": zoe["id"], "asset_id": str(compared.id)}
     r = await lab.api.post("/assist/estimate", json=body)
     assert r.status_code == 422, r.text  # nothing approved yet: nothing to compare with
-    assert "no approved image reference" in r.json()["detail"]
+    assert "Aucune autre image validée" in r.json()["detail"]
 
     async with db.session() as s:
         entity_id = uuid.UUID(zoe["id"])

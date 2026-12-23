@@ -97,11 +97,11 @@ test("a draft proposed for the canon is approved from « À valider », then lea
   await page.getByTestId("to-validate-canon").getByRole("link").click();
   await expect(page).toHaveURL(/\/inbox\?tab=canon$/);
   const proposal = page.getByTestId("canon-proposal");
-  await expect(proposal).toContainText("Le quai veut entrer au canon");
+  await expect(page.getByTestId("review-title")).toHaveText("Le quai veut entrer au canon");
   await expect(proposal.locator("img")).toHaveAttribute("src", new RegExp(mira.thumbnail_asset_id));
-  await proposal.getByTestId("approve-proposal").click();
-  await expect(page.getByTestId("toast")).toContainText("Le quai est au canon");
-  await expect(page.getByTestId("canon-inbox-empty")).toBeVisible();
+  await page.getByTestId("approve-proposal").click();
+  await expect(page.getByTestId("review-said")).toHaveText("Le quai est au canon");
+  await expect(page.getByTestId("inbox-empty")).toBeVisible();
   await expect(page.getByTestId("inbox-count")).toHaveCount(0);
   const { entity } = await api<{ entity: { lifecycle: string } }>(
     page,

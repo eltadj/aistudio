@@ -835,16 +835,19 @@ test.describe("component gallery: references and capsule", () => {
     await expect(unmeasured.getByRole("button", { name: /sans score/ })).toBeVisible();
   });
 
-  test("inbox: candidates judged against their anchors, picked from the queue; empty queue", async ({
+  test("« À valider »: one decision of each kind, its reasons, the queue, and nothing left", async ({
     page,
   }) => {
-    const section = page.getByTestId("section-capsule-inbox");
-    const queue = section.getByTestId("inbox-references");
-    await expect(queue).toHaveAttribute("data-count", "2");
-    await expect(queue.getByTestId("inbox-entity")).toContainText("Arthur Penn");
-    await queue.getByTestId("inbox-item").nth(1).click();
-    await expect(queue.getByTestId("inbox-entity")).toContainText("Mira");
-    await expect(queue.getByTestId("identity-gauge")).toHaveAttribute("data-below", "true");
+    const section = page.getByTestId("section-review-queue");
+    await expect(section.getByTestId("review-item")).toHaveCount(8);
+    await expect(section.getByTestId("reject-reason")).toHaveCount(9);
+    await expect(section.getByTestId("decision-confirm")).toContainText("Publier l’épisode 14 ?");
+    const waiting = section.getByTestId("inbox-item");
+    await waiting.nth(1).click();
+    await expect(waiting.nth(1)).toHaveAttribute("aria-pressed", "true");
+    const canon = section.locator('[data-testid="review-item"][data-kind="canon"]');
+    await canon.getByTestId("refuse-proposal").click();
+    await expect(canon.getByTestId("reject-reason").first()).toContainText("Contredit l’histoire");
     await expect(section.getByTestId("inbox-empty")).toBeVisible();
   });
 });
@@ -1209,6 +1212,5 @@ test.describe("component gallery: Autopilot", () => {
       bars.nth(5).getByRole("button", { name: "Vérifier les références" }),
     ).toBeVisible();
     await expect(bars.nth(0).getByRole("button", { name: /^Planche en cours/ })).toBeVisible();
-    await expect(section.getByTestId("inbox-stop")).toHaveCount(2);
   });
 });

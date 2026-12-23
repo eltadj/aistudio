@@ -19,7 +19,6 @@ import { EpisodeCard } from "@/components/production/episode-card";
 import { Thumb } from "@/components/studio/thumb";
 import { Button } from "@/components/ui/button";
 import { assetContentUrl } from "@/lib/browser-api";
-import { useInboxReferences } from "@/lib/capsule-queries";
 import { initials } from "@/lib/entity";
 import {
   EPISODE_TABS,
@@ -46,7 +45,9 @@ import { useCreateExploration, useExplorations } from "@/lib/lab-queries";
 import { formatDuration, mediaRatio } from "@/lib/media";
 import { useUniverses } from "@/lib/queries";
 import { greeting, loglineOf } from "@/lib/start";
-import { usePendingChangeSets, useRecentGenerations } from "@/lib/start-queries";
+import { REVIEW_TABS, type ReviewCounts, waitingLabel } from "@/lib/review";
+import { useReviewCounts } from "@/lib/review-queries";
+import { useRecentGenerations } from "@/lib/start-queries";
 import { cn } from "@/lib/utils";
 
 const RESUME = 4; // the last one large, then three others
@@ -102,36 +103,14 @@ export function QuickActions({
 }
 
 // ------------------------------------------------------------------ to validate
-export function ToValidate({
-  references,
-  moreReferences = false,
-  changeSets,
-}: {
-  references: number | null;
-  /** More references than counted (another page). */
-  moreReferences?: boolean;
-  changeSets: number | null;
-}) {
-  const lines = [
-    {
-      key: "references",
-      count: references,
-      more: moreReferences,
-      label: (n: number) => (n > 1 ? "références à valider" : "référence à valider"),
-      href: "/inbox",
-    },
-    {
-      key: "canon",
-      count: changeSets,
-      more: false,
-      label: (n: number) =>
-        n > 1 ? "entrées au canon à approuver" : "entrée au canon à approuver",
-      href: "/inbox?tab=canon",
-    },
-  ].filter((l) => (l.count ?? 0) > 0);
-  if (references === null || changeSets === null) {
+/** What waits for a decision, one line per kind, in the order the queue asks. */
+export function ToValidate({ counts }: { counts: ReviewCounts | null }) {
+  if (counts === null) {
     return <p className="rounded-card bg-panel px-4 py-3 text-sm text-ink-muted">Chargement…</p>;
   }
+  const lines = REVIEW_TABS.flatMap((tab) =>
+    tab.kind && counts[tab.kind] > 0 ? [{ tab, kind: tab.kind, n: counts[tab.kind] }] : [],
+  );
   if (lines.length === 0) {
     return (
       <p
@@ -144,18 +123,14 @@ export function ToValidate({
   }
   return (
     <ul className="flex flex-col gap-3">
-      {lines.map((l) => (
-        <li key={l.key} data-testid={`to-validate-${l.key}`}>
+      {lines.map(({ tab, kind, n }) => (
+        <li key={tab.key} data-testid={`to-validate-${tab.key}`}>
           <Link
-            href={l.href}
+            href={`/inbox?tab=${tab.key}`}
             className="flex items-center justify-between gap-2 rounded-card bg-candidate-soft px-4 py-3.5 text-sm font-medium hover:outline-1 hover:outline-candidate"
           >
             <span>
-              <span className="font-medium tabular-nums">
-                {l.count}
-                {l.more ? "+" : ""}
-              </span>{" "}
-              {l.label(l.count!)}
+              <span className="font-medium tabular-nums">{n}</span> {waitingLabel(kind, n)}
             </span>
             <ArrowRight aria-hidden="true" className="size-4 text-candidate" />
           </Link>
@@ -383,8 +358,7 @@ export function HomeScreen() {
   const [pending, setPending] = useState<StartKind | null>(null);
   const create = useCreateExploration(universeId ?? undefined);
   const explorations = useExplorations(universeId ?? undefined, { kind: null, archived: false });
-  const references = useInboxReferences(universeId ?? undefined, Boolean(universeId));
-  const changeSets = usePendingChangeSets(universeId);
+  const waiting = useReviewCounts(universeId, Boolean(universeId));
   const recent = useRecentGenerations(universeId);
   const episodes = useEpisodes(universeId ?? undefined);
   // The visitor's clock, not the server's: « Bonjour » until hydrated.
@@ -432,7 +406,6 @@ export function HomeScreen() {
       onError: () => setPending(null),
     });
   };
-  const firstPage = references.data?.pages[0];
   // Episodes under way and explorations, what was worked on last first.
   const [last, ...others] = [
     ...(episodes.data?.episodes ?? [])
@@ -485,11 +458,7 @@ export function HomeScreen() {
         </section>
         <div className="flex min-w-0 flex-col gap-3">
           <section aria-label="À valider" data-testid="home-to-validate">
-            <ToValidate
-              references={firstPage ? firstPage.items.length : null}
-              moreReferences={Boolean(firstPage?.next_cursor)}
-              changeSets={changeSets.data ? changeSets.data.length : null}
-            />
+            <ToValidate counts={waiting.data ?? null} />
           </section>
           {others.length > 0 && (
             <ul className="flex flex-col gap-3" aria-label="Autres projets en cours">

@@ -1,7 +1,7 @@
 "use client";
 
 import { Wrench } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { PaidButton } from "@/components/lab/paid-button";
 import { CostChip } from "@/components/studio/cost-chip";
 import { Button } from "@/components/ui/button";
@@ -70,13 +70,24 @@ export function RepairTake({
   episodeId,
   take,
   lines,
+  open: opened,
+  onOpenChange,
+  onLaunched,
+  trigger,
 }: {
   episodeId: string;
   take: Take;
   lines: readonly Line[];
+  /** Opened from outside too: a key of « À valider ». */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  onLaunched?: () => void;
+  trigger?: ReactNode;
 }) {
   const id = useId();
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = opened ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const repairs = useRepairs(episodeId, open ? take.id : null);
@@ -91,10 +102,12 @@ export function RepairTake({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" data-testid="repair-open">
-          <Wrench aria-hidden="true" />
-          Réparer
-        </Button>
+        {trigger ?? (
+          <Button variant="outline" data-testid="repair-open">
+            <Wrench aria-hidden="true" />
+            Réparer
+          </Button>
+        )}
       </PopoverTrigger>
       <PopoverContent
         side="top"
@@ -153,16 +166,17 @@ export function RepairTake({
               }}
               pending={launch.isPending}
               onLaunch={(usd) =>
-                launch.mutate(
-                  { takeId: take.id, option: chosen, note: note.trim(), usd },
-                  {
-                    onSuccess: () => {
+                void launch
+                  .mutateAsync({ takeId: take.id, option: chosen, note: note.trim(), usd })
+                  .then(
+                    () => {
                       setOpen(false);
                       setNote("");
                       setPicked(null);
+                      onLaunched?.();
                     },
-                  },
-                )
+                    () => undefined, // shown below
+                  )
               }
             />
             {launch.isError && (

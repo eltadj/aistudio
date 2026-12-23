@@ -112,7 +112,7 @@ export const STORY: Story = {
   ],
 };
 
-const EPISODE: Episode = {
+export const EPISODE: Episode = {
   ...CARD,
   workflow_id: "",
   target_seconds: 30,
@@ -129,13 +129,13 @@ const EPISODE: Episode = {
   behind: 0,
 };
 
-const CHANGES = [
+export const CHANGES = [
   { type: "FactDeclared", fact_id: "f", statement: "Une lettre était cachée.", truth: true },
   { type: "KnowledgeGained", character_id: "mira", fact_id: "f", belief: true },
   { type: "ThreadOpened", thread_id: "t", setup: "Qui a écrit la lettre ?" },
 ] as unknown as CanonEvent[];
 
-const FINDINGS: Episode["findings"] = [
+export const FINDINGS: Episode["findings"] = [
   {
     rule_id: "gus-cannot-climb",
     severity: "blocker",
@@ -228,9 +228,9 @@ const FAILED = {
   hint: "Reformulez le plan, puis redessinez-le.",
   retryable: false,
 };
-const DRAWN = [1, 2, 3].map((n) => shot(n, { image: asset(`still-${n - 1}`, 720, 1280) }));
+export const DRAWN = [1, 2, 3].map((n) => shot(n, { image: asset(`still-${n - 1}`, 720, 1280) }));
 
-const take = (status: Take["status"], over: Partial<Take> = {}): Take => ({
+export const take = (status: Take["status"], over: Partial<Take> = {}): Take => ({
   id: `take-${status}`,
   unit_id: "unit",
   generation_id: "g",
@@ -279,7 +279,7 @@ function clip(over: Partial<Clip> = {}, status = "planned"): Clip {
     ...over,
   };
 }
-const defect = (over: Partial<Defect> = {}): Defect => ({
+export const defect = (over: Partial<Defect> = {}): Defect => ({
   id: "defect-1",
   code: "MISSING_ENTITY",
   severity: "high",
@@ -294,7 +294,7 @@ const defect = (over: Partial<Defect> = {}): Defect => ({
   status: "open",
   ...over,
 });
-const HAND = defect({
+export const HAND = defect({
   id: "defect-2",
   code: "ARTIFACT",
   sure: false,
@@ -320,7 +320,7 @@ const WAYS: RepairOption[] = [
   ...way,
   estimated_usd: usd,
 }));
-const srcOf = (id: string) => STILLS[Number(id.split("-")[1])] ?? STILLS[0]!;
+export const srcOf = (id: string) => STILLS[Number(id.split("-")[1])] ?? STILLS[0]!;
 
 /** S13 and the home: how an episode starts, waits, stops. */
 export function EpisodeListDemo() {

@@ -3,6 +3,7 @@ every paid step priced first (docs/plan.md 16)."""
 
 from __future__ import annotations
 
+import asyncio
 import re
 import uuid
 from typing import Any
@@ -125,6 +126,12 @@ class Desk:
 @pytest.fixture
 def desk(studio: Studio, migrated_url: str) -> Desk:
     return Desk(studio, migrated_url)
+
+
+async def test_episodes_created_together_have_their_own_number(desk: Desk) -> None:
+    path = f"/universes/{desk.studio.universe_id}/episodes"
+    made = await asyncio.gather(*(desk.ok("POST", path, intent=f"idée {n}") for n in range(3)))
+    assert sorted(m["number"] for m in made) == [13, 14, 15]
 
 
 async def test_from_the_intent_to_the_canon(desk: Desk) -> None:

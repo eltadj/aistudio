@@ -20,7 +20,8 @@ import {
   activeSpace,
   spaceHref,
 } from "@/lib/spaces";
-import { useInboxCount } from "@/lib/start-queries";
+import { waitingCount } from "@/lib/review";
+import { useReviewCounts } from "@/lib/review-queries";
 import { cn } from "@/lib/utils";
 import { useFrame } from "./frame-provider";
 
@@ -41,11 +42,12 @@ const ICONS: Record<SpaceId, LucideIcon> = {
 export function Rail() {
   const { universe, universeId } = useFrame();
   const active = activeSpace(usePathname());
-  const waiting = useInboxCount(universeId);
+  const counts = useReviewCounts(universeId, Boolean(universeId));
+  const waiting = counts.data ? waitingCount(counts.data) : 0;
   const item = (space: Space) => {
     const Icon = ICONS[space.id];
     const href = spaceHref(space, universe);
-    const count = space.id === "inbox" ? waiting.count : 0;
+    const count = space.id === "inbox" ? waiting : 0;
     const box =
       "relative flex h-14 flex-col items-center justify-center gap-1 rounded-card text-[0.6875rem] leading-none";
     const body = (
@@ -59,7 +61,6 @@ export function Rail() {
             className="absolute top-1 right-3.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-candidate px-1 text-[0.6875rem] font-bold text-canvas tabular-nums"
           >
             {count}
-            {waiting.more && "+"}
           </span>
         )}
       </>
@@ -72,9 +73,7 @@ export function Rail() {
             data-space={space.id}
             aria-current={active === space.id ? "page" : undefined}
             title={
-              count > 0
-                ? `${count}${waiting.more ? "+" : ""} à valider (G puis V)`
-                : `G puis ${space.key.toUpperCase()}`
+              count > 0 ? `${count} à valider (G puis V)` : `G puis ${space.key.toUpperCase()}`
             }
             className={cn(
               box,

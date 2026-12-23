@@ -2795,7 +2795,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 
 | ID | Tâche | Critères d’acceptation |
 | --- | --- | --- |
-| M7-01 *(révisé)* | Boîte de validation S16 complète : onglets Références, Canon, Prises, Portes, Arrêts Autopilot ; raccourcis clavier, chips de raison | Playwright : 10 items de types mélangés traités au clavier seul |
+| M7-01 *(révisé)* | Boîte de validation S16 complète : onglets Références, Canon, Prises, Portes, Arrêts Autopilot ; raccourcis clavier, chips de raison | Playwright : 10 items de types mélangés traités au clavier seul. État : livré le 23 décembre 2026 |
 | M7-02 *(révisé)* | Notes par zone et temps sur une prise (composant de zone de L2-03) → défaut manuel → réparation | Une note crée un défaut et lance la réparation |
 | M7-03 *(révisé)* | Page de plan S15 : prises côte à côte, courbe de dérive, piste de défauts, tiroir de lignage, surcharges de références, « Adopter une génération du Lab » (`POST /takes/adopt`) | Requête exacte et références visibles pour chaque prise ; une génération adoptée passe par la QC et garde son lignage vers l’exploration |
 | M7-04 *(révisé)* | Univers S12 : carte de l’histoire, chronologie du canon avec versions de capsule ; diffs de canon dans S16 | Fils ouverts affichés ; approbation d’un diff |

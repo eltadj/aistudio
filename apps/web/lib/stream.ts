@@ -107,12 +107,14 @@ export function invalidations(type: StreamEventType, message: StreamMessage): Qu
         ...(message.universe_id ? [["universes", message.universe_id, "entities"]] : []),
         ...(entityId ? [["entities", entityId]] : []),
         ["mentions"],
+        ["review"],
       ];
     case "output.added":
       // A new reference changes the entity's card in the library too.
       return entityId
         ? [
             ["entities", entityId, "capsule"],
+            ["review"],
             ...(message.universe_id ? [["universes", message.universe_id, "entities"]] : []),
           ]
         : [["generations"]];
@@ -129,12 +131,14 @@ export function invalidations(type: StreamEventType, message: StreamMessage): Qu
     }
     case "workflow.progress":
       // A step of the Autopilot, or an episode that moved (M5-03).
-      return text(message.data.episode_id) ? [["episodes"], ["budget"]] : [["autopilot"]];
+      return text(message.data.episode_id)
+        ? [["episodes"], ["budget"], ["review"]]
+        : [["autopilot"]];
     case "take.updated":
-      return [["episodes"]];
+      return [["episodes"], ["review"]];
     case "autopilot.stopped":
       // It may have stopped after Claude's own work: the profile, the chosen concept.
-      return [["autopilot"], ["explorations"], ["entities"], ["chat"], ["budget"]];
+      return [["autopilot"], ["explorations"], ["entities"], ["chat"], ["budget"], ["review"]];
     case "job.progress":
       return [];
   }
@@ -186,6 +190,7 @@ export function resyncKeys(universeId: string | null): QueryKey[] {
     ["episodes"],
     ["budget"],
     ["mentions"],
+    ["review"],
     ...(universeId ? [["universes", universeId, "entities"]] : []),
   ];
 }

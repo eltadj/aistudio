@@ -9,18 +9,11 @@ import { AddReferenceForm, type ReferenceTarget } from "@/components/capsule/add
 import { CapsuleCard } from "@/components/capsule/capsule-card";
 import { IdentityAnalysisView } from "@/components/capsule/identity-analysis";
 import { IdentityGauge } from "@/components/capsule/identity-gauge";
-import { InboxReferencesView } from "@/components/capsule/inbox-references";
 import { ProposalTray } from "@/components/capsule/proposal-tray";
 import { ReferenceBoard } from "@/components/capsule/reference-board";
 import { type AssetSrc, ReviewPanel } from "@/components/capsule/reference-review";
 import { LaunchButton } from "@/components/lab/launch-button";
-import type {
-  CapsuleBuild,
-  CapsuleCheck,
-  CapsuleItem,
-  IdentityComparison,
-  InboxReference,
-} from "@/lib/capsule";
+import type { CapsuleBuild, CapsuleCheck, CapsuleItem, IdentityComparison } from "@/lib/capsule";
 import type { Asset } from "@/lib/lab";
 import { AT, asset, estimate, fingerprint, output } from "./lab-demo";
 import { toneUrl } from "./voice-demo";
@@ -547,82 +540,6 @@ export function CapsuleCardDemo() {
         }
         generate={null}
         srcOf={capsuleSrc}
-      />
-    </div>
-  );
-}
-
-// ------------------------------------------------------------------ inbox
-const MIRA = asset("asset-mira", 768, 1024);
-COLOURS.set(MIRA.id, "#c97a3a|2");
-
-const INBOX: InboxReference[] = [
-  {
-    item: RIGHT,
-    entity: {
-      id: "arthur",
-      universe_id: "u",
-      name: "Arthur Penn",
-      slug: "arthur-penn",
-      kind: "character",
-      lifecycle: "draft",
-    },
-    anchors: [ANCHOR.asset],
-    identity: 0.91,
-    below: false,
-    threshold: 0.75,
-    measured: true,
-  },
-  {
-    item: { ...PROFILE_RIGHT, entity_id: "mira", asset: { ...MIRA, id: "asset-mira-2" } },
-    entity: {
-      id: "mira",
-      universe_id: "u",
-      name: "Mira",
-      slug: "mira",
-      kind: "character",
-      lifecycle: "canonical",
-    },
-    anchors: [MIRA],
-    identity: 0.41,
-    below: true,
-    threshold: 0.75,
-    measured: true,
-  },
-];
-COLOURS.set("asset-mira-2", `${STRANGER}|4`);
-
-export function InboxDemo() {
-  const [picked, setPicked] = useState<string | null>(null);
-  return (
-    <div className="flex flex-col gap-4">
-      <InboxReferencesView
-        items={INBOX}
-        picked={picked}
-        onPick={setPicked}
-        universeSlug={() => undefined}
-        busy={false}
-        error={null}
-        hasMore={false}
-        onMore={noop}
-        srcOf={capsuleSrc}
-        keyboard={false}
-        onApprove={noop}
-        onAnchor={noop}
-        onReject={noop}
-      />
-      <InboxReferencesView
-        items={[]}
-        picked={null}
-        onPick={noop}
-        universeSlug={() => undefined}
-        busy={false}
-        error={null}
-        hasMore={false}
-        onMore={noop}
-        onApprove={noop}
-        onAnchor={noop}
-        onReject={noop}
       />
     </div>
   );

@@ -142,10 +142,10 @@ test("the Autopilot goes from a description to a sheet, stops for the person and
   await expect(page.getByTestId("next-bar")).toHaveCount(0);
   await shot(page, info, "3-arret");
   await page.goto("/inbox?tab=autopilot");
-  const waiting = page.getByTestId("inbox-stop").filter({ hasText: "Arthur Penn" }).first();
-  await expect(waiting).toHaveAttribute("data-reason", "references");
+  await expect(page.getByTestId("review-title")).toHaveText("Arthur Penn");
+  await expect(page.getByTestId("inbox-stop")).toHaveAttribute("data-reason", "references");
   await shot(page, info, "4-validation");
-  await waiting.getByRole("link", { name: "Ouvrir" }).click();
+  await page.getByRole("button", { name: /^Voir la planche/ }).click();
   await expect(page).toHaveURL(new RegExp(`/lab/${id}\\?step=7`));
 
   // One image validated: it can go on, and proposes voices.

@@ -2108,6 +2108,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/review-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Review Queue
+         * @description What holds the studio back first (gates, Autopilot stops), then the clips, the canon and
+         *     the references; the oldest first within a kind.
+         */
+        get: operations["review_queue_api_v1_review_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/review-queue/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review Counts */
+        get: operations["review_counts_api_v1_review_queue_counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reviews": {
         parameters: {
             query?: never;
@@ -2846,6 +2884,35 @@ export interface components {
              */
             usd: number;
         };
+        /**
+         * AutopilotReviewOut
+         * @description A journey the Autopilot stopped in.
+         */
+        AutopilotReviewOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "autopilot";
+            run: components["schemas"]["AutopilotRunOut"];
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Thumbnail Asset Id */
+            thumbnail_asset_id: string | null;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
         /** AutopilotRunOut */
         AutopilotRunOut: {
             /** Actions */
@@ -3122,6 +3189,35 @@ export interface components {
             manifest_asset_id: string | null;
             /** @description An outfit's: who gets it in their capsule, and its version */
             wearer?: components["schemas"]["WearerOut"] | null;
+        };
+        /**
+         * CanonReviewOut
+         * @description A change of the canon.
+         */
+        CanonReviewOut: {
+            change_set: components["schemas"]["ChangeSetOut"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "canon";
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Thumbnail Asset Id */
+            thumbnail_asset_id: string | null;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
         };
         /**
          * CanonizeIn
@@ -5597,6 +5693,42 @@ export interface components {
              */
             shots: string[];
         };
+        /**
+         * GateReviewOut
+         * @description A gate of an episode: its script, its animatic, or its film.
+         */
+        GateReviewOut: {
+            episode: components["schemas"]["EpisodeOut"];
+            /** @description The animatic, or the montage; none for a script */
+            film: components["schemas"]["AssetOut"] | null;
+            /**
+             * Gate
+             * @enum {string}
+             */
+            gate: "script" | "animatic" | "final";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "gate";
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Thumbnail Asset Id */
+            thumbnail_asset_id: string | null;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
         /** GenerationCardOut */
         GenerationCardOut: {
             /** Backend Id */
@@ -7974,6 +8106,35 @@ export interface components {
             message: string;
         };
         /**
+         * ReferenceReviewOut
+         * @description A candidate reference and what it is judged against.
+         */
+        ReferenceReviewOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "reference";
+            reference: components["schemas"]["InboxReferenceOut"];
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Thumbnail Asset Id */
+            thumbnail_asset_id: string | null;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
+        /**
          * Region
          * @description Area targeted by an edit: a normalised box or a mask, and a time range for a video.
          */
@@ -8163,6 +8324,34 @@ export interface components {
             type: "Retcon";
         };
         /**
+         * ReviewCountsOut
+         * @description How many decisions wait, by kind.
+         */
+        ReviewCountsOut: {
+            /** Autopilot */
+            autopilot: number;
+            /** Canon */
+            canon: number;
+            /** Gate */
+            gate: number;
+            /** Reference */
+            reference: number;
+            /** Take */
+            take: number;
+        };
+        /** ReviewEpisodeOut */
+        ReviewEpisodeOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /** Title */
+            title: string;
+        };
+        /**
          * ReviewIn
          * @description A person's word on something the studio made.
          */
@@ -8189,6 +8378,32 @@ export interface components {
              * @enum {string}
              */
             verdict: "accept" | "reject";
+        };
+        /** ReviewQueueOut */
+        ReviewQueueOut: {
+            /** @description Of the whole queue, whatever `kind` asks */
+            counts: components["schemas"]["ReviewCountsOut"];
+            /**
+             * Items
+             * @description In the order to decide them
+             */
+            items: (components["schemas"]["GateReviewOut"] | components["schemas"]["AutopilotReviewOut"] | components["schemas"]["TakeReviewOut"] | components["schemas"]["CanonReviewOut"] | components["schemas"]["ReferenceReviewOut"])[];
+            /**
+             * More
+             * @description Others follow, shown once these are decided
+             */
+            more: boolean;
+        };
+        /**
+         * ReviewShotOut
+         * @description A shot of the clip, as the storyboard draws it.
+         */
+        ReviewShotOut: {
+            /** Description */
+            description: string;
+            image: components["schemas"]["AssetOut"] | null;
+            /** Key */
+            key: string;
         };
         /** RulesIn */
         RulesIn: {
@@ -9398,6 +9613,51 @@ export interface components {
              * @description Null: nobody could tell yet
              */
             succeeded: boolean | null;
+        };
+        /**
+         * TakeReviewOut
+         * @description A clip to look at: its last take, beside what was drawn.
+         */
+        TakeReviewOut: {
+            /** Aspect */
+            aspect: string;
+            episode: components["schemas"]["ReviewEpisodeOut"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "take";
+            /** Lines */
+            lines: components["schemas"]["DialogueLine"][];
+            /**
+             * Number
+             * @description Which take of the clip this is
+             */
+            number: number;
+            /** Shots */
+            shots: components["schemas"]["ReviewShotOut"][];
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            take: components["schemas"]["TakeOut"];
+            /** Thumbnail Asset Id */
+            thumbnail_asset_id: string | null;
+            /** Total */
+            total: number;
+            /** Unit Key */
+            unit_key: string;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
         };
         /** TextSegment */
         TextSegment: {
@@ -15371,6 +15631,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReferencePlanOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    review_queue_api_v1_review_queue_get: {
+        parameters: {
+            query?: {
+                /** @description Of this universe only */
+                universe_id?: string | null;
+                /** @description Of this kind only */
+                kind?: ("gate" | "autopilot" | "take" | "canon" | "reference") | null;
+                /** @description This one first, if it still waits */
+                item?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewQueueOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    review_counts_api_v1_review_queue_counts_get: {
+        parameters: {
+            query?: {
+                /** @description Of this universe only */
+                universe_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewCountsOut"];
                 };
             };
             /** @description Client error */

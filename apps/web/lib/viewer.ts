@@ -20,6 +20,8 @@ interface ViewerState {
   actions: ViewerActions | null;
   /** Opened on the comparison of this item with the one shown. */
   compareWith: string | null;
+  /** Opened ready to draw a zone to change (E on a reference, M7-01). */
+  zoning: boolean;
   /** The component that opened it, the only one that refreshes it. */
   owner: string | null;
   open: (
@@ -28,6 +30,7 @@ interface ViewerState {
     index: number,
     actions?: ViewerActions,
     compareWith?: string | null,
+    zoning?: boolean,
   ) => void;
   refresh: (owner: string, items: readonly MediaItem[], actions?: ViewerActions) => void;
   setIndex: (index: number) => void;
@@ -39,8 +42,9 @@ export const useViewerStore = create<ViewerState>()((set, get) => ({
   index: null,
   actions: null,
   compareWith: null,
+  zoning: false,
   owner: null,
-  open: (owner, items, index, actions, compareWith) => {
+  open: (owner, items, index, actions, compareWith, zoning) => {
     if (items.length === 0) return;
     set({
       owner,
@@ -48,6 +52,7 @@ export const useViewerStore = create<ViewerState>()((set, get) => ({
       index: Math.max(0, Math.min(index, items.length - 1)),
       actions: actions ?? null,
       compareWith: compareWith ?? null,
+      zoning: zoning ?? false,
     });
   },
   refresh: (owner, items, actions) => {
@@ -67,8 +72,8 @@ export const useViewerStore = create<ViewerState>()((set, get) => ({
   close: () => set({ index: null, owner: null }),
 }));
 
-/** Returns `open(index, compareWith?)`: the viewer on `items[index]`, beside the item
- * `compareWith` when given, kept current while open. */
+/** Returns `open(index, compareWith?, zoning?)`: the viewer on `items[index]`, beside the item
+ * `compareWith` when given, ready to draw a zone with `zoning`, kept current while open. */
 export function useViewer(items: readonly MediaItem[], actions?: ViewerActions) {
   const owner = useId();
   const open = useViewerStore((s) => s.open);
@@ -82,7 +87,8 @@ export function useViewer(items: readonly MediaItem[], actions?: ViewerActions) 
     [owner],
   );
   return useCallback(
-    (index: number, compareWith?: string) => open(owner, items, index, actions, compareWith),
+    (index: number, compareWith?: string, zoning?: boolean) =>
+      open(owner, items, index, actions, compareWith, zoning),
     [open, owner, items, actions],
   );
 }

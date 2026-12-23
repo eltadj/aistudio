@@ -426,6 +426,56 @@
         "title": "AutopilotEstimateOut",
         "type": "object"
       },
+      "AutopilotReviewOut": {
+        "description": "A journey the Autopilot stopped in.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "autopilot",
+            "default": "autopilot",
+            "title": "Kind",
+            "type": "string"
+          },
+          "run": {
+            "$ref": "#/components/schemas/AutopilotRunOut"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "thumbnail_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Asset Id"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "universe_id",
+          "since",
+          "thumbnail_asset_id",
+          "run"
+        ],
+        "title": "AutopilotReviewOut",
+        "type": "object"
+      },
       "AutopilotRunOut": {
         "properties": {
           "actions": {
@@ -1027,6 +1077,56 @@
           "gaps"
         ],
         "title": "CanonEntryOut",
+        "type": "object"
+      },
+      "CanonReviewOut": {
+        "description": "A change of the canon.",
+        "properties": {
+          "change_set": {
+            "$ref": "#/components/schemas/ChangeSetOut"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "canon",
+            "default": "canon",
+            "title": "Kind",
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "thumbnail_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Asset Id"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "universe_id",
+          "since",
+          "thumbnail_asset_id",
+          "change_set"
+        ],
+        "title": "CanonReviewOut",
         "type": "object"
       },
       "CanonizeIn": {
@@ -6762,6 +6862,78 @@
         "title": "GateIn",
         "type": "object"
       },
+      "GateReviewOut": {
+        "description": "A gate of an episode: its script, its animatic, or its film.",
+        "properties": {
+          "episode": {
+            "$ref": "#/components/schemas/EpisodeOut"
+          },
+          "film": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The animatic, or the montage; none for a script"
+          },
+          "gate": {
+            "enum": [
+              "script",
+              "animatic",
+              "final"
+            ],
+            "title": "Gate",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "gate",
+            "default": "gate",
+            "title": "Kind",
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "thumbnail_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Asset Id"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "universe_id",
+          "since",
+          "thumbnail_asset_id",
+          "gate",
+          "episode",
+          "film"
+        ],
+        "title": "GateReviewOut",
+        "type": "object"
+      },
       "GenerationCardOut": {
         "additionalProperties": false,
         "properties": {
@@ -12441,6 +12613,56 @@
         "title": "ReferenceProblemOut",
         "type": "object"
       },
+      "ReferenceReviewOut": {
+        "description": "A candidate reference and what it is judged against.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "reference",
+            "default": "reference",
+            "title": "Kind",
+            "type": "string"
+          },
+          "reference": {
+            "$ref": "#/components/schemas/InboxReferenceOut"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "thumbnail_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Asset Id"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "universe_id",
+          "since",
+          "thumbnail_asset_id",
+          "reference"
+        ],
+        "title": "ReferenceReviewOut",
+        "type": "object"
+      },
       "Region": {
         "additionalProperties": false,
         "description": "Area targeted by an edit: a normalised box or a mask, and a time range for a video.",
@@ -12884,6 +13106,64 @@
         "title": "Retcon",
         "type": "object"
       },
+      "ReviewCountsOut": {
+        "description": "How many decisions wait, by kind.",
+        "properties": {
+          "autopilot": {
+            "title": "Autopilot",
+            "type": "integer"
+          },
+          "canon": {
+            "title": "Canon",
+            "type": "integer"
+          },
+          "gate": {
+            "title": "Gate",
+            "type": "integer"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "integer"
+          },
+          "take": {
+            "title": "Take",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gate",
+          "autopilot",
+          "take",
+          "canon",
+          "reference"
+        ],
+        "title": "ReviewCountsOut",
+        "type": "object"
+      },
+      "ReviewEpisodeOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title"
+        ],
+        "title": "ReviewEpisodeOut",
+        "type": "object"
+      },
       "ReviewIn": {
         "additionalProperties": false,
         "description": "A person's word on something the studio made.",
@@ -12934,6 +13214,90 @@
           "verdict"
         ],
         "title": "ReviewIn",
+        "type": "object"
+      },
+      "ReviewQueueOut": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/ReviewCountsOut",
+            "description": "Of the whole queue, whatever `kind` asks"
+          },
+          "items": {
+            "description": "In the order to decide them",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "autopilot": "#/components/schemas/AutopilotReviewOut",
+                  "canon": "#/components/schemas/CanonReviewOut",
+                  "gate": "#/components/schemas/GateReviewOut",
+                  "reference": "#/components/schemas/ReferenceReviewOut",
+                  "take": "#/components/schemas/TakeReviewOut"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/GateReviewOut"
+                },
+                {
+                  "$ref": "#/components/schemas/AutopilotReviewOut"
+                },
+                {
+                  "$ref": "#/components/schemas/TakeReviewOut"
+                },
+                {
+                  "$ref": "#/components/schemas/CanonReviewOut"
+                },
+                {
+                  "$ref": "#/components/schemas/ReferenceReviewOut"
+                }
+              ]
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "more": {
+            "description": "Others follow, shown once these are decided",
+            "title": "More",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "counts",
+          "more"
+        ],
+        "title": "ReviewQueueOut",
+        "type": "object"
+      },
+      "ReviewShotOut": {
+        "description": "A shot of the clip, as the storyboard draws it.",
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "description",
+          "image"
+        ],
+        "title": "ReviewShotOut",
         "type": "object"
       },
       "RulesIn": {
@@ -15592,6 +15956,97 @@
           "succeeded"
         ],
         "title": "TakeRepairOut",
+        "type": "object"
+      },
+      "TakeReviewOut": {
+        "description": "A clip to look at: its last take, beside what was drawn.",
+        "properties": {
+          "aspect": {
+            "title": "Aspect",
+            "type": "string"
+          },
+          "episode": {
+            "$ref": "#/components/schemas/ReviewEpisodeOut"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "take",
+            "default": "take",
+            "title": "Kind",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/DialogueLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "number": {
+            "description": "Which take of the clip this is",
+            "title": "Number",
+            "type": "integer"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewShotOut"
+            },
+            "title": "Shots",
+            "type": "array"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "take": {
+            "$ref": "#/components/schemas/TakeOut"
+          },
+          "thumbnail_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Asset Id"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "unit_key": {
+            "title": "Unit Key",
+            "type": "string"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "universe_id",
+          "since",
+          "thumbnail_asset_id",
+          "episode",
+          "unit_key",
+          "aspect",
+          "shots",
+          "lines",
+          "take",
+          "number",
+          "total"
+        ],
+        "title": "TakeReviewOut",
         "type": "object"
       },
       "TextSegment": {
@@ -25925,6 +26380,201 @@
         "summary": "Plan References",
         "tags": [
           "references"
+        ]
+      }
+    },
+    "/api/v1/review-queue": {
+      "get": {
+        "description": "What holds the studio back first (gates, Autopilot stops), then the clips, the canon and\nthe references; the oldest first within a kind.",
+        "operationId": "review_queue_api_v1_review_queue_get",
+        "parameters": [
+          {
+            "description": "Of this universe only",
+            "in": "query",
+            "name": "universe_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Of this universe only",
+              "title": "Universe Id"
+            }
+          },
+          {
+            "description": "Of this kind only",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "gate",
+                    "autopilot",
+                    "take",
+                    "canon",
+                    "reference"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Of this kind only",
+              "title": "Kind"
+            }
+          },
+          {
+            "description": "This one first, if it still waits",
+            "in": "query",
+            "name": "item",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "This one first, if it still waits",
+              "title": "Item"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewQueueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Review Queue",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/review-queue/counts": {
+      "get": {
+        "operationId": "review_counts_api_v1_review_queue_counts_get",
+        "parameters": [
+          {
+            "description": "Of this universe only",
+            "in": "query",
+            "name": "universe_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Of this universe only",
+              "title": "Universe Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewCountsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Review Counts",
+        "tags": [
+          "review"
         ]
       }
     },

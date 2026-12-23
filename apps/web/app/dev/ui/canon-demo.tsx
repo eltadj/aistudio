@@ -15,7 +15,7 @@ const ID = "6f1d2c3b-0000-4000-8000-00000000a001";
 const SHA = "7c1e2f9a0b4d4e6f8a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef";
 const REFERENCES = 9;
 
-const OPS: ChangeSet["ops"] = [
+export const OPS: ChangeSet["ops"] = [
   {
     subject_id: ID,
     story_pos: 0,

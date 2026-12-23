@@ -169,6 +169,12 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   words `lib/quality.ts`, screen `production/clip-card.tsx`, `take-verdict.tsx`, `repair-take.tsx`. How good Claude's eyes
   are: `scripts/eval_judge.py` (paid, by hand, `--dry-run`) on the labelled drawings of `config/evals/judge.yaml`.
   In e2e a shot described with « ses deux mains » fails once, then its repair is right (`third_hand` in `fake_showrunner.py`).
+- « À valider » (M7-01, S16): one queue read from the database, never stored: `studio_core/review.py` (`ReviewQueue`, kinds
+  in the order they are asked), route `routers/review.py` (`GET /review-queue`, `/counts` for the rail and the home). Decisions
+  keep their own routes. Screen `components/review`: one panel per kind over the same `Decision` bar (keys, reasons, the
+  confirmation of what costs or cannot be undone); words, reasons and keys in `lib/review.ts`. A panel calls `onDone(said)` from
+  `mutateAsync().then`, since a decided item leaves the screen. Every mutation reads the queue again (`Providers`). A new kind
+  of decision goes there, with its `ReviewItemOut`.
 - Post-production (M8, ADR 0015): pure passes in `studio_core/post` (`timeline.py` OTIO, `captions.py`, `render.py` FFmpeg:
   light previews before the final gate, files after), conducted by `production/montage.py` (`Montage`, artifact kind
   `montage`), settings in `config/production.yaml` `post`. A subtitle's text is the script's, its time is heard:

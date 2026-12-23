@@ -650,9 +650,8 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
 
   // S16 · Références: the new concept waits, judged against Arthur's anchor; R then 1 rejects it.
   await page.goto(`/inbox?universe=${universe.slug}`);
-  const inbox = page.getByTestId("inbox-references");
-  await expect(inbox).toHaveAttribute("data-count", "1");
-  await expect(page.getByTestId("inbox-entity")).toContainText("Arthur Penn");
+  await expect(page.getByTestId("review-queue")).toHaveAttribute("data-count", "1");
+  await expect(page.getByTestId("review-title")).toHaveText("Arthur Penn");
   await expect(panel.getByTestId("review-anchor")).toHaveCount(1);
   await expect(panel.getByTestId("review-anchor").locator("img")).toBeVisible();
   await expect(panel.getByTestId("identity-gauge")).toHaveAttribute("data-below", "true");

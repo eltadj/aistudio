@@ -44,6 +44,7 @@ import {
   EpisodeScriptDemo,
   EpisodeShotsDemo,
 } from "./production-demo";
+import { ReviewDemo } from "./review-demo";
 import { ChatCardStatesDemo, ChatConversationDemo } from "./chat-demo";
 import {
   ExplorationCardsDemo,
@@ -71,7 +72,6 @@ import {
   AddReferenceDemo,
   CapsuleCardDemo,
   IdentityGaugeDemo,
-  InboxDemo,
   ProposalTrayDemo,
   ReferenceBoardDemo,
   ReviewPanelDemo,
@@ -811,11 +811,11 @@ export function Gallery() {
       </Section>
 
       <Section
-        id="capsule-inbox"
-        title="Validation : références"
-        note="File de la boîte de validation : la candidate d’Arthur jugée contre son ancre, puis une vue de Mira sous le seuil ; la file vide."
+        id="review-queue"
+        title="À valider : une décision de chaque sorte"
+        note="Les onglets et la file ; un clip avec un défaut sûr et un doute, puis la question « Pourquoi ? » ; un script qui contredit une règle ; l’animatique et la publication, qui se confirme ; un arrêt de l’Autopilot à prolonger, un autre à ouvrir ; une entrée au canon ; la file vide."
       >
-        <InboxDemo />
+        <ReviewDemo />
       </Section>
 
       <Section

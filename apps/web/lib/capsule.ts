@@ -185,12 +185,14 @@ export type ReviewAction =
   | { kind: "approve" }
   | { kind: "anchor" }
   | { kind: "reject" }
+  | { kind: "fix" }
   | { kind: "reason"; reason: string }
   | { kind: "cancel" };
 
 /**
  * What a key does on the board (docs/plan.md 17.7): J next, K previous, A approve, ⇧A anchor
- * (asks for a confirmation), R reject, then 1 to 9 picks the reason; Escape cancels.
+ * (asks for a confirmation), R reject, then 1 to 9 picks the reason, E (or F) has a part of it
+ * done again; Escape cancels.
  */
 export function reviewKey(
   event: Pick<KeyboardEvent, "key" | "shiftKey">,
@@ -206,6 +208,7 @@ export function reviewKey(
   if (key === "k") return { kind: "previous" };
   if (key === "a") return event.shiftKey ? { kind: "anchor" } : { kind: "approve" };
   if (key === "r" && !event.shiftKey) return { kind: "reject" };
+  if ((key === "e" || key === "f") && !event.shiftKey) return { kind: "fix" };
   return null;
 }
 

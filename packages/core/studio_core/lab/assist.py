@@ -1104,7 +1104,7 @@ class AssistService:
         references = await self.official_references(entity.id, excluding=asset_id)
         if not references:
             raise InvalidInput(
-                f"{entity.name} has no approved image reference: nothing to compare with",
+                f"Aucune autre image validée de {entity.name} : rien à quoi comparer celle-ci",
                 field="entity_id",
             )
         images = await self._images([*(a.id for _, a in references), asset_id])

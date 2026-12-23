@@ -30,7 +30,7 @@ const SECTIONS = [
   "capsule-review",
   "capsule-board",
   "capsule-card",
-  "capsule-inbox",
+  "review-queue",
   "add-reference",
   "claude-chat",
   "claude-cards",

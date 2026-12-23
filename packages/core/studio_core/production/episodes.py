@@ -99,6 +99,11 @@ class EpisodeService:
         mode: str | None = None,
         budget_usd: Decimal | None = None,
     ) -> models.Episode:
+        # One at a time in a universe: two asked together would take the same number.
+        u = models.Universe
+        await self.session.execute(
+            select(u.id).where(u.id == universe_id).with_for_update(key_share=True)
+        )
         series = await self.series(universe_id)
         number = number or await self.next_number(universe_id)
         if not 1 <= number <= MAX_EPISODE:

@@ -164,8 +164,7 @@ test("old URLs redirect permanently to the new spaces", async ({ page }) => {
   await expect(page).toHaveURL(/\/u\/moon-laundromat\/library\/mira$/);
   await expect(page.getByRole("heading", { name: "Mira" })).toBeVisible();
   await page.goto("/review");
-  // The takes' queue comes with the production: the images are shown meanwhile.
-  await expect(page.getByTestId("inbox-tab")).toHaveAttribute("data-tab", "references");
+  await expect(page.getByTestId("inbox-tab")).toHaveAttribute("data-tab", "takes");
 });
 
 test("the frame has no serious accessibility violation", async ({ page }) => {
