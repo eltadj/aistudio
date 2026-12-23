@@ -229,3 +229,6 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-23 · ST-33 · Une règle du canon que Claude n’a pas pu lire est un point d’attention, jamais un blocage : la personne qui valide le script la relit.
 - 2026-12-23 · ST-34 · GPT Image 2.6 plutôt que 2, à la demande du créateur. Schémas de fal lus le 23 décembre 2026. Ses deux versions, Flare et Sunburst, sont deux modèles au choix ; qualité « haute » par défaut, « auto » n’est pas offerte (son prix ne peut pas être annoncé).
 - 2026-12-23 · ST-34 · Les prix des qualités basse et moyenne de GPT Image 2.6 viennent de mesures de tiers (fal ne publie que haute, très haute et maximale) et celui de la réflexion est supposé : à calibrer avec la facturation de fal, page Coûts.
+- 2026-12-23 · ST-35 · Un seul modèle d’image pour tout le studio, plutôt qu’un choix par écran ou par univers : on le change en deux clics depuis n’importe où, et l’on sait toujours ce qui dessine. Une carte de Claude pas encore lancée fait exception : la changer ne change qu’elle.
+- 2026-12-23 · ST-35 · Une retouche de zone suit le choix du studio, même si ce modèle ne lit pas les contours : l’écran le dit et propose en un clic celui qui les suit.
+- 2026-12-23 · ST-35 · `e2e/image-model.spec.ts` change un réglage de tout le studio : il tourne seul, après les autres (projet `studio-wide` de Playwright).

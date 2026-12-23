@@ -53,6 +53,7 @@ from services.api.schemas import (
     ChatLaunchIn,
     ChatLaunchOut,
     ChatMessageOut,
+    ChatModelIn,
     ChatSelectedIn,
     ChatWorkspace,
     ComparedImageOut,
@@ -429,6 +430,25 @@ async def list_messages(
         await message_out(session, service, deps, m)
         for m in await conversation(session, scope, limit=limit)
     ]
+
+
+@router.put(
+    "/chat/messages/{message_id}/cards/{card_index}/model",
+    response_model=ChatMessageOut,
+)
+async def change_card_model(
+    message_id: UUID,
+    card_index: int,
+    body: ChatModelIn,
+    session: SessionDep,
+    service: ChatServiceDep,
+    deps: StudioDep,
+    user: HumanDep,
+) -> ChatMessageOut:
+    """The images of a card by another model, or at another quality: planned and priced again,
+    nothing is launched. 409 once the card was launched."""
+    message = await service.change_model(message_id, card_index, body.backend_id, body.params)
+    return await message_out(session, service, deps, message)
 
 
 @router.post(

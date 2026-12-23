@@ -7,6 +7,7 @@ import type { components } from "@studio/ts-types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { ApiError, browserApi, unwrap } from "./browser-api";
+import type { Manner } from "./image-model";
 import { key } from "./lab-queries";
 import type { SelectedItem, Workspace } from "./selection";
 
@@ -228,6 +229,32 @@ export function useLaunchCard(scope: ChatScope | null) {
         void queryClient.invalidateQueries({ queryKey: [name] });
       }
     },
+  });
+}
+
+/** The images of a card by another model, or working otherwise: planned and priced again. */
+export function useCardModel(scope: ChatScope | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      messageId,
+      cardIndex,
+      backendId,
+      manner,
+    }: {
+      messageId: string;
+      cardIndex: number;
+      backendId: string;
+      manner: Manner;
+    }) =>
+      unwrap(
+        await browserApi.PUT("/api/v1/chat/messages/{message_id}/cards/{card_index}/model", {
+          params: { path: { message_id: messageId, card_index: cardIndex } },
+          body: { backend_id: backendId, params: manner },
+        }),
+      ),
+    onSuccess: (message) =>
+      queryClient.setQueryData<ChatMessage[]>(chatKey(scope), (all) => withMessage(all, message)),
   });
 }
 

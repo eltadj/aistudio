@@ -3258,6 +3258,44 @@
         "title": "ChatMessageOut",
         "type": "object"
       },
+      "ChatModelIn": {
+        "additionalProperties": false,
+        "description": "The model of a card's images, chosen by a person before launching it (ST-35).",
+        "properties": {
+          "backend_id": {
+            "minLength": 1,
+            "title": "Backend Id",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "default": {},
+            "description": "How it works; what is left out stays as it was last set",
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "backend_id"
+        ],
+        "title": "ChatModelIn",
+        "type": "object"
+      },
       "ChatSelectedIn": {
         "additionalProperties": false,
         "properties": {
@@ -9146,6 +9184,90 @@
         "title": "IdentityOut",
         "type": "object"
       },
+      "ImageModelIn": {
+        "additionalProperties": false,
+        "properties": {
+          "backend_id": {
+            "minLength": 1,
+            "title": "Backend Id",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "default": {},
+            "description": "How it works: its quality, resolution, thinking. What is left out stays",
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "backend_id"
+        ],
+        "title": "ImageModelIn",
+        "type": "object"
+      },
+      "ImageModelOut": {
+        "description": "The model that makes images from now on, in the whole studio (ADR 0021).",
+        "properties": {
+          "backend_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: no image model can run here",
+            "title": "Backend Id"
+          },
+          "params": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "description": "The settings each model keeps, by back end",
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "backend_id",
+          "params"
+        ],
+        "title": "ImageModelOut",
+        "type": "object"
+      },
       "ImprovePromptIn": {
         "additionalProperties": false,
         "properties": {
@@ -11342,6 +11464,18 @@
       },
       "ModelOut": {
         "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is good at, in a few words",
+            "title": "About"
+          },
           "backend_id": {
             "title": "Backend Id",
             "type": "string"
@@ -11439,6 +11573,7 @@
           "kind",
           "model",
           "label",
+          "about",
           "fake",
           "operators",
           "params",
@@ -12317,6 +12452,21 @@
             "title": "Type",
             "type": "string"
           },
+          "value_labels": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the screen shows for a value",
+            "title": "Value Labels"
+          },
           "values": {
             "anyOf": [
               {
@@ -12340,6 +12490,7 @@
           "min",
           "max",
           "values",
+          "value_labels",
           "max_length",
           "help",
           "operators"
@@ -15353,6 +15504,34 @@
             "title": "Backend Id",
             "type": "string"
           },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the image model works; default: as a person last set it",
+            "title": "Params"
+          },
           "sets": {
             "default": [],
             "description": "Default: every set of the entity's kind",
@@ -15479,6 +15658,34 @@
             ],
             "description": "Required, ≥ the total, above confirm_above_usd",
             "title": "Confirm Usd"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the image model works; default: as a person last set it",
+            "title": "Params"
           },
           "sets": {
             "items": {
@@ -22967,6 +23174,86 @@
         ]
       }
     },
+    "/api/v1/chat/messages/{message_id}/cards/{card_index}/model": {
+      "put": {
+        "description": "The images of a card by another model, or at another quality: planned and priced again,\nnothing is launched. 409 once the card was launched.",
+        "operationId": "change_card_model_api_v1_chat_messages__message_id__cards__card_index__model_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "card_index",
+            "required": true,
+            "schema": {
+              "title": "Card Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatModelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatMessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change Card Model",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
     "/api/v1/costs": {
       "get": {
         "description": "What the ledger holds since `since` (30 days by default), per day, space, model, entity,\nexploration and episode: each grouping adds up to the same total, the ledger's (M7-05). Then\nthe most recent generations with their estimate, settlement and corrections.",
@@ -28888,6 +29175,112 @@
         "summary": "Service health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/image-model": {
+      "get": {
+        "description": "The model that makes images from now on, and the settings each model keeps.",
+        "operationId": "get_image_model_api_v1_image_model_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageModelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Image Model",
+        "tags": [
+          "capabilities"
+        ]
+      },
+      "put": {
+        "description": "Another model, or other settings of it: what is launched next uses them, everywhere.\nWhat is already made or launched does not change.",
+        "operationId": "choose_image_model_api_v1_image_model_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageModelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageModelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Choose Image Model",
+        "tags": [
+          "capabilities"
         ]
       }
     },

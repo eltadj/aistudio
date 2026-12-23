@@ -6,7 +6,13 @@
 import type { components } from "@studio/ts-types/api";
 import { framedLike } from "./animate";
 import { journeyWords } from "./journey-words";
-import { type Estimate, type GenerationSpec, type Model, splitValues } from "./lab";
+import {
+  type Estimate,
+  type GenerationSpec,
+  type Model,
+  type ParamValue,
+  splitValues,
+} from "./lab";
 
 export type LocationDirection = components["schemas"]["LocationDirectionOut"];
 export type StyleDirection = components["schemas"]["StyleDirectionOut"];
@@ -40,15 +46,17 @@ export const AXIS_LABELS: Record<DirectionAxis, string> = {
 export const DIRECTIONS = 4;
 
 /** One image of one direction: its prompt alone, wide unless another frame is asked, the
- * model's other default values. */
+ * rest as the model is set to work (`manner`), else at its defaults. */
 export function directionSpec(
   model: Model,
   direction: Pick<Direction, "prompt">,
   frame: Frame = PLACE_FRAME,
+  manner: Readonly<Record<string, ParamValue>> = {},
 ) {
   const { params } = splitValues(model, "generate", {
     n_outputs: 1,
     ...framedLike(model.params, frame),
+    ...manner,
   });
   const spec: GenerationSpec = {
     ir_version: "1",

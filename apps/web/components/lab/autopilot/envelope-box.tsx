@@ -1,7 +1,7 @@
 "use client";
 
 import { ShieldCheck, Sparkles } from "lucide-react";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { CostChip } from "@/components/studio/cost-chip";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +29,7 @@ export function EnvelopeBox({
   error,
   described,
   starting,
+  imageModel,
   onStart,
   onLeave,
 }: {
@@ -38,6 +39,8 @@ export function EnvelopeBox({
   /** The journey has a description or an image to start from. */
   described: boolean;
   starting: boolean;
+  /** What makes the images, changed here too (`ImageModelButton`). */
+  imageModel?: ReactNode;
   onStart: (envelope: Envelope) => void;
   /** « Continuer moi-même » : back to Copilot. */
   onLeave: () => void;
@@ -129,7 +132,7 @@ export function EnvelopeBox({
         </fieldset>
 
         <fieldset className="min-w-64">
-          <legend className="text-xs font-medium text-ink-muted">Limites</legend>
+          <legend className="text-xs font-medium text-ink-muted">Limites et modèle</legend>
           <div className="mt-1.5 flex flex-col gap-2">
             <label htmlFor={`${id}-budget`} className="flex items-center gap-2 text-sm">
               Budget maximum
@@ -157,6 +160,7 @@ export function EnvelopeBox({
               />
               S’arrêter si une image est douteuse
             </label>
+            {imageModel}
             {picked.has("concepts") && (
               <label className="flex cursor-pointer items-center gap-2 text-sm">
                 <input

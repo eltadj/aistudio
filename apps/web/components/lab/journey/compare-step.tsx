@@ -17,6 +17,8 @@ import { type PointerEvent, useRef, useState } from "react";
 import { Zoomable } from "@/components/media/zoomable";
 import { Button } from "@/components/ui/button";
 import { assetContentUrl } from "@/lib/browser-api";
+import { versionValues } from "@/lib/image-model";
+import { useImageModel } from "@/lib/image-model-queries";
 import { COMPARE_MIN, editSpec } from "@/lib/journey";
 import {
   type Generation,
@@ -36,6 +38,7 @@ import {
 import { clampZoom, nextZoom } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { useViewer } from "@/lib/viewer";
+import { ImageModelButton } from "../image-model";
 import { LaunchButton } from "../launch-button";
 
 export interface CompareItem {
@@ -108,7 +111,7 @@ function usePan(view: View, setView: (view: View) => void) {
   };
 }
 
-/** An edit or a variation of a concept: its estimate before launch. */
+/** An edit or a variation of a concept by the studio's image model: its estimate before launch. */
 function ChildLaunch({
   kind,
   item,
@@ -127,15 +130,16 @@ function ChildLaunch({
   const generation = useGeneration(item.output.generation_id);
   const detail: GenerationDetailData | undefined =
     generation.data?.id === item.output.generation_id ? generation.data : undefined;
-  const model = detail ? (models.find((m) => m.backend_id === detail.backend_id) ?? null) : null;
+  const { model, manner } = useImageModel(models, kind);
   const [instruction, setInstruction] = useState("");
   const [confirming, setConfirming] = useState(false);
-  const supported = model?.operators.includes(kind) ?? false;
   let spec: GenerationSpec | null = null;
-  if (detail && model && supported) {
-    if (kind === "variation") spec = variationSpec(detail.spec, model, item.output.asset.id);
+  if (detail && model) {
+    const source = item.output.asset;
+    const values = versionValues(detail.spec, model, kind, source, manner);
+    if (kind === "variation") spec = variationSpec(detail.spec, model, source.id, values);
     else if (instruction.trim())
-      spec = editSpec(detail.spec, model, item.output.asset.id, instruction);
+      spec = editSpec(detail.spec, model, source.id, instruction, values);
   }
   const estimate = useEstimate(spec);
   const launch = useLaunch();
@@ -162,16 +166,14 @@ function ChildLaunch({
   const reason = !detail
     ? "Chargement…"
     : !model
-      ? "Ce modèle n’est plus disponible."
-      : !supported
-        ? kind === "edit"
-          ? "Ce modèle ne fait pas de modifications."
-          : "Ce modèle ne fait pas de variations."
-        : kind === "edit" && !instruction.trim()
-          ? "Écrivez la modification voulue."
-          : estimate.isError
-            ? estimate.error.message
-            : null;
+      ? kind === "edit"
+        ? "Aucun modèle d’image disponible ne fait de modifications."
+        : "Aucun modèle d’image disponible ne fait de variations."
+      : kind === "edit" && !instruction.trim()
+        ? "Écrivez la modification voulue."
+        : estimate.isError
+          ? estimate.error.message
+          : null;
   return (
     <div
       className="flex flex-col gap-2 rounded-chip border border-line bg-raised p-2"
@@ -193,6 +195,7 @@ function ChildLaunch({
           Variations de {outputLabel(item.output.index, item.total)} · mêmes références
         </span>
       )}
+      <ImageModelButton models={models} operator={kind} />
       <LaunchButton
         label={kind === "edit" ? "Lancer la modification" : "Lancer les variations"}
         testId={kind === "edit" ? "launch-edit" : "launch-variation"}

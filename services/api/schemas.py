@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal, Self, cast
@@ -60,6 +60,7 @@ from studio_core.lab.explorations import (
 )
 from studio_core.lab.gallery import GalleryItem
 from studio_core.lab.generations import FROM_TAKE, Priced, split_attrs
+from studio_core.lab.image_model import ImageChoice
 from studio_core.lab.orchestration import lab_autopilot_workflow_id
 from studio_core.lab.sheet_checks import doubts
 from studio_core.lab.sheets import SheetSetRequest
@@ -784,6 +785,7 @@ class ParamOut(BaseModel):
     min: float | None
     max: float | None
     values: list[str] | None
+    value_labels: dict[str, str] | None = Field(description="What the screen shows for a value")
     max_length: int | None
     help: str | None
     operators: list[str] | None = Field(description="Operators it applies to; null: all")
@@ -843,6 +845,7 @@ class ModelOut(BaseModel):
     kind: Literal["video", "image", "voice"]
     model: str | None
     label: str | None = Field(description="The model's name in the picker; none: show `model`")
+    about: str | None = Field(description="What it is good at, in a few words")
     fake: bool = Field(description="A test back end: free, listed outside production only")
     operators: list[str]
     params: list[ParamOut] = Field(description="What the model picker offers, in order")
@@ -859,6 +862,7 @@ class ModelOut(BaseModel):
             kind=caps.kind,
             model=caps.model,
             label=caps.label,
+            about=caps.about,
             fake=caps.is_fake,
             operators=caps.operators,
             params=[ParamOut.of(name, spec) for name, spec in caps.params.items()],
@@ -881,6 +885,30 @@ class ModelOut(BaseModel):
                 else None
             ),
             output_retention_days=caps.output_retention_days,
+        )
+
+
+class ImageModelIn(_In):
+    backend_id: str = Field(min_length=1)
+    params: dict[str, str | int | float | bool] = Field(
+        default={},
+        description="How it works: its quality, resolution, thinking. What is left out stays",
+    )
+
+
+class ImageModelOut(BaseModel):
+    """The model that makes images from now on, in the whole studio (ADR 0021)."""
+
+    backend_id: str | None = Field(description="null: no image model can run here")
+    params: dict[str, dict[str, str | int | float | bool]] = Field(
+        description="The settings each model keeps, by back end"
+    )
+
+    @classmethod
+    def of(cls, chosen: ImageChoice | None, every: Sequence[ImageChoice]) -> ImageModelOut:
+        return cls(
+            backend_id=None if chosen is None else chosen.backend_id,
+            params={c.backend_id: dict(c.manner) for c in every},
         )
 
 
@@ -1650,6 +1678,9 @@ class ConceptOut(BaseModel):
 
 class SheetEstimateIn(_In):
     backend_id: str = Field(min_length=1)
+    params: dict[str, str | int | float | bool] | None = Field(
+        default=None, description="How the image model works; default: as a person last set it"
+    )
     video_backend_id: str | None = Field(
         default=None, min_length=1, description="For the sets of clips; default: the first"
     )
@@ -1660,6 +1691,9 @@ class SheetEstimateIn(_In):
 
 class SheetIn(_In):
     backend_id: str = Field(min_length=1)
+    params: dict[str, str | int | float | bool] | None = Field(
+        default=None, description="How the image model works; default: as a person last set it"
+    )
     video_backend_id: str | None = Field(
         default=None, min_length=1, description="For the sets of clips; default: the first"
     )
@@ -2304,6 +2338,15 @@ class ChatMessageOut(BaseModel):
 class ChatLaunchIn(_In):
     confirm_usd: float | None = Field(
         default=None, ge=0, description="Required, ≥ the card's total, above confirm_above_usd"
+    )
+
+
+class ChatModelIn(_In):
+    """The model of a card's images, chosen by a person before launching it (ST-35)."""
+
+    backend_id: str = Field(min_length=1)
+    params: dict[str, str | int | float | bool] = Field(
+        default={}, description="How it works; what is left out stays as it was last set"
     )
 
 

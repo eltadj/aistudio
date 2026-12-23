@@ -9,6 +9,7 @@ import {
   useStartAutopilot,
   useWorkflowSignal,
 } from "@/lib/autopilot-queries";
+import { ImageModelButton } from "@/components/lab/image-model";
 import { EnvelopeBox } from "./envelope-box";
 import { RunBar } from "./run-bar";
 
@@ -58,6 +59,7 @@ export function AutopilotBar({
     const failed = start.error ?? estimate.error;
     return (
       <EnvelopeBox
+        imageModel={<ImageModelButton />}
         estimate={estimate.data}
         error={failed ? failed.message : null}
         described={described}

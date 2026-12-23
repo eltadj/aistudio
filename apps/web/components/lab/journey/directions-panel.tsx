@@ -11,10 +11,12 @@ import {
   directionSpec,
   totalEstimate,
 } from "@/lib/directions";
+import { useImageModel } from "@/lib/image-model-queries";
 import { useAssistEstimate, useDirections } from "@/lib/journey-queries";
-import { type Exploration, type Model, modelLabel } from "@/lib/lab";
+import type { Exploration, Model } from "@/lib/lab";
 import { useDebounced, useEstimates, useLaunch } from "@/lib/lab-queries";
 import { cn } from "@/lib/utils";
+import { ImageModelButton } from "../image-model";
 import { LaunchButton } from "../launch-button";
 import { NextSlot } from "./next-slot";
 
@@ -199,11 +201,11 @@ function DirectionsPanel({
   const [error, setError] = useState<string | null>(null);
   const launch = useLaunch();
 
-  const model = models.find((m) => m.kind === "image") ?? null;
+  const { model, manner } = useImageModel(models);
   const directions = useMemo(() => propose.data?.directions ?? [], [propose.data]);
   const specs = useMemo(
-    () => (model ? directions.map((d) => directionSpec(model, d, frame)) : []),
-    [model, directions, frame],
+    () => (model ? directions.map((d) => directionSpec(model, d, frame, manner)) : []),
+    [model, directions, frame, manner],
   );
   const estimates = useEstimates(specs);
   const chosen = picked.filter((i) => i < specs.length);
@@ -305,9 +307,9 @@ function DirectionsPanel({
           <div
             className={cn("flex flex-wrap items-center justify-between gap-2", folded && "hidden")}
           >
-            <span className="text-xs text-ink-muted">
-              {model ? modelLabel(model) : "Aucun modèle d’image"} · {chosen.length} image
-              {chosen.length > 1 ? "s" : ""}
+            <span className="flex min-w-0 items-center gap-2 text-xs text-ink-muted">
+              {model ? <ImageModelButton models={models} /> : "Aucun modèle d’image"}
+              {chosen.length} image{chosen.length > 1 ? "s" : ""}
             </span>
             <NextSlot when={chosen.length > 0 || !started}>
               <LaunchButton

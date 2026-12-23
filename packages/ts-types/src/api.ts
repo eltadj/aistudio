@@ -718,6 +718,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chat/messages/{message_id}/cards/{card_index}/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Card Model
+         * @description The images of a card by another model, or at another quality: planned and priced again,
+         *     nothing is launched. 409 once the card was launched.
+         */
+        put: operations["change_card_model_api_v1_chat_messages__message_id__cards__card_index__model_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/costs": {
         parameters: {
             query?: never;
@@ -2079,6 +2100,31 @@ export interface paths {
         /** Service health */
         get: operations["get_health_api_v1_health_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/image-model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Image Model
+         * @description The model that makes images from now on, and the settings each model keeps.
+         */
+        get: operations["get_image_model_api_v1_image_model_get"];
+        /**
+         * Choose Image Model
+         * @description Another model, or other settings of it: what is launched next uses them, everywhere.
+         *     What is already made or launched does not change.
+         */
+        put: operations["choose_image_model_api_v1_image_model_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4379,6 +4425,22 @@ export interface components {
              * @enum {string}
              */
             workspace: "lab" | "world" | "production";
+        };
+        /**
+         * ChatModelIn
+         * @description The model of a card's images, chosen by a person before launching it (ST-35).
+         */
+        ChatModelIn: {
+            /** Backend Id */
+            backend_id: string;
+            /**
+             * Params
+             * @description How it works; what is left out stays as it was last set
+             * @default {}
+             */
+            params: {
+                [key: string]: string | number | boolean;
+            };
         };
         /** ChatSelectedIn */
         ChatSelectedIn: {
@@ -6906,6 +6968,39 @@ export interface components {
             /** Threshold */
             threshold: number;
         };
+        /** ImageModelIn */
+        ImageModelIn: {
+            /** Backend Id */
+            backend_id: string;
+            /**
+             * Params
+             * @description How it works: its quality, resolution, thinking. What is left out stays
+             * @default {}
+             */
+            params: {
+                [key: string]: string | number | boolean;
+            };
+        };
+        /**
+         * ImageModelOut
+         * @description The model that makes images from now on, in the whole studio (ADR 0021).
+         */
+        ImageModelOut: {
+            /**
+             * Backend Id
+             * @description null: no image model can run here
+             */
+            backend_id: string | null;
+            /**
+             * Params
+             * @description The settings each model keeps, by back end
+             */
+            params: {
+                [key: string]: {
+                    [key: string]: string | number | boolean;
+                };
+            };
+        };
         /** ImprovePromptIn */
         ImprovePromptIn: {
             /**
@@ -7927,6 +8022,11 @@ export interface components {
         };
         /** ModelOut */
         ModelOut: {
+            /**
+             * About
+             * @description What it is good at, in a few words
+             */
+            about: string | null;
             /** Backend Id */
             backend_id: string;
             cost: components["schemas"]["CostFormulaOut"];
@@ -8261,6 +8361,13 @@ export interface components {
              * @enum {string}
              */
             type: "int" | "number" | "enum" | "bool" | "text";
+            /**
+             * Value Labels
+             * @description What the screen shows for a value
+             */
+            value_labels: {
+                [key: string]: string;
+            } | null;
             /** Values */
             values: string[] | null;
         };
@@ -9631,6 +9738,13 @@ export interface components {
             /** Backend Id */
             backend_id: string;
             /**
+             * Params
+             * @description How the image model works; default: as a person last set it
+             */
+            params?: {
+                [key: string]: string | number | boolean;
+            } | null;
+            /**
              * Sets
              * @description Default: every set of the entity's kind
              * @default []
@@ -9689,6 +9803,13 @@ export interface components {
              * @description Required, ≥ the total, above confirm_above_usd
              */
             confirm_usd?: number | null;
+            /**
+             * Params
+             * @description How the image model works; default: as a person last set it
+             */
+            params?: {
+                [key: string]: string | number | boolean;
+            } | null;
             /** Sets */
             sets: components["schemas"]["SheetSetRequest"][];
             /**
@@ -13578,6 +13699,53 @@ export interface operations {
             };
         };
     };
+    change_card_model_api_v1_chat_messages__message_id__cards__card_index__model_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+                card_index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatModelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     cost_report_api_v1_costs_get: {
         parameters: {
             query?: {
@@ -17081,6 +17249,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthReport"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_image_model_api_v1_image_model_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageModelOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    choose_image_model_api_v1_image_model_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageModelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageModelOut"];
                 };
             };
             /** @description Client error */

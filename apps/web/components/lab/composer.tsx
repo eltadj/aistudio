@@ -7,10 +7,13 @@ import { useCallback, useMemo, useState } from "react";
 import { PromptEditor } from "@/components/prompt/prompt-editor";
 import { Button } from "@/components/ui/button";
 import { framedLike } from "@/lib/animate";
+import { type Manner, fitting, imageModelSummary } from "@/lib/image-model";
+import { useImageModel } from "@/lib/image-model-queries";
 import {
   COMPOSER_MEDIA,
   type ComposerMedia,
   type Generation,
+  type Model,
   type ParamValue,
   type ReferenceOverride,
   defaultValues,
@@ -118,6 +121,9 @@ export function OutfitSelect({
   );
 }
 
+const NONE: readonly Model[] = [];
+const NOTHING: Manner = {};
+
 /**
  * The composer of an exploration (docs/plan.md 17.5, S4): the prompt with its mentions, the
  * references the planner proposes for it (`POST /references/plan`), the medium, the model and
@@ -185,13 +191,24 @@ export function Composer({
     [capabilities.data],
   );
   const wording = COMPOSER_MEDIA.find((m) => m.value === media)!;
-  const model = models.find((m) => m.backend_id === backendId) ?? models[0] ?? null;
+  // An image is made by the studio's image model, chosen here or anywhere else (ST-35).
+  const images = useImageModel(capabilities.data ?? NONE, OPERATOR);
+  const still = media === "image";
+  const model = still
+    ? images.model
+    : (models.find((m) => m.backend_id === backendId) ?? models[0] ?? null);
+  const manner = still ? images.manner : NOTHING;
   const values = useMemo(
     () =>
       model
-        ? { ...defaultValues(model, OPERATOR), ...framedLike(model.params, frameOf), ...changed }
+        ? {
+            ...defaultValues(model, OPERATOR),
+            ...framedLike(model.params, frameOf),
+            ...fitting(model, OPERATOR, changed),
+            ...manner,
+          }
         : {},
-    [model, frameOf, changed],
+    [model, frameOf, changed, manner],
   );
 
   const empty = isEmptyPrompt(prompt);
@@ -242,7 +259,7 @@ export function Composer({
   const lost = estimateCurrent ? lostTags(estimate.data?.delivery) : [];
   let disabledReason: string | null = null;
   if (disabled) disabledReason = "Exploration archivée : restaurez-la pour générer.";
-  else if (capabilities.isSuccess && !model) disabledReason = wording.noModel;
+  else if (capabilities.isSuccess && models.length === 0) disabledReason = wording.noModel;
   else if (empty) disabledReason = "Écrivez un prompt ; @ mentionne une entité.";
   else if (plan.isError) disabledReason = plan.error.message;
   else if (blocking) disabledReason = blocking.message;
@@ -276,7 +293,7 @@ export function Composer({
 
   const summary = model
     ? [
-        modelLabel(model),
+        still ? imageModelSummary(model, manner) : modelLabel(model),
         media === "video" ? videoSummary(values) : (values.ratio ?? values.size),
         media === "image" && Number(values.n_outputs) > 1 ? `${values.n_outputs} images` : null,
       ]
@@ -300,10 +317,15 @@ export function Composer({
             cameraPreset={camera}
             disabled={disabled}
             onModel={(id) => {
+              if (still) return images.choose(id);
               setBackendId(id);
               setChanged({});
             }}
-            onValue={(name, value) => setChanged((c) => ({ ...c, [name]: value }))}
+            onValue={(name, value) =>
+              name in manner
+                ? images.set(name, value)
+                : setChanged((c) => ({ ...c, [name]: value }))
+            }
             onCameraPreset={setCamera}
           />
         </div>

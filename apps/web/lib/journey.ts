@@ -556,22 +556,24 @@ export function tickedTotal(sets: readonly SheetSet[], ticked: readonly string[]
 
 // ------------------------------------------------------------------ concept edits (step 6)
 /** A global edit of an output (docs/plan.md 17.7, step 6): the parent's prompt and references,
- * the instruction, the output as source; the parameters that apply to an edit. */
+ * the instruction, the output as source, by `model` with the values that apply to an edit. */
 export function editSpec(
   parent: Omit<GenerationSpec, "region">,
-  model: Pick<Model, "params" | "limits">,
+  model: Pick<Model, "backend_id" | "params" | "limits">,
   sourceAssetId: string,
   instruction: string,
+  values: GenerationSpec["params"] = parent.params,
 ): GenerationSpec {
   const allowed = new Set(
     model.params.filter((p) => !p.operators || p.operators.includes("edit")).map((p) => p.name),
   );
   const params: GenerationSpec["params"] = {};
-  for (const [name, value] of Object.entries(parent.params)) {
+  for (const [name, value] of Object.entries(values)) {
     if (allowed.has(name)) params[name] = value;
   }
   return {
     ...parent,
+    backend_id: model.backend_id,
     operator: "edit",
     params,
     n_outputs: 1,

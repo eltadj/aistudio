@@ -31,6 +31,7 @@ from studio_core.ir.lab import GenerationSpec
 from studio_core.ir.shot import ShotIR
 from studio_core.ir.story import DialogueLine
 from studio_core.lab.generations import Priced
+from studio_core.lab.image_model import ImageChoice, kept_manner
 from studio_core.lab.jobs import ACTIVE_STATUSES, announce
 from studio_core.lab.voices import VoiceRef
 from studio_core.logging import get_logger
@@ -73,8 +74,8 @@ class Card:
 
     @property
     def fresh(self) -> bool:
-        """The image shown is the one of the shot as it is now."""
-        return self.made is not None and self.made.key == self.still.key
+        """The image shown is the one of the shot as it is now, whichever model drew it."""
+        return self.made is not None and self.made.key in self.still.keys
 
 
 @dataclass(frozen=True)
@@ -139,14 +140,16 @@ class StoryboardService:
     # ------------------------------------------------------------------ what there is
     async def plan(self, episode_id: UUID) -> Storyboard:
         row = await episode_row(self.session, episode_id)
-        stills = await self.compiler.stills(episode_id)
-        images = await key_images(self.session, row.episode, {s.row.id: s.key for s in stills})
-        asked = [
-            *await marked(self.session, episode_id, STORYBOARD),
-            *await marked(self.session, episode_id, LINE),
-        ]
+        drawn = await marked(self.session, episode_id, STORYBOARD)
+        stills = await self.compiler.stills(episode_id, self._drawn_with(drawn))
+        images = await key_images(
+            self.session,
+            row.episode,
+            {s.row.id: s.key for s in stills},
+            {s.row.id: s.keys for s in stills},
+        )
         last: dict[str, models.Generation] = {}
-        for g in asked:  # newest first
+        for g in [*drawn, *await marked(self.session, episode_id, LINE)]:  # newest first
             last.setdefault(str((g.sheet or {}).get("key", "")), g)
         lines = await self.sounds(row, [line for x in stills for line in x.shot.dialogue])
         said = await spoken(self.session, episode_id, [s.key for s in lines.values() if s.key])
@@ -170,11 +173,28 @@ class StoryboardService:
                 Card(
                     still=still,
                     made=images.get(still.row.id),
-                    job=last.get(still.key),
+                    job=max(
+                        (last[k] for k in still.keys if k in last),
+                        key=lambda g: (g.created_at, g.id),
+                        default=None,
+                    ),
                     sounds=sounds,
                 )
             )
         return Storyboard(cards)
+
+    def _drawn_with(self, drawn: Sequence[models.Generation]) -> dict[UUID, list[ImageChoice]]:
+        """The models each shot was asked of, working as they did then."""
+        found: dict[UUID, list[ImageChoice]] = {}
+        for g in drawn:
+            if g.shot_id is None or g.backend_id not in self.deps.backends.registry:
+                continue  # a model that left the catalogue
+            caps = self.deps.backends.registry.get(g.backend_id)
+            choice = ImageChoice(caps, kept_manner(caps, g.spec.get("params") or {}))
+            known = found.setdefault(g.shot_id, [])
+            if all((c.backend_id, c.manner) != (choice.backend_id, choice.manner) for c in known):
+                known.append(choice)
+        return found
 
     async def sounds(self, row: EpisodeRow, lines: Sequence[DialogueLine]) -> dict[str, Sound]:
         """How each line is said, by line id."""

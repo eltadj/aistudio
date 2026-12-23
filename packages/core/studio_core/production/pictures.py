@@ -61,9 +61,13 @@ async def output_files(session: AsyncSession, ids: Sequence[UUID]) -> dict[UUID,
 
 
 async def key_images(
-    session: AsyncSession, episode: models.Episode, wanted: Mapping[UUID, str]
+    session: AsyncSession,
+    episode: models.Episode,
+    wanted: Mapping[UUID, str],
+    also: Mapping[UUID, frozenset[str]] | None = None,
 ) -> dict[UUID, Made]:
-    """The image each shot shows. `wanted`: the shots, and the key they have now."""
+    """The image each shot shows. `wanted`: the shots, and the key they have now; `also`: the
+    keys they have with the other models they were drawn with."""
     chosen = BuildState.read(episode).images
     picked = {shot: chosen[str(shot)] for shot in wanted if str(shot) in chosen}
     a = models.Asset
@@ -82,7 +86,8 @@ async def key_images(
             continue
         for g in done:
             made_from = str((g.sheet or {}).get("key", ""))
-            if g.id in files and (g.shot_id == shot or (key and made_from == key)):
+            same = bool(made_from) and (made_from == key or made_from in (also or {}).get(shot, ()))
+            if g.id in files and (g.shot_id == shot or same):
                 found[shot] = Made(files[g.id], key=made_from, generation_id=g.id)
                 break
     return found

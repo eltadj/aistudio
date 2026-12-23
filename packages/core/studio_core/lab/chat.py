@@ -52,6 +52,7 @@ from studio_core.ir.story import StoryIR
 from studio_core.lab.assist import AssistService, marked_text, parse_marked
 from studio_core.lab.explorations import Brief, ExplorationService, Mode
 from studio_core.lab.generations import GenerationService
+from studio_core.lab.image_model import ImageModels, kept_manner
 from studio_core.lab.planning import plan_prompt
 from studio_core.ledger.lint.base import LintFinding
 from studio_core.logging import get_logger
@@ -59,7 +60,7 @@ from studio_core.mentions import resolve_prompt
 from studio_core.providers.base import ModelCapabilities
 from studio_core.providers.budget import BudgetGuard, Estimate
 from studio_core.providers.llm import LLMCall
-from studio_core.providers.params import check_params, framed_like
+from studio_core.providers.params import check_params, frame_of, framed_like
 
 log = get_logger("lab.chat")
 
@@ -850,77 +851,97 @@ class ChatService:
             preferred_asset_id=preferred,
         )
 
+    async def _maker(self, media: CardMedia) -> tuple[ModelCapabilities, Mapping[str, Any]]:
+        """What makes a card: the image model a person works with, as they set it, else the
+        first video model."""
+        if media == "image":
+            choice = await ImageModels(self.session, self.generations.backends).current()
+            return choice.model, choice.manner
+        return self.models_by_media[media], {}
+
+    async def _variant(
+        self,
+        variant: tuple[str, PromptDoc],
+        caps: ModelCapabilities,
+        manner: Mapping[str, Any],
+        frame: tuple[int, int] | None,
+        *,
+        universe_id: UUID,
+        exploration_id: UUID | None,
+        source_asset_id: UUID | None,
+    ) -> CardVariant:
+        """One way of a card, planned and priced for this model; or why it cannot be."""
+        label, prompt_doc = variant
+        operator: Literal["generate", "edit"] = "generate" if source_asset_id is None else "edit"
+        shape = {} if frame is None else framed_like(caps.params, *frame, operator)
+        asked = {**kept_manner(caps, manner, operator), **shape}
+        try:
+            planned = await plan_prompt(
+                self.session,
+                assets=self.assets,
+                presets=self.presets,
+                ui=self.ui,
+                caps=caps,
+                universe_id=universe_id,
+                prompt_doc=prompt_doc,
+                operator=operator,
+                exploration_id=exploration_id,
+            )
+            spec = GenerationSpec(
+                media="image" if caps.kind == "image" else "video",
+                operator=operator,
+                backend_id=caps.backend_id,
+                prompt=planned.prompt,
+                references=planned.references,
+                params=check_params(caps.params, asked, operator).params,
+                n_outputs=min(self.config.chat.outputs_per_variant, caps.max_outputs),
+                source_asset_id=source_asset_id,
+                planner_version=planned.plan.planner_version,
+            )
+            priced = await self.generations.price(spec)
+        except StudioError as exc:
+            return CardVariant(
+                label=label,
+                prompt_doc=prompt_doc,
+                spec=None,
+                estimated_usd=0.0,
+                problems=[CardProblem(code=exc.code, message=exc.detail, blocking=True)],
+            )
+        return CardVariant(
+            label=label,
+            prompt_doc=planned.prompt_doc,
+            spec=priced.spec,
+            estimated_usd=float(priced.usd),
+            problems=[
+                CardProblem(code=p.code, message=p.message, blocking=p.blocking)
+                for p in planned.plan.problems
+            ],
+        )
+
     async def _generation(self, turn: PreparedTurn, checked: CheckedAnswer) -> GenerationCard:
         assert checked.media is not None
-        caps = self.models_by_media[checked.media]
+        caps, manner = await self._maker(checked.media)
         source = checked.edits
-        operator: Literal["generate", "edit"] = "generate" if source is None else "edit"
-        n_outputs = min(self.config.chat.outputs_per_variant, caps.max_outputs)
         variants = []
         for variant in checked.variants:
             # A new image or video keeps the frame of the image it starts from.
             guides = variant.prompt_doc.ref_asset_ids()
-            frame = next(
-                (i for i in turn.images if not guides or i.asset_id in guides),
-                None,
-            )
-            shape = (
-                {}
-                if frame is None or not frame.width or not frame.height
-                else framed_like(caps.params, frame.width, frame.height, operator)
-            )
-            params = check_params(caps.params, shape, operator).params
-            try:
-                planned = await plan_prompt(
-                    self.session,
-                    assets=self.assets,
-                    presets=self.presets,
-                    ui=self.ui,
-                    caps=caps,
-                    universe_id=turn.scope.universe_id,
-                    prompt_doc=variant.prompt_doc,
-                    operator=operator,
-                    exploration_id=turn.scope.exploration_id,
-                )
-                spec = GenerationSpec(
-                    media=checked.media,
-                    operator=operator,
-                    backend_id=caps.backend_id,
-                    prompt=planned.prompt,
-                    references=planned.references,
-                    params=params,
-                    n_outputs=n_outputs,
-                    source_asset_id=None if source is None else source.asset_id,
-                    planner_version=planned.plan.planner_version,
-                )
-                priced = await self.generations.price(spec)
-            except StudioError as exc:
-                variants.append(
-                    CardVariant(
-                        label=variant.label,
-                        prompt_doc=variant.prompt_doc,
-                        spec=None,
-                        estimated_usd=0.0,
-                        problems=[CardProblem(code=exc.code, message=exc.detail, blocking=True)],
-                    )
-                )
-                continue
+            like = next((i for i in turn.images if not guides or i.asset_id in guides), None)
             variants.append(
-                CardVariant(
-                    label=variant.label,
-                    prompt_doc=planned.prompt_doc,
-                    spec=priced.spec,
-                    estimated_usd=float(priced.usd),
-                    problems=[
-                        CardProblem(code=p.code, message=p.message, blocking=p.blocking)
-                        for p in planned.plan.problems
-                    ],
+                await self._variant(
+                    (variant.label, variant.prompt_doc),
+                    caps,
+                    manner,
+                    (like.width, like.height) if like and like.width and like.height else None,
+                    universe_id=turn.scope.universe_id,
+                    exploration_id=turn.scope.exploration_id,
+                    source_asset_id=None if source is None else source.asset_id,
                 )
             )
         return GenerationCard(
             rationale=checked.rationale,
             media=checked.media,
-            operator=operator,
+            operator="generate" if source is None else "edit",
             source=None
             if source is None
             else CardSource(item_kind=source.kind, item_id=source.id, asset_id=source.asset_id),
@@ -937,11 +958,10 @@ class ChatService:
             card.estimated_usd, confirm_above_usd=self.ui.confirm_above_usd, scope="lab"
         )
 
-    async def launch(
-        self, message_id: UUID, card_index: int, *, confirm_usd: float | None, created_by: str
-    ) -> Launched:
-        """Launch the variants of a generation card, as planned when it was shown. Above
-        `confirm_above_usd` (the card's total), the person confirms at least the total."""
+    async def _card(
+        self, message_id: UUID, card_index: int
+    ) -> tuple[models.ChatMessage, AssistantContent, GenerationCard]:
+        """A generation card nobody launched yet, its message locked."""
         message = await self.session.scalar(
             select(models.ChatMessage).where(models.ChatMessage.id == message_id).with_for_update()
         )
@@ -957,6 +977,46 @@ class ChatService:
             raise InvalidStateTransition(
                 "this card was launched already", launched_by=card.launched_by
             )
+        return message, content, card
+
+    async def change_model(
+        self, message_id: UUID, card_index: int, backend_id: str, manner: Mapping[str, Any]
+    ) -> models.ChatMessage:
+        """The images of a card made by another model, or working otherwise: its variants are
+        planned and priced again, their words and their frame stay (ST-35)."""
+        message, content, card = await self._card(message_id, card_index)
+        if card.media != "image":
+            raise InvalidInput("only the model of images is chosen here", field="backend_id")
+        choice = await ImageModels(self.session, self.generations.backends).of(backend_id, manner)
+        caps = choice.model
+        if caps.kind != "image" or card.operator not in caps.operators:
+            raise InvalidInput(f"{choice.label} does not do this", field="backend_id")
+        variants = [
+            await self._variant(
+                (v.label, v.prompt_doc),
+                caps,
+                choice.manner,
+                frame_of(v.spec.params) if v.spec else None,
+                universe_id=message.universe_id,
+                exploration_id=card.exploration_id,
+                source_asset_id=card.source.asset_id if card.source else None,
+            )
+            for v in card.variants
+        ]
+        cards = list(content.cards)
+        cards[card_index] = card.model_copy(
+            update={"variants": variants, "backend_id": backend_id, "model": choice.label}
+        )
+        message.content = content.model_copy(update={"cards": cards}).model_dump(mode="json")
+        await self.session.flush()
+        return message
+
+    async def launch(
+        self, message_id: UUID, card_index: int, *, confirm_usd: float | None, created_by: str
+    ) -> Launched:
+        """Launch the variants of a generation card, as planned when it was shown. Above
+        `confirm_above_usd` (the card's total), the person confirms at least the total."""
+        message, content, card = await self._card(message_id, card_index)
         ready = [n for n, v in enumerate(card.variants) if v.launchable]
         if not ready:
             raise InvalidInput("no variant of this card can be launched (see its problems)")

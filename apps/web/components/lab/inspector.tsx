@@ -5,6 +5,8 @@ import { type ReactNode, useState } from "react";
 import { AudioPlayer } from "@/components/media/audio-player";
 import { CostChip } from "@/components/studio/cost-chip";
 import { Button } from "@/components/ui/button";
+import { versionValues } from "@/lib/image-model";
+import { useImageModel } from "@/lib/image-model-queries";
 import {
   type Generation,
   type GenerationOutput,
@@ -21,6 +23,7 @@ import {
   useLaunch,
 } from "@/lib/lab-queries";
 import { cn } from "@/lib/utils";
+import { ImageModelButton } from "./image-model";
 import { LaunchButton } from "./launch-button";
 import { CopyHash, LineageFold, Origin } from "./origin";
 
@@ -52,25 +55,36 @@ function Rating({
   );
 }
 
-/** A variation of the output: same references and prompt, its estimate before launch. */
+/** A variation of the output: same references and prompt, its estimate before launch. An image is
+ * made again by the studio's image model, a clip by its own. */
 function Variation({
   detail,
   output,
-  model,
+  models,
   explorationId,
   onLaunched,
   onClose,
 }: {
   detail: GenerationDetail;
   output: GenerationOutput;
-  model: Model | null;
+  models: readonly Model[];
   explorationId: string;
   onLaunched: (generation: Generation) => void;
   onClose: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const image = output.asset.kind === "image";
+  const images = useImageModel(models, "variation");
+  const model = image
+    ? images.model
+    : (models.find((m) => m.backend_id === detail.backend_id) ?? null);
   const supported = model?.operators.includes("variation") ?? false;
-  const spec = model && supported ? variationSpec(detail.spec, model, output.asset.id) : null;
+  const values =
+    image && model
+      ? versionValues(detail.spec, model, "variation", output.asset, images.manner)
+      : undefined;
+  const spec =
+    model && supported ? variationSpec(detail.spec, model, output.asset.id, values) : null;
   const estimate = useEstimate(spec);
   const launch = useLaunch();
   const send = (confirmUsd: number | null) =>
@@ -93,7 +107,9 @@ function Variation({
       },
     );
   const reason = !model
-    ? "Ce modèle n’est plus disponible."
+    ? image
+      ? "Aucun modèle d’image disponible ne fait de variations."
+      : "Ce modèle n’est plus disponible."
     : !supported
       ? "Ce modèle ne fait pas de variations."
       : estimate.isError
@@ -108,6 +124,7 @@ function Variation({
         Variation de {outputLabel(output.index, detail.n_outputs)} · {detail.n_outputs} image
         {detail.n_outputs > 1 ? "s" : ""}
       </span>
+      {image && <ImageModelButton models={models} operator="variation" />}
       <LaunchButton
         label="Lancer la variation"
         testId="launch-variation"
@@ -286,7 +303,7 @@ export function Inspector({
         <Variation
           detail={detail}
           output={output}
-          model={model}
+          models={models}
           explorationId={explorationId}
           onLaunched={onLaunched}
           onClose={() => onVariationOpen(false)}

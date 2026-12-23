@@ -30,13 +30,14 @@ import {
   selectionRefs,
   useChatEstimate,
   useChatHistory,
+  useCardModel,
   useDecideCard,
   useLaunchCard,
   useSendChat,
 } from "@/lib/chat";
 import { formatUsd } from "@/lib/format";
 import { CLAUDE_WIDTH } from "@/lib/frame";
-import { useDebounced } from "@/lib/lab-queries";
+import { useCapabilities, useDebounced } from "@/lib/lab-queries";
 import { isEmptyPrompt, toApiPromptDoc } from "@/lib/prompt-doc";
 import { suggestions } from "@/lib/copilot";
 import { contextItems, workspaceOf } from "@/lib/selection";
@@ -103,10 +104,12 @@ export function ClaudePanel() {
 
   const launchCard = useLaunchCard(scope);
   const decideCard = useDecideCard(scope);
+  const changeModel = useCardModel(scope);
+  const capabilities = useCapabilities();
   const [launchErrors, setLaunchErrors] = useState<Record<string, string>>({});
   const acting = [launchCard, decideCard].find((m) => m.isPending)?.variables;
   /** What the card says when its action is refused; the last refusal is forgotten meanwhile. */
-  const refusalOf = (messageId: string, cardIndex: number) => {
+  const refusalOf = (messageId: string, cardIndex: number, what = "") => {
     const id = `${messageId}:${cardIndex}`;
     setLaunchErrors((all) => {
       const rest = { ...all };
@@ -114,14 +117,27 @@ export function ClaudePanel() {
       return rest;
     });
     return {
-      onError: (error: Error) => setLaunchErrors((all) => ({ ...all, [id]: error.message })),
+      onError: (error: Error) =>
+        setLaunchErrors((all) => ({ ...all, [id]: `${what}${error.message}` })),
     };
   };
   const launch: CardLaunch = {
     pending: acting ? `${acting.messageId}:${acting.cardIndex}` : null,
     errors: launchErrors,
     onLaunch: (messageId, cardIndex, confirmUsd) =>
-      launchCard.mutate({ messageId, cardIndex, confirmUsd }, refusalOf(messageId, cardIndex)),
+      launchCard.mutate(
+        { messageId, cardIndex, confirmUsd },
+        refusalOf(messageId, cardIndex, "Lancement refusé : "),
+      ),
+    models: capabilities.data,
+    changing: changeModel.isPending
+      ? `${changeModel.variables.messageId}:${changeModel.variables.cardIndex}`
+      : null,
+    onModel: (messageId, cardIndex, backendId, manner) =>
+      changeModel.mutate(
+        { messageId, cardIndex, backendId, manner },
+        refusalOf(messageId, cardIndex, "Le modèle n’a pas changé : "),
+      ),
     onDecide: (messageId, cardIndex, decision, confirmUsd) =>
       decideCard.mutate(
         { messageId, cardIndex, decision, confirmUsd },

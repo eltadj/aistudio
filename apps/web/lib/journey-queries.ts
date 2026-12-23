@@ -22,6 +22,7 @@ import {
   type SheetSetRequest,
   slugify,
 } from "./journey";
+import type { Manner } from "./image-model";
 import { key, showLaunched } from "./lab-queries";
 import type { ApiPromptDoc } from "./prompt-doc";
 import type { VoiceDialogueBody } from "./voice-queries";
@@ -178,7 +179,7 @@ export function useChooseConcept(explorationId: string) {
 /** Every set of the kind with its cells, the sets asked priced, and their total. */
 export function useSheetEstimate(
   explorationId: string,
-  body: { backend_id: string; sets: SheetSetRequest[] } | null,
+  body: { backend_id: string; params: Manner; sets: SheetSetRequest[] } | null,
 ) {
   return useQuery({
     queryKey: ["budget", "sheet", explorationId, body],
@@ -200,6 +201,8 @@ export function useLaunchSheet(explorationId: string) {
   return useMutation({
     mutationFn: async (body: {
       backend_id: string;
+      /** How the model works (its quality…); the sheet sets the frame. */
+      params: Manner;
       sets: SheetSetRequest[];
       confirm_usd: number | null;
     }) =>

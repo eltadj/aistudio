@@ -10,6 +10,7 @@ import {
   paramError,
   paramsFor,
 } from "@/lib/lab";
+import { valueLabel } from "@/lib/image-model";
 import { cn } from "@/lib/utils";
 
 const FIELD =
@@ -74,7 +75,7 @@ function ParamField({
             >
               {values.map((v) => (
                 <option key={v} value={v}>
-                  {v}
+                  {valueLabel(param, v)}
                 </option>
               ))}
             </select>

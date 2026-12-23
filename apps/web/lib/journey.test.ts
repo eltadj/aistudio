@@ -505,6 +505,7 @@ describe("edit spec", () => {
       planner_version: "p1",
     } as Omit<GenerationSpec, "region">;
     const model = {
+      backend_id: "fake.other",
       params: [
         { name: "size", operators: ["generate"] },
         { name: "seed", operators: null },
@@ -513,6 +514,7 @@ describe("edit spec", () => {
     } as unknown as Model;
     expect(editSpec(parent, model, "asset-1", "  oreilles plus pointues ")).toMatchObject({
       operator: "edit",
+      backend_id: "fake.other",
       params: { seed: 3 },
       n_outputs: 1,
       source_asset_id: "asset-1",

@@ -4,6 +4,7 @@ import type { PromptDoc } from "@studio/ts-types/ir";
 import { Check, Minus, Star } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { ImageModelMenu } from "@/components/lab/image-model";
 import { LaunchButton } from "@/components/lab/launch-button";
 import { PromptView } from "@/components/prompt/prompt-view";
 import { CostChip } from "@/components/studio/cost-chip";
@@ -17,13 +18,15 @@ import {
   cardBlockedReason,
   launchable,
 } from "@/lib/chat";
-import { assetMedia, outputMedia } from "@/lib/lab";
+import { type Manner, fitting, imageModels } from "@/lib/image-model";
+import { type Model, assetMedia, outputMedia } from "@/lib/lab";
 import { type GenerationDetailData, useGeneration } from "@/lib/lab-queries";
 import { cn } from "@/lib/utils";
 import { useViewer } from "@/lib/viewer";
 
 /** URL of an image shown in a card; the /dev/ui gallery draws placeholders instead. */
 export type SrcFor = (assetId: string) => string | null;
+const NO_MODELS: readonly Model[] = [];
 const DEFAULT_SRC: SrcFor = (assetId) => assetContentUrl(assetId);
 
 function ratioOf(width?: number | null, height?: number | null): string {
@@ -262,6 +265,9 @@ export function GenerationCardView({
   launching,
   error,
   onLaunch,
+  models = NO_MODELS,
+  onModel,
+  changing = false,
   srcFor = DEFAULT_SRC,
   resultFor,
   labHref,
@@ -270,6 +276,11 @@ export function GenerationCardView({
   launching: boolean;
   error: string | null;
   onLaunch: (confirmUsd: number | null) => void;
+  /** The models that can make its images, for « Changer de modèle » before the launch (ST-35). */
+  models?: readonly Model[];
+  onModel?: (backendId: string, manner: Manner) => void;
+  /** Its variants are planned and priced again. */
+  changing?: boolean;
   srcFor?: SrcFor;
   resultFor?: ResultFor;
   /** Where its generations are, when it is not the exploration on screen. */
@@ -278,6 +289,12 @@ export function GenerationCardView({
   const [confirming, setConfirming] = useState(false);
   const launched = card.launched_at !== null && card.launched_at !== undefined;
   const count = card.variants.filter((v) => v.generation_id).length;
+  const able = card.media === "image" ? imageModels(models, card.operator) : [];
+  const model = able.find((m) => m.backend_id === card.backend_id);
+  const pick = launched || !onModel ? undefined : onModel;
+  const manner = model
+    ? fitting(model, card.operator, card.variants.find((v) => v.spec)?.spec?.params ?? {})
+    : {};
   return (
     <section
       aria-label="Générations proposées"
@@ -299,12 +316,22 @@ export function GenerationCardView({
           <p className="text-sm font-medium text-ink" data-testid="card-title">
             {cardTitle(card)}
           </p>
-          <p>
-            {card.model}
-            {card.rationale ? ` · ${card.rationale}` : ""}
-          </p>
+          <p>{[model && pick ? null : card.model, card.rationale].filter(Boolean).join(" · ")}</p>
         </div>
       </div>
+      {model && pick && (
+        <ImageModelMenu
+          testId="card-model"
+          scope="Pour les images de cette proposition. Prix pour une image."
+          models={able}
+          model={model}
+          manner={manner}
+          operator={card.operator}
+          disabled={launching || changing}
+          onModel={(id) => pick(id, {})}
+          onManner={(name, value) => pick(model.backend_id, { [name]: value })}
+        />
+      )}
       <ul className="space-y-2">
         {card.variants.map((variant, n) => (
           <VariantView key={n} variant={variant} srcFor={srcFor} resultFor={resultFor} />
@@ -324,7 +351,7 @@ export function GenerationCardView({
           <LaunchButton
             label="Lancer"
             estimate={card.estimate ?? undefined}
-            estimating={false}
+            estimating={changing}
             disabledReason={cardBlockedReason(card)}
             launching={launching}
             confirming={confirming}
@@ -343,7 +370,7 @@ export function GenerationCardView({
       )}
       {error && (
         <p role="alert" className="text-xs text-danger">
-          Lancement refusé : {error}
+          {error}
         </p>
       )}
     </section>

@@ -515,7 +515,7 @@ async def get_storyboard(episode_id: UUID, session: SessionDep, deps: StudioDep)
         )
     current = await boards.animatic(episode_id, board) if board.cards else None
     film = current or await boards.last_animatic(episode_id)
-    model = deps.compiler(session).drawing_model()
+    model = await deps.compiler(session).drawing_model()
     assert deps.production is not None  # `StudioDep` sees to it
     lengths = deps.production.shots
     return StoryboardOut(
@@ -523,7 +523,7 @@ async def get_storyboard(episode_id: UUID, session: SessionDep, deps: StudioDep)
         animatic=None if film is None else AssetOut.of(film),
         animatic_current=current is not None,
         findings=[n.finding for n in state.shot_notes if n.shot is None],
-        lab_model=model.label or model.backend_id,
+        lab_model=model.label,
         lengths=ShotLengthsOut.model_validate(lengths, from_attributes=True),
     )
 

@@ -16,6 +16,7 @@ import math
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -49,6 +50,7 @@ from studio_core.ir.lab import GenerationSpec, ReferenceOverride, SpecReference
 from studio_core.ir.shot import ShotIR
 from studio_core.ir.story import SceneIR, StoryIR
 from studio_core.lab.backends import BackendPool
+from studio_core.lab.image_model import ImageChoice, ImageModels, kept_manner
 from studio_core.lab.references import (
     PERSON_KINDS,
     Limits,
@@ -92,6 +94,29 @@ class Still:
     plan: UnitReferencePlan
     spec: GenerationSpec
     key: str  # what it is made from: another key, another image
+    keys: frozenset[str]  # this one, and the same shot by each model it was drawn with
+
+
+def still_spec(
+    choice: ImageChoice, unit: GenerationUnitIR, plan: UnitReferencePlan, words: UnitWords
+) -> GenerationSpec:
+    """The key image of a shot, asked of this model at the frame closest to the episode's."""
+    specs = choice.model.params
+    width, height = (int(n) for n in unit.aspect.split(":"))
+    params: dict[str, Any] = dict(kept_manner(choice.model, choice.manner, "generate"))
+    params |= framed_like(specs, width * 100, height * 100, "generate")
+    if "n_outputs" in specs:
+        params["n_outputs"] = 1
+    return GenerationSpec(
+        media="image",
+        operator="generate",
+        backend_id=choice.backend_id,
+        prompt=render_prompt(STILL, unit, tagged(plan.references), words),
+        references=plan.references,
+        params=params,
+        dialect=STILL,
+        planner_version=PLANNER_VERSION,
+    )
 
 
 @dataclass(frozen=True)
@@ -314,22 +339,19 @@ class EpisodeCompiler:
         row.reference_overrides = [o.model_dump(mode="json") for o in overrides]
         return await self.compile_unit(unit_id)
 
-    def drawing_model(self) -> ModelCapabilities:
-        """The model of the storyboard: the default image model of the studio."""
-        for model in self.backends.usable("image"):
-            return model
-        raise ConfigError("Aucun modèle d’image n’est configuré : ajoutez sa clé dans les réglages")
+    async def drawing_model(self) -> ImageChoice:
+        """What draws the storyboard: the image model a person works with, as they set it."""
+        return await ImageModels(self.session, self.backends).current()
 
-    async def stills(self, episode_id: UUID) -> list[Still]:
+    async def stills(
+        self, episode_id: UUID, drawn_with: Mapping[UUID, Sequence[ImageChoice]] | None = None
+    ) -> list[Still]:
         """The key image of each shot: same references as its clip, a person's changes to them
-        included, one frame instead of a movement (ticket M5-07)."""
+        included, one frame instead of a movement (ticket M5-07). `drawn_with`: the models each
+        shot was already drawn with, so that choosing another one ages no image."""
         episode = await self._episode(episode_id)
         rows = await self.units(episode_id)
-        model = self.drawing_model()
-        width, height = (int(n) for n in episode.aspect.split(":"))
-        params = framed_like(model.params, width * 100, height * 100, "generate")
-        if "n_outputs" in model.params:
-            params["n_outputs"] = 1
+        chosen = await self.drawing_model()
         out = []
         for row, shot in zip(episode.shots, self._contracts(episode), strict=True):
             unit = GenerationUnitIR(
@@ -340,31 +362,40 @@ class EpisodeCompiler:
                 shots=[shot],
             )
             clip = next((u for u in rows if row.id in u.shot_ids), None)
-            plan, words = await self._plan(
-                episode,
-                unit,
-                Limits(images=model.max_ref_images, videos=0, audios=0),
-                overrides=[
-                    o
-                    for o in map(
-                        ReferenceOverride.model_validate, clip.reference_overrides if clip else ()
+            overrides = [
+                o
+                for o in map(
+                    ReferenceOverride.model_validate, clip.reference_overrides if clip else ()
+                )
+                if o.item is None or o.item.media == "image"
+            ]
+            views = await self._views(episode, unit)
+            plans: dict[int, tuple[UnitReferencePlan, UnitWords]] = {}
+            asked: list[tuple[GenerationSpec, str]] = []
+            for choice in (chosen, *(drawn_with or {}).get(row.id, ())):
+                room = choice.model.max_ref_images
+                if room not in plans:
+                    plans[room] = await self._plan(
+                        episode,
+                        unit,
+                        Limits(images=room, videos=0, audios=0),
+                        overrides=overrides,
+                        views=views,
                     )
-                    if o.item is None or o.item.media == "image"
-                ],
-                views=await self._views(episode, unit),
+                spec = still_spec(choice, unit, *plans[room])
+                made_by = choice.model.model or choice.backend_id
+                asked.append((spec, cache_key("keyframe", request_inputs(spec, made_by))))
+            spec, key = asked[0]
+            out.append(
+                Still(
+                    row=row,
+                    shot=shot,
+                    plan=plans[chosen.model.max_ref_images][0],
+                    spec=spec,
+                    key=key,
+                    keys=frozenset(k for _, k in asked),
+                )
             )
-            spec = GenerationSpec(
-                media="image",
-                operator="generate",
-                backend_id=model.backend_id,
-                prompt=render_prompt(STILL, unit, tagged(plan.references), words),
-                references=plan.references,
-                params=params,
-                dialect=STILL,
-                planner_version=PLANNER_VERSION,
-            )
-            key = cache_key("keyframe", request_inputs(spec, model.model or model.backend_id))
-            out.append(Still(row=row, shot=shot, plan=plan, spec=spec, key=key))
         return out
 
     async def seen(self, episode_id: UUID, unit: GenerationUnitIR) -> dict[str, list[Placed]]:

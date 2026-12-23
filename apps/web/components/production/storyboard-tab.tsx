@@ -3,6 +3,7 @@
 import { Clapperboard, ListRestart } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useScreenContext } from "@/components/selection-provider";
+import { ImageModelButton } from "@/components/lab/image-model";
 import { Button } from "@/components/ui/button";
 import { assetContentUrl } from "@/lib/browser-api";
 import {
@@ -159,9 +160,10 @@ export function StoryboardTab({
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <section aria-label="Plans" className="flex min-w-0 flex-col gap-2">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold">
+            <h2 className="mr-auto text-sm font-semibold">
               {shots.length} plan{shots.length > 1 ? "s" : ""}
             </h2>
+            {!readOnly && <ImageModelButton />}
             {!readOnly && (
               <ChangeRequest
                 episodeId={episode.id}

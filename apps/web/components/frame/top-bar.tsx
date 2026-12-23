@@ -1,6 +1,7 @@
 "use client";
 
 import { Activity, Command, LoaderCircle, Search } from "lucide-react";
+import { ImageModelButton } from "@/components/lab/image-model";
 import { StreamStatus } from "@/components/studio/stream-status";
 import { jobIsActive } from "@/lib/jobs";
 import { cn } from "@/lib/utils";
@@ -9,7 +10,8 @@ import { useFrame } from "./frame-provider";
 import { UniverseSwitcher } from "./universe-switcher";
 import { UserMenu } from "./user-menu";
 
-/** Top bar (docs/plan.md 17.3, ST-21): universe, ⌘K, what is being made, budget, account. */
+/** Top bar (docs/plan.md 17.3, ST-21): universe, ⌘K, what is being made,
+ * the model of the images, budget, account. */
 export function TopBar({ email, logout }: { email: string; logout: () => Promise<void> }) {
   const { setPaletteOpen, jobs, frame, toggleDrawer, stream } = useFrame();
   const running = jobs.filter((j) => jobIsActive(j.status));
@@ -31,7 +33,7 @@ export function TopBar({ email, logout }: { email: string; logout: () => Promise
           <Command className="size-3" />K
         </kbd>
       </button>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex min-w-0 items-center gap-2">
         {/* Said only when it matters: the pages no longer update by themselves. */}
         {stream === "closed" && <StreamStatus state={stream} />}
         <button
@@ -42,7 +44,7 @@ export function TopBar({ email, logout }: { email: string; logout: () => Promise
           data-testid="jobs-indicator"
           data-active={active}
           className={cn(
-            "flex h-9 items-center gap-2 rounded-chip px-3 text-xs hover:bg-raised hover:text-ink",
+            "flex h-9 shrink-0 items-center gap-2 rounded-chip px-3 text-xs hover:bg-raised hover:text-ink",
             active > 0 || frame.drawerOpen ? "bg-raised text-ink" : "text-ink-muted",
           )}
         >
@@ -59,6 +61,8 @@ export function TopBar({ email, logout }: { email: string; logout: () => Promise
             "Activité"
           )}
         </button>
+        {/* Every screen can change it: what makes the next image of the studio (ST-35). */}
+        <ImageModelButton look="bar" />
         <BudgetPill />
         <UserMenu email={email} logout={logout} />
       </div>

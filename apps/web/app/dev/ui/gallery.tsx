@@ -47,6 +47,7 @@ import {
 } from "./production-demo";
 import { ReviewDemo } from "./review-demo";
 import { ChatCardStatesDemo, ChatConversationDemo } from "./chat-demo";
+import { ImageModelDemo } from "./image-model-demo";
 import {
   ExplorationCardsDemo,
   GenerationGroupsDemo,
@@ -549,6 +550,14 @@ export function Gallery() {
             <span className="text-ink">Tablier bleu, manches retroussées</span>
           </MetaRow>
         </MetaList>
+      </Section>
+
+      <Section
+        id="image-model"
+        title="ImageModelMenu"
+        note="Le modèle des images, le même pour tout le studio, et sa qualité ; le prix d’une image à chaque choix."
+      >
+        <ImageModelDemo />
       </Section>
 
       <Section

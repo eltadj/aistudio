@@ -19,7 +19,7 @@ export function UserMenu({ email, logout }: { email: string; logout: () => Promi
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`Compte : ${email}`}
-        className="flex size-8 items-center justify-center rounded-full border border-line-strong bg-raised text-xs font-semibold text-ink hover:bg-overlay"
+        className="flex size-8 shrink-0 items-center justify-center rounded-full border border-line-strong bg-raised text-xs font-semibold text-ink hover:bg-overlay"
       >
         <span aria-hidden="true">{initials(email.split("@")[0]!.replace(/[._-]+/g, " "))}</span>
       </DropdownMenuTrigger>

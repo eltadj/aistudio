@@ -38,6 +38,7 @@ function param(p: Partial<Param> & Pick<Param, "name" | "type">): Param {
     max_length: null,
     values: null,
     operators: null,
+    value_labels: null,
     ...p,
   };
 }
@@ -195,6 +196,16 @@ describe("spec drafts", () => {
     });
     // The size only applies to "generate" in the catalog: a variation keeps the source's.
     expect(variation.params).toEqual({ seed: 9 });
+  });
+
+  it("makes the variation with another model when one is in force, with the values given", () => {
+    const parent = specDraft({ model: FAKE, plan, values: { n_outputs: 3, seed: 9 } });
+    const variation = variationSpec(parent, MUSE, "out-asset", { seed: 4 });
+    expect(variation).toMatchObject({
+      backend_id: "meta.muse-image-2",
+      params: { seed: 4 },
+      n_outputs: 3,
+    });
   });
 });
 

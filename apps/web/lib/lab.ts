@@ -275,23 +275,26 @@ export function specDraft({
   };
 }
 
-/** A variation of an output: the parent's prompt and references, the values that still apply
- * to the operator (a size only sets a new picture), the output as source. */
+/** A variation of an output: the parent's prompt and references, the output as source, by
+ * `model` with `values` (`versionValues` for an image; the parent's own for a clip, where a size
+ * only sets a new picture). */
 export function variationSpec(
   parent: Omit<GenerationSpec, "region">,
   model: Model,
   sourceAssetId: string,
+  values: Readonly<Record<string, unknown>> = parent.params,
 ): GenerationSpec {
   const operator = "variation";
-  const values: Record<string, ParamValue> = { n_outputs: parent.n_outputs };
-  for (const [name, value] of Object.entries(parent.params)) {
+  const known: Record<string, ParamValue> = { n_outputs: parent.n_outputs };
+  for (const [name, value] of Object.entries(values)) {
     if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") {
-      values[name] = value;
+      known[name] = value;
     }
   }
-  const { params, n_outputs } = splitValues(model, operator, values);
+  const { params, n_outputs } = splitValues(model, operator, known);
   return {
     ...parent,
+    backend_id: model.backend_id,
     operator,
     params,
     n_outputs,

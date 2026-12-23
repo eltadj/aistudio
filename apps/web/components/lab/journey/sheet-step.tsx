@@ -57,6 +57,7 @@ import {
   useSheetSignal,
 } from "@/lib/journey-queries";
 import { useWorkflow } from "@/lib/autopilot-queries";
+import { useImageModel } from "@/lib/image-model-queries";
 import { journeyWords } from "@/lib/journey-words";
 import {
   type Exploration,
@@ -64,12 +65,12 @@ import {
   type GenerationOutput,
   type Model,
   assetMedia,
-  modelLabel,
 } from "@/lib/lab";
 import { formatDuration, mediaRatio } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { isTypingTarget } from "@/lib/shortcuts";
 import { useViewer, useViewerStore } from "@/lib/viewer";
+import { ImageModelButton } from "../image-model";
 import { LaunchButton } from "../launch-button";
 import { NextSlot } from "./next-slot";
 
@@ -592,10 +593,9 @@ export function SheetStep({
   conducted?: boolean;
   onChooseConcept: () => void;
 }) {
-  const images = useMemo(() => models.filter((m) => m.kind === "image"), [models]);
   const words = journeyWords(exploration.kind);
-  const [backendId, setBackendId] = useState<string | null>(null);
-  const model = images.find((m) => m.backend_id === backendId) ?? images[0] ?? null;
+  const { model, manner } = useImageModel(models);
+  const by = model && { backend_id: model.backend_id, params: manner };
   const [ticked, setTicked] = useState<string[] | null>(null);
   const [extras, setExtras] = useState<Record<string, string[]>>({});
   const [typed, setTyped] = useState<Record<string, string>>({});
@@ -605,24 +605,19 @@ export function SheetStep({
 
   const concept = exploration.concept_asset_id;
   const extraCount = Object.values(extras).reduce((n, e) => n + e.length, 0);
-  const all = useSheetEstimate(
-    exploration.id,
-    model && concept ? { backend_id: model.backend_id, sets: [] } : null,
-  );
+  const all = useSheetEstimate(exploration.id, by && concept ? { ...by, sets: [] } : null);
   const available = useMemo(() => all.data?.available ?? [], [all.data]);
   const keys = available.map((s) => s.set);
   const priced = useSheetEstimate(
     exploration.id,
-    model && concept && keys.length && extraCount
-      ? { backend_id: model.backend_id, sets: sheetRequest(keys, extras) }
-      : null,
+    by && concept && keys.length && extraCount ? { ...by, sets: sheetRequest(keys, extras) } : null,
   );
   const prices = (extraCount ? priced.data : all.data)?.sets ?? [];
   const chosen = ticked ?? words.sets.filter((s) => keys.includes(s));
   const request = sheetRequest(chosen, extras);
   const selected = useSheetEstimate(
     exploration.id,
-    model && concept && chosen.length ? { backend_id: model.backend_id, sets: request } : null,
+    by && concept && chosen.length ? { ...by, sets: request } : null,
   );
   const launch = useLaunchSheet(exploration.id);
   const signal = useSheetSignal();
@@ -682,9 +677,9 @@ export function SheetStep({
   }
 
   const send = (confirmUsd: number | null) =>
-    model &&
+    by &&
     launch.mutate(
-      { backend_id: model.backend_id, sets: request, confirm_usd: confirmUsd },
+      { ...by, sets: request, confirm_usd: confirmUsd },
       {
         onSettled: () => setConfirming(false),
         onSuccess: () => {
@@ -714,9 +709,9 @@ export function SheetStep({
   /** A relaunch of some cells, at the estimate shown on its button. */
   const relaunch = async (sets: SheetSetRequest[]) => {
     const usd = requestUsd(sets, perCell);
-    if (!model || usd === null) return;
+    if (!by || usd === null) return;
     await launch.mutateAsync({
-      backend_id: model.backend_id,
+      ...by,
       sets,
       confirm_usd: Math.ceil(usd * 1e6) / 1e6,
     });
@@ -853,20 +848,7 @@ export function SheetStep({
             className="w-12"
           />
           <h2 className="mr-auto text-base font-semibold">{words.sheetTitle}</h2>
-          {images.length > 1 && (
-            <select
-              aria-label="Modèle"
-              value={model?.backend_id ?? ""}
-              onChange={(event) => setBackendId(event.target.value)}
-              className="h-7 rounded-chip border border-line-strong bg-raised px-2 text-sm text-ink"
-            >
-              {images.map((m) => (
-                <option key={m.backend_id} value={m.backend_id}>
-                  {modelLabel(m)}
-                </option>
-              ))}
-            </select>
-          )}
+          <ImageModelButton models={models} />
         </header>
         {all.isError && (
           <p role="alert" className="text-xs text-danger">

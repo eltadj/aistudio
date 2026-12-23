@@ -124,7 +124,11 @@ async def estimate_sheet(
     }
     asked = body.sets or [SheetSetRequest(set=key) for key in kind_sets]
     planned = await sheets.plan(
-        exploration, asked, body.backend_id, video_backend_id=body.video_backend_id
+        exploration,
+        asked,
+        body.backend_id,
+        video_backend_id=body.video_backend_id,
+        manner=body.params,
     )
     estimate = await _estimate(guard, planned, ui.confirm_above_usd)
     context = await sheets.context(exploration)
@@ -178,7 +182,11 @@ async def launch_sheet(
     exploration = await explorations.get(exploration_id, lock=True)
     sheets = CharacterSheetService(session, service, _presets(request))
     planned = await sheets.plan(
-        exploration, body.sets, body.backend_id, video_backend_id=body.video_backend_id
+        exploration,
+        body.sets,
+        body.backend_id,
+        video_backend_id=body.video_backend_id,
+        manner=body.params,
     )
     estimate = await _estimate(guard, planned, ui.confirm_above_usd)
     check_launch(estimate, body.confirm_usd)

@@ -11,6 +11,7 @@ const SECTIONS = [
   "mention-pill",
   "prompt-editor",
   "meta-row",
+  "image-model",
   "ref-chip",
   "selection",
   "media",

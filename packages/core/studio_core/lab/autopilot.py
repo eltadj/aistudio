@@ -56,6 +56,7 @@ from studio_core.lab.explorations import (
     ExplorationService,
 )
 from studio_core.lab.generations import GenerationService, Priced
+from studio_core.lab.image_model import ImageChoice, ImageModels
 from studio_core.lab.journey import JourneyService
 from studio_core.lab.orchestration import (
     AutopilotDecision,
@@ -74,7 +75,6 @@ from studio_core.lab.sheets import (
 )
 from studio_core.logging import get_logger
 from studio_core.providers.budget import BudgetGuard, CapUsage
-from studio_core.providers.params import check_params
 from studio_core.realtime import StreamEvent, publish
 from studio_core.text_search import slugify
 
@@ -387,18 +387,16 @@ class AutopilotService:
         return bool(heard or chosen)
 
     # ------------------------------------------------------------------ specs
-    def _image_model(self) -> str:
-        usable = self.generations.backends.usable("image")
-        if not usable:
-            raise InvalidInput("no image model can run here", field="backend_id")
-        return usable[0].backend_id
+    async def _image_model(self) -> ImageChoice:
+        """The one a person works with, read at every step: they may change it as it goes."""
+        return await ImageModels(self.session, self.generations.backends).current()
 
     async def _concept_spec(
         self, state: _State, words: PromptDoc, *, count: int
     ) -> tuple[Priced, PromptDoc]:
         """The concepts, planned as the composer would plan them, framed like the sheet."""
-        backend_id = self._image_model()
-        caps = self.generations.backends.capabilities(backend_id)
+        choice = await self._image_model()
+        caps = choice.model
         planned = await plan_prompt(
             self.session,
             assets=self.assets,
@@ -421,10 +419,10 @@ class AutopilotService:
             GenerationSpec(
                 media="image",
                 operator="generate",
-                backend_id=backend_id,
+                backend_id=caps.backend_id,
                 prompt=planned.prompt,
                 references=planned.references,
-                params=check_params(caps.params, framed, "generate").params,
+                params=choice.params(framed),
                 n_outputs=min(count, caps.max_outputs),
                 planner_version=planned.plan.planner_version,
             )
@@ -734,8 +732,9 @@ class AutopilotService:
     ) -> AutopilotDecision:
         sheets = CharacterSheetService(self.session, self.generations, self.presets)
         context = await sheets.context(state.exploration)
+        choice = await self._image_model()
         priced = await self.generations.price(
-            sheets.spec(context, sheet_set, cell, self._image_model())
+            sheets.spec(context, sheet_set, cell, choice.backend_id, choice.manner)
         )
         rank = len(self._step(run, "sheet")["generation_ids"])
         return await self._launch(

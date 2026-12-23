@@ -16,7 +16,9 @@ import {
 } from "@/lib/capsule-queries";
 import { assetContentUrl } from "@/lib/browser-api";
 import { useLaunchSheet, useSheetEstimate } from "@/lib/journey-queries";
+import { useImageModel } from "@/lib/image-model-queries";
 import type { Exploration, Model } from "@/lib/lab";
+import { ImageModelButton } from "../image-model";
 import { LaunchButton } from "../launch-button";
 import { NextButton, NextSlot } from "./next-slot";
 
@@ -34,18 +36,16 @@ function GenerateMissing({
   disabled: boolean;
   onLaunched: () => void;
 }) {
-  const model = models.find((m) => m.kind === "image") ?? null;
+  const { model, manner } = useImageModel(models);
+  const by = model && { backend_id: model.backend_id, params: manner };
   const count = missingCount(request);
-  const estimate = useSheetEstimate(
-    exploration.id,
-    model ? { backend_id: model.backend_id, sets: request } : null,
-  );
+  const estimate = useSheetEstimate(exploration.id, by ? { ...by, sets: request } : null);
   const launch = useLaunchSheet(exploration.id);
   const [confirming, setConfirming] = useState(false);
   const send = (usd: number | null) =>
-    model &&
+    by &&
     launch.mutate(
-      { backend_id: model.backend_id, sets: request, confirm_usd: usd },
+      { ...by, sets: request, confirm_usd: usd },
       { onSettled: () => setConfirming(false), onSuccess: onLaunched },
     );
   const reason = disabled
@@ -65,6 +65,7 @@ function GenerateMissing({
         {count} image{count > 1 ? "s" : ""} manque{count > 1 ? "nt" : ""} encore : elles peuvent
         partir du concept choisi.
       </p>
+      <ImageModelButton models={models} />
       <LaunchButton
         label={`Générer les manquants (${count})`}
         testId="launch-missing"

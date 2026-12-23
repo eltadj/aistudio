@@ -133,6 +133,15 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
 - Image models: the first image entry of `config/capabilities.yaml` is the default (Nano Banana 3 on
   fal, `providers/fal_nano_banana.py`, framed by `ratio`/`resolution`/`thinking`, priced per token,
   settled at the `usage.cost` fal returns; ADR 0007). `label` names a model in the UI.
+  GPT Image 2.6 (`providers/fal_gpt_image.py`, two entries, Flare and Sunburst; ADR 0021) adds `quality`, which makes
+  the price (`output_size_tokens` in `config/pricing.yaml`); fal does not say what a call cost, the estimate is settled.
+- Which model draws (ST-35, ADR 0021): one choice for the whole studio, changed by a person at any time
+  (`lab/image_model.py`, `studio_settings` key `image_model`, `GET`/`PUT /image-model`), and each model keeps its own
+  settings (`MANNER`: quality, resolution, thinking). Whatever makes images reads it, never the first of the catalogue:
+  `ImageModels.of()`/`current()` on the server, `useImageModel(models, operator)` (`lib/image-model-queries.ts`) and
+  `ImageModelButton` beside the launch (`components/lab/image-model.tsx`) on screen. An image keeps its model: a
+  storyboard image is current for any model (`Still.keys`). A card of Claude has its own control, for that card alone.
+  A test that changes the choice goes in the `studio-wide` project of `playwright.config.ts` and puts it back.
 - Capsules: `studio_core/lab/capsule_build.py` (`CapsuleBuilder`: checklist from `config/capsules.yaml`,
   identity against the anchors, manifest; `PromotionService`). The embedder is injected
   (`create_app(embedder=...)`, Modal only outside tests) and paid through BudgetGuard. Only a human

@@ -5,6 +5,8 @@ import { Sparkles } from "lucide-react";
 import { PromptView } from "@/components/prompt/prompt-view";
 import { CostChip } from "@/components/studio/cost-chip";
 import type { CardDecision, ChatMessage } from "@/lib/chat";
+import type { Manner } from "@/lib/image-model";
+import type { Model } from "@/lib/lab";
 import { AutopilotCardView } from "./autopilot-card";
 import { ComparisonCardView, GenerationCardView, type ResultFor, type SrcFor } from "./chat-cards";
 import { ConflictCardView, RedoCardView, ScriptCardView } from "./episode-cards";
@@ -15,6 +17,10 @@ export interface CardLaunch {
   /** Why the last launch of a card was refused, by "messageId:index". */
   errors: Record<string, string>;
   onLaunch: (messageId: string, cardIndex: number, confirmUsd: number | null) => void;
+  /** The models a card of images can be made with, and the card changing of model. */
+  models?: readonly Model[];
+  changing?: string | null;
+  onModel?: (messageId: string, cardIndex: number, backendId: string, manner: Manner) => void;
   /** The person's word on a card of the showrunner. */
   onDecide: (
     messageId: string,
@@ -103,6 +109,12 @@ export function ChatMessageView({
             launching={launch.pending === id}
             error={launch.errors[id] ?? null}
             onLaunch={(usd) => launch.onLaunch(message.id, n, usd)}
+            models={launch.models}
+            changing={launch.changing === id}
+            onModel={
+              launch.onModel &&
+              ((backendId, manner) => launch.onModel!(message.id, n, backendId, manner))
+            }
             srcFor={srcFor}
             resultFor={resultFor}
             labHref={

@@ -4,11 +4,20 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { useFrame } from "@/components/frame/frame-provider";
+import { ImageModelButton } from "@/components/lab/image-model";
 import { LaunchButton } from "@/components/lab/launch-button";
 import { PromptEditor } from "@/components/prompt/prompt-editor";
 import { Button } from "@/components/ui/button";
 import { framedLike } from "@/lib/animate";
-import { type Model, defaultValues, modelsOf, specDraft, uploadOverride } from "@/lib/lab";
+import { useImageModel } from "@/lib/image-model-queries";
+import {
+  type Model,
+  defaultValues,
+  modelLabel,
+  modelsOf,
+  specDraft,
+  uploadOverride,
+} from "@/lib/lab";
 import {
   useDebounced,
   useEstimate,
@@ -25,6 +34,8 @@ import { cn } from "@/lib/utils";
 import { type Zone, regionOf } from "@/lib/zone";
 import { useZoneExploration, useZoneFiles } from "@/lib/zone-queries";
 import { ZoneRange, ZoneShapes } from "./zone-tools";
+
+const NONE: readonly Model[] = [];
 
 /** The models that can change a picture or a clip, the ones that take a mask first. */
 export function editModels(models: readonly Model[], kind: "image" | "video"): Model[] {
@@ -58,11 +69,16 @@ export function ZonePanel({
   const catalog = useCapabilities();
   const models = editModels(catalog.data ?? [], video ? "video" : "image");
   const [picked, setPicked] = useState<string | null>(null);
-  const model = models.find((m) => m.backend_id === picked) ?? models[0] ?? null;
+  const images = useImageModel(catalog.data ?? NONE, "edit");
+  const model = video
+    ? (models.find((m) => m.backend_id === picked) ?? models[0] ?? null)
+    : images.model;
   const [prompt, setPrompt] = useState<PromptDoc>(() => emptyPromptDoc("en"));
   const [confirming, setConfirming] = useState(false);
 
   const masked = model?.supports.mask_edit ?? false;
+  // For an image, a model that follows the outline is one click away.
+  const exact = video || masked ? null : models.find((m) => m.supports.mask_edit);
   const drawn = zone.points.length > 0;
   const files = useZoneFiles(item, zone.points, { crop: !masked, atMs: zone.atMs });
   const region = regionOf(zone.points, files.data?.mask.id ?? null, zone.range);
@@ -100,6 +116,7 @@ export function ZonePanel({
             values: {
               ...defaultValues(model, "edit"),
               ...framedLike(model.params, item),
+              ...(video ? {} : images.manner),
               n_outputs: 1,
             },
             operator: "edit",
@@ -195,7 +212,8 @@ export function ZonePanel({
         />
       </section>
 
-      {models.length > 1 && (
+      {!video && <ImageModelButton models={catalog.data} operator="edit" />}
+      {video && models.length > 1 && (
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           Modèle
           <select
@@ -217,6 +235,16 @@ export function ZonePanel({
           {masked
             ? "Ce modèle suit exactement le contour dessiné."
             : "Ce modèle ne lit pas les contours : la zone lui est décrite et montrée de près, le résultat peut déborder un peu."}
+          {exact && (
+            <button
+              type="button"
+              data-testid="zone-exact"
+              onClick={() => images.choose(exact.backend_id)}
+              className="mt-1 block text-left text-ink underline underline-offset-2"
+            >
+              Passer à {modelLabel(exact)}, qui suit le contour
+            </button>
+          )}
         </p>
       )}
 

@@ -34,6 +34,7 @@ from services.api.routers import (
     gallery,
     generations,
     health,
+    image_model,
     learning,
     mentions,
     references,
@@ -213,6 +214,7 @@ def create_app(
     api.include_router(budget.router)
     api.include_router(costs.router)
     api.include_router(capabilities.router)
+    api.include_router(image_model.router)
     api.include_router(mentions.router)
     api.include_router(references.router)
     api.include_router(units.router)

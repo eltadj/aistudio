@@ -36,6 +36,7 @@ from studio_core.ir.generation import ReferenceItem, RefRole
 from studio_core.ir.lab import GenerationSpec, ReferenceAttrs, SpecReference
 from studio_core.ir.prompt import MentionSegment, PromptDoc
 from studio_core.lab.generations import GenerationService, Priced
+from studio_core.lab.image_model import ImageModels, kept_manner
 from studio_core.lab.references import render_prompt
 from studio_core.providers.params import ParamSpec, check_params, framed_like
 
@@ -319,10 +320,16 @@ class CharacterSheetService:
         return render_prompt(doc, [], names)
 
     def spec(
-        self, context: SheetContext, sheet_set: SheetSet, cell: SheetCell, backend_id: str
+        self,
+        context: SheetContext,
+        sheet_set: SheetSet,
+        cell: SheetCell,
+        backend_id: str,
+        manner: Mapping[str, Any] | None = None,
     ) -> GenerationSpec:
         """One image (or clip) for one cell, framed like the concept when the model takes a
-        ratio. A set may send the approved views along (a turn shows every side)."""
+        ratio. `manner`: how an image model works (its quality…). A set may send the approved
+        views along (a turn shows every side)."""
         caps = self.generations.backends.capabilities(backend_id)
         preset = sheet_sets(self.presets, context.entity.kind)[sheet_set.key]
         if caps.kind != preset.media:
@@ -330,7 +337,10 @@ class CharacterSheetService:
                 f"{backend_id} does not make {preset.media}s",
                 field="backend_id" if preset.media == "image" else "video_backend_id",
             )
-        asked = framing_params(preset, caps.params)
+        asked = {
+            **kept_manner(caps, manner or {}, "generate"),
+            **framing_params(preset, caps.params),
+        }
         if preset.duration_s is not None:
             shortest = caps.duration_s.min if caps.duration_s else preset.duration_s
             asked["duration"] = max(preset.duration_s, shortest)
@@ -398,14 +408,17 @@ class CharacterSheetService:
         backend_id: str,
         *,
         video_backend_id: str | None = None,
+        manner: Mapping[str, Any] | None = None,
     ) -> list[PlannedSet]:
-        """Each cell of each set built into its exact request and priced (nothing written)."""
+        """Each cell of each set built into its exact request and priced (nothing written).
+        `manner`: how the image model works; None: as a person last set it."""
         if not requests:
             raise InvalidInput("choose at least one set", field="sets")
         keys = [r.set for r in requests]
         if len(keys) != len(set(keys)):
             raise InvalidInput("a set is asked twice", field="sets")
         context = await self.context(exploration)
+        choice = await ImageModels(self.session, self.generations.backends).of(backend_id, manner)
         planned = []
         for request in requests:
             sheet_set = expand_set(self.presets, exploration.kind, request)
@@ -414,7 +427,9 @@ class CharacterSheetService:
             cells = [
                 PlannedCell(
                     cell=cell,
-                    priced=await self.generations.price(self.spec(context, sheet_set, cell, model)),
+                    priced=await self.generations.price(
+                        self.spec(context, sheet_set, cell, model, choice.manner)
+                    ),
                 )
                 for cell in sheet_set.cells
             ]

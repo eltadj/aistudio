@@ -163,6 +163,24 @@ async function launch(cost: RegExp) {
   await page.getByTestId("launch").click();
 }
 
+/** The model of every image to come, changed from the top bar. */
+async function imagesBy(model: string, quality?: string) {
+  const control = page.getByRole("banner").getByTestId("image-model");
+  await control.click();
+  const menu = page.getByTestId("image-model-menu");
+  await menu.locator(`[data-backend="${model}"]`).getByRole("radio").click();
+  await expect(control).toHaveAttribute("data-backend", model);
+  if (quality) {
+    await menu
+      .locator('[data-manner="quality"]')
+      .getByRole("radio", { name: new RegExp(`^${quality}`) })
+      .click();
+    await expect(control).toContainText(quality);
+  }
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+}
+
 test("T0: the door opens with Google only, and the production has no development tool", async () => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/login/);
@@ -283,6 +301,32 @@ test("T1: a character, from an idea to the canon, with a voice of fal and no mad
   expect(cells).toHaveLength(labels.length);
   for (const g of cells)
     await shows(`[data-testid="sheet-cell"][data-output-id="${g.outputs[0]!.id}"]`, g, concept);
+
+  // One of them again by ChatGPT Image, at the quality the creator picks; then back (ST-34, ST-35).
+  await imagesBy("fal.gpt-image-2.6-sunburst", "Maximale");
+  const cell = page.locator('[data-testid="sheet-cell"]').first();
+  const before = (await cell.getAttribute("data-output-id"))!;
+  await cell.click();
+  await expect(page.getByTestId("stage-regenerate")).toHaveAttribute("title", /environ 0,18/);
+  await page.getByTestId("stage-regenerate").click();
+  await expect(cell).toHaveAttribute("data-state", "done", { timeout: 60_000 });
+  await expect(cell).not.toHaveAttribute("data-output-id", before, { timeout: 60_000 });
+  const again = await detail(
+    (
+      await api<{ items: { id: string }[] }>(
+        `/api/v1/generations?exploration_id=${exploration}&limit=1`,
+      )
+    ).items[0]!.id,
+  );
+  expect(again.backend_id).toBe("fal.gpt-image-2.6-sunburst");
+  expect(again.request.endpoint).toBe("openai/gpt-image-2.6/sunburst/edit");
+  expect(again.request.input).toMatchObject({ quality: "max", reasoning_effort: "medium" });
+  await shows(
+    `[data-testid="sheet-cell"][data-output-id="${again.outputs[0]!.id}"]`,
+    again,
+    concept,
+  );
+  await imagesBy("fal.nano-banana-3");
   for (const label of labels) {
     const check = page.getByRole("button", { name: `Valider ${label}` });
     await check.click();
@@ -419,10 +463,16 @@ test("T1: Coûts counts every cent once, Claude's included, and agrees with fal'
     page.locator('[data-testid="price-check-results"] [data-status="differs"]'),
   ).toHaveCount(0);
   await page.getByRole("button", { name: "Rapprocher", exact: true }).click();
-  // Every call of the studio is found at fal, at the price the studio wrote.
+  // Every call of the studio is found at fal, at the price the studio wrote; but for ChatGPT
+  // Image, whose cost fal says only in its billing: the estimate is corrected, once.
   await expect(page.getByTestId("cost-reconcile-result")).toContainText(
-    `${billed(report)} appels retrouvés chez fal, 0 corrigé`,
+    `${billed(report)} appels retrouvés chez fal, 1 corrigé`,
   );
+  const spentOn = (r: Report) =>
+    r.by_model.find((m) => m.key === "fal.gpt-image-2.6-sunburst")!.totals.spent_usd;
+  const now = spentOn(await api<Report>("/api/v1/costs"));
+  expect(now).toBeGreaterThan(0.15);
+  expect(now).toBeLessThan(spentOn(report));
 });
 
 test("T2: a place in the canon, so that a story can happen there", async () => {

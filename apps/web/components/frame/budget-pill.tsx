@@ -29,7 +29,7 @@ export function BudgetPill() {
       <span
         data-testid="budget-pill"
         aria-busy={budget.isPending || undefined}
-        className="h-8 w-40 rounded-chip border border-line bg-raised"
+        className="h-8 w-40 shrink-0 rounded-chip border border-line bg-raised"
       >
         <span className="sr-only">
           {budget.isError ? "Budget indisponible" : "Chargement du budget"}
@@ -45,7 +45,7 @@ export function BudgetPill() {
     <Popover>
       <PopoverTrigger
         data-testid="budget-pill"
-        className="flex h-9 items-center gap-1.5 rounded-chip px-2.5 text-xs whitespace-nowrap tabular-nums hover:bg-raised"
+        className="flex h-9 shrink-0 items-center gap-1.5 rounded-chip px-2.5 text-xs whitespace-nowrap tabular-nums hover:bg-raised"
       >
         <span className="text-ink-muted">Reste aujourd’hui</span>
         <span data-level={level} className={cn("font-semibold", LEVEL[level])}>
