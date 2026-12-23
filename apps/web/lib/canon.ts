@@ -78,6 +78,13 @@ function named(names: Names, id: string | null | undefined, fallback = "—"): s
   return names.get(id) ?? id;
 }
 
+/** `names`, with the statement of each fact these events declare: a fact has no other name. */
+export function withFacts(names: Names, events: readonly CanonEvent[]): Names {
+  const all = new Map(names);
+  for (const e of events) if (e.type === "FactDeclared") all.set(e.fact_id, e.statement);
+  return all;
+}
+
 export function describeEvent(event: CanonEvent, names: Names = new Map()): string {
   switch (event.type) {
     case "EntityCreated":
@@ -99,15 +106,15 @@ export function describeEvent(event: CanonEvent, names: Names = new Map()): stri
     case "FactDeclared":
       return `${event.truth ? "Fait" : "Fait (faux)"} : ${event.statement}`;
     case "KnowledgeGained":
-      return `${named(names, event.character_id)} ${event.belief ? "apprend" : "ne croit plus"} « ${event.fact_id} »`;
+      return `${named(names, event.character_id)} ${event.belief ? "apprend" : "ne croit plus"} : ${named(names, event.fact_id)}`;
     case "RelationshipChanged":
       return `Relation ${event.kind} ${named(names, event.a)} – ${named(names, event.b)} : ${event.value}`;
     case "EmotionSet":
       return `Émotion : ${event.label}`;
     case "ThreadOpened":
-      return `Fil ouvert « ${event.thread_id} » : ${event.setup}`;
+      return `Fil ouvert : ${event.setup}`;
     case "ThreadPaidOff":
-      return `Fil résolu « ${event.thread_id} » : ${event.payoff}`;
+      return `Fil résolu : ${event.payoff}`;
     case "AnomalyRecorded":
       return `Anomalie (${event.rule_id}) : ${event.description}`;
     case "CapsuleVersionPublished":

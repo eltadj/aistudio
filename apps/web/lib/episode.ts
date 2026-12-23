@@ -1,0 +1,647 @@
+/**
+ * An episode (S13, S14; docs/plan.md 17.5): the words of its stages, what the bar at its foot
+ * says, and the edits of its script. Pure, so unit-tested; the screens add the buttons.
+ */
+import type { components } from "@studio/ts-types/api";
+import type { PromptDoc } from "@studio/ts-types/ir";
+import type { ReferenceOverride } from "./lab";
+import type { Choice } from "./meta";
+import { type Segment, normalizeSegments } from "./prompt-doc";
+
+type Schemas = components["schemas"];
+export type Episode = Schemas["EpisodeOut"];
+export type EpisodeCard = Schemas["EpisodeCardOut"];
+export type EpisodeStatus = Episode["status"];
+export type Episodes = Schemas["EpisodesOut"];
+export type Story = Schemas["StoryIR"];
+export type Scene = Schemas["SceneIR"];
+export type Beat = Schemas["BeatIR"];
+export type Line = Schemas["DialogueLine"];
+export type EntityRef = Schemas["EntityRef"];
+export type Storyboard = Schemas["StoryboardOut"];
+export type StoryboardShot = Schemas["StoryboardShotOut"];
+export type ShotLine = Schemas["ShotLineOut"];
+export type ShotChanges = Schemas["ShotChanges"];
+export type Clips = Schemas["ClipsOut"];
+export type Clip = Schemas["ClipOut"];
+export type Take = Schemas["TakeOut"];
+export type StepEstimate = Schemas["StepEstimateOut"];
+export type EpisodeCosts = Schemas["EpisodeCostOut"];
+export type Finding = Schemas["LintFinding"];
+export type LaunchableStep = StepEstimate["step"];
+export type Gate = "script" | "animatic" | "final";
+export type Wait = NonNullable<Episode["waits"]>;
+
+// ------------------------------------------------------------------ stages
+export const STATUS_LABELS: Record<EpisodeStatus, string> = {
+  draft: "À écrire",
+  planning: "Écriture du script",
+  script_review: "Script à relire",
+  blocking: "Storyboard",
+  animatic_review: "Animatique à valider",
+  generating: "Clips",
+  paused_budget: "Arrêté par le budget",
+  final_review: "Montage à valider",
+  publishing: "Publication",
+  published: "Publié",
+  abandoned: "Abandonné",
+};
+
+export const EPISODE_TABS = [
+  { key: "script", label: "Script" },
+  { key: "storyboard", label: "Storyboard" },
+  { key: "clips", label: "Génération" },
+] as const;
+export type EpisodeTab = (typeof EPISODE_TABS)[number]["key"];
+
+/** The tab where the episode's work is. */
+export function workTab(episode: Pick<Episode, "status">): EpisodeTab {
+  switch (episode.status) {
+    case "draft":
+    case "planning":
+    case "script_review":
+      return "script";
+    case "blocking":
+    case "animatic_review":
+      return "storyboard";
+    default:
+      return "clips";
+  }
+}
+
+export function tabOf(search: string, episode: Pick<Episode, "status">): EpisodeTab {
+  const asked = new URLSearchParams(search).get("tab");
+  return EPISODE_TABS.find((t) => t.key === asked)?.key ?? workTab(episode);
+}
+
+/** A tab opens once there is something in it. */
+export function tabOpen(tab: EpisodeTab, episode: Pick<Episode, "status" | "drawn">): boolean {
+  if (tab === "script") return true;
+  const later = !["draft", "planning", "script_review"].includes(episode.status);
+  if (tab === "storyboard") return later;
+  return later && episode.drawn && episode.status !== "blocking";
+}
+
+/** Where something made for an episode is worked on. */
+export function episodeHref(id: string, media?: "image" | "video" | "audio"): string {
+  if (!media) return `/e/${id}`;
+  return `/e/${id}?tab=${media === "video" ? "clips" : "storyboard"}`;
+}
+
+/** What a closed episode no longer lets change. */
+export function isClosed(episode: Pick<Episode, "status">): boolean {
+  return ["publishing", "published", "abandoned"].includes(episode.status);
+}
+
+/** What an episode of a list waits for, in a few words; null when it waits for nothing. */
+export function waitLabel(waits: Wait | null): string | null {
+  const labels: Record<Wait, string> = {
+    script: "Script à demander",
+    answer: "Une question sur le canon",
+    script_gate: "Script à approuver",
+    shots: "Découpage à lancer",
+    storyboard: "Images à dessiner",
+    animatic_gate: "Animatique à approuver",
+    clips: "Clips à générer",
+    takes: "Prises à choisir",
+    final_gate: "Montage à approuver",
+  };
+  return waits ? labels[waits] : null;
+}
+
+// ------------------------------------------------------------------ the bar
+export type EpisodeAction =
+  | { kind: "launch"; step: LaunchableStep; label: string }
+  | { kind: "approve"; gate: Gate; label: string }
+  | { kind: "keep"; label: string }
+  | { kind: "resume"; label: string }
+  | { kind: "retry"; label: string };
+
+export interface EpisodeNext {
+  done: string;
+  left: string;
+  /** The studio is at work: nothing to press, a way to pause or stop. */
+  working: boolean;
+  action?: EpisodeAction;
+  /** Where the action is taken; from another tab the bar leads there first. */
+  tab: EpisodeTab;
+}
+
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+
+export function storyCounts(story: Story): { scenes: number; lines: number } {
+  return {
+    scenes: story.scenes.length,
+    lines: story.scenes.reduce(
+      (sum, s) => sum + s.beats.reduce((n, b) => n + b.dialogue.length, 0),
+      0,
+    ),
+  };
+}
+
+/** Steps that fail without anything to pay: they are only tried again. */
+const FREE_STEPS = ["animatic", "assembly", "publication"];
+
+/** What is done, what remains, and the one next action of the episode. */
+export function episodeNext(e: Episode, ready = 0): EpisodeNext {
+  const tab = workTab(e);
+  const idle = { working: false, tab };
+  const working = { working: true, tab };
+  if (e.paused && !isClosed(e)) {
+    return {
+      ...idle,
+      done: "L’épisode est en pause",
+      left: "Ce qui était parti se termine ; rien d’autre ne commence.",
+      action: { kind: "resume", label: "Reprendre" },
+    };
+  }
+  switch (e.doing) {
+    case "script":
+      return {
+        ...working,
+        done: "Claude écrit le script",
+        left: "Il relit d’abord le canon : comptez une à deux minutes.",
+      };
+    case "shots":
+      return {
+        ...working,
+        done: "Script approuvé",
+        left: "Claude le découpe en plans : cadrage, durée, qui est là.",
+      };
+    case "storyboard":
+      return {
+        ...working,
+        done: `Storyboard : ${e.done} sur ${e.total}`,
+        left: "Les images et les voix arrivent une à une.",
+      };
+    case "animatic":
+      return {
+        ...working,
+        done: "Toutes les images sont là",
+        left: "L’animatique se monte, sans frais.",
+      };
+    case "clips":
+      if (e.waits !== "takes") {
+        return {
+          ...working,
+          done: `${count(e.done, "clip choisi", "clips choisis")} sur ${e.total}`,
+          left: "Les clips arrivent un à un.",
+        };
+      }
+      break;
+    case "assembly":
+      return { ...working, done: "Tous les clips sont choisis", left: "Le montage s’assemble." };
+    case "publication":
+      return {
+        ...working,
+        done: "Montage approuvé",
+        left: "Les faits de l’épisode entrent au canon.",
+      };
+  }
+  switch (e.waits) {
+    case "script":
+      return {
+        ...idle,
+        done: e.problem ? "Le script n’a pas pu être écrit" : "Votre idée est enregistrée",
+        left: "Claude écrit le script avec les personnages et les lieux du canon.",
+        action: { kind: "launch", step: "script", label: "Écrire le script" },
+      };
+    case "answer":
+      return {
+        ...idle,
+        done: "Votre idée contredit le canon",
+        left: "Choisissez une des voies proposées, ou reformulez votre demande.",
+      };
+    case "script_gate": {
+      const made = e.story ? storyCounts(e.story) : { scenes: 0, lines: 0 };
+      return {
+        ...idle,
+        done: `Script prêt : ${count(made.scenes, "scène")}, ${count(made.lines, "réplique")}`,
+        left: "Une fois approuvé, Claude le découpe en plans.",
+        action: { kind: "approve", gate: "script", label: "Approuver le script" },
+      };
+    }
+    case "shots":
+      return {
+        ...idle,
+        done: "Script approuvé",
+        left: "Il reste à le découper en plans.",
+        action: { kind: "launch", step: "shots", label: "Découper en plans" },
+      };
+    case "storyboard":
+      return {
+        ...idle,
+        done: e.done ? `Storyboard : ${e.done} sur ${e.total}` : "Le découpage est prêt",
+        left: "Une image par plan et une voix par réplique, puis l’animatique.",
+        action: {
+          kind: "launch",
+          step: "storyboard",
+          label: e.done ? "Dessiner ce qui manque" : "Dessiner le storyboard",
+        },
+      };
+    case "animatic_gate":
+      return {
+        ...idle,
+        done: "L’animatique est prête",
+        left: "Regardez-la : une fois approuvée, les clips peuvent être générés.",
+        action: { kind: "approve", gate: "animatic", label: "Approuver l’animatique" },
+      };
+    case "clips":
+      return {
+        ...idle,
+        done: e.done
+          ? `${count(e.done, "clip choisi", "clips choisis")} sur ${e.total}`
+          : "L’animatique est approuvée",
+        left: "Chaque clip est généré avec les références de ses plans.",
+        action: {
+          kind: "launch",
+          step: "clips",
+          label: e.done ? "Générer ce qui manque" : "Générer les clips",
+        },
+      };
+    case "takes":
+      return {
+        ...idle,
+        done: `${count(e.done, "clip choisi", "clips choisis")} sur ${e.total}`,
+        left: "Regardez les prises prêtes, gardez les bonnes, refaites les autres.",
+        ...(ready > 0 && {
+          action: {
+            kind: "keep" as const,
+            label: ready > 1 ? `Garder les ${ready} prises prêtes` : "Garder la prise prête",
+          },
+        }),
+      };
+    case "final_gate":
+      return {
+        ...idle,
+        done: "Tous les clips sont choisis",
+        left: "Le montage les assemblera dans l’ordre du script.",
+      };
+  }
+  if (e.problem && FREE_STEPS.includes(e.problem.step)) {
+    return {
+      ...idle,
+      done: "Une étape s’est arrêtée",
+      left: "Elle ne coûte rien : elle peut être relancée.",
+      action: { kind: "retry", label: "Réessayer" },
+    };
+  }
+  if (e.status === "published") {
+    return { ...idle, done: "Épisode publié", left: "Ses faits sont au canon." };
+  }
+  if (e.status === "abandoned") {
+    return {
+      ...idle,
+      done: "Épisode abandonné",
+      left: "Rien n’est entré au canon ; ses images restent dans la galerie.",
+    };
+  }
+  return { ...idle, done: STATUS_LABELS[e.status], left: "" };
+}
+
+/** The takes to look at: the last one of each clip not chosen yet. */
+export function readyTakes(clips: Clips | undefined): Take[] {
+  return (clips?.clips ?? []).flatMap((c) => {
+    if (c.unit.status === "approved") return [];
+    const take = c.takes.find((t) => t.status === "needs_review");
+    return take ? [take] : [];
+  });
+}
+
+/** Whether the take the clip keeps, or the one to look at first. */
+export function shownTake(clip: Clip): Take | null {
+  return (
+    clip.takes.find((t) => t.status === "accepted") ??
+    clip.takes.find((t) => t.status === "needs_review") ??
+    clip.takes.find((t) => t.clip) ??
+    clip.takes[0] ??
+    null
+  );
+}
+
+export const TAKE_LABELS: Record<Take["status"], string> = {
+  queued: "En attente",
+  submitted: "Envoyée",
+  budget_blocked: "Arrêtée par le budget",
+  running: "En cours",
+  provider_failed: "Nouvel essai",
+  stored: "Reçue",
+  perceiving: "Vérification",
+  failed_qc: "À corriger",
+  needs_review: "À regarder",
+  accepted: "Gardée",
+  repairing: "En correction",
+  superseded: "Remplacée",
+  rejected: "Écartée",
+  abandoned: "Échec",
+};
+
+export function takeWorking(take: Pick<Take, "status">): boolean {
+  return [
+    "queued",
+    "submitted",
+    "running",
+    "provider_failed",
+    "stored",
+    "perceiving",
+    "repairing",
+  ].includes(take.status);
+}
+
+/** "Clip A" for `ep14.uA`. */
+export function clipName(unitKey: string): string {
+  return `Clip ${unitKey.split(".u").at(-1)}`;
+}
+
+/** 4 for `ep14.sh04`. */
+export function shotNumber(shotKey: string): number {
+  return Number(shotKey.split(".sh").at(-1));
+}
+
+/** "Plans 1 à 3", "Plan 4". */
+export function shotsLabel(keys: readonly string[]): string {
+  const numbers = keys.map(shotNumber);
+  const [first, last] = [numbers[0], numbers.at(-1)];
+  return numbers.length > 1 ? `Plans ${first} à ${last}` : `Plan ${first ?? "?"}`;
+}
+
+/** A finding that should be dealt with before going on. */
+export function isSerious(f: Pick<Finding, "severity">): boolean {
+  return f.severity === "blocker" || f.severity === "high";
+}
+
+/** "7,5 s". */
+export function seconds(value: number): string {
+  return `${value.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}\u202fs`;
+}
+
+/** What a launch makes: "5 images et 3 voix", "2 clips". */
+export function makes(e: Pick<StepEstimate, "images" | "lines" | "clips">): string {
+  return [
+    e.images ? count(e.images, "image") : "",
+    e.lines ? `${e.lines} voix` : "",
+    e.clips ? count(e.clips, "clip") : "",
+  ]
+    .filter(Boolean)
+    .join(" et ");
+}
+
+/** A cap that lets the episode be finished, with room for a few retakes. */
+export function enoughBudget(totalUsd: number): number {
+  return Math.ceil((totalUsd * 1.2) / 5) * 5;
+}
+
+// ------------------------------------------------------------------ shots
+export const MOVES: Choice[] = [
+  { value: "static", label: "Fixe" },
+  { value: "push_in", label: "Avance" },
+  { value: "pull_out", label: "Recule" },
+  { value: "pan_left", label: "Pano à gauche" },
+  { value: "pan_right", label: "Pano à droite" },
+  { value: "tilt_up", label: "Monte" },
+  { value: "tilt_down", label: "Descend" },
+  { value: "handheld", label: "À l’épaule" },
+  { value: "orbit", label: "Tourne autour" },
+];
+
+// ------------------------------------------------------------------ the script
+export const PURPOSES: Choice[] = [
+  { value: "hook", label: "Accroche" },
+  { value: "setup", label: "Mise en place" },
+  { value: "turn", label: "Tournant" },
+  { value: "payoff", label: "Résolution" },
+  { value: "cliffhanger", label: "Suspense" },
+  { value: "other", label: "Autre" },
+];
+
+export const TIMES_OF_DAY: Choice[] = [
+  { value: "dawn", label: "Aube" },
+  { value: "day", label: "Jour" },
+  { value: "dusk", label: "Crépuscule" },
+  { value: "night", label: "Nuit" },
+];
+
+export type Names = ReadonlyMap<string, string>;
+
+export const entityRef = (id: string, slug: string): EntityRef => ({
+  entity_id: id,
+  slug,
+  ir_version: "1",
+});
+
+/** Everyone and every place a script names. */
+export function storyEntities(story: Story): EntityRef[] {
+  const found = new Map<string, EntityRef>();
+  for (const scene of story.scenes) {
+    found.set(scene.location.entity_id, scene.location);
+    for (const beat of scene.beats) {
+      for (const ref of [beat.location, ...beat.cast, ...beat.dialogue.map((d) => d.speaker)]) {
+        found.set(ref.entity_id, ref);
+      }
+    }
+  }
+  return [...found.values()];
+}
+
+/** What happens in a beat as an editor with mentions reads it: the names of its cast and of
+ * its place are pills, the rest is text. */
+export function summaryDoc(beat: Beat, names: Names, language = "fr"): PromptDoc {
+  const known = new Map<string, EntityRef>();
+  for (const ref of [beat.location, ...beat.cast]) {
+    const name = names.get(ref.entity_id);
+    if (name) known.set(name, ref);
+  }
+  if (known.size === 0) {
+    return { segments: normalizeSegments([{ kind: "text", text: beat.summary }]), language };
+  }
+  const words = [...known.keys()].sort((a, b) => b.length - a.length);
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}])(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\p{L}\\p{N}])`,
+    "gu",
+  );
+  const segments: Segment[] = [];
+  let at = 0;
+  for (const match of beat.summary.matchAll(pattern)) {
+    if (match.index > at)
+      segments.push({ kind: "text", text: beat.summary.slice(at, match.index) });
+    segments.push({ kind: "mention", entity: known.get(match[0])!, label: match[0] });
+    at = match.index + match[0].length;
+  }
+  if (at < beat.summary.length) segments.push({ kind: "text", text: beat.summary.slice(at) });
+  return { segments: normalizeSegments(segments), language };
+}
+
+/** The beat with what was typed: whoever is mentioned is there. */
+export function withSummary(beat: Beat, doc: PromptDoc): Beat {
+  const cast = [...beat.cast];
+  let summary = "";
+  for (const segment of normalizeSegments(doc.segments ?? [])) {
+    if (segment.kind === "text") summary += segment.text;
+    else if (segment.kind === "mention") {
+      summary += segment.label;
+      const { entity_id, slug } = segment.entity;
+      if (entity_id !== beat.location.entity_id && !cast.some((c) => c.entity_id === entity_id))
+        cast.push(entityRef(entity_id, slug));
+    }
+  }
+  return { ...beat, summary: summary.trim(), cast };
+}
+
+/** The script being edited, or null when it says what the saved one says: nothing to save. */
+export function draftOf(saved: Story, edited: Story): Story | null {
+  return JSON.stringify(saved) === JSON.stringify(edited) ? null : edited;
+}
+
+function freeNumber(taken: readonly string[], prefix: string): number {
+  const numbers = taken
+    .filter((id) => id.startsWith(prefix))
+    .map((id) => Number(id.slice(prefix.length)))
+    .filter(Number.isFinite);
+  return Math.max(0, ...numbers) + 1;
+}
+
+export type StoryEdit = (story: Story) => Story;
+
+const mapScene = (story: Story, at: number, change: (scene: Scene) => Scene): Story => ({
+  ...story,
+  scenes: story.scenes.map((s, i) => (i === at ? change(s) : s)),
+});
+
+export function editScene(at: number, patch: Partial<Scene>): StoryEdit {
+  return (story) =>
+    mapScene(story, at, (scene) => ({
+      ...scene,
+      ...patch,
+      // The beats of a scene are where it is.
+      beats: patch.location
+        ? scene.beats.map((b) => ({ ...b, location: patch.location! }))
+        : scene.beats,
+    }));
+}
+
+export function editBeat(scene: number, at: number, change: (beat: Beat) => Beat): StoryEdit {
+  return (story) =>
+    mapScene(story, scene, (s) => ({
+      ...s,
+      beats: s.beats.map((b, i) => (i === at ? change(b) : b)),
+    }));
+}
+
+/** A new moment after another one, in the same place. Identifiers are never used twice: what
+ * was made for a moment removed must not come back for another. */
+export function addBeat(scene: number, after: number): StoryEdit {
+  return (story) =>
+    mapScene(story, scene, (s) => {
+      const prefix = `${s.scene_id}.b`;
+      const made: Beat = {
+        ir_version: "1",
+        beat_id: `${prefix}${freeNumber(
+          s.beats.map((b) => b.beat_id),
+          prefix,
+        )}`,
+        purpose: "other",
+        summary: "",
+        location: s.location,
+        cast: s.beats[after]?.cast ?? [],
+        dialogue: [],
+        proposed_events: [],
+      };
+      return { ...s, beats: [...s.beats.slice(0, after + 1), made, ...s.beats.slice(after + 1)] };
+    });
+}
+
+/** Removes a moment; a scene left empty goes with it, never the last one. */
+export function removeBeat(scene: number, at: number): StoryEdit {
+  return (story) => {
+    const left = mapScene(story, scene, (s) => ({
+      ...s,
+      beats: s.beats.filter((_, i) => i !== at),
+    }));
+    const scenes = left.scenes.filter((s) => s.beats.length > 0);
+    return scenes.length ? { ...left, scenes } : story;
+  };
+}
+
+export function addLine(scene: number, beat: number, speaker: EntityRef): StoryEdit {
+  return (story) => {
+    const s = story.scenes[scene];
+    if (!s) return story;
+    const prefix = `${s.scene_id}.l`;
+    const taken = s.beats.flatMap((b) => b.dialogue.map((d) => d.line_id));
+    const line: Line = {
+      ir_version: "1",
+      line_id: `${prefix}${freeNumber(taken, prefix)}`,
+      speaker,
+      text: "",
+      delivery: "",
+    };
+    return editBeat(scene, beat, (b) => ({ ...b, dialogue: [...b.dialogue, line] }))(story);
+  };
+}
+
+/** Why a script cannot be saved yet, or null. */
+export function storyProblem(story: Story): string | null {
+  if (!story.title.trim()) return "Donnez un titre à l’épisode";
+  for (const [i, scene] of story.scenes.entries()) {
+    for (const beat of scene.beats) {
+      if (!beat.summary.trim()) return `Scène ${i + 1} : dites ce qui se passe à chaque moment`;
+      if (beat.dialogue.some((d) => !d.text.trim()))
+        return `Scène ${i + 1} : une réplique est vide`;
+    }
+  }
+  return null;
+}
+
+/** About how long the lines take to say, for the length shown by the script. */
+export function wordsCount(story: Story): number {
+  return story.scenes
+    .flatMap((s) => s.beats.flatMap((b) => b.dialogue))
+    .reduce((n, d) => n + d.text.trim().split(/\s+/).filter(Boolean).length, 0);
+}
+
+// ------------------------------------------------------------------ references of a shot
+type ReferenceItem = NonNullable<ReferenceOverride["item"]>;
+
+/** Another image in the place of a reference: said once, whatever it replaced before. */
+export function replaceReference(
+  overrides: readonly ReferenceOverride[],
+  assetId: string,
+  item: ReferenceItem,
+): ReferenceOverride[] {
+  const held = overrides.some((o) => o.item?.asset_id === assetId);
+  return held
+    ? overrides.map((o) => (o.item?.asset_id === assetId ? { ...o, item } : o))
+    : [...overrides, { ir_version: "1", op: "replace", target_asset_id: assetId, item, note: "" }];
+}
+
+/** Leaves a reference out: one a person added goes away, one that took the place of another
+ * takes that other with it. */
+export function dropReference(
+  overrides: readonly ReferenceOverride[],
+  assetId: string,
+): ReferenceOverride[] {
+  const held = overrides.find((o) => o.item?.asset_id === assetId);
+  const others = overrides.filter((o) => o !== held);
+  const target = held ? held.target_asset_id : assetId;
+  return target
+    ? [...others, { ir_version: "1", op: "remove", target_asset_id: target, item: null, note: "" }]
+    : others;
+}
+
+/** An approved reference of an entity, in the role of the one it replaces. */
+export function referenceItem(
+  asset: { id: string; sha256: string },
+  label: string,
+  like: ReferenceItem,
+): ReferenceItem {
+  return {
+    ir_version: "1",
+    asset_id: asset.id,
+    sha256: asset.sha256,
+    media: "image",
+    role: like.role,
+    entity: like.entity ?? null,
+    label,
+    reason: "choisie pour ce plan",
+  };
+}

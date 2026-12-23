@@ -384,8 +384,11 @@ class EpisodeCompiler:
         row.backend_id = model.backend_id
         if row.cache_key != node.key:
             row.cache_key = node.key
-            made = await self.graph.lookup([node.key])
-            row.status = "approved" if node.key in made else "pending"
+            # Its own clip, made for this very request and kept by a person. The same request
+            # in another episode is no choice of this one.
+            made = (await self.graph.lookup([node.key])).get(node.key)
+            kept = await self._kept(row.id) if made else None
+            row.status = "approved" if kept is not None and kept.id == made else "pending"
         return CompiledUnit(row=row, unit=unit, plan=plan, spec=spec, node=node)
 
     async def _plan(
@@ -465,17 +468,28 @@ class EpisodeCompiler:
         )
         return {slug: name for slug, name in rows}
 
+    async def _kept(self, unit_id: UUID) -> models.Asset | None:
+        """The clip a person kept for this unit."""
+        t, o, a = models.Take, models.GenerationOutput, models.Asset
+        found: models.Asset | None = await self.session.scalar(
+            select(a)
+            .join(o, o.asset_id == a.id)
+            .join(t, t.generation_id == o.generation_id)
+            .where(t.unit_id == unit_id, t.status == "accepted")
+            .order_by(t.created_at.desc(), o.index)
+            .limit(1)
+        )
+        return found
+
     async def _last_frame(
         self, unit: GenerationUnitIR, rows: Sequence[models.GenerationUnit]
     ) -> SpecReference | None:
         """The last image of the clip this one carries on from, once that clip is approved."""
         before = next((r for r in rows if r.key == unit.previous_unit_id), None)
-        if before is None or not before.cache_key:
+        if before is None or before.status != "approved":
             return None
-        clip = (await self.graph.lookup([before.cache_key])).get(before.cache_key)
-        if clip is None:
+        if (video := await self._kept(before.id)) is None:
             return None
-        video = await self.session.get_one(models.Asset, clip)
         key = last_frame_node(video.sha256).key
         frame = (await self.graph.lookup([key])).get(key)
         if frame is None:

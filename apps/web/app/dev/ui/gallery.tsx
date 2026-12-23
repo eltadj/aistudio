@@ -35,6 +35,7 @@ import type { SelectedItem } from "@/lib/selection";
 import type { PromptDoc } from "@studio/ts-types/ir";
 import { cn } from "@/lib/utils";
 import { AutopilotDemo } from "./autopilot-demo";
+import { EpisodeListDemo, EpisodeScriptDemo, EpisodeShotsDemo } from "./production-demo";
 import { ChatCardStatesDemo, ChatConversationDemo } from "./chat-demo";
 import {
   ExplorationCardsDemo,
@@ -839,6 +840,30 @@ export function Gallery() {
         note="Avant le départ, les étapes et leur prix ; au travail, en pause ; les arrêts et ce que chacun demande ; la carte d’une série dans « Activité », celle du panneau de Claude, et la liste de « À valider »."
       >
         <AutopilotDemo />
+      </Section>
+
+      <Section
+        id="episodes"
+        title="Production : les épisodes"
+        note="Une animatique à approuver, une idée sans script, un budget trop court, une pause ; la reprise depuis l’accueil ; le nouvel épisode ; un canon où il manque qui et où."
+      >
+        <EpisodeListDemo />
+      </Section>
+
+      <Section
+        id="episode-script"
+        title="Épisode : script"
+        note="Les étapes et le budget, une étape arrêtée, une contradiction et ses deux voies, le script à corriger sur place, ce qu’il change au canon, une règle enfreinte, l’écriture en cours."
+      >
+        <EpisodeScriptDemo />
+      </Section>
+
+      <Section
+        id="episode-shots"
+        title="Épisode : plans et clips"
+        note="Un plan à dessiner, en cours, dessiné, dépassé par une correction, refusé ; ses références, dont une choisie ; un clip à générer, en cours, à regarder, choisi, en échec."
+      >
+        <EpisodeShotsDemo />
       </Section>
 
       <Section

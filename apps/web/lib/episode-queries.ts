@@ -1,0 +1,336 @@
+"use client";
+/**
+ * Server data of the episodes (S13, S14; M5-08). Every key starts with "episodes", which the
+ * notices of the workflow, of the takes and of the generations refresh (lib/stream.ts). A
+ * decision answers with the episode as it is now, shown at once.
+ */
+import {
+  type QueryClient,
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import type { components } from "@studio/ts-types/api";
+import { browserApi, unwrap } from "./browser-api";
+import type { Episode, Gate, LaunchableStep, ShotChanges, Story } from "./episode";
+import type { ReferenceOverride } from "./lab";
+import { key } from "./lab-queries";
+
+type Schemas = components["schemas"];
+const one = (episodeId: string) => ["episodes", "one", episodeId] as const;
+
+export function useEpisodes(universeId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["episodes", "list", universeId],
+    enabled: Boolean(universeId),
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/universes/{universe_id}/episodes", {
+          params: { path: { universe_id: universeId! } },
+        }),
+      ),
+  });
+}
+
+export function useEpisode(episodeId: string) {
+  return useQuery({
+    queryKey: one(episodeId),
+    retry: false,
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/episodes/{episode_id}", {
+          params: { path: { episode_id: episodeId } },
+        }),
+      ),
+  });
+}
+
+export function useStoryboard(episodeId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...one(episodeId), "storyboard"],
+    enabled,
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/episodes/{episode_id}/storyboard", {
+          params: { path: { episode_id: episodeId } },
+        }),
+      ),
+  });
+}
+
+export function useClips(episodeId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...one(episodeId), "clips"],
+    enabled,
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/episodes/{episode_id}/clips", {
+          params: { path: { episode_id: episodeId } },
+        }),
+      ),
+  });
+}
+
+export function useEpisodeCosts(episodeId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...one(episodeId), "costs"],
+    enabled,
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/episodes/{episode_id}/costs", {
+          params: { path: { episode_id: episodeId } },
+        }),
+      ),
+  });
+}
+
+export interface StepRequest {
+  step: LaunchableStep;
+  note?: string;
+  shots?: string[];
+}
+
+/** What launching a step would make and cost. */
+export function useStepEstimate(episodeId: string, request: StepRequest | null) {
+  const body = { note: request?.note ?? "", shots: request?.shots ?? [] };
+  return useQuery({
+    queryKey: [...one(episodeId), "estimate", request?.step, body],
+    enabled: request !== null,
+    retry: false,
+    placeholderData: keepPreviousData,
+    queryFn: async () =>
+      unwrap(
+        await browserApi.POST("/api/v1/episodes/{episode_id}/steps/{step}/estimate", {
+          params: { path: { episode_id: episodeId, step: request!.step } },
+          body,
+        }),
+      ),
+  });
+}
+
+/** The episode a decision answered with, on screen at once; what it holds is read again. */
+function show(queryClient: QueryClient, episode: Episode): void {
+  queryClient.setQueryData(one(episode.id), episode);
+  void queryClient.invalidateQueries({
+    queryKey: ["episodes"],
+    predicate: (q) => !(q.queryKey[1] === "one" && q.queryKey.length === 3),
+  });
+  void queryClient.invalidateQueries({ queryKey: ["budget"] });
+}
+
+export function useCreateEpisode(universeId: string | null | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { intent: string; target_seconds: number }) =>
+      unwrap(
+        await browserApi.POST("/api/v1/universes/{universe_id}/episodes", {
+          params: { path: { universe_id: universeId! }, header: key() },
+          body: { title: "", ...body },
+        }),
+      ),
+    onSuccess: (episode) => show(queryClient, episode),
+  });
+}
+
+export function useUpdateEpisode(episodeId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: Schemas["EpisodePatch"]) =>
+      unwrap(
+        await browserApi.PATCH("/api/v1/episodes/{episode_id}", {
+          params: { path: { episode_id: episodeId } },
+          body,
+        }),
+      ),
+    onSuccess: (episode) => show(queryClient, episode),
+  });
+}
+
+/** Launches a step at the price agreed to. */
+export function useLaunchStep(episodeId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ step, note, shots, usd }: StepRequest & { usd: number | null }) =>
+      unwrap(
+        await browserApi.POST("/api/v1/episodes/{episode_id}/steps/{step}", {
+          params: { path: { episode_id: episodeId, step }, header: key() },
+          body: { note: note ?? "", shots: shots ?? [], confirm_usd: usd },
+        }),
+      ),
+    onSuccess: (episode) => show(queryClient, episode),
+  });
+}
+
+/** A person's word at a gate: approve, or say what to change (which launches it again). */
+export function useDecideGate(episodeId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      gate,
+      note,
+      shots,
+      usd,
+    }: {
+      gate: Gate;
+      /** What to change; none: approved. */
+      note?: string;
+      shots?: string[];
+      usd?: number | null;
+    }) =>
+      unwrap(
+        await browserApi.POST("/api/v1/episodes/{episode_id}/gates/{gate}", {
+          params: { path: { episode_id: episodeId, gate }, header: key() },
+          body: {
+            decision: note ? "changes" : "approve",
+            note: note ?? "",
+            shots: shots ?? [],
+            confirm_usd: usd ?? null,
+          },
+        }),
+      ),
+    onSuccess: (episode) => {
+      show(queryClient, episode);
+      void queryClient.invalidateQueries({ queryKey: ["change-sets"] });
+      void queryClient.invalidateQueries({ queryKey: ["universes"] });
+    },
+  });
+}
+
+/** Cancel, retry, catch up with the canon, or put the episode away. */
+export function useEpisodeAction(episodeId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (action: "cancel" | "retry" | "catch-up" | "abandon") => {
+      const params = { params: { path: { episode_id: episodeId } } };
+      switch (action) {
+        case "cancel":
+          return unwrap(await browserApi.POST("/api/v1/episodes/{episode_id}/cancel", params));
+        case "retry":
+          return unwrap(await browserApi.POST("/api/v1/episodes/{episode_id}/retry", params));
+        case "catch-up":
+          return unwrap(await browserApi.POST("/api/v1/episodes/{episode_id}/catch-up", params));
+        case "abandon":
+          return unwrap(await browserApi.POST("/api/v1/episodes/{episode_id}/abandon", params));
+      }
+    },
+    onSuccess: (episode) => show(queryClient, episode),
+  });
+}
+
+export function useSaveScript(episodeId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (story: Story) =>
+      unwrap(
+        await browserApi.PUT("/api/v1/episodes/{episode_id}/script", {
+          params: { path: { episode_id: episodeId } },
+          body: { story },
+        }),
+      ),
+    onSuccess: (episode) => {
+      show(queryClient, episode);
+      void queryClient.invalidateQueries({ queryKey: ["change-sets"] });
+    },
+  });
+}
+
+/** What a script changes in the canon, as the change set under review says it. */
+export function useScriptChanges(changeSetId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["change-sets", "one", changeSetId],
+    enabled: Boolean(changeSetId),
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/change-sets/{change_set_id}", {
+          params: { path: { change_set_id: changeSetId! } },
+        }),
+      ),
+  });
+}
+
+// ------------------------------------------------------------------ shots
+export function useEditShot() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ shotId, changes }: { shotId: string; changes: ShotChanges }) =>
+      unwrap(
+        await browserApi.PATCH("/api/v1/shots/{shot_id}", {
+          params: { path: { shot_id: shotId } },
+          body: changes,
+        }),
+      ),
+    onSuccess: (episode) => show(queryClient, episode),
+  });
+}
+
+/** Another key image for a shot; null: the last one made. */
+export function useChooseImage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ shotId, assetId }: { shotId: string; assetId: string | null }) =>
+      unwrap(
+        await browserApi.PUT("/api/v1/shots/{shot_id}/image", {
+          params: { path: { shot_id: shotId } },
+          body: { asset_id: assetId },
+        }),
+      ),
+    onSuccess: (episode) => show(queryClient, episode),
+  });
+}
+
+/** The references of the clip that films a shot, and of its key image. */
+export function useSetReferences() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ unitId, overrides }: { unitId: string; overrides: ReferenceOverride[] }) =>
+      unwrap(
+        await browserApi.PUT("/api/v1/generation-units/{unit_id}/reference-overrides", {
+          params: { path: { unit_id: unitId } },
+          body: { overrides },
+        }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["episodes"] }),
+  });
+}
+
+/** « Ouvrir dans le Lab »: an exploration that starts from the shot. */
+export function useShotToLab() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (shotId: string) =>
+      unwrap(
+        await browserApi.POST("/api/v1/shots/{shot_id}/lab", {
+          params: { path: { shot_id: shotId } },
+        }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["explorations"] }),
+  });
+}
+
+// ------------------------------------------------------------------ takes
+/** Keeps takes (they become the clips of their shots), or sets one aside. */
+export function useReviewTakes() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      takeIds,
+      verdict,
+      reasons = [],
+    }: {
+      takeIds: string[];
+      verdict: "accept" | "reject";
+      reasons?: string[];
+    }) => {
+      for (const id of takeIds) {
+        unwrap(
+          await browserApi.POST("/api/v1/reviews", {
+            body: { item_type: "take", item_id: id, verdict, reasons, note: null },
+          }),
+        );
+      }
+    },
+    // Even after a failure: the ones before it are kept.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["episodes"] }),
+  });
+}

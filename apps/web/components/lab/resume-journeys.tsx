@@ -7,7 +7,7 @@ import { assetContentUrl } from "@/lib/browser-api";
 import { initials } from "@/lib/entity";
 import { FIRST_STEP, phaseLabel } from "@/lib/journey";
 import { isJourneyKind } from "@/lib/journey-words";
-import { type Exploration, formatDay, generationCount } from "@/lib/lab";
+import { type Exploration, coverOf, formatDay, generationCount } from "@/lib/lab";
 
 /** A journey in progress: its concept, name, step and cost; the whole card reopens it. */
 export function JourneyCard({
@@ -22,7 +22,7 @@ export function JourneyCard({
 }) {
   const e = exploration;
   const step = e.step ?? FIRST_STEP;
-  const stored = e.concept_asset_id ?? e.cover_asset_id;
+  const stored = coverOf(e);
   const image = imageSrc ?? (stored ? assetContentUrl(stored) : null);
   return (
     <Link

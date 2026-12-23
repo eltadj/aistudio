@@ -341,6 +341,18 @@ async def test_a_shot_opened_in_the_lab_leaves_the_episode_alone(desk: Desk) -> 
     assert await desk.ok("GET", "/episodes/{id}") == before
 
 
+async def test_what_an_episode_makes_is_in_the_gallery(desk: Desk) -> None:
+    """Its images and voices carry the mark of their shot, which is no sheet of the Lab."""
+    await desk.to_clips()
+    await desk.launch("clips")
+    await desk.play()
+    feed = await desk.ok("GET", f"/generations?universe_id={desk.studio.universe_id}&limit=50")
+    assert {g["media"] for g in feed["items"]} == {"image", "audio", "video"}
+    assert {g["sheet"] for g in feed["items"]} == {None}
+    # Two people in a shot are no mistake: only the cells of a sheet are looked at.
+    assert not any(o["composition"] for g in feed["items"] for o in g["outputs"])
+
+
 async def test_a_script_edited_by_hand(desk: Desk) -> None:
     await desk.open()
     await desk.launch("script")

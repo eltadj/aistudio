@@ -107,6 +107,7 @@ class EpisodeCardOut(BaseModel):
     waits: Wait | None = Field(description="The decision it waits for, from its stage alone")
     budget: EpisodeBudgetOut
     thumbnail_asset_id: UUID | None = Field(description="The key image of its first shot")
+    active_at: datetime = Field(description="When something was last asked for it")
     created_at: datetime
     published_at: datetime | None
 
@@ -117,6 +118,7 @@ class EpisodeCardOut(BaseModel):
         universe_id: UUID,
         waits: Wait | None,
         thumbnail_asset_id: UUID | None,
+        active_at: datetime,
     ) -> EpisodeCardOut:
         state = BuildState.read(e)
         return cls(
@@ -132,6 +134,7 @@ class EpisodeCardOut(BaseModel):
             waits=waits,
             budget=EpisodeBudgetOut.of(e),
             thumbnail_asset_id=thumbnail_asset_id,
+            active_at=active_at,
             created_at=e.created_at,
             published_at=e.published_at,
         )
@@ -322,6 +325,17 @@ class StoryboardShotOut(BaseModel):
     findings: list[LintFinding]
     unit_id: UUID | None = Field(description="The clip that films it")
     unit_key: str
+    overrides: list[ReferenceOverride] = Field(
+        description="What people changed in the references of that clip"
+    )
+
+
+class ShotLengthsOut(BaseModel):
+    """How long a shot may last (config/production.yaml)."""
+
+    min_s: float
+    max_s: float
+    step_s: float
 
 
 class StoryboardOut(BaseModel):
@@ -330,6 +344,7 @@ class StoryboardOut(BaseModel):
     animatic_current: bool = Field(description="It is the one of the storyboard as it is")
     findings: list[LintFinding] = Field(description="What the rules say of the whole list")
     lab_model: str = Field(description="The image model that draws")
+    lengths: ShotLengthsOut
 
 
 class ShotImageIn(_In):

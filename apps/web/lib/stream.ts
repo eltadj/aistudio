@@ -14,6 +14,7 @@ export const STREAM_EVENTS = [
   "job.progress",
   "autopilot.stopped",
   "workflow.progress",
+  "take.updated",
 ] as const;
 export type StreamEventType = (typeof STREAM_EVENTS)[number];
 
@@ -121,13 +122,16 @@ export function invalidations(type: StreamEventType, message: StreamMessage): Qu
       // cost and cover.
       const status = message.data.status as JobStatus | undefined;
       if (!status) return [];
-      // An Autopilot run counts them on its envelope.
+      // An Autopilot run counts them on its envelope; an episode shows its images and voices.
       if (TERMINAL.has(status))
-        return [["budget"], ["generations"], ["explorations"], ["autopilot"]];
+        return [["budget"], ["generations"], ["explorations"], ["autopilot"], ["episodes"]];
       return status === "queued" ? [["budget"], ["generations"]] : [["generations"]];
     }
     case "workflow.progress":
-      return [["autopilot"]];
+      // A step of the Autopilot, or an episode that moved (M5-03).
+      return text(message.data.episode_id) ? [["episodes"], ["budget"]] : [["autopilot"]];
+    case "take.updated":
+      return [["episodes"]];
     case "autopilot.stopped":
       // It may have stopped after Claude's own work: the profile, the chosen concept.
       return [["autopilot"], ["explorations"], ["entities"], ["chat"], ["budget"]];
@@ -179,6 +183,7 @@ export function resyncKeys(universeId: string | null): QueryKey[] {
     ["generations"],
     ["explorations"],
     ["autopilot"],
+    ["episodes"],
     ["budget"],
     ["mentions"],
     ...(universeId ? [["universes", universeId, "entities"]] : []),

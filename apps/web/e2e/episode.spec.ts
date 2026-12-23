@@ -1,0 +1,261 @@
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { E2E_ALLOWED_EMAIL } from "../playwright.config";
+import { chooseUniverse, login } from "./helpers";
+import { fetchBytes, sha256Hex } from "./media";
+
+// M5-08, by clicks only: an idea becomes a script, the script a storyboard, the storyboard
+// clips. Each step is priced before it is launched, and nothing passes a gate alone.
+
+interface Detail {
+  id: string;
+  media: string;
+  request: { prompt: string; references: { sha256: string }[] } | null;
+}
+
+async function api<T>(page: Page, path: string): Promise<T> {
+  const response = await page.request.get(path);
+  expect(response.ok(), path).toBe(true);
+  return (await response.json()) as T;
+}
+
+/** What was sent for an image: found by the image itself, as a person would from the gallery. */
+async function requestOf(page: Page, episodeId: string, sha256: string) {
+  const { universe_id } = await api<{ universe_id: string }>(page, `/api/v1/episodes/${episodeId}`);
+  const { items } = await api<{
+    items: { id: string; outputs: { asset: { sha256: string } }[] }[];
+  }>(page, `/api/v1/generations?universe_id=${universe_id}&limit=50`);
+  const made = items.find((g) => g.outputs.some((o) => o.asset.sha256 === sha256))!;
+  return (await api<Detail>(page, `/api/v1/generations/${made.id}`)).request!;
+}
+
+/** A capture kept with the run. */
+async function shot(page: Page, info: TestInfo, name: string) {
+  const path = info.outputPath(`episode-${name}.png`);
+  await page.screenshot({ path });
+  await info.attach(name, { path, contentType: "image/png" });
+}
+
+const status = (page: Page, value: string) =>
+  expect(page.getByTestId("episode")).toHaveAttribute("data-status", value, { timeout: 60_000 });
+
+/** From the home of the demo universe to an episode that has its idea. */
+async function newEpisode(page: Page, idea: string) {
+  await login(page, E2E_ALLOWED_EMAIL);
+  await expect(page).toHaveURL(/\/$/);
+  await chooseUniverse(page, "Moon Laundromat");
+  await page.getByRole("link", { name: "Production" }).click();
+  // The form is open by itself in a universe without an episode.
+  const form = page.getByRole("textbox", { name: "Que se passe-t-il ?" });
+  const opens = page.getByTestId("open-new-episode");
+  await expect(form.or(opens)).toBeVisible({ timeout: 15_000 });
+  if (await opens.isVisible()) await opens.click();
+  await form.fill(idea);
+  await page.getByTestId("create-episode").click();
+  await expect(page).toHaveURL(/\/e\/[0-9a-f-]{36}/);
+  return page.url().match(/e\/([0-9a-f-]{36})/)![1]!;
+}
+
+const main = (page: Page) => page.getByTestId("episode-action");
+
+/** Presses the main button of the bar; `paid`: its price is beside it before the click. */
+async function press(page: Page, label: string | RegExp, { paid = true } = {}) {
+  await expect(main(page)).toContainText(label, { timeout: 30_000 });
+  const price = page.getByTestId("episode-action-cost");
+  if (paid) await expect(price).toContainText(/environ \d+,\d\d/, { timeout: 15_000 });
+  await expect(main(page)).toBeEnabled({ timeout: 15_000 });
+  await main(page).click();
+}
+
+interface Board {
+  shots: {
+    key: string;
+    image: { id: string; sha256: string } | null;
+    overrides: unknown[];
+    unit_key: string;
+  }[];
+}
+
+interface Clips {
+  clips: {
+    unit: { key: string };
+    takes: { status: string; generation_id: string; clip: { sha256: string } | null }[];
+  }[];
+}
+
+/** The script written and approved, its shots on screen. */
+async function toShots(page: Page) {
+  await press(page, "Écrire le script");
+  await status(page, "script_review");
+  await expect(page.getByTestId("scene")).toHaveCount(2);
+  await press(page, "Approuver le script");
+  await status(page, "blocking");
+  await expect(main(page)).toContainText("Dessiner le storyboard", { timeout: 30_000 });
+  await expect(page.getByTestId("shot-card")).toHaveCount(6);
+}
+
+test("from an idea to clips: script, one reference replaced, animatic, estimate, launch", async ({
+  page,
+}, info) => {
+  test.setTimeout(240_000);
+  const id = await newEpisode(page, "Mira trouve une lettre dans une machine à laver");
+  await shot(page, info, "1-idea");
+
+  // ----- the script, priced, then read and corrected before it is approved
+  await press(page, "Écrire le script");
+  await status(page, "script_review");
+  await expect(page.getByTestId("scene")).toHaveCount(2);
+  await expect(page.getByLabel(/^Réplique de Mira/).first()).toHaveValue("Tu as entendu ça ?");
+  const changes = page.getByTestId("canon-changes");
+  await expect(changes).toContainText("Fait : Une lettre était cachée");
+  await expect(changes).toContainText("Mira apprend : Une lettre était cachée");
+  await expect(page.getByTestId("save-script")).toHaveCount(0);
+  await page
+    .getByLabel(/^Réplique de Mira/)
+    .first()
+    .fill("Gus, tu as entendu ?");
+  await page.getByTestId("save-script").click();
+  await expect(page.getByTestId("save-script")).toHaveCount(0);
+  await expect(page.getByLabel(/^Réplique de Mira/).first()).toHaveValue("Gus, tu as entendu ?");
+  await shot(page, info, "2-script");
+  await press(page, "Approuver le script");
+
+  // ----- the shots: one of Mira's references is replaced by another approved one
+  await status(page, "blocking");
+  await expect(main(page)).toContainText("Dessiner le storyboard", { timeout: 30_000 });
+  await expect(page.getByTestId("shot-card")).toHaveCount(6);
+  await page.getByTestId("shot-card").nth(2).click();
+  const inspector = page.getByTestId("shot-inspector");
+  await expect(inspector).toContainText("Plan 3");
+  await expect(inspector).toContainText("Gus, tu as entendu ?");
+  const reference = inspector.getByTestId("shot-reference").first();
+  const before = await reference.getAttribute("data-asset-id");
+  await reference.click();
+  const tray = page.getByRole("dialog");
+  const other = tray.locator('[data-testid="reference-alternative"]:enabled').first();
+  const picked = (await other.getAttribute("data-asset-id"))!;
+  expect(picked).not.toBe(before);
+  await other.click();
+  await expect(inspector.locator(`[data-asset-id="${picked}"][data-source]`)).not.toHaveAttribute(
+    "data-source",
+    "auto",
+  );
+  await expect(
+    inspector.locator(`[data-testid="shot-reference"][data-asset-id="${before}"]`),
+  ).toHaveCount(0);
+  await shot(page, info, "3-shots");
+
+  // ----- its images and its voices, then the animatic
+  await press(page, "Dessiner le storyboard");
+  await status(page, "animatic_review");
+  await expect(page.getByTestId("animatic")).toHaveAttribute("data-current", "true", {
+    timeout: 30_000,
+  });
+  const board = await api<Board>(page, `/api/v1/episodes/${id}/storyboard`);
+  expect(board.shots.every((s) => s.image !== null)).toBe(true);
+  // What the image was made from is what the person chose.
+  const chosen = await api<{ sha256: string }>(page, `/api/v1/assets/${picked}`);
+  const drawn = await requestOf(page, id, board.shots[2]!.image!.sha256);
+  expect(drawn.references.map((r) => r.sha256)).toContain(chosen.sha256);
+  await shot(page, info, "4-animatic");
+  await press(page, "Approuver l’animatique", { paid: false });
+
+  // ----- the clips: the price of all of them, then the launch
+  await status(page, "generating");
+  await expect(page.getByTestId("clip")).not.toHaveCount(0);
+  await expect(main(page)).toContainText("Générer les clips");
+  await shot(page, info, "5-estimate");
+  await press(page, "Générer les clips");
+  await expect(main(page)).toContainText(/Garder les? .*prête/, { timeout: 90_000 });
+  const clips = page.getByTestId("clip");
+  const wanted = await clips.count();
+  await expect(main(page)).toContainText(`Garder les ${wanted} prises prêtes`, { timeout: 90_000 });
+  await shot(page, info, "6-takes");
+  const made = await api<Clips>(page, `/api/v1/episodes/${id}/clips`);
+  const filmed = made.clips.find((c) => c.unit.key === board.shots[2]!.unit_key)!;
+  const request = await api<Detail>(page, `/api/v1/generations/${filmed.takes[0]!.generation_id}`);
+  expect(request.request!.references.map((r) => r.sha256)).toContain(chosen.sha256);
+  // The clip on screen is the one stored.
+  const src = await clips.first().locator("video").first().getAttribute("src");
+  expect(sha256Hex(await fetchBytes(page, src!))).toBe(made.clips[0]!.takes[0]!.clip!.sha256);
+
+  await press(page, /Garder les/, { paid: false });
+  await status(page, "final_review");
+  await expect(page.getByTestId("clip-state").first()).toHaveText("Choisi");
+  await expect(page.getByTestId("clip-state").last()).toHaveText("Choisi");
+  await shot(page, info, "7-kept");
+});
+
+test("a contradiction with the canon is a question with two ways out", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await newEpisode(page, "Mira s’envole : elle VOLE au-dessus du cratère");
+  await press(page, "Écrire le script");
+  const conflict = page.getByTestId("canon-conflict");
+  await expect(conflict).toContainText("personne ici ne peut voler", { timeout: 60_000 });
+  // Nothing to press in the bar: the answer is one of the two ways, each priced.
+  await expect(main(page)).toHaveCount(0);
+  await expect(page.getByTestId("scene")).toHaveCount(0);
+  await shot(page, info, "conflict");
+  await page.getByTestId("conflict-option-1").click();
+  await status(page, "script_review");
+  await expect(conflict).toHaveCount(0);
+  await expect(page.getByTestId("scene")).toHaveCount(2);
+  await expect(page.getByTestId("story-editor")).toContainText("regarde passer un oiseau");
+
+  // Asking for another version says what to change, and what it costs.
+  await page.getByTestId("rewrite-script-open").click();
+  const request = page.getByRole("dialog");
+  await request.getByRole("textbox").fill("Finis sur un éclat de rire");
+  await request.getByTestId("rewrite-script").click();
+  await expect(page.getByTestId("showrunner-reply")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByLabel(/^Réplique de/).last()).toHaveValue("Finis sur un éclat de rire");
+  await status(page, "script_review");
+});
+
+test("a shot opens in the Lab with its words and its image, the episode unchanged", async ({
+  page,
+}, info) => {
+  test.setTimeout(180_000);
+  const id = await newEpisode(page, "Mira cherche une chaussette perdue");
+  await toShots(page);
+
+  // One image is drawn alone, before the rest of the storyboard.
+  await page.getByTestId("shot-card").first().click();
+  const inspector = page.getByTestId("shot-inspector");
+  await inspector.getByTestId("redraw-shot-open").click();
+  await page.getByRole("dialog").getByTestId("redraw-shot").click();
+  await expect(page.getByTestId("shot-card").first()).toHaveAttribute("data-asset-id", /.+/, {
+    timeout: 60_000,
+  });
+  const drawn = (await page.getByTestId("shot-card").first().getAttribute("data-asset-id"))!;
+  await expect(page.getByTestId("shot-card").nth(1)).not.toHaveAttribute("data-asset-id", /.+/);
+  const board = await api<Board>(page, `/api/v1/episodes/${id}/storyboard`);
+
+  await inspector.getByTestId("open-in-lab").click();
+  await expect(page).toHaveURL(/\/u\/moon-laundromat\/lab\/[0-9a-f-]{36}/);
+  const composer = page.getByTestId("composer");
+  await expect(composer.getByRole("textbox").first()).toContainText("the washing machine", {
+    timeout: 15_000,
+  });
+  const starting = composer.locator(`[data-testid="planned-reference"][data-asset-id="${drawn}"]`);
+  await expect(starting).toBeVisible({ timeout: 15_000 });
+  await shot(page, info, "in-lab");
+
+  // The home knows both: the shot in the Lab, and the episode where it was left.
+  await page.goto("/");
+  await expect(page.getByTestId("home-new-episode")).toBeVisible();
+  const resume = page.getByTestId("home-resume");
+  await expect(resume).toContainText(/Épisode \d+, plan 1/);
+  await shot(page, info, "home");
+  await page.locator(`a[data-episode-id="${id}"], [data-episode-id="${id}"] a`).last().click();
+  await expect(page).toHaveURL(new RegExp(`/e/${id}`));
+  await expect(page.getByTestId("shot-card").first()).toHaveAttribute("data-asset-id", drawn);
+  expect(await api<Board>(page, `/api/v1/episodes/${id}/storyboard`)).toEqual(board);
+
+  // Its image is in the gallery, and leads back to the episode.
+  await page.goto("/u/moon-laundromat/library/gallery");
+  const items = page.getByTestId("gallery-item");
+  await items.first().click({ timeout: 15_000 });
+  await expect(page.getByTestId("gallery-origin")).toHaveText("Ouvrir l’épisode");
+  await page.getByTestId("gallery-origin").click();
+  await expect(page).toHaveURL(new RegExp(`/e/${id}\\?tab=storyboard`));
+});

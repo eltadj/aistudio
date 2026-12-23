@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.assets import AssetService, ObjectStore
 from studio_core.buildgraph import BuildGraph, line_node
@@ -282,8 +283,7 @@ async def test_a_changed_line_invalidates_its_clip_and_what_comes_from_it(
     clips = [await asset(studio.db) for _ in before]
     async with studio.db.session() as s:
         for c, clip in zip(before, clips, strict=True):
-            await BuildGraph(s).made(c.node, clip.id)
-            (await s.get_one(models.GenerationUnit, c.row.id)).status = "approved"
+            await keep(s, c, clip)
         row = await s.scalar(
             select(models.Shot).where(
                 models.Shot.episode_id == episode, models.Shot.key == "ep14.sh03"
@@ -314,6 +314,57 @@ async def test_a_changed_line_invalidates_its_clip_and_what_comes_from_it(
         assert list(found.values()) != [] and found[back[1].row.cache_key] == clips[1].id
         await graph.forget(back[1].row.cache_key)  # its take is refused
         assert back[1].row.cache_key not in await graph.lookup([back[1].row.cache_key])
+
+
+async def test_the_same_request_in_another_episode_is_not_a_clip_chosen_there(
+    studio: Studio,
+) -> None:
+    """What a person kept in an episode decides nothing in the next one, even when the two ask
+    the model for the very same thing."""
+    first = await studio.episode(14, [studio.shot(1, "mira")])
+    [kept] = await studio.compile(first)
+    clip = await asset(studio.db)
+    async with studio.db.session() as s:
+        await keep(s, kept, clip)
+    again = await studio.episode(15, [studio.shot(1, "mira", episode=15)])
+    [other] = await studio.compile(again)
+    assert other.row.cache_key == kept.row.cache_key
+    assert other.row.status == "pending"
+    [still] = await studio.compile(first)
+    assert still.row.status == "approved"
+
+
+async def keep(s: AsyncSession, made: CompiledUnit, clip: models.Asset) -> None:
+    """A take of this clip, kept by a person."""
+    unit = await s.get_one(models.GenerationUnit, made.row.id)
+    episode = await s.get_one(models.Episode, unit.episode_id)
+    series = await s.get_one(models.Series, episode.series_id)
+    generation = models.Generation(
+        universe_id=series.universe_id,
+        episode_id=episode.id,
+        media="video",
+        operator="generate",
+        backend_id="fake.video",
+        model="fake",
+        spec={},
+        status="completed",
+        created_by="t@example.com",
+    )
+    s.add(generation)
+    await s.flush()
+    s.add_all(
+        [
+            models.GenerationOutput(generation_id=generation.id, index=0, asset_id=clip.id),
+            models.Take(
+                unit_id=unit.id,
+                generation_id=generation.id,
+                status="accepted",
+                cache_key=made.node.key,
+            ),
+        ]
+    )
+    unit.status = "approved"
+    await BuildGraph(s).made(made.node, clip.id)
 
 
 async def test_a_capsule_of_episode_20_leaves_episode_19_alone(studio: Studio) -> None:

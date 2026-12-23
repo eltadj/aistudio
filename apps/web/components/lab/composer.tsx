@@ -134,6 +134,7 @@ export function Composer({
   initialPrompt,
   initialMedia = "image",
   initialOutfits,
+  initialReferences,
   frameOf = null,
   roomy = false,
   quiet = false,
@@ -146,6 +147,8 @@ export function Composer({
   initialMedia?: ComposerMedia;
   /** The look each character opens with (« Utiliser dans une scène » of an outfit). */
   initialOutfits?: Readonly<Record<string, string>>;
+  /** References it opens with, beside the ones the mentions bring (« Ouvrir dans le Lab »). */
+  initialReferences?: readonly ReferenceOverride[];
   /** The image it starts from: the format opens on the closest one the model offers. */
   frameOf?: { width: number | null; height: number | null } | null;
   /** An archived exploration launches nothing. */
@@ -162,7 +165,9 @@ export function Composer({
   const [changed, setChanged] = useState<Record<string, ParamValue>>({});
   const [camera, setCamera] = useState<string | null>(null);
   const [outfits, setOutfits] = useState<Record<string, string>>(() => ({ ...initialOutfits }));
-  const [overrides, setOverrides] = useState<ReferenceOverride[]>([]);
+  const [overrides, setOverrides] = useState<ReferenceOverride[]>(() => [
+    ...(initialReferences ?? []),
+  ]);
   const [confirming, setConfirming] = useState(false);
   const [settings, setSettings] = useState(false);
 

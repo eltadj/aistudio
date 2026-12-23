@@ -4645,6 +4645,12 @@ export interface components {
          * @description An episode in a list.
          */
         EpisodeCardOut: {
+            /**
+             * Active At
+             * Format: date-time
+             * @description When something was last asked for it
+             */
+            active_at: string;
             budget: components["schemas"]["EpisodeBudgetOut"];
             /**
              * Created At
@@ -4750,6 +4756,12 @@ export interface components {
          * @description The whole episode, and where it is.
          */
         EpisodeOut: {
+            /**
+             * Active At
+             * Format: date-time
+             * @description When something was last asked for it
+             */
+            active_at: string;
             /**
              * Aspect
              * @enum {string}
@@ -5275,6 +5287,11 @@ export interface components {
              * @description Every entity it is about, mentions included
              */
             entity_ids: string[];
+            /**
+             * Episode Id
+             * @description The episode it was made for, if not in the Lab
+             */
+            episode_id: string | null;
             /** Exploration Id */
             exploration_id: string | null;
             /** Exploration Title */
@@ -5459,6 +5476,11 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by: string;
+            /**
+             * Episode Id
+             * @description Made for an episode, not in the Lab
+             */
+            episode_id: string | null;
             error: components["schemas"]["GenerationErrorOut"] | null;
             /** Estimated Usd */
             estimated_usd: number;
@@ -5615,6 +5637,11 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by: string;
+            /**
+             * Episode Id
+             * @description Made for an episode, not in the Lab
+             */
+            episode_id: string | null;
             error: components["schemas"]["GenerationErrorOut"] | null;
             /** Estimated Usd */
             estimated_usd: number;
@@ -8126,6 +8153,18 @@ export interface components {
              */
             asset_id: string | null;
         };
+        /**
+         * ShotLengthsOut
+         * @description How long a shot may last (config/production.yaml).
+         */
+        ShotLengthsOut: {
+            /** Max S */
+            max_s: number;
+            /** Min S */
+            min_s: number;
+            /** Step S */
+            step_s: number;
+        };
         /** ShotLineOut */
         ShotLineOut: {
             audio: components["schemas"]["AssetOut"] | null;
@@ -8410,6 +8449,7 @@ export interface components {
              * @description The image model that draws
              */
             lab_model: string;
+            lengths: components["schemas"]["ShotLengthsOut"];
             /** Shots */
             shots: components["schemas"]["StoryboardShotOut"][];
         };
@@ -8450,6 +8490,11 @@ export interface components {
             lines: components["schemas"]["ShotLineOut"][];
             /** Ordinal */
             ordinal: number;
+            /**
+             * Overrides
+             * @description What people changed in the references of that clip
+             */
+            overrides: components["schemas"]["ReferenceOverride"][];
             /** Problems */
             problems: components["schemas"]["ReferenceProblemOut"][];
             /** References */

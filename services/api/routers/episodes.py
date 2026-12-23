@@ -14,7 +14,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.api.deps import (
@@ -41,6 +41,7 @@ from services.api.production_schemas import (
     ScriptIn,
     ShotEntityOut,
     ShotImageIn,
+    ShotLengthsOut,
     ShotLineOut,
     StepEstimateOut,
     StepIn,
@@ -57,6 +58,7 @@ from services.api.studio import StudioDep, nudge, wake
 from studio_core.db import models
 from studio_core.deps import StudioDeps
 from studio_core.errors import InvalidInput
+from studio_core.ir.lab import ReferenceOverride
 from studio_core.lab.explorations import ExplorationService
 from studio_core.lab.orchestration import CANCEL_SIGNAL, episode_build_workflow_id
 from studio_core.ledger.branches import BranchService
@@ -93,6 +95,14 @@ async def _cards(
             select(s).where(s.episode_id.in_([e.id for e in episodes]), s.ordinal == 1)
         )
     }
+    c = models.CostLedgerEntry
+    # Whatever is asked for an episode writes its price: the last one says when it was at work.
+    asked = await session.execute(
+        select(c.episode_id, func.max(c.created_at))
+        .where(c.episode_id.in_([e.id for e in episodes]))
+        .group_by(c.episode_id)
+    )
+    active = {row[0]: row[1] for row in asked}
     cards = []
     for e in episodes:
         cover = None
@@ -101,7 +111,8 @@ async def _cards(
             if made is not None:
                 thumbnail = made.asset.meta.get("thumbnail_asset_id")
                 cover = UUID(str(thumbnail)) if thumbnail else made.asset.id
-        cards.append(EpisodeCardOut.of(e, universe_id, waits_of(e), cover))
+        at = max(e.created_at, active.get(e.id, e.created_at))
+        cards.append(EpisodeCardOut.of(e, universe_id, waits_of(e), cover, at))
     return cards
 
 
@@ -489,17 +500,23 @@ async def get_storyboard(episode_id: UUID, session: SessionDep, deps: StudioDep)
                 findings=[n.finding for n in state.shot_notes if n.shot == still.row.key],
                 unit_id=None if clip is None else clip.id,
                 unit_key="" if clip is None else clip.key,
+                overrides=[]
+                if clip is None
+                else [ReferenceOverride.model_validate(o) for o in clip.reference_overrides],
             )
         )
     current = await boards.animatic(episode_id, board) if board.cards else None
     film = current or await boards.last_animatic(episode_id)
     model = deps.compiler(session).drawing_model()
+    assert deps.production is not None  # `StudioDep` sees to it
+    lengths = deps.production.shots
     return StoryboardOut(
         shots=cards,
         animatic=None if film is None else AssetOut.of(film),
         animatic_current=current is not None,
         findings=[n.finding for n in state.shot_notes if n.shot is None],
         lab_model=model.label or model.backend_id,
+        lengths=ShotLengthsOut.model_validate(lengths, from_attributes=True),
     )
 
 

@@ -1,0 +1,428 @@
+"use client";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { EpisodeHero } from "@/components/home/home-screen";
+import { ClipCard } from "@/components/production/clips-tab";
+import { EpisodeCard } from "@/components/production/episode-card";
+import { EpisodeBudget, EpisodeTabs } from "@/components/production/episode-header";
+import { EpisodeProblem } from "@/components/production/episode-screen";
+import { MissingCast, NewEpisodeForm } from "@/components/production/episodes-screen";
+import { Findings } from "@/components/production/findings";
+import { CanonChanges, ConflictCard, ScriptSkeleton } from "@/components/production/script-tab";
+import { ShotCard } from "@/components/production/shot-card";
+import { ShotReferences } from "@/components/production/shot-references";
+import { StoryEditor } from "@/components/production/story-editor";
+import { Button } from "@/components/ui/button";
+import type { CanonEvent } from "@/lib/canon";
+import type {
+  Clip,
+  Episode,
+  EpisodeCard as InList,
+  EpisodeTab,
+  Story,
+  StoryboardShot,
+  Take,
+} from "@/lib/episode";
+import { asset, fingerprint } from "./lab-demo";
+
+const noop = () => {};
+// The other approved references are only read once a tile is opened.
+const CLIENT = new QueryClient();
+const AT = "2026-12-23T10:00:00Z";
+const ref = (entity_id: string) => ({ ir_version: "1" as const, entity_id, slug: entity_id });
+const NAMES = new Map([
+  ["mira", "Mira"],
+  ["gus", "Gus"],
+  ["laverie", "La laverie"],
+]);
+const STILLS = ["#8a6fb0", "#6f9a8a", "#a8a49a"].map((colour, i) =>
+  fingerprint(colour, 720, 1280, [i, 5, 12, 3, 9, 7, 0, 15]),
+);
+
+const CARD: InList = {
+  id: "ep-demo",
+  universe_id: "u",
+  number: 14,
+  title: "La lettre tiède",
+  intent: "Mira trouve une lettre dans une machine à laver.",
+  status: "animatic_review",
+  mode: "copilot",
+  paused: false,
+  problem: null,
+  waits: "animatic_gate",
+  budget: { cap_usd: 50, spent_usd: 1.42, reserved_usd: 0, remaining_usd: 48.58 },
+  thumbnail_asset_id: null,
+  active_at: AT,
+  created_at: AT,
+  published_at: null,
+};
+const PROBLEM = {
+  step: "clips",
+  code: "budget_exceeded",
+  title: "Le budget de l’épisode ne suffit pas",
+  message: "Il reste 0,40 $ sur 12,00 $ ; ces clips en demandent 7,20 $.",
+  hint: "Augmentez le budget de l’épisode, ou refaites moins de clips.",
+} as NonNullable<InList["problem"]>;
+
+const STORY: Story = {
+  ir_version: "1",
+  episode_number: 14,
+  title: "La lettre tiède",
+  logline: "Une machine s’arrête, et rend une lettre.",
+  target_seconds: 30,
+  aspect: "9:16",
+  threads_opened: [],
+  threads_paid_off: [],
+  scenes: [
+    {
+      ir_version: "1",
+      scene_id: "ep14.s1",
+      location: ref("laverie"),
+      time_of_day: "night",
+      weather: "",
+      beats: [
+        {
+          ir_version: "1",
+          beat_id: "ep14.s1.b1",
+          purpose: "hook",
+          summary: "Mira ouvre le hublot. Une lettre tombe, encore tiède.",
+          location: ref("laverie"),
+          cast: [ref("mira"), ref("gus")],
+          dialogue: [
+            {
+              ir_version: "1",
+              line_id: "ep14.s1.l1",
+              speaker: ref("mira"),
+              text: "Gus, tu as vu ça ?",
+              delivery: "à voix basse",
+            },
+          ],
+          proposed_events: [],
+        },
+      ],
+    },
+  ],
+};
+
+const EPISODE: Episode = {
+  ...CARD,
+  workflow_id: "",
+  target_seconds: 30,
+  aspect: "9:16",
+  doing: null,
+  done: 0,
+  total: 3,
+  story: STORY,
+  reply: "",
+  conflict: null,
+  change_set_id: null,
+  findings: [],
+  drawn: true,
+  behind: 0,
+};
+
+const CHANGES = [
+  { type: "FactDeclared", fact_id: "f", statement: "Une lettre était cachée.", truth: true },
+  { type: "KnowledgeGained", character_id: "mira", fact_id: "f", belief: true },
+  { type: "ThreadOpened", thread_id: "t", setup: "Qui a écrit la lettre ?" },
+] as unknown as CanonEvent[];
+
+const FINDINGS: Episode["findings"] = [
+  {
+    rule_id: "gus-cannot-climb",
+    severity: "blocker",
+    message: "Gus roule : il ne grimpe jamais.",
+    evidence: "Gus grimpe sur le séchoir",
+    confidence: 0.95,
+    executor: "llm",
+    op_index: null,
+    entity_id: null,
+  } as Episode["findings"][number],
+];
+
+const reference = (
+  id: string,
+  name: string,
+  source: "auto" | "manual",
+): StoryboardShot["references"][number] => ({
+  tag: `@Image${id}`,
+  entity_name: name,
+  asset: asset(`ref-${id}`, 768, 1024),
+  reference: {
+    ir_version: "1",
+    source,
+    scope: "canonical",
+    item: {
+      ir_version: "1",
+      asset_id: `ref-${id}`,
+      sha256: id.padEnd(64, "0"),
+      media: "image",
+      role: "identity",
+      entity: null,
+      label: `${name}, de face`,
+      reason: source === "auto" ? "image de référence approuvée" : "choisie pour ce plan",
+    },
+  },
+});
+
+function shot(n: number, over: Partial<StoryboardShot> = {}): StoryboardShot {
+  return {
+    id: `shot-${n}`,
+    key: `ep14.sh0${n}`,
+    ordinal: n,
+    version: 1,
+    status: "planned",
+    shot: {
+      ir_version: "1",
+      shot_id: `ep14.sh0${n}`,
+      time: { ir_version: "1", episode: 14, scene: 1, beat: 1, shot: n },
+      duration_s: 5,
+      camera: {
+        ir_version: "1",
+        framing: n === 1 ? "wide" : "close_up",
+        yaw_deg: 0,
+        pitch_deg: 0,
+        lens_mm: 35,
+        move: n === 2 ? "push_in" : "static",
+        stage_camera_id: null,
+      },
+      location: ref("laverie"),
+      placements: [],
+      dialogue: [],
+      description: "Mira opens the round door; a letter slides out.",
+      intent: "wonder",
+      contract: { ir_version: "1", pre: [], post: [], invariants: [] },
+      continuous_with_previous: false,
+    },
+    entities: [],
+    image: null,
+    fresh: true,
+    chosen: false,
+    versions: [],
+    image_usd: 0.04,
+    job: null,
+    lines: [],
+    references: [reference("1", "Mira", "auto"), reference("2", "Gus", "manual")],
+    problems: [],
+    findings: [],
+    unit_id: "unit",
+    unit_key: "ep14.uA",
+    overrides: [],
+    ...over,
+  };
+}
+const job = (status: string, error: unknown = null) =>
+  ({ id: "job", status, error }) as unknown as StoryboardShot["job"];
+const FAILED = {
+  code: "content_refused",
+  title: "Le modèle a refusé cette image",
+  message: "content_policy_violation",
+  hint: "Reformulez le plan, puis redessinez-le.",
+  retryable: false,
+};
+const DRAWN = [1, 2, 3].map((n) => shot(n, { image: asset(`still-${n - 1}`, 720, 1280) }));
+
+const take = (status: Take["status"], over: Partial<Take> = {}): Take => ({
+  id: `take-${status}`,
+  unit_id: "unit",
+  generation_id: "g",
+  parent_take_id: null,
+  operator: "generate",
+  status,
+  current: true,
+  clip: { ...asset("still-0", 720, 1280), kind: "video", mime: "video/mp4", duration_ms: 15000 },
+  instruction: "",
+  cost_usd: 2.4,
+  confidence: null,
+  error: null,
+  created_by: "creator",
+  created_at: AT,
+  ...over,
+});
+function clip(over: Partial<Clip> = {}, status = "planned"): Clip {
+  return {
+    unit: {
+      id: `unit-${status}`,
+      episode_id: "ep-demo",
+      key: "ep14.uA",
+      shots: ["ep14.sh01", "ep14.sh02", "ep14.sh03"],
+      status,
+      duration_s: 15,
+      aspect: "9:16",
+      backend_id: "one",
+      prompt: "",
+      cache_key: "",
+      references: [],
+      problems: [],
+      limits: {} as Clip["unit"]["limits"],
+      overrides: [],
+      planner_version: "rules-1",
+      estimate: { estimated_usd: 2.4 } as Clip["unit"]["estimate"],
+    },
+    launched: false,
+    after: null,
+    waits_for_previous: false,
+    takes: [],
+    ...over,
+  };
+}
+const srcOf = (id: string) => STILLS[Number(id.split("-")[1])] ?? STILLS[0]!;
+
+/** S13 and the home: how an episode starts, waits, stops. */
+export function EpisodeListDemo() {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-3 md:grid-cols-2">
+        <EpisodeCard episode={CARD} imageSrc={STILLS[0]} />
+        <EpisodeCard episode={{ ...CARD, status: "draft", title: "", waits: "script" }} />
+        <EpisodeCard
+          episode={{ ...CARD, status: "generating", waits: null, problem: PROBLEM }}
+          imageSrc={STILLS[1]}
+        />
+        <EpisodeCard episode={{ ...CARD, paused: true }} compact />
+      </div>
+      <EpisodeHero episode={CARD} imageSrc={STILLS[0]} />
+      <NewEpisodeForm
+        number={15}
+        targetSeconds={45}
+        pending={false}
+        error={null}
+        onCreate={noop}
+        onCancel={noop}
+      />
+      <MissingCast missing={["character", "location"]} pending={false} error={null} onNew={noop} />
+    </div>
+  );
+}
+
+/** S14, tab Script: at work, a contradiction, the script and what it changes. */
+export function EpisodeScriptDemo() {
+  const [story, setStory] = useState(STORY);
+  const [tab, setTab] = useState<EpisodeTab>("storyboard");
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-4">
+        <EpisodeTabs episode={EPISODE} tab={tab} onTab={setTab} />
+        <EpisodeBudget
+          episode={EPISODE}
+          costs={{
+            spent_usd: 1.42,
+            reserved_usd: 0,
+            storyboard_usd: 0,
+            images: 0,
+            lines: 0,
+            clips: 3,
+            clips_usd: 7.2,
+            total_usd: 8.62,
+            budget_usd: 50,
+          }}
+          pending={false}
+          error={null}
+          onBudget={noop}
+        />
+      </div>
+      <EpisodeProblem problem={PROBLEM} />
+      <ConflictCard
+        conflict={{
+          explanation: "Le canon dit que Gus roule : il ne peut pas monter sur le séchoir.",
+          options: [
+            { label: "Gus reste au sol", intent: "Mira grimpe à sa place." },
+            { label: "Mira le porte", intent: "Mira soulève Gus." },
+          ],
+        }}
+      >
+        {() => (
+          <Button variant="outline" size="sm">
+            Prendre cette voie
+          </Button>
+        )}
+      </ConflictCard>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <StoryEditor
+          story={story}
+          names={NAMES}
+          places={[{ id: "laverie", slug: "laverie", name: "La laverie" }]}
+          onEdit={(edit) => setStory(edit)}
+        />
+        <div className="flex flex-col gap-5">
+          <CanonChanges events={CHANGES} names={NAMES} loading={false} />
+          <CanonChanges events={[]} names={NAMES} loading={false} />
+          <Findings findings={FINDINGS} />
+        </div>
+      </div>
+      <ScriptSkeleton />
+    </div>
+  );
+}
+
+/** S14, tabs Storyboard and Génération: every state of a shot and of a clip. */
+export function EpisodeShotsDemo() {
+  const shots: [StoryboardShot, string | undefined][] = [
+    [shot(1), undefined],
+    [shot(2, { job: job("running") }), undefined],
+    [shot(3, { image: asset("still-0", 720, 1280) }), STILLS[0]],
+    [shot(4, { image: asset("still-1", 720, 1280), fresh: false }), STILLS[1]],
+    [shot(5, { job: job("failed", FAILED) }), undefined],
+  ];
+  const redo = (
+    <Button variant="ghost">
+      <RefreshCw aria-hidden="true" />
+      Refaire
+    </Button>
+  );
+  const clips: [Clip, Take | null][] = [
+    [clip(), null],
+    [clip({ launched: true, takes: [take("running", { clip: null })] }, "running"), null],
+    [
+      clip({ launched: true, takes: [take("needs_review"), take("rejected")] }, "review"),
+      take("needs_review", { instruction: "Mira plus près de la caméra" }),
+    ],
+    [clip({ launched: true, takes: [take("accepted")] }, "approved"), take("accepted")],
+    [
+      clip({
+        launched: false,
+        takes: [take("abandoned", { clip: null, error: FAILED as unknown as Take["error"] })],
+      }),
+      null,
+    ],
+  ];
+  return (
+    <div className="flex flex-col gap-5">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3">
+        {shots.map(([s, src], i) => (
+          <li key={s.id}>
+            <ShotCard shot={s} aspect="9 / 16" selected={i === 2} imageSrc={src} onSelect={noop} />
+          </li>
+        ))}
+      </ul>
+      <div className="max-w-md rounded-card bg-panel p-5">
+        <QueryClientProvider client={CLIENT}>
+          <ShotReferences
+            shot={shot(1)}
+            pending={false}
+            error={null}
+            srcOf={(a) => STILLS[a.id === "ref-1" ? 0 : 1]!}
+            onChange={noop}
+          />
+        </QueryClientProvider>
+      </div>
+      {clips.map(([c, shown], i) => (
+        <ClipCard
+          key={i}
+          clip={c}
+          plan={DRAWN}
+          aspect="9 / 16"
+          shown={shown}
+          srcOf={srcOf}
+          busy={false}
+          readOnly={false}
+          redo={c.takes.length > 0 && i !== 1 ? redo : undefined}
+          onOpen={noop}
+          onDecide={noop}
+        />
+      ))}
+    </div>
+  );
+}

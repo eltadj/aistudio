@@ -389,9 +389,16 @@ class RecordedFal(httpx.AsyncBaseTransport):
 # ------------------------------------------------------------------ Claude
 def answers_by_schema() -> dict[str, tuple[str, type[BaseModel]]]:
     """purpose and model of each structured answer, by the schema sent on the wire."""
+    from studio_core.agents.showrunner import ShowrunnerAnswer
+    from studio_core.compiler.lowering import ShotListDraft
     from studio_core.lab import assist, chat
+    from studio_core.ledger.lint.linter import LintVerdict
 
     known: dict[str, type[BaseModel]] = {
+        "production.write_story": ShowrunnerAnswer,
+        "production.lower_story": ShotListDraft,
+        # One schema for every kind of rule: the answer does not depend on it.
+        "lint.forbidden_action": LintVerdict,
         "assist.structure_profile": assist.ProfileAnswer,
         "assist.improve_prompt": assist.PromptAnswer,
         "assist.suggest_tags": assist.TagAnswer,

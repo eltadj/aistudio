@@ -1,23 +1,43 @@
 "use client";
 
-import { ArrowRight, Compass, MapPinPlus, PackagePlus, Plus, UserRoundPlus } from "lucide-react";
+import {
+  ArrowRight,
+  Clapperboard,
+  Compass,
+  MapPinPlus,
+  PackagePlus,
+  Plus,
+  UserRoundPlus,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { useFrame } from "@/components/frame/frame-provider";
 import { JourneyCard } from "@/components/lab/resume-journeys";
 import { MediaCard } from "@/components/media/media-card";
+import { EpisodeCard } from "@/components/production/episode-card";
 import { Thumb } from "@/components/studio/thumb";
 import { Button } from "@/components/ui/button";
 import { assetContentUrl } from "@/lib/browser-api";
 import { useInboxReferences } from "@/lib/capsule-queries";
 import { initials } from "@/lib/entity";
+import {
+  EPISODE_TABS,
+  type EpisodeCard as EpisodeInList,
+  STATUS_LABELS,
+  episodeHref,
+  isClosed,
+  waitLabel,
+  workTab,
+} from "@/lib/episode";
+import { useEpisodes } from "@/lib/episode-queries";
 import { FIRST_STEP, journeyPhases, phaseIndex, phaseLabel } from "@/lib/journey";
 import { isJourneyKind } from "@/lib/journey-words";
 import {
   EXPLORATION_KIND_LABELS,
   type Exploration,
   type Generation,
+  coverOf,
   formatDay,
   generationCount,
   outputMedia,
@@ -46,18 +66,29 @@ export type StartKind = (typeof STARTS)[number]["kind"];
 
 export function QuickActions({
   pending = null,
+  episodeHref: newEpisode = null,
   onNew,
 }: {
   /** The action on its way, its button disabled. */
   pending?: StartKind | null;
+  /** Where an episode is started, once the canon has who and where to play it: the main action. */
+  episodeHref?: string | null;
   onNew: (kind: StartKind) => void;
 }) {
   return (
     <div className="flex flex-wrap gap-2" aria-label="Actions rapides" role="group">
+      {newEpisode && (
+        <Button asChild data-testid="home-new-episode">
+          <Link href={newEpisode}>
+            <Clapperboard aria-hidden="true" />
+            Nouvel épisode
+          </Link>
+        </Button>
+      )}
       {STARTS.map(({ kind, label, icon: Icon, testId }, i) => (
         <Button
           key={kind}
-          variant={i === 0 ? "default" : "outline"}
+          variant={i === 0 && !newEpisode ? "default" : "outline"}
           onClick={() => onNew(kind)}
           disabled={pending !== null}
           data-testid={`home-new-${testId}`}
@@ -135,14 +166,13 @@ export function ToValidate({
 }
 
 // ------------------------------------------------------------------ sections
-/** How far a journey is, one mark per phase (ST-21). */
-function PhaseBar({ step, kind }: { step: number; kind: string }) {
-  const at = phaseIndex(step, kind);
+/** How far a project is, one mark per phase (ST-21). */
+function PhaseBar({ at, total }: { at: number; total: number }) {
   return (
     <div className="flex gap-1" aria-hidden="true">
-      {journeyPhases(kind).map((p, i) => (
+      {Array.from({ length: total }, (_, i) => (
         <span
-          key={p.key}
+          key={i}
           className={cn(
             "h-1.5 flex-1 rounded-full",
             i < at ? "bg-approved" : i === at ? "bg-ink" : "bg-overlay",
@@ -154,25 +184,32 @@ function PhaseBar({ step, kind }: { step: number; kind: string }) {
 }
 
 /** What was open last: its image large, where it was left, and one button to go on. */
-export function ResumeHero({
-  exploration,
+function Hero({
+  id,
+  testData,
+  kind,
+  date,
+  title,
+  label,
+  src,
   href,
-  imageSrc,
+  children,
 }: {
-  exploration: Exploration;
+  id: string;
+  testData: Record<`data-${string}`, string>;
+  kind: string;
+  date: string;
+  title: string;
+  /** On the placeholder, without an image. */
+  label: string;
+  src: string | null;
   href: string;
-  /** The image's URL, when not the stored asset (the /dev/ui gallery). */
-  imageSrc?: string;
+  children: ReactNode;
 }) {
-  const e = exploration;
-  const stored = e.concept_asset_id ?? e.cover_asset_id;
-  const src = imageSrc ?? (stored ? assetContentUrl(stored) : null);
-  const journey = isJourneyKind(e.kind);
-  const step = e.step ?? FIRST_STEP;
   return (
     <article
       data-testid="resume-hero"
-      data-exploration-id={e.id}
+      {...testData}
       className="flex min-h-80 overflow-hidden rounded-card bg-panel"
     >
       <Link
@@ -193,8 +230,8 @@ export function ResumeHero({
         ) : (
           <Thumb
             alt=""
-            seed={e.id}
-            label={initials(e.title)}
+            seed={id}
+            label={label}
             ratio="auto"
             rounded="rounded-none"
             className="absolute inset-0 size-full text-5xl"
@@ -204,20 +241,11 @@ export function ResumeHero({
       <div className="flex min-w-0 flex-1 flex-col gap-4 p-6">
         <div className="flex flex-col gap-1">
           <p className="text-sm text-ink-muted">
-            {EXPLORATION_KIND_LABELS[e.kind]} · {formatDay(e.updated_at)}
+            {kind} · {formatDay(date)}
           </p>
-          <h2 className="text-3xl leading-tight font-semibold text-balance">{e.title}</h2>
+          <h2 className="text-3xl leading-tight font-semibold text-balance">{title}</h2>
         </div>
-        {journey ? (
-          <div className="flex flex-col gap-2">
-            <PhaseBar step={step} kind={e.kind} />
-            <p className="text-sm" data-slot="resume-step">
-              {phaseLabel(step, e.kind)}
-            </p>
-          </div>
-        ) : (
-          <p className="text-sm text-ink-muted">{generationCount(e.generations)}</p>
-        )}
+        {children}
         <div className="mt-auto">
           <Button asChild size="lg">
             <Link href={href} data-testid="resume-continue">
@@ -228,6 +256,77 @@ export function ResumeHero({
         </div>
       </div>
     </article>
+  );
+}
+
+export function ResumeHero({
+  exploration: e,
+  href,
+  imageSrc,
+}: {
+  exploration: Exploration;
+  href: string;
+  /** The image's URL, when not the stored asset (the /dev/ui gallery). */
+  imageSrc?: string;
+}) {
+  const stored = coverOf(e);
+  const step = e.step ?? FIRST_STEP;
+  return (
+    <Hero
+      id={e.id}
+      testData={{ "data-exploration-id": e.id }}
+      kind={EXPLORATION_KIND_LABELS[e.kind]}
+      date={e.updated_at}
+      title={e.title}
+      label={initials(e.title)}
+      src={imageSrc ?? (stored ? assetContentUrl(stored) : null)}
+      href={href}
+    >
+      {isJourneyKind(e.kind) ? (
+        <div className="flex flex-col gap-2">
+          <PhaseBar at={phaseIndex(step, e.kind)} total={journeyPhases(e.kind).length} />
+          <p className="text-sm" data-slot="resume-step">
+            {phaseLabel(step, e.kind)}
+          </p>
+        </div>
+      ) : (
+        <p className="text-sm text-ink-muted">{generationCount(e.generations)}</p>
+      )}
+    </Hero>
+  );
+}
+
+/** An episode under way, as large as a journey: its first image and what it waits for. */
+export function EpisodeHero({
+  episode: e,
+  imageSrc,
+}: {
+  episode: EpisodeInList;
+  imageSrc?: string;
+}) {
+  const waits = e.paused ? "En pause" : waitLabel(e.waits);
+  return (
+    <Hero
+      id={e.id}
+      testData={{ "data-episode-id": e.id }}
+      kind={`Épisode ${e.number}`}
+      date={e.active_at}
+      title={e.title || e.intent}
+      label={String(e.number)}
+      src={imageSrc ?? (e.thumbnail_asset_id ? assetContentUrl(e.thumbnail_asset_id) : null)}
+      href={episodeHref(e.id)}
+    >
+      <div className="flex flex-col gap-2">
+        <PhaseBar
+          at={EPISODE_TABS.findIndex((t) => t.key === workTab(e))}
+          total={EPISODE_TABS.length}
+        />
+        <p className="text-sm" data-slot="resume-step">
+          {STATUS_LABELS[e.status]}
+          {waits && <span className="text-candidate"> · {waits}</span>}
+        </p>
+      </div>
+    </Hero>
   );
 }
 
@@ -247,13 +346,16 @@ function RecentOutputs({ generations, slug }: { generations: Generation[]; slug:
         return (
           <li key={o.id} data-testid="recent-output" data-asset-id={o.asset.id}>
             <Link
-              href={g.exploration_id ? `/u/${slug}/lab/${g.exploration_id}?output=${o.id}` : "#"}
-              // The duration shown on a video is part of the name (WCAG 2.5.3, label in name).
-              aria-label={
-                item.kind === "image"
-                  ? `Ouvrir ${item.label} dans le Lab`
-                  : `Ouvrir ${item.label} dans le Lab, ${formatDuration(item.durationMs)}`
+              href={
+                g.episode_id
+                  ? episodeHref(g.episode_id, g.media)
+                  : `/u/${slug}/lab/${g.exploration_id}?output=${o.id}`
               }
+              // The duration shown on a video is part of the name (WCAG 2.5.3, label in name).
+              aria-label={[
+                `Ouvrir ${item.label} dans ${g.episode_id ? "son épisode" : "le Lab"}`,
+                ...(item.kind === "image" ? [] : [formatDuration(item.durationMs)]),
+              ].join(", ")}
               className="block rounded-chip focus-visible:outline-2"
             >
               <MediaCard
@@ -284,6 +386,7 @@ export function HomeScreen() {
   const references = useInboxReferences(universeId ?? undefined, Boolean(universeId));
   const changeSets = usePendingChangeSets(universeId);
   const recent = useRecentGenerations(universeId);
+  const episodes = useEpisodes(universeId ?? undefined);
   // The visitor's clock, not the server's: « Bonjour » until hydrated.
   const hello = useSyncExternalStore(
     NO_SUBSCRIPTION,
@@ -329,9 +432,19 @@ export function HomeScreen() {
       onError: () => setPending(null),
     });
   };
-  const resume = (explorations.data?.pages ?? []).flatMap((p) => p.items).slice(0, RESUME);
   const firstPage = references.data?.pages[0];
-  const [last, ...others] = resume;
+  // Episodes under way and explorations, what was worked on last first.
+  const [last, ...others] = [
+    ...(episodes.data?.episodes ?? [])
+      .filter((e) => !isClosed(e))
+      .map((e) => ({ at: Date.parse(e.active_at), episode: e, exploration: null })),
+    ...(explorations.data?.pages ?? [])
+      .flatMap((p) => p.items)
+      .map((x) => ({ at: Date.parse(x.updated_at), episode: null, exploration: x })),
+  ]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, RESUME);
+  const canPlay = episodes.data?.missing.length === 0;
   const hrefOf = (x: Exploration) => `/u/${current.slug}/lab/${x.id}`;
   return (
     <div className="mx-auto flex max-w-[88rem] flex-col gap-7 p-8" data-testid="home">
@@ -343,7 +456,11 @@ export function HomeScreen() {
             {current.bible_md.trim() ? ` · ${loglineOf(current.bible_md)}` : ""}
           </p>
         </div>
-        <QuickActions pending={pending} onNew={open} />
+        <QuickActions
+          pending={pending}
+          episodeHref={canPlay ? `/u/${current.slug}/production?new=1` : null}
+          onNew={open}
+        />
       </header>
       {create.isError && (
         <p role="alert" className="text-sm text-danger">
@@ -352,8 +469,10 @@ export function HomeScreen() {
       )}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <section aria-label="Reprendre" data-testid="home-resume" className="min-w-0">
-          {last ? (
-            <ResumeHero exploration={last} href={hrefOf(last)} />
+          {last?.episode ? (
+            <EpisodeHero episode={last.episode} />
+          ) : last?.exploration ? (
+            <ResumeHero exploration={last.exploration} href={hrefOf(last.exploration)} />
           ) : (
             <div className="flex min-h-80 flex-col justify-center gap-2 rounded-card border border-dashed border-line p-8">
               <p className="text-lg font-semibold">Commencez par un personnage ou un lieu</p>
@@ -374,9 +493,13 @@ export function HomeScreen() {
           </section>
           {others.length > 0 && (
             <ul className="flex flex-col gap-3" aria-label="Autres projets en cours">
-              {others.map((x) => (
-                <li key={x.id}>
-                  <JourneyCard exploration={x} slug={current.slug} />
+              {others.map(({ episode, exploration }) => (
+                <li key={(episode ?? exploration).id}>
+                  {episode ? (
+                    <EpisodeCard episode={episode} compact />
+                  ) : (
+                    <JourneyCard exploration={exploration} slug={current.slug} />
+                  )}
                 </li>
               ))}
             </ul>

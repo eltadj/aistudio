@@ -184,7 +184,8 @@ class GenerationRunner:
             if existing := await self._output_count(s, generation_id):
                 return existing  # an earlier attempt stored them
             # A sheet's cell i gives its metadata to output i (ADR 0005); its composition is
-            # read before a person gives it a cell (ADR 0008).
+            # read before a person gives it a cell (ADR 0008). In a shot of an episode, several
+            # people are no mistake.
             cells = (gen.sheet or {}).get("cells", [])
             rows = [
                 models.GenerationOutput(
@@ -193,7 +194,7 @@ class GenerationRunner:
                     asset_id=item.asset.id,
                     attrs=dict(cells[i].get("attrs", {})) if i < len(cells) else {},
                     scores=await self._composition(s, gen, item.asset, path)
-                    if gen.sheet and gen.media == "image"
+                    if gen.sheet and gen.episode_id is None and gen.media == "image"
                     else {},
                 )
                 for i, (item, path) in enumerate(zip(stored, paths, strict=True))

@@ -56,6 +56,7 @@ describe("live updates", () => {
       "job.progress",
       "autopilot.stopped",
       "workflow.progress",
+      "take.updated",
     ]);
   });
 
@@ -132,7 +133,13 @@ describe("live updates", () => {
     ).toEqual([["generations"]]);
     expect(
       invalidations("generation.updated", { universe_id: U, data: { status: "completed" } }),
-    ).toEqual([["budget"], ["generations"], ["explorations"], ["autopilot"]]);
+    ).toEqual([["budget"], ["generations"], ["explorations"], ["autopilot"], ["episodes"]]);
+    expect(invalidations("take.updated", { universe_id: U, data: { status: "stored" } })).toEqual([
+      ["episodes"],
+    ]);
+    expect(
+      invalidations("workflow.progress", { universe_id: U, data: { episode_id: "e" } }),
+    ).toEqual([["episodes"], ["budget"]]);
     expect(invalidations("generation.updated", { universe_id: U, data: {} })).toEqual([]);
     expect(invalidations("job.progress", { universe_id: U, data: {} })).toEqual([]);
   });
@@ -159,11 +166,12 @@ describe("live updates", () => {
       ["generations"],
       ["explorations"],
       ["autopilot"],
+      ["episodes"],
       ["budget"],
       ["mentions"],
       ["universes", U, "entities"],
     ]);
-    expect(resyncKeys(null)).toHaveLength(5);
+    expect(resyncKeys(null)).toHaveLength(6);
     expect([1, 2, 3, 4, 5, 9].map(reopenDelayMs)).toEqual([3000, 6000, 12000, 24000, 30000, 30000]);
   });
 });

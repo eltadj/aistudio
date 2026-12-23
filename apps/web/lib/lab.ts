@@ -333,6 +333,24 @@ export function uploadOverride(
   } satisfies ReferenceOverride;
 }
 
+/** The image that stands for an exploration: the last one made, else what it starts from. */
+export function coverOf(
+  e: Pick<Exploration, "cover_asset_id"> & Partial<Pick<Exploration, "concept_asset_id" | "brief">>,
+): string | null {
+  return e.concept_asset_id ?? e.cover_asset_id ?? e.brief?.asset_ids?.[0] ?? null;
+}
+
+/** The images an exploration starts from (« Ouvrir dans le Lab »): what it composes like. */
+export function startOverrides(
+  assets: readonly Pick<Asset, "id" | "sha256">[],
+  label = "Image du plan",
+): ReferenceOverride[] {
+  return assets.map((asset) => {
+    const added = uploadOverride(asset, "image", label);
+    return { ...added, item: { ...added.item, role: "keyframe", reason: "point de départ" } };
+  });
+}
+
 export function removeOverride(assetId: string): ReferenceOverride {
   return { ir_version: "1", op: "remove", target_asset_id: assetId, item: null, note: "" };
 }

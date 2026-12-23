@@ -4498,6 +4498,12 @@
       "EpisodeCardOut": {
         "description": "An episode in a list.",
         "properties": {
+          "active_at": {
+            "description": "When something was last asked for it",
+            "format": "date-time",
+            "title": "Active At",
+            "type": "string"
+          },
           "budget": {
             "$ref": "#/components/schemas/EpisodeBudgetOut"
           },
@@ -4631,6 +4637,7 @@
           "waits",
           "budget",
           "thumbnail_asset_id",
+          "active_at",
           "created_at",
           "published_at"
         ],
@@ -4776,6 +4783,12 @@
       "EpisodeOut": {
         "description": "The whole episode, and where it is.",
         "properties": {
+          "active_at": {
+            "description": "When something was last asked for it",
+            "format": "date-time",
+            "title": "Active At",
+            "type": "string"
+          },
           "aspect": {
             "enum": [
               "9:16",
@@ -5016,6 +5029,7 @@
           "waits",
           "budget",
           "thumbnail_asset_id",
+          "active_at",
           "created_at",
           "published_at",
           "workflow_id",
@@ -6162,6 +6176,19 @@
             "title": "Entity Ids",
             "type": "array"
           },
+          "episode_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The episode it was made for, if not in the Lab",
+            "title": "Episode Id"
+          },
           "exploration_id": {
             "anyOf": [
               {
@@ -6232,6 +6259,7 @@
           "backend_id",
           "exploration_id",
           "exploration_title",
+          "episode_id",
           "entity_id",
           "entity_ids",
           "use",
@@ -6667,6 +6695,19 @@
             "title": "Created By",
             "type": "string"
           },
+          "episode_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Made for an episode, not in the Lab",
+            "title": "Episode Id"
+          },
           "error": {
             "anyOf": [
               {
@@ -6891,6 +6932,7 @@
           "id",
           "universe_id",
           "exploration_id",
+          "episode_id",
           "media",
           "operator",
           "backend_id",
@@ -7066,6 +7108,19 @@
             "title": "Created By",
             "type": "string"
           },
+          "episode_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Made for an episode, not in the Lab",
+            "title": "Episode Id"
+          },
           "error": {
             "anyOf": [
               {
@@ -7239,6 +7294,7 @@
           "id",
           "universe_id",
           "exploration_id",
+          "episode_id",
           "media",
           "operator",
           "backend_id",
@@ -12944,6 +13000,30 @@
         "title": "ShotImageIn",
         "type": "object"
       },
+      "ShotLengthsOut": {
+        "description": "How long a shot may last (config/production.yaml).",
+        "properties": {
+          "max_s": {
+            "title": "Max S",
+            "type": "number"
+          },
+          "min_s": {
+            "title": "Min S",
+            "type": "number"
+          },
+          "step_s": {
+            "title": "Step S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "min_s",
+          "max_s",
+          "step_s"
+        ],
+        "title": "ShotLengthsOut",
+        "type": "object"
+      },
       "ShotLineOut": {
         "properties": {
           "audio": {
@@ -13545,6 +13625,9 @@
             "title": "Lab Model",
             "type": "string"
           },
+          "lengths": {
+            "$ref": "#/components/schemas/ShotLengthsOut"
+          },
           "shots": {
             "items": {
               "$ref": "#/components/schemas/StoryboardShotOut"
@@ -13558,7 +13641,8 @@
           "animatic",
           "animatic_current",
           "findings",
-          "lab_model"
+          "lab_model",
+          "lengths"
         ],
         "title": "StoryboardOut",
         "type": "object"
@@ -13642,6 +13726,14 @@
             "title": "Ordinal",
             "type": "integer"
           },
+          "overrides": {
+            "description": "What people changed in the references of that clip",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceOverride"
+            },
+            "title": "Overrides",
+            "type": "array"
+          },
           "problems": {
             "items": {
               "$ref": "#/components/schemas/ReferenceProblemOut"
@@ -13712,7 +13804,8 @@
           "problems",
           "findings",
           "unit_id",
-          "unit_key"
+          "unit_key",
+          "overrides"
         ],
         "title": "StoryboardShotOut",
         "type": "object"

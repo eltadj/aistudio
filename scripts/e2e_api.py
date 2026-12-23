@@ -7,7 +7,8 @@ compose Postgres), migrates it, seeds the demo universe (idempotent), then serve
 When the object store answers, Mira also gets three approved reference images (synthetic, see
 `seed_reference_images`), so the Lab plans real references for @Mira. Claude's actions answer
 from a FakeLLM (`e2e_llm`): a profile for any description, a voice brief, tags for any image,
-and the art director of Claude's panel (comparisons, variants).
+the art director of Claude's panel (comparisons, variants), and the script and the shots of an
+episode (`fake_showrunner.py`).
 References are scored by the `FingerprintEmbedder` (free; an image made from a reference scores
 high against it, another concept low). When Temporal answers, a Lab worker with the fake back
 ends runs in the same process, on its own task queue, so a launch from the interface produces
@@ -142,6 +143,8 @@ def e2e_llm() -> FakeLLM:
     """Claude in the e2e suite (never the real client): the art director structures any
     description into Arthur's profile and writes his voice brief, the archivist tags every
     image it is shown."""
+    from fake_showrunner import with_showrunner
+
     from studio_core.providers.fake import FakeLLM
 
     profile = {
@@ -330,7 +333,7 @@ def e2e_llm() -> FakeLLM:
             ]
         }
 
-    return (
+    return with_showrunner(
         FakeLLM()
         .on(purpose="chat.lab", respond=chat)
         .on(purpose="assist.structure_profile", respond=structure)

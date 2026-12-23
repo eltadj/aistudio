@@ -5,7 +5,13 @@ import { assetContentUrl } from "@/lib/browser-api";
 import { initials } from "@/lib/entity";
 import { phaseLabel } from "@/lib/journey";
 import { isJourneyKind } from "@/lib/journey-words";
-import { EXPLORATION_KIND_LABELS, type Exploration, formatDay, generationCount } from "@/lib/lab";
+import {
+  EXPLORATION_KIND_LABELS,
+  type Exploration,
+  coverOf,
+  formatDay,
+  generationCount,
+} from "@/lib/lab";
 import { cn } from "@/lib/utils";
 
 /**
@@ -25,7 +31,8 @@ export function ExplorationCard({
   className?: string;
 }) {
   const e = exploration;
-  const src = coverSrc ?? (e.cover_asset_id ? assetContentUrl(e.cover_asset_id) : null);
+  const cover = coverOf({ cover_asset_id: e.cover_asset_id, brief: e.brief });
+  const src = coverSrc ?? (cover ? assetContentUrl(cover) : null);
   const archived = e.status === "archived";
   return (
     <Link

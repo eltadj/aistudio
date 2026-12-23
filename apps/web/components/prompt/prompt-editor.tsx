@@ -230,6 +230,7 @@ export function PromptEditor({
   disabled = false,
   pendingMention = null,
   onMentionInserted,
+  compact = false,
   className,
   ref,
 }: {
@@ -244,6 +245,8 @@ export function PromptEditor({
   /** An entity to mention as soon as the editor is ready (chosen in the ⌘K palette). */
   pendingMention?: MentionEntity | null;
   onMentionInserted?: () => void;
+  /** One line high until more is written. */
+  compact?: boolean;
   className?: string;
   ref?: Ref<PromptEditorHandle>;
 }) {
@@ -263,8 +266,10 @@ export function PromptEditor({
         "aria-label": label,
         "aria-autocomplete": "list",
         "data-testid": "prompt-editor",
-        class:
-          "min-h-16 w-full whitespace-pre-wrap break-words px-3 py-2 text-sm text-ink outline-none",
+        class: cn(
+          "w-full px-3 py-2 text-sm break-words whitespace-pre-wrap text-ink outline-none",
+          compact ? "min-h-9" : "min-h-16",
+        ),
       },
     },
     extensions: EXTENSIONS(placeholder ?? ""),

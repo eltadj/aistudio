@@ -30,6 +30,7 @@ function item(
     backend_id: "one",
     exploration_id: "x1",
     exploration_title: "Mira",
+    episode_id: null,
     entity_id: "mira",
     entity_ids: ["mira"],
     use: "free",

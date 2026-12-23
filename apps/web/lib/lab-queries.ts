@@ -77,6 +77,24 @@ export function useExplorations(universeId: string | undefined, filters: Explora
   });
 }
 
+/** Stored files by id, in the order asked; undefined until they are all read. */
+export function useAssets(ids: readonly string[]) {
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ["assets", id],
+      staleTime: Infinity, // content-addressed: an asset never changes
+      queryFn: async () =>
+        unwrap(
+          await browserApi.GET("/api/v1/assets/{asset_id}", { params: { path: { asset_id: id } } }),
+        ),
+    })),
+    combine: (all) => {
+      const data = all.flatMap((q) => (q.data ? [q.data] : []));
+      return { pending: all.some((q) => q.isPending), data };
+    },
+  });
+}
+
 export function useExploration(explorationId: string) {
   return useQuery({
     queryKey: ["explorations", "one", explorationId],

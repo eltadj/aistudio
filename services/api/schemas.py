@@ -1256,6 +1256,7 @@ class GalleryItemOut(BaseModel):
     backend_id: str
     exploration_id: UUID | None
     exploration_title: str | None
+    episode_id: UUID | None = Field(description="The episode it was made for, if not in the Lab")
     entity_id: UUID | None = Field(description="The entity its exploration makes")
     entity_ids: list[UUID] = Field(description="Every entity it is about, mentions included")
     use: GalleryUse = Field(description="reference: approved in a capsule; proposed: a candidate")
@@ -1272,6 +1273,7 @@ class GalleryItemOut(BaseModel):
             backend_id=g.backend_id,
             exploration_id=g.exploration_id,
             exploration_title=None if e is None else e.title,
+            episode_id=g.episode_id,
             entity_id=None if e is None else e.entity_id,
             entity_ids=list(item.entity_ids),
             use=item.use,
@@ -1381,6 +1383,7 @@ class GenerationOut(BaseModel):
     id: UUID
     universe_id: UUID
     exploration_id: UUID | None
+    episode_id: UUID | None = Field(description="Made for an episode, not in the Lab")
     media: Literal["image", "video", "audio"]
     operator: str
     backend_id: str
@@ -1418,6 +1421,7 @@ class GenerationOut(BaseModel):
             "id": g.id,
             "universe_id": g.universe_id,
             "exploration_id": g.exploration_id,
+            "episode_id": g.episode_id,
             "media": spec.media,
             "operator": g.operator,
             "backend_id": g.backend_id,
@@ -1434,7 +1438,10 @@ class GenerationOut(BaseModel):
             "parent_generation_id": g.parent_generation_id,
             "source_output_id": g.source_output_id,
             "mode": g.mode,
-            "sheet": GenerationSheetOut.model_validate(g.sheet) if g.sheet else None,
+            # An episode marks its images and voices there too: they are no sheet.
+            "sheet": GenerationSheetOut.model_validate(g.sheet)
+            if g.sheet and "sheet_id" in g.sheet
+            else None,
             "created_by": g.created_by,
             "created_at": g.created_at,
             "submitted_at": g.submitted_at,

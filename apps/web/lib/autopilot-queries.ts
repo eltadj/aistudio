@@ -8,7 +8,10 @@ import type { components } from "@studio/ts-types/api";
 const key = () => ({ "Idempotency-Key": crypto.randomUUID() });
 const RUNS = ["autopilot"] as const;
 
-export type WorkflowSignal = components["schemas"]["WorkflowSignalIn"];
+type SignalBody = components["schemas"]["WorkflowSignalIn"];
+/** `overrides` and `shots` only mean something to an episode. */
+export type WorkflowSignal = Omit<SignalBody, "overrides" | "shots"> &
+  Partial<Pick<SignalBody, "overrides" | "shots">>;
 
 export function useAutopilot(explorationId: string, enabled = true) {
   return useQuery({
@@ -116,7 +119,7 @@ export function useWorkflowSignal() {
       unwrap(
         await browserApi.POST("/api/v1/workflows/{workflow_id}/signal", {
           params: { path: { workflow_id: workflowId } },
-          body,
+          body: { overrides: [], shots: [], ...body },
         }),
       ),
     onSuccess: (state, { workflowId }) => {

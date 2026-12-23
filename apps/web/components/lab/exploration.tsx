@@ -42,8 +42,10 @@ import {
   outputMedia,
   parseGalleryParams,
   pendingOutputs,
+  startOverrides,
 } from "@/lib/lab";
 import {
+  useAssets,
   useCapabilities,
   useExploration,
   useGenerationFeed,
@@ -200,7 +202,7 @@ export function ExplorationScreen({
   const latestProfile = profiles.data?.items[0];
   // The composer opens with the profile's prompt: shown before it is read, it would start over
   // and lose the words typed meanwhile.
-  const composerReady = !journey || !exploration.data?.entity_id || !profiles.isPending;
+  const profileReady = !journey || !exploration.data?.entity_id || !profiles.isPending;
   const profilePrompt =
     latestProfile &&
     latestProfile.revision > 1 &&
@@ -212,6 +214,9 @@ export function ExplorationScreen({
   // Outside the journey the composer opens with the brief (« Expérimenter avec Arthur »).
   const briefPrompt = exploration.data?.brief.prompt as PromptDoc | undefined;
   const openingPrompt = briefPrompt && !isEmptyPrompt(briefPrompt) ? briefPrompt : undefined;
+  // A shot opened in the Lab (S14) starts from its storyboard image: a reference, and its frame.
+  const starting = useAssets(kind === "scene" ? (exploration.data?.brief.asset_ids ?? []) : []);
+  const composerReady = profileReady && !starting.pending;
 
   // ----- « Auto » (L2-09): the Autopilot conducts the journey, and says where a person decides
   const autopilot = useAutopilot(explorationId, journey && exploration.data?.mode === "autopilot");
@@ -1031,11 +1036,13 @@ export function ExplorationScreen({
               animate ? animatePrompt(animate) : journey ? profilePrompt : openingPrompt
             }
             initialOutfits={parseOutfit(search)}
+            initialReferences={animate ? undefined : startOverrides(starting.data)}
             initialMedia={
               animate || new URLSearchParams(search).get("media") === "video" ? "video" : "image"
             }
             frameOf={
               animated ??
+              starting.data[0] ??
               (journey ? words.frame : styling ? universeFrame(universe.data.style) : null)
             }
             roomy={feed.isSuccess && concepts.length === 0 && filter === "all"}

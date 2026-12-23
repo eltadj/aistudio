@@ -15,6 +15,7 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { withAnimate } from "@/lib/animate";
+import { episodeHref } from "@/lib/episode";
 import { BULK_MAX, type GalleryItem } from "@/lib/gallery";
 
 /** What a person can do with outputs of the gallery; none of it launches anything paid. */
@@ -93,8 +94,9 @@ function TagAct({ onTag, disabled }: { onTag: (tag: string) => void; disabled: b
   );
 }
 
-/** The exploration an output comes from, open on it. */
+/** Where an output was made: the exploration open on it, or its episode. */
 export function outputHref(item: GalleryItem, universeSlug: string): string | null {
+  if (item.episode_id) return episodeHref(item.episode_id, item.media);
   if (!item.exploration_id) return null;
   return `/u/${universeSlug}/lab/${item.exploration_id}?output=${item.output.id}`;
 }
@@ -172,11 +174,11 @@ export function GallerySelectionBar({
           onClick={() => actions.onLike(only)}
         />
       )}
-      {href && (
+      {only && href && (
         <Button asChild variant="ghost" size="sm" data-testid="gallery-origin">
           <Link href={href}>
             <ExternalLink aria-hidden="true" />
-            Ouvrir dans le Lab
+            {only.episode_id ? "Ouvrir l’épisode" : "Ouvrir dans le Lab"}
           </Link>
         </Button>
       )}
@@ -240,7 +242,7 @@ export function GalleryViewerActions({
         <Sparkles aria-hidden="true" />
         Plus comme celle-ci
       </Button>
-      {href && item.media === "image" && (
+      {item.exploration_id && item.media === "image" && (
         <Button asChild variant="outline" size="sm">
           <Link
             href={`/u/${universeSlug}/lab/${item.exploration_id}${withAnimate("", output.asset.id)}`}
@@ -255,7 +257,7 @@ export function GalleryViewerActions({
         <Button asChild variant="outline" size="sm">
           <Link href={href} onClick={close}>
             <ExternalLink aria-hidden="true" />
-            Ouvrir dans le Lab
+            {item.episode_id ? "Ouvrir l’épisode" : "Ouvrir dans le Lab"}
           </Link>
         </Button>
       )}
