@@ -63,6 +63,11 @@ class SecretRedactor:
 _redactor = SecretRedactor()
 
 
+def redact(value: Any) -> Any:
+    """The same value without the known secrets nor what sensitive keys hold."""
+    return _redactor._clean(value)
+
+
 def configure_logging(
     level: str = "INFO", *, json: bool = True, secrets: Iterable[str] = (), stream: Any = None
 ) -> None:

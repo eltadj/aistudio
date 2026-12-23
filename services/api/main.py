@@ -68,6 +68,7 @@ from studio_core.config import (
     load_workflows_config,
 )
 from studio_core.costs import FalPlatform
+from studio_core.crashes import watch_crashes
 from studio_core.db.session import Database
 from studio_core.lab.backends import BackendPool
 from studio_core.lab.launcher import GenerationLauncher, TemporalLauncher, connect_temporal
@@ -145,6 +146,7 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         s = settings or load_settings()
         configure_logging(s.log_level, json=s.log_json, secrets=s.secret_values())
+        watch_crashes(s, "api")
         if settings is None:
             configure(app, s)
         app.state.llm = llm

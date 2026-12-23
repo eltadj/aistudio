@@ -223,3 +223,4 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-23 · M9-07 · Les évaluations nocturnes sont payantes : elles ne partent que si une personne autorise un montant par nuit dans « Qualité ». Sans cela, un nouveau modèle attend qu’on lance ses essais, et ne filme rien tout seul.
 - 2026-12-23 · M9-07 · Un clip que Claude n’a pas pu juger (budget atteint, film refusé) ne compte ni pour ni contre le modèle : il est essayé de nouveau la nuit suivante.
 - 2026-12-23 · M9-07 · « Génération » nomme le modèle de chaque clip seulement quand plusieurs filment l’épisode.
+- 2026-12-23 · M8-07 · Sentry est optionnel (`SENTRY_DSN`) et ne reçoit que l’erreur, l’endroit du code et la version (`studio_core/crashes.py`) : ni requête, ni adresse, ni prompt. Les erreurs attendues (`StudioError`) n’y vont pas, elles sont déjà dites à l’écran.

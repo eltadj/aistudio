@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from studio_core.crashes import report_crash
 from studio_core.errors import ProviderError, StudioError
 from studio_core.providers.explain import explain
 
@@ -106,6 +107,7 @@ def install_problem_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def unhandled(request: Request, exc: Exception) -> JSONResponse:
         log.exception("request.crashed", path=request.url.path)
+        report_crash(exc)
         return problem_response(
             {
                 "type": "/problems/internal_error",

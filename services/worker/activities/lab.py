@@ -14,6 +14,7 @@ from uuid import UUID
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
+from studio_core.crashes import report_crash
 from studio_core.errors import ProviderError, StudioError
 from studio_core.lab.orchestration import (
     LAB_COLLECT,
@@ -46,6 +47,9 @@ async def guarded[T](step: Callable[[], Awaitable[T]]) -> T:
             type=type(exc).__name__,
             non_retryable=not failure.retryable,
         ) from exc
+    except Exception as exc:  # nobody expected it: Temporal tries again, a person should know
+        report_crash(exc)
+        raise
 
 
 class LabActivities:

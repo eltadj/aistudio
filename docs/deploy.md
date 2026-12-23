@@ -49,7 +49,8 @@ openssl rand -base64 32   # AUTH_SECRET (Vercel seulement)
 | `ELEVENLABS_API_KEY` | Fly | non | voix d’ElevenLabs en direct ; sans elle, les voix passent par `FAL_KEY` (ADR 0010) |
 | `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` | Fly | non | cohérence d’identité des capsules (DINOv2) ; sans eux, la capsule montre la couverture mais pas l’identité |
 | `AGENT_MODELS` | Fly | non | JSON pour changer les modèles Claude par agent ; défauts dans `studio_core/settings.py` |
-| `SENTRY_DSN`, `LANGFUSE_*` | Fly | non | observabilité |
+| `SENTRY_DSN` | Fly | non | les erreurs imprévues de l’API et du worker, envoyées à Sentry : le type, le message et l’endroit du code, sans requête, ni adresse, ni prompt |
+| `LANGFUSE_HOST`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | Fly | non | le détail des appels à Claude, pour relire ce qui a été demandé et répondu |
 
 L’API **et** le worker lisent les mêmes secrets Fly (une application, deux groupes de
 processus) : l’API en a besoin pour lister les modèles et chiffrer, le worker pour générer.

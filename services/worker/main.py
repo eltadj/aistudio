@@ -47,6 +47,7 @@ from studio_core.config import (
     load_voices_config,
     load_workflows_config,
 )
+from studio_core.crashes import watch_crashes
 from studio_core.db.session import Database
 from studio_core.deps import StudioDeps
 from studio_core.lab.backends import BackendPool
@@ -140,6 +141,7 @@ def build_worker(client: Client, task_queue: str, deps: LabDeps) -> Worker:
 async def main() -> None:
     settings = load_settings()
     configure_logging(settings.log_level, json=settings.log_json, secrets=settings.secret_values())
+    watch_crashes(settings, "worker")
     db = Database(settings.database_url, pool_size=settings.database_pool_size)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
