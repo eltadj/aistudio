@@ -151,10 +151,11 @@ async def review_queue(
     wanted = [w for w in found if kind is None or w.kind == kind]
     wanted.sort(key=lambda w: w.id != item)  # stable: the others keep their order
     shown = wanted[:limit]
-    out = _Queue(session, deps, autopilot, request)
+    items = await _Queue(session, deps, autopilot, request).of(shown)
+    gone = {w.id for w in shown} - {i.id for i in items}
     return ReviewQueueOut(
-        items=await out.of(shown),
-        counts=ReviewCountsOut(**count(found)),
+        items=items,
+        counts=ReviewCountsOut(**count([w for w in found if w.id not in gone])),
         more=len(wanted) > limit,
     )
 
@@ -175,16 +176,19 @@ class _Queue:
         self.request = request
 
     async def of(self, waiting: list[Waiting]) -> list[ReviewItemOut]:
+        """Without those decided since the queue was read: a studio at work goes on meanwhile."""
         references = await self._references([w for w in waiting if w.kind == "reference"])
-        make: dict[ReviewKind, Callable[[Waiting], Awaitable[ReviewItemOut]]] = {
+        make: dict[ReviewKind, Callable[[Waiting], Awaitable[ReviewItemOut | None]]] = {
             "gate": self._gate,
             "autopilot": self._run,
             "take": self._take,
             "canon": self._canon,
         }
-        return [
-            references[w.id] if w.kind == "reference" else await make[w.kind](w) for w in waiting
+        made = [
+            references.get(w.id) if w.kind == "reference" else await make[w.kind](w)
+            for w in waiting
         ]
+        return [item for item in made if item is not None]
 
     async def _references(self, waiting: list[Waiting]) -> dict[UUID, ReferenceReviewOut]:
         ci, a, e = models.CapsuleItem, models.Asset, models.Entity
@@ -238,9 +242,11 @@ class _Queue:
             return None
         return (await entity_summaries(self.session, [entity]))[entity.id].thumbnail_asset_id
 
-    async def _gate(self, w: Waiting) -> GateReviewOut:
+    async def _gate(self, w: Waiting) -> GateReviewOut | None:
         episode = await episode_out(self.session, self.deps, w.id)
-        gate = GATES[episode.status]
+        gate = GATES.get(episode.status)
+        if gate is None:
+            return None
         film: models.Asset | None = None
         if gate == "animatic":
             film = await self.deps.storyboards(self.session).last_animatic(w.id)

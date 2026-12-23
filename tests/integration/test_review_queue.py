@@ -4,6 +4,7 @@ own route leaves it (docs/plan.md 16 and 17.5)."""
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -13,6 +14,7 @@ from studio_core.lab.explorations import Envelope
 from studio_core.ledger.changesets import ChangeSetService
 from studio_core.ledger.events import EventOp, OutfitChanged
 from studio_core.ledger.store import MAIN
+from studio_core.review import ReviewQueue, Waiting
 from tests.integration.test_episode_compiler import studio as studio
 from tests.integration.test_episodes_api import Desk
 from tests.integration.test_episodes_api import desk as desk
@@ -121,6 +123,24 @@ async def test_every_kind_in_the_order_to_decide_it(desk: Desk) -> None:
     await desk.ok("POST", f"/change-sets/{waiting['canon']}/reject", reason="Trop tôt")
     await desk.gate("script")
     assert await counted(desk) == {"autopilot": 1}
+
+
+async def test_an_episode_that_goes_on_while_the_queue_is_read_leaves_it(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its gate waited when the queue was read, and no longer when it is shown."""
+    waiting = await others(desk)
+    await desk.open()
+    find = ReviewQueue.find
+
+    async def late(self: ReviewQueue, universe_id: uuid.UUID | None = None) -> list[Waiting]:
+        gate = Waiting("gate", uuid.UUID(desk.id), datetime.now(UTC))
+        return [gate, *await find(self, universe_id)]
+
+    monkeypatch.setattr(ReviewQueue, "find", late)
+    found = await queue(desk)
+    assert [i["kind"] for i in found["items"]] == ["autopilot", "canon", "reference"]
+    assert found["items"][0]["id"] == str(waiting["autopilot"]) and found["counts"]["gate"] == 0
 
 
 async def shot_ids(desk: Desk, keys: list[str]) -> list[str]:

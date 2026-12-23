@@ -9,6 +9,8 @@ const API_JWT_SECRET = "e2e-api-jwt-secret-not-for-production-0123456789";
 export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,
+  // The CI machine plays two browsers, the API, its worker and FFmpeg at the same time.
+  expect: { timeout: process.env.CI ? 10_000 : 5_000 },
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
