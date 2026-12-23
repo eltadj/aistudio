@@ -182,7 +182,8 @@ const EXTENSIONS = (placeholder: string) => [
         const show = (props: SuggestionProps<MentionEntity, MentionAttrs>) => {
           editor = props.editor;
           const live = bridge(editor);
-          live?.setActive(0);
+          // The answer to the same search may come twice: the choice under way stays.
+          if (live?.menu?.query !== props.query) live?.setActive(0);
           live?.setMenu({
             query: props.query,
             items: props.items,
