@@ -44,6 +44,7 @@ function item(patch: Partial<CapsuleItem> = {}): CapsuleItem {
     embedding_model: null,
     attrs: { ir_version: "1" },
     source_output_id: null,
+    from_take: null,
     approved_at: null,
     created_at: `2026-12-19T09:${String(n).padStart(2, "0")}:00Z`,
     asset: {

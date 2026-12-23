@@ -40,6 +40,7 @@ export function capsuleItem({
     embedding_model: null,
     attrs: { ir_version: "1", view_yaw: kind === "image" ? 0 : null },
     source_output_id: null,
+    from_take: null,
     approved_at: "2026-01-01T00:00:00Z",
     created_at: "2026-01-01T00:00:00Z",
     asset: {

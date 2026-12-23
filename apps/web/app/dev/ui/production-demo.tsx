@@ -1,7 +1,7 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { Flame, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { EpisodeHero } from "@/components/home/home-screen";
 import { ClipCard } from "@/components/production/clips-tab";
@@ -9,7 +9,9 @@ import { EpisodeCard } from "@/components/production/episode-card";
 import { EpisodeBudget, EpisodeTabs } from "@/components/production/episode-header";
 import { EpisodeProblem } from "@/components/production/episode-screen";
 import { MissingCast, NewEpisodeForm } from "@/components/production/episodes-screen";
+import { ExportView } from "@/components/production/export-tab";
 import { Findings } from "@/components/production/findings";
+import { MontageView } from "@/components/production/montage-tab";
 import { CanonChanges, ConflictCard, ScriptSkeleton } from "@/components/production/script-tab";
 import { ShotCard } from "@/components/production/shot-card";
 import { ShotReferences } from "@/components/production/shot-references";
@@ -21,6 +23,8 @@ import type {
   Episode,
   EpisodeCard as InList,
   EpisodeTab,
+  Montage,
+  OpeningKey,
   Story,
   StoryboardShot,
   Take,
@@ -424,5 +428,120 @@ export function EpisodeShotsDemo() {
         />
       ))}
     </div>
+  );
+}
+
+const film = (id: string, over: Partial<ReturnType<typeof asset>> = {}) => ({
+  ...asset(id, 1080, 1920),
+  kind: "video" as const,
+  mime: "video/mp4",
+  duration_ms: 15_000,
+  bytes: 9_400_000,
+  thumbnail_asset_id: id,
+  ...over,
+});
+const LINE = {
+  ir_version: "1" as const,
+  line_id: "ep14.s1.l1",
+  speaker: ref("mira"),
+  text: "Gus, tu as entendu ?",
+} as Montage["cuts"][number]["lines"][number];
+const MONTAGE: Montage = {
+  complete: true,
+  fps: 24,
+  aspect: "9:16",
+  seconds: 15,
+  cuts: [6, 4, 5].map((length, i) => ({
+    shot_id: `shot-${i + 1}`,
+    key: `ep14.sh0${i + 1}`,
+    unit_key: "ep14.uA",
+    start_s: [0, 6, 10][i]!,
+    seconds: length,
+    lines: i === 1 ? [LINE] : [],
+  })),
+  captions: [],
+  openings: [
+    { key: "direct", preview: film("still-0") },
+    { key: "close", preview: film("still-1") },
+    { key: "moment", preview: null },
+  ],
+  opening_s: 2,
+  moment_shot_id: "shot-3",
+  moment_chosen: false,
+  released: false,
+  files: [
+    { key: "direct", name: "a.mp4", asset: film("still-0") },
+    { key: "close", name: "b.mp4", asset: film("still-1") },
+    { key: "moment", name: "c.mp4", asset: film("still-2", { duration_ms: 17_000 }) },
+    { key: "clean", name: "d.mp4", asset: film("still-0") },
+    { key: "subtitles", name: "e.srt", asset: film("still-0", { kind: "text", bytes: 740 }) },
+    {
+      key: "timeline",
+      name: "f.zip",
+      asset: film("still-0", { kind: "timeline", bytes: 41_000_000 }),
+    },
+  ],
+  proposed: (["candidate", "candidate", "approved", "retired"] as const).map((status, i) => ({
+    item_id: `item-${i}`,
+    entity_id: "mira",
+    entity_name: i === 1 ? "La laverie" : "Mira",
+    status,
+    asset: asset(`still-${i % 3}`, 720, 1280),
+    shot_key: `ep14.sh0${i + 1}`,
+    identity: i === 1 ? 0.91 : null,
+  })),
+};
+
+/** S14, tab Montage: the film to approve; one opening still being made. */
+export function EpisodeMontageDemo() {
+  const [opening, setOpening] = useState<OpeningKey>("direct");
+  const [cut, setCut] = useState<Montage["cuts"][number] | null>(MONTAGE.cuts[1]!);
+  return (
+    <div className="flex flex-col gap-8">
+      <MontageView
+        montage={MONTAGE}
+        shots={DRAWN}
+        aspect="9 / 16"
+        opening={opening}
+        onOpening={setOpening}
+        cut={cut}
+        onCut={setCut}
+        srcOf={srcOf}
+        actions={
+          <>
+            <Button variant="outline" size="sm">
+              <Flame aria-hidden="true" />
+              En faire le moment fort
+            </Button>
+            <Button variant="ghost">
+              <RefreshCw aria-hidden="true" />
+              Refaire ce plan
+            </Button>
+          </>
+        }
+      />
+      <MontageView
+        montage={{ ...MONTAGE, cuts: [], seconds: 0, openings: [] }}
+        aspect="9 / 16"
+        opening="direct"
+        onOpening={noop}
+        cut={null}
+        onCut={noop}
+        srcOf={srcOf}
+      />
+    </div>
+  );
+}
+
+/** S14, tab Export: the files, and the images proposed to the library. */
+export function EpisodeExportDemo() {
+  return (
+    <ExportView
+      montage={MONTAGE}
+      srcOf={srcOf}
+      libraryHref="/inbox"
+      onOpen={noop}
+      onDecide={noop}
+    />
   );
 }

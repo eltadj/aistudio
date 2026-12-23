@@ -68,7 +68,7 @@ export function Animatic({
 }
 
 /** A shot as Claude's context: its number and its image. */
-function shotSelection(shot: StoryboardShot): SelectedItem {
+export function shotSelection(shot: StoryboardShot): SelectedItem {
   const image = shot.image;
   return {
     kind: "shot",

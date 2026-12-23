@@ -32,6 +32,7 @@ const IN_EPISODE: Record<string, readonly string[]> = {
   script: ["Rends la fin plus drôle", "Raccourcis les répliques", "Qu’est-ce qui manque ?"],
   storyboard: ["Refais ce plan de nuit", "Refais ce plan de plus près", "Le rythme tient-il ?"],
   clips: ["Quel clip refaire en premier ?", "Refais le clip A plus lentement"],
+  montage: ["Le début accroche-t-il ?", "Refais ce plan plus lentement"],
 };
 
 const ABOUT_ANY = ["Change la lumière", "Crée une autre version", "Anime cette image"];

@@ -132,6 +132,7 @@ const CHOSEN: CapsuleItem = {
   embedding_model: null,
   attrs: { ir_version: "1" },
   source_output_id: DONE.outputs[1]!.id,
+  from_take: null,
   approved_at: AT,
   created_at: AT,
   asset: DONE.outputs[1]!.asset,

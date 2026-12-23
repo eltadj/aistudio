@@ -6,7 +6,11 @@ import {
   type Story,
   addBeat,
   addLine,
+  type Montage,
+  type OpeningKey,
   clipName,
+  cutAt,
+  filmOffset,
   draftOf,
   dropReference,
   editBeat,
@@ -103,7 +107,8 @@ describe("where an episode is", () => {
   it("opens on the tab where its work is, or the one the address asks for", () => {
     expect(workTab({ status: "script_review" })).toBe("script");
     expect(workTab({ status: "animatic_review" })).toBe("storyboard");
-    expect(workTab({ status: "final_review" })).toBe("clips");
+    expect(workTab({ status: "final_review" })).toBe("montage");
+    expect(workTab({ status: "published" })).toBe("export");
     expect(tabOf("?tab=script", { status: "generating" })).toBe("script");
     expect(tabOf("?tab=nothing", { status: "generating" })).toBe("clips");
     expect(episodeHref("e")).toBe("/e/e");
@@ -116,6 +121,10 @@ describe("where an episode is", () => {
     expect(tabOpen("storyboard", { status: "blocking", drawn: false })).toBe(true);
     expect(tabOpen("clips", { status: "blocking", drawn: true })).toBe(false);
     expect(tabOpen("clips", { status: "generating", drawn: true })).toBe(true);
+    expect(tabOpen("montage", { status: "generating", drawn: true })).toBe(false);
+    expect(tabOpen("montage", { status: "final_review", drawn: true })).toBe(true);
+    expect(tabOpen("export", { status: "final_review", drawn: true })).toBe(false);
+    expect(tabOpen("export", { status: "published", drawn: true })).toBe(true);
   });
 
   it("says the one next action at every stop", () => {
@@ -135,6 +144,17 @@ describe("where an episode is", () => {
     expect(episodeNext(review).action).toMatchObject({ kind: "approve", gate: "animatic" });
     const clips = at({ status: "generating", waits: "clips", total: 3 });
     expect(episodeNext(clips).action).toMatchObject({ kind: "launch", step: "clips" });
+    const film = at({ status: "final_review", waits: "final_gate" });
+    expect(episodeNext(film).action).toMatchObject({ kind: "approve", gate: "final" });
+    expect(episodeNext(at({ status: "published", waits: null })).action?.kind).toBe("another");
+  });
+
+  it("says what the studio makes for free, and how far it is", () => {
+    const film = at({ status: "final_review", doing: "assembly", waits: null, done: 1, total: 3 });
+    expect(episodeNext(film)).toMatchObject({ working: true, tab: "montage" });
+    expect(episodeNext(film).left).toContain("1 ouverture sur 3");
+    const files = at({ status: "publishing", doing: "export", waits: null, done: 2, total: 6 });
+    expect(episodeNext(files).left).toContain("2 sur 6");
   });
 
   it("offers nothing to press while it works, and to resume when it is paused", () => {
@@ -160,6 +180,30 @@ describe("where an episode is", () => {
     expect(episodeNext(at({ waits: "answer" })).action).toBeUndefined();
     expect(waitLabel("answer")).toBe("Une question sur le canon");
     expect(waitLabel(null)).toBeNull();
+  });
+});
+
+describe("the montage", () => {
+  const cut = (shot_id: string, start_s: number, length: number) => ({
+    shot_id,
+    start_s,
+    seconds: length,
+  });
+  const montage = {
+    cuts: [cut("a", 0, 4), cut("b", 4, 3), cut("c", 7, 5)],
+    opening_s: 2,
+    moment_shot_id: "c",
+  } as unknown as Montage;
+
+  it("knows the shot on screen, whichever way the film starts", () => {
+    const at = (key: OpeningKey, t: number) => cutAt(montage, key, t)?.shot_id;
+    expect([0, 3.9, 4, 11.9, 30].map((t) => at("direct", t))).toEqual(["a", "a", "b", "c", "c"]);
+    expect([0, 1.9, 2, 6.5].map((t) => at("moment", t))).toEqual(["c", "c", "a", "b"]);
+    expect(filmOffset(montage, "close")).toBe(0);
+  });
+
+  it("shows nothing before there is a film", () => {
+    expect(cutAt({ ...montage, cuts: [] }, "direct", 0)).toBeNull();
   });
 });
 

@@ -25,6 +25,11 @@ export type ShotChanges = Schemas["ShotChanges"];
 export type Clips = Schemas["ClipsOut"];
 export type Clip = Schemas["ClipOut"];
 export type Take = Schemas["TakeOut"];
+export type Montage = Schemas["MontageOut"];
+export type MontageCut = Montage["cuts"][number];
+export type Opening = Montage["openings"][number];
+export type OpeningKey = Opening["key"];
+export type ExportFile = Montage["files"][number];
 export type StepEstimate = Schemas["StepEstimateOut"];
 export type EpisodeCosts = Schemas["EpisodeCostOut"];
 export type Finding = Schemas["LintFinding"];
@@ -51,11 +56,14 @@ export const EPISODE_TABS = [
   { key: "script", label: "Script" },
   { key: "storyboard", label: "Storyboard" },
   { key: "clips", label: "Génération" },
+  { key: "montage", label: "Montage" },
+  { key: "export", label: "Export" },
 ] as const;
 export type EpisodeTab = (typeof EPISODE_TABS)[number]["key"];
 
 /** The tab where the episode's work is. */
-export function workTab(episode: Pick<Episode, "status">): EpisodeTab {
+export function workTab(episode: Pick<Episode, "status"> & Partial<Episode>): EpisodeTab {
+  if (episode.doing === "assembly" || episode.problem?.step === "assembly") return "montage";
   switch (episode.status) {
     case "draft":
     case "planning":
@@ -64,6 +72,11 @@ export function workTab(episode: Pick<Episode, "status">): EpisodeTab {
     case "blocking":
     case "animatic_review":
       return "storyboard";
+    case "final_review":
+      return "montage";
+    case "publishing":
+    case "published":
+      return "export";
     default:
       return "clips";
   }
@@ -77,6 +90,9 @@ export function tabOf(search: string, episode: Pick<Episode, "status">): Episode
 /** A tab opens once there is something in it. */
 export function tabOpen(tab: EpisodeTab, episode: Pick<Episode, "status" | "drawn">): boolean {
   if (tab === "script") return true;
+  if (tab === "montage")
+    return ["final_review", "publishing", "published"].includes(episode.status);
+  if (tab === "export") return ["publishing", "published"].includes(episode.status);
   const later = !["draft", "planning", "script_review"].includes(episode.status);
   if (tab === "storyboard") return later;
   return later && episode.drawn && episode.status !== "blocking";
@@ -115,6 +131,7 @@ export type EpisodeAction =
   | { kind: "approve"; gate: Gate; label: string }
   | { kind: "keep"; label: string }
   | { kind: "resume"; label: string }
+  | { kind: "another"; label: string }
   | { kind: "retry"; label: string };
 
 export interface EpisodeNext {
@@ -140,7 +157,7 @@ export function storyCounts(story: Story): { scenes: number; lines: number } {
 }
 
 /** Steps that fail without anything to pay: they are only tried again. */
-const FREE_STEPS = ["animatic", "assembly", "publication"];
+const FREE_STEPS = ["animatic", "assembly"];
 
 /** What is done, what remains, and the one next action of the episode. */
 export function episodeNext(e: Episode, ready = 0): EpisodeNext {
@@ -190,7 +207,17 @@ export function episodeNext(e: Episode, ready = 0): EpisodeNext {
       }
       break;
     case "assembly":
-      return { ...working, done: "Tous les clips sont choisis", left: "Le montage s’assemble." };
+      return {
+        ...working,
+        done: "Tous les clips sont choisis",
+        left: `Le montage s’assemble, sans frais : ${e.done} ouverture${e.done > 1 ? "s" : ""} sur ${e.total}.`,
+      };
+    case "export":
+      return {
+        ...working,
+        done: "Montage approuvé",
+        left: `Les fichiers se préparent en pleine qualité : ${e.done} sur ${e.total}.`,
+      };
     case "publication":
       return {
         ...working,
@@ -274,8 +301,9 @@ export function episodeNext(e: Episode, ready = 0): EpisodeNext {
     case "final_gate":
       return {
         ...idle,
-        done: "Tous les clips sont choisis",
-        left: "Le montage les assemblera dans l’ordre du script.",
+        done: "Le montage est prêt",
+        left: "Une fois approuvé, l’épisode est publié et ses faits entrent au canon.",
+        action: { kind: "approve", gate: "final", label: "Approuver et publier" },
       };
   }
   if (e.problem && FREE_STEPS.includes(e.problem.step)) {
@@ -287,7 +315,12 @@ export function episodeNext(e: Episode, ready = 0): EpisodeNext {
     };
   }
   if (e.status === "published") {
-    return { ...idle, done: "Épisode publié", left: "Ses faits sont au canon." };
+    return {
+      ...idle,
+      done: "Épisode publié",
+      left: "Ses fichiers sont prêts, ses faits sont au canon.",
+      action: { kind: "another", label: "Créer l’épisode suivant" },
+    };
   }
   if (e.status === "abandoned") {
     return {
@@ -395,6 +428,44 @@ export function makes(e: Pick<StepEstimate, "images" | "lines" | "clips">): stri
 export function enoughBudget(totalUsd: number): number {
   return Math.ceil((totalUsd * 1.2) / 5) * 5;
 }
+
+// ------------------------------------------------------------------ the montage
+export const OPENINGS: Record<OpeningKey, { label: string; hint: string }> = {
+  direct: { label: "Ouverture directe", hint: "Le film commence comme dans le script." },
+  close: { label: "Autre cadrage", hint: "Les deux premières secondes, vues de plus près." },
+  moment: {
+    label: "Moment fort",
+    hint: "Deux secondes du plan le plus fort, puis le film depuis le début.",
+  },
+};
+
+/** Where the film starts in the file of an opening: a teaser comes before it. */
+export function filmOffset(montage: Pick<Montage, "opening_s">, opening: OpeningKey): number {
+  return opening === "moment" ? montage.opening_s : 0;
+}
+
+/** The shot on screen at `time` in the file of an opening. */
+export function cutAt(
+  montage: Pick<Montage, "cuts" | "opening_s" | "moment_shot_id">,
+  opening: OpeningKey,
+  time: number,
+): MontageCut | null {
+  const at = time - filmOffset(montage, opening);
+  if (at < 0) return montage.cuts.find((c) => c.shot_id === montage.moment_shot_id) ?? null;
+  const past = montage.cuts.filter((c) => c.start_s <= at + 0.001);
+  return past.at(-1) ?? montage.cuts[0] ?? null;
+}
+
+/** What a file is for. */
+export const EXPORT_FILES: Record<ExportFile["key"], { label: string; hint: string }> = {
+  ...OPENINGS,
+  clean: { label: "Sans sous-titres", hint: "Ouverture directe, à sous-titrer soi-même." },
+  subtitles: { label: "Sous-titres", hint: "Fichier SRT, au texte du script." },
+  timeline: {
+    label: "Pour un logiciel de montage",
+    hint: "Le montage (OTIO), ses clips et ses sous-titres, en un ZIP.",
+  },
+};
 
 // ------------------------------------------------------------------ shots
 export const MOVES: Choice[] = [

@@ -39,6 +39,8 @@ const SECTIONS = [
   "episode-script",
   "episode-chat",
   "episode-shots",
+  "episode-montage",
+  "episode-export",
   "start-form",
   "home",
   "library-gallery",

@@ -53,6 +53,7 @@ function ref(
     embedding_model: "fake-fingerprint",
     attrs: { ir_version: "1", view_yaw: yaw },
     source_output_id: null,
+    from_take: null,
     approved_at: null,
     created_at: AT,
     asset: a,
@@ -77,7 +78,21 @@ const ANCHOR = ref("anchor", {
   band: 1,
 });
 const FRONT = ref("front", { status: "approved", view_yaw: 0, band: 2 });
-const LEFT = ref("left", { status: "approved", view_yaw: -45, band: 3, tags: ["pull-moutarde"] });
+const LEFT = ref("left", {
+  status: "approved",
+  view_yaw: -45,
+  band: 3,
+  tags: ["pull-moutarde"],
+  from_take: {
+    episode_id: "episode",
+    episode_number: 13,
+    shot_id: "shot",
+    shot: "ep13.sh04",
+    take_id: "take",
+    clip_id: "clip",
+    at_s: 2.5,
+  },
+});
 const RIGHT = ref("right", { view_yaw: 45, band: 4, tags: ["pull-moutarde"] });
 const PROFILE_LEFT = ref("profile-left", { view_yaw: -90, band: 5 });
 const PROFILE_RIGHT = ref("profile-right", { view_yaw: 90, band: 6, colour: STRANGER });

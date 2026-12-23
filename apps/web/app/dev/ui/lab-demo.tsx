@@ -427,6 +427,7 @@ export function generation(
     error: null,
     parent_generation_id: null,
     source_output_id: null,
+    from_take: null,
     created_by: "creator@example.com",
     created_at: AT,
     submitted_at: status === "queued" ? null : AT,

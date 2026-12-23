@@ -49,6 +49,7 @@ function useRefresh() {
       queryClient.invalidateQueries({ queryKey: ["entities"] }),
       queryClient.invalidateQueries({ queryKey: ["generations"] }),
       queryClient.invalidateQueries({ queryKey: ["autopilot"] }),
+      queryClient.invalidateQueries({ queryKey: ["episodes"] }), // the images it proposes
     ]);
 }
 

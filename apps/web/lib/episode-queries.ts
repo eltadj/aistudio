@@ -72,6 +72,20 @@ export function useClips(episodeId: string, enabled: boolean) {
   });
 }
 
+/** The film, its openings and its files. */
+export function useMontage(episodeId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...one(episodeId), "montage"],
+    enabled,
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/episodes/{episode_id}/montage", {
+          params: { path: { episode_id: episodeId } },
+        }),
+      ),
+  });
+}
+
 export function useEpisodeCosts(episodeId: string, enabled: boolean) {
   return useQuery({
     queryKey: [...one(episodeId), "costs"],
@@ -305,6 +319,22 @@ export function useShotToLab() {
         }),
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["explorations"] }),
+  });
+}
+
+// ------------------------------------------------------------------ the montage
+/** The shot the « moment fort » opening shows first; null: the studio's choice. */
+export function useSetMoment(episodeId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (shotId: string | null) =>
+      unwrap(
+        await browserApi.PATCH("/api/v1/episodes/{episode_id}/montage", {
+          params: { path: { episode_id: episodeId } },
+          body: { moment_shot_id: shotId },
+        }),
+      ),
+    onSuccess: (episode) => show(queryClient, episode),
   });
 }
 

@@ -31,6 +31,8 @@ import { replaceUrl } from "@/lib/url";
 import { ClipsTab } from "./clips-tab";
 import { EpisodeBar } from "./episode-bar";
 import { EpisodeHeader } from "./episode-header";
+import { ExportTab } from "./export-tab";
+import { MontageTab } from "./montage-tab";
 import { ScriptTab } from "./script-tab";
 import { StoryboardTab } from "./storyboard-tab";
 
@@ -59,7 +61,7 @@ export function EpisodeProblem({ problem }: { problem: NonNullable<Episode["prob
 }
 
 /**
- * S14 Episode (docs/plan.md 17.5; M5-08): script, storyboard, clips. The tab lives in the URL
+ * S14 Episode (docs/plan.md 17.5; M5-08, M8): script, storyboard, clips, montage, files. The tab lives in the URL
  * and starts where the work is; the bar at the foot says what is done and the one next action.
  */
 export function EpisodeScreen({ episodeId }: { episodeId: string }) {
@@ -107,7 +109,7 @@ function EpisodeWorkspace({ episode }: { episode: Episode }) {
 
   const asked = tabOf(search, episode);
   const tab = tabOpen(asked, episode) ? asked : workTab(episode);
-  useScreenContext(tab === "storyboard" ? null : []); // there, the shot shown in full
+  useScreenContext(["storyboard", "montage"].includes(tab) ? null : []); // there, the shot shown
   const goTo = (next: EpisodeTab) => {
     const params = new URLSearchParams(search);
     params.set("tab", next);
@@ -232,6 +234,8 @@ function EpisodeWorkspace({ episode }: { episode: Episode }) {
           )}
           {tab === "storyboard" && <StoryboardTab episode={episode} universeSlug={slug} />}
           {tab === "clips" && <ClipsTab episode={episode} />}
+          {tab === "montage" && <MontageTab episode={episode} />}
+          {tab === "export" && <ExportTab episode={episode} />}
         </div>
         <EpisodeBar
           episode={episode}
@@ -240,6 +244,7 @@ function EpisodeWorkspace({ episode }: { episode: Episode }) {
           draft={editable}
           intent={intent}
           ready={ready}
+          anotherHref={slug ? `/u/${slug}/production?new=1` : "/"}
           onTab={goTo}
           onSaved={forget}
           onDiscard={() => {

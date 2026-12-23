@@ -1,6 +1,7 @@
 "use client";
 
 import { Pause, PencilLine, Square } from "lucide-react";
+import Link from "next/link";
 import { NextBar } from "@/components/lab/journey/journey-rail";
 import { NextButton, NextSlot } from "@/components/lab/journey/next-slot";
 import { PaidButton } from "@/components/lab/paid-button";
@@ -29,6 +30,8 @@ const VIEW: Record<EpisodeTab, string> = {
   script: "Voir le script",
   storyboard: "Voir le storyboard",
   clips: "Voir les clips",
+  montage: "Voir le montage",
+  export: "Voir les fichiers",
 };
 
 /**
@@ -42,6 +45,7 @@ export function EpisodeBar({
   draft,
   intent,
   ready,
+  anotherHref,
   onTab,
   onSaved,
   onDiscard,
@@ -55,6 +59,8 @@ export function EpisodeBar({
   intent: string;
   /** Takes to keep in one gesture. */
   ready: readonly string[];
+  /** Where the next episode starts. */
+  anotherHref: string;
   onTab: (tab: EpisodeTab) => void;
   onSaved: () => void;
   onDiscard: () => void;
@@ -211,6 +217,12 @@ export function EpisodeBar({
                 pending={busy}
                 onLaunch={(usd) => void start(usd).catch(() => undefined)}
               />
+            ) : action.kind === "another" ? (
+              <NextButton asChild>
+                <Link href={anotherHref} data-testid="episode-another">
+                  {action.label}
+                </Link>
+              </NextButton>
             ) : (
               <div className="flex items-center gap-3">
                 <span className="text-xs text-ink-muted">Gratuit</span>

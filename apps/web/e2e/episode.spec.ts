@@ -1,10 +1,11 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { E2E_ALLOWED_EMAIL } from "../playwright.config";
 import { chooseUniverse, login } from "./helpers";
 import { fetchBytes, sha256Hex } from "./media";
 
 // M5-08, by clicks only: an idea becomes a script, the script a storyboard, the storyboard
-// clips. Each step is priced before it is launched, and nothing passes a gate alone.
+// clips, the clips a film with its files. Each step is priced before it is launched, and nothing passes a gate alone.
 
 interface Detail {
   id: string;
@@ -75,6 +76,14 @@ interface Board {
   }[];
 }
 
+interface Montage {
+  seconds: number;
+  moment_shot_id: string;
+  cuts: { shot_id: string; start_s: number }[];
+  openings: { preview: { sha256: string } }[];
+  files: { key: string; asset: { sha256: string; width: number; height: number } }[];
+}
+
 interface Clips {
   clips: {
     unit: { key: string };
@@ -93,10 +102,10 @@ async function toShots(page: Page) {
   await expect(page.getByTestId("shot-card")).toHaveCount(6);
 }
 
-test("from an idea to clips: script, one reference replaced, animatic, estimate, launch", async ({
+test("from an idea to its files: script, a reference replaced, animatic, clips, montage", async ({
   page,
 }, info) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   const id = await newEpisode(page, "Mira trouve une lettre dans une machine à laver");
   await shot(page, info, "1-idea");
 
@@ -180,9 +189,68 @@ test("from an idea to clips: script, one reference replaced, animatic, estimate,
 
   await press(page, /Garder les/, { paid: false });
   await status(page, "final_review");
-  await expect(page.getByTestId("clip-state").first()).toHaveText("Choisi");
-  await expect(page.getByTestId("clip-state").last()).toHaveText("Choisi");
-  await shot(page, info, "7-kept");
+
+  // ----- the film: assembled for free, with three openings
+  const film = page.getByTestId("montage-film");
+  await expect(film).toBeVisible({ timeout: 90_000 });
+  await expect(main(page)).toContainText("Approuver et publier", { timeout: 90_000 });
+  await expect(page.locator('[data-testid^="opening-"][data-ready="true"]')).toHaveCount(3);
+  const cuts = page.getByTestId("cut");
+  await expect(cuts).toHaveCount(6);
+  const watched = await api<Montage>(page, `/api/v1/episodes/${id}/montage`);
+  expect(sha256Hex(await fetchBytes(page, (await film.getAttribute("src"))!))).toBe(
+    watched.openings[0]!.preview.sha256,
+  );
+  await expect
+    .poll(() => film.evaluate((v: HTMLVideoElement) => v.duration))
+    .toBeCloseTo(watched.seconds, 1);
+  // A shot of the strip brings the film there, and says what can be done of it.
+  await cuts.nth(2).click();
+  await expect(page.getByTestId("montage-shot")).toContainText("Plan 3");
+  await expect(page.getByTestId("montage-shot")).toContainText("Gus, tu as entendu ?");
+  await expect
+    .poll(() => film.evaluate((v: HTMLVideoElement) => v.currentTime))
+    .toBeCloseTo(watched.cuts[2]!.start_s, 1);
+  await shot(page, info, "7-montage");
+  // Another strong moment: only that opening is made again, then it is the one shown.
+  await page.getByTestId("set-moment").click();
+  await expect(page.getByTestId("opening-moment")).toHaveAttribute("aria-checked", "true");
+  await expect(main(page)).toContainText("Approuver et publier", { timeout: 60_000 });
+  await expect(film).toBeVisible({ timeout: 30_000 });
+  const again = await api<Montage>(page, `/api/v1/episodes/${id}/montage`);
+  expect(again.moment_shot_id).toBe(watched.cuts[2]!.shot_id);
+  expect(again.openings[0]!.preview.sha256).toBe(watched.openings[0]!.preview.sha256);
+  expect(again.openings[2]!.preview.sha256).not.toBe(watched.openings[2]!.preview.sha256);
+
+  // ----- approved: the files, then the images proposed to the library
+  await press(page, "Approuver et publier", { paid: false });
+  await status(page, "published");
+  await expect(page.getByTestId("export-film")).toHaveCount(3, { timeout: 30_000 });
+  const saved = page.waitForEvent("download");
+  await page.getByTestId("download-moment").click();
+  const download = await saved;
+  expect(download.suggestedFilename()).toMatch(/^ep\d+-moment-fort\.mp4$/);
+  const files = (await api<Montage>(page, `/api/v1/episodes/${id}/montage`)).files;
+  const strong = files.find((f) => f.key === "moment")!.asset;
+  expect([strong.width, strong.height]).toEqual([1080, 1920]);
+  expect(sha256Hex(await readFile((await download.path())!))).toBe(strong.sha256);
+  const proposed = page.getByTestId("proposed-reference");
+  await expect(proposed.first()).toBeVisible({ timeout: 30_000 });
+  // It waits with the other decisions too, where it says the shot it comes from.
+  await page.getByRole("link", { name: "Voir tout ce qui attend une décision" }).click();
+  await expect(page).toHaveURL(/\/inbox/);
+  const origin = page.getByTestId("reference-origin");
+  await expect(origin).toHaveText(/^Vient de l’épisode \d+, plan [1-6]$/, { timeout: 15_000 });
+  await expect(origin).toHaveAttribute("href", `/e/${id}?tab=clips`);
+  await page.goBack();
+  await proposed
+    .first()
+    .getByRole("button", { name: /^Approuver l’image/ })
+    .click();
+  await expect(proposed.first()).toHaveAttribute("data-status", "approved");
+  await shot(page, info, "8-export");
+  await page.getByTestId("episode-another").click();
+  await expect(page.getByRole("textbox", { name: "Que se passe-t-il ?" })).toBeVisible();
 });
 
 test("a contradiction with the canon is a question with two ways out", async ({ page }, info) => {

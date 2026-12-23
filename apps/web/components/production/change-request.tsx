@@ -18,6 +18,7 @@ export function ChangeRequest({
   shots,
   trigger,
   title,
+  hint,
   placeholder,
   label,
   testId,
@@ -31,6 +32,8 @@ export function ChangeRequest({
   shots?: string[];
   trigger: ReactNode;
   title: string;
+  /** What else will be made again. */
+  hint?: string;
   placeholder: string;
   /** The words of the button that launches it. */
   label: string;
@@ -58,6 +61,7 @@ export function ChangeRequest({
           <label htmlFor={id} className="text-sm font-medium">
             {title}
           </label>
+          {hint && <p className="-mt-2 text-xs text-ink-muted">{hint}</p>}
           <textarea
             id={id}
             rows={3}

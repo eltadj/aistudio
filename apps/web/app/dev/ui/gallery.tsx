@@ -36,7 +36,13 @@ import type { PromptDoc } from "@studio/ts-types/ir";
 import { cn } from "@/lib/utils";
 import { AutopilotDemo } from "./autopilot-demo";
 import { EpisodeChatDemo } from "./episode-chat-demo";
-import { EpisodeListDemo, EpisodeScriptDemo, EpisodeShotsDemo } from "./production-demo";
+import {
+  EpisodeExportDemo,
+  EpisodeListDemo,
+  EpisodeMontageDemo,
+  EpisodeScriptDemo,
+  EpisodeShotsDemo,
+} from "./production-demo";
 import { ChatCardStatesDemo, ChatConversationDemo } from "./chat-demo";
 import {
   ExplorationCardsDemo,
@@ -873,6 +879,22 @@ export function Gallery() {
         note="Un plan à dessiner, en cours, dessiné, dépassé par une correction, refusé ; ses références, dont une choisie ; un clip à générer, en cours, à regarder, choisi, en échec."
       >
         <EpisodeShotsDemo />
+      </Section>
+
+      <Section
+        id="episode-montage"
+        title="Épisode : montage"
+        note="Le film avec ses trois ouvertures, dont une en préparation, ses plans à leur durée, le plan à l’écran et ce qu’on peut en faire ; le premier assemblage."
+      >
+        <EpisodeMontageDemo />
+      </Section>
+
+      <Section
+        id="episode-export"
+        title="Épisode : export"
+        note="Les trois vidéos à publier, les autres fichiers, puis les images proposées comme références : à décider, mesurée, approuvée, écartée."
+      >
+        <EpisodeExportDemo />
       </Section>
 
       <Section

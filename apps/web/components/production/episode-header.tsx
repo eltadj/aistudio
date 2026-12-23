@@ -155,7 +155,7 @@ export function EpisodeTabs({
   onTab: (tab: EpisodeTab) => void;
 }) {
   const at = EPISODE_TABS.findIndex((t) => t.key === workTab(episode));
-  const finished = ["final_review", "publishing", "published"].includes(episode.status);
+  const finished = episode.status === "published";
   return (
     <nav aria-label="Étapes de l’épisode" data-testid="episode-tabs">
       <ol className="flex flex-wrap items-center gap-1">

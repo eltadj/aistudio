@@ -1,6 +1,7 @@
 "use client";
 
-import { Anchor, Check, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Anchor, Check, ChevronLeft, ChevronRight, Film, X } from "lucide-react";
+import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import { LifecycleBadge } from "@/components/studio/lifecycle-badge";
 import { TagChip } from "@/components/studio/tag-chip";
@@ -10,6 +11,7 @@ import { ClipMark } from "@/components/media/clip-mark";
 import { Zoomable } from "@/components/media/zoomable";
 import { assetContentUrl } from "@/lib/browser-api";
 import { type CapsuleItem, REJECT_REASONS, referenceLabel, reviewKey } from "@/lib/capsule";
+import { episodeHref, shotNumber } from "@/lib/episode";
 import { type Asset, assetMedia } from "@/lib/lab";
 import { fitBox, mediaRatio } from "@/lib/media";
 import { isTypingTarget } from "@/lib/shortcuts";
@@ -341,6 +343,17 @@ export function ReviewPanel({
                 </span>
               )}
             </div>
+            {item.from_take && (
+              <Link
+                href={episodeHref(item.from_take.episode_id, "video")}
+                data-testid="reference-origin"
+                className="inline-flex items-center gap-1.5 self-start text-xs text-ink-muted underline underline-offset-4 hover:text-ink"
+              >
+                <Film aria-hidden="true" className="size-3.5" />
+                Vient de l’épisode {item.from_take.episode_number}, plan{" "}
+                {shotNumber(item.from_take.shot)}
+              </Link>
+            )}
             <IdentityGauge identity={identity} threshold={threshold} measured={measured} />
             {analysis}
             {item.tags.length > 0 && (
