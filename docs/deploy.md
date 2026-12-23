@@ -176,9 +176,10 @@ Les versions suivantes partent d’un seul endroit, le workflow GitHub **Deploy*
 (`.github/workflows/deploy.yml`) : quand la CI est verte sur la branche de production, il
 déploie l’API et le worker sur Fly.io (`fly deploy`, migrations comprises), attend que
 `GET /api/v1/version` donne le nouveau commit, puis seulement déploie la console sur Vercel au
-même commit. Les déploiements Git automatiques de Vercel sont coupés pour cette branche
-(`apps/web/vercel.json`, `git.deploymentEnabled`) : la console ne peut plus partir en avance
-sur l’API. Si les deux versions diffèrent malgré tout, la console affiche un bandeau « Mise à
+même commit. Les déploiements Git automatiques de Vercel sont coupés pour toutes les branches
+(`apps/web/vercel.json`, `git.deploymentEnabled: false`) : la console ne peut plus partir en
+avance sur l’API, et une branche de travail (`claude/…`) passe par la CI sans rien mettre en
+ligne, ni version, ni aperçu. Si les deux versions diffèrent malgré tout, la console affiche un bandeau « Mise à
 jour en cours » et propose de recharger.
 
 À configurer une fois dans GitHub → *Settings → Secrets and variables → Actions* (jamais dans

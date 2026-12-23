@@ -232,3 +232,4 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-23 · ST-35 · Un seul modèle d’image pour tout le studio, plutôt qu’un choix par écran ou par univers : on le change en deux clics depuis n’importe où, et l’on sait toujours ce qui dessine. Une carte de Claude pas encore lancée fait exception : la changer ne change qu’elle.
 - 2026-12-23 · ST-35 · Une retouche de zone suit le choix du studio, même si ce modèle ne lit pas les contours : l’écran le dit et propose en un clic celui qui les suit.
 - 2026-12-23 · ST-35 · `e2e/image-model.spec.ts` change un réglage de tout le studio : il tourne seul, après les autres (projet `studio-wide` de Playwright).
+- 2026-12-23 · ST-37 · À la demande du créateur, l’image de départ, l’image de fin et les dialogues sont développés sur `claude/start-end-frames`, sans mise en ligne avant sa validation : le workflow Deploy n’écoute que la branche de production, et les aperçus de Vercel sont coupés partout.
