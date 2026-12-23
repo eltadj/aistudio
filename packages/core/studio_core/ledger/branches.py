@@ -96,6 +96,28 @@ class BranchService:
         later = await self.store.read(universe_id, MAIN, after_seq=b.base_seq, order="seq")
         return find_merge_conflicts(own, later)
 
+    async def behind(self, universe_id: UUID, branch: str) -> int:
+        """How many events `main` received since the branch last read it."""
+        b = await self.store.get_branch(universe_id, branch)
+        return len(await self.store.read(universe_id, MAIN, after_seq=b.base_seq, order="seq"))
+
+    async def catch_up(self, universe_id: UUID, branch: str) -> list[MergeConflict]:
+        """The branch reads `main` as it is now: a character made since is there to play. Only
+        when nothing it says contradicts what `main` received; the conflicts otherwise, and the
+        branch stays as it was."""
+        b = await self.store.get_branch(universe_id, branch)
+        later = await self.store.read(universe_id, MAIN, after_seq=b.base_seq, order="seq")
+        if branch == MAIN or b.status != "open" or not later:
+            return []
+        b = await self.store.lock_branch(universe_id, branch)
+        own = await self.store.read(universe_id, branch, own_only=True, order="seq")
+        if conflicts := find_merge_conflicts(own, later):
+            return conflicts
+        b.base_seq = later[-1].seq
+        await self.session.flush()
+        log.info("branch.caught_up", branch=branch, events=len(later))
+        return []
+
     async def publish(
         self,
         universe_id: UUID,

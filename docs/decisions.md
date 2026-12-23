@@ -162,3 +162,6 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-23 · M5-02 · Un workflow d’épisode s’arrête dès qu’il n’a plus rien à faire sans une personne ; l’état est dans la base et une décision le relance (ADR 0014). Aucune attente ne dépend donc d’un worker resté vivant.
 - 2026-12-23 · M5-02 · Un clip se lance avec sa clé (`launched_key`) : s’il change ensuite, il attend un nouveau lancement au lieu d’être repayé en silence. Une prise abandonnée ne se relance jamais seule.
 - 2026-12-23 · M5-02 · Avant la QC (M6), toute prise terminée attend une personne (`needs_review`).
+- 2026-12-23 · M5-04 · Le scénariste pose ses questions au canon dans une réponse structurée (`look_ups`) plutôt qu’avec les outils natifs de l’API : même boucle, même garde-fou budgétaire et mêmes faux en test que les autres agents. Le lint d’un script rend ses constats une fois à l’agent (`lint_rounds`), puis à la personne.
+- 2026-12-23 · M5-04 · La branche d’un épisode se met à jour avec `main` tant que rien de ce qu’elle dit ne le contredit (`BranchService.catch_up`), au moment d’écrire ou de modifier le script : un personnage créé après l’ouverture de l’épisode peut y jouer.
+- 2026-12-23 · M5-04 · Un script déjà approuvé peut être rouvert : le nouveau change set ne porte que la différence avec les événements de la branche, ceux qui disparaissent étant remplacés par un `Retcon`.

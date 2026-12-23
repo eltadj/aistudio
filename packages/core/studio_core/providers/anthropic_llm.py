@@ -89,7 +89,10 @@ class AnthropicLLM:
     async def structured[T: BaseModel](self, call: LLMCall, schema: type[T]) -> LLMResult[T]:
         price = self.config.price(call.model)  # refuse an unpriced model before sending
         try:
-            message = await self.client.messages.create(**self.request(call, schema))
+            message = await self.client.messages.create(
+                **self.request(call, schema),
+                timeout=anthropic.NOT_GIVEN if call.timeout_s is None else call.timeout_s,
+            )
         except anthropic.RateLimitError as exc:
             raise RateLimited(f"Anthropic rate limit: {exc.message}") from exc
         except anthropic.APIStatusError as exc:

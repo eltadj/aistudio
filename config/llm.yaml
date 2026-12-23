@@ -58,6 +58,19 @@ chat:
 # Agents of an episode (docs/plan.md 14). They spend on the episode's budget.
 production:
   max_attempts: 3 # an invalid answer is sent back with its errors, then a visible failure
+  timeout_s: 480 # a whole script with its thinking takes minutes
+  lint_rounds: 1 # a script the canon check refuses goes back this many times
+  history_messages: 12 # earlier messages of the episode's conversation put back in a turn
+  # M5-05: what the showrunner knows before it asks anything, by priority.
+  context:
+    budget_tokens: 5000
+    full_states: 12 # a canon of this many entities or fewer is given in full
+    threads: 10
+    summaries: 3
+    search: 8
   actions:
+    # M5-04: the script of an episode, or a new version of it. Each look-up of the canon is
+    # one more call (AGENT_MAX_TURNS at most).
+    write_story: { agent: showrunner, max_tokens: 16000, effort: medium }
     # M4-01: the shot list of an approved script.
     lower_story: { agent: cinematographer, max_tokens: 16000, effort: medium }

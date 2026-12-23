@@ -707,7 +707,19 @@ class ChatConfig(BaseModel):
     outputs_per_variant: int = Field(ge=1, le=10)
 
 
-ProductionAction = Literal["lower_story"]
+ProductionAction = Literal["write_story", "lower_story"]
+
+
+class ContextPackConfig(BaseModel):
+    """What an episode's agent is told before it asks anything (docs/plan.md 14, M5-05)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    budget_tokens: int = Field(ge=200)
+    full_states: int = Field(ge=0, description="A canon this small is given in full")
+    threads: int = Field(ge=0)
+    summaries: int = Field(ge=0)
+    search: int = Field(ge=0)
 
 
 class ProductionAgentsConfig(BaseModel):
@@ -716,6 +728,10 @@ class ProductionAgentsConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     max_attempts: int = Field(ge=1, le=10)
+    timeout_s: float = Field(gt=0, description="The longest wait for one answer")
+    lint_rounds: int = Field(ge=0, le=3, description="Times a script goes back for the canon")
+    history_messages: int = Field(ge=0, le=100)
+    context: ContextPackConfig
     actions: dict[ProductionAction, AssistActionConfig]
 
     @model_validator(mode="after")

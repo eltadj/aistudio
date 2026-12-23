@@ -33,6 +33,7 @@ from studio_core.config import (
     load_capsules_config,
     load_embedding_config,
     load_lab_presets,
+    load_lint_config,
     load_llm_config,
     load_production_config,
     load_ui_config,
@@ -89,6 +90,8 @@ def studio_deps(
         ui=load_ui_config(config_dir),
         capsules=load_capsules_config(config_dir, presets),
         production=load_production_config(config_dir),
+        lint=load_lint_config(config_dir),
+        agent_max_turns=settings.agent_max_turns,
         embedder=embedder or modal_embedder(settings, load_embedding_config(config_dir)),
     )
 

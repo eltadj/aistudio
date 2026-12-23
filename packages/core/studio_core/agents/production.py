@@ -183,5 +183,6 @@ class ProductionAgents:
             prompt=prompt,
             max_tokens=settings.max_tokens,
             effort=settings.effort,
+            timeout_s=self.config.production.timeout_s,
             metadata={"trace_id": str(uuid.uuid4()), "trace_name": f"production.{action}"},
         )

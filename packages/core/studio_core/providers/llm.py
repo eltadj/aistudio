@@ -49,6 +49,7 @@ class LLMCall(BaseModel):
     max_tokens: int = Field(default=1024, gt=0)
     images: tuple[LLMImage, ...] = ()  # placed before the prompt, in this order
     effort: str | None = None  # output_config.effort when the model takes one
+    timeout_s: float | None = None  # the longest wait; None: the client's own
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 

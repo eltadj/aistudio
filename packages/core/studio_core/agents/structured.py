@@ -182,3 +182,39 @@ async def run_structured[T: BaseModel, U](
         cost_usd=str(spent),
         trace_id=trace_id,
     )
+
+
+class EpisodeLLM:
+    """An `LLMClient` that pays each of its calls on an episode's budget: for a service that
+    calls Claude by itself (the rules of the canon that need reading)."""
+
+    def __init__(
+        self, llm: LLMClient, budget: BudgetGuard, config: LLMConfig, episode_id: uuid.UUID
+    ) -> None:
+        self.llm = llm
+        self.budget = budget
+        self.config = config
+        self.episode_id = episode_id
+
+    async def structured[T: BaseModel](self, call: LLMCall, schema: type[T]) -> LLMResult[T]:
+        async with self.budget.spend(
+            provider=call.model,
+            usd=estimate_call(call, self.config),
+            units=estimate_tokens(call, self.config.estimate) + call.max_tokens,
+            unit=TOKENS,
+            scope="episode",
+            episode_id=self.episode_id,
+        ) as spend:
+            try:
+                result = await self.llm.structured(call, schema)
+            except LLMOutputInvalid as exc:
+                spend.record(
+                    billed(self.config, exc.model, exc.usage, exc.cost_usd),
+                    units=exc.usage.total_tokens,
+                )
+                raise
+            spend.record(
+                billed(self.config, result.model, result.usage, result.cost_usd),
+                units=result.usage.total_tokens,
+            )
+            return result

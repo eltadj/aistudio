@@ -12,6 +12,7 @@ from studio_core.assets import AssetService, ImageEmbedder
 from studio_core.config import (
     CapsulesConfig,
     LabPresetsConfig,
+    LintConfig,
     LLMConfig,
     ProductionConfig,
     UiConfig,
@@ -21,6 +22,7 @@ from studio_core.lab.assist import AssistService
 from studio_core.lab.generations import GenerationService
 from studio_core.lab.runner import LabDeps
 from studio_core.production.compile import EpisodeCompiler
+from studio_core.production.script import ScriptService
 from studio_core.production.takes import TakeService
 from studio_core.providers.llm import LLMClient
 from studio_core.settings import AgentModels
@@ -37,6 +39,8 @@ class StudioDeps(LabDeps):
     capsules: CapsulesConfig | None = None
     embedder: ImageEmbedder | None = None
     production: ProductionConfig | None = None
+    lint: LintConfig | None = None
+    agent_max_turns: int = 12
 
     def assets(self, session: AsyncSession) -> AssetService:
         return AssetService(
@@ -75,6 +79,9 @@ class StudioDeps(LabDeps):
             lab=self.presets.references,
             production=self.production,
         )
+
+    def scripts(self) -> ScriptService:
+        return ScriptService(self)
 
     def takes(self, session: AsyncSession) -> TakeService:
         if self.production is None:
