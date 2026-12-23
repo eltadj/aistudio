@@ -44,7 +44,6 @@ from services.api.production_schemas import (
     OpeningOut,
     ProductionJobOut,
     ProposedReferenceOut,
-    ReviewIn,
     ScriptIn,
     ShotEntityOut,
     ShotImageIn,
@@ -55,10 +54,10 @@ from services.api.production_schemas import (
     StepLaunchIn,
     StoryboardOut,
     StoryboardShotOut,
-    TakeOut,
     problems_of,
     references_of,
 )
+from services.api.routers.takes import takes_out
 from services.api.routers.units import unit_out
 from services.api.schemas import AssetOut, ExplorationOut
 from services.api.studio import StudioDep, nudge, wake
@@ -576,16 +575,6 @@ async def shot_to_lab(
 
 
 # ------------------------------------------------------------------ clips and takes
-async def _takes(
-    session: AsyncSession, unit: models.GenerationUnit, takes: Sequence[models.Take]
-) -> list[TakeOut]:
-    g = models.Generation
-    ids = [t.generation_id for t in takes]
-    made = {row.id: row for row in await session.scalars(select(g).where(g.id.in_(ids)))}
-    files = await output_files(session, ids)
-    return [TakeOut.of(t, made[t.generation_id], unit, files.get(t.generation_id)) for t in takes]
-
-
 @router.get("/episodes/{episode_id}/clips", response_model=ClipsOut)
 async def get_clips(
     episode_id: UUID, session: SessionDep, deps: StudioDep, ui: UiConfigDep
@@ -613,7 +602,7 @@ async def get_clips(
                 waits_for_previous=launched
                 and after is not None
                 and status.get(after) != "approved",
-                takes=await _takes(session, c.row, known[c.row.id]),
+                takes=await takes_out(session, deps, c.row, known[c.row.id]),
             )
         )
     return ClipsOut(clips=clips, model=model.label or model.backend_id)
@@ -711,41 +700,3 @@ async def change_montage(
     await episodes.set_moment(episode_id, body.moment_shot_id)
     await wake(session, launcher, deps, episode_id)
     return await episode_out(session, deps, episode_id)
-
-
-@router.get("/shots/{shot_id}/takes", response_model=list[TakeOut])
-async def shot_takes(shot_id: UUID, session: SessionDep, deps: StudioDep) -> list[TakeOut]:
-    """Everything filmed for this shot, the last take first."""
-    shot = await shot_of(session, shot_id)
-    units = await deps.compiler(session).units(shot.episode_id)
-    unit = next((u for u in units if shot_id in u.shot_ids), None)
-    if unit is None:
-        return []
-    known = await deps.takes(session).of_units([unit.id])
-    return await _takes(session, unit, known[unit.id])
-
-
-@router.get("/takes/{take_id}", response_model=TakeOut)
-async def get_take(take_id: UUID, session: SessionDep, deps: StudioDep) -> TakeOut:
-    take = await deps.takes(session).get(take_id)
-    unit = await deps.compiler(session).unit(take.unit_id)
-    [out] = await _takes(session, unit, [take])
-    return out
-
-
-@router.post("/reviews", response_model=TakeOut)
-async def review(
-    body: ReviewIn, session: SessionDep, deps: StudioDep, launcher: LauncherDep, user: HumanDep
-) -> TakeOut:
-    """Keep a take (it becomes the clip of its shots) or set it aside. The last clip kept takes
-    the episode to its final gate."""
-    takes = deps.takes(session)
-    if body.verdict == "accept":
-        take = await takes.choose(body.item_id, reviewer=user, note=body.note)
-    else:
-        take = await takes.refuse(body.item_id, reviewer=user, reasons=body.reasons, note=body.note)
-    unit = await deps.compiler(session).unit(take.unit_id)
-    episode = (await episode_row(session, unit.episode_id)).episode
-    await nudge(session, launcher, episode)
-    [out] = await _takes(session, unit, [take])
-    return out

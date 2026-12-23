@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
@@ -24,12 +24,15 @@ from studio_core.compiler.references import UnitReferencePlan
 from studio_core.db import models
 from studio_core.ir.generation import Aspect
 from studio_core.ir.lab import ReferenceOverride
-from studio_core.ir.shot import ShotIR
+from studio_core.ir.qc import DefectCode
+from studio_core.ir.shot import Severity, ShotIR
 from studio_core.ir.story import DialogueLine, StoryIR
 from studio_core.lab.explorations import Mode
 from studio_core.lab.references import tags_by_asset
 from studio_core.ledger.lint.base import LintFinding
 from studio_core.production.compile import CompiledUnit
+from studio_core.production.repair_plan import RepairOperator
+from studio_core.production.repairs import RepairOption
 from studio_core.production.situation import Situation, Wait
 from studio_core.production.state import (
     BuildProblem,
@@ -353,6 +356,98 @@ class ShotImageIn(_In):
 
 
 # ------------------------------------------------------------------ clips and takes
+class DefectEntityOut(BaseModel):
+    id: UUID
+    name: str
+
+
+class DefectOut(BaseModel):
+    """Something wrong in a clip, seen by the studio or by a person."""
+
+    id: UUID
+    code: DefectCode
+    severity: Severity
+    confidence: float = Field(description="How sure the studio is of it, 0 to 1")
+    sure: bool = Field(description="Sure enough to say it is wrong")
+    start_s: float
+    end_s: float
+    description: str
+    shot: str | None = Field(description="The shot it is in (ep14.sh04)")
+    entity: DefectEntityOut | None
+    origin: Literal["perception", "human"]
+    status: Literal["open", "repairing", "fixed", "accepted", "wontfix"]
+
+    @classmethod
+    def of(
+        cls, d: models.Defect, shots: Mapping[UUID, str], names: Mapping[UUID, str], *, sure: bool
+    ) -> DefectOut:
+        who = UUID(str(i)) if (i := d.evidence.get("entity_id")) else None
+        return cls(
+            id=d.id,
+            code=DefectCode(d.code),
+            severity=d.severity,
+            confidence=d.confidence,
+            sure=sure,
+            start_s=d.t_start_ms / 1000,
+            end_s=d.t_end_ms / 1000,
+            description=d.description,
+            shot=shots.get(d.shot_id) if d.shot_id else None,
+            entity=DefectEntityOut(id=who, name=names[who]) if who and who in names else None,
+            origin=d.origin,
+            status=d.status,
+        )
+
+
+class TakeRepairOut(BaseModel):
+    """What this take repairs in the one before."""
+
+    operator: RepairOperator
+    defects: list[str] = Field(description="What was wrong")
+    succeeded: bool | None = Field(description="Null: nobody could tell yet")
+
+
+class RepairOptionOut(BaseModel):
+    """A way to repair a take."""
+
+    operator: RepairOperator
+    shot: str | None = Field(description="The shot filmed again, for regenerate_shot")
+    line: str | None = Field(description="The line said again, for redub")
+    cut_s: float | None = Field(description="trim_continue: what is before is kept")
+    defects: list[UUID] = Field(description="What it fixes")
+    estimated_usd: float = Field(description="Its checks included")
+    chance: float = Field(description="How often this way works, 0 to 1")
+    recommended: bool
+
+    @classmethod
+    def of(cls, o: RepairOption) -> RepairOptionOut:
+        return cls(
+            operator=o.step.operator,
+            shot=o.step.shot_id,
+            line=o.step.line_id,
+            cut_s=o.step.cut_s,
+            defects=[d.id for d in o.step.defects],
+            estimated_usd=float(o.usd),
+            chance=o.chance,
+            recommended=o.recommended,
+        )
+
+
+class RepairsOut(BaseModel):
+    options: list[RepairOptionOut]
+    confirm_above_usd: float
+
+
+class RepairIn(_In):
+    """One of the options, and the person's own words when they have some."""
+
+    operator: RepairOperator
+    shot: str | None = None
+    line: str | None = None
+    defects: list[UUID] | None = Field(default=None, max_length=40)
+    note: str = Field(default="", max_length=2000)
+    confirm_usd: float | None = Field(default=None, ge=0)
+
+
 class TakeOut(BaseModel):
     id: UUID
     unit_id: UUID
@@ -364,7 +459,12 @@ class TakeOut(BaseModel):
     clip: AssetOut | None
     instruction: str = Field(description="What the person asked of this one")
     cost_usd: float
-    confidence: float | None
+    checked: bool = Field(description="The studio read this clip")
+    unseen: list[str] = Field(description="What could not be checked, and why")
+    confidence: float | None = Field(description="That a person would keep it; null: unknown")
+    defects: list[DefectOut]
+    repairs: TakeRepairOut | None = Field(description="What it was made to fix")
+    kept_by: Literal["person", "studio"] | None
     error: GenerationErrorOut | None
     created_by: str
     created_at: datetime
@@ -376,6 +476,12 @@ class TakeOut(BaseModel):
         generation: models.Generation,
         unit: models.GenerationUnit,
         clip: models.Asset | None,
+        *,
+        checked: bool,
+        unseen: Sequence[str],
+        defects: Sequence[DefectOut],
+        repairs: TakeRepairOut | None,
+        kept_by: str | None,
     ) -> TakeOut:
         return cls(
             id=take.id,
@@ -388,7 +494,14 @@ class TakeOut(BaseModel):
             clip=None if clip is None else AssetOut.of(clip),
             instruction=generation.instruction,
             cost_usd=float(generation.cost_usd),
+            checked=checked,
+            unseen=list(unseen),
             confidence=take.take_confidence,
+            defects=list(defects),
+            repairs=repairs,
+            kept_by=None
+            if kept_by is None
+            else ("studio" if kept_by.startswith("agent:") else "person"),
             error=GenerationErrorOut.model_validate(generation.error) if generation.error else None,
             created_by=generation.created_by,
             created_at=take.created_at,

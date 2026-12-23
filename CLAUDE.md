@@ -156,6 +156,15 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   thinks), screen `components/claude/episode-cards.tsx`, `lib/story-diff.ts`. Its fake is `scripts/fake_showrunner.py`.
 - Episode screens (M5-08): `components/production`, words and the one next action in `lib/episode.ts` (`episodeNext`),
   data in `lib/episode-queries.ts`; tabs in `?tab=`, one `EpisodeBar`. A link to an episode is `episodeHref`.
+- Quality and repairs (M6, ADR 0016): once a take is stored, `production/quality.py` (`QualityControl`) reads it with the pure
+  modules of `perception` (`cuts.py`, `identity.py`, `dialogue.py`, `judge.py`: one question per predicate, « yes » is right)
+  and `verdict.py` turns the answers into `qc_checks`, `defects` and `take_confidence` (None: nobody could look, a person
+  decides); settings `config/qc.yaml`. The GPU tracker (`perception/tracking.py`, `infra/modal/track.py`) is optional.
+  `production/repairs.py` (`Repairs.options`, `launch`) makes a child take, never touches its parent; a part filmed again
+  is put back by `recipe.py`; `repair_plan.py` advises the cheapest way that has a chance. Routes `routers/takes.py`,
+  words `lib/quality.ts`, screen `production/clip-card.tsx`, `take-verdict.tsx`, `repair-take.tsx`. How good Claude's eyes
+  are: `scripts/eval_judge.py` (paid, by hand, `--dry-run`) on the labelled drawings of `config/evals/judge.yaml`.
+  In e2e a shot described with « ses deux mains » fails once, then its repair is right (`third_hand` in `fake_showrunner.py`).
 - Post-production (M8, ADR 0015): pure passes in `studio_core/post` (`timeline.py` OTIO, `captions.py`, `render.py` FFmpeg:
   light previews before the final gate, files after), conducted by `production/montage.py` (`Montage`, artifact kind
   `montage`), settings in `config/production.yaml` `post`. A subtitle's text is the script's, its time is heard:

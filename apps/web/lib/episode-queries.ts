@@ -16,6 +16,7 @@ import { browserApi, unwrap } from "./browser-api";
 import type { Episode, Gate, LaunchableStep, ShotChanges, Story } from "./episode";
 import type { ReferenceOverride } from "./lab";
 import { key } from "./lab-queries";
+import type { RepairOption } from "./quality";
 
 type Schemas = components["schemas"];
 const one = (episodeId: string) => ["episodes", "one", episodeId] as const;
@@ -339,6 +340,50 @@ export function useSetMoment(episodeId: string) {
 }
 
 // ------------------------------------------------------------------ takes
+/** The ways to repair a take, each with its price; null: not asked yet. */
+export function useRepairs(episodeId: string, takeId: string | null) {
+  return useQuery({
+    queryKey: [...one(episodeId), "repairs", takeId],
+    enabled: takeId !== null,
+    retry: false,
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/takes/{take_id}/repairs", {
+          params: { path: { take_id: takeId! } },
+        }),
+      ),
+  });
+}
+
+/** Launches a repair at the price agreed to: another take, checked as any clip. */
+export function useRepairTake() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (r: {
+      takeId: string;
+      option: RepairOption;
+      note: string;
+      usd: number | null;
+    }) =>
+      unwrap(
+        await browserApi.POST("/api/v1/takes/{take_id}/repairs", {
+          params: { path: { take_id: r.takeId }, header: key() },
+          body: {
+            operator: r.option.operator,
+            shot: r.option.shot,
+            line: r.option.line,
+            note: r.note,
+            confirm_usd: r.usd,
+          },
+        }),
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["episodes"] });
+      void queryClient.invalidateQueries({ queryKey: ["budget"] });
+    },
+  });
+}
+
 /** Keeps takes (they become the clips of their shots), or sets one aside. */
 export function useReviewTakes() {
   const queryClient = useQueryClient();

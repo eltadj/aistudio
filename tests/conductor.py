@@ -39,6 +39,9 @@ async def make_clip(deps: StudioDeps, unit_id: UUID) -> None:
         elif step.do == "perceive":
             assert step.take_id is not None
             await deps.perception().take(UUID(step.take_id))
+        elif step.do == "repair":
+            assert step.take_id is not None
+            await deps.repairs().decide(UUID(step.take_id))
         else:
             return
 

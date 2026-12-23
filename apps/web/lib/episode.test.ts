@@ -208,7 +208,12 @@ describe("the montage", () => {
 });
 
 describe("clips and their takes", () => {
-  const take = (id: string, status: string, clip: unknown = {}) => ({ id, status, clip });
+  const take = (id: string, status: string, clip: unknown = {}, defects: unknown[] = []) => ({
+    id,
+    status,
+    clip,
+    defects,
+  });
   const clip = (status: string, takes: unknown[]) => ({ unit: { status }, takes }) as Clip;
 
   it("shows the take kept, else the one to look at", () => {
@@ -219,6 +224,10 @@ describe("clips and their takes", () => {
     expect(shownTake(clip("planned", []))).toBeNull();
     const ready = readyTakes({ clips: [kept, waiting] } as Parameters<typeof readyTakes>[0]);
     expect(ready.map((t) => t.id)).toEqual(["b"]);
+    // A clip with a sure defect is not kept with the others.
+    const wrong = [{ sure: true, status: "open" }];
+    const faulty = clip("review", [take("d", "needs_review", {}, wrong)]);
+    expect(readyTakes({ clips: [faulty] } as Parameters<typeof readyTakes>[0])).toEqual([]);
   });
 
   it("names clips, shots and what a launch makes", () => {

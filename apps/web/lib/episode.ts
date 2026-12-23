@@ -290,7 +290,7 @@ export function episodeNext(e: Episode, ready = 0): EpisodeNext {
       return {
         ...idle,
         done: `${count(e.done, "clip choisi", "clips choisis")} sur ${e.total}`,
-        left: "Regardez les prises prêtes, gardez les bonnes, refaites les autres.",
+        left: "Regardez les prises : gardez les bonnes, réparez ou refaites les autres.",
         ...(ready > 0 && {
           action: {
             kind: "keep" as const,
@@ -332,12 +332,14 @@ export function episodeNext(e: Episode, ready = 0): EpisodeNext {
   return { ...idle, done: STATUS_LABELS[e.status], left: "" };
 }
 
-/** The takes to look at: the last one of each clip not chosen yet. */
+/** The takes to keep together: the last one of each clip not chosen yet, when nothing sure
+ *  speaks against it. The others are looked at one by one. */
 export function readyTakes(clips: Clips | undefined): Take[] {
   return (clips?.clips ?? []).flatMap((c) => {
     if (c.unit.status === "approved") return [];
     const take = c.takes.find((t) => t.status === "needs_review");
-    return take ? [take] : [];
+    const wrong = take?.defects.some((d) => d.sure && d.status !== "fixed");
+    return take && !wrong ? [take] : [];
   });
 }
 

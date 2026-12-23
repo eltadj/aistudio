@@ -38,7 +38,8 @@ TakeStatus = Literal[
 ]
 
 TRANSITIONS: dict[str, frozenset[str]] = {
-    "queued": frozenset({"submitted", "budget_blocked", "provider_failed", "abandoned"}),
+    # stored at once: a voice said again comes with the answer, without a job to follow
+    "queued": frozenset({"submitted", "stored", "budget_blocked", "provider_failed", "abandoned"}),
     "budget_blocked": frozenset({"queued", "abandoned"}),
     "submitted": frozenset({"running", "stored", "provider_failed", "abandoned"}),
     "running": frozenset({"stored", "provider_failed", "abandoned"}),

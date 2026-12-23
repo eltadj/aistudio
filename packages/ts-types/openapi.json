@@ -3617,6 +3617,148 @@
         "title": "CutOut",
         "type": "object"
       },
+      "DefectCode": {
+        "enum": [
+          "ID_DRIFT",
+          "ID_SWAP",
+          "MISSING_ENTITY",
+          "EXTRA_ENTITY",
+          "OUTFIT_MISMATCH",
+          "CONTRACT_VIOLATION",
+          "PROP_WRONG",
+          "SPATIAL_MISMATCH",
+          "DIALOGUE_MISMATCH",
+          "WRONG_SPEAKER",
+          "LIPSYNC_OFFSET",
+          "STYLE_DRIFT",
+          "INTENT_MISMATCH",
+          "ARTIFACT",
+          "DURATION_MISMATCH"
+        ],
+        "title": "DefectCode",
+        "type": "string"
+      },
+      "DefectEntityOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "DefectEntityOut",
+        "type": "object"
+      },
+      "DefectOut": {
+        "description": "Something wrong in a clip, seen by the studio or by a person.",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/DefectCode"
+          },
+          "confidence": {
+            "description": "How sure the studio is of it, 0 to 1",
+            "title": "Confidence",
+            "type": "number"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "end_s": {
+            "title": "End S",
+            "type": "number"
+          },
+          "entity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DefectEntityOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "origin": {
+            "enum": [
+              "perception",
+              "human"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "blocker"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "shot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The shot it is in (ep14.sh04)",
+            "title": "Shot"
+          },
+          "start_s": {
+            "title": "Start S",
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "repairing",
+              "fixed",
+              "accepted",
+              "wontfix"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "sure": {
+            "description": "Sure enough to say it is wrong",
+            "title": "Sure",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "severity",
+          "confidence",
+          "sure",
+          "start_s",
+          "end_s",
+          "description",
+          "shot",
+          "entity",
+          "origin",
+          "status"
+        ],
+        "title": "DefectOut",
+        "type": "object"
+      },
       "DeliveredReferenceOut": {
         "properties": {
           "asset_id": {
@@ -12431,6 +12573,192 @@
         "title": "RelationshipChanged",
         "type": "object"
       },
+      "RepairIn": {
+        "additionalProperties": false,
+        "description": "One of the options, and the person's own words when they have some.",
+        "properties": {
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm Usd"
+          },
+          "defects": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 40,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Defects"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "operator": {
+            "enum": [
+              "edit",
+              "trim_continue",
+              "redub",
+              "regenerate_shot",
+              "regenerate_unit"
+            ],
+            "title": "Operator",
+            "type": "string"
+          },
+          "shot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shot"
+          }
+        },
+        "required": [
+          "operator"
+        ],
+        "title": "RepairIn",
+        "type": "object"
+      },
+      "RepairOptionOut": {
+        "description": "A way to repair a take.",
+        "properties": {
+          "chance": {
+            "description": "How often this way works, 0 to 1",
+            "title": "Chance",
+            "type": "number"
+          },
+          "cut_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "trim_continue: what is before is kept",
+            "title": "Cut S"
+          },
+          "defects": {
+            "description": "What it fixes",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Defects",
+            "type": "array"
+          },
+          "estimated_usd": {
+            "description": "Its checks included",
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The line said again, for redub",
+            "title": "Line"
+          },
+          "operator": {
+            "enum": [
+              "edit",
+              "trim_continue",
+              "redub",
+              "regenerate_shot",
+              "regenerate_unit"
+            ],
+            "title": "Operator",
+            "type": "string"
+          },
+          "recommended": {
+            "title": "Recommended",
+            "type": "boolean"
+          },
+          "shot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The shot filmed again, for regenerate_shot",
+            "title": "Shot"
+          }
+        },
+        "required": [
+          "operator",
+          "shot",
+          "line",
+          "cut_s",
+          "defects",
+          "estimated_usd",
+          "chance",
+          "recommended"
+        ],
+        "title": "RepairOptionOut",
+        "type": "object"
+      },
+      "RepairsOut": {
+        "properties": {
+          "confirm_above_usd": {
+            "title": "Confirm Above Usd",
+            "type": "number"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/RepairOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "options",
+          "confirm_above_usd"
+        ],
+        "title": "RepairsOut",
+        "type": "object"
+      },
       "RepricingOut": {
         "properties": {
           "correct_usd": {
@@ -15046,6 +15374,11 @@
       },
       "TakeOut": {
         "properties": {
+          "checked": {
+            "description": "The studio read this clip",
+            "title": "Checked",
+            "type": "boolean"
+          },
           "clip": {
             "anyOf": [
               {
@@ -15065,6 +15398,7 @@
                 "type": "null"
               }
             ],
+            "description": "That a person would keep it; null: unknown",
             "title": "Confidence"
           },
           "cost_usd": {
@@ -15084,6 +15418,13 @@
             "description": "It answers the clip's request as it is now",
             "title": "Current",
             "type": "boolean"
+          },
+          "defects": {
+            "items": {
+              "$ref": "#/components/schemas/DefectOut"
+            },
+            "title": "Defects",
+            "type": "array"
           },
           "error": {
             "anyOf": [
@@ -15110,6 +15451,21 @@
             "title": "Instruction",
             "type": "string"
           },
+          "kept_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "person",
+                  "studio"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept By"
+          },
           "operator": {
             "title": "Operator",
             "type": "string"
@@ -15125,6 +15481,17 @@
               }
             ],
             "title": "Parent Take Id"
+          },
+          "repairs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TakeRepairOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it was made to fix"
           },
           "status": {
             "enum": [
@@ -15150,6 +15517,14 @@
             "format": "uuid",
             "title": "Unit Id",
             "type": "string"
+          },
+          "unseen": {
+            "description": "What could not be checked, and why",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unseen",
+            "type": "array"
           }
         },
         "required": [
@@ -15163,12 +15538,60 @@
           "clip",
           "instruction",
           "cost_usd",
+          "checked",
+          "unseen",
           "confidence",
+          "defects",
+          "repairs",
+          "kept_by",
           "error",
           "created_by",
           "created_at"
         ],
         "title": "TakeOut",
+        "type": "object"
+      },
+      "TakeRepairOut": {
+        "description": "What this take repairs in the one before.",
+        "properties": {
+          "defects": {
+            "description": "What was wrong",
+            "items": {
+              "type": "string"
+            },
+            "title": "Defects",
+            "type": "array"
+          },
+          "operator": {
+            "enum": [
+              "edit",
+              "trim_continue",
+              "redub",
+              "regenerate_shot",
+              "regenerate_unit"
+            ],
+            "title": "Operator",
+            "type": "string"
+          },
+          "succeeded": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: nobody could tell yet",
+            "title": "Succeeded"
+          }
+        },
+        "required": [
+          "operator",
+          "defects",
+          "succeeded"
+        ],
+        "title": "TakeRepairOut",
         "type": "object"
       },
       "TextSegment": {
@@ -26004,6 +26427,177 @@
           }
         ],
         "summary": "Get Take",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/takes/{take_id}/repairs": {
+      "get": {
+        "description": "What can repair a take, priced on the exact requests, the best way first: its open\ndefects that count, or only `defects`.",
+        "operationId": "get_repairs_api_v1_takes__take_id__repairs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "take_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Take Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "defects",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 40,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Defects"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Repairs",
+        "tags": [
+          "episodes"
+        ]
+      },
+      "post": {
+        "description": "Launches one of the ways `GET` gives: another take, checked as any clip. The one it\nrepairs does not change, and can still be kept.",
+        "operationId": "repair_take_api_v1_takes__take_id__repairs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "take_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Take Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepairIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Repair Take",
         "tags": [
           "episodes"
         ]

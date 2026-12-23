@@ -1,10 +1,10 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Flame, RefreshCw } from "lucide-react";
+import { Flame, RefreshCw, Wrench } from "lucide-react";
 import { useState } from "react";
 import { EpisodeHero } from "@/components/home/home-screen";
-import { ClipCard } from "@/components/production/clips-tab";
+import { ClipCard } from "@/components/production/clip-card";
 import { EpisodeCard } from "@/components/production/episode-card";
 import { EpisodeBudget, EpisodeTabs } from "@/components/production/episode-header";
 import { EpisodeProblem } from "@/components/production/episode-screen";
@@ -12,6 +12,7 @@ import { MissingCast, NewEpisodeForm } from "@/components/production/episodes-sc
 import { ExportView } from "@/components/production/export-tab";
 import { Findings } from "@/components/production/findings";
 import { MontageView } from "@/components/production/montage-tab";
+import { RepairWays } from "@/components/production/repair-take";
 import { CanonChanges, ConflictCard, ScriptSkeleton } from "@/components/production/script-tab";
 import { ShotCard } from "@/components/production/shot-card";
 import { ShotReferences } from "@/components/production/shot-references";
@@ -29,6 +30,7 @@ import type {
   StoryboardShot,
   Take,
 } from "@/lib/episode";
+import type { Defect, RepairOption } from "@/lib/quality";
 import { asset, fingerprint } from "./lab-demo";
 
 const noop = () => {};
@@ -239,7 +241,12 @@ const take = (status: Take["status"], over: Partial<Take> = {}): Take => ({
   clip: { ...asset("still-0", 720, 1280), kind: "video", mime: "video/mp4", duration_ms: 15000 },
   instruction: "",
   cost_usd: 2.4,
+  checked: false,
+  unseen: [],
   confidence: null,
+  defects: [],
+  repairs: null,
+  kept_by: null,
   error: null,
   created_by: "creator",
   created_at: AT,
@@ -272,6 +279,47 @@ function clip(over: Partial<Clip> = {}, status = "planned"): Clip {
     ...over,
   };
 }
+const defect = (over: Partial<Defect> = {}): Defect => ({
+  id: "defect-1",
+  code: "MISSING_ENTITY",
+  severity: "high",
+  confidence: 0.94,
+  sure: true,
+  start_s: 5,
+  end_s: 7.5,
+  description: "On ne voit pas Gus à côté de la machine.",
+  shot: "ep14.sh02",
+  entity: { id: "gus", name: "Gus" },
+  origin: "perception",
+  status: "open",
+  ...over,
+});
+const HAND = defect({
+  id: "defect-2",
+  code: "ARTIFACT",
+  sure: false,
+  start_s: 11,
+  end_s: 12,
+  description: "La main gauche de Mira semble avoir six doigts.",
+  shot: "ep14.sh03",
+  entity: null,
+});
+const WAYS: RepairOption[] = [
+  { operator: "regenerate_shot" as const, shot: "ep14.sh02", usd: 0.41, recommended: true },
+  { operator: "edit" as const, usd: 1.21 },
+  { operator: "trim_continue" as const, cut_s: 5, usd: 0.81 },
+  { operator: "redub" as const, line: "ep14.s1.l1", usd: 0.004 },
+  { operator: "regenerate_unit" as const, usd: 1.23 },
+].map(({ usd, ...way }) => ({
+  shot: null,
+  line: null,
+  cut_s: null,
+  defects: ["defect-1"],
+  chance: 0.5,
+  recommended: false,
+  ...way,
+  estimated_usd: usd,
+}));
 const srcOf = (id: string) => STILLS[Number(id.split("-")[1])] ?? STILLS[0]!;
 
 /** S13 and the home: how an episode starts, waits, stops. */
@@ -357,6 +405,60 @@ export function EpisodeScriptDemo() {
         </div>
       </div>
       <ScriptSkeleton />
+    </div>
+  );
+}
+
+/** S14, what the studio says of a clip it read, and the ways to repair it (M6). */
+export function EpisodeRepairsDemo() {
+  const [way, setWay] = useState("regenerate_shot|ep14.sh02|");
+  const clips: Take[] = [
+    take("needs_review", { checked: true, confidence: 0.2, defects: [defect(), HAND] }),
+    take("needs_review", {
+      checked: true,
+      confidence: 0.96,
+      repairs: {
+        operator: "regenerate_shot",
+        defects: ["On ne voit pas Gus à côté de la machine."],
+        succeeded: true,
+      },
+    }),
+    take("needs_review", {
+      checked: true,
+      unseen: ["Claude n’a pas pu regarder ce clip"],
+    }),
+  ];
+  return (
+    <div className="flex flex-col gap-5">
+      {clips.map((shown, i) => (
+        <ClipCard
+          key={i}
+          clip={clip({ launched: true, takes: [shown] }, `read-${i}`)}
+          aspect="9 / 16"
+          shown={shown}
+          srcOf={srcOf}
+          busy={false}
+          readOnly={false}
+          repair={
+            i === 0 ? (
+              <Button variant="outline">
+                <Wrench aria-hidden="true" />
+                Réparer
+              </Button>
+            ) : undefined
+          }
+          onOpen={noop}
+          onDecide={noop}
+        />
+      ))}
+      <div className="max-w-md rounded-card border border-line-strong bg-panel p-4">
+        <RepairWays
+          options={WAYS}
+          lines={STORY.scenes.flatMap((s) => s.beats.flatMap((b) => b.dialogue))}
+          chosen={way}
+          onChoose={setWay}
+        />
+      </div>
     </div>
   );
 }

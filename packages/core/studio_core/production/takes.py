@@ -4,7 +4,8 @@
     step      what the clip needs now, read from its last take: GenerateUnitWorkflow asks this
               between two steps, so a restarted worker carries on from the database
     perceiving, perceived   the clip is stored, then read (`production/perceive.py`): its last
-              image is kept for the clip that continues it
+              image is kept for the clip that continues it, and its checks say what follows
+    open_repair   a take that repairs another one (`production/repairs.py`)
     choose    a person keeps this take: its shots are approved, the others are set aside
     refuse    a person does not want it
 
@@ -16,33 +17,38 @@ without a person (or the Autopilot inside its budget) launching it.
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.assets import AssetService
 from studio_core.buildgraph import BuildGraph, last_frame_node
-from studio_core.config import TakesConfig
+from studio_core.config import TakesConfig, VerdictConfig
 from studio_core.db import models
 from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound
 from studio_core.ir.generation import GenerationUnitIR
-from studio_core.lab.generations import GenerationService
+from studio_core.lab.generations import GenerationService, Priced
 from studio_core.lab.jobs import announce
 from studio_core.lab.orchestration import UnitStep
 from studio_core.logging import get_logger
 from studio_core.media import MediaTools
 from studio_core.perception.speech import Transcriber
+from studio_core.perception.verdict import Report, audited, blocks
 from studio_core.production.compile import CompiledUnit, EpisodeCompiler
 from studio_core.production.perceive import price_of_hearing
+from studio_core.production.pictures import output_files
+from studio_core.production.recipe import Recipe
+from studio_core.production.repair_plan import RepairOperator
 from studio_core.production.take_state import UNDER_WAY, TakeStatus, move
 
 log = get_logger("production.takes")
 
+CHECKS = "agent:qc"  # who keeps a clip in Autopilot, when its checks are good
 BLOCKED = "Une référence manque à ce clip : corrigez ses références, puis lancez-le de nouveau"
 
 
@@ -57,12 +63,15 @@ class ClipLaunch:
 
 @dataclass(frozen=True)
 class ToPerceive:
-    """A stored clip to read (`production/perceive.py`), out of any transaction."""
+    """A stored clip to read (`production/perceive.py`), out of any transaction. With a
+    `recipe`, `clip` is what the repair made: a part, to put back in the clip it repairs."""
 
     take_id: UUID
     episode_id: UUID
     clip: models.Asset
     unit: GenerationUnitIR
+    recipe: Recipe | None = None
+    depth: int = 0
 
 
 @dataclass(frozen=True)
@@ -85,6 +94,8 @@ class TakeService:
         config: TakesConfig,
         media: MediaTools | None = None,
         transcriber: Transcriber | None = None,
+        verdict: VerdictConfig | None = None,
+        judging: Callable[[float], Decimal] = lambda seconds: Decimal(0),
     ) -> None:
         self.session = session
         self.assets = assets
@@ -93,6 +104,8 @@ class TakeService:
         self.config = config
         self.media = media
         self.transcriber = transcriber
+        self.verdict = verdict
+        self.judging = judging  # what checking a clip of so many seconds costs
         self.graph = BuildGraph(session)
 
     # ------------------------------------------------------------------ reading
@@ -126,16 +139,43 @@ class TakeService:
         return list(rows)
 
     async def clip(self, take: models.Take) -> models.Asset | None:
-        """The video of a take, once it is stored."""
-        o, a = models.GenerationOutput, models.Asset
-        found: models.Asset | None = await self.session.scalar(
-            select(a)
-            .join(o, o.asset_id == a.id)
-            .where(o.generation_id == take.generation_id)
-            .order_by(o.index)
-            .limit(1)
+        """The video of a take, once it is whole."""
+        return (await self.clips([take])).get(take.id)
+
+    async def clips(self, takes: Sequence[models.Take]) -> dict[UUID, models.Asset]:
+        """The videos of these takes, by take. A repair that made a part of a clip has none until
+        the part is back in its place."""
+        a = models.Asset
+        put = [t.clip_asset_id for t in takes if t.clip_asset_id is not None]
+        whole = {r.id: r for r in await self.session.scalars(select(a).where(a.id.in_(put)))}
+        plain = [t.generation_id for t in takes if t.recipe is None and t.clip_asset_id is None]
+        made = await output_files(self.session, plain)
+        return {
+            t.id: clip
+            for t in takes
+            if (
+                clip := whole.get(t.clip_asset_id) if t.clip_asset_id else made.get(t.generation_id)
+            )
+            and (t.clip_asset_id is not None or t.recipe is None)
+        }
+
+    async def cuts(self, take: models.Take, shot_ids: Sequence[UUID]) -> tuple[float, ...]:
+        """When each shot of the clip starts, once a change of image was seen in it. Nothing
+        otherwise: the shots are then where they were asked."""
+        c = models.QcCheck
+        rows = await self.session.execute(
+            select(c.shot_id, c.t_start_ms, c.passed).where(
+                c.take_id == take.id, c.check_type == "shot"
+            )
         )
-        return found
+        found = {shot_id: (start or 0, seen) for shot_id, start, seen in rows}
+        if not all(i in found for i in shot_ids) or not any(found[i][1] for i in shot_ids[1:]):
+            return ()
+        return tuple(found[i][0] / 1000 for i in shot_ids)
+
+    def checking_usd(self, unit: GenerationUnitIR) -> Decimal:
+        """What reading a clip costs once it is made: its words, and its checks."""
+        return price_of_hearing(self.transcriber, unit) + self.judging(unit.duration_s)
 
     async def _owner(self, unit_id: UUID, *, lock: bool = False) -> _Owner:
         u, ep, se = models.GenerationUnit, models.Episode, models.Series
@@ -200,8 +240,8 @@ class TakeService:
         priced = [
             await self.generations.price(self.compiler.asked(c.spec, instruction)) for c in clips
         ]
-        heard = [price_of_hearing(self.transcriber, c.unit) for c in clips]
-        usd = sum((p.usd for p in priced), Decimal(0)) + sum(heard, Decimal(0))
+        checked = [self.checking_usd(c.unit) for c in clips]
+        usd = sum((p.usd for p in priced), Decimal(0)) + sum(checked, Decimal(0))
         return ClipLaunch(clips, usd, instruction)
 
     async def launch(self, asked: ClipLaunch, *, created_by: str) -> None:
@@ -264,8 +304,8 @@ class TakeService:
             return await self._stop(owner, take)
         if take is None or (
             take.status not in ("queued", "submitted", "running", "stored", "perceiving")
-            and take.status != "provider_failed"
-            and self._to_make(owner.unit, take)
+            and take.status not in ("provider_failed", "failed_qc")
+            and await self._to_make(owner.unit)
         ):
             if owner.unit.launched_key != owner.unit.cache_key or not owner.unit.launched_key:
                 return UnitStep("end", outcome="not_launched")
@@ -278,19 +318,20 @@ class TakeService:
                 return UnitStep("generate", str(take.id), str(take.generation_id))
             case "stored" | "perceiving":
                 return UnitStep("perceive", str(take.id), str(take.generation_id))
+            case "failed_qc":
+                return UnitStep("repair", str(take.id), str(take.generation_id))
             case _:
                 if take.status in ("abandoned", "budget_blocked"):
-                    await self._failed(owner)
+                    await self._failed(owner, take)
                 return UnitStep("end", str(take.id), str(take.generation_id), take.status)
 
-    @staticmethod
-    def _to_make(unit: models.GenerationUnit, take: models.Take) -> bool:
-        """Launched on another request than the one its last take answered."""
-        return (
-            unit.launched_key != ""
-            and unit.launched_key == unit.cache_key
-            and take.cache_key != unit.cache_key
-        )
+    async def _to_make(self, unit: models.GenerationUnit) -> bool:
+        """Launched on a request none of its takes answered."""
+        if unit.launched_key == "" or unit.launched_key != unit.cache_key:
+            return False
+        t = models.Take
+        answered = select(t.id).where(t.unit_id == unit.id, t.cache_key == unit.cache_key)
+        return await self.session.scalar(answered.limit(1)) is None
 
     async def _last(self, unit_id: UUID) -> models.Take | None:
         t = models.Take
@@ -317,7 +358,11 @@ class TakeService:
             await self._move(owner, take, "abandoned")
         return take
 
-    async def _failed(self, owner: _Owner) -> None:
+    async def _failed(self, owner: _Owner, take: models.Take) -> None:
+        if take.parent_take_id is not None:  # a repair that failed leaves what it repaired
+            await self._back(owner, take, succeeded=None)
+            await self._as_before(owner)
+            return
         owner.unit.launched_key = ""
         owner.unit.status = "failed"
         await self._shots(owner.unit, "animatic_ok")
@@ -326,6 +371,11 @@ class TakeService:
         """Cancelled: what waits is given up; a clip already asked for finishes."""
         if take is not None and take.status in ("provider_failed", "budget_blocked"):
             await self._move(owner, take, "abandoned")
+        if take is not None and take.status == "failed_qc":
+            await self._to_review(owner, take)
+        if take is not None and take.parent_take_id and take.status == "abandoned":
+            await self._failed(owner, take)
+            return UnitStep("end", outcome="cancelled")
         if take is None or take.status == "abandoned":
             owner.unit.launched_key = ""
             owner.unit.status = "pending"
@@ -343,25 +393,240 @@ class TakeService:
         if take.status == "stored":
             await self._move(owner, take, "perceiving")
         clip = await self.clip(take)
+        recipe = None
+        if clip is None and take.recipe is not None:
+            recipe = Recipe.model_validate(take.recipe)
+            clip = (await output_files(self.session, [take.generation_id])).get(take.generation_id)
         if clip is None:  # pragma: no cover - a stored take has a clip
             raise InvalidStateTransition(f"take {take_id} has no clip")
         unit = GenerationUnitIR.model_validate(owner.unit.unit_ir)
-        return ToPerceive(take.id, owner.episode.id, clip, unit)
+        return ToPerceive(take.id, owner.episode.id, clip, unit, recipe, take.repair_depth)
 
-    async def perceived(self, take_id: UUID) -> str:
-        """The clip is read: keep its last image, then say what happens to it."""
+    async def assembled(self, take_id: UUID, asset_id: UUID) -> models.Asset:
+        """A part made again is back in its clip."""
+        take = await self.get(take_id, lock=True)
+        take.clip_asset_id = asset_id
+        await self.session.flush()
+        return await self.session.get_one(models.Asset, asset_id)
+
+    async def perceived(self, take_id: UUID, report: Report | None = None) -> str:
+        """The clip is read: keep its last image and what its checks found, then say what
+        happens to it. A person decides, except in Autopilot: a clip the studio is sure of is
+        kept, one with a defect that counts is repaired."""
         take = await self.get(take_id, lock=True)
         if take.status != "perceiving":
             return take.status
-        owner = await self._owner(take.unit_id)
+        owner = await self._owner(take.unit_id, lock=True)
         clip = await self.clip(take)
         assert clip is not None
         await self.last_frame(clip)
+        if report is not None:
+            await self._write(owner, take, report)
+        await self._back(owner, take, succeeded=await self._repaired(take, report))
+        to = self._says(owner, take, report)
+        if to == "accepted":
+            await self.choose(take_id, reviewer=CHECKS)
+            return take.status
+        if to == "failed_qc":
+            await self._move(owner, take, "failed_qc")
+        else:
+            await self._to_review(owner, take)
+        return take.status
+
+    def _says(self, owner: _Owner, take: models.Take, report: Report | None) -> TakeStatus:
+        config = self.verdict
+        if owner.episode.mode != "autopilot" or config is None or report is None:
+            return "needs_review"
+        if any(blocks(f.code, f.severity, f.confidence, config) for f in report.faults):
+            return "failed_qc"
+        sure = report.confidence is not None and report.confidence >= config.accept_at
+        return "accepted" if sure and not audited(take.id, config.audit) else "needs_review"
+
+    async def _to_review(self, owner: _Owner, take: models.Take) -> None:
         await self._move(owner, take, "needs_review")
         owner.unit.status = "needs_review"
         await self._shots(owner.unit, "needs_review")
         await self.session.flush()
+
+    async def escalate(self, take_id: UUID) -> str:
+        """The studio has no more repair for this clip: a person decides."""
+        take = await self.get(take_id, lock=True)
+        if take.status == "failed_qc":
+            await self._to_review(await self._owner(take.unit_id, lock=True), take)
         return take.status
+
+    async def _write(self, owner: _Owner, take: models.Take, report: Report) -> None:
+        """The report of a take, once: read again, it replaces what was written."""
+        c, d, sh = models.QcCheck, models.Defect, models.Shot
+        await self.session.execute(delete(c).where(c.take_id == take.id))
+        await self.session.execute(delete(d).where(d.take_id == take.id, d.origin == "perception"))
+        rows = await self.session.execute(
+            select(sh.key, sh.id).where(sh.id.in_(owner.unit.shot_ids))
+        )
+        ids = {key: shot_id for key, shot_id in rows}
+        for w in report.windows:
+            self.session.add(
+                c(
+                    take_id=take.id,
+                    shot_id=ids.get(w.shot_id),
+                    check_type="shot",
+                    passed=w.cut_seen,
+                    t_start_ms=round(w.start_s * 1000),
+                    t_end_ms=round(w.end_s * 1000),
+                )
+            )
+        for why in report.missing:
+            self.session.add(c(take_id=take.id, check_type="missing", details={"why": why}))
+        for check in report.checks:
+            self.session.add(
+                c(
+                    take_id=take.id,
+                    shot_id=ids.get(check.shot_id or ""),
+                    check_type=check.kind,
+                    entity_id=check.entity_id,
+                    predicate_id=check.predicate_id,
+                    score=check.score,
+                    passed=check.passed,
+                    t_start_ms=None if check.start_s is None else round(check.start_s * 1000),
+                    t_end_ms=None if check.end_s is None else round(check.end_s * 1000),
+                    details=check.details,
+                )
+            )
+        for fault in report.faults:
+            who = {"entity_id": str(fault.entity_id)} if fault.entity_id else {}
+            self.session.add(
+                d(
+                    take_id=take.id,
+                    shot_id=ids.get(fault.shot_id or ""),
+                    code=fault.code.value,
+                    severity=fault.severity,
+                    confidence=fault.confidence,
+                    t_start_ms=round(fault.start_s * 1000),
+                    t_end_ms=round(fault.end_s * 1000),
+                    description=fault.description,
+                    evidence={**fault.evidence, **who, "fix": fault.fix},
+                )
+            )
+        take.take_confidence = report.confidence
+        await self.session.flush()
+
+    # ------------------------------------------------------------------ repairing
+    async def open_repair(
+        self,
+        take_id: UUID,
+        *,
+        operator: RepairOperator,
+        priced: Priced,
+        recipe: Recipe | None,
+        cache_key: str | None,
+        defect_ids: Sequence[UUID],
+        instruction: str,
+        chance: float,
+        created_by: str,
+    ) -> models.Take:
+        """A take that repairs this one. What it repairs waits for it, unless a person had kept
+        it: the episode keeps that clip until they choose the other one."""
+        before = await self.get(take_id, lock=True)
+        owner = await self._owner(before.unit_id, lock=True)
+        last = await self._last(before.unit_id)
+        if last is not None and last.id != take_id and last.status in UNDER_WAY:
+            raise InvalidStateTransition("Une autre version de ce clip est en cours")
+        generation = await self.generations.create_in_episode(
+            owner.episode,
+            owner.universe_id,
+            priced,
+            created_by=created_by,
+            parent_generation_id=before.generation_id,
+            instruction=instruction,
+        )
+        take = models.Take(
+            unit_id=before.unit_id,
+            generation_id=generation.id,
+            parent_take_id=before.id,
+            operator=operator,
+            repair_depth=before.repair_depth + 1,
+            status="queued",
+            cache_key=cache_key or before.cache_key,
+            recipe=None if recipe is None else recipe.model_dump(mode="json"),
+        )
+        self.session.add(take)
+        await self.session.flush()
+        self.session.add(
+            models.Repair(
+                defect_ids=list(defect_ids),
+                operator=operator,
+                instruction=instruction,
+                input_take_id=before.id,
+                output_take_id=take.id,
+                predicted_success=chance,
+                cost_usd=priced.usd,
+            )
+        )
+        await self._defects(defect_ids, "repairing")
+        if before.status not in ("accepted", "superseded"):
+            await self._move(owner, before, "repairing")
+        owner.unit.status = "generating"
+        await self._shots(owner.unit, "generating")
+        await self.session.flush()
+        await self.session.refresh(take)
+        await announce(self.session, [generation])
+        log.info("take.repairing", take_id=str(take_id), by=str(take.id), operator=operator)
+        return take
+
+    async def _defects(self, ids: Sequence[UUID], status: str) -> None:
+        d = models.Defect
+        await self.session.execute(update(d).where(d.id.in_(ids)).values(status=status))
+
+    async def _repair_of(self, take: models.Take) -> models.Repair | None:
+        if take.parent_take_id is None:
+            return None
+        r = models.Repair
+        found: models.Repair | None = await self.session.scalar(
+            select(r).where(r.output_take_id == take.id)
+        )
+        return found
+
+    async def _repaired(self, take: models.Take, report: Report | None) -> bool | None:
+        """What the repair was for is gone. None: nobody could tell, or it is no repair."""
+        repair = await self._repair_of(take)
+        config = self.verdict
+        if repair is None or report is None or report.confidence is None or config is None:
+            return None
+        d = models.Defect
+        rows = await self.session.execute(
+            select(d.code, models.Shot.key)
+            .outerjoin(models.Shot, models.Shot.id == d.shot_id)
+            .where(d.id.in_(repair.defect_ids))
+        )
+        targets = {(code, key) for code, key in rows}
+        return not any(
+            (f.code.value, f.shot_id) in targets
+            and blocks(f.code, f.severity, f.confidence, config)
+            for f in report.faults
+        )
+
+    async def _back(self, owner: _Owner, take: models.Take, *, succeeded: bool | None) -> None:
+        """A repair is over: how it went, and the clip it repairs can be chosen again."""
+        repair = await self._repair_of(take)
+        if repair is None or take.parent_take_id is None:
+            return
+        repair.succeeded = succeeded
+        await self._defects(repair.defect_ids, "fixed" if succeeded else "open")
+        before = await self.get(take.parent_take_id, lock=True)
+        if before.status == "repairing":
+            await self._move(owner, before, "needs_review")
+
+    async def _as_before(self, owner: _Owner) -> None:
+        """The state of a clip when a take of it is out: that of the takes it still has."""
+        t = models.Take
+        states = set(await self.session.scalars(select(t.status).where(t.unit_id == owner.unit.id)))
+        if "needs_review" not in states and "accepted" in states:
+            owner.unit.status = "approved"
+        else:
+            waiting = "needs_review" in states
+            owner.unit.status = "needs_review" if waiting else "pending"
+            await self._shots(owner.unit, "needs_review" if waiting else "animatic_ok")
+        await self.session.flush()
 
     async def last_frame(self, clip: models.Asset) -> UUID | None:
         """The last image of a clip, which the clip that carries on from it starts with."""
@@ -391,9 +656,10 @@ class TakeService:
         clip = await self.clip(take)
         if clip is None:
             raise InvalidStateTransition("Ce clip n’est pas encore prêt")
-        if take.status == "accepted":
+        if take.status == "accepted" and owner.unit.status == "approved":
             return take
-        await self._move(owner, take, "accepted")
+        if take.status != "accepted":  # else a newer version waited for a word: this one stays
+            await self._move(owner, take, "accepted")
         t = models.Take
         others = await self.session.scalars(
             select(t)
@@ -415,7 +681,12 @@ class TakeService:
         await self.graph.fill(owner.unit.cache_key, clip.id)
         self.session.add(
             models.Review(
-                item_type="take", item_id=take.id, verdict="accept", note=note, reviewer=reviewer
+                item_type="take",
+                item_id=take.id,
+                verdict="accept",
+                note=note,
+                was_audit=self._was_audit(owner, take),
+                reviewer=reviewer,
             )
         )
         await self.session.flush()
@@ -423,6 +694,13 @@ class TakeService:
         await self._carry_on(owner)
         log.info("take.accepted", take_id=str(take.id), by=reviewer)
         return take
+
+    def _was_audit(self, owner: _Owner, take: models.Take) -> bool:
+        """The Autopilot would have kept it: a person looks at one in ten all the same."""
+        config, sure = self.verdict, take.take_confidence
+        if owner.episode.mode != "autopilot" or config is None or sure is None:
+            return False
+        return sure >= config.accept_at and audited(take.id, config.audit)
 
     async def _carry_on(self, owner: _Owner) -> None:
         """The clips that start from the last image of this one now have it: their request
@@ -456,16 +734,9 @@ class TakeService:
             .where(models.Shot.approved_take_id == take.id)
             .values(approved_take_id=None)
         )
-        waiting = await self.session.scalar(
-            select(func.count())
-            .select_from(models.Take)
-            .where(models.Take.unit_id == take.unit_id, models.Take.status == "needs_review")
-        )
-        if was_chosen or not waiting:
-            owner.unit.status = "needs_review" if waiting else "pending"
-            await self._shots(owner.unit, "needs_review" if waiting else "animatic_ok")
-            if not waiting:
-                owner.unit.launched_key = ""
+        await self._as_before(owner)
+        if owner.unit.status == "pending":
+            owner.unit.launched_key = ""
         self.session.add(
             models.Review(
                 item_type="take",
@@ -473,6 +744,7 @@ class TakeService:
                 verdict="reject",
                 reasons=list(reasons),
                 note=note,
+                was_audit=self._was_audit(owner, take),
                 reviewer=reviewer,
             )
         )

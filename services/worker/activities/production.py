@@ -19,6 +19,7 @@ from studio_core.lab.orchestration import (
     EPISODE_THINK,
     UNIT_NEXT,
     UNIT_PERCEIVE,
+    UNIT_REPAIR,
     EpisodePlan,
     GenerationFailure,
     UnitStep,
@@ -37,6 +38,7 @@ class ProductionActivities:
         return [
             self.unit_next,
             self.unit_perceive,
+            self.unit_repair,
             self.episode_next,
             self.episode_think,
             self.episode_make,
@@ -81,3 +83,7 @@ class ProductionActivities:
     @activity.defn(name=UNIT_PERCEIVE)
     async def unit_perceive(self, take_id: str) -> str:
         return await guarded(lambda: self.deps.perception().take(UUID(take_id)))
+
+    @activity.defn(name=UNIT_REPAIR)
+    async def unit_repair(self, take_id: str) -> str:
+        return await guarded(lambda: self.deps.repairs().decide(UUID(take_id)))

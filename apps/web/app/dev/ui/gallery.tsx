@@ -40,6 +40,7 @@ import {
   EpisodeExportDemo,
   EpisodeListDemo,
   EpisodeMontageDemo,
+  EpisodeRepairsDemo,
   EpisodeScriptDemo,
   EpisodeShotsDemo,
 } from "./production-demo";
@@ -879,6 +880,14 @@ export function Gallery() {
         note="Un plan à dessiner, en cours, dessiné, dépassé par une correction, refusé ; ses références, dont une choisie ; un clip à générer, en cours, à regarder, choisi, en échec."
       >
         <EpisodeShotsDemo />
+      </Section>
+
+      <Section
+        id="episode-repairs"
+        title="Épisode : défauts et réparations"
+        note="Un clip où quelqu’un manque, avec un doute ; sa réparation, qui a réglé le défaut ; un clip que Claude n’a pas pu regarder ; les façons de réparer, chacune avec son prix."
+      >
+        <EpisodeRepairsDemo />
       </Section>
 
       <Section

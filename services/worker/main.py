@@ -27,7 +27,7 @@ from services.worker.workflows.lab_generation import LabGenerationWorkflow
 from studio_core import __version__
 from studio_core.agents.prompts import PromptLibrary
 from studio_core.assets import ImageEmbedder, ObjectStore, S3ObjectStore
-from studio_core.clients import claude_client, modal_embedder, transcriber
+from studio_core.clients import claude_client, modal_embedder, modal_tracker, transcriber
 from studio_core.config import (
     load_assets_config,
     load_budget_config,
@@ -99,6 +99,7 @@ def studio_deps(
         voices=load_voices_config(config_dir, [m.voices for m in capabilities if m.voices]),
         qc=qc,
         transcriber=transcriber(settings, qc.speech, media),
+        tracker=modal_tracker(settings, qc.tracker),
         agent_max_turns=settings.agent_max_turns,
         embedder=embedder or modal_embedder(settings, load_embedding_config(config_dir)),
     )

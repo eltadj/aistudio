@@ -151,6 +151,13 @@ test("from an idea to its files: script, a reference replaced, animatic, clips, 
   await expect(
     inspector.locator(`[data-testid="shot-reference"][data-asset-id="${before}"]`),
   ).toHaveCount(0);
+  // The last shot asks for what the model gets wrong at first: the studio will see it.
+  await page.getByTestId("shot-card").nth(5).click();
+  await expect(inspector).toContainText("Plan 6");
+  const words = inspector.getByTestId("shot-description");
+  await words.fill(`${await words.inputValue()} On voit bien ses deux mains.`);
+  await inspector.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(inspector.getByRole("button", { name: "Enregistrer" })).toHaveCount(0);
   await shot(page, info, "3-shots");
 
   // ----- its images and its voices, then the animatic
@@ -174,14 +181,41 @@ test("from an idea to its files: script, a reference replaced, animatic, clips, 
   await expect(main(page)).toContainText("Générer les clips");
   await shot(page, info, "5-estimate");
   await press(page, "Générer les clips");
-  await expect(main(page)).toContainText(/Garder les? .*prête/, { timeout: 90_000 });
+  await expect(main(page)).toContainText(/Garder (la|les) .*prête/, { timeout: 90_000 });
   const clips = page.getByTestId("clip");
   const wanted = await clips.count();
-  await expect(main(page)).toContainText(`Garder les ${wanted} prises prêtes`, { timeout: 90_000 });
+  await expect(page.getByTestId("take-verdict")).toHaveCount(wanted, { timeout: 90_000 });
+
+  // ----- a clip where the studio found a fault: repaired, at its price, then right
+  const wrong = page.locator(
+    `[data-testid="clip"][data-unit="${board.shots.find((s) => s.key.endsWith("sh06"))!.unit_key}"]`,
+  );
+  await expect(wrong.getByTestId("take-verdict")).toHaveText("Un défaut trouvé");
+  await expect(wrong.getByTestId("defect")).toContainText("Une troisième main apparaît.");
+  // It is not kept with the others.
+  await expect(main(page)).toContainText(
+    wanted > 2 ? `Garder les ${wanted - 1} prises prêtes` : "Garder la prise prête",
+  );
+  await wrong.getByTestId("repair-open").click();
+  const ways = page.getByRole("dialog").getByTestId("repair-way");
+  await expect(ways.filter({ hasText: "Conseillé" })).toHaveCount(1);
+  await expect(ways.filter({ hasText: "Refaire tout le clip" })).toHaveCount(1);
+  await shot(page, info, "6-repair");
+  await page.getByTestId("repair").click();
+  await expect(wrong.getByTestId("clip-state")).toHaveText("Réparation en cours");
+  await expect(wrong.getByTestId("repair-story")).toContainText("C’est réglé.", {
+    timeout: 60_000,
+  });
+  await expect(wrong.getByTestId("take-verdict")).toHaveText("Vérifié : rien à signaler");
+  await expect(wrong.getByTestId("take")).toHaveCount(2);
+  await expect(main(page)).toContainText(`Garder les ${wanted} prises prêtes`);
   await shot(page, info, "6-takes");
   const made = await api<Clips>(page, `/api/v1/episodes/${id}/clips`);
   const filmed = made.clips.find((c) => c.unit.key === board.shots[2]!.unit_key)!;
-  const request = await api<Detail>(page, `/api/v1/generations/${filmed.takes[0]!.generation_id}`);
+  const request = await api<Detail>(
+    page,
+    `/api/v1/generations/${filmed.takes.at(-1)!.generation_id}`,
+  );
   expect(request.request!.references.map((r) => r.sha256)).toContain(chosen.sha256);
   // The clip on screen is the one stored.
   const src = await clips.first().locator("video").first().getAttribute("src");

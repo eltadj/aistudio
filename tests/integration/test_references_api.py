@@ -46,15 +46,17 @@ async def api(
         yield client
 
 
-async def asset(db: Database) -> models.Asset:
-    sha = hashlib.sha256(uuid.uuid4().bytes).hexdigest()
+async def asset(db: Database, name: str = "") -> models.Asset:
+    """An image; with a `name`, always the same hash, so a fake clip always has the same colours."""
+    unique = uuid.uuid4()
+    sha = hashlib.sha256(name.encode() or unique.bytes).hexdigest()
     async with db.session() as s:
         row = models.Asset(
             sha256=sha,
             kind="image",
             mime="image/png",
             bytes=10,
-            storage_key=f"cas/{sha}.png",
+            storage_key=f"cas/{unique.hex}.png",
             width=512,
             height=512,
         )
@@ -73,8 +75,9 @@ async def reference(
     outfit: str | None = None,
     anchor: bool = False,
     approve: bool = True,
+    name: str = "",
 ) -> uuid.UUID:
-    row = await asset(db)
+    row = await asset(db, name)
     async with db.session() as s:
         svc = CapsuleService(s)
         item = await svc.add(

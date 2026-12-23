@@ -2266,6 +2266,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/takes/{take_id}/repairs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Repairs
+         * @description What can repair a take, priced on the exact requests, the best way first: its open
+         *     defects that count, or only `defects`.
+         */
+        get: operations["get_repairs_api_v1_takes__take_id__repairs_get"];
+        put?: never;
+        /**
+         * Repair Take
+         * @description Launches one of the ways `GET` gives: another take, checked as any clip. The one it
+         *     repairs does not change, and can still be kept.
+         */
+        post: operations["repair_take_api_v1_takes__take_id__repairs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/universes": {
         parameters: {
             query?: never;
@@ -4255,6 +4281,70 @@ export interface components {
             start_s: number;
             /** Unit Key */
             unit_key: string;
+        };
+        /**
+         * DefectCode
+         * @enum {string}
+         */
+        DefectCode: "ID_DRIFT" | "ID_SWAP" | "MISSING_ENTITY" | "EXTRA_ENTITY" | "OUTFIT_MISMATCH" | "CONTRACT_VIOLATION" | "PROP_WRONG" | "SPATIAL_MISMATCH" | "DIALOGUE_MISMATCH" | "WRONG_SPEAKER" | "LIPSYNC_OFFSET" | "STYLE_DRIFT" | "INTENT_MISMATCH" | "ARTIFACT" | "DURATION_MISMATCH";
+        /** DefectEntityOut */
+        DefectEntityOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * DefectOut
+         * @description Something wrong in a clip, seen by the studio or by a person.
+         */
+        DefectOut: {
+            code: components["schemas"]["DefectCode"];
+            /**
+             * Confidence
+             * @description How sure the studio is of it, 0 to 1
+             */
+            confidence: number;
+            /** Description */
+            description: string;
+            /** End S */
+            end_s: number;
+            entity: components["schemas"]["DefectEntityOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "perception" | "human";
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high" | "blocker";
+            /**
+             * Shot
+             * @description The shot it is in (ep14.sh04)
+             */
+            shot: string | null;
+            /** Start S */
+            start_s: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "repairing" | "fixed" | "accepted" | "wontfix";
+            /**
+             * Sure
+             * @description Sure enough to say it is wrong
+             */
+            sure: boolean;
         };
         /** DeliveredReferenceOut */
         DeliveredReferenceOut: {
@@ -7935,6 +8025,80 @@ export interface components {
             /** Value */
             value: number;
         };
+        /**
+         * RepairIn
+         * @description One of the options, and the person's own words when they have some.
+         */
+        RepairIn: {
+            /** Confirm Usd */
+            confirm_usd?: number | null;
+            /** Defects */
+            defects?: string[] | null;
+            /** Line */
+            line?: string | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Operator
+             * @enum {string}
+             */
+            operator: "edit" | "trim_continue" | "redub" | "regenerate_shot" | "regenerate_unit";
+            /** Shot */
+            shot?: string | null;
+        };
+        /**
+         * RepairOptionOut
+         * @description A way to repair a take.
+         */
+        RepairOptionOut: {
+            /**
+             * Chance
+             * @description How often this way works, 0 to 1
+             */
+            chance: number;
+            /**
+             * Cut S
+             * @description trim_continue: what is before is kept
+             */
+            cut_s: number | null;
+            /**
+             * Defects
+             * @description What it fixes
+             */
+            defects: string[];
+            /**
+             * Estimated Usd
+             * @description Its checks included
+             */
+            estimated_usd: number;
+            /**
+             * Line
+             * @description The line said again, for redub
+             */
+            line: string | null;
+            /**
+             * Operator
+             * @enum {string}
+             */
+            operator: "edit" | "trim_continue" | "redub" | "regenerate_shot" | "regenerate_unit";
+            /** Recommended */
+            recommended: boolean;
+            /**
+             * Shot
+             * @description The shot filmed again, for regenerate_shot
+             */
+            shot: string | null;
+        };
+        /** RepairsOut */
+        RepairsOut: {
+            /** Confirm Above Usd */
+            confirm_above_usd: number;
+            /** Options */
+            options: components["schemas"]["RepairOptionOut"][];
+        };
         /** RepricingOut */
         RepricingOut: {
             /** Correct Usd */
@@ -9147,8 +9311,16 @@ export interface components {
         };
         /** TakeOut */
         TakeOut: {
+            /**
+             * Checked
+             * @description The studio read this clip
+             */
+            checked: boolean;
             clip: components["schemas"]["AssetOut"] | null;
-            /** Confidence */
+            /**
+             * Confidence
+             * @description That a person would keep it; null: unknown
+             */
             confidence: number | null;
             /** Cost Usd */
             cost_usd: number;
@@ -9164,6 +9336,8 @@ export interface components {
              * @description It answers the clip's request as it is now
              */
             current: boolean;
+            /** Defects */
+            defects: components["schemas"]["DefectOut"][];
             error: components["schemas"]["GenerationErrorOut"] | null;
             /**
              * Generation Id
@@ -9180,10 +9354,14 @@ export interface components {
              * @description What the person asked of this one
              */
             instruction: string;
+            /** Kept By */
+            kept_by: ("person" | "studio") | null;
             /** Operator */
             operator: string;
             /** Parent Take Id */
             parent_take_id: string | null;
+            /** @description What it was made to fix */
+            repairs: components["schemas"]["TakeRepairOut"] | null;
             /**
              * Status
              * @enum {string}
@@ -9194,6 +9372,32 @@ export interface components {
              * Format: uuid
              */
             unit_id: string;
+            /**
+             * Unseen
+             * @description What could not be checked, and why
+             */
+            unseen: string[];
+        };
+        /**
+         * TakeRepairOut
+         * @description What this take repairs in the one before.
+         */
+        TakeRepairOut: {
+            /**
+             * Defects
+             * @description What was wrong
+             */
+            defects: string[];
+            /**
+             * Operator
+             * @enum {string}
+             */
+            operator: "edit" | "trim_continue" | "redub" | "regenerate_shot" | "regenerate_unit";
+            /**
+             * Succeeded
+             * @description Null: nobody could tell yet
+             */
+            succeeded: boolean | null;
         };
         /** TextSegment */
         TextSegment: {
@@ -15506,6 +15710,99 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_repairs_api_v1_takes__take_id__repairs_get: {
+        parameters: {
+            query?: {
+                defects?: string[] | null;
+            };
+            header?: never;
+            path: {
+                take_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairsOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    repair_take_api_v1_takes__take_id__repairs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                take_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepairIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

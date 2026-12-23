@@ -194,11 +194,11 @@ async def studio(lab: Lab, db: Database, object_store: ObjectStore) -> Studio:
     )
     mira, gus, place = (refs[x].entity_id for x in ("mira", "gus", "laundromat"))
     made.images.update(
-        front=await reference(db, mira, yaw=0, role="anchor", anchor=True),
-        left=await reference(db, mira, yaw=-45),
-        new_front=await reference(db, mira, yaw=0, role="view"),
-        gus=await reference(db, gus, yaw=0, role="anchor", anchor=True),
-        place=await reference(db, place, yaw=None, role="anchor", anchor=True),
+        front=await reference(db, mira, yaw=0, role="anchor", anchor=True, name="front"),
+        left=await reference(db, mira, yaw=-45, name="left"),
+        new_front=await reference(db, mira, yaw=0, role="view", name="new_front"),
+        gus=await reference(db, gus, yaw=0, role="anchor", anchor=True, name="gus"),
+        place=await reference(db, place, yaw=None, role="anchor", anchor=True, name="place"),
     )
     await made.publish("mira", 1, 0, "front", "left")
     return made

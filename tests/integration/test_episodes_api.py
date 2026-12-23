@@ -169,7 +169,9 @@ async def test_from_the_intent_to_the_canon(desk: Desk) -> None:
     now = await desk.gate("animatic")
     assert (now["status"], now["waits"]) == ("generating", "clips")
     price = await desk.launch("clips")
-    assert price["clips"] == 2 and price["estimated_usd"] == pytest.approx(16 * 0.05)
+    checking = 2 * float(desk.deps.quality().price(8))  # Claude looks at each of them
+    assert price["clips"] == 2 and checking > 0
+    assert price["estimated_usd"] == pytest.approx(16 * 0.05 + checking)
     now = await desk.play()
     assert (now["waits"], now["done"], now["total"]) == ("takes", 0, 2)
     clips = (await desk.ok("GET", "/episodes/{id}/clips"))["clips"]

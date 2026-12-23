@@ -4,6 +4,7 @@ sections 12 and 13; ticket M5-02).
     loop: unit_next (read from the takes of the clip)
             generate → LabGenerationWorkflow child, on the take's generation
             perceive → unit_perceive: its last image, its checks
+            repair   → unit_repair: it failed them, in Autopilot: a repair, or a person
             end      → accepted, waiting for a person, given up, or cancelled
 
 Nothing is kept here but `cancel`: a take is where the database says it is, so the workflow can
@@ -29,6 +30,7 @@ with workflow.unsafe.imports_passed_through():
         STATUS_QUERY,
         UNIT_NEXT,
         UNIT_PERCEIVE,
+        UNIT_REPAIR,
         GenerateUnitInput,
         UnitStep,
         lab_generation_workflow_id,
@@ -83,10 +85,10 @@ class GenerateUnitWorkflow:
                     await self.child
                 finally:
                     self.child = None
-            elif step.do == "perceive":
+            elif step.do in ("perceive", "repair"):
                 try:
                     await workflow.execute_activity(
-                        UNIT_PERCEIVE,
+                        UNIT_PERCEIVE if step.do == "perceive" else UNIT_REPAIR,
                         args=[step.take_id],
                         start_to_close_timeout=timedelta(seconds=params.perceive_timeout_s),
                         retry_policy=retry,
