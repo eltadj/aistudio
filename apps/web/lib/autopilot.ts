@@ -43,6 +43,32 @@ export function currentStep(run: AutopilotRun): AutopilotStepKey | null {
   return step?.key ?? null;
 }
 
+/** Where the run is: the step it does, else the one it stopped at. */
+export function placeOf(run: AutopilotRun | null): AutopilotStepKey | null {
+  if (!run) return null;
+  if (isConducting(run)) return currentStep(run);
+  const at = run.stop?.step;
+  return at && at in STEP_VIEWS ? (at as AutopilotStepKey) : null;
+}
+
+/**
+ * The step of the journey the screen moves to, null to stay: it follows the work as long as the
+ * person looks at the step it was doing (`last`). A step can be over before the screen heard of
+ * it: the screen then goes where the run stopped. A run found already stopped moves nothing.
+ */
+export function followedView(
+  last: AutopilotStepKey | null,
+  run: AutopilotRun | null,
+  view: number,
+): number | null {
+  const at = placeOf(run);
+  if (at === null || at === last) return null;
+  if (last === null) return isConducting(run) ? STEP_VIEWS[at] : null;
+  // Phases of several screens (concepts, comparison) count as the step's.
+  const from = STEP_VIEWS[last];
+  return view === from || view === from + 1 ? STEP_VIEWS[at] : null;
+}
+
 /** What is asked before the start: the total of the steps picked, still to do. */
 export function pickedCost(
   estimate: AutopilotEstimate,

@@ -4,6 +4,7 @@ import {
   type AutopilotRun,
   currentStep,
   envelopeBlocked,
+  followedView,
   isConducting,
   isOpen,
   largerBudget,
@@ -108,6 +109,27 @@ describe("a run", () => {
     const between = run({ steps: [step("profile", "done"), step("sheet", "planned")] });
     expect(currentStep(between)).toBe("sheet");
     expect(currentStep(run({ steps: [step("profile", "done")] }))).toBeNull();
+  });
+
+  it("takes the screen along with the work, up to where it stops", () => {
+    const at = (status: AutopilotRun["status"], where: string) =>
+      run({
+        status,
+        stop: { reason: "references", step: where, title: "", detail: "", output_ids: [], at: "" },
+      });
+    // The next step begins while the person looks at the last one, or at its second screen.
+    expect(followedView("profile", run(), 3)).toBe(4);
+    expect(followedView("profile", run(), 4)).toBe(4);
+    expect(followedView(null, run(), 2)).toBe(4);
+    // They went elsewhere, or nothing changed.
+    expect(followedView("profile", run(), 2)).toBeNull();
+    expect(followedView("concepts", run(), 4)).toBeNull();
+    // Steps over before the screen heard of them: it goes where the run stopped.
+    expect(followedView("profile", at("stopped", "sheet"), 3)).toBe(7);
+    expect(followedView("sheet", at("completed", "voices"), 7)).toBe(11);
+    // Found already stopped: the person is where they chose to be.
+    expect(followedView(null, at("stopped", "sheet"), 3)).toBeNull();
+    expect(followedView("profile", null, 3)).toBeNull();
   });
 
   it("proposes an envelope that finishes what is planned", () => {

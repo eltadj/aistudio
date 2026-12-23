@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef } from "react";
-import { STEP_VIEWS, currentStep, isConducting } from "@/lib/autopilot";
+import { currentStep, followedView, isConducting } from "@/lib/autopilot";
 import {
   useAutopilot,
   useAutopilotEstimate,
@@ -46,13 +46,10 @@ export function AutopilotBar({
   const working = shown && isConducting(shown) ? currentStep(shown) : null;
   const before = useRef(working);
   useEffect(() => {
-    const last = before.current;
+    const next = followedView(before.current, shown, view);
     before.current = working;
-    if (working === null || working === last) return;
-    const from = last === null ? null : STEP_VIEWS[last];
-    // Phases of several screens (concepts, comparison) count as the step's.
-    if (from === null || view === from || view === from + 1) onStep(STEP_VIEWS[working]);
-  }, [working, view, onStep]);
+    if (next !== null) onStep(next);
+  }, [working, shown, view, onStep]);
 
   if (current.isPending) return null;
   if (!shown) {
