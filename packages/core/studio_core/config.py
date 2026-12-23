@@ -720,6 +720,7 @@ class TakesConfig(BaseModel):
     max_per_unit: int = Field(ge=1, le=20)
     max_attempts: int = Field(ge=1, le=10)
     max_repair_depth: int = Field(ge=0, le=5)
+    max_ratio_gap: float = Field(gt=0, le=0.2)  # of a video of the Lab adopted as a take
 
 
 class BuildLimitsConfig(BaseModel):

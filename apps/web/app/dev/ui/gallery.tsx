@@ -43,6 +43,7 @@ import {
   EpisodeRepairsDemo,
   EpisodeScriptDemo,
   EpisodeShotsDemo,
+  ShotTakesDemo,
 } from "./production-demo";
 import { ReviewDemo } from "./review-demo";
 import { ChatCardStatesDemo, ChatConversationDemo } from "./chat-demo";
@@ -888,6 +889,14 @@ export function Gallery() {
         note="Un clip où quelqu’un manque, avec une note de la personne et un doute ; sa réparation, qui a réglé le défaut ; un clip que Claude n’a pas pu regarder ; les façons de réparer, chacune avec son prix ; « Signaler un défaut », à côté du film."
       >
         <EpisodeRepairsDemo />
+      </Section>
+
+      <Section
+        id="shot-takes"
+        title="Plan : ses prises côte à côte"
+        note="Chaque prise sur son propre temps : ses plans, ses défauts et la ressemblance de chacun, image après image ; un clic va à ce moment. Une prise venue du Lab le dit. Dessous, ce qui a été vérifié, et les vidéos du Lab qui peuvent devenir une prise."
+      >
+        <ShotTakesDemo />
       </Section>
 
       <Section

@@ -34,6 +34,9 @@ takes:
   max_per_unit: 4 # à calibrer
   max_attempts: 3 # the same take asked again after a passing failure of its provider
   max_repair_depth: 2 # à calibrer
+  # A video of the Lab becomes a take when its shape is that of the clip, within this part, and
+  # its length too, within what qc.yaml lets pass (samples.max_duration_gap_s).
+  max_ratio_gap: 0.03
 
 # What an episode makes at the same time (its models have their own limits too).
 build: { images: 4, voices: 4, clips: 3 }

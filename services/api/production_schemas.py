@@ -24,12 +24,14 @@ from studio_core.compiler.references import UnitReferencePlan
 from studio_core.db import models
 from studio_core.ir.generation import Aspect
 from studio_core.ir.lab import ReferenceOverride, Region
+from studio_core.ir.prompt import PromptDoc
 from studio_core.ir.qc import DefectCode
 from studio_core.ir.shot import Severity, ShotIR
 from studio_core.ir.story import DialogueLine, StoryIR
 from studio_core.lab.explorations import Mode
 from studio_core.lab.references import tags_by_asset
 from studio_core.ledger.lint.base import LintFinding
+from studio_core.production.adoption import Misfit
 from studio_core.production.compile import CompiledUnit
 from studio_core.production.repair_plan import RepairOperator
 from studio_core.production.repairs import RepairOption
@@ -463,6 +465,13 @@ class RepairIn(_In):
     confirm_usd: float | None = Field(default=None, ge=0)
 
 
+class TakeOriginOut(BaseModel):
+    """The exploration of the Lab a take was adopted from."""
+
+    id: UUID
+    title: str
+
+
 class TakeOut(BaseModel):
     id: UUID
     unit_id: UUID
@@ -479,6 +488,7 @@ class TakeOut(BaseModel):
     confidence: float | None = Field(description="That a person would keep it; null: unknown")
     defects: list[DefectOut]
     repairs: TakeRepairOut | None = Field(description="What it was made to fix")
+    adopted_from: TakeOriginOut | None = Field(description="Filmed in the Lab, there")
     kept_by: Literal["person", "studio"] | None
     error: GenerationErrorOut | None
     created_by: str
@@ -496,6 +506,7 @@ class TakeOut(BaseModel):
         unseen: Sequence[str],
         defects: Sequence[DefectOut],
         repairs: TakeRepairOut | None,
+        origin: models.Exploration | None,
         kept_by: str | None,
     ) -> TakeOut:
         return cls(
@@ -514,6 +525,9 @@ class TakeOut(BaseModel):
             confidence=take.take_confidence,
             defects=list(defects),
             repairs=repairs,
+            adopted_from=None
+            if origin is None
+            else TakeOriginOut(id=origin.id, title=origin.title),
             kept_by=None
             if kept_by is None
             else ("studio" if kept_by.startswith("agent:") else "person"),
@@ -521,6 +535,111 @@ class TakeOut(BaseModel):
             created_by=generation.created_by,
             created_at=take.created_at,
         )
+
+
+class ShotWindowOut(BaseModel):
+    shot: str
+    start_s: float
+    end_s: float
+    seen: bool = Field(description="Its change of image was seen; else, when it was asked")
+
+
+class LikenessPointOut(BaseModel):
+    at_s: float
+    value: float
+
+
+class LikenessOut(BaseModel):
+    """How much somebody looks like their official references, moment after moment."""
+
+    entity: DefectEntityOut
+    mean: float
+    curve: list[LikenessPointOut]
+
+
+# What a check that asks nothing to Claude is about.
+_CODE_OF = {
+    "duration": DefectCode.DURATION_MISMATCH,
+    "dialogue": DefectCode.DIALOGUE_MISMATCH,
+    "voice": DefectCode.WRONG_SPEAKER,
+    "identity": DefectCode.ID_DRIFT,
+    "style": DefectCode.STYLE_DRIFT,
+}
+
+
+class LookedAtOut(BaseModel):
+    """One thing the studio looked at in a clip."""
+
+    kind: str = Field(description="duration, extra_cut, dialogue, voice, identity, style, judge")
+    code: DefectCode | None = Field(description="What it would have been, had it been wrong")
+    shot: str | None
+    entity: DefectEntityOut | None
+    right: bool | None = Field(description="Null: it could not be told")
+    question: str | None = Field(description="As it was asked to Claude")
+    seen: str | None = Field(description="What was seen or heard instead")
+
+    @classmethod
+    def of(
+        cls, r: models.QcCheck, shots: Mapping[UUID, str], names: Mapping[UUID, str]
+    ) -> LookedAtOut:
+        code = r.details.get("code") or _CODE_OF.get(r.check_type)
+        return cls(
+            kind=r.check_type,
+            code=DefectCode(code) if code else None,
+            shot=shots.get(r.shot_id) if r.shot_id else None,
+            entity=DefectEntityOut(id=r.entity_id, name=names[r.entity_id])
+            if r.entity_id
+            else None,
+            right=r.passed,
+            question=r.details.get("question"),
+            seen=None if r.passed else r.details.get("seen") or r.details.get("heard"),
+        )
+
+
+class TakeReadingOut(BaseModel):
+    """What the studio read in a take, on the time of the clip (S15)."""
+
+    take_id: UUID
+    shots: list[ShotWindowOut]
+    likeness: list[LikenessOut] = Field(description="Empty without the service that measures it")
+    drift_below: float = Field(description="Under this, somebody does not look like themself")
+    looked_at: list[LookedAtOut]
+
+
+class LabVideoOut(BaseModel):
+    """A video of the Lab, seen from a clip of an episode."""
+
+    generation_id: UUID
+    asset: AssetOut
+    prompt: str
+    exploration: TakeOriginOut | None
+    from_here: bool = Field(description="Made from a shot of this clip")
+    misfit: Misfit | None = Field(description="Why it cannot be a take of this clip")
+    created_at: datetime
+
+
+class LabVideosOut(BaseModel):
+    unit_id: UUID
+    aspect: Aspect
+    duration_s: int
+    estimated_usd: float = Field(description="Checking one, as any clip; it is already made")
+    confirm_above_usd: float
+    videos: list[LabVideoOut] = Field(description="Those that fit first")
+
+
+def words_of(g: models.Generation) -> str:
+    """What a person asked for, names in place of the tags."""
+    if g.prompt_doc:
+        return PromptDoc.model_validate(g.prompt_doc).plain_text().strip()
+    return str(g.spec.get("prompt", ""))
+
+
+class AdoptIn(_In):
+    """A video of the Lab as a take of a clip."""
+
+    unit_id: UUID
+    generation_id: UUID
+    confirm_usd: float | None = Field(default=None, ge=0)
 
 
 class ReviewIn(_In):

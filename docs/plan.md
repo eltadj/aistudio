@@ -1910,7 +1910,9 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | POST | `/workflows/{id}/signal` | `pause`, `resume`, `cancel`, `amend`, `replace_reference`, `regenerate`, `set_mode` | L2-09 |
 | GET | `/generation-units/{id}` | Un clip tel qu’il serait généré maintenant : demande exacte, références et raisons, problèmes, prix | M4-04 |
 | PUT | `/generation-units/{id}/reference-overrides` | Surcharges manuelles du package de références `{overrides[]}` ; seul ce clip est recompilé | M4-04 |
-| POST | `/takes/adopt` | Adopter une génération du Lab comme prise `{unit_id, generation_id}` | M7-03 |
+| GET | `/takes/{id}/reading` | Ce que le studio a lu dans une prise, sur le temps du clip : plans, ressemblance de chacun, contrôles | M7-03 |
+| GET | `/generation-units/{id}/lab-videos` | Les vidéos du Lab que ce clip peut prendre, et pourquoi les autres non ; prix du contrôle | M7-03 |
+| POST | `/takes/adopt` | Adopter une génération du Lab comme prise `{unit_id, generation_id, confirm_usd}` | M7-03 |
 | GET | `/stream?universe_id=` | SSE étendu au Lab : `generation.updated`, `output.added`, `entity.updated`, `job.progress`, `autopilot.stopped` | U1-05 |
 
 La route `/chat` (existante) reçoit `{workspace, exploration_id?, episode_id?, selection, mode}`. La route `POST /universes/{id}/entities` (création canonique directe) reste disponible pour l’import et les scripts. L’interface passe par le brouillon puis par l’entrée au canon.
@@ -2798,7 +2800,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | --- | --- | --- |
 | M7-01 *(révisé)* | Boîte de validation S16 complète : onglets Références, Canon, Prises, Portes, Arrêts Autopilot ; raccourcis clavier, chips de raison | Playwright : 10 items de types mélangés traités au clavier seul. État : livré le 23 décembre 2026 |
 | M7-02 *(révisé)* | Notes par zone et temps sur une prise (composant de zone de L2-03) → défaut manuel → réparation | Une note crée un défaut et lance la réparation. État : livré le 23 décembre 2026 |
-| M7-03 *(révisé)* | Page de plan S15 : prises côte à côte, courbe de dérive, piste de défauts, tiroir de lignage, surcharges de références, « Adopter une génération du Lab » (`POST /takes/adopt`) | Requête exacte et références visibles pour chaque prise ; une génération adoptée passe par la QC et garde son lignage vers l’exploration |
+| M7-03 *(révisé)* | Page de plan S15 : prises côte à côte, courbe de dérive, piste de défauts, tiroir de lignage, surcharges de références, « Adopter une génération du Lab » (`POST /takes/adopt`) | Requête exacte et références visibles pour chaque prise ; une génération adoptée passe par la QC et garde son lignage vers l’exploration. État : livré le 23 décembre 2026 |
 | M7-04 *(révisé)* | Univers S12 : carte de l’histoire, chronologie du canon avec versions de capsule ; diffs de canon dans S16 | Fils ouverts affichés ; approbation d’un diff |
 | M7-05 *(révisé)* | Page des coûts : par jour, espace (Lab, production), modèle, épisode, exploration | Totaux identiques à `cost_ledger` |
 

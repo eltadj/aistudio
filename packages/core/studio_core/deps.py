@@ -27,6 +27,7 @@ from studio_core.lab.runner import LabDeps
 from studio_core.lab.voices import VoiceStudio
 from studio_core.perception.identity import Tracker
 from studio_core.perception.speech import Transcriber
+from studio_core.production.adoption import Adoption
 from studio_core.production.compile import EpisodeCompiler
 from studio_core.production.enrich import Enrichment
 from studio_core.production.montage import MontageService
@@ -144,6 +145,9 @@ class StudioDeps(LabDeps):
         if self.qc is None:
             raise ConfigError("the configuration of the checks was not given to this process")
         return TakeNotes(session, self.takes(session), self.qc.repair)
+
+    def adoption(self, session: AsyncSession) -> Adoption:
+        return Adoption(session, self)
 
     def perception(self) -> Perception:
         return Perception(self)

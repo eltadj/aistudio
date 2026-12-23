@@ -1,6 +1,7 @@
 "use client";
 
 import { FlaskConical, Pause, Play, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { MediaCard } from "@/components/media/media-card";
@@ -16,6 +17,7 @@ import {
   type StoryboardShot,
   clipName,
   seconds,
+  shotHref,
   shotNumber,
 } from "@/lib/episode";
 import {
@@ -174,7 +176,16 @@ export function ShotInspector({
       className="flex flex-col gap-5 rounded-card bg-panel p-5"
     >
       <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">Plan {number}</h2>
+        <h2 className="text-lg font-semibold">
+          <Link
+            href={shotHref(episodeId, s.id)}
+            data-testid="open-shot"
+            title="Ses prises, leurs défauts et leurs références"
+            className="underline-offset-4 hover:underline"
+          >
+            Plan {number}
+          </Link>
+        </h2>
         <p className="text-sm text-ink-muted">
           {s.unit_key ? clipName(s.unit_key) : ""} · {seconds(s.shot.duration_s)}
         </p>

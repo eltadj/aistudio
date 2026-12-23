@@ -174,6 +174,12 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   is right, `wontfix` is « ce n’est pas un défaut » and no longer counts. Screen `production/note-panel.tsx`, which the viewer opens in
   place of the zone tool when `MediaItem.take` is set; the viewer opens on a comparison, a zone or a moment with `ViewerStart`.
   One stream carries the notices of every universe (`STREAM_URL`); the drawer and the toasts keep to the one on screen (`isHere`).
+- A shot and its takes (M7-03, S15): `/e/{episode}/shot/{shot}` (`production/shot-screen.tsx`, `shotHref`, the take picked in
+  `?take=`): each take on its own time (`take-timeline.tsx`: shots, defects, likeness; words and geometry in `lib/reading.ts`), fed by
+  `production/readings.py` (`GET /takes/{id}/reading`). « Adopter une vidéo du Lab » (`production/adoption.py`, `adopt-video.tsx`)
+  makes a take of a Lab generation: nothing is filmed, it is checked like the others and keeps its story (`TakeOut.adopted_from`).
+  How a generation was made (prompt, request, hash) is `components/lab/origin.tsx`, everywhere. Lines of a chart use `series-1` to
+  `series-4` in that order, always named, with their table.
 - « À valider » (M7-01, S16): one queue read from the database, never stored: `studio_core/review.py` (`ReviewQueue`, kinds
   in the order they are asked), route `routers/review.py` (`GET /review-queue`, `/counts` for the rail and the home). Decisions
   keep their own routes. Screen `components/review`: one panel per kind over the same `Decision` bar (keys, reasons, the

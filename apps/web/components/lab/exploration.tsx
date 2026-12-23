@@ -8,6 +8,7 @@ import {
   Check,
   Clapperboard,
   Columns2,
+  Film,
   Shuffle,
   X,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import { Splitter } from "@/components/ui/splitter";
 import { useCapsuleBoard, useLastBuild } from "@/lib/capsule-queries";
 import { STAGE_WIDTH } from "@/lib/frame";
 import { isConducting } from "@/lib/autopilot";
+import { shotHref, shotNumber } from "@/lib/episode";
 import { useAutopilot } from "@/lib/autopilot-queries";
 import { journeyFacts } from "@/lib/journey-next";
 import {
@@ -891,6 +893,17 @@ export function ExplorationScreen({
                 {EXPLORATION_KIND_LABELS[e.kind]}
                 {archived && " · archivé"}
               </p>
+            )}
+            {e?.shot && (
+              <Button asChild variant="ghost" size="sm" data-testid="back-to-shot">
+                <Link
+                  href={shotHref(e.shot.episode_id, e.shot.id)}
+                  title="Le plan d’où vient cette exploration : une vidéo d’ici peut y être adoptée"
+                >
+                  <Film aria-hidden="true" />
+                  Revenir au plan {shotNumber(e.shot.key)}
+                </Link>
+              </Button>
             )}
             {e && (
               <Button

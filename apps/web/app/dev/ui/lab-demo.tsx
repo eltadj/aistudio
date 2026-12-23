@@ -78,6 +78,7 @@ export function exploration(
     pinned_refs: [],
     cover_asset_id: null,
     concept_asset_id: null,
+    shot: null,
     step: null,
     generations: 0,
     cost_usd: 0,

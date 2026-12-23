@@ -93,6 +93,14 @@ async def move(
         )
     before, take.status = take.status, to
     await session.flush()
+    await told(session, take, universe_id=universe_id, episode_id=episode_id)
+    log.info("take.moved", take_id=str(take.id), before=before, status=to)
+
+
+async def told(
+    session: AsyncSession, take: models.Take, *, universe_id: UUID, episode_id: UUID
+) -> None:
+    """The console reads this take again, once the session commits."""
     await publish(
         session,
         StreamEvent(
@@ -102,11 +110,10 @@ async def move(
                 "take_id": str(take.id),
                 "unit_id": str(take.unit_id),
                 "episode_id": str(episode_id),
-                "status": to,
+                "status": take.status,
             },
         ),
     )
-    log.info("take.moved", take_id=str(take.id), before=before, status=to)
 
 
 async def follow_job(session: AsyncSession, generation: models.Generation) -> None:
@@ -130,4 +137,4 @@ async def follow_job(session: AsyncSession, generation: models.Generation) -> No
     )
 
 
-__all__ = ["TRANSITIONS", "UNDER_WAY", "WATCHABLE", "TakeStatus", "follow_job", "move"]
+__all__ = ["TRANSITIONS", "UNDER_WAY", "WATCHABLE", "TakeStatus", "follow_job", "move", "told"]

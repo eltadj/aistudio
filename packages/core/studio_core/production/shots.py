@@ -149,6 +149,7 @@ async def open_in_lab(
         brief=Brief(
             prompt=await shot_prompt(session, ShotIR.model_validate(shot.shot_ir)),
             asset_ids=[m.asset.id for m in images.values()],
+            shot_id=shot.id,
         ),
     )
 

@@ -104,6 +104,11 @@ export function episodeHref(id: string, media?: "image" | "video" | "audio"): st
   return `/e/${id}?tab=${media === "video" ? "clips" : "storyboard"}`;
 }
 
+/** The page of a shot (S15): its takes side by side; `take`: the one shown in detail. */
+export function shotHref(episodeId: string, shotId: string, takeId?: string): string {
+  return `/e/${episodeId}/shot/${shotId}${takeId ? `?take=${takeId}` : ""}`;
+}
+
 /** What a closed episode no longer lets change. */
 export function isClosed(episode: Pick<Episode, "status">): boolean {
   return ["publishing", "published", "abandoned"].includes(episode.status);

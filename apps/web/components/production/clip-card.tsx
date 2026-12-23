@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, CircleAlert, Clock, LoaderCircle, MessageSquareWarning, X } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { MediaCard } from "@/components/media/media-card";
 import { Zoomable } from "@/components/media/zoomable";
@@ -15,6 +16,7 @@ import {
   type Take,
   clipName,
   seconds,
+  shotHref,
   shotNumber,
   shotsLabel,
   takeWorking,
@@ -150,20 +152,25 @@ export function ClipCard({
         {plan.length > 0 && (
           <ol className="flex flex-wrap gap-3" aria-label={`Storyboard, ${name}`}>
             {plan.map((shot) => (
-              <li
-                key={shot.id}
-                className="flex w-20 flex-col gap-1 text-xs"
-                title={shot.shot.description}
-              >
-                <Thumb
-                  src={shot.image ? srcOf(shot.image.thumbnail_asset_id ?? shot.image.id) : null}
-                  alt=""
-                  seed={shot.id}
-                  ratio={aspect}
-                  label={String(shotNumber(shot.key))}
-                  className="w-full"
-                />
-                <span className="text-ink-muted">Plan {shotNumber(shot.key)}</span>
+              <li key={shot.id} className="w-20 text-xs">
+                <Link
+                  href={shotHref(unit.episode_id, shot.id)}
+                  data-testid="open-shot"
+                  title={`Plan ${shotNumber(shot.key)} : ${shot.shot.description}`}
+                  className="group flex flex-col gap-1 rounded-chip"
+                >
+                  <Thumb
+                    src={shot.image ? srcOf(shot.image.thumbnail_asset_id ?? shot.image.id) : null}
+                    alt=""
+                    seed={shot.id}
+                    ratio={aspect}
+                    label={String(shotNumber(shot.key))}
+                    className="w-full"
+                  />
+                  <span className="text-ink-muted underline-offset-2 group-hover:text-ink group-hover:underline">
+                    Plan {shotNumber(shot.key)}
+                  </span>
+                </Link>
               </li>
             ))}
           </ol>

@@ -40,6 +40,7 @@ const SECTIONS = [
   "episode-chat",
   "episode-shots",
   "episode-repairs",
+  "shot-takes",
   "episode-montage",
   "episode-export",
   "start-form",
@@ -78,15 +79,17 @@ for (const id of SECTIONS) {
         )
         .toBe(true);
     }
-    if (id === "prompt-editor") {
-      // The editors draw their content once mounted.
+    // The editors draw their content once mounted.
+    const pills = { "prompt-editor": 4, "episode-script": 1 }[id as string];
+    if (pills) {
       await expect(
-        page.getByTestId("section-prompt-editor").locator('[data-slot="mention-pill"]'),
-      ).toHaveCount(4);
+        page.getByTestId(`section-${id}`).locator('[data-slot="mention-pill"]'),
+      ).toHaveCount(pills);
     }
     if (
       id === "library" ||
       id === "lab-explorations" ||
+      id === "shot-takes" ||
       id.startsWith("episode") ||
       id.startsWith("journey-") ||
       id.startsWith("capsule-")

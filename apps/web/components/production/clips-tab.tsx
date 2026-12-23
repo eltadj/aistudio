@@ -3,16 +3,7 @@
 import { Check, RefreshCw, X } from "lucide-react";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  type Episode,
-  TAKE_LABELS,
-  type Take,
-  clipName,
-  isClosed,
-  shownTake,
-  takeWorking,
-  theClip,
-} from "@/lib/episode";
+import { type Episode, type Take, isClosed, shownTake, takeWorking, theClip } from "@/lib/episode";
 import {
   useClips,
   useJudgeDefect,
@@ -20,8 +11,8 @@ import {
   useReviewTakes,
   useStoryboard,
 } from "@/lib/episode-queries";
-import { assetMedia } from "@/lib/lab";
-import { isClean, isNotable } from "@/lib/quality";
+import { isClean } from "@/lib/quality";
+import { takeFilms } from "@/lib/reading";
 import { useViewer } from "@/lib/viewer";
 import { ChangeRequest } from "./change-request";
 import { ClipCard } from "./clip-card";
@@ -42,28 +33,11 @@ export function ClipsTab({ episode }: { episode: Episode }) {
     const lines = new Map(
       (board.data?.shots ?? []).map((s) => [s.key, s.lines.map((l) => l.line)]),
     );
-    return clips.flatMap((c) =>
-      c.takes.flatMap((t) =>
-        t.clip
-          ? [
-              {
-                ...assetMedia(
-                  t.clip,
-                  `${clipName(c.unit.key)}, ${TAKE_LABELS[t.status].toLowerCase()}`,
-                ),
-                id: t.id,
-                take:
-                  !readOnly && isNotable(t)
-                    ? {
-                        id: t.id,
-                        episodeId: episode.id,
-                        lines: c.unit.shots.flatMap((k) => lines.get(k) ?? []),
-                      }
-                    : null,
-              },
-            ]
-          : [],
-      ),
+    return takeFilms(
+      clips,
+      (c) => c.unit.shots.flatMap((k) => lines.get(k) ?? []),
+      episode.id,
+      readOnly,
     );
   }, [clips, board.data, episode.id, readOnly]);
   const decide = (take: Take, verdict: "accept" | "reject") =>

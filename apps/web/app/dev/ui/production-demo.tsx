@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Flame, RefreshCw, Wrench } from "lucide-react";
 import { useState } from "react";
 import { EpisodeHero } from "@/components/home/home-screen";
+import { AdoptChoice } from "@/components/production/adopt-video";
 import { ClipCard } from "@/components/production/clip-card";
 import { NotePanel } from "@/components/production/note-panel";
 import { EpisodeCard } from "@/components/production/episode-card";
@@ -18,6 +19,7 @@ import { CanonChanges, ConflictCard, ScriptSkeleton } from "@/components/product
 import { ShotCard } from "@/components/production/shot-card";
 import { ShotReferences } from "@/components/production/shot-references";
 import { StoryEditor } from "@/components/production/story-editor";
+import { LookedAt, TakeColumn } from "@/components/production/take-column";
 import { Button } from "@/components/ui/button";
 import type { CanonEvent } from "@/lib/canon";
 import type {
@@ -32,6 +34,7 @@ import type {
   Take,
 } from "@/lib/episode";
 import type { Defect, RepairOption } from "@/lib/quality";
+import type { LabVideo, LookedAt as Check, TakeReading } from "@/lib/reading";
 import { NO_ZONE, type Zone } from "@/lib/zone";
 import { asset, fingerprint } from "./lab-demo";
 
@@ -248,6 +251,7 @@ export const take = (status: Take["status"], over: Partial<Take> = {}): Take => 
   confidence: null,
   defects: [],
   repairs: null,
+  adopted_from: null,
   kept_by: null,
   error: null,
   created_by: "creator",
@@ -499,6 +503,129 @@ export function EpisodeRepairsDemo() {
           />
         </div>
         <NoteDemo />
+      </div>
+    </div>
+  );
+}
+
+const READING: TakeReading = {
+  take_id: "take",
+  shots: [
+    { shot: "ep14.sh01", start_s: 0, end_s: 5, seen: true },
+    { shot: "ep14.sh02", start_s: 5, end_s: 10, seen: true },
+    { shot: "ep14.sh03", start_s: 10, end_s: 15, seen: true },
+  ],
+  likeness: [
+    { entity: { id: "mira", name: "Mira" }, mean: 0.86, curve: likeness([91, 90, 88, 86, 84, 83]) },
+    { entity: { id: "gus", name: "Gus" }, mean: 0.7, curve: likeness([88, 87, 52, 48, 71, 82]) },
+  ],
+  drift_below: 0.6,
+  looked_at: [
+    looked({ code: "MISSING_ENTITY", right: false, entity: { id: "gus", name: "Gus" } }),
+    looked({ code: "MISSING_ENTITY", entity: { id: "mira", name: "Mira" }, shot: "ep14.sh01" }),
+    looked({ code: "ARTIFACT", right: null, shot: "ep14.sh03" }),
+    looked({ kind: "duration", code: "DURATION_MISMATCH", shot: null, question: null }),
+    looked({ kind: "dialogue", code: "DIALOGUE_MISMATCH", shot: "ep14.sh01", question: null }),
+    looked({ kind: "extra_cut", code: null, shot: null, question: null }),
+  ],
+};
+function likeness(hundredths: number[]) {
+  return hundredths.map((value, i) => ({ at_s: 1 + i * 2.6, value: value / 100 }));
+}
+function looked(over: Partial<Check>): Check {
+  return {
+    kind: "judge",
+    code: null,
+    shot: "ep14.sh02",
+    entity: null,
+    right: true,
+    question: "Is Gus visible next to the machine?",
+    seen: over.right === false ? "Personne à côté de la machine." : null,
+    ...over,
+  };
+}
+const filmed = (n: number) => ({
+  ...asset(`film-${n}`, 720, 1280),
+  kind: "video" as const,
+  mime: "video/mp4",
+  duration_ms: 15000,
+  thumbnail_asset_id: `still-${n}`,
+});
+const labVideo = (n: number, over: Partial<LabVideo> = {}): LabVideo => ({
+  generation_id: `lab-${n}`,
+  asset: filmed(n),
+  prompt: "Gus roule jusqu’au séchoir et lève les yeux.",
+  exploration: { id: "x", title: "Épisode 14, plan 2" },
+  from_here: false,
+  misfit: null,
+  created_at: AT,
+  ...over,
+});
+
+/** S15, a shot: two takes on their own time, what was checked, and the videos of the Lab that
+ * can become one (M7-03). */
+export function ShotTakesDemo() {
+  const [selected, setSelected] = useState(1);
+  const takes: Take[] = [
+    take("needs_review", {
+      id: "take-2",
+      clip: filmed(1),
+      cost_usd: 0.01,
+      checked: true,
+      confidence: 0.96,
+      adopted_from: { id: "x", title: "Épisode 14, plan 2" },
+    }),
+    take("needs_review", {
+      id: "take-1",
+      clip: filmed(0),
+      checked: true,
+      confidence: 0.2,
+      defects: [defect(), NOTE, HAND],
+    }),
+  ];
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="grid gap-4 lg:grid-cols-2">
+        {takes.map((t, i) => (
+          <TakeColumn
+            key={t.id}
+            take={t}
+            number={takes.length - i}
+            aspect="9 / 16"
+            shot="ep14.sh02"
+            reading={i === 0 ? { ...READING, likeness: [] } : READING}
+            selected={selected === i}
+            srcOf={srcOf}
+            onSelect={() => setSelected(i)}
+            onJudge={noop}
+            actions={<Button variant="outline">Garder</Button>}
+          />
+        ))}
+      </div>
+      <div className="grid gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <div className="rounded-card bg-panel p-5">
+          <LookedAt reading={{ ...READING, likeness: [] }} />
+        </div>
+        <div className="rounded-card bg-panel p-5">
+          <AdoptChoice
+            offer={{
+              unit_id: "unit",
+              aspect: "9:16",
+              duration_s: 15,
+              estimated_usd: 0.03,
+              confirm_above_usd: 0.5,
+              videos: [
+                labVideo(1, { from_here: true }),
+                labVideo(2),
+                labVideo(0, { misfit: "length", asset: { ...filmed(0), duration_ms: 6000 } }),
+              ],
+            }}
+            srcOf={srcOf}
+            pending={false}
+            error={null}
+            onAdopt={noop}
+          />
+        </div>
       </div>
     </div>
   );

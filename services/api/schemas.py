@@ -926,6 +926,14 @@ class ExplorationPatch(_In):
     )
 
 
+class ShotPlaceOut(BaseModel):
+    """A shot of an episode, and where it is."""
+
+    id: UUID
+    key: str = Field(description="ep14.sh04")
+    episode_id: UUID
+
+
 class ExplorationOut(BaseModel):
     id: UUID
     universe_id: UUID
@@ -947,6 +955,7 @@ class ExplorationOut(BaseModel):
     concept_asset_id: UUID | None = Field(
         description="The entity's main image: the concept chosen in the journey (step 6)"
     )
+    shot: ShotPlaceOut | None = Field(description="The shot it was opened from")
     created_at: datetime
     updated_at: datetime
 
@@ -969,6 +978,9 @@ class ExplorationOut(BaseModel):
             cost_usd=float(summary.cost_usd),
             cover_asset_id=summary.cover_asset_id,
             concept_asset_id=summary.concept_asset_id,
+            shot=ShotPlaceOut(id=s.id, key=s.key, episode_id=s.episode_id)
+            if (s := summary.shot)
+            else None,
             created_at=e.created_at,
             updated_at=e.updated_at,
         )

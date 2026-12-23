@@ -1,6 +1,6 @@
 """The takes of a clip: what the studio found in them, and what a person makes of them
-(docs/plan.md 15 and 16; tickets M5-08, M6-07). Keeping, refusing and repairing are a person's:
-an agent gets 403."""
+(docs/plan.md 15 and 16; tickets M5-08, M6-07, M7-03). Keeping, refusing, repairing and adopting
+are a person's: an agent gets 403."""
 
 from __future__ import annotations
 
@@ -18,21 +18,34 @@ from services.api.deps import HumanDep, LauncherDep, SessionDep, UiConfigDep, re
 from services.api.idempotency import IdempotencyDep
 from services.api.launching import check_launch
 from services.api.production_schemas import (
+    AdoptIn,
+    DefectEntityOut,
     DefectOut,
     DefectPatch,
+    LabVideoOut,
+    LabVideosOut,
+    LikenessOut,
+    LikenessPointOut,
+    LookedAtOut,
     NoteIn,
     RepairIn,
     RepairOptionOut,
     RepairsOut,
     ReviewIn,
+    ShotWindowOut,
+    TakeOriginOut,
     TakeOut,
+    TakeReadingOut,
     TakeRepairOut,
+    words_of,
 )
+from services.api.schemas import AssetOut
 from services.api.studio import StudioDep, nudge, wake
 from studio_core.db import models
 from studio_core.deps import StudioDeps
 from studio_core.errors import InvalidInput
 from studio_core.perception.verdict import counts
+from studio_core.production.readings import reading_of
 from studio_core.production.script import episode_row
 from studio_core.production.shots import shot_of
 
@@ -100,6 +113,13 @@ async def takes_out(
         .order_by(v.created_at)
     ):
         kept[item_id] = reviewer
+    x = models.Exploration
+    from_lab = [t.generation_id for t in takes if t.operator == "adopt"]
+    origins: dict[UUID, models.Exploration] = {}
+    for generation_id, exploration in await session.execute(
+        select(g.id, x).join(x, x.id == g.exploration_id).where(g.id.in_(from_lab))
+    ):
+        origins[generation_id] = exploration
     config = deps.qc.verdict if deps.qc else None
 
     def sure(x: models.Defect) -> bool:
@@ -115,6 +135,7 @@ async def takes_out(
             unseen=unseen[t.id],
             defects=[DefectOut.of(x, shots, names, sure=sure(x)) for x in found[t.id]],
             repairs=repairs.get(t.id),
+            origin=origins.get(t.generation_id),
             kept_by=kept.get(t.id) if t.status == "accepted" else None,
         )
         for t in takes
@@ -147,6 +168,96 @@ async def shot_takes(shot_id: UUID, session: SessionDep, deps: StudioDep) -> lis
 @router.get("/takes/{take_id}", response_model=TakeOut)
 async def get_take(take_id: UUID, session: SessionDep, deps: StudioDep) -> TakeOut:
     return await _take_out(session, deps, await deps.takes(session).get(take_id))
+
+
+@router.get("/takes/{take_id}/reading", response_model=TakeReadingOut)
+async def get_reading(take_id: UUID, session: SessionDep, deps: StudioDep) -> TakeReadingOut:
+    """What the studio looked at in this take, and how everybody holds along the clip."""
+    take = await deps.takes(session).get(take_id)
+    unit = await deps.compiler(session).unit(take.unit_id)
+    found = await reading_of(session, take, unit)
+    assert deps.qc is not None
+    sh, e = models.Shot, models.Entity
+    shots = dict(
+        (await session.execute(select(sh.id, sh.key).where(sh.id.in_(unit.shot_ids)))).all()
+    )
+    about = {r.entity_id for r in found.looked_at if r.entity_id is not None}
+    names = dict((await session.execute(select(e.id, e.name).where(e.id.in_(about)))).all())
+    return TakeReadingOut(
+        take_id=take.id,
+        shots=[
+            ShotWindowOut(shot=w.shot_id, start_s=w.start_s, end_s=w.end_s, seen=w.cut_seen)
+            for w in found.windows
+        ],
+        likeness=[
+            LikenessOut(
+                entity=DefectEntityOut(id=k.entity_id, name=names[k.entity_id]),
+                mean=k.mean,
+                curve=[LikenessPointOut(at_s=at, value=value) for at, value in k.curve],
+            )
+            for k in found.likeness
+        ],
+        drift_below=deps.qc.identity.drift_below,
+        looked_at=[LookedAtOut.of(r, shots, names) for r in found.looked_at],
+    )
+
+
+@router.get("/generation-units/{unit_id}/lab-videos", response_model=LabVideosOut)
+async def lab_videos(
+    unit_id: UUID, session: SessionDep, deps: StudioDep, ui: UiConfigDep
+) -> LabVideosOut:
+    """The videos of the Lab this clip could take, and the price of checking one."""
+    found = await deps.adoption(session).videos(unit_id)
+    return LabVideosOut(
+        unit_id=unit_id,
+        aspect=found.unit.aspect,
+        duration_s=found.unit.duration_s,
+        estimated_usd=float(found.usd),
+        confirm_above_usd=float(ui.confirm_above_usd),
+        videos=[
+            LabVideoOut(
+                generation_id=v.generation.id,
+                asset=AssetOut.of(v.asset),
+                prompt=words_of(v.generation),
+                exploration=None
+                if v.exploration is None
+                else TakeOriginOut(id=v.exploration.id, title=v.exploration.title),
+                from_here=v.from_here,
+                misfit=v.misfit,
+                created_at=v.generation.created_at,
+            )
+            for v in found.videos
+        ],
+    )
+
+
+@router.post("/takes/adopt", status_code=202, response_model=TakeOut)
+async def adopt(
+    body: AdoptIn,
+    session: SessionDep,
+    deps: StudioDep,
+    ui: UiConfigDep,
+    launcher: LauncherDep,
+    user: HumanDep,
+    idem: IdempotencyDep,
+) -> JSONResponse:
+    """A video of the Lab becomes a take of a clip: nothing is filmed, it is checked like the
+    others, and it keeps its exploration, its request and its references."""
+    if (replay := await idem.replay(session)) is not None:
+        return replay
+    adoption = deps.adoption(session)
+    unit = await deps.compiler(session).unit(body.unit_id)
+    estimate = await deps.guard.estimate_usd(
+        (await adoption.videos(body.unit_id)).usd,
+        confirm_above_usd=ui.confirm_above_usd,
+        scope="episode",
+        episode_id=unit.episode_id,
+    )
+    check_launch(estimate, body.confirm_usd)
+    take = await adoption.adopt(body.unit_id, body.generation_id, by=user)
+    done = await idem.respond(session, 202, await _take_out(session, deps, take))
+    await wake(session, launcher, deps, unit.episode_id, idem=idem)
+    return done
 
 
 @router.post("/takes/{take_id}/notes", status_code=201, response_model=DefectOut)

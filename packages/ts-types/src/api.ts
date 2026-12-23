@@ -1892,6 +1892,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/generation-units/{unit_id}/lab-videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lab Videos
+         * @description The videos of the Lab this clip could take, and the price of checking one.
+         */
+        get: operations["lab_videos_api_v1_generation_units__unit_id__lab_videos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/generation-units/{unit_id}/reference-overrides": {
         parameters: {
             query?: never;
@@ -2308,6 +2328,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/takes/adopt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adopt
+         * @description A video of the Lab becomes a take of a clip: nothing is filmed, it is checked like the
+         *     others, and it keeps its exploration, its request and its references.
+         */
+        post: operations["adopt_api_v1_takes_adopt_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/takes/{take_id}": {
         parameters: {
             query?: never;
@@ -2340,6 +2381,26 @@ export interface paths {
          *     then repair.
          */
         post: operations["add_note_api_v1_takes__take_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/takes/{take_id}/reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Reading
+         * @description What the studio looked at in this take, and how everybody holds along the clip.
+         */
+        get: operations["get_reading_api_v1_takes__take_id__reading_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2762,6 +2823,24 @@ export interface components {
             visible: boolean;
         };
         /**
+         * AdoptIn
+         * @description A video of the Lab as a take of a clip.
+         */
+        AdoptIn: {
+            /** Confirm Usd */
+            confirm_usd?: number | null;
+            /**
+             * Generation Id
+             * Format: uuid
+             */
+            generation_id: string;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+        };
+        /**
          * AnomalyRecorded
          * @description Assumed exception to a lint rule (e.g. "dryer 7").
          */
@@ -3116,6 +3195,8 @@ export interface components {
             /** Asset Ids */
             asset_ids?: string[];
             prompt?: components["schemas"]["PromptDoc"];
+            /** Shot Id */
+            shot_id?: string | null;
             /** Wearer Id */
             wearer_id?: string | null;
         };
@@ -3480,7 +3561,7 @@ export interface components {
              */
             entity_id: string;
             /** @description The clip of an episode it was read in */
-            from_take: components["schemas"]["TakeOriginOut"] | null;
+            from_take: components["schemas"]["services__api__schemas__TakeOriginOut"] | null;
             /**
              * Id
              * Format: uuid
@@ -5450,6 +5531,8 @@ export interface components {
             mode: "director" | "copilot" | "autopilot";
             /** Pinned Refs */
             pinned_refs: components["schemas"]["ReferenceItem"][];
+            /** @description The shot it was opened from */
+            shot: components["schemas"]["ShotPlaceOut"] | null;
             /**
              * Status
              * @enum {string}
@@ -6568,6 +6651,63 @@ export interface components {
              */
             type: "KnowledgeGained";
         };
+        /**
+         * LabVideoOut
+         * @description A video of the Lab, seen from a clip of an episode.
+         */
+        LabVideoOut: {
+            asset: components["schemas"]["AssetOut"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            exploration: components["schemas"]["services__api__production_schemas__TakeOriginOut"] | null;
+            /**
+             * From Here
+             * @description Made from a shot of this clip
+             */
+            from_here: boolean;
+            /**
+             * Generation Id
+             * Format: uuid
+             */
+            generation_id: string;
+            /**
+             * Misfit
+             * @description Why it cannot be a take of this clip
+             */
+            misfit: ("shape" | "length") | null;
+            /** Prompt */
+            prompt: string;
+        };
+        /** LabVideosOut */
+        LabVideosOut: {
+            /**
+             * Aspect
+             * @enum {string}
+             */
+            aspect: "9:16" | "16:9" | "1:1" | "4:3" | "3:4" | "21:9";
+            /** Confirm Above Usd */
+            confirm_above_usd: number;
+            /** Duration S */
+            duration_s: number;
+            /**
+             * Estimated Usd
+             * @description Checking one, as any clip; it is already made
+             */
+            estimated_usd: number;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+            /**
+             * Videos
+             * @description Those that fit first
+             */
+            videos: components["schemas"]["LabVideoOut"][];
+        };
         /** LedgerTotalOut */
         LedgerTotalOut: {
             /**
@@ -6684,6 +6824,24 @@ export interface components {
              * @description Most used first
              */
             tags: components["schemas"]["TagCountOut"][];
+        };
+        /**
+         * LikenessOut
+         * @description How much somebody looks like their official references, moment after moment.
+         */
+        LikenessOut: {
+            /** Curve */
+            curve: components["schemas"]["LikenessPointOut"][];
+            entity: components["schemas"]["DefectEntityOut"];
+            /** Mean */
+            mean: number;
+        };
+        /** LikenessPointOut */
+        LikenessPointOut: {
+            /** At S */
+            at_s: number;
+            /** Value */
+            value: number;
         };
         /** LimitsOut */
         LimitsOut: {
@@ -7065,6 +7223,37 @@ export interface components {
              * @description What the character has on at the end of the story so far
              */
             worn: boolean;
+        };
+        /**
+         * LookedAtOut
+         * @description One thing the studio looked at in a clip.
+         */
+        LookedAtOut: {
+            /** @description What it would have been, had it been wrong */
+            code: components["schemas"]["DefectCode"] | null;
+            entity: components["schemas"]["DefectEntityOut"] | null;
+            /**
+             * Kind
+             * @description duration, extra_cut, dialogue, voice, identity, style, judge
+             */
+            kind: string;
+            /**
+             * Question
+             * @description As it was asked to Claude
+             */
+            question: string | null;
+            /**
+             * Right
+             * @description Null: it could not be told
+             */
+            right: boolean | null;
+            /**
+             * Seen
+             * @description What was seen or heard instead
+             */
+            seen: string | null;
+            /** Shot */
+            shot: string | null;
         };
         /** MentionOut */
         MentionOut: {
@@ -8940,6 +9129,41 @@ export interface components {
              */
             temporary: boolean;
         };
+        /**
+         * ShotPlaceOut
+         * @description A shot of an episode, and where it is.
+         */
+        ShotPlaceOut: {
+            /**
+             * Episode Id
+             * Format: uuid
+             */
+            episode_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Key
+             * @description ep14.sh04
+             */
+            key: string;
+        };
+        /** ShotWindowOut */
+        ShotWindowOut: {
+            /** End S */
+            end_s: number;
+            /**
+             * Seen
+             * @description Its change of image was seen; else, when it was asked
+             */
+            seen: boolean;
+            /** Shot */
+            shot: string;
+            /** Start S */
+            start_s: number;
+        };
         /** SimilarEstimateOut */
         SimilarEstimateOut: {
             /** Blocking */
@@ -9562,40 +9786,10 @@ export interface components {
             /** Tag */
             tag: string;
         };
-        /**
-         * TakeOriginOut
-         * @description The shot of an episode a reference comes from (M8-05).
-         */
-        TakeOriginOut: {
-            /** At S */
-            at_s: number;
-            /**
-             * Clip Id
-             * Format: uuid
-             */
-            clip_id: string;
-            /**
-             * Episode Id
-             * Format: uuid
-             */
-            episode_id: string;
-            /** Episode Number */
-            episode_number: number;
-            /** Shot */
-            shot: string;
-            /**
-             * Shot Id
-             * Format: uuid
-             */
-            shot_id: string;
-            /**
-             * Take Id
-             * Format: uuid
-             */
-            take_id: string;
-        };
         /** TakeOut */
         TakeOut: {
+            /** @description Filmed in the Lab, there */
+            adopted_from: components["schemas"]["services__api__production_schemas__TakeOriginOut"] | null;
             /**
              * Checked
              * @description The studio read this clip
@@ -9662,6 +9856,31 @@ export interface components {
              * @description What could not be checked, and why
              */
             unseen: string[];
+        };
+        /**
+         * TakeReadingOut
+         * @description What the studio read in a take, on the time of the clip (S15).
+         */
+        TakeReadingOut: {
+            /**
+             * Drift Below
+             * @description Under this, somebody does not look like themself
+             */
+            drift_below: number;
+            /**
+             * Likeness
+             * @description Empty without the service that measures it
+             */
+            likeness: components["schemas"]["LikenessOut"][];
+            /** Looked At */
+            looked_at: components["schemas"]["LookedAtOut"][];
+            /** Shots */
+            shots: components["schemas"]["ShotWindowOut"][];
+            /**
+             * Take Id
+             * Format: uuid
+             */
+            take_id: string;
         };
         /**
          * TakeRepairOut
@@ -10263,6 +10482,51 @@ export interface components {
              * @description No longer approved
              */
             removed: components["schemas"]["AssetOut"][];
+        };
+        /**
+         * TakeOriginOut
+         * @description The exploration of the Lab a take was adopted from.
+         */
+        services__api__production_schemas__TakeOriginOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * TakeOriginOut
+         * @description The shot of an episode a reference comes from (M8-05).
+         */
+        services__api__schemas__TakeOriginOut: {
+            /** At S */
+            at_s: number;
+            /**
+             * Clip Id
+             * Format: uuid
+             */
+            clip_id: string;
+            /**
+             * Episode Id
+             * Format: uuid
+             */
+            episode_id: string;
+            /** Episode Number */
+            episode_number: number;
+            /** Shot */
+            shot: string;
+            /**
+             * Shot Id
+             * Format: uuid
+             */
+            shot_id: string;
+            /**
+             * Take Id
+             * Format: uuid
+             */
+            take_id: string;
         };
     };
     responses: never;
@@ -15232,6 +15496,48 @@ export interface operations {
             };
         };
     };
+    lab_videos_api_v1_generation_units__unit_id__lab_videos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabVideosOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     set_reference_overrides_api_v1_generation_units__unit_id__reference_overrides_put: {
         parameters: {
             query?: never;
@@ -16164,6 +16470,53 @@ export interface operations {
             };
         };
     };
+    adopt_api_v1_takes_adopt_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdoptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     get_take_api_v1_takes__take_id__get: {
         parameters: {
             query?: never;
@@ -16231,6 +16584,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DefectOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_reading_api_v1_takes__take_id__reading_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                take_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakeReadingOut"];
                 };
             };
             /** @description Client error */

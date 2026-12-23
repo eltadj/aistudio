@@ -40,6 +40,8 @@ class Brief(BaseModel):
     asset_ids: list[UUID] = Field(default_factory=list, max_length=20)
     # A new outfit (L2-02): the character who wears it; its references join their capsule.
     wearer_id: UUID | None = None
+    # A scene opened from a shot of an episode (M7-03): what it films can come back as a take.
+    shot_id: UUID | None = None
 
 
 # Kinds that can wear an outfit.
@@ -77,6 +79,7 @@ class ExplorationSummary:
     cost_usd: Decimal
     cover_asset_id: UUID | None
     concept_asset_id: UUID | None = None  # the entity's main image: the concept chosen in S5
+    shot: models.Shot | None = None  # the shot of an episode it was opened from (M7-03)
 
 
 def _poster(meta: Mapping[str, Any]) -> UUID | None:
@@ -308,6 +311,17 @@ class ExplorationService:
             if entity_ids
             else {}
         )
+        opened = {r.id: UUID(str(r.brief["shot_id"])) for r in rows if r.brief.get("shot_id")}
+        shots = (
+            {
+                s.id: s
+                for s in await self.session.scalars(
+                    select(models.Shot).where(models.Shot.id.in_(opened.values()))
+                )
+            }
+            if opened
+            else {}
+        )
         return [
             ExplorationSummary(
                 exploration=r,
@@ -315,6 +329,7 @@ class ExplorationService:
                 cost_usd=Decimal(totals.get(r.id, (0, 0))[1]),
                 cover_asset_id=covers.get(r.id),
                 concept_asset_id=thumbnails.get(r.entity_id) if r.entity_id else None,
+                shot=shots.get(opened[r.id]) if r.id in opened else None,
             )
             for r in rows
         ]

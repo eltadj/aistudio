@@ -6,6 +6,7 @@
     perceiving, perceived   the clip is stored, then read (`production/perceive.py`): its last
               image is kept for the clip that continues it, and its checks say what follows
     open_repair   a take that repairs another one (`production/repairs.py`)
+    open_adopted  a take from a video of the Lab (`production/adoption.py`)
     choose    a person keeps this take: its shots are approved, the others are set aside
     refuse    a person does not want it
 
@@ -44,7 +45,7 @@ from studio_core.production.perceive import price_of_hearing
 from studio_core.production.pictures import output_files
 from studio_core.production.recipe import Recipe
 from studio_core.production.repair_plan import RepairOperator
-from studio_core.production.take_state import UNDER_WAY, TakeStatus, move
+from studio_core.production.take_state import UNDER_WAY, TakeStatus, move, told
 
 log = get_logger("production.takes")
 
@@ -573,6 +574,33 @@ class TakeService:
         await self.session.refresh(take)
         await announce(self.session, [generation])
         log.info("take.repairing", take_id=str(take_id), by=str(take.id), operator=operator)
+        return take
+
+    async def open_adopted(
+        self, unit_id: UUID, generation: models.Generation, clip: models.Asset, *, by: str
+    ) -> models.Take:
+        """A video of the Lab as a take of this clip: already stored, it is read like the others.
+        It answers the clip as it is now, since a person says so."""
+        owner = await self._owner(unit_id, lock=True)
+        last = await self._last(unit_id)
+        if last is not None and last.status in (*UNDER_WAY, "provider_failed"):
+            raise InvalidStateTransition("Une autre version de ce clip est en cours")
+        take = models.Take(
+            unit_id=unit_id,
+            generation_id=generation.id,
+            operator="adopt",
+            status="stored",
+            cache_key=owner.unit.cache_key,
+            clip_asset_id=clip.id,
+        )
+        self.session.add(take)
+        owner.unit.launched_key = owner.unit.cache_key
+        owner.unit.status = "generating"
+        await self._shots(owner.unit, "generating")
+        await self.session.flush()
+        await self.session.refresh(take)
+        await told(self.session, take, universe_id=owner.universe_id, episode_id=owner.episode.id)
+        log.info("take.adopted", take_id=str(take.id), generation=str(generation.id), by=by)
         return take
 
     async def _defects(self, ids: Sequence[UUID], status: str) -> None:

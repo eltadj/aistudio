@@ -10,6 +10,7 @@ import {
   sureDefects,
   takeVerdict,
 } from "@/lib/quality";
+import { adoptedStory } from "@/lib/reading";
 import { cn } from "@/lib/utils";
 
 const TONES = {
@@ -64,7 +65,7 @@ function DefectRow({ defect, onJudge }: { defect: Defect; onJudge?: Judge }) {
 /** What the studio found in a take: its defects first, then its doubts and what it did not see. */
 export function TakeVerdict({ take, onJudge }: { take: Take; onJudge?: Judge }) {
   const verdict = takeVerdict(take);
-  const story = repairStory(take);
+  const story = repairStory(take) ?? adoptedStory(take);
   if (!verdict && !story) return null;
   const sure = sureDefects(take);
   const maybe = doubts(take);
@@ -73,7 +74,10 @@ export function TakeVerdict({ take, onJudge }: { take: Take; onJudge?: Judge }) 
   return (
     <div className="flex flex-col gap-2">
       {story && (
-        <p data-testid="repair-story" className="text-sm text-ink-muted">
+        <p
+          data-testid={take.adopted_from ? "adopted-story" : "repair-story"}
+          className="text-sm text-ink-muted"
+        >
           {story}
         </p>
       )}

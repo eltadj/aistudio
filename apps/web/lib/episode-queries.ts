@@ -442,3 +442,52 @@ export function useReviewTakes() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["episodes"] }),
   });
 }
+
+// ------------------------------------------------------------------ a shot and its takes (S15)
+/** What the studio read in a take, on the time of the clip; null: nothing to read yet. */
+export function useTakeReading(episodeId: string, takeId: string | null) {
+  return useQuery({
+    queryKey: [...one(episodeId), "reading", takeId],
+    enabled: takeId !== null,
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/takes/{take_id}/reading", {
+          params: { path: { take_id: takeId! } },
+        }),
+      ),
+  });
+}
+
+/** The videos of the Lab, seen from a clip: those that fit it first. */
+export function useLabVideos(episodeId: string, unitId: string | null) {
+  return useQuery({
+    queryKey: [...one(episodeId), "lab-videos", unitId],
+    enabled: unitId !== null,
+    // The Lab films without telling the episode.
+    refetchOnMount: "always",
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/generation-units/{unit_id}/lab-videos", {
+          params: { path: { unit_id: unitId! } },
+        }),
+      ),
+  });
+}
+
+/** A video of the Lab becomes a take of the clip, checked like the others. */
+export function useAdoptVideo() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (a: { unitId: string; generationId: string; usd: number | null }) =>
+      unwrap(
+        await browserApi.POST("/api/v1/takes/adopt", {
+          params: { header: key() },
+          body: { unit_id: a.unitId, generation_id: a.generationId, confirm_usd: a.usd },
+        }),
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["episodes"] });
+      void queryClient.invalidateQueries({ queryKey: ["budget"] });
+    },
+  });
+}

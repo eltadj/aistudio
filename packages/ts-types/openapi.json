@@ -35,6 +35,40 @@
         "title": "ActiveCondition",
         "type": "object"
       },
+      "AdoptIn": {
+        "additionalProperties": false,
+        "description": "A video of the Lab as a take of a clip.",
+        "properties": {
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm Usd"
+          },
+          "generation_id": {
+            "format": "uuid",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit_id",
+          "generation_id"
+        ],
+        "title": "AdoptIn",
+        "type": "object"
+      },
       "AnomalyRecorded": {
         "additionalProperties": false,
         "description": "Assumed exception to a lint rule (e.g. \"dryer 7\").",
@@ -809,6 +843,18 @@
           },
           "prompt": {
             "$ref": "#/components/schemas/PromptDoc"
+          },
+          "shot_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shot Id"
           },
           "wearer_id": {
             "anyOf": [
@@ -1601,7 +1647,7 @@
           "from_take": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/TakeOriginOut"
+                "$ref": "#/components/schemas/services__api__schemas__TakeOriginOut"
               },
               {
                 "type": "null"
@@ -6141,6 +6187,17 @@
             "title": "Pinned Refs",
             "type": "array"
           },
+          "shot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShotPlaceOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The shot it was opened from"
+          },
           "status": {
             "enum": [
               "active",
@@ -6192,6 +6249,7 @@
           "cost_usd",
           "cover_asset_id",
           "concept_asset_id",
+          "shot",
           "created_at",
           "updated_at"
         ],
@@ -8918,6 +8976,122 @@
         "title": "KnowledgeGained",
         "type": "object"
       },
+      "LabVideoOut": {
+        "description": "A video of the Lab, seen from a clip of an episode.",
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/AssetOut"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "exploration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/services__api__production_schemas__TakeOriginOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from_here": {
+            "description": "Made from a shot of this clip",
+            "title": "From Here",
+            "type": "boolean"
+          },
+          "generation_id": {
+            "format": "uuid",
+            "title": "Generation Id",
+            "type": "string"
+          },
+          "misfit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "shape",
+                  "length"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it cannot be a take of this clip",
+            "title": "Misfit"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "generation_id",
+          "asset",
+          "prompt",
+          "exploration",
+          "from_here",
+          "misfit",
+          "created_at"
+        ],
+        "title": "LabVideoOut",
+        "type": "object"
+      },
+      "LabVideosOut": {
+        "properties": {
+          "aspect": {
+            "enum": [
+              "9:16",
+              "16:9",
+              "1:1",
+              "4:3",
+              "3:4",
+              "21:9"
+            ],
+            "title": "Aspect",
+            "type": "string"
+          },
+          "confirm_above_usd": {
+            "title": "Confirm Above Usd",
+            "type": "number"
+          },
+          "duration_s": {
+            "title": "Duration S",
+            "type": "integer"
+          },
+          "estimated_usd": {
+            "description": "Checking one, as any clip; it is already made",
+            "title": "Estimated Usd",
+            "type": "number"
+          },
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          },
+          "videos": {
+            "description": "Those that fit first",
+            "items": {
+              "$ref": "#/components/schemas/LabVideoOut"
+            },
+            "title": "Videos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "unit_id",
+          "aspect",
+          "duration_s",
+          "estimated_usd",
+          "confirm_above_usd",
+          "videos"
+        ],
+        "title": "LabVideosOut",
+        "type": "object"
+      },
       "LedgerTotalOut": {
         "properties": {
           "lab_settled_usd": {
@@ -9138,6 +9312,50 @@
           "tags"
         ],
         "title": "LibraryFacetsOut",
+        "type": "object"
+      },
+      "LikenessOut": {
+        "description": "How much somebody looks like their official references, moment after moment.",
+        "properties": {
+          "curve": {
+            "items": {
+              "$ref": "#/components/schemas/LikenessPointOut"
+            },
+            "title": "Curve",
+            "type": "array"
+          },
+          "entity": {
+            "$ref": "#/components/schemas/DefectEntityOut"
+          },
+          "mean": {
+            "title": "Mean",
+            "type": "number"
+          }
+        },
+        "required": [
+          "entity",
+          "mean",
+          "curve"
+        ],
+        "title": "LikenessOut",
+        "type": "object"
+      },
+      "LikenessPointOut": {
+        "properties": {
+          "at_s": {
+            "title": "At S",
+            "type": "number"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "at_s",
+          "value"
+        ],
+        "title": "LikenessPointOut",
         "type": "object"
       },
       "LimitsOut": {
@@ -10000,6 +10218,95 @@
           "worn"
         ],
         "title": "LookOut",
+        "type": "object"
+      },
+      "LookedAtOut": {
+        "description": "One thing the studio looked at in a clip.",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DefectCode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it would have been, had it been wrong"
+          },
+          "entity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DefectEntityOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "description": "duration, extra_cut, dialogue, voice, identity, style, judge",
+            "title": "Kind",
+            "type": "string"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As it was asked to Claude",
+            "title": "Question"
+          },
+          "right": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: it could not be told",
+            "title": "Right"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What was seen or heard instead",
+            "title": "Seen"
+          },
+          "shot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shot"
+          }
+        },
+        "required": [
+          "kind",
+          "code",
+          "shot",
+          "entity",
+          "right",
+          "question",
+          "seen"
+        ],
+        "title": "LookedAtOut",
         "type": "object"
       },
       "MentionOut": {
@@ -14466,6 +14773,62 @@
         "title": "ShotLineOut",
         "type": "object"
       },
+      "ShotPlaceOut": {
+        "description": "A shot of an episode, and where it is.",
+        "properties": {
+          "episode_id": {
+            "format": "uuid",
+            "title": "Episode Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "description": "ep14.sh04",
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "episode_id"
+        ],
+        "title": "ShotPlaceOut",
+        "type": "object"
+      },
+      "ShotWindowOut": {
+        "properties": {
+          "end_s": {
+            "title": "End S",
+            "type": "number"
+          },
+          "seen": {
+            "description": "Its change of image was seen; else, when it was asked",
+            "title": "Seen",
+            "type": "boolean"
+          },
+          "shot": {
+            "title": "Shot",
+            "type": "string"
+          },
+          "start_s": {
+            "title": "Start S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "shot",
+          "start_s",
+          "end_s",
+          "seen"
+        ],
+        "title": "ShotWindowOut",
+        "type": "object"
+      },
       "SimilarEstimateOut": {
         "properties": {
           "blocking": {
@@ -15738,56 +16101,19 @@
         "title": "TagCountOut",
         "type": "object"
       },
-      "TakeOriginOut": {
-        "description": "The shot of an episode a reference comes from (M8-05).",
-        "properties": {
-          "at_s": {
-            "title": "At S",
-            "type": "number"
-          },
-          "clip_id": {
-            "format": "uuid",
-            "title": "Clip Id",
-            "type": "string"
-          },
-          "episode_id": {
-            "format": "uuid",
-            "title": "Episode Id",
-            "type": "string"
-          },
-          "episode_number": {
-            "title": "Episode Number",
-            "type": "integer"
-          },
-          "shot": {
-            "title": "Shot",
-            "type": "string"
-          },
-          "shot_id": {
-            "format": "uuid",
-            "title": "Shot Id",
-            "type": "string"
-          },
-          "take_id": {
-            "format": "uuid",
-            "title": "Take Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "episode_id",
-          "episode_number",
-          "shot_id",
-          "shot",
-          "take_id",
-          "clip_id",
-          "at_s"
-        ],
-        "title": "TakeOriginOut",
-        "type": "object"
-      },
       "TakeOut": {
         "properties": {
+          "adopted_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/services__api__production_schemas__TakeOriginOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Filmed in the Lab, there"
+          },
           "checked": {
             "description": "The studio read this clip",
             "title": "Checked",
@@ -15957,12 +16283,59 @@
           "confidence",
           "defects",
           "repairs",
+          "adopted_from",
           "kept_by",
           "error",
           "created_by",
           "created_at"
         ],
         "title": "TakeOut",
+        "type": "object"
+      },
+      "TakeReadingOut": {
+        "description": "What the studio read in a take, on the time of the clip (S15).",
+        "properties": {
+          "drift_below": {
+            "description": "Under this, somebody does not look like themself",
+            "title": "Drift Below",
+            "type": "number"
+          },
+          "likeness": {
+            "description": "Empty without the service that measures it",
+            "items": {
+              "$ref": "#/components/schemas/LikenessOut"
+            },
+            "title": "Likeness",
+            "type": "array"
+          },
+          "looked_at": {
+            "items": {
+              "$ref": "#/components/schemas/LookedAtOut"
+            },
+            "title": "Looked At",
+            "type": "array"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/ShotWindowOut"
+            },
+            "title": "Shots",
+            "type": "array"
+          },
+          "take_id": {
+            "format": "uuid",
+            "title": "Take Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "take_id",
+          "shots",
+          "likeness",
+          "drift_below",
+          "looked_at"
+        ],
+        "title": "TakeReadingOut",
         "type": "object"
       },
       "TakeRepairOut": {
@@ -17289,6 +17662,74 @@
           "removed"
         ],
         "title": "WorkingCopyOut",
+        "type": "object"
+      },
+      "services__api__production_schemas__TakeOriginOut": {
+        "description": "The exploration of the Lab a take was adopted from.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "TakeOriginOut",
+        "type": "object"
+      },
+      "services__api__schemas__TakeOriginOut": {
+        "description": "The shot of an episode a reference comes from (M8-05).",
+        "properties": {
+          "at_s": {
+            "title": "At S",
+            "type": "number"
+          },
+          "clip_id": {
+            "format": "uuid",
+            "title": "Clip Id",
+            "type": "string"
+          },
+          "episode_id": {
+            "format": "uuid",
+            "title": "Episode Id",
+            "type": "string"
+          },
+          "episode_number": {
+            "title": "Episode Number",
+            "type": "integer"
+          },
+          "shot": {
+            "title": "Shot",
+            "type": "string"
+          },
+          "shot_id": {
+            "format": "uuid",
+            "title": "Shot Id",
+            "type": "string"
+          },
+          "take_id": {
+            "format": "uuid",
+            "title": "Take Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "episode_id",
+          "episode_number",
+          "shot_id",
+          "shot",
+          "take_id",
+          "clip_id",
+          "at_s"
+        ],
+        "title": "TakeOriginOut",
         "type": "object"
       }
     },
@@ -25509,6 +25950,67 @@
         ]
       }
     },
+    "/api/v1/generation-units/{unit_id}/lab-videos": {
+      "get": {
+        "description": "The videos of the Lab this clip could take, and the price of checking one.",
+        "operationId": "lab_videos_api_v1_generation_units__unit_id__lab_videos_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "unit_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Unit Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabVideosOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Lab Videos",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
     "/api/v1/generation-units/{unit_id}/reference-overrides": {
       "put": {
         "description": "Remove, replace, add or pin references of a clip. They are applied after the automatic\nchoice and kept from one compilation to the next; only this clip has to be made again.",
@@ -27143,6 +27645,87 @@
         ]
       }
     },
+    "/api/v1/takes/adopt": {
+      "post": {
+        "description": "A video of the Lab becomes a take of a clip: nothing is filmed, it is checked like the\nothers, and it keeps its exploration, its request and its references.",
+        "operationId": "adopt_api_v1_takes_adopt_post",
+        "parameters": [
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdoptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Adopt",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
     "/api/v1/takes/{take_id}": {
       "get": {
         "operationId": "get_take_api_v1_takes__take_id__get",
@@ -27289,6 +27872,67 @@
           }
         ],
         "summary": "Add Note",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/takes/{take_id}/reading": {
+      "get": {
+        "description": "What the studio looked at in this take, and how everybody holds along the clip.",
+        "operationId": "get_reading_api_v1_takes__take_id__reading_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "take_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Take Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeReadingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Reading",
         "tags": [
           "episodes"
         ]
