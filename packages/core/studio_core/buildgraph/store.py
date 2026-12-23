@@ -93,9 +93,11 @@ class BuildGraph:
 ORDER: tuple[ArtifactKind, ...] = (
     "line",
     "audio",
+    "keyframe",
     "last_frame",
     "unit",
     "shot",
+    "animatic",
     "episode",
     "export",
 )

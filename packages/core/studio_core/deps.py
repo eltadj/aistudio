@@ -16,13 +16,17 @@ from studio_core.config import (
     LLMConfig,
     ProductionConfig,
     UiConfig,
+    VoicesConfig,
 )
 from studio_core.errors import ConfigError
 from studio_core.lab.assist import AssistService
 from studio_core.lab.generations import GenerationService
 from studio_core.lab.runner import LabDeps
+from studio_core.lab.voices import VoiceStudio
 from studio_core.production.compile import EpisodeCompiler
 from studio_core.production.script import ScriptService
+from studio_core.production.shotlist import ShotListService
+from studio_core.production.storyboard import StoryboardService
 from studio_core.production.takes import TakeService
 from studio_core.providers.llm import LLMClient
 from studio_core.settings import AgentModels
@@ -40,6 +44,7 @@ class StudioDeps(LabDeps):
     embedder: ImageEmbedder | None = None
     production: ProductionConfig | None = None
     lint: LintConfig | None = None
+    voices: VoicesConfig | None = None
     agent_max_turns: int = 12
 
     def assets(self, session: AsyncSession) -> AssetService:
@@ -78,10 +83,22 @@ class StudioDeps(LabDeps):
             backends=self.backends,
             lab=self.presets.references,
             production=self.production,
+            amendment=self.presets.amendment,
         )
+
+    def voice_studio(self, session: AsyncSession) -> VoiceStudio:
+        if self.voices is None:
+            raise ConfigError("the voices' configuration was not given to this process")
+        return VoiceStudio(session, self.generations(session), self.voices)
 
     def scripts(self) -> ScriptService:
         return ScriptService(self)
+
+    def shot_lists(self) -> ShotListService:
+        return ShotListService(self)
+
+    def storyboards(self, session: AsyncSession) -> StoryboardService:
+        return StoryboardService(session, self)
 
     def takes(self, session: AsyncSession) -> TakeService:
         if self.production is None:

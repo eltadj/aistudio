@@ -12,6 +12,7 @@ would send has changed.
 
 from __future__ import annotations
 
+import math
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -21,10 +22,18 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.assets import AssetService
-from studio_core.buildgraph import BuildGraph, Node, episode_graph, last_frame_node, unit_node
+from studio_core.buildgraph import (
+    BuildGraph,
+    Node,
+    cache_key,
+    episode_graph,
+    last_frame_node,
+    request_inputs,
+    unit_node,
+)
 from studio_core.compiler.contracts import derive_contract
-from studio_core.compiler.dialects import UnitWords
-from studio_core.compiler.emit import emit
+from studio_core.compiler.dialects import UnitWords, render_prompt, sketch_label
+from studio_core.compiler.emit import emit, tagged
 from studio_core.compiler.references import (
     PLANNER_VERSION,
     UnitMember,
@@ -50,9 +59,12 @@ from studio_core.lab.references import (
 )
 from studio_core.lab.style import style_guide
 from studio_core.ledger.projections import EntityState, Projector, WorldState
+from studio_core.production.pictures import key_images
 from studio_core.providers.base import ModelCapabilities
+from studio_core.providers.params import framed_like
 
 LOOK_MAX_CHARS = 200
+STILL = "still"  # the dialect of the storyboard (compiler/dialects/still.j2)
 
 
 @dataclass(frozen=True)
@@ -62,6 +74,17 @@ class CompiledUnit:
     plan: UnitReferencePlan
     spec: GenerationSpec
     node: Node
+
+
+@dataclass(frozen=True)
+class Still:
+    """The key image of a shot, as an image model is asked for it."""
+
+    row: models.Shot
+    shot: ShotIR
+    plan: UnitReferencePlan
+    spec: GenerationSpec
+    key: str  # what it is made from: another key, another image
 
 
 @dataclass(frozen=True)
@@ -103,12 +126,14 @@ class EpisodeCompiler:
         backends: BackendPool,
         lab: LabReferencesConfig,
         production: ProductionConfig,
+        amendment: str = "{instruction}",
     ) -> None:
         self.session = session
         self.assets = assets
         self.backends = backends
         self.lab = lab
         self.production = production
+        self.amendment = amendment
         self.graph = BuildGraph(session)
 
     # ------------------------------------------------------------------ the model
@@ -152,7 +177,16 @@ class EpisodeCompiler:
             style=style_references(universe, self.lab.style_images),
         )
 
-    async def _units(self, episode_id: UUID) -> list[models.GenerationUnit]:
+    def asked(self, spec: GenerationSpec, instruction: str) -> GenerationSpec:
+        """A person's words added to a request: they say how this one is made, and change
+        nothing to what the shot is (its key stays)."""
+        words = " ".join(instruction.split())
+        if not words:
+            return spec
+        added = self.amendment.format(instruction=words)
+        return spec.model_copy(update={"prompt": f"{spec.prompt}\n{added}"})
+
+    async def units(self, episode_id: UUID) -> list[models.GenerationUnit]:
         u = models.GenerationUnit
         found = await self.session.scalars(select(u).where(u.episode_id == episode_id))
         return sorted(found, key=lambda row: (len(row.key), row.key))
@@ -168,7 +202,7 @@ class EpisodeCompiler:
         """The units of the whole episode, written to the database."""
         episode = await self._episode(episode_id, lock=True)
         shots = self._contracts(episode)
-        known = await self._units(episode_id)
+        known = await self.units(episode_id)
         keys = {s.id: s.key for s in episode.shots}
         model = self.route()
         if model.duration_s is None:  # pragma: no cover - checked when the registry loads
@@ -193,7 +227,7 @@ class EpisodeCompiler:
         row = await self.unit(unit_id)
         episode = await self._episode(row.episode_id, lock=True)
         shots = {s.shot_id: s for s in self._contracts(episode)}
-        rows = await self._units(row.episode_id)
+        rows = await self.units(row.episode_id)
         before = GenerationUnitIR.model_validate(row.unit_ir)
         members = [shots[i] for i in before.shot_ids if i in shots]
         if len(members) != len(before.shot_ids):
@@ -212,6 +246,58 @@ class EpisodeCompiler:
         await self._check_assets([o.item for o in overrides if o.item is not None])
         row.reference_overrides = [o.model_dump(mode="json") for o in overrides]
         return await self.compile_unit(unit_id)
+
+    def drawing_model(self) -> ModelCapabilities:
+        """The model of the storyboard: the default image model of the studio."""
+        for model in self.backends.usable("image"):
+            return model
+        raise ConfigError("Aucun modèle d’image n’est configuré : ajoutez sa clé dans les réglages")
+
+    async def stills(self, episode_id: UUID) -> list[Still]:
+        """The key image of each shot: same references as its clip, a person's changes to them
+        included, one frame instead of a movement (ticket M5-07)."""
+        episode = await self._episode(episode_id)
+        rows = await self.units(episode_id)
+        model = self.drawing_model()
+        width, height = (int(n) for n in episode.aspect.split(":"))
+        params = framed_like(model.params, width * 100, height * 100, "generate")
+        if "n_outputs" in model.params:
+            params["n_outputs"] = 1
+        out = []
+        for row, shot in zip(episode.shots, self._contracts(episode), strict=True):
+            unit = GenerationUnitIR(
+                unit_id=shot.shot_id,
+                shot_ids=[shot.shot_id],
+                duration_s=max(4, min(30, math.ceil(shot.duration_s))),
+                aspect=episode.aspect,
+                shots=[shot],
+            )
+            clip = next((u for u in rows if row.id in u.shot_ids), None)
+            plan, words = await self._plan(
+                episode,
+                unit,
+                Limits(images=model.max_ref_images, videos=0, audios=0),
+                overrides=[
+                    o
+                    for o in map(
+                        ReferenceOverride.model_validate, clip.reference_overrides if clip else ()
+                    )
+                    if o.item is None or o.item.media == "image"
+                ],
+            )
+            spec = GenerationSpec(
+                media="image",
+                operator="generate",
+                backend_id=model.backend_id,
+                prompt=render_prompt(STILL, unit, tagged(plan.references), words),
+                references=plan.references,
+                params=params,
+                dialect=STILL,
+                planner_version=PLANNER_VERSION,
+            )
+            key = cache_key("keyframe", request_inputs(spec, model.model or model.backend_id))
+            out.append(Still(row=row, shot=shot, plan=plan, spec=spec, key=key))
+        return out
 
     # ------------------------------------------------------------------ helpers
     def _contracts(self, episode: _Episode) -> list[ShotIR]:
@@ -278,6 +364,41 @@ class EpisodeCompiler:
         model: ModelCapabilities,
         rows: Sequence[models.GenerationUnit],
     ) -> CompiledUnit:
+        plan, words = await self._plan(
+            episode,
+            unit,
+            Limits(
+                images=model.max_ref_images,
+                videos=model.max_ref_videos if model.supports.reference_videos else 0,
+                audios=model.max_ref_audios,
+            ),
+            overrides=[ReferenceOverride.model_validate(o) for o in row.reference_overrides],
+            previous=await self._last_frame(unit, rows),
+            sketches=await self._sketches(episode, unit),
+        )
+        spec = emit(unit, plan.references, model, planner_version=PLANNER_VERSION, words=words)
+        lines = [line for s in unit.shots for line in s.dialogue]
+        node = unit_node(spec, model.model or model.backend_id, lines)
+        row.unit_ir = unit.model_dump(mode="json")
+        row.reference_package = plan.package.model_dump(mode="json")
+        row.backend_id = model.backend_id
+        if row.cache_key != node.key:
+            row.cache_key = node.key
+            made = await self.graph.lookup([node.key])
+            row.status = "approved" if node.key in made else "pending"
+        return CompiledUnit(row=row, unit=unit, plan=plan, spec=spec, node=node)
+
+    async def _plan(
+        self,
+        episode: _Episode,
+        unit: GenerationUnitIR,
+        limits: Limits,
+        *,
+        overrides: Sequence[ReferenceOverride] = (),
+        previous: SpecReference | None = None,
+        sketches: Sequence[SpecReference] = (),
+    ) -> tuple[UnitReferencePlan, UnitWords]:
+        """What goes with a request, and what it says of the canon at that time."""
         first = unit.shots[0]
         world = episode.worlds[first.time.pos]
         placed = [p.entity.entity_id for s in unit.shots for p in s.placements]
@@ -298,21 +419,17 @@ class EpisodeCompiler:
             )
             for e in entities
         }
-        overrides = [ReferenceOverride.model_validate(o) for o in row.reference_overrides]
         scene = episode.scene_of(unit)
         plan = plan_references(
             unit,
             members,
             time_of_day="day" if scene is None else scene.time_of_day,
-            limits=Limits(
-                images=model.max_ref_images,
-                videos=model.max_ref_videos if model.supports.reference_videos else 0,
-                audios=model.max_ref_audios,
-            ),
+            limits=limits,
             config=self.lab,
             rules=self.production.references,
             style=episode.style,
-            previous=await self._last_frame(unit, rows),
+            previous=previous,
+            sketches=sketches,
             overrides=overrides,
             scopes=await scopes_of(
                 self.session, [o.item.asset_id for o in overrides if o.item is not None]
@@ -320,36 +437,21 @@ class EpisodeCompiler:
         )
         shown = {r.item.entity.entity_id for r in plan.references if r.item.entity}
         people = [e.name for e in entities if e.kind in PERSON_KINDS and e.ref.entity_id in placed]
-        spec = emit(
-            unit,
-            plan.references,
-            model,
-            planner_version=PLANNER_VERSION,
-            words=UnitWords(
-                names={e.ref.entity_id: e.name for e in entities},
-                looks={
-                    i: words
-                    for i in {*placed, first.location.entity_id} - shown
-                    if (words := look_words(world.entity(i)))
-                },
-                things={s.slug: s.name for s in world.entities.values() if s.slug and s.name}
-                | await self._outfit_names(episode.universe.id, world),
-                light="" if scene is None else scene.time_of_day,
-                weather="" if scene is None else scene.weather,
-                style=" ".join(style_guide(episode.universe.style).split()),
-                several=several_people(people, self.lab) if len(people) > 1 else "",
-            ),
+        words = UnitWords(
+            names={e.ref.entity_id: e.name for e in entities},
+            looks={
+                i: look
+                for i in {*placed, first.location.entity_id} - shown
+                if (look := look_words(world.entity(i)))
+            },
+            things={s.slug: s.name for s in world.entities.values() if s.slug and s.name}
+            | await self._outfit_names(episode.universe.id, world),
+            light="" if scene is None else scene.time_of_day,
+            weather="" if scene is None else scene.weather,
+            style=" ".join(style_guide(episode.universe.style).split()),
+            several=several_people(people, self.lab) if len(people) > 1 else "",
         )
-        lines = [line for s in unit.shots for line in s.dialogue]
-        node = unit_node(spec, model.model or model.backend_id, lines)
-        row.unit_ir = unit.model_dump(mode="json")
-        row.reference_package = plan.package.model_dump(mode="json")
-        row.backend_id = model.backend_id
-        if row.cache_key != node.key:
-            row.cache_key = node.key
-            made = await self.graph.lookup([node.key])
-            row.status = "approved" if node.key in made else "pending"
-        return CompiledUnit(row=row, unit=unit, plan=plan, spec=spec, node=node)
+        return plan, words
 
     async def _outfit_names(self, universe_id: UUID, world: WorldState) -> dict[str, str]:
         worn = {s.outfit for s in world.entities.values() if s.outfit}
@@ -392,6 +494,32 @@ class EpisodeCompiler:
             scope="temporary",
         )
 
+    async def _sketches(self, episode: _Episode, unit: GenerationUnitIR) -> list[SpecReference]:
+        """The key images of its shots, once the animatic is approved: what the person said yes
+        to is what the clip is composed on."""
+        if episode.row.status in ("draft", "planning", "script_review", "blocking"):
+            return []
+        rows = {s.key: s for s in episode.shots}
+        images = await key_images(
+            self.session, episode.row, {rows[i].id: "" for i in unit.shot_ids if i in rows}
+        )
+        return [
+            SpecReference(
+                item=ReferenceItem(
+                    asset_id=image.asset.id,
+                    sha256=image.asset.sha256,
+                    media="image",
+                    role=RefRole.KEYFRAME,
+                    label=sketch_label(shot_id),
+                    reason="image clé du storyboard",
+                ),
+                source="auto",
+                scope="temporary",
+            )
+            for shot_id in unit.shot_ids
+            if shot_id in rows and (image := images.get(rows[shot_id].id)) is not None
+        ]
+
     async def _check_assets(self, items: Sequence[ReferenceItem]) -> None:
         a = models.Asset
         rows = {
@@ -411,4 +539,4 @@ class EpisodeCompiler:
                 )
 
 
-__all__ = ["CompiledUnit", "EpisodeCompiler", "look_words"]
+__all__ = ["CompiledUnit", "EpisodeCompiler", "Still", "look_words"]

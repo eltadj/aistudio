@@ -61,6 +61,8 @@ class ShotBrief:
     cast: Mapping[str, CastEntry]  # by slug: every entity a shot may show, places included
     style: Mapping[str, Any] = field(default_factory=dict)  # `lab.style.style_facts`
     marks: Mapping[str, Sequence[str]] = field(default_factory=dict)  # by place: Stage marks
+    note: str = ""  # what the creator asks to change in the list they saw
+    current: Sequence[ShotIR] = ()  # that list
 
 
 class ProductionAgents:
@@ -121,6 +123,15 @@ class ProductionAgents:
             ],
             places=[e for e in brief.cast.values() if e.kind == "location"],
             rules=rules,
+            note=" ".join(brief.note.split()),
+            current=[
+                {
+                    "framing": shot.camera.framing,
+                    "seconds": shot.duration_s,
+                    "description": shot.description,
+                }
+                for shot in brief.current
+            ],
         )
 
         def check(answer: ShotListDraft) -> list[ShotIR]:

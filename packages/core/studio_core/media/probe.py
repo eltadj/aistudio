@@ -407,3 +407,57 @@ class MediaTools:
         if not await asyncio.to_thread(_nonempty_file, dst):
             raise MediaError("ffmpeg produced no normalised video")
         return dst
+
+    async def slideshow(
+        self,
+        images: Sequence[tuple[Path, float]],
+        sounds: Sequence[tuple[Path, float]],
+        dst: Path,
+        *,
+        width: int,
+        height: int,
+        fps: int = 24,
+    ) -> Path:
+        """Images one after the other, each for its time in seconds, with sounds laid at theirs:
+        an animatic. The images are fitted in the frame without being cut."""
+        if not images:
+            raise MediaError("nothing to show")
+        total = sum(seconds for _, seconds in images)
+        inputs: list[str] = []
+        for path, seconds in images:
+            inputs += ["-loop", "1", "-framerate", str(fps), "-t", f"{seconds:.3f}"]
+            inputs += ["-i", str(path)]
+        for path, _ in sounds:
+            inputs += ["-i", str(path)]
+        fit = (
+            f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p"
+        )
+        graph = [f"[{n}:v]{fit}[v{n}]" for n in range(len(images))]
+        joined = "".join(f"[v{n}]" for n in range(len(images)))
+        graph.append(f"{joined}concat=n={len(images)}:v=1:a=0[video]")
+        graph.append(f"anullsrc=r=48000:cl=stereo,atrim=duration={total:.3f}[bed]")
+        for n, (_, at_s) in enumerate(sounds):
+            graph.append(
+                f"[{len(images) + n}:a]aresample=48000,aformat=channel_layouts=stereo,"
+                f"adelay={round(at_s * 1000)}:all=1[a{n}]"
+            )
+        voices = "".join(f"[a{n}]" for n in range(len(sounds)))
+        graph.append(
+            f"[bed]{voices}amix=inputs={len(sounds) + 1}:duration=first:normalize=0[audio]"
+        )
+        await _run(
+            [
+                self.config.ffmpeg,
+                *("-v", "error", "-nostdin", "-y"),
+                *inputs,
+                *("-filter_complex", ";".join(graph), "-map", "[video]", "-map", "[audio]"),
+                *("-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p"),
+                *("-c:a", "aac", "-b:a", "128k", "-t", f"{total:.3f}"),
+                *("-movflags", "+faststart", str(dst)),
+            ],
+            self.config.render_timeout_s,
+        )
+        if not await asyncio.to_thread(_nonempty_file, dst):
+            raise MediaError("ffmpeg produced no animatic")
+        return dst

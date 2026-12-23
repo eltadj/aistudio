@@ -273,6 +273,7 @@ class GenerationService:
         shot_id: UUID | None = None,
         parent_generation_id: UUID | None = None,
         sheet: dict[str, Any] | None = None,
+        instruction: str = "",
     ) -> models.Generation:
         """A generation of an episode (M5, ADR 0014): it spends on the episode's budget."""
         spec = priced.spec
@@ -293,7 +294,7 @@ class GenerationService:
             parent_generation_id=parent_generation_id,
             source_output_id=source_output_id,
             region=None if priced.region is None else priced.region.model_dump(mode="json"),
-            instruction=spec.instruction,
+            instruction=instruction or spec.instruction,
             mode=episode.mode,
             sheet=sheet,
             created_by=created_by,

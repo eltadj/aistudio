@@ -21,6 +21,14 @@ references:
   # The plates of a place that suit the time of day of a scene (L2-01 gives a plate its light).
   lighting: { dawn: dusk, day: day, dusk: dusk, night: night }
 
+# The storyboard and its animatic (docs/plan.md 12, M5-07).
+storyboard:
+  # Who has no voice yet speaks with one of these, by order of appearance (config/voices.yaml).
+  temp_voices: [River, Aria, George, Laura, Brian, Lily]
+  short_side_px: 540
+  fps: 24
+  line_gap_s: 0.25 # à calibrer
+
 # The takes of a clip (docs/plan.md 13 and 19).
 takes:
   max_per_unit: 4 # à calibrer

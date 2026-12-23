@@ -5,6 +5,8 @@
 {% for t in timeline %}
 Shot {{ loop.index }}, {{ t.start_s | seconds }}-{{ t.end_s | seconds }}s: {{ t.shot.camera.framing | human }}{% if t.angle %}, {{ t.angle }}{% endif %}{% if t.shot.camera.move != "static" %}, {{ t.shot.camera.move | human }}{% endif %}.
 {{ t.shot.description }}
+{% if t.sketch %}Compose it as in {{ t.sketch }}: same framing, same poses. What everybody looks like comes from their own references.{% endif %}
+
 {% for p in t.shot.placements %}{% set tags = refs.tags_for(p.entity) %}{{ words.name(p.entity) }}{% if tags %} {{ tags }}{% elif words.looks.get(p.entity.entity_id) %} ({{ words.looks[p.entity.entity_id] }}){% endif %}{% if p.action %} {{ p.action }}{% endif %}{% if p.facing in ("left", "right") %}, facing {{ p.facing }}{% elif p.facing == "away" %}, facing away from the camera{% endif %}. {% endfor %}
 
 {% for look in t.looks %}{{ look }}. {% endfor %}

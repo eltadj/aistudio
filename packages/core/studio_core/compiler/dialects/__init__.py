@@ -68,6 +68,7 @@ class TimedShot:
     end_s: float
     angle: str = ""  # where the camera stands, when it is not facing the subject
     looks: tuple[str, ...] = ()  # what the canon wants seen, said when it is new
+    sketch: str = ""  # the tag of its key image, when the storyboard has one
 
 
 def _angle(shot: ShotIR) -> str:
@@ -128,10 +129,20 @@ def _environment() -> Environment:
     return env
 
 
-def timeline(unit: GenerationUnitIR, words: UnitWords | None = None) -> list[TimedShot]:
+def sketch_label(shot_id: str) -> str:
+    """The label of a key image among the references of its clip."""
+    return f"storyboard of {shot_id}"
+
+
+def timeline(
+    unit: GenerationUnitIR,
+    words: UnitWords | None = None,
+    refs: ResolvedReferences | None = None,
+) -> list[TimedShot]:
     """The shots with their times. What somebody looks like is said at the first shot they
     are in, then only when it changes (the rain has wet them, the bandage is off)."""
     words = words or UnitWords()
+    sketches = {} if refs is None else {r.item.label: refs.tag(r) for r in refs.items}
     out: list[TimedShot] = []
     start, known = 0.0, dict[UUID, str]()
     for shot in unit.shots:
@@ -148,6 +159,7 @@ def timeline(unit: GenerationUnitIR, words: UnitWords | None = None) -> list[Tim
                 end_s=start + shot.duration_s,
                 angle=_angle(shot),
                 looks=tuple(looks),
+                sketch=sketches.get(sketch_label(shot.shot_id), ""),
             )
         )
         start += shot.duration_s
@@ -165,6 +177,6 @@ def render_prompt(
         template = _environment().get_template(f"{dialect}.j2")
     except TemplateNotFound:
         raise ConfigError(f"unknown prompt dialect {dialect!r}") from None
-    text = template.render(unit=unit, refs=refs, words=words, timeline=timeline(unit, words))
+    text = template.render(unit=unit, refs=refs, words=words, timeline=timeline(unit, words, refs))
     lines = [re.sub(r"[ \t]+", " ", line).strip() for line in text.splitlines()]
     return "\n".join(line for line in lines if line)

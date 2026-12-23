@@ -37,6 +37,16 @@ Marks of the set: {{ beat.marks | join(", ") }}
 {% endfor %}
 {% endfor %}
 
+{% if note %}
+The creator watched this list:
+{% for shot in current %}
+{{ loop.index }}. {{ shot.framing }}, {{ shot.seconds }} s: {{ shot.description }}
+{% endfor %}
+
+They ask: {{ note }}
+Change what they ask for and keep the other shots as they are.
+
+{% endif %}
 For each shot, in the order of the script:
 - beat_id: the beat it shows. Every beat has at least one shot.
 - duration_s: between {{ rules.min_s }} and {{ rules.max_s }} seconds, long enough for the lines said in it. All the durations together make {{ story.target_seconds }} seconds.

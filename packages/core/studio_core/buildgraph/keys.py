@@ -25,7 +25,9 @@ from studio_core.ir.shot import ShotIR
 from studio_core.ir.story import DialogueLine
 from studio_core.providers.base import canonical_json
 
-ArtifactKind = Literal["line", "audio", "last_frame", "unit", "shot", "episode", "export"]
+ArtifactKind = Literal[
+    "line", "audio", "keyframe", "last_frame", "unit", "shot", "animatic", "episode", "export"
+]
 
 
 def cache_key(kind: ArtifactKind, inputs: Mapping[str, Any]) -> str:
@@ -61,21 +63,26 @@ def last_frame_node(video_sha256: str) -> Node:
     return Node("last_frame", {"video": video_sha256})
 
 
+def request_inputs(spec: GenerationSpec, model: str) -> dict[str, Any]:
+    """What a provider receives, by the content of the files and not by our ids."""
+    return {
+        "backend_id": spec.backend_id,
+        "model": model,
+        "operator": spec.operator,
+        "prompt": spec.prompt,
+        "references": [
+            {"sha256": r.item.sha256, "media": r.item.media, "role": r.item.role.value}
+            for r in spec.references
+        ],
+        "params": spec.params,
+    }
+
+
 def unit_node(spec: GenerationSpec, model: str, lines: Sequence[DialogueLine] = ()) -> Node:
     """A clip: exactly what its provider is asked for."""
     return Node(
         "unit",
-        {
-            "backend_id": spec.backend_id,
-            "model": model,
-            "operator": spec.operator,
-            "prompt": spec.prompt,
-            "references": [
-                {"sha256": r.item.sha256, "media": r.item.media, "role": r.item.role.value}
-                for r in spec.references
-            ],
-            "params": spec.params,
-        },
+        request_inputs(spec, model),
         parents=tuple(dict.fromkeys(line_node(line).key for line in lines)),
     )
 
@@ -136,5 +143,6 @@ __all__ = [
     "episode_graph",
     "last_frame_node",
     "line_node",
+    "request_inputs",
     "unit_node",
 ]

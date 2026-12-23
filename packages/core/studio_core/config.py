@@ -56,6 +56,7 @@ class MediaConfig(BaseModel):
     probe_timeout_s: float = Field(default=30, gt=0)
     thumbnail_timeout_s: float = Field(default=60, gt=0)
     audio_timeout_s: float = Field(default=60, gt=0)  # decoding or encoding a sound
+    render_timeout_s: float = Field(default=900, gt=0)  # an animatic, an episode, an export
     thumbnail_max_px: int = Field(default=480, ge=16, le=4096)
     thumbnail_jpeg_q: int = Field(default=4, ge=2, le=31)
     # Pre-flight run of the pipeline (health.check_ffmpeg): whole budget, and the time above
@@ -501,6 +502,8 @@ class WorkflowsConfig(BaseModel):
     lab_generation: LabGenerationConfig
     think_timeout_s: float = Field(default=600, gt=0)  # a step Claude does, its attempts included
     perceive_timeout_s: float = Field(default=900, gt=0)  # reading and checking a finished clip
+    episode_think_timeout_s: float = Field(default=1800, gt=0)  # a script, a shot list
+    make_timeout_s: float = Field(default=1800, gt=0)  # an animatic, an episode, its exports
 
 
 class ReadyVoice(BaseModel):
@@ -613,6 +616,18 @@ class BuildLimitsConfig(BaseModel):
     clips: int = Field(ge=1, le=20)
 
 
+class StoryboardConfig(BaseModel):
+    """The key images, the temporary voices and the animatic made of them (M5-07)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    # Ready voices (ids of config/voices.yaml) for whoever has none yet, one each in turn.
+    temp_voices: list[str] = Field(min_length=1)
+    short_side_px: int = Field(ge=180, le=1080, multiple_of=2)
+    fps: int = Field(ge=12, le=60)
+    line_gap_s: float = Field(ge=0, le=2)  # before a line, and between two of them
+
+
 class ProductionConfig(BaseModel):
     """How an episode is compiled and made (production.yaml)."""
 
@@ -624,6 +639,7 @@ class ProductionConfig(BaseModel):
     shots: ShotsConfig
     units: UnitsConfig
     references: UnitReferencesConfig
+    storyboard: StoryboardConfig
 
 
 def load_production_config(config_dir: Path) -> ProductionConfig:

@@ -13,11 +13,13 @@ from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.db import models
 from studio_core.errors import InvalidStateTransition, StudioError
 from studio_core.ledger.lint.base import LintFinding
 from studio_core.providers.explain import explain
+from studio_core.realtime import StreamEvent, publish
 
 Gate = Literal["script", "animatic", "final"]
 Step = Literal["script", "shots", "storyboard", "animatic", "clips", "assembly", "publication"]
@@ -78,6 +80,23 @@ class ShotNote(BaseModel):
     finding: LintFinding
 
 
+class WayOut(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    label: str
+    intent: str
+
+
+class Contradiction(BaseModel):
+    """What the creator asked goes against the canon: the showrunner says so, and offers two
+    ways out instead of a script."""
+
+    model_config = ConfigDict(frozen=True)
+
+    explanation: str
+    options: list[WayOut]
+
+
 class BuildState(BaseModel):
     """`episodes.build`."""
 
@@ -87,12 +106,18 @@ class BuildState(BaseModel):
     target_seconds: int | None = None  # the length asked for; none: that of the series
     message: str = ""  # what the creator asks of the next writing of the script
     reply: str = ""  # what the showrunner said of the script it handed in
+    conflict: Contradiction | None = None  # why it wrote none
+    before: str = "draft"  # the stage a script being written was asked from
     change_set_id: UUID | None = None  # what the script under review changes in the canon
     findings: list[LintFinding] = Field(default_factory=list)  # of the script
+    shot_message: str = ""  # what the creator asks to change in the shot list
     shot_notes: list[ShotNote] = Field(default_factory=list)  # of the shot list
-    story_hash: str = ""  # the script the shots were made from
+    # The script the shots were made from (StoryIR): what is compared when it changes.
+    drawn: dict[str, Any] | None = None
+    images: dict[str, UUID] = Field(default_factory=dict)  # by shot id: the one a person chose
     asked: list[Step] = Field(default_factory=list)  # launched by a person, not finished yet
     animatic: str = ""  # the key of the animatic a person watched and approved
+    publisher: str = ""  # who said yes to the finished episode
     problem: BuildProblem | None = None
     notes: dict[Gate, str] = Field(default_factory=dict)
 
@@ -129,9 +154,16 @@ def expect(episode: models.Episode, *statuses: EpisodeStatus) -> None:
         )
 
 
-def event_payload(episode: models.Episode) -> dict[str, Any]:
-    """`workflow.progress` on the live stream."""
-    return {"episode_id": str(episode.id), "status": episode.status}
+async def progress(session: AsyncSession, episode: models.Episode, universe_id: UUID) -> None:
+    """The episode moved: the console reads it again. Sent when the session commits."""
+    await publish(
+        session,
+        StreamEvent(
+            type="workflow.progress",
+            universe_id=universe_id,
+            data={"episode_id": str(episode.id), "status": episode.status},
+        ),
+    )
 
 
 __all__ = [
@@ -139,10 +171,12 @@ __all__ = [
     "GATE_OF",
     "BuildProblem",
     "BuildState",
+    "Contradiction",
     "EpisodeStatus",
     "Gate",
     "ShotNote",
     "Step",
-    "event_payload",
+    "WayOut",
     "expect",
+    "progress",
 ]

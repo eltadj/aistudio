@@ -295,7 +295,7 @@ class ScriptService:
             raise InvalidInput(f"this script is not the one of episode {episode.number}")
         state = BuildState.read(episode)
         changes = ChangeSetService(session)
-        await self._withdraw(session, state)
+        await self.withdraw(session, state)
         ops = differences(story, await self._applied(session, row))
         proposed = None
         if ops:
@@ -320,6 +320,7 @@ class ScriptService:
         state.change_set_id = None if proposed is None else proposed.id
         state.findings = list(findings)
         state.reply = reply
+        state.conflict = None
         state.message = ""
         state.done("script")
         state.write(episode)
@@ -371,7 +372,7 @@ class ScriptService:
                 change_set_id=str(proposed.id),
             )
 
-    async def _withdraw(self, session: AsyncSession, state: BuildState) -> None:
+    async def withdraw(self, session: AsyncSession, state: BuildState) -> None:
         """The changes of the script this one replaces are no longer proposed."""
         if state.change_set_id is None:
             return

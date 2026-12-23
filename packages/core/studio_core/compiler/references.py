@@ -10,7 +10,8 @@ hard constraints come first, in this order:
 2. each prop shown: its official image;
 3. the place: its plates in the light of the scene, or its official image;
 4. the last frame of the clip this one carries on from;
-5. the style image of the universe.
+5. the style image of the universe;
+6. the key images of the storyboard, while there is room.
 
 Then the best other images by score, keeping a margin free, never a second outfit; then one
 voice per speaker. A person's overrides come last: they may break the margin, never the
@@ -113,13 +114,15 @@ def plan_references(
     rules: UnitReferencesConfig,
     style: Sequence[SpecReference] = (),
     previous: SpecReference | None = None,
+    sketches: Sequence[SpecReference] = (),
     overrides: Sequence[ReferenceOverride] = (),
     scopes: Mapping[UUID, Scope] | None = None,
 ) -> UnitReferencePlan:
     """The references of a unit, in the order that fixes @Image1, @Image2, @Audio1…
 
     `members` holds everything the unit places, says or is set in. `previous` is the last
-    frame of the clip before, when this one carries on from it."""
+    frame of the clip before, when this one carries on from it, `sketches` the key images of its
+    shots."""
     problems: list[Problem] = []
     dropped: list[str] = []
     time_on_screen: dict[UUID, float] = {}
@@ -303,6 +306,12 @@ def plan_references(
                 "au plus",
             )
         )
+
+    for ref in sketches:
+        if picker.count("image") < limits.images:
+            picker.chosen.append(ref)
+        else:
+            dropped.append(f"{ref.item.label}: no room")
 
     # Complement by score, the margin left free, dealt in turn between those on screen.
     _complete(

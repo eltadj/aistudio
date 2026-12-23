@@ -41,7 +41,7 @@ StreamEventType = Literal[
     "entity.updated",
     "job.progress",
     "autopilot.stopped",
-    "workflow.progress",  # an episode moved: {episode_id, status, waiting_for}
+    "workflow.progress",  # an episode moved: {episode_id, status}
     "take.updated",  # {take_id, unit_id, episode_id, status}
 ]
 

@@ -20,6 +20,7 @@ from services.worker.activities.autopilot import AutopilotActivities
 from services.worker.activities.lab import LabActivities
 from services.worker.activities.production import ProductionActivities
 from services.worker.workflows.character_sheet import CharacterSheetWorkflow
+from services.worker.workflows.episode_build import EpisodeBuildWorkflow
 from services.worker.workflows.generate_unit import GenerateUnitWorkflow
 from services.worker.workflows.lab_autopilot import LabAutopilotWorkflow
 from services.worker.workflows.lab_generation import LabGenerationWorkflow
@@ -37,6 +38,7 @@ from studio_core.config import (
     load_llm_config,
     load_production_config,
     load_ui_config,
+    load_voices_config,
 )
 from studio_core.db.session import Database
 from studio_core.deps import StudioDeps
@@ -67,8 +69,9 @@ def studio_deps(
     media = MediaTools(assets_config.media)
     presets = load_lab_presets(config_dir)
     llm_config = load_llm_config(config_dir)
+    capabilities = load_capabilities(config_dir)
     backends = BackendPool(
-        load_capabilities(config_dir),
+        capabilities,
         include_fakes=settings.studio_env != "prod",
         secret=lambda name: getattr(settings, name.lower(), None),
         media=media,
@@ -91,6 +94,7 @@ def studio_deps(
         capsules=load_capsules_config(config_dir, presets),
         production=load_production_config(config_dir),
         lint=load_lint_config(config_dir),
+        voices=load_voices_config(config_dir, [m.voices for m in capabilities if m.voices]),
         agent_max_turns=settings.agent_max_turns,
         embedder=embedder or modal_embedder(settings, load_embedding_config(config_dir)),
     )
@@ -110,6 +114,7 @@ def build_worker(client: Client, task_queue: str, deps: LabDeps) -> Worker:
             CharacterSheetWorkflow,
             LabAutopilotWorkflow,
             GenerateUnitWorkflow,
+            EpisodeBuildWorkflow,
         ],
         activities=activities,
     )

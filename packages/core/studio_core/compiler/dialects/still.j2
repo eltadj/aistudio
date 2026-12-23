@@ -1,0 +1,17 @@
+{#- The key image of a shot, for an image model (ticket M5-07): the shot as one frame of the
+    finished film. Tags come from `refs`, numbered in array order (@Image1, @Image2…). -#}
+{% for t in timeline %}
+One frame of an animated film: {{ t.shot.camera.framing | human }}{% if t.angle %}, {{ t.angle }}{% endif %}, {{ t.shot.camera.lens_mm | seconds }} mm lens.
+{{ t.shot.description }}
+{% for p in t.shot.placements %}{% set tags = refs.tags_for(p.entity) %}{{ words.name(p.entity) }}{% if tags %} {{ tags }}{% elif words.looks.get(p.entity.entity_id) %} ({{ words.looks[p.entity.entity_id] }}){% endif %}{% if p.action %} {{ p.action }}{% endif %}{% if p.facing in ("left", "right") %}, facing {{ p.facing }}{% elif p.facing == "away" %}, facing away from the camera{% endif %}. {% endfor %}
+
+{% for look in t.looks %}{{ look }}. {% endfor %}
+
+{% set setting = refs.tags_for(t.shot.location) %}Setting: {{ words.name(t.shot.location) }}{% if setting %} {{ setting }}{% elif words.looks.get(t.shot.location.entity_id) %} ({{ words.looks[t.shot.location.entity_id] }}){% endif %}{% if words.light %}, {{ words.light }}{% endif %}{% if words.weather %}, {{ words.weather }}{% endif %}.
+{% if t.shot.intent %}The viewer must get: {{ t.shot.intent }}{% endif %}
+
+{% endfor %}
+{% set style = refs.tags_for_role("style") %}{% if style or words.style %}Style: {% if style %}{{ style }}, only its line, colours, light and texture, never its subject. {% endif %}{{ words.style }}{% endif %}
+
+{{ words.several }}
+Keep every character exactly as in their reference images. A single full-frame picture: no grid, no panels, no border, no captions, no written text.
