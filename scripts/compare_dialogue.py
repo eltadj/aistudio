@@ -47,6 +47,7 @@ TYPES = {**MIME, ".mp3": "audio/mpeg", ".wav": "audio/wav", ".mp4": "video/mp4"}
 LISTEN = "fal-ai/elevenlabs/speech-to-text/scribe-v2"
 QUEUE = "https://queue.fal.run/"
 PAGE = Path(__file__).with_suffix(".html")
+DATA = "/*DATA*/ null"
 
 
 @dataclass(frozen=True)
@@ -444,7 +445,10 @@ class Bench:
             "fake": self.fake,
         }
         page = report / "index.html"
-        text = PAGE.read_text("utf-8").replace("/*DATA*/null", _script_json(data))
+        text = PAGE.read_text("utf-8")
+        if text.count(DATA) != 1:
+            raise ConfigError(f"{PAGE.name}: no place for the results ({DATA})")
+        text = text.replace(DATA, _script_json(data))
         await asyncio.to_thread(page.write_text, text, "utf-8")
         (self.folder / "results.json").write_text(
             json.dumps(data, indent=1, ensure_ascii=False), "utf-8"

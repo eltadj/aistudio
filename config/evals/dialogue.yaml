@@ -167,7 +167,13 @@ steps:
     endpoint: google/nano-banana-3/edit
     output: images[0].url
     input:
-      { prompt: "{picture}", image_urls: ["{source}"], aspect_ratio: "{ratio}", resolution: 1K, num_images: 1 }
+      {
+        prompt: "{picture}",
+        image_urls: ["{source}"],
+        aspect_ratio: "{ratio}",
+        resolution: 1K,
+        num_images: 1,
+      }
 
   # The voice of the character: what is said, and a sample of it on another text.
   spoken:
@@ -251,7 +257,8 @@ steps:
     makes: audio
     endpoint: resemble-ai/chatterboxhd/speech-to-speech
     output: audio.url
-    input: { source_audio_url: "{played}", target_voice_audio_url: "{sample}", high_quality_audio: true }
+    input:
+      { source_audio_url: "{played}", target_voice_audio_url: "{sample}", high_quality_audio: true }
   own_clip:
     makes: video
     local: mix
@@ -393,7 +400,13 @@ steps:
     endpoint: google/nano-banana-3/edit
     output: images[0].url
     input:
-      { prompt: "{ending}", image_urls: ["{opens}"], aspect_ratio: "{ratio}", resolution: 1K, num_images: 1 }
+      {
+        prompt: "{ending}",
+        image_urls: ["{opens}"],
+        aspect_ratio: "{ratio}",
+        resolution: 1K,
+        num_images: 1,
+      }
   silent_start_end:
     makes: video
     endpoint: bytedance/seedance-2.5/image-to-video
@@ -413,15 +426,40 @@ prices: # published by fal, read on the page of each model
     checked: 2026-12-23
     note: Facturé au token ; estimation du studio pour une image en 1K.
   fal-ai/elevenlabs/tts/eleven-v3:
-    { usd: 0.10, per: 1k_chars, source: "https://fal.ai/models/fal-ai/elevenlabs/tts/eleven-v3", checked: 2026-12-22 }
+    {
+      usd: 0.10,
+      per: 1k_chars,
+      source: "https://fal.ai/models/fal-ai/elevenlabs/tts/eleven-v3",
+      checked: 2026-12-22,
+    }
   fal-ai/elevenlabs/audio-isolation:
-    { usd: 0.10, per: minute, source: "https://fal.ai/models/fal-ai/elevenlabs/audio-isolation", checked: 2026-12-23 }
+    {
+      usd: 0.10,
+      per: minute,
+      source: "https://fal.ai/models/fal-ai/elevenlabs/audio-isolation",
+      checked: 2026-12-23,
+    }
   fal-ai/elevenlabs/voice-changer:
-    { usd: 0.30, per: minute, source: "https://fal.ai/models/fal-ai/elevenlabs/voice-changer", checked: 2026-12-23 }
+    {
+      usd: 0.30,
+      per: minute,
+      source: "https://fal.ai/models/fal-ai/elevenlabs/voice-changer",
+      checked: 2026-12-23,
+    }
   fal-ai/elevenlabs/speech-to-text/scribe-v2:
-    { usd: 0.008, per: minute, source: "https://fal.ai/models/fal-ai/elevenlabs/speech-to-text/scribe-v2", checked: 2026-12-23 }
+    {
+      usd: 0.008,
+      per: minute,
+      source: "https://fal.ai/models/fal-ai/elevenlabs/speech-to-text/scribe-v2",
+      checked: 2026-12-23,
+    }
   resemble-ai/chatterboxhd/speech-to-speech:
-    { usd: 0.02, per: minute, source: "https://fal.ai/models/resemble-ai/chatterboxhd/speech-to-speech", checked: 2026-12-23 }
+    {
+      usd: 0.02,
+      per: minute,
+      source: "https://fal.ai/models/resemble-ai/chatterboxhd/speech-to-speech",
+      checked: 2026-12-23,
+    }
   bytedance/seed-audio-1.5/stem-separation:
     usd: 0.05
     per: minute
@@ -429,18 +467,58 @@ prices: # published by fal, read on the page of each model
     checked: 2026-12-23
     note: Par piste rendue ; trois pistes comptées.
   meta/muse-video-2/reference-to-video:
-    { usd: 0.08, per: second, source: "https://fal.ai/models/meta/muse-video-2", checked: 2026-12-23 }
+    {
+      usd: 0.08,
+      per: second,
+      source: "https://fal.ai/models/meta/muse-video-2",
+      checked: 2026-12-23,
+    }
   meta/muse-video-2/image-to-video:
-    { usd: 0.08, per: second, source: "https://fal.ai/models/meta/muse-video-2", checked: 2026-12-23 }
+    {
+      usd: 0.08,
+      per: second,
+      source: "https://fal.ai/models/meta/muse-video-2",
+      checked: 2026-12-23,
+    }
   meta/muse-video-2/continue-video:
-    { usd: 0.08, per: second, source: "https://fal.ai/models/meta/muse-video-2", checked: 2026-12-23 }
+    {
+      usd: 0.08,
+      per: second,
+      source: "https://fal.ai/models/meta/muse-video-2",
+      checked: 2026-12-23,
+    }
   fal-ai/sync-lipsync/v3:
-    { usd: 8, per: minute, source: "https://fal.ai/models/fal-ai/sync-lipsync/v3", checked: 2026-12-23 }
+    {
+      usd: 8,
+      per: minute,
+      source: "https://fal.ai/models/fal-ai/sync-lipsync/v3",
+      checked: 2026-12-23,
+    }
   descript/lipsync/v2.5:
-    { usd: 0.08, per: second, source: "https://fal.ai/models/descript/lipsync/v2.5", checked: 2026-12-23 }
+    {
+      usd: 0.08,
+      per: second,
+      source: "https://fal.ai/models/descript/lipsync/v2.5",
+      checked: 2026-12-23,
+    }
   fal-ai/kling-video/ai-avatar/v2/pro:
-    { usd: 0.115, per: second, source: "https://fal.ai/models/fal-ai/kling-video/ai-avatar/v2/pro", checked: 2026-12-23 }
+    {
+      usd: 0.115,
+      per: second,
+      source: "https://fal.ai/models/fal-ai/kling-video/ai-avatar/v2/pro",
+      checked: 2026-12-23,
+    }
   minimax/h3-max/lip-sync/image-to-video:
-    { usd: 0.08, per: second, source: "https://fal.ai/models/minimax/h3-max/lip-sync/image-to-video", checked: 2026-12-23 }
+    {
+      usd: 0.08,
+      per: second,
+      source: "https://fal.ai/models/minimax/h3-max/lip-sync/image-to-video",
+      checked: 2026-12-23,
+    }
   bytedance/seedance-2.5/image-to-video:
-    { usd: 0.473, per: second, source: "https://fal.ai/models/bytedance/seedance-2.5", checked: 2026-12-23 }
+    {
+      usd: 0.473,
+      per: second,
+      source: "https://fal.ai/models/bytedance/seedance-2.5",
+      checked: 2026-12-23,
+    }
