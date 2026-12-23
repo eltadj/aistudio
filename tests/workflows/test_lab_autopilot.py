@@ -359,6 +359,11 @@ async def test_pause_submits_nothing_and_an_instruction_changes_what_follows(
         assert (await api.get(f"/autopilot-runs/{run['id']}")).json()["status"] == "paused"
         await asyncio.sleep(1.2)  # the view under way ends, or waits; no other is submitted
         paused = await made(api, arthur["id"])
+        for _ in range(200):  # however long a busy machine takes to end it
+            if all(g["status"] in ("queued", "completed") for g in paused):
+                break
+            await asyncio.sleep(0.05)
+            paused = await made(api, arthur["id"])
         sent = [g for g in paused if g["sheet"] and g["status"] != "queued"]
         assert len(sent) <= 1
         await asyncio.sleep(1.0)
