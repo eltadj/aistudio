@@ -203,7 +203,7 @@ class MediaTools:
             raise MediaError("ffprobe returned invalid JSON") from exc
         return parse_probe(data)
 
-    async def comment(self, path: Path) -> str | None:
+    async def comment(self, path: Path | str) -> str | None:
         """What a file says of itself, in its metadata."""
         out = await _run(
             [
@@ -294,6 +294,22 @@ class MediaTools:
             await _run(last, self.config.thumbnail_timeout_s)
         if not await asyncio.to_thread(_nonempty_file, dst):
             raise MediaError("ffmpeg produced no image of the video")
+        return dst
+
+    async def still(self, src: Path, dst: Path, *, at_s: float, side_px: int) -> Path:
+        """The image of a video at this time, as a JPEG that fits in a square of `side_px`."""
+        whole = await self.frame(src, dst.with_suffix(".png"), at_s=at_s)
+        await _run(
+            [
+                self.config.ffmpeg,
+                *("-v", "error", "-nostdin", "-y", "-i", str(whole), "-frames:v", "1", "-vf"),
+                f"scale='min(iw,{side_px})':'min(ih,{side_px})':"
+                "force_original_aspect_ratio=decrease,format=rgb24",
+                *("-q:v", str(self.config.thumbnail_jpeg_q), "-f", "image2", "-c:v", "mjpeg"),
+                str(dst),
+            ],
+            self.config.thumbnail_timeout_s,
+        )
         return dst
 
     async def raster(self, src: Path, width: int, height: int) -> bytes:

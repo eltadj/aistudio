@@ -111,12 +111,99 @@ class SpeechConfig(BaseModel):
     silence_s: float = Field(gt=0, description="The shortest silence")
 
 
-class QcConfig(BaseModel):
-    """config/qc.yaml: what is read back from a clip (docs/plan.md 15)."""
-
+class _Qc(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+
+class CutsConfig(_Qc):
+    """The changes of image of a clip, and the shots they open."""
+
+    width_px: int = Field(ge=32, le=1280)
+    min_score: float = Field(gt=0, lt=1)
+    min_gap_s: float = Field(ge=0)
+    max_shift_s: float = Field(gt=0)
+    missing_s: float = Field(gt=0)
+    extra_s: float = Field(gt=0)
+
+
+class SamplesConfig(_Qc):
+    judge_per_s: float = Field(gt=0, le=24)
+    judge_images: int = Field(ge=2, le=60)
+    judge_side_px: int = Field(ge=256, le=2048)
+    references: int = Field(ge=0, le=20)
+    max_duration_gap_s: float = Field(gt=0)
+
+
+class TrackerConfig(_Qc):
+    """The figures of a clip, found on a GPU and followed here (perception/tracking.py)."""
+
+    model: str = Field(min_length=1)
+    modal_app: str = Field(min_length=1)
+    modal_class: str = Field(min_length=1)
+    timeout_s: float = Field(gt=0)
+    usd_per_clip_s: float = Field(ge=0)
+    per_s: float = Field(gt=0, le=24)
+    min_score: float = Field(gt=0, lt=1)
+    min_overlap: float = Field(gt=0, lt=1)
+    same_figure: float = Field(gt=0, lt=1)
+    lost_after_s: float = Field(gt=0)
+    min_looks: int = Field(ge=1)
+
+
+class IdentityConfig(_Qc):
+    min_likeness: float = Field(ge=0, le=1)
+    drift_below: float = Field(gt=0, le=1)
+    drift_at_least_s: float = Field(gt=0)
+    extra_confidence: float = Field(ge=0, le=1)
+    swap_confidence: float = Field(gt=0, le=1)
+    style_below: float = Field(gt=0, le=1)
+
+
+class JudgeConfig(_Qc):
+    max_questions: int = Field(ge=1, le=100)
+    cannot_tell_costs: float = Field(ge=0, lt=1)
+
+
+class DialogueConfig(_Qc):
+    max_distance: float = Field(gt=0, lt=1)
+    readable: float = Field(gt=0, le=1)
+
+
+class VerdictConfig(_Qc):
+    thresholds: dict[str, float]
+    weights: dict[Literal["blocker", "high", "medium", "low"], float]
+    best: float = Field(gt=0, le=1)
+    accept_at: float = Field(gt=0, le=1)
+    audit: float = Field(ge=0, le=1)
+
+    @model_validator(mode="after")
+    def _complete(self) -> VerdictConfig:
+        if set(self.weights) != {"blocker", "high", "medium", "low"}:
+            raise ValueError("a weight for each severity")
+        if any(not 0 <= v <= 1 for v in [*self.thresholds.values(), *self.weights.values()]):
+            raise ValueError("thresholds and weights go from 0 to 1")
+        return self
+
+
+class RepairConfig(_Qc):
+    known_after: int = Field(ge=1)
+    unknown_success: float = Field(gt=0, le=1)
+    max_fixes: int = Field(ge=1, le=5)
+    tempo: float = Field(ge=1, le=2)
+
+
+class QcConfig(_Qc):
+    """config/qc.yaml: what is read back from a clip, and its verdict (docs/plan.md 15)."""
+
     speech: SpeechConfig
+    cuts: CutsConfig
+    samples: SamplesConfig
+    tracker: TrackerConfig
+    identity: IdentityConfig
+    judge: JudgeConfig
+    dialogue: DialogueConfig
+    verdict: VerdictConfig
+    repair: RepairConfig
 
 
 def load_qc_config(config_dir: Path) -> QcConfig:
@@ -852,7 +939,7 @@ class ChatConfig(BaseModel):
     outputs_per_variant: int = Field(ge=1, le=10)
 
 
-ProductionAction = Literal["write_story", "lower_story", "talk"]
+ProductionAction = Literal["write_story", "lower_story", "talk", "judge_clip"]
 
 
 class ContextPackConfig(BaseModel):

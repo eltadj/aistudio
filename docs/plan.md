@@ -2782,7 +2782,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 
 | ID | Tâche | Critères d’acceptation |
 | --- | --- | --- |
-| M6-01 | Échantillonnage, détection de coupes, alignement sur les plans | Clip de test à 3 coupes correctement aligné |
+| M6-01 | Échantillonnage, détection de coupes, alignement sur les plans | Clip de test à 3 coupes correctement aligné. État : livré le 23 décembre 2026 |
 | M6-02 | Score d’identité (Modal), assignation hongroise, courbe de dérive | Clip de test avec personnages inversés = `ID_SWAP` |
 | M6-03 | Juge VLM des prédicats (JSON strict) | FakeLLM en CI ; jeu de 20 images labellisées évalué à la main |
 | M6-04 | ASR WhisperX, comparaison au script, attribution des locuteurs | WAV de test avec réplique fausse = `DIALOGUE_MISMATCH` |
