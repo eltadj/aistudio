@@ -9,11 +9,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.agents.prompts import PromptLibrary
 from studio_core.assets import AssetService, ImageEmbedder
-from studio_core.config import CapsulesConfig, LabPresetsConfig, LLMConfig, UiConfig
+from studio_core.config import (
+    CapsulesConfig,
+    LabPresetsConfig,
+    LLMConfig,
+    ProductionConfig,
+    UiConfig,
+)
 from studio_core.errors import ConfigError
 from studio_core.lab.assist import AssistService
 from studio_core.lab.generations import GenerationService
 from studio_core.lab.runner import LabDeps
+from studio_core.production.compile import EpisodeCompiler
+from studio_core.production.takes import TakeService
 from studio_core.providers.llm import LLMClient
 from studio_core.settings import AgentModels
 
@@ -28,6 +36,7 @@ class StudioDeps(LabDeps):
     ui: UiConfig | None = None
     capsules: CapsulesConfig | None = None
     embedder: ImageEmbedder | None = None
+    production: ProductionConfig | None = None
 
     def assets(self, session: AsyncSession) -> AssetService:
         return AssetService(
@@ -54,4 +63,27 @@ class StudioDeps(LabDeps):
             models_=self.agent_models,
             prompts=self.prompts,
             store=self.store,
+        )
+
+    def compiler(self, session: AsyncSession) -> EpisodeCompiler:
+        if self.presets is None or self.production is None:
+            raise ConfigError("the production's configuration was not given to this process")
+        return EpisodeCompiler(
+            session,
+            assets=self.assets(session),
+            backends=self.backends,
+            lab=self.presets.references,
+            production=self.production,
+        )
+
+    def takes(self, session: AsyncSession) -> TakeService:
+        if self.production is None:
+            raise ConfigError("the production's configuration was not given to this process")
+        return TakeService(
+            session,
+            assets=self.assets(session),
+            generations=self.generations(session),
+            compiler=self.compiler(session),
+            config=self.production.takes,
+            media=self.media,
         )

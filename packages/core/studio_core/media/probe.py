@@ -235,6 +235,21 @@ class MediaTools:
         if not await asyncio.to_thread(_nonempty_file, dst):
             raise MediaError("ffmpeg produced no thumbnail")
 
+    async def frame(self, src: Path, dst: Path, *, at_s: float) -> Path:
+        """The image of a video at this time, whole, as a PNG; its last one when the time is
+        past the end."""
+        base = [self.config.ffmpeg, "-v", "error", "-nostdin", "-y"]
+        one = ["-frames:v", "1", "-update", "1", str(dst)]
+        seek = [*base, "-ss", f"{max(at_s, 0):.3f}", "-i", str(src), *one]
+        await _run(seek, self.config.thumbnail_timeout_s)
+        if not await asyncio.to_thread(_nonempty_file, dst):
+            # Nothing left at that time: the last images, each one overwriting the one before.
+            last = [*base, "-sseof", "-1", "-i", str(src), "-update", "1", str(dst)]
+            await _run(last, self.config.thumbnail_timeout_s)
+        if not await asyncio.to_thread(_nonempty_file, dst):
+            raise MediaError("ffmpeg produced no image of the video")
+        return dst
+
     async def raster(self, src: Path, width: int, height: int) -> bytes:
         """The first frame scaled to exactly width x height, as raw RGB bytes (3 a pixel)."""
         out = await _run(

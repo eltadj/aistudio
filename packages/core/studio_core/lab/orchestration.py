@@ -17,11 +17,17 @@ from studio_core.providers.explain import explain
 LAB_GENERATION_WORKFLOW = "LabGenerationWorkflow"
 CHARACTER_SHEET_WORKFLOW = "CharacterSheetWorkflow"
 LAB_AUTOPILOT_WORKFLOW = "LabAutopilotWorkflow"
+GENERATE_UNIT_WORKFLOW = "GenerateUnitWorkflow"
+EPISODE_BUILD_WORKFLOW = "EpisodeBuildWorkflow"
 CANCEL_SIGNAL = "cancel"
 PAUSE_SIGNAL = "pause"  # CharacterSheetWorkflow: no new set starts until `resume`
 RESUME_SIGNAL = "resume"
 AMEND_SIGNAL = "amend"  # an instruction for the next generations, never one under way
 SET_MODE_SIGNAL = "set_mode"
+# EpisodeBuildWorkflow: what changed is in the database, it reads it again.
+WAKE_SIGNAL = "wake"
+REPLACE_REFERENCE_SIGNAL = "replace_reference"
+REGENERATE_SIGNAL = "regenerate"
 STATUS_QUERY = "status"
 
 # Activities of LabGenerationWorkflow, called by name.
@@ -36,6 +42,8 @@ LAB_AMEND = "lab_amend"  # an instruction joins the words of generations not yet
 AUTOPILOT_DECIDE = "autopilot_decide"  # what happened → the next action, or a stop
 AUTOPILOT_THINK = "autopilot_think"  # a step Claude does: the profile, the ranking
 AUTOPILOT_FINISH = "autopilot_finish"  # cancelled, or taken over
+UNIT_NEXT = "unit_next"  # what the clip needs now, read from its takes
+UNIT_PERCEIVE = "unit_perceive"  # the clip is there: its last image, its checks
 
 # Exception class names that end a generation at once (errors.py keeps these names). An
 # activity also marks any error that is not worth retrying as non-retryable.
@@ -62,6 +70,14 @@ def lab_autopilot_workflow_id(run_id: UUID | str) -> str:
     return f"lab-autopilot-{run_id}"
 
 
+def generate_unit_workflow_id(unit_id: UUID | str) -> str:
+    return f"unit-{unit_id}"
+
+
+def episode_build_workflow_id(episode_id: UUID | str) -> str:
+    return f"episode-{episode_id}"
+
+
 # What each kind of workflow answers to (`POST /workflows/{id}/signal`).
 WORKFLOW_SIGNALS: dict[str, tuple[str, ...]] = {
     "lab-generation-": (CANCEL_SIGNAL,),
@@ -71,6 +87,15 @@ WORKFLOW_SIGNALS: dict[str, tuple[str, ...]] = {
         RESUME_SIGNAL,
         CANCEL_SIGNAL,
         AMEND_SIGNAL,
+        SET_MODE_SIGNAL,
+    ),
+    "episode-": (
+        PAUSE_SIGNAL,
+        RESUME_SIGNAL,
+        CANCEL_SIGNAL,
+        AMEND_SIGNAL,
+        REPLACE_REFERENCE_SIGNAL,
+        REGENERATE_SIGNAL,
         SET_MODE_SIGNAL,
     ),
 }
@@ -182,6 +207,49 @@ class LabAutopilotInput:
             submit_timeout_s=self.submit_timeout_s,
             collect_timeout_s=self.collect_timeout_s,
         )
+
+
+@dataclass(frozen=True)
+class GenerateUnitInput:
+    """One clip of an episode; what it needs is read from its takes at each step."""
+
+    unit_id: str
+    retry: RetryInput
+    step_timeout_s: float
+    submit_timeout_s: float
+    collect_timeout_s: float
+    perceive_timeout_s: float
+
+    @classmethod
+    def of(cls, unit_id: UUID | str, config: WorkflowsConfig) -> GenerateUnitInput:
+        lab = config.lab_generation
+        return cls(
+            unit_id=str(unit_id),
+            retry=RetryInput(**config.retry.model_dump()),
+            step_timeout_s=lab.step_timeout_s,
+            submit_timeout_s=lab.submit_timeout_s,
+            collect_timeout_s=lab.collect_timeout_s,
+            perceive_timeout_s=config.perceive_timeout_s,
+        )
+
+    def child(self, generation_id: str) -> LabGenerationInput:
+        return LabGenerationInput(
+            generation_id=generation_id,
+            retry=self.retry,
+            step_timeout_s=self.step_timeout_s,
+            submit_timeout_s=self.submit_timeout_s,
+            collect_timeout_s=self.collect_timeout_s,
+        )
+
+
+@dataclass(frozen=True)
+class UnitStep:
+    """What a clip needs now. `outcome` at the end: the state of its last take."""
+
+    do: Literal["generate", "perceive", "end"]
+    take_id: str | None = None
+    generation_id: str | None = None
+    outcome: str = ""
 
 
 @dataclass(frozen=True)

@@ -7192,7 +7192,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "generation.updated" | "output.added" | "entity.updated" | "job.progress" | "autopilot.stopped" | "workflow.progress";
+            type: "generation.updated" | "output.added" | "entity.updated" | "job.progress" | "autopilot.stopped" | "workflow.progress" | "take.updated";
             /** Universe Id */
             universe_id: string | null;
         };

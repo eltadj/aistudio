@@ -7,7 +7,8 @@ while the stream was cut, or before a reload, shows its real state.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -19,6 +20,7 @@ from studio_core.db import models
 from studio_core.ir.lab import GenerationSpec
 from studio_core.lab.orchestration import (
     character_sheet_workflow_id,
+    episode_build_workflow_id,
     lab_autopilot_workflow_id,
     lab_generation_workflow_id,
 )
@@ -52,14 +54,74 @@ def failure_reason(error: dict[str, Any] | None) -> str | None:
     return UNEXPECTED_FAILURE
 
 
-def job_label(gen: models.Generation, exploration_title: str | None) -> str:
+@dataclass(frozen=True)
+class JobContext:
+    """Where a generation comes from, for its card: an exploration, or a part of an episode."""
+
+    title: str | None = None
+    group: str | None = None  # cards of one launch are folded together
+
+
+async def job_contexts(
+    s: AsyncSession, gens: Sequence[models.Generation]
+) -> Mapping[UUID, JobContext]:
+    """By generation."""
+    out: dict[UUID, JobContext] = {}
+    explorations = {g.exploration_id for g in gens if g.exploration_id is not None}
+    titles: dict[UUID, str] = {}
+    if explorations:
+        e = models.Exploration
+        rows = await s.execute(select(e.id, e.title).where(e.id.in_(explorations)))
+        titles = {row.id: row.title for row in rows}
+    ours = [g for g in gens if g.episode_id is not None]
+    numbers: dict[UUID, int] = {}
+    parts: dict[UUID, str] = {}
+    if ours:
+        ep, t, u, sh = models.Episode, models.Take, models.GenerationUnit, models.Shot
+        rows = await s.execute(
+            select(ep.id, ep.number).where(ep.id.in_({g.episode_id for g in ours}))
+        )
+        numbers = {row.id: row.number for row in rows}
+        rows = await s.execute(
+            select(t.generation_id, u.key)
+            .join(u, u.id == t.unit_id)
+            .where(t.generation_id.in_([g.id for g in ours]))
+        )
+        parts = {row.generation_id: f"clip {row.key.rsplit('.u', 1)[-1]}" for row in rows}
+        rows = await s.execute(
+            select(sh.id, sh.ordinal).where(sh.id.in_({g.shot_id for g in ours if g.shot_id}))
+        )
+        shots = {row.id: f"plan {row.ordinal}" for row in rows}
+        parts = {g.id: shots[g.shot_id] for g in ours if g.shot_id in shots} | parts
+    for g in gens:
+        sheet_group = (g.sheet or {}).get("label")
+        if g.episode_id in numbers:
+            episode = f"Épisode {numbers[g.episode_id]}"
+            part = parts.get(g.id)
+            out[g.id] = JobContext(
+                f"{episode}, {part}" if part else episode,
+                f"{episode} · {sheet_group}" if sheet_group else episode,
+            )
+        else:
+            title = titles.get(g.exploration_id) if g.exploration_id else None
+            out[g.id] = JobContext(title, sheet_group)
+    return out
+
+
+async def job_context(s: AsyncSession, gen: models.Generation) -> JobContext:
+    return (await job_contexts(s, [gen]))[gen.id]
+
+
+def job_label(gen: models.Generation, title: str | None) -> str:
     n = GenerationSpec.model_validate(gen.spec).n_outputs
     label = MEDIA_LABELS.get(gen.media, gen.media) + (f" ×{n}" if n > 1 else "")
-    return f"{label} · {exploration_title}" if exploration_title else label
+    return f"{label} · {title}" if title else label
 
 
 def job_workflow(gen: models.Generation) -> str:
     """The workflow that runs a generation: what its card pauses, amends or cancels (L2-09)."""
+    if gen.episode_id is not None:
+        return episode_build_workflow_id(gen.episode_id)
     if gen.autopilot_run_id is not None:
         return lab_autopilot_workflow_id(gen.autopilot_run_id)
     if gen.sheet and (sheet_id := gen.sheet.get("sheet_id")):
@@ -71,14 +133,15 @@ def job_update(
     gen: models.Generation,
     status: JobStatus,
     *,
-    exploration_title: str | None = None,
+    context: JobContext | None = None,
     reason: str | None = None,
     done: int | None = None,
     thumbnail_asset_id: UUID | None = None,
 ) -> JobUpdate:
+    context = context or JobContext(group=(gen.sheet or {}).get("label"))
     return JobUpdate(
         id=gen.id,
-        label=job_label(gen, exploration_title),
+        label=job_label(gen, context.title),
         status=status,
         done=done,
         total=GenerationSpec.model_validate(gen.spec).n_outputs,
@@ -89,25 +152,17 @@ def job_update(
         thumbnail_asset_id=thumbnail_asset_id,
         created_at=gen.created_at,
         workflow_id=job_workflow(gen),
-        group=(gen.sheet or {}).get("label"),
-    )
-
-
-async def exploration_title(s: AsyncSession, gen: models.Generation) -> str | None:
-    if gen.exploration_id is None:
-        return None
-    return await s.scalar(
-        select(models.Exploration.title).where(models.Exploration.id == gen.exploration_id)
+        group=context.group,
     )
 
 
 async def announce(s: AsyncSession, generations: Sequence[models.Generation]) -> None:
     """Put generations that wait their turn in the drawer as soon as they are launched (L2-09):
     a set shows all it has left, and is paused as one. Sent when `s` commits."""
+    contexts = await job_contexts(s, generations)
     for gen in generations:
-        title = await exploration_title(s, gen)
         await publish(
-            s, job_event(gen.universe_id, job_update(gen, "queued", exploration_title=title))
+            s, job_event(gen.universe_id, job_update(gen, "queued", context=contexts[gen.id]))
         )
 
 
@@ -169,12 +224,7 @@ async def recent_jobs(
         .group_by(o.generation_id)
     )
     counts: dict[UUID, int] = {gid: int(n) for gid, n in count_rows.all()}
-    exploration_ids = {gen.exploration_id for gen in gens if gen.exploration_id is not None}
-    titles: dict[UUID, str] = {}
-    if exploration_ids:
-        e = models.Exploration
-        title_rows = await s.execute(select(e.id, e.title).where(e.id.in_(exploration_ids)))
-        titles = {eid: title for eid, title in title_rows.all()}
+    contexts = await job_contexts(s, gens)
     thumbs = await _thumbnails(s, [gen.id for gen in gens if gen.status == "completed"])
     out: list[JobUpdate] = []
     for gen in gens:
@@ -183,7 +233,7 @@ async def recent_jobs(
             job_update(
                 gen,
                 status,
-                exploration_title=titles.get(gen.exploration_id) if gen.exploration_id else None,
+                context=contexts[gen.id],
                 reason=failure_reason(gen.error),
                 done=counts.get(gen.id, 0),
                 thumbnail_asset_id=thumbs.get(gen.id),

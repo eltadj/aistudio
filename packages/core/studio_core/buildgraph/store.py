@@ -52,6 +52,12 @@ class BuildGraph:
             stmt.on_conflict_do_update(index_elements=[a.cache_key], set_={"asset_id": asset_id})
         )
 
+    async def fill(self, key: str, asset_id: UUID) -> None:
+        """`made`, for an artifact already recorded."""
+        found = await self.session.get(models.Artifact, key)
+        if found is not None:
+            found.asset_id = asset_id
+
     async def forget(self, key: str) -> None:
         """The file of an artifact is no longer good (its take was refused)."""
         found = await self.session.get(models.Artifact, key)

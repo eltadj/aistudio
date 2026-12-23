@@ -1,4 +1,4 @@
-# Production of an episode (docs/plan.md, sections 11 to 13): the compiler's passes.
+# Production of an episode (docs/plan.md, sections 11 to 13): the compiler's passes, the takes.
 # Values marked "à calibrer" are starting points to adjust on real episodes.
 
 # lower_story: the shot list of a script, its durations fitted to the length of the episode.
@@ -20,3 +20,12 @@ references:
   plates: 2 # images of the place
   # The plates of a place that suit the time of day of a scene (L2-01 gives a plate its light).
   lighting: { dawn: dusk, day: day, dusk: dusk, night: night }
+
+# The takes of a clip (docs/plan.md 13 and 19).
+takes:
+  max_per_unit: 4 # à calibrer
+  max_attempts: 3 # the same take asked again after a passing failure of its provider
+  max_repair_depth: 2 # à calibrer
+
+# What an episode makes at the same time (its models have their own limits too).
+build: { images: 4, voices: 4, clips: 3 }

@@ -1,7 +1,7 @@
 """The steps of a Lab generation, each one an activity of LabGenerationWorkflow
 (docs/plan.md, section 12; hard rules 2, 6 and 7).
 
-    prepare  resolve the references, build, write request + request_hash, reserve (lab)
+    prepare  resolve the references, build, write request + request_hash, reserve
     submit   video: submit on the reservation, record provider_job_id
     poll     video: one status read
     collect  video: download, store as an asset (probe, thumbnail)
@@ -38,9 +38,9 @@ from studio_core.ir.lab import GenerationSpec
 from studio_core.lab.backends import Backend, BackendPool
 from studio_core.lab.generations import billing_units, build_request, stored_request
 from studio_core.lab.jobs import (
-    exploration_title,
     failure_reason,
     first_output_thumbnail,
+    job_context,
     job_update,
 )
 from studio_core.lab.orchestration import GenerationFailure, PreparedGeneration
@@ -48,6 +48,7 @@ from studio_core.lab.resolve import resolve_references
 from studio_core.lab.sheet_checks import Raster, analyse, duplicates, fit
 from studio_core.logging import get_logger
 from studio_core.media import MediaTools
+from studio_core.production.take_state import follow_job
 from studio_core.providers.base import (
     JobHandle,
     JobState,
@@ -127,12 +128,13 @@ class GenerationRunner:
         update = job_update(
             gen,
             status,
-            exploration_title=await exploration_title(s, gen),
+            context=await job_context(s, gen),
             reason=reason,
             done=done,
             thumbnail_asset_id=thumbnail_asset_id,
         )
         await publish(s, job_event(gen.universe_id, update))
+        await follow_job(s, gen)
 
     def _handle(self, gen: models.Generation) -> JobHandle:
         if gen.provider_job_id is None or gen.submitted_at is None:
@@ -266,7 +268,8 @@ class GenerationRunner:
 
     # ------------------------------------------------------------------ steps
     async def prepare(self, generation_id: UUID) -> PreparedGeneration:
-        """Write the exact request and its hash, then reserve its cost (scope lab)."""
+        """Write the exact request and its hash, then reserve its cost: on the Lab's budget,
+        or on its episode's."""
         async with self.deps.db.session() as s:
             gen = await self._load(s, generation_id, lock=True)
             caps = self.deps.backends.capabilities(gen.backend_id)
@@ -291,7 +294,10 @@ class GenerationRunner:
             units, unit = billing_units(caps, spec, refs)
             # Committed before the reservation: a refused one leaves the request written.
             gen.request, gen.request_hash = request.body, request.request_hash
-            run_id = gen.autopilot_run_id
+            run_id, episode_id = gen.autopilot_run_id, gen.episode_id
+            take_id = await s.scalar(
+                select(models.Take.id).where(models.Take.generation_id == gen.id)
+            )
         if await self.deps.guard.outstanding(generation_id=generation_id) is None:
             await self.deps.guard.reserve(
                 provider=request.backend_id,
@@ -299,7 +305,9 @@ class GenerationRunner:
                 units=units,
                 unit=unit,
                 generation_id=generation_id,
-                scope="lab",
+                scope="lab" if episode_id is None else "episode",
+                episode_id=episode_id,
+                take_id=take_id,
                 autopilot_run_id=run_id,
             )
         async with self.deps.db.session() as s:

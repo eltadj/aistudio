@@ -500,6 +500,7 @@ class WorkflowsConfig(BaseModel):
     retry: RetryConfig
     lab_generation: LabGenerationConfig
     think_timeout_s: float = Field(default=600, gt=0)  # a step Claude does, its attempts included
+    perceive_timeout_s: float = Field(default=900, gt=0)  # reading and checking a finished clip
 
 
 class ReadyVoice(BaseModel):
@@ -594,10 +595,31 @@ class UnitReferencesConfig(BaseModel):
         return self
 
 
-class ProductionConfig(BaseModel):
-    """How an episode is compiled (production.yaml)."""
+class TakesConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    max_per_unit: int = Field(ge=1, le=20)
+    max_attempts: int = Field(ge=1, le=10)
+    max_repair_depth: int = Field(ge=0, le=5)
+
+
+class BuildLimitsConfig(BaseModel):
+    """How many things of one kind an episode makes at the same time."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
+
+    images: int = Field(ge=1, le=20)
+    voices: int = Field(ge=1, le=20)
+    clips: int = Field(ge=1, le=20)
+
+
+class ProductionConfig(BaseModel):
+    """How an episode is compiled and made (production.yaml)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    takes: TakesConfig
+    build: BuildLimitsConfig
 
     shots: ShotsConfig
     units: UnitsConfig

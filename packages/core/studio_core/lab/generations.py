@@ -263,6 +263,46 @@ class GenerationService:
         await self.session.refresh(generation)
         return generation
 
+    async def create_in_episode(
+        self,
+        episode: models.Episode,
+        universe_id: UUID,
+        priced: Priced,
+        *,
+        created_by: str,
+        shot_id: UUID | None = None,
+        parent_generation_id: UUID | None = None,
+        sheet: dict[str, Any] | None = None,
+    ) -> models.Generation:
+        """A generation of an episode (M5, ADR 0014): it spends on the episode's budget."""
+        spec = priced.spec
+        source_output_id = None
+        if spec.source_asset_id is not None:
+            source_output_id = await self._output_of(universe_id, spec.source_asset_id)
+        generation = models.Generation(
+            universe_id=universe_id,
+            episode_id=episode.id,
+            shot_id=shot_id,
+            media=spec.media,
+            operator=spec.operator,
+            backend_id=spec.backend_id,
+            model=priced.caps.model or spec.backend_id,
+            spec=spec.model_dump(mode="json"),
+            status="queued",
+            estimated_usd=priced.usd,
+            parent_generation_id=parent_generation_id,
+            source_output_id=source_output_id,
+            region=None if priced.region is None else priced.region.model_dump(mode="json"),
+            instruction=spec.instruction,
+            mode=episode.mode,
+            sheet=sheet,
+            created_by=created_by,
+        )
+        self.session.add(generation)
+        await self.session.flush()
+        await self.session.refresh(generation)
+        return generation
+
     async def _output_of(self, universe_id: UUID, asset_id: UUID) -> UUID | None:
         """The output whose image or video is edited, when the caller did not say: the lineage
         is kept wherever the edit starts from (L2-03)."""

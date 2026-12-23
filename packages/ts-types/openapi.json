@@ -11656,7 +11656,8 @@
               "entity.updated",
               "job.progress",
               "autopilot.stopped",
-              "workflow.progress"
+              "workflow.progress",
+              "take.updated"
             ],
             "title": "Type",
             "type": "string"

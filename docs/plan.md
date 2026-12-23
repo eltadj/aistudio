@@ -1615,6 +1615,8 @@ class GenerateUnitWorkflow:
 
 Une prise `provider_failed` retentable est resoumise par l’activité `poll_until_done` elle-même (même prise, `attempts + 1`) ; une erreur non retentable fait passer la prise en `abandoned` et l’activité lève une erreur non retentable qui remonte au parent.
 
+**Réalisation (M5-02, ADR 0014).** Le workflow enfant ne garde aucun état : `unit_next` lit la dernière prise du clip et répond quoi faire (lancer sa génération par `LabGenerationWorkflow`, la percevoir, s’arrêter). Le squelette ci-dessus décrit l’enchaînement, pas le code. Une personne peut revenir sur un choix : `rejected` et `superseded` mènent à `accepted`.
+
 **Révision 2 : une prise est la vue de production d’une génération.**
 
 - Les champs de job (requête, hash, `provider_job_id`, tentatives, coût, sortie, erreur) vivent dans `generations` et `generation_outputs`. La prise y pointe par `generation_id`.
@@ -2767,8 +2769,8 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 
 | ID | Tâche | Critères d’acceptation |
 | --- | --- | --- |
-| M5-01 | Worker Temporal, enveloppes d’activités (heartbeats, politiques de retry) | L’environnement de test Temporal exécute un workflow vide |
-| M5-02 *(révisé)* | `GenerateUnitWorkflow` (section 12) avec les états de prise (section 13), chaque prise liée à une `generation` | Avec fakes : retry si `retryable`, arrêt sur `content_policy`, sortie copiée dans le stockage ; coût réglé avec `scope = 'episode'` |
+| M5-01 | Worker Temporal, enveloppes d’activités (heartbeats, politiques de retry) | L’environnement de test Temporal exécute un workflow vide. État : livré le 23 décembre 2026 (le worker et ses politiques de reprise datent de L1-03 ; les sondages courts remplacent les heartbeats) |
+| M5-02 *(révisé)* | `GenerateUnitWorkflow` (section 12) avec les états de prise (section 13), chaque prise liée à une `generation` | Avec fakes : retry si `retryable`, arrêt sur `content_policy`, sortie copiée dans le stockage ; coût réglé avec `scope = 'episode'`. État : livré le 23 décembre 2026 |
 | M5-03 *(révisé)* | `EpisodeBuildWorkflow` avec signaux de portes, requêtes de statut, signaux génériques (`pause`, `amend`, `replace_reference`, `regenerate`, `set_mode`) et `episodes.mode` | Test : portes signalées dans l’ordre ; annulation propre ; reprise après redémarrage du worker ; en Autopilot, la porte animatique passe seule sans avertissement de lint, jamais la porte script |
 | M5-04 | Boucle d’agent showrunner : outils, validation, 3 retries, Langfuse | Conversation scriptée (FakeLLM) produit une `StoryIR` valide et un change set |
 | M5-05 | Constructeur de context pack | Budget de tokens respecté ; priorités tronquées dans l’ordre |

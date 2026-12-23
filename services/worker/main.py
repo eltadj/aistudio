@@ -2,8 +2,8 @@
 
     uv run python -m services.worker.main
 
-Runs every long or paid task as idempotent activities: LabGenerationWorkflow,
-CharacterSheetWorkflow and LabAutopilotWorkflow on the task queue TEMPORAL_TASK_QUEUE. Back ends
+Runs every long or paid task as idempotent activities, on the task queue TEMPORAL_TASK_QUEUE:
+the workflows of the Lab (one generation, a sheet, an Autopilot run) and of an episode. Back ends
 and Claude are built once per process, real ones with their key from the settings, fakes
 everywhere but production.
 """
@@ -18,7 +18,9 @@ from temporalio.worker import Worker
 
 from services.worker.activities.autopilot import AutopilotActivities
 from services.worker.activities.lab import LabActivities
+from services.worker.activities.production import ProductionActivities
 from services.worker.workflows.character_sheet import CharacterSheetWorkflow
+from services.worker.workflows.generate_unit import GenerateUnitWorkflow
 from services.worker.workflows.lab_autopilot import LabAutopilotWorkflow
 from services.worker.workflows.lab_generation import LabGenerationWorkflow
 from studio_core import __version__
@@ -32,6 +34,7 @@ from studio_core.config import (
     load_embedding_config,
     load_lab_presets,
     load_llm_config,
+    load_production_config,
     load_ui_config,
 )
 from studio_core.db.session import Database
@@ -85,19 +88,26 @@ def studio_deps(
         presets=presets,
         ui=load_ui_config(config_dir),
         capsules=load_capsules_config(config_dir, presets),
+        production=load_production_config(config_dir),
         embedder=embedder or modal_embedder(settings, load_embedding_config(config_dir)),
     )
 
 
 def build_worker(client: Client, task_queue: str, deps: LabDeps) -> Worker:
-    """The Lab's workflows; those that need Claude or the presets too, given StudioDeps."""
+    """Every workflow; the activities of those that need more than LabDeps, given StudioDeps."""
     activities = LabActivities(GenerationRunner(deps)).all()
     if isinstance(deps, StudioDeps):
         activities += AutopilotActivities(deps).all()
+        activities += ProductionActivities(deps).all()
     return Worker(
         client,
         task_queue=task_queue,
-        workflows=[LabGenerationWorkflow, CharacterSheetWorkflow, LabAutopilotWorkflow],
+        workflows=[
+            LabGenerationWorkflow,
+            CharacterSheetWorkflow,
+            LabAutopilotWorkflow,
+            GenerateUnitWorkflow,
+        ],
         activities=activities,
     )
 

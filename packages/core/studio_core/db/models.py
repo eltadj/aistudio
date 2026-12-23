@@ -89,6 +89,22 @@ SHOT_STATUSES = (
     "approved",
     "rejected",
 )
+TAKE_STATUSES = (
+    "queued",
+    "submitted",
+    "budget_blocked",
+    "running",
+    "provider_failed",
+    "abandoned",
+    "stored",
+    "perceiving",
+    "failed_qc",
+    "needs_review",
+    "accepted",
+    "repairing",
+    "rejected",
+    "superseded",
+)
 TAKE_OPERATORS = (
     "generate",
     "edit",
@@ -491,6 +507,13 @@ class Generation(Base):
             "autopilot_run_id",
             postgresql_where=text("autopilot_run_id IS NOT NULL"),
         ),
+        Index("generations_shot_idx", "shot_id", postgresql_where=text("shot_id IS NOT NULL")),
+        Index(
+            "generations_episode_idx",
+            "episode_id",
+            text("created_at DESC"),
+            postgresql_where=text("episode_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -530,6 +553,10 @@ class Generation(Base):
     autopilot_run_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID,
         _fk("autopilot_runs.id", ondelete="SET NULL", name="generations_autopilot_run_id_fkey"),
+    )
+    # The shot it was made for (M5, ADR 0014): a key image, a temporary voice.
+    shot_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID, _fk("shots.id", ondelete="SET NULL", name="generations_shot_id_fkey")
     )
     created_by: Mapped[str] = mapped_column(Text, nullable=False)  # e-mail or 'agent:<name>'
     created_at: Mapped[datetime] = _created_at()
@@ -649,6 +676,8 @@ class Episode(Base):
     created_at: Mapped[datetime] = _created_at()
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     mode: Mapped[str] = mapped_column(Text, nullable=False, server_default="copilot")
+    # BuildState (production/episodes.py): paused, the notes of the gates, what went wrong.
+    build: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
 
 
 class Shot(Base):
@@ -691,6 +720,8 @@ class GenerationUnit(Base):
     reference_overrides: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, server_default="[]"
     )  # ReferenceOverride[]
+    # The cache key a person launched it with; another key has to be launched again.
+    launched_key: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
 
 
 class Take(Base):
@@ -701,6 +732,7 @@ class Take(Base):
     __table_args__ = (
         CheckConstraint(_in("operator", TAKE_OPERATORS), name="takes_operator_check"),
         Index("takes_status_idx", "status"),
+        Index("takes_unit_idx", "unit_id", text("created_at DESC")),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -716,6 +748,8 @@ class Take(Base):
     generation_id: Mapped[uuid.UUID] = mapped_column(
         UUID, _fk("generations.id"), unique=True, nullable=False
     )
+    # The unit's cache key when it was made: another one now, and the take is an older version.
+    cache_key: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
 
 
 class QcCheck(Base):
