@@ -50,6 +50,8 @@ class LLMCall(BaseModel):
     images: tuple[LLMImage, ...] = ()  # placed before the prompt, in this order
     effort: str | None = None  # output_config.effort when the model takes one
     timeout_s: float | None = None  # the longest wait; None: the client's own
+    # False: the schema is written in `system`, too large for the API (`answer_schema.written`).
+    constrained: bool = True
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -125,6 +127,17 @@ def validation_errors(exc: ValidationError) -> list[str]:
     return lines
 
 
+def _read_json(text: str) -> Any:
+    """The JSON of an answer, alone or inside a code fence or a sentence."""
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        start, end = text.find("{"), text.rfind("}")
+        if not 0 <= start < end:
+            raise
+        return json.loads(text[start : end + 1], strict=False)
+
+
 def parse_answer[T: BaseModel](
     text: str,
     schema: type[T],
@@ -136,7 +149,7 @@ def parse_answer[T: BaseModel](
 ) -> T:
     """Validate a JSON answer, or raise LLMOutputInvalid with what to fix."""
     try:
-        return schema.model_validate(json.loads(text))
+        return schema.model_validate(_read_json(text))
     except json.JSONDecodeError as exc:
         errors = [f"(answer): not valid JSON ({exc.msg} at character {exc.pos})"]
     except ValidationError as exc:

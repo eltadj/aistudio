@@ -11,7 +11,9 @@ transport of each client:
   fingerprint of docs/plan.md 19 (prompt, first image received, index), so the browser can tell
   which request made them.
 - `recorded_claude` answers `POST /v1/messages` from the scripted answers of the e2e suite,
-  with a usage that is priced as a real one.
+  with a usage that is priced as a real one. Like Claude, it refuses to compile a schema as
+  large as that of a script, puts a fence around an answer no schema constrains, and thinks
+  before it answers: a `max_tokens` without room for both cuts the answer (ST-32, ST-33).
 
 The first video of a process meets a busy queue (503), so every rehearsal goes through a retry
 (nothing billed twice); a prompt with the word `REFUSED` meets fal's content checker.
@@ -48,6 +50,7 @@ from studio_core.media.fingerprint import (
 )
 from studio_core.media.synth import tone_wav
 from studio_core.perception.speech import words_in
+from studio_core.providers.answer_schema import CLOSE, OPEN, measure, schema_text
 from studio_core.providers.anthropic_llm import AnthropicLLM, strict_schema
 from studio_core.providers.fake import spoken_lines
 from studio_core.providers.fal_schema import input_problems
@@ -462,8 +465,13 @@ class RecordedFal(httpx.AsyncBaseTransport):
 
 
 # ------------------------------------------------------------------ Claude
+COMPILED_FIELDS = 40  # the API refused a schema of 64 fields (2026-12-23)
+THINKING_TOKENS = 1500  # what a model may think before its answer, at a low effort
+
+
 def answers_by_schema() -> dict[str, tuple[str, type[BaseModel]]]:
-    """purpose and model of each structured answer, by the schema sent on the wire."""
+    """purpose and model of each structured answer, by the schema sent on the wire: compiled
+    (its JSON), or written in the instructions (its text)."""
     from studio_core.agents.showrunner import PanelAnswer, ShowrunnerAnswer
     from studio_core.compiler.lowering import ShotListDraft
     from studio_core.lab import assist, chat
@@ -490,9 +498,15 @@ def answers_by_schema() -> dict[str, tuple[str, type[BaseModel]]]:
         "chat.lab": chat.ChatAnswer,
     }
     return {
-        json.dumps(strict_schema(model), sort_keys=True): (purpose, model)
+        key: (purpose, model)
         for purpose, model in known.items()
+        for key in (json.dumps(strict_schema(model), sort_keys=True), schema_text(model))
     }
+
+
+def _refused(status: int, kind: str, message: str) -> httpx2.Response:
+    error = {"type": kind, "message": message}
+    return httpx2.Response(status, json={"type": "error", "error": error})
 
 
 def recorded_claude(answers: FakeLLM, config: LLMConfig, *, latency_s: float = 0.5) -> AnthropicLLM:
@@ -502,15 +516,26 @@ def recorded_claude(answers: FakeLLM, config: LLMConfig, *, latency_s: float = 0
     async def handler(request: httpx2.Request) -> httpx2.Response:
         sent = json.loads(request.content)
         if not (request.headers.get("x-api-key") or request.headers.get("authorization")):
-            error = {"type": "authentication_error", "message": "a credential is required"}
-            return httpx2.Response(401, json={"type": "error", "error": error})
-        key = json.dumps(sent["output_config"]["format"]["schema"], sort_keys=True)
+            return _refused(401, "authentication_error", "a credential is required")
+        system = sent["system"][0]["text"]
+        compiled = sent.get("output_config", {}).get("format")
+        if compiled is not None:
+            if measure(compiled["schema"]).fields > COMPILED_FIELDS:
+                return _refused(
+                    400,
+                    "invalid_request_error",
+                    "The compiled grammar is too large, which would cause performance issues. "
+                    "Simplify your tool schemas or reduce the number of strict tools.",
+                )
+            key = json.dumps(compiled["schema"], sort_keys=True)
+        else:
+            key = system[system.index(OPEN) : system.index(CLOSE) + len(CLOSE)]
         purpose, schema = schemas[key]
         content = sent["messages"][0]["content"]
         call = LLMCall(
             purpose=purpose,
             model=sent["model"],
-            system=sent["system"][0]["text"],
+            system=system,
             prompt=content[-1]["text"],
             max_tokens=sent["max_tokens"],
             images=tuple(
@@ -524,13 +549,16 @@ def recorded_claude(answers: FakeLLM, config: LLMConfig, *, latency_s: float = 0
         await asyncio.sleep(latency_s)
         result = await answers.structured(call, schema)
         text = result.output.model_dump_json()
+        if compiled is None:
+            text = f"```json\n{text}\n```"
+        cut = sent["max_tokens"] < THINKING_TOKENS
         body = {
             "id": f"msg_{uuid.uuid4().hex[:20]}",
             "type": "message",
             "role": "assistant",
             "model": sent["model"],
-            "content": [{"type": "text", "text": text}],
-            "stop_reason": "end_turn",
+            "content": [] if cut else [{"type": "text", "text": text}],
+            "stop_reason": "max_tokens" if cut else "end_turn",
             "stop_sequence": None,
             "usage": {
                 "input_tokens": result.usage.input_tokens,

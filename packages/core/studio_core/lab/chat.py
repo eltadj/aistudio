@@ -691,7 +691,7 @@ class ChatService:
     # -------------------------------------------------------------- price
     def estimate_usd(self, turn: PreparedTurn) -> Decimal:
         """What one attempt of the turn reserves."""
-        return estimate_call(turn.call, self.config)
+        return estimate_call(turn.call, self.config, ChatAnswer)
 
     async def check_budget(self, turn: PreparedTurn, confirm_usd: float | None) -> Estimate:
         estimate = await self.budget.estimate_usd(

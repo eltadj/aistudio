@@ -356,7 +356,7 @@ async def price(
     costs.append(Cost("identity", kit.embedder.model, embed_usd))
     tiny = [(c.label, PLACEHOLDER_PNG) for c in plan.sets[0].cells]
     call = judge_call(prompts, kit, PLACEHOLDER_PNG, tiny)
-    costs.append(Cost("judge", kit.judge_model, estimate_call(call, llm_config)))
+    costs.append(Cost("judge", kit.judge_model, estimate_call(call, llm_config, JudgeAnswer)))
     video_refs = ResolvedReferences(items=[resolved])
     await priced("video", kit.video, kit.video.build(plan.video, video_refs))
     return costs
@@ -522,7 +522,7 @@ async def run(smoke: Smoke, kit: Kit, *, max_usd: float, yes: bool) -> Report | 
         max_attempts=llm_config.assist.max_attempts,
         scope="system",
     )
-    estimate = estimate_call(call, llm_config)
+    estimate = estimate_call(call, llm_config, JudgeAnswer)
     report.costs.append(Cost("judge", judged.model, estimate, judged.cost_usd))
     for verdict in judged.output.views:
         picture = views[verdict.index - 1][0]

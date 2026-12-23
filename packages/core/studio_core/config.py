@@ -15,6 +15,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from studio_core.errors import ConfigError
 from studio_core.ir.shot import Framing
 
+Effort = Literal["low", "medium", "high", "xhigh", "max"]  # what a model spends on an answer
+
 
 def load_yaml(name: str, config_dir: Path) -> dict[str, Any]:
     path = config_dir / name
@@ -31,6 +33,8 @@ class LintConfig(BaseModel):
 
     llm_min_confidence: float = Field(ge=0, le=1)
     llm_max_tokens: int = Field(gt=0)
+    llm_effort: Effort = "low"
+    llm_attempts: int = Field(default=2, ge=1)
     max_excerpt_chars: int = Field(gt=200)
 
     def with_overrides(self, overrides: Mapping[str, Any] | None) -> LintConfig:
@@ -1030,6 +1034,16 @@ class LLMEstimateConfig(BaseModel):
     tokens_per_image: int = Field(ge=0)
 
 
+class SchemaLimits(BaseModel):
+    """The largest schema the API compiles; a larger one is written in the instructions."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    max_fields: int = Field(gt=0)  # over all the objects of the schema
+    max_optional: int = Field(ge=0)
+    max_unions: int = Field(ge=0)
+
+
 AssistAction = Literal[
     "structure_profile",
     "improve_prompt",
@@ -1042,7 +1056,6 @@ AssistAction = Literal[
     "style_guide",
     "rank_concepts",
 ]
-Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
 
 class AssistActionConfig(BaseModel):
@@ -1128,6 +1141,7 @@ class LLMConfig(BaseModel):
 
     pricing: dict[str, LLMPrice]
     estimate: LLMEstimateConfig
+    schemas: SchemaLimits
     assist: AssistConfig
     chat: ChatConfig
     production: ProductionAgentsConfig

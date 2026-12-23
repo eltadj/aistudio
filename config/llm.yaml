@@ -14,6 +14,14 @@ estimate:
   chars_per_token: 3.5 # à calibrer
   tokens_per_image: 1600 # one image at the size sent (thumbnail), à calibrer
 
+# ST-32: an answer follows a schema the API compiles, up to a size it does not publish. The 64
+# fields of a script are refused ("The compiled grammar is too large", 2026-12-23). Above these,
+# the schema is written in the instructions and the answer checked here, as every answer is.
+schemas:
+  max_fields: 32 # à calibrer: the others have 17 at most
+  max_optional: 24 # documented for these models
+  max_unions: 16 # documented for these models
+
 # One-shot Claude actions of the Lab (POST /assist/*, ticket L1-05).
 assist:
   max_attempts: 3 # an invalid answer is sent back with its errors, then a visible failure

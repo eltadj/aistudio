@@ -20,6 +20,7 @@ from pydantic import BaseModel, ValidationError
 from studio_core.config import LLMConfig
 from studio_core.errors import AgentOutputInvalid, ProviderError
 from studio_core.logging import get_logger
+from studio_core.providers.answer_schema import fitted
 from studio_core.providers.budget import TOKENS, BudgetGuard, LedgerScope
 from studio_core.providers.llm import (
     LLMCall,
@@ -83,9 +84,10 @@ def _add(a: LLMUsage, b: LLMUsage) -> LLMUsage:
     )
 
 
-def estimate_call(call: LLMCall, config: LLMConfig) -> Decimal:
-    """What one attempt of `call` reserves."""
-    return estimate_cost(call, config.price(call.model), config.estimate)
+def estimate_call(call: LLMCall, config: LLMConfig, schema: type[BaseModel]) -> Decimal:
+    """What one attempt of `call` reserves, for an answer of that schema."""
+    sent = fitted(call, schema, config.schemas)
+    return estimate_cost(sent, config.price(call.model), config.estimate)
 
 
 async def run_structured[T: BaseModel, U](
@@ -110,6 +112,7 @@ async def run_structured[T: BaseModel, U](
     usage = LLMUsage()
     raw: str | None = None
     errors: list[str] = []
+    call = fitted(call, schema, config.schemas)
     for attempt in range(1, max_attempts + 1):
         attempt_call = call.model_copy(
             update={
@@ -117,7 +120,7 @@ async def run_structured[T: BaseModel, U](
                 "metadata": {**call.metadata, "trace_id": trace_id, "attempt": attempt},
             }
         )
-        reserve_usd = estimate_call(attempt_call, config)
+        reserve_usd = estimate_call(attempt_call, config, schema)
         units = estimate_tokens(attempt_call, config.estimate) + attempt_call.max_tokens
         result: LLMResult[T] | None = None
         try:
@@ -197,9 +200,10 @@ class EpisodeLLM:
         self.episode_id = episode_id
 
     async def structured[T: BaseModel](self, call: LLMCall, schema: type[T]) -> LLMResult[T]:
+        call = fitted(call, schema, self.config.schemas)
         async with self.budget.spend(
             provider=call.model,
-            usd=estimate_call(call, self.config),
+            usd=estimate_call(call, self.config, schema),
             units=estimate_tokens(call, self.config.estimate) + call.max_tokens,
             unit=TOKENS,
             scope="episode",

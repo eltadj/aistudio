@@ -397,7 +397,7 @@ class AssistService:
         )
 
     def estimate(self, prepared: Prepared[Any, Any]) -> AssistEstimate:
-        usd = estimate_call(prepared.call, self.config)
+        usd = estimate_call(prepared.call, self.config, prepared.schema)
         return AssistEstimate(
             usd=usd, max_usd=usd * self.config.assist.max_attempts, model=prepared.call.model
         )
@@ -741,7 +741,7 @@ class AssistService:
         call = self._call(
             "rank_concepts", system="", prompt="", images=[blank] * count, metadata={}
         )
-        return estimate_call(call, self.config)
+        return estimate_call(call, self.config, RankingAnswer)
 
     async def prepare_rank_concepts(
         self, entity_id: UUID, output_ids: Sequence[UUID], *, mode: Mode = "autopilot"

@@ -81,7 +81,24 @@ _RULES: list[tuple[re.Pattern[str], str, str]] = [
         "transmettez le détail technique.",
     ),
     (
-        re.compile(r"content[_ ]policy|policy violation|safety|flagged by", re.I),
+        re.compile(r"grammar is too large|schema is too complex", re.I),
+        "Claude ne peut pas répondre sous la forme que le studio lui demande.",
+        "Rien n’a été facturé, et ce n’est pas votre texte : transmettez le détail technique.",
+    ),
+    (
+        re.compile(r"credit balance is too low", re.I),
+        "Le compte Anthropic (Claude) n’a plus de crédit.",
+        "Ajoutez du crédit dans la console d’Anthropic, puis relancez.",
+    ),
+    (
+        re.compile(r"Claude did not (return|hand in)", re.I),
+        "Claude n’a pas rendu une réponse utilisable, malgré plusieurs essais.",
+        "Relancez, ou précisez votre demande : une phrase plus claire suffit souvent.",
+    ),
+    (
+        re.compile(
+            r"content[_ ]policy|policy violation|safety|flagged by|declined this request", re.I
+        ),
         "Le fournisseur a refusé le contenu demandé.",
         "Reformulez la description (violence, nudité, personnes réelles, marques) puis relancez.",
     ),
@@ -106,7 +123,9 @@ _RULES: list[tuple[re.Pattern[str], str, str]] = [
         "Relancez dans une minute ; le studio réessaie déjà seul quelques fois.",
     ),
     (
-        re.compile(r"overloaded|unavailable|unreachable|timeout|timed out|\b50[234]\b", re.I),
+        re.compile(
+            r"overloaded|unavailable|unreachable|cannot reach|timeout|timed out|\b50[234]\b", re.I
+        ),
         "Le fournisseur ne répond pas ou est saturé.",
         "Relancez dans quelques minutes. Une génération échouée n’est pas facturée.",
     ),
@@ -124,6 +143,12 @@ _RULES: list[tuple[re.Pattern[str], str, str]] = [
         "le plafond se change dans les réglages du serveur.",
     ),
 ]
+
+
+UNEXPLAINED = Explanation(
+    title="Cette étape s’est arrêtée sur une erreur inattendue.",
+    hint="Relancez-la. Si cela recommence, transmettez le détail technique.",
+)
 
 
 def explain(message: str | None) -> Explanation | None:

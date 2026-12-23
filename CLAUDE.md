@@ -100,7 +100,10 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
 - LLM calls go through `studio_core/agents/structured.run_structured` (BudgetGuard reservation per
   attempt, invalid answers sent back, then `agent_output_invalid`); prices and limits in
   `config/llm.yaml`, models in `AGENT_MODELS`. Tests inject FakeLLM (`create_app(assist_llm=...)`);
-  the Claude client is never built when `STUDIO_ENV=test`.
+  the Claude client is never built when `STUDIO_ENV=test`. The API compiles the schema of an answer and refuses the large
+  ones (ST-32): beyond `schemas` of `config/llm.yaml`, `providers/answer_schema.py` writes it in the instructions and the
+  answer is checked here; price a call with `estimate_call(call, config, schema)`. `max_tokens` covers thinking too: never
+  under 4000. What the canon check cannot read is a low finding, never a lost script (ST-33).
 - Claude's panel: `studio_core/lab/chat.py` (`ChatService`: one structured answer per turn, purpose
   `chat.lab`, prompt `agents/prompts/chat/lab.md`, settings in `config/llm.yaml` `chat`), routes in
   `services/api/routers/chat.py` (`POST /chat` as SSE, history, card launch). A generation card is

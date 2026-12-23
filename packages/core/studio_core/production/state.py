@@ -16,9 +16,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.db import models
-from studio_core.errors import InvalidStateTransition, StudioError
+from studio_core.errors import (
+    AgentOutputInvalid,
+    InvalidStateTransition,
+    ProviderError,
+    StudioError,
+)
 from studio_core.ledger.lint.base import LintFinding
-from studio_core.providers.explain import explain
+from studio_core.providers.explain import UNEXPLAINED, explain
 from studio_core.realtime import StreamEvent, publish
 
 Gate = Literal["script", "animatic", "final"]
@@ -70,6 +75,8 @@ class BuildProblem(BaseModel):
         known = isinstance(exc, StudioError)
         message = str(exc.detail if isinstance(exc, StudioError) else exc)
         said = explain(message)
+        if said is None and (not known or isinstance(exc, ProviderError | AgentOutputInvalid)):
+            said = UNEXPLAINED  # nothing written for a person: its words stay folded
         return cls(
             step=step,
             code=exc.code if isinstance(exc, StudioError) else "internal_error",

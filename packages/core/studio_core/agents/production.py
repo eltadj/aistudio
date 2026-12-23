@@ -224,7 +224,7 @@ class ProductionAgents:
 
     # -------------------------------------------------------------- running
     def estimate(self, prepared: PreparedCall[Any, Any]) -> AgentEstimate:
-        usd = estimate_call(prepared.call, self.config)
+        usd = estimate_call(prepared.call, self.config, prepared.schema)
         return AgentEstimate(
             usd=usd,
             max_usd=usd * self.config.production.max_attempts,

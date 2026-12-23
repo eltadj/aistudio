@@ -1,6 +1,7 @@
 """The production `LLMClient`: Claude through the official Anthropic SDK.
 
-One call is one Messages request with a JSON-schema output (`output_config.format`), the
+One call is one Messages request with a JSON-schema output (`output_config.format`; a schema
+too large for the API is written in the instructions instead, `answer_schema`), the
 system prompt cached (`cache_control`), images first in the user turn. The answer is
 validated here, so an invalid one raises `LLMOutputInvalid` with its usage and cost.
 
@@ -13,6 +14,7 @@ reserved and counted there.
 from __future__ import annotations
 
 import base64
+import re
 from typing import Any
 
 import anthropic
@@ -26,6 +28,7 @@ from studio_core.errors import (
     RateLimited,
 )
 from studio_core.logging import get_logger
+from studio_core.providers.answer_schema import written
 from studio_core.providers.llm import (
     LLMCall,
     LLMOutputInvalid,
@@ -36,6 +39,14 @@ from studio_core.providers.llm import (
 )
 
 log = get_logger("llm.anthropic")
+# What the API says of a schema it cannot compile: no code of its own, only these words.
+_TOO_LARGE = re.compile(r"grammar is too large|too complex|schema.*compil|compil.*schema", re.I)
+
+
+class SchemaTooLarge(ProviderError):
+    """The API cannot compile the schema of the answer. Nothing was billed."""
+
+    retryable = False
 
 
 def strict_schema(schema: type[BaseModel]) -> dict[str, Any]:
@@ -48,6 +59,7 @@ class AnthropicLLM:
     def __init__(self, client: anthropic.AsyncAnthropic, config: LLMConfig) -> None:
         self.client = client
         self.config = config
+        self._too_large: set[type[BaseModel]] = set()  # refused once: not tried again
 
     @classmethod
     def from_api_key(
@@ -71,30 +83,38 @@ class AnthropicLLM:
             for image in call.images
         ]
         content.append({"type": "text", "text": call.prompt})
-        output_config: dict[str, Any] = {
-            "format": {"type": "json_schema", "schema": strict_schema(schema)}
-        }
+        output_config: dict[str, Any] = {}
+        if call.constrained:
+            output_config["format"] = {"type": "json_schema", "schema": strict_schema(schema)}
         if call.effort is not None:
             output_config["effort"] = call.effort
-        return {
+        request: dict[str, Any] = {
             "model": call.model,
             "max_tokens": call.max_tokens,
             "system": [
                 {"type": "text", "text": call.system, "cache_control": {"type": "ephemeral"}}
             ],
             "messages": [{"role": "user", "content": content}],
-            "output_config": output_config,
         }
+        if output_config:
+            request["output_config"] = output_config
+        return request
 
-    async def structured[T: BaseModel](self, call: LLMCall, schema: type[T]) -> LLMResult[T]:
-        price = self.config.price(call.model)  # refuse an unpriced model before sending
+    async def _send(self, call: LLMCall, schema: type[BaseModel]) -> anthropic.types.Message:
         try:
-            message = await self.client.messages.create(
+            message: anthropic.types.Message = await self.client.messages.create(
                 **self.request(call, schema),
                 timeout=anthropic.NOT_GIVEN if call.timeout_s is None else call.timeout_s,
             )
+            return message
         except anthropic.RateLimitError as exc:
             raise RateLimited(f"Anthropic rate limit: {exc.message}") from exc
+        except anthropic.BadRequestError as exc:
+            too_large = call.constrained and _TOO_LARGE.search(exc.message)
+            raise (SchemaTooLarge if too_large else ProviderError)(
+                f"Anthropic refused the request ({exc.status_code}): {exc.message}",
+                retryable=False,
+            ) from exc
         except anthropic.APIStatusError as exc:
             if exc.status_code >= 500:
                 raise ProviderUnavailable(
@@ -106,6 +126,17 @@ class AnthropicLLM:
             ) from exc
         except (anthropic.APIConnectionError, anthropic.APITimeoutError) as exc:
             raise ProviderUnavailable(f"cannot reach Anthropic: {exc}") from exc
+
+    async def structured[T: BaseModel](self, call: LLMCall, schema: type[T]) -> LLMResult[T]:
+        price = self.config.price(call.model)  # refuse an unpriced model before sending
+        if schema in self._too_large:
+            call = written(call, schema)
+        try:
+            message = await self._send(call, schema)
+        except SchemaTooLarge:
+            log.warning("llm.schema_too_large", purpose=call.purpose, schema=schema.__name__)
+            self._too_large.add(schema)
+            message = await self._send(written(call, schema), schema)
 
         usage = LLMUsage(
             input_tokens=message.usage.input_tokens,
