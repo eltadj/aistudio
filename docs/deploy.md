@@ -253,7 +253,7 @@ personnage et un lieu au canon.
 | T2.4 | Refaire une image de plan, retoucher sa description, puis « Approuver l’animatique » | Seul ce plan change | 0,06 $ par image |
 | T2.5 | « Générer les clips » (le studio redemande au-dessus de 1 $) | Les clips avec les voix ; pour chacun, ce que le contrôle a vu | 3,60 $ pour 45 s |
 | T2.6 | *À valider* : garder, refuser, noter ou réparer chaque prise | Une réparation laisse l’ancienne prise intacte | selon la réparation, prix affiché |
-| T2.7 | « Approuver et publier », puis télécharger les trois fichiers et les sous-titres | Trois vidéos verticales 1080 × 1920, le son au même niveau, les sous-titres calés | gratuit |
+| T2.7 | « Approuver et publier », puis télécharger les fichiers | Quatre vidéos verticales 1080 × 1920 (trois ouvertures, une sans sous-titres), le son au même niveau, les sous-titres calés ; elles paraissent une à une, en une dizaine de minutes, ou plus longtemps si la petite machine du worker a déjà beaucoup travaillé | gratuit |
 
 Facultatif : *Qualité* → « Lancer les essais » compare les modèles de vidéo sur six plans de 4 secondes,
 environ 2 $ par modèle au tarif de Muse Video 2.

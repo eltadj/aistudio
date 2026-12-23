@@ -1,6 +1,6 @@
 # État du déploiement réel
 
-Mis à jour le 22 décembre 2026 (ST-26). Ce document décrit ce qui tourne en ligne, ce qui a été vérifié et ce qui reste à tester. Les procédures sont dans [`deploy.md`](deploy.md).
+Mis à jour le 23 décembre 2026 (fin de la feuille de route, M9). Ce document décrit ce qui tourne en ligne, ce qui a été vérifié et ce qui reste à tester. Les procédures sont dans [`deploy.md`](deploy.md).
 
 Le dépôt est public. Ce document ne contient donc aucun secret, ni les identifiants internes des comptes (projets Google, Neon, Temporal, nom de l’application Fly). Le créateur les garde dans ses tableaux de bord et dans son fichier privé.
 
@@ -8,8 +8,8 @@ Le dépôt est public. Ce document ne contient donc aucun secret, ni les identif
 
 | | Version | État |
 | --- | --- | --- |
-| **En ligne** (console et API) | `45eccfa`, 22 décembre 2026, 18 h 12 UTC | La version stabilisée (ST-01 à ST-24) et les corrections du test réel du créateur : ST-25, [valider et refaire une image de planche](audit/2026-12-22-test-reel-planches.md) ; ST-26, un ancien échec daté et expliqué dans « Activité » |
-| Version précédente | `02db4b1` (ST-25, 22 décembre) | Pour un retour arrière, voir [`deploy.md`](deploy.md), « Mettre à jour » |
+| **En ligne** (console et API) | `168264b`, 23 décembre 2026, 14 h 59 UTC | Toute la feuille de route, de L2 à M9 : un épisode complet se fait dans l’interface, de l’idée aux fichiers à publier |
+| Version précédente | `b3620eb` (M9-04, 23 décembre) | Pour un retour arrière, voir [`deploy.md`](deploy.md), « Mettre à jour » ; la migration `0017` ajoute deux tables que cette version ignore |
 
 Le workflow GitHub *Deploy* est configuré : chaque push dont la CI est verte met l’API puis la console en ligne. Ne rien pousser pendant une session de test du créateur, sauf avec `[skip ci]` pour une simple mise à jour de document : une mise en ligne redémarre le worker.
 
@@ -23,39 +23,36 @@ Le workflow GitHub *Deploy* est configuré : chaque push dont la CI est verte me
 | Médias | Cloudflare R2, bucket privé, URL présignées, règle CORS limitée au domaine de la console | |
 | Orchestration | Temporal Cloud, file `studio` | |
 | Connexion | Google OAuth (Auth.js), liste blanche `ALLOWED_EMAILS` des deux côtés | |
-| Fournisseurs | Claude (Anthropic) ; fal : Nano Banana 3 (images, par défaut), Muse Image 2, Muse Video 2, voix ElevenLabs v3 et Qwen 3 | Même clé fal qu’aujourd’hui. Pas de clé Meta directe, ni d’ElevenLabs en direct (inutile), ni de Modal (mesure d’identité) |
+| Fournisseurs | Claude (Anthropic) ; fal : Nano Banana 3 (images, par défaut), Muse Image 2, Muse Video 2 (vidéo, par défaut), Seedance 2.5 (vidéo, au choix dans le Lab), voix ElevenLabs v3 et Qwen 3, transcription Scribe v2 | Même clé fal qu’aujourd’hui. Pas de clé Meta directe, ni d’ElevenLabs en direct (inutile), ni de Modal (mesure d’identité) |
 
 ## Vérifié avant la mise en ligne
 
-- CI verte, dont la répétition en conditions de production (ST-05) : la première soirée du créateur (T0 et T1) sur la console compilée, l’API et le worker en `STUDIO_ENV=prod`, avec les vrais adaptateurs et des réponses enregistrées.
-- Mise à jour de la base depuis la version en ligne (migrations `0007` et `0008`), rejouée sur une copie locale remplie par les tests (28 tables, 1 232 lignes) : aucune ligne perdue ni modifiée, moins d’une seconde. Elles ajoutent une table et des colonnes (avec valeur par défaut) et élargissent des contraintes ; rien n’est supprimé.
-- L’image de déploiement, construite au commit `1fdeb47` (même code que la version en ligne) : migration, API et worker démarrés, `/api/v1/version` donne le bon commit, la santé est bonne, le pré-vol n’a d’échec que sur la règle CORS du stockage local (elle existe sur R2). Base Ubuntu 24.04 locale et non celle de Docker Hub (limite de téléchargement atteinte) ; Fly construit l’image du dépôt.
+- CI verte : 1 169 tests du serveur et des workflows, les tests de la console, 130 parcours dans un navigateur, les captures de tous les composants et l’épisode de référence (d’une idée à ses fichiers, sans réseau).
+- La répétition en conditions de production (ST-05) part d’un studio vide et finit par trois vidéos téléchargées : un univers, un personnage et un lieu au canon, un script, un storyboard, des clips avec leurs voix, le contrôle qualité, les décisions d’une personne, le montage, la publication, puis les comptes au centime. Console compilée, `STUDIO_ENV=prod`, vrais adaptateurs, réponses de Claude et de fal enregistrées.
+- Aucun appel payant n’a été fait : la qualité des images et des vidéos d’un épisode reste à juger par le créateur.
 
-## Vérifié en ligne sur `b6cf989`
+## Vérifié en ligne sur `168264b`
 
-- Migrations terminées sans erreur par la commande de release, puis les deux machines Fly remplacées et déclarées en bon état (le contrôle de l’API interroge `/api/v1/health`).
-- L’API annonce le commit `b6cf989` ; la console de production est au même commit.
-- La page de connexion s’affiche (« Continuer avec Google ») et l’API refuse un visiteur non connecté.
-- Pré-vol (`scripts/preflight.py`) lancé sur Fly par le créateur : aucun échec. Il contrôle en plus le worker à l’écoute, la règle CORS de R2, FFmpeg et les modèles disponibles.
-
-## Vérifié en ligne sur `45eccfa`
-
-- Aucune migration : la base n’est pas modifiée. L’API annonce ce commit et la console de production est au même.
-- La suite complète (serveur, navigateur, répétition de production, captures) est verte en CI sur ce commit. Le parcours des planches et la vidéo d’un personnage du canon n’ont pas été rejoués en ligne : ils demandent la session du créateur, et la vidéo est payante.
+- Les migrations `0009` à `0017` sont passées par la commande de release. Elles ajoutent des tables et des colonnes et élargissent des contraintes ; aucune donnée n’est supprimée.
+- L’API annonce ce commit et la console de production est au même. La page de connexion s’affiche (« Continuer avec Google ») et un visiteur non connecté est refusé.
+- Une seule erreur côté console sur les 24 heures précédentes, avec les versions d’avant : le flux des mises à jour en direct coupé sept fois du côté de l’API, la dernière fois hors de toute mise en ligne. La cause n’est pas connue ; le navigateur rouvre le flux seul et relit l’état.
 
 ## À valider par le créateur, avec les vraies API
 
-La session et son budget sont décrits dans [`deploy.md`](deploy.md), section 7. Ce que la répétition ne prouve pas :
+La session et son budget sont décrits dans [`deploy.md`](deploy.md), section 7 : une première soirée (T0 et T1, environ 2 $), puis un épisode complet (T2, environ 4 $ pour 45 secondes). Ce que la répétition ne prouve pas :
 
-- la qualité des images et des vidéos, et la ressemblance du personnage d’une scène à l’autre ;
+- la qualité des images et des vidéos, et la ressemblance du personnage d’un plan à l’autre ;
+- la justesse du contrôle qualité sur de vrais clips : Claude les regarde, et l’avis du créateur reste le dernier ;
 - les délais réels de fal et de Claude, et la concordance de la facture ;
-- la reprise d’une génération après une coupure et la tenue du temps réel sur une longue soirée, sur Vercel et Fly ;
+- le temps d’export sur la petite machine du worker (1 Go, processeur partagé) : les quatre films d’un épisode de 45 secondes demandent 7 à 13 minutes de processeur, donc une dizaine de minutes en temps normal et une à trois heures si la machine a déjà beaucoup travaillé ; chaque fichier paraît dès qu’il est prêt ;
+- Seedance 2.5, dont les réponses enregistrées suivent la documentation de fal, sans essai réel (ADR 0017) ;
 - la fenêtre de connexion de Google, jamais jouée par les tests.
 
 ## Limites connues
 
-- Pas de service de voix ni de mesure d’identité sur ce studio : l’étape Voix le dit et mène à la suite, la carte d’identité n’affiche pas de score.
-- Les images de style sont gardées et affichées, mais pas envoyées aux modèles : c’est le texte de la direction artistique qui guide Claude.
-- Une notification peut couvrir quelques secondes le bouton « Envoyer » du panneau Claude.
+- Pas de service GPU (Modal) sur ce studio : la ressemblance n’a pas de score, Claude compare les images et le dit. Le reste de l’épisode ne l’attend pas.
+- Les apprentissages (« Qualité ») demandent des décisions avant de servir : 20 clips jugés pour les références, 30 pour la confiance. Avant cela, le studio suit ses règles.
+- Les essais de modèles de vidéo sont payants : rien ne part la nuit tant qu’aucun montant n’est autorisé dans « Qualité ».
+- Une seule image de style, la première, accompagne chaque nouvelle image et chaque clip ; les autres et le guide sont lus par Claude.
 
-Les tickets sont suivis dans [`plan.md`](plan.md), section 20 (jalon ST).
+Les tickets sont suivis dans [`plan.md`](plan.md), section 20.
