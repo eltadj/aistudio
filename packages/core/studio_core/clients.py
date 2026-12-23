@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from studio_core.assets import ImageEmbedder, ModalEmbedder
-from studio_core.config import EmbeddingConfig, LLMConfig, SpeechConfig
+from studio_core.config import EmbeddingConfig, LLMConfig, SpeechConfig, TrackerConfig
 from studio_core.media import MediaTools
+from studio_core.perception.identity import Tracker
 from studio_core.perception.speech import FakeTranscriber, FalTranscriber, Transcriber
+from studio_core.perception.tracking import ModalTracker
 from studio_core.providers.anthropic_llm import AnthropicLLM
 from studio_core.providers.llm import LLMClient
 from studio_core.providers.pricing import load_prices
@@ -33,6 +35,18 @@ def modal_embedder(s: Settings, config: EmbeddingConfig) -> ImageEmbedder | None
     if s.studio_env == "test" or s.modal_token_id is None or s.modal_token_secret is None:
         return None
     return ModalEmbedder(
+        config,
+        token_id=s.modal_token_id.get_secret_value(),
+        token_secret=s.modal_token_secret.get_secret_value(),
+    )
+
+
+def modal_tracker(s: Settings, config: TrackerConfig) -> Tracker | None:
+    """The figures of a clip followed on Modal, when its tokens are set; never in tests (rule 1).
+    Without one, Claude compares the images of a clip with the official references."""
+    if s.studio_env == "test" or s.modal_token_id is None or s.modal_token_secret is None:
+        return None
+    return ModalTracker(
         config,
         token_id=s.modal_token_id.get_secret_value(),
         token_secret=s.modal_token_secret.get_secret_value(),

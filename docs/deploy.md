@@ -145,6 +145,13 @@ modal token new
 modal deploy infra/modal/embed.py
 ```
 
+```bash
+modal deploy infra/modal/track.py
+```
+
+Le second suit les personnages d’un clip pour mesurer qui est qui ; sans lui, c’est Claude qui compare
+les images du clip aux références officielles.
+
 Puis reportez `MODAL_TOKEN_ID` et `MODAL_TOKEN_SECRET` (dans `~/.modal.toml`) sur Fly.
 
 ## 6. Console : Vercel
