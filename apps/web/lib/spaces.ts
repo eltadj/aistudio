@@ -1,6 +1,7 @@
-/** The seven spaces of the studio (docs/plan.md 17.2 and 17.3) and how to reach them. */
+/** The eight spaces of the studio (docs/plan.md 17.2 and 17.3) and how to reach them. */
 
-export type SpaceId = "home" | "lab" | "library" | "world" | "production" | "inbox" | "costs";
+export type SpaceId =
+  "home" | "lab" | "library" | "world" | "production" | "inbox" | "quality" | "costs";
 
 export interface Space {
   id: SpaceId;
@@ -20,11 +21,12 @@ export const SPACES: readonly Space[] = [
   { id: "library", label: "Bibliothèque", key: "b", scope: "universe", path: "library" },
   { id: "production", label: "Production", key: "p", scope: "universe", path: "production" },
   { id: "inbox", label: "À valider", key: "v", scope: "global", path: "/inbox" },
+  { id: "quality", label: "Qualité", key: "q", scope: "global", path: "/quality" },
   { id: "costs", label: "Coûts", key: "c", scope: "global", path: "/costs" },
 ];
 
-/** The spaces at the foot of the rail: what waits for a person, and what it costs. */
-export const FOOT_SPACES: readonly SpaceId[] = ["inbox", "costs"];
+/** The spaces at the foot of the rail: what waits for a person, what it is worth, what it costs. */
+export const FOOT_SPACES: readonly SpaceId[] = ["inbox", "quality", "costs"];
 
 export function spaceById(id: SpaceId): Space {
   const space = SPACES.find((s) => s.id === id);

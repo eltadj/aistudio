@@ -20,7 +20,7 @@ import {
 } from "./spaces";
 
 describe("spaces", () => {
-  it("are the seven spaces of the rail, each with its own letter", () => {
+  it("are the eight spaces of the rail, each with its own letter", () => {
     expect(SPACES.map((s) => s.label)).toEqual([
       "Accueil",
       "Creative Lab",
@@ -28,10 +28,11 @@ describe("spaces", () => {
       "Bibliothèque",
       "Production",
       "À valider",
+      "Qualité",
       "Coûts",
     ]);
-    expect(new Set(SPACES.map((s) => s.key)).size).toBe(7);
-    expect(SPACES.map((s) => s.key).join("")).toBe("alwbpvc");
+    expect(new Set(SPACES.map((s) => s.key)).size).toBe(8);
+    expect(SPACES.map((s) => s.key).join("")).toBe("alwbpvqc");
   });
 
   it("link universe spaces under /u/[universe]/ and global ones at the root", () => {
@@ -48,6 +49,7 @@ describe("spaces", () => {
     expect(activeSpace("/e/ep14/shot/sh04")).toBe("production");
     expect(activeSpace("/inbox")).toBe("inbox");
     expect(activeSpace("/costs")).toBe("costs");
+    expect(activeSpace("/quality")).toBe("quality");
     expect(activeSpace("/welcome")).toBeNull();
     expect(activeSpace("/u/moon/unknown")).toBeNull();
     expect(universeFromPath("/u/moon-laundromat/lab")).toBe("moon-laundromat");

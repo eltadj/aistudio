@@ -36,6 +36,7 @@ from studio_core.ir.generation import GenerationUnitIR
 from studio_core.lab.generations import GenerationService, Priced
 from studio_core.lab.jobs import announce
 from studio_core.lab.orchestration import UnitStep
+from studio_core.learning.service import confidence_curve
 from studio_core.logging import get_logger
 from studio_core.media import MediaTools
 from studio_core.perception.speech import Transcriber
@@ -442,7 +443,7 @@ class TakeService:
             return "needs_review"
         if any(blocks(f.code, f.severity, f.confidence, config) for f in report.faults):
             return "failed_qc"
-        sure = report.confidence is not None and report.confidence >= config.accept_at
+        sure = take.take_confidence is not None and take.take_confidence >= config.accept_at
         return "accepted" if sure and not audited(take.id, config.audit) else "needs_review"
 
     async def _to_review(self, owner: _Owner, take: models.Take) -> None:
@@ -510,7 +511,10 @@ class TakeService:
                     evidence={**fault.evidence, **who, "fix": fault.fix},
                 )
             )
-        take.take_confidence = report.confidence
+        take.raw_confidence = take.take_confidence = report.confidence
+        curve = await confidence_curve(self.session)
+        if report.confidence is not None and curve is not None:
+            take.take_confidence = curve(report.confidence)  # as sure as it was right so far
         await self.session.flush()
 
     # ------------------------------------------------------------------ repairing

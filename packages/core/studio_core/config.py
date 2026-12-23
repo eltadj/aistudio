@@ -223,6 +223,32 @@ def load_qc_config(config_dir: Path) -> QcConfig:
         raise ConfigError(f"invalid {config_dir / 'qc.yaml'}: {exc}") from exc
 
 
+class ConfidenceConfig(BaseModel):
+    """How sure to be of a clip, learned from the clips kept and refused (M9-05)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    min_decisions: int = Field(ge=5)
+    folds: int = Field(ge=2, le=20)
+    bins: int = Field(ge=2, le=50)
+    prior: float = Field(ge=0)
+
+
+class LearningConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    nightly: str = Field(pattern=r"^\S+( \S+){4}$")  # cron
+    confidence: ConfidenceConfig
+    first_pass_days: int = Field(ge=1)
+
+
+def load_learning_config(config_dir: Path) -> LearningConfig:
+    try:
+        return LearningConfig.model_validate(load_yaml("learning.yaml", config_dir))
+    except ValidationError as exc:
+        raise ConfigError(f"invalid {config_dir / 'learning.yaml'}: {exc}") from exc
+
+
 class BudgetConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -629,6 +655,7 @@ class WorkflowsConfig(BaseModel):
     perceive_timeout_s: float = Field(default=900, gt=0)  # reading and checking a finished clip
     episode_think_timeout_s: float = Field(default=1800, gt=0)  # a script, a shot list
     make_timeout_s: float = Field(default=1800, gt=0)  # an animatic, an episode, its exports
+    learn_timeout_s: float = Field(default=1800, gt=0)  # what the night learns
 
 
 class ReadyVoice(BaseModel):

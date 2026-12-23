@@ -256,7 +256,7 @@ Python porte tout ce qui touche à l’IA, aux données et à l’orchestration 
 | CI | GitHub Actions |
 | Déploiement | Vercel (web) ; Fly.io ou Render (API et workers, images Docker) ; Modal (GPU) |
 | Observabilité | OpenTelemetry, Langfuse (traces LLM), Sentry (erreurs), Temporal UI |
-| Optimisation (phase 3) | OR-Tools (contraintes), scikit-learn (calibration isotone) |
+| Optimisation (phase 3) | OR-Tools (contraintes) ; calibration isotone écrite dans `learning/calibration.py` (ADR 0019) |
 
 ### Prix à surveiller
 
@@ -555,7 +555,8 @@ create table takes (
   attempts int not null default 0,
   cost_usd numeric(10,4) not null default 0,
   output_asset_id uuid references assets(id),
-  take_confidence real,
+  take_confidence real,          -- corrigée par la courbe en vigueur (ADR 0019)
+  raw_confidence real,           -- ce que le contrôle qualité avait dit (migration 0015)
   error jsonb,
   created_at timestamptz not null default now(),
   submitted_at timestamptz, finished_at timestamptz
@@ -1808,7 +1809,7 @@ def plan_repair(take, defects, caps, outcomes, budget_left) -> RepairPlan:
 
 ### Calibration et apprentissage (phase 2-3)
 
-- Chaque verdict humain sur une prise donne une paire (`take_confidence`, accepté ou non). Une régression isotone recalibre `take_confidence` chaque nuit.
+- Chaque verdict humain sur une prise donne une paire (`take_confidence`, accepté ou non). Une régression isotone recalibre `take_confidence` chaque nuit, dès 30 décisions et si elle réduit l’écart mesuré sur des clips non vus (ADR 0019 ; page « Qualité », S18).
 - Seuil d’envoi en revue : `take_confidence < 0,85` (à calibrer), plus 10 % d’audit aléatoire parmi les prises au-dessus.
 - La tête d’identité (perte triplet sur crops approuvés et rejetés) est ré-entraînée chaque semaine dès 200 crops labellisés par personnage.
 - Garde-fou de dérive : une image approuvée n’entre dans la capsule que si sa similarité au centroïde des ancres dépasse 0,85 ; les ancres ne sont jamais remplacées automatiquement.
@@ -1854,6 +1855,8 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | POST | `/chat` | Message au showrunner ; réponse en SSE |
 | GET | `/stream?episode_id=` | SSE : progression des workflows, nouvelles prises, items de revue |
 | GET | `/costs?since=&universe_id=` | Ce que dit `cost_ledger` depuis une date : par jour, espace, modèle, épisode, exploration, personnage ou lieu ; chaque répartition fait le même total, celui du registre |
+| GET | `/learning` | Ce que valent les vérifications du studio : calibration avant et après, bons du premier coup, audits (ADR 0019) |
+| POST | `/learning/run` | Relire les décisions tout de suite, sans attendre la nuit (une personne) |
 | GET | `/health` | Base, stockage, Temporal, fournisseurs configurés |
 
 ### Routes ajoutées par la révision 2
@@ -1968,6 +1971,7 @@ Studio
 │   └── Plan                        /e/[episode]/shot/[shot]       prises, références, défauts, lignage
 ├── Validation                      /inbox?tab=                    Références · Canon · Prises · Portes ·
 │                                                                  Arrêts Autopilot
+├── Qualité                         /quality                       ce que valent les vérifications, ce que le studio a appris
 └── Coûts                           /costs                         par jour, espace, modèle, épisode
 ```
 
@@ -2001,7 +2005,7 @@ Redirections permanentes depuis les routes de M2-05 et du plan initial :
 
 | Élément | Comportement |
 | --- | --- |
-| Navigation | Cinq espaces (Accueil, Creative Lab, World Engine, Bibliothèque, Production), puis À valider (avec son nombre) et Coûts au pied. Une colonne de 92 px, icône et libellé toujours visibles. `G` puis `L/B/W/P/V/C` pour y aller. |
+| Navigation | Cinq espaces (Accueil, Creative Lab, World Engine, Bibliothèque, Production), puis À valider (avec son nombre), Qualité et Coûts au pied. Une colonne de 92 px, icône et libellé toujours visibles. `G` puis `L/B/W/P/V/C` pour y aller. |
 | Barre du haut | Sélecteur d’univers (et « Nouvel univers »). « Rechercher ou créer » ouvre la palette ⌘K. « Activité » : ce qui est en cours, un clic ouvre la liste. Budget : ce qui reste du plafond le plus proche, un clic détaille. |
 | Panneau Claude | Redimensionnable, repliable (⌘J), replié de lui-même là où Claude ne répond pas (Coûts, À valider…). Le sélecteur de mode y est, pour le contexte affiché. Le contexte est ce qui est à l’écran (image sur la scène, case ouverte, entité de la fiche) tant que rien n’est sélectionné ; des suggestions en découlent (« Change sa veste », « Anime cette image ») et le résultat d’une carte lancée s’y affiche. Vignettes de contexte supprimables. Cartes : proposition, génération chiffrée, diff de canon, comparaison, arrêt d’Autopilot. Historique par exploration ou épisode. |
 | Barre du parcours | Au pied d’un parcours guidé : ce qui est fait, ce qui reste, et **un** bouton, l’action suivante (`lib/journey-next.ts`). Aucun autre bouton « Continuer » dans les étapes. |
@@ -2052,6 +2056,7 @@ Redirections permanentes depuis les routes de M2-05 et du plan initial :
 | S15 | Plan | `/e/[ep]/shot/[s]` | Prises côte à côte, courbe de dérive, piste de défauts, notes par zone et temps, références utilisées et surcharges, requête exacte, adopter une génération du Lab | M7-02, M7-03 |
 | S16 | Validation | `/inbox` | File unique, clavier d’abord : références candidates, change sets, prises, portes, arrêts d’Autopilot | M7-01 (références dès L1-08) |
 | S17 | Coûts | `/costs` | Par jour, espace (Lab, production), modèle, épisode, exploration ; totaux identiques à `cost_ledger` | M7-05 |
+| S18 | Qualité | `/quality` | Confiance du studio contre vos choix, avant et après correction ; bons du premier coup ; contrôles au hasard | M9-05 |
 | S18 | Panneau Claude | permanent | Chat SSE, contexte de sélection, cartes, mentions, historique | L1-12 |
 | S19 | Tiroir de jobs | permanent | Progression, coût, pause, annulation, liens | U1-05 |
 | S20 | Palette ⌘K et sélecteur `@` | global | Aller à, créer, mentionner, action ; vignettes | U1-06 |
@@ -2373,7 +2378,7 @@ Cible de temps (à calibrer) : 20 minutes par personnage, 10 minutes par lieu, 6
 
 | Contexte | Touches |
 | --- | --- |
-| Global | `⌘K` palette · `⌘J` panneau Claude · `⌘↵` lancer l’action principale (avec son coût) · `G` puis `L/B/W/P/V/C` aller à · `?` aide |
+| Global | `⌘K` palette · `⌘J` panneau Claude · `⌘↵` lancer l’action principale (avec son coût) · `G` puis `L/B/W/P/V/Q/C` aller à · `?` aide |
 | Galerie | `←` `→` naviguer · `Espace` visionneuse · `K` garder · `X` rejeter · `C` ajouter à la comparaison · `E` zone · `V` variation · `P` promouvoir · `1`–`5` note |
 | Planche | `←` `→` image précédente / suivante · `A` valider, puis passer à la suivante à valider |
 | Comparaison | `1`–`4` colonne active · `S` synchroniser zoom et lecture · `W` volet A/B · `Entrée` choisir |
@@ -2498,7 +2503,7 @@ Le système dépense de l’argent de façon autonome : les garde-fous de coût 
 | Épisode doré | `scripts/run_golden_episode.py` avec fakes | De l’intention à l’export : tous les statuts, fichiers produits, événements fusionnés | Chaque PR |
 | Web | Vitest, Playwright | Composants, file de revue au clavier, flux d’approbation | Chaque PR |
 | Non-régression visuelle (révision 2) | Playwright `toHaveScreenshot` | `/dev/ui` (chaque composant, chaque état) et écrans clés sur données figées | Chaque PR qui touche `apps/web` |
-| Accessibilité (révision 2) | `@axe-core/playwright`, parcours clavier | Aucune violation grave sur S1–S17 ; parcours de validation et de comparaison sans souris | Chaque PR |
+| Accessibilité (révision 2) | `@axe-core/playwright`, parcours clavier | Aucune violation grave sur S1–S18 ; parcours de validation et de comparaison sans souris | Chaque PR |
 | Parcours de bout en bout (révision 2) | Playwright contre API + worker + Temporal de dev, fournisseurs factices | Vertical slice (L1-13), puis studio vide → premier épisode | Chaque PR |
 | Médias produits (révision 2) | Playwright + sondes serveur (ffprobe, hachage) | L’image ou la vidéo affichée est bien celle demandée (voir ci-dessous) | Chaque PR |
 | Smoke créatif réel (révision 2) | `scripts/smoke_vertical_slice.py` | Parcours complet avec vrais modèles, rapport visuel pour signature humaine, coût < 3 $ | À la main, avant chaque jalon L |
@@ -2831,7 +2836,7 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | M9-02 | Plaques de point de vue rendues et restylées en keyframes | Plaque liée à `stage_camera_id` utilisée comme référence. État : livré le 23 décembre 2026 (ADR 0018) |
 | M9-03 | Prédicats spatiaux (`at_mark`, `left_of`) vérifiés par la perception | `SPATIAL_MISMATCH` détecté sur clip de test. État : livré le 23 décembre 2026 (ADR 0018) |
 | M9-04 | Tête d’identité apprise (perte triplet), réentraînement hebdomadaire | Meilleure séparation que le centroïde sur le jeu de validation |
-| M9-05 | Calibration isotone de `take_confidence` + audit aléatoire 10 % | Erreur de calibration mesurée et affichée |
+| M9-05 | Calibration isotone de `take_confidence` + audit aléatoire 10 % | Erreur de calibration mesurée et affichée. État : livré le 23 décembre 2026 (ADR 0019) |
 | M9-06 | Planificateur de références appris (Thompson sampling) | Taux d’acceptation au premier passage ≥ rules-1 sur 50 unités en A/B |
 | M9-07 | Routeur et `model_evals` avec évaluations canari nocturnes | Un nouveau modèle ajouté au YAML est évalué sans code |
 

@@ -34,6 +34,7 @@ from services.api.routers import (
     gallery,
     generations,
     health,
+    learning,
     mentions,
     references,
     review,
@@ -56,6 +57,7 @@ from studio_core.config import (
     load_capsules_config,
     load_embedding_config,
     load_lab_presets,
+    load_learning_config,
     load_lint_config,
     load_llm_config,
     load_production_config,
@@ -123,6 +125,7 @@ def create_app(
             media=MediaTools(app.state.assets_config.media),
         )
         app.state.qc_config = load_qc_config(s.config_dir)
+        app.state.learning_config = load_learning_config(s.config_dir)
         app.state.transcriber = transcriber(
             s, app.state.qc_config.speech, MediaTools(app.state.assets_config.media)
         )
@@ -211,6 +214,7 @@ def create_app(
     api.include_router(episodes.router)
     api.include_router(stages.router)
     api.include_router(review.router)
+    api.include_router(learning.router)
     api.include_router(assist.router)
     api.include_router(chat.router)
     api.include_router(stream.router)

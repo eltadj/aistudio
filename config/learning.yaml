@@ -1,0 +1,12 @@
+# What the studio learns from the decisions of a person, every night (docs/plan.md, section 15;
+# ADR 0019). Free: it reads the database. Values to calibrate.
+nightly: "17 3 * * *" # cron, in the time zone of config/budgets.yaml
+
+# How sure to be of a clip (`take_confidence`), from the clips kept and refused so far.
+confidence:
+  min_decisions: 30 # before that, the quality control says it as it is
+  folds: 5 # the error is measured on clips the curve has not seen, in as many turns
+  bins: 10
+  prior: 1 # imaginary clips added to each step, half of them kept: three kept are no certainty
+
+first_pass_days: 90 # « right the first time », over the last days

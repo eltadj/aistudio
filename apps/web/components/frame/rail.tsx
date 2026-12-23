@@ -5,6 +5,7 @@ import {
   CircleDollarSign,
   Clapperboard,
   FlaskConical,
+  Gauge,
   House,
   LayoutGrid,
   type LucideIcon,
@@ -32,12 +33,13 @@ const ICONS: Record<SpaceId, LucideIcon> = {
   world: Orbit,
   production: Clapperboard,
   inbox: CircleCheck,
+  quality: Gauge,
   costs: CircleDollarSign,
 };
 
 /**
  * Left rail (docs/plan.md 17.3, ST-21): the workspaces, each an icon over its name, then at
- * the foot what waits for a person and what it costs. `G` then the letter goes there too.
+ * the foot what waits for a person, what it is worth and what it costs. `G` then the letter goes there too.
  */
 export function Rail() {
   const { universe, universeId } = useFrame();

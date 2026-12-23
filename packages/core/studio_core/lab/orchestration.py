@@ -19,6 +19,7 @@ CHARACTER_SHEET_WORKFLOW = "CharacterSheetWorkflow"
 LAB_AUTOPILOT_WORKFLOW = "LabAutopilotWorkflow"
 GENERATE_UNIT_WORKFLOW = "GenerateUnitWorkflow"
 EPISODE_BUILD_WORKFLOW = "EpisodeBuildWorkflow"
+NIGHTLY_WORKFLOW = "NightlyWorkflow"
 CANCEL_SIGNAL = "cancel"
 PAUSE_SIGNAL = "pause"  # CharacterSheetWorkflow: no new set starts until `resume`
 RESUME_SIGNAL = "resume"
@@ -50,6 +51,7 @@ EPISODE_THINK = "episode_think"  # a step Claude does: the script, the shot list
 EPISODE_MAKE = "episode_make"  # a step the studio does: the animatic, the publication
 EPISODE_STOP = "episode_stop"  # cancelled: what waits is given up
 EPISODE_FAILED = "episode_failed"  # a step broke in a way it could not write itself
+LEARN = "learn"  # what the night learns from the decisions of the day, free
 
 # Exception class names that end a generation at once (errors.py keeps these names). An
 # activity also marks any error that is not worth retrying as non-retryable.
@@ -302,6 +304,20 @@ class EpisodeBuildInput:
             submit_timeout_s=self.submit_timeout_s,
             collect_timeout_s=self.collect_timeout_s,
             perceive_timeout_s=self.perceive_timeout_s,
+        )
+
+
+@dataclass(frozen=True)
+class NightlyInput:
+    """What the studio does each night, on its own (M9-05, ADR 0019)."""
+
+    retry: RetryInput
+    learn_timeout_s: float
+
+    @classmethod
+    def of(cls, config: WorkflowsConfig) -> NightlyInput:
+        return cls(
+            retry=RetryInput(**config.retry.model_dump()), learn_timeout_s=config.learn_timeout_s
         )
 
 

@@ -6,6 +6,7 @@ import {
   Clapperboard,
   Diamond,
   FlaskConical,
+  Gauge,
   House,
   LayoutGrid,
   type LucideIcon,
@@ -39,6 +40,7 @@ const ICONS: Record<SpaceId, LucideIcon> = {
   world: Orbit,
   production: Clapperboard,
   inbox: CircleCheck,
+  quality: Gauge,
   costs: CircleDollarSign,
 };
 

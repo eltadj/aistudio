@@ -2107,6 +2107,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/learning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Learning
+         * @description What the studio has learned so far, over every universe.
+         */
+        get: operations["read_learning_api_v1_learning_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/learning/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Learn Now
+         * @description What the night does, at once. It pays for nothing and decides nothing.
+         */
+        post: operations["learn_now_api_v1_learning_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/mentions": {
         parameters: {
             query?: never;
@@ -3405,6 +3445,35 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** CalibrationOut */
+        CalibrationOut: {
+            /**
+             * Active
+             * @description False: the correction would say it worse, it is not used
+             */
+            active: boolean;
+            /** After */
+            after: components["schemas"]["ConfidenceBinOut"][];
+            /** Before */
+            before: components["schemas"]["ConfidenceBinOut"][];
+            /** Decisions */
+            decisions: number;
+            /**
+             * Error After
+             * @description The same once corrected, on clips it had not seen
+             */
+            error_after: number;
+            /**
+             * Error Before
+             * @description How far what it said was from what happened, 0 to 1
+             */
+            error_before: number;
+            /**
+             * Learned At
+             * Format: date-time
+             */
+            learned_at: string;
+        };
         /** CameraPresetOut */
         CameraPresetOut: {
             /** Id */
@@ -4515,6 +4584,24 @@ export interface components {
              * @default true
              */
             visible: boolean;
+        };
+        /**
+         * ConfidenceBinOut
+         * @description The clips the studio was about as sure of.
+         */
+        ConfidenceBinOut: {
+            /** Clips */
+            clips: number;
+            /**
+             * Kept
+             * @description The part a person kept
+             */
+            kept: number;
+            /**
+             * Said
+             * @description What it said, on average, from 0 to 1
+             */
+            said: number;
         };
         /**
          * Conflict
@@ -6956,6 +7043,33 @@ export interface components {
              */
             videos: components["schemas"]["LabVideoOut"][];
         };
+        /** LearningOut */
+        LearningOut: {
+            /**
+             * Accept At
+             * @description Sure enough to keep a clip by itself, in Autopilot
+             */
+            accept_at: number;
+            /** Audit Share */
+            audit_share: number;
+            /** @description Clips the studio would have kept by itself, shown to a person all the same */
+            audits: components["schemas"]["ShareOut"];
+            calibration: components["schemas"]["CalibrationOut"] | null;
+            /**
+             * Decisions
+             * @description The clips a person decided on, that were checked before
+             */
+            decisions: number;
+            /** @description Clips whose first version was the right one */
+            first_pass: components["schemas"]["ShareOut"];
+            /** First Pass Days */
+            first_pass_days: number;
+            /**
+             * Needed
+             * @description From how many the studio corrects itself
+             */
+            needed: number;
+        };
         /** LedgerTotalOut */
         LedgerTotalOut: {
             /**
@@ -9211,6 +9325,13 @@ export interface components {
         /** ScriptIn */
         ScriptIn: {
             story: components["schemas"]["StoryIR"];
+        };
+        /** ShareOut */
+        ShareOut: {
+            /** Clips */
+            clips: number;
+            /** Right */
+            right: number;
         };
         /**
          * SheetCellApprovalOut
@@ -16680,6 +16801,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobUpdate"][];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_learning_api_v1_learning_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    learn_now_api_v1_learning_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningOut"];
                 };
             };
             /** @description Client error */

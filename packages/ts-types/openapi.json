@@ -1057,6 +1057,59 @@
         "title": "BuildProblem",
         "type": "object"
       },
+      "CalibrationOut": {
+        "properties": {
+          "active": {
+            "description": "False: the correction would say it worse, it is not used",
+            "title": "Active",
+            "type": "boolean"
+          },
+          "after": {
+            "items": {
+              "$ref": "#/components/schemas/ConfidenceBinOut"
+            },
+            "title": "After",
+            "type": "array"
+          },
+          "before": {
+            "items": {
+              "$ref": "#/components/schemas/ConfidenceBinOut"
+            },
+            "title": "Before",
+            "type": "array"
+          },
+          "decisions": {
+            "title": "Decisions",
+            "type": "integer"
+          },
+          "error_after": {
+            "description": "The same once corrected, on clips it had not seen",
+            "title": "Error After",
+            "type": "number"
+          },
+          "error_before": {
+            "description": "How far what it said was from what happened, 0 to 1",
+            "title": "Error Before",
+            "type": "number"
+          },
+          "learned_at": {
+            "format": "date-time",
+            "title": "Learned At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "learned_at",
+          "decisions",
+          "error_before",
+          "error_after",
+          "active",
+          "before",
+          "after"
+        ],
+        "title": "CalibrationOut",
+        "type": "object"
+      },
       "CameraPresetOut": {
         "properties": {
           "id": {
@@ -3730,6 +3783,32 @@
           "condition"
         ],
         "title": "ConditionChanged",
+        "type": "object"
+      },
+      "ConfidenceBinOut": {
+        "description": "The clips the studio was about as sure of.",
+        "properties": {
+          "clips": {
+            "title": "Clips",
+            "type": "integer"
+          },
+          "kept": {
+            "description": "The part a person kept",
+            "title": "Kept",
+            "type": "number"
+          },
+          "said": {
+            "description": "What it said, on average, from 0 to 1",
+            "title": "Said",
+            "type": "number"
+          }
+        },
+        "required": [
+          "said",
+          "kept",
+          "clips"
+        ],
+        "title": "ConfidenceBinOut",
         "type": "object"
       },
       "Conflict": {
@@ -9536,6 +9615,63 @@
         "title": "LabVideosOut",
         "type": "object"
       },
+      "LearningOut": {
+        "properties": {
+          "accept_at": {
+            "description": "Sure enough to keep a clip by itself, in Autopilot",
+            "title": "Accept At",
+            "type": "number"
+          },
+          "audit_share": {
+            "title": "Audit Share",
+            "type": "number"
+          },
+          "audits": {
+            "$ref": "#/components/schemas/ShareOut",
+            "description": "Clips the studio would have kept by itself, shown to a person all the same"
+          },
+          "calibration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalibrationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decisions": {
+            "description": "The clips a person decided on, that were checked before",
+            "title": "Decisions",
+            "type": "integer"
+          },
+          "first_pass": {
+            "$ref": "#/components/schemas/ShareOut",
+            "description": "Clips whose first version was the right one"
+          },
+          "first_pass_days": {
+            "title": "First Pass Days",
+            "type": "integer"
+          },
+          "needed": {
+            "description": "From how many the studio corrects itself",
+            "title": "Needed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "decisions",
+          "needed",
+          "calibration",
+          "first_pass",
+          "first_pass_days",
+          "audits",
+          "audit_share",
+          "accept_at"
+        ],
+        "title": "LearningOut",
+        "type": "object"
+      },
       "LedgerTotalOut": {
         "properties": {
           "lab_settled_usd": {
@@ -14754,6 +14890,24 @@
           "story"
         ],
         "title": "ScriptIn",
+        "type": "object"
+      },
+      "ShareOut": {
+        "properties": {
+          "clips": {
+            "title": "Clips",
+            "type": "integer"
+          },
+          "right": {
+            "title": "Right",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "right",
+          "clips"
+        ],
+        "title": "ShareOut",
         "type": "object"
       },
       "SheetCellApprovalOut": {
@@ -28234,6 +28388,104 @@
         "summary": "List Jobs",
         "tags": [
           "stream"
+        ]
+      }
+    },
+    "/api/v1/learning": {
+      "get": {
+        "description": "What the studio has learned so far, over every universe.",
+        "operationId": "read_learning_api_v1_learning_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearningOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Learning",
+        "tags": [
+          "learning"
+        ]
+      }
+    },
+    "/api/v1/learning/run": {
+      "post": {
+        "description": "What the night does, at once. It pays for nothing and decides nothing.",
+        "operationId": "learn_now_api_v1_learning_run_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearningOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Learn Now",
+        "tags": [
+          "learning"
         ]
       }
     },

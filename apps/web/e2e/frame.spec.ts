@@ -11,6 +11,7 @@ const SPACES: [label: string, key: string, path: RegExp, heading: string | RegEx
   ["Bibliothèque", "b", /\/u\/moon-laundromat\/library$/, "Bibliothèque"],
   ["Production", "p", /\/u\/moon-laundromat\/production$/, "Production"],
   ["À valider", "v", /\/inbox$/, "À valider"],
+  ["Qualité", "q", /\/quality$/, "Qualité"],
   ["Coûts", "c", /\/costs$/, "Coûts"],
   ["Accueil", "a", /\/$/, /Où en étions-nous/],
 ];
@@ -44,14 +45,14 @@ async function withoutPastJobs(page: Page) {
   await page.reload();
 }
 
-test("the rail reaches the seven spaces with the mouse", async ({ page }) => {
+test("the rail reaches the eight spaces with the mouse", async ({ page }) => {
   for (const [label, , path, heading] of SPACES) {
     await rail(page).getByRole("link", { name: label, exact: true }).click();
     await expectSpace(page, label, path, heading);
   }
 });
 
-test("G then a letter reaches the seven spaces from the keyboard", async ({ page }) => {
+test("G then a letter reaches the eight spaces from the keyboard", async ({ page }) => {
   // Wait for the rail to know the universe before typing.
   await expect(rail(page).getByRole("link", { name: "Creative Lab", exact: true })).toBeVisible();
   for (const [label, key, path, heading] of SPACES) {

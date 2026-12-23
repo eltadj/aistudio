@@ -745,6 +745,8 @@ class Take(Base):
     operator: Mapped[str] = mapped_column(Text, nullable=False, server_default="generate")
     repair_depth: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="queued")
+    # What the quality control said, then the same corrected by the last `Calibration` (M9-05).
+    raw_confidence: Mapped[float | None] = mapped_column(REAL)
     take_confidence: Mapped[float | None] = mapped_column(REAL)
     created_at: Mapped[datetime] = _created_at()
     generation_id: Mapped[uuid.UUID] = mapped_column(
@@ -932,6 +934,24 @@ class CostLedgerEntry(Base):
     provider_request_id: Mapped[str | None] = mapped_column(Text)
     corrects_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("cost_ledger.id"))
     created_at: Mapped[datetime] = _created_at()
+
+
+class Calibration(Base):
+    """How to correct what the quality control says of a clip, learned from the decisions of a
+    person (M9-05, ADR 0019). The last row is the one in force, when it is active."""
+
+    __tablename__ = "calibrations"
+    __table_args__ = (Index("calibrations_last_idx", text("created_at DESC")),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    created_at: Mapped[datetime] = _created_at()
+    decisions: Mapped[int] = mapped_column(Integer, nullable=False)
+    until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    points: Mapped[list[list[float]]] = mapped_column(JSONB, nullable=False)
+    error_before: Mapped[float] = mapped_column(REAL, nullable=False)
+    error_after: Mapped[float] = mapped_column(REAL, nullable=False)
+    bins: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
 
 class ModelEval(Base):

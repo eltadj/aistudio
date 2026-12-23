@@ -66,6 +66,7 @@ import {
 } from "./journey-demo";
 import { ReleaseNoticeView } from "@/components/frame/release-notice";
 import { CostDemo } from "./cost-demo";
+import { LearningDemo } from "./learning-demo";
 import { HomePartsDemo, StartFormDemo } from "./start-demo";
 import { VoiceStudioDemo } from "./voice-demo";
 import { CanonStepDemo, ToastDemo } from "./canon-demo";
@@ -1033,6 +1034,14 @@ export function Gallery() {
         note="Les lignes d’une répartition font le total, et le total est celui du registre. Chaque montant réglé dit sur quoi il repose : nos tarifs, le chiffre du fournisseur ou un test gratuit. Une correction s’écrit à part, avec sa raison ; le registre n’est jamais réécrit."
       >
         <CostDemo />
+      </Section>
+
+      <Section
+        id="quality"
+        title="Qualité : ce que valent les vérifications du studio"
+        note="Avant trente décisions, le studio dit où il en est. Ensuite il montre à quel point il se croyait sûr, ce que la personne a gardé, et la correction qu’il en tire. Un point se lit à la souris ou aux flèches ; les chiffres sont dans le tableau."
+      >
+        <LearningDemo />
       </Section>
     </main>
   );

@@ -1,0 +1,80 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import { E2E_ALLOWED_EMAIL } from "../playwright.config";
+import { login } from "./helpers";
+
+// S18 « Qualité » (M9-05, ADR 0019): what the studio says of its clips, against what a person kept.
+
+test.beforeEach(async ({ page }) => {
+  await login(page, E2E_ALLOWED_EMAIL);
+  await expect(page).toHaveURL(/\/$/);
+});
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
+test("the page says what the API measured, and reads the decisions again", async ({ page }) => {
+  await page.getByRole("link", { name: "Qualité", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Qualité", level: 1 })).toBeVisible();
+  const read = page.waitForResponse(
+    (r) => r.url().endsWith("/api/v1/learning/run") && r.request().method() === "POST",
+  );
+  await page.getByTestId("learn-now").click();
+  const learned = await (await read).json();
+  await expect(page.getByText("Le studio a relu vos décisions.")).toBeVisible();
+  await expect(page.getByTestId("quality-decisions").locator("dd").first()).toHaveText(
+    String(learned.decisions),
+  );
+  // From thirty decisions there is something to draw; until then the page says how far it is.
+  await expect(
+    page.getByTestId(learned.calibration ? "confidence-chart" : "confidence-waiting"),
+  ).toBeVisible();
+  const axe = await new AxeBuilder({ page }).include('[data-testid="quality-screen"]').analyze();
+  expect(axe.violations).toEqual([]);
+});
+
+test("the correction is drawn, read with the arrows and written in a table", async ({ page }) => {
+  await page.route("**/api/v1/learning", (route) =>
+    route.fulfill({
+      json: {
+        decisions: 40,
+        needed: 30,
+        calibration: {
+          learned_at: new Date().toISOString(),
+          decisions: 40,
+          error_before: 0.284,
+          error_after: 0.04,
+          active: true,
+          before: [
+            { said: 0.6, kept: 0.25, clips: 20 },
+            { said: 0.9, kept: 0.7, clips: 20 },
+          ],
+          after: [
+            { said: 0.27, kept: 0.25, clips: 20 },
+            { said: 0.7, kept: 0.7, clips: 20 },
+          ],
+        },
+        first_pass: { right: 21, clips: 30 },
+        first_pass_days: 90,
+        audits: { right: 4, clips: 5 },
+        audit_share: 0.1,
+        accept_at: 0.85,
+      },
+    }),
+  );
+  await page.goto("/quality");
+  const error = page.getByTestId("quality-error");
+  await expect(error).toContainText("4 points");
+  await expect(error).toContainText("28 points avant correction");
+  await expect(page.getByTestId("quality-first")).toContainText(/70\s%/);
+
+  const chart = page.getByTestId("confidence-chart");
+  await expect(chart).toHaveAttribute("data-points", "4");
+  await chart.getByRole("slider").focus();
+  await page.keyboard.press("End");
+  await expect(page.getByTestId("point-read")).toHaveText(
+    /^Le studio se disait sûr à 90\s% ; vous avez gardé 70\s% de ces 20 clips\.$/,
+  );
+  await page.keyboard.press("Home");
+  await expect(page.getByTestId("point-read")).toHaveText(/^Corrigé, le studio .* 27\s%/);
+  await page.getByText("Voir les chiffres").click();
+  await expect(page.getByTestId("confidence-table").getByRole("row")).toHaveCount(5);
+});

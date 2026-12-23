@@ -1,0 +1,132 @@
+"use client";
+
+import { RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ApiError } from "@/lib/browser-api";
+import { formatAgo } from "@/lib/format";
+import { type Learning, percent, tilesOf } from "@/lib/learning";
+import { useLearnNow, useLearning } from "@/lib/learning-queries";
+import { toast } from "@/lib/toast";
+import { useNow } from "@/lib/use-now";
+import { ConfidenceChart, ConfidenceTable } from "./confidence-chart";
+
+function errorText(error: unknown): string {
+  return error instanceof ApiError ? error.message : "Le studio ne répond pas.";
+}
+
+/** S18 « Qualité » (ADR 0019): what the checks of the studio are worth, held against the
+ * decisions of a person, and what it learned from them. */
+export function QualityScreen() {
+  const learning = useLearning();
+  const learn = useLearnNow();
+  const now = useNow();
+  return (
+    <div className="mx-auto max-w-6xl space-y-8 p-8" data-testid="quality-screen">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">Qualité</h1>
+          <p className="mt-1 max-w-2xl text-sm text-ink-muted">
+            Ce que valent les vérifications du studio, comparées à vos décisions. Il en tire les
+            leçons chaque nuit, dans tous les univers.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={learn.isPending}
+          onClick={() =>
+            learn.mutate(undefined, {
+              onSuccess: () => toast("Le studio a relu vos décisions."),
+            })
+          }
+          data-testid="learn-now"
+        >
+          <RefreshCw aria-hidden="true" className={learn.isPending ? "animate-spin" : undefined} />
+          {learn.isPending ? "Relecture…" : "Relire mes décisions maintenant"}
+        </Button>
+      </header>
+      {learn.isError && (
+        <p role="alert" className="text-sm text-danger">
+          Vos décisions n’ont pas pu être relues : {errorText(learn.error)}
+        </p>
+      )}
+      {learning.isError && (
+        <p role="alert" className="text-sm text-danger">
+          Ces mesures sont indisponibles : {errorText(learning.error)}
+        </p>
+      )}
+      {learning.data ? (
+        <>
+          <QualityTiles learning={learning.data} />
+          <ConfidenceSection learning={learning.data} now={now} />
+        </>
+      ) : (
+        !learning.isError && (
+          <div aria-busy="true" className="h-32 rounded-card border border-line bg-panel">
+            <span className="sr-only">Chargement des mesures</span>
+          </div>
+        )
+      )}
+    </div>
+  );
+}
+
+export function QualityTiles({ learning }: { learning: Learning }) {
+  return (
+    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {tilesOf(learning).map((t) => (
+        <div
+          key={t.id}
+          data-testid={`quality-${t.id}`}
+          className="rounded-card border border-line bg-panel p-4"
+        >
+          <dt className="text-xs text-ink-muted">{t.label}</dt>
+          <dd className="mt-1 text-xl font-semibold tabular-nums">{t.value}</dd>
+          <dd className="mt-1 text-xs text-ink-muted">{t.hint}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function ConfidenceSection({
+  learning,
+  now,
+  id = "quality",
+}: {
+  learning: Learning;
+  now: number;
+  id?: string;
+}) {
+  const { calibration } = learning;
+  return (
+    <section aria-labelledby={`${id}-confidence`} className="space-y-4">
+      <div>
+        <h2 id={`${id}-confidence`} className="text-sm font-medium">
+          Quand le studio se dit sûr d’un clip, l’est-il ?
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm text-ink-muted">
+          En pilote automatique, il garde seul un clip dont il est sûr à{" "}
+          {percent(learning.accept_at)} ou plus.
+          {calibration &&
+            ` Dernière lecture de vos décisions ${formatAgo(calibration.learned_at, now)}.`}
+        </p>
+      </div>
+      {calibration ? (
+        <div className="space-y-4 rounded-card border border-line bg-panel p-5">
+          <ConfidenceChart calibration={calibration} />
+          <ConfidenceTable calibration={calibration} />
+        </div>
+      ) : (
+        <p
+          className="rounded-card border border-dashed border-line-strong p-5 text-sm text-ink-muted"
+          data-testid="confidence-waiting"
+        >
+          Gardez ou refusez des clips dans « Production » : à partir de {learning.needed} décisions,
+          le studio compare sa confiance à vos choix et la corrige. Vous en êtes à{" "}
+          {learning.decisions}.
+        </p>
+      )}
+    </section>
+  );
+}

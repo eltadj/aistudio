@@ -18,12 +18,15 @@ from temporalio.worker import Worker
 
 from services.worker.activities.autopilot import AutopilotActivities
 from services.worker.activities.lab import LabActivities
+from services.worker.activities.learning import LearningActivities
 from services.worker.activities.production import ProductionActivities
+from services.worker.schedules import keep_nightly
 from services.worker.workflows.character_sheet import CharacterSheetWorkflow
 from services.worker.workflows.episode_build import EpisodeBuildWorkflow
 from services.worker.workflows.generate_unit import GenerateUnitWorkflow
 from services.worker.workflows.lab_autopilot import LabAutopilotWorkflow
 from services.worker.workflows.lab_generation import LabGenerationWorkflow
+from services.worker.workflows.nightly import NightlyWorkflow
 from studio_core import __version__
 from studio_core.agents.prompts import PromptLibrary
 from studio_core.assets import ImageEmbedder, ObjectStore, S3ObjectStore
@@ -34,12 +37,14 @@ from studio_core.config import (
     load_capsules_config,
     load_embedding_config,
     load_lab_presets,
+    load_learning_config,
     load_lint_config,
     load_llm_config,
     load_production_config,
     load_qc_config,
     load_ui_config,
     load_voices_config,
+    load_workflows_config,
 )
 from studio_core.db.session import Database
 from studio_core.deps import StudioDeps
@@ -98,6 +103,7 @@ def studio_deps(
         lint=load_lint_config(config_dir),
         voices=load_voices_config(config_dir, [m.voices for m in capabilities if m.voices]),
         qc=qc,
+        learning=load_learning_config(config_dir),
         transcriber=transcriber(settings, qc.speech, media),
         tracker=modal_tracker(settings, qc.tracker),
         agent_max_turns=settings.agent_max_turns,
@@ -111,6 +117,7 @@ def build_worker(client: Client, task_queue: str, deps: LabDeps) -> Worker:
     if isinstance(deps, StudioDeps):
         activities += AutopilotActivities(deps).all()
         activities += ProductionActivities(deps).all()
+        activities += LearningActivities(deps).all()
     return Worker(
         client,
         task_queue=task_queue,
@@ -120,6 +127,7 @@ def build_worker(client: Client, task_queue: str, deps: LabDeps) -> Worker:
             LabAutopilotWorkflow,
             GenerateUnitWorkflow,
             EpisodeBuildWorkflow,
+            NightlyWorkflow,
         ],
         activities=activities,
     )
@@ -137,6 +145,13 @@ async def main() -> None:
         client = await connect_temporal(settings)
         deps = studio_deps(settings, db, S3ObjectStore.from_settings(settings))
         async with build_worker(client, settings.temporal_task_queue, deps):
+            await keep_nightly(
+                client,
+                settings.temporal_task_queue,
+                cron=load_learning_config(settings.config_dir).nightly,
+                zone=deps.guard.config.zone,
+                config=load_workflows_config(settings.config_dir),
+            )
             log.info("worker.started", task_queue=settings.temporal_task_queue, version=__version__)
             await stop.wait()
     finally:

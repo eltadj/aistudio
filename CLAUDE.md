@@ -203,6 +203,11 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   image drawn on it (`stage view of <shot>`, `stage_views` in `plan_references`). A framing changed by hand leaves the camera
   (`edit_shot(view=…)`). A mark is its name: renaming one keeps whoever stands there. What the camera sees is the shot's contract
   (M9-03: `at_mark`, `left_of` in `derive_contract`), said in the prompt and checked as the shot opens (`perception/places.py`).
+- What the studio learns (M9-04 to M9-07, ADR 0019): `studio_core/learning`, settings `config/learning.yaml`, from the decisions of
+  a person only (`outcomes.py`), each night (`NightlyWorkflow`, kept by `services/worker/schedules.py`) or at once from « Qualité »
+  (S18, `components/learning`, `lib/learning.ts`, `GET /learning`). Nothing learned is used before enough decisions, nor unless it does
+  better on clips it has not seen. `take_confidence` is `raw_confidence` through the curve in force (`calibration.py`, table
+  `calibrations`, never edited).
 - Post-production (M8, ADR 0015): pure passes in `studio_core/post` (`timeline.py` OTIO, `captions.py`, `render.py` FFmpeg:
   light previews before the final gate, files after), conducted by `production/montage.py` (`Montage`, artifact kind
   `montage`), settings in `config/production.yaml` `post`. A subtitle's text is the script's, its time is heard:

@@ -13,6 +13,7 @@ from studio_core.assets import AssetService, ImageEmbedder
 from studio_core.config import (
     CapsulesConfig,
     LabPresetsConfig,
+    LearningConfig,
     LintConfig,
     LLMConfig,
     ProductionConfig,
@@ -25,6 +26,7 @@ from studio_core.lab.assist import AssistService
 from studio_core.lab.generations import GenerationService
 from studio_core.lab.runner import LabDeps
 from studio_core.lab.voices import VoiceStudio
+from studio_core.learning.service import LearningService
 from studio_core.perception.identity import Tracker
 from studio_core.perception.speech import Transcriber
 from studio_core.production.adoption import Adoption
@@ -57,6 +59,7 @@ class StudioDeps(LabDeps):
     lint: LintConfig | None = None
     voices: VoicesConfig | None = None
     qc: QcConfig | None = None
+    learning: LearningConfig | None = None
     transcriber: Transcriber | None = None
     tracker: Tracker | None = None  # figures followed on a GPU (infra/modal/track.py)
     agent_max_turns: int = 12
@@ -145,6 +148,11 @@ class StudioDeps(LabDeps):
         if self.qc is None:
             raise ConfigError("the configuration of the checks was not given to this process")
         return TakeNotes(session, self.takes(session), self.qc.repair)
+
+    def learn(self, session: AsyncSession) -> LearningService:
+        if self.learning is None:
+            raise ConfigError("the configuration of the learning was not given to this process")
+        return LearningService(session, self.learning)
 
     def adoption(self, session: AsyncSession) -> Adoption:
         return Adoption(session, self)
