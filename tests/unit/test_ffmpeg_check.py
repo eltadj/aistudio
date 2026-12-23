@@ -3,6 +3,7 @@ and says which step failed or how long each one took."""
 
 from __future__ import annotations
 
+import os
 import shutil
 import sys
 from collections.abc import Iterator
@@ -13,6 +14,7 @@ import pytest
 
 from studio_core import health
 from studio_core.config import MediaConfig
+from studio_core.media import probe
 
 ROOT = Path(__file__).resolve().parents[2]
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
@@ -82,3 +84,13 @@ def test_preflight_fails_on_failure_and_warns_when_slow(preflight: ModuleType) -
     assert slow.level == "warn"
     assert "slow: 21.0s (above 15s)" in slow.detail
     assert preflight.media_check(result(False, 60_000), slow_s=15).level == "fail"
+
+
+async def test_encoding_leaves_the_processor_to_the_server(tmp_path: Path) -> None:
+    program = tmp_path / "ffmpeg"
+    program.write_text(
+        f'#!/bin/sh\nsleep 0.2\n"{sys.executable}" -c "import os; print(os.nice(0))"\n'
+    )
+    program.chmod(0o755)
+    out = await probe._run([str(program)], timeout_s=20)
+    assert int(out) == os.nice(0) + probe.NICENESS

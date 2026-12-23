@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 from collections.abc import Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
@@ -20,6 +22,9 @@ from studio_core.errors import MediaError
 
 _FPS_QUANTUM = Decimal("0.001")
 _MAX_FPS = Decimal("999.999")  # numeric(6,3)
+# Encoding leaves the processor to the server first: on a small machine it would else be late
+# to answer a person, or to tell Temporal that it is alive.
+NICENESS = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,6 +165,8 @@ async def _run_both(argv: list[str], timeout_s: float) -> tuple[bytes, bytes]:
         )
     except FileNotFoundError as exc:
         raise MediaError(f"{argv[0]} is not installed", binary=argv[0]) from exc
+    with suppress(ProcessLookupError, PermissionError):  # it may be done already
+        os.setpriority(os.PRIO_PROCESS, proc.pid, NICENESS)
     try:
         out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout_s)
     except TimeoutError:
