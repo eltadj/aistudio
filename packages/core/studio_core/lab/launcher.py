@@ -13,6 +13,7 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from temporalio.client import Client, WorkflowExecutionStatus, WorkflowQueryFailedError
+from temporalio.common import WorkflowIDConflictPolicy
 from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError, RPCStatusCode
 
@@ -21,13 +22,17 @@ from studio_core.errors import OrchestratorUnavailable
 from studio_core.lab.orchestration import (
     CANCEL_SIGNAL,
     CHARACTER_SHEET_WORKFLOW,
+    EPISODE_BUILD_WORKFLOW,
     LAB_AUTOPILOT_WORKFLOW,
     LAB_GENERATION_WORKFLOW,
     STATUS_QUERY,
+    WAKE_SIGNAL,
     CharacterSheetInput,
+    EpisodeBuildInput,
     LabAutopilotInput,
     LabGenerationInput,
     character_sheet_workflow_id,
+    episode_build_workflow_id,
     lab_autopilot_workflow_id,
     lab_generation_workflow_id,
 )
@@ -58,6 +63,11 @@ class GenerationLauncher(Protocol):
         ...
 
     async def start_autopilot(self, run_id: UUID) -> None: ...
+
+    async def wake_episode(self, episode_id: UUID) -> None:
+        """Something changed in the database: the workflow of the episode reads it again, and is
+        started if it had nothing left to do."""
+        ...
 
     async def signal(self, workflow_id: str, signal: str, *args: Any) -> bool:
         """Any signal of any workflow; False when it no longer runs."""
@@ -152,6 +162,21 @@ class TemporalLauncher:
         except RPCError as exc:
             raise OrchestratorUnavailable(f"cannot start the Autopilot: {exc.message}") from exc
         log.info("lab.autopilot_started", run_id=str(run_id))
+
+    async def wake_episode(self, episode_id: UUID) -> None:
+        client = await self._get_client()
+        try:
+            await client.start_workflow(
+                EPISODE_BUILD_WORKFLOW,
+                EpisodeBuildInput.of(episode_id, self.config),
+                id=episode_build_workflow_id(episode_id),
+                task_queue=self.task_queue,
+                id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
+                start_signal=WAKE_SIGNAL,
+            )
+        except RPCError as exc:
+            raise OrchestratorUnavailable(f"cannot wake the episode: {exc.message}") from exc
+        log.info("episode.woken", episode_id=str(episode_id))
 
     async def signal(self, workflow_id: str, signal: str, *args: Any) -> bool:
         client = await self._get_client()

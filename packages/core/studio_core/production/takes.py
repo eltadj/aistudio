@@ -17,6 +17,7 @@ from __future__ import annotations
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from uuid import UUID
 
@@ -35,11 +36,20 @@ from studio_core.lab.orchestration import UnitStep
 from studio_core.logging import get_logger
 from studio_core.media import MediaTools
 from studio_core.production.compile import CompiledUnit, EpisodeCompiler
-from studio_core.production.take_state import TakeStatus, move
+from studio_core.production.take_state import UNDER_WAY, TakeStatus, move
 
 log = get_logger("production.takes")
 
 BLOCKED = "Une référence manque à ce clip : corrigez ses références, puis lancez-le de nouveau"
+
+
+@dataclass(frozen=True)
+class ClipLaunch:
+    """The clips a launch makes, as they are now, and what they cost."""
+
+    clips: list[CompiledUnit]
+    usd: Decimal
+    instruction: str = ""
 
 
 @dataclass(frozen=True)
@@ -136,15 +146,73 @@ class TakeService:
             self.session, take, to, universe_id=owner.universe_id, episode_id=owner.episode.id
         )
 
+    # ------------------------------------------------------------------ launching
+    async def plan(
+        self, episode_id: UUID, unit_ids: Sequence[UUID] | None = None, *, instruction: str = ""
+    ) -> ClipLaunch:
+        """What a launch would make. Without `unit_ids`: every clip that has none for its request
+        of the moment. With them: these, again. A clip under way is left alone."""
+        compiled = await self.compiler.compile(episode_id)
+        known = await self.of_units([c.row.id for c in compiled])
+        if unit_ids is not None and (unknown := set(unit_ids) - {c.row.id for c in compiled}):
+            raise NotFound(f"generation unit {sorted(unknown, key=str)[0]} is not in this episode")
+        clips = []
+        for clip in compiled:
+            takes = known[clip.row.id]
+            launched = clip.row.launched_key != "" and clip.row.launched_key == clip.row.cache_key
+            if takes and takes[0].status in (*UNDER_WAY, "provider_failed"):
+                continue
+            if unit_ids is None:
+                current = any(
+                    t.cache_key == clip.row.cache_key and t.status in ("needs_review", "accepted")
+                    for t in takes
+                )
+                if clip.row.status == "approved" or launched or current:
+                    continue
+            elif clip.row.id not in unit_ids:
+                continue
+            if clip.plan.blocking:
+                raise InvalidInput(BLOCKED, field="references", unit_id=str(clip.row.id))
+            clips.append(clip)
+        priced = [
+            await self.generations.price(self.compiler.asked(c.spec, instruction)) for c in clips
+        ]
+        return ClipLaunch(clips, sum((p.usd for p in priced), Decimal(0)), instruction)
+
+    async def launch(self, asked: ClipLaunch, *, created_by: str) -> None:
+        """Their takes, waiting for their turn. A clip that carries on from another one waits
+        until that one is chosen: it starts from its last image."""
+        rows = await self.compiler.units(asked.clips[0].row.episode_id) if asked.clips else []
+        status = {row.key: row.status for row in rows}
+        known = await self.of_units([c.row.id for c in asked.clips])
+        for clip in asked.clips:
+            before = clip.unit.previous_unit_id
+            seen = any(t.cache_key == clip.row.cache_key for t in known[clip.row.id])
+            if before is None or status.get(before) == "approved" or seen:
+                await self.open(clip, created_by=created_by, instruction=asked.instruction)
+            else:
+                clip.row.launched_key = clip.row.cache_key
+                clip.row.status = "generating"
+                await self._shots(clip.row, "generating")
+        await self.session.flush()
+        log.info("clips.launched", clips=len(asked.clips), by=created_by)
+
     # ------------------------------------------------------------------ making
-    async def open(self, compiled: CompiledUnit, *, created_by: str) -> models.Take:
-        """A new take of a clip, on its request of the moment. It is launched by the workflow."""
+    async def open(
+        self, compiled: CompiledUnit, *, created_by: str, instruction: str = ""
+    ) -> models.Take:
+        """A new take of a clip, on its request of the moment and what the person asks of this
+        one. It is launched by the workflow."""
         if compiled.plan.blocking:
             raise InvalidInput(BLOCKED, field="references", unit_id=str(compiled.row.id))
         owner = await self._owner(compiled.row.id, lock=True)
-        priced = await self.generations.price(compiled.spec)
+        priced = await self.generations.price(self.compiler.asked(compiled.spec, instruction))
         generation = await self.generations.create_in_episode(
-            owner.episode, owner.universe_id, priced, created_by=created_by
+            owner.episode,
+            owner.universe_id,
+            priced,
+            created_by=created_by,
+            instruction=" ".join(instruction.split()),
         )
         take = models.Take(
             unit_id=owner.unit.id,
@@ -390,4 +458,4 @@ def continues(unit: models.GenerationUnit) -> str | None:
     return GenerationUnitIR.model_validate(unit.unit_ir).previous_unit_id
 
 
-__all__ = ["BLOCKED", "TakeService", "continues"]
+__all__ = ["BLOCKED", "ClipLaunch", "TakeService", "continues"]

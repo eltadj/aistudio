@@ -14,3 +14,5 @@ lab_generation: # LabGenerationWorkflow
   # timeout_s (capabilities.yaml), and the polling its poll_interval_s.
 think_timeout_s: 600 # a step Claude does in an Autopilot run, its attempts included
 perceive_timeout_s: 900 # reading a finished clip of an episode, its checks included
+episode_think_timeout_s: 1800 # the script (its questions to the canon included), the shot list
+make_timeout_s: 1800 # what FFmpeg makes: the animatic, the episode, its exports

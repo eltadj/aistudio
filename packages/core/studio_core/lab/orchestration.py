@@ -7,7 +7,7 @@ never imports the worker.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 from uuid import UUID
 
@@ -44,6 +44,11 @@ AUTOPILOT_THINK = "autopilot_think"  # a step Claude does: the profile, the rank
 AUTOPILOT_FINISH = "autopilot_finish"  # cancelled, or taken over
 UNIT_NEXT = "unit_next"  # what the clip needs now, read from its takes
 UNIT_PERCEIVE = "unit_perceive"  # the clip is there: its last image, its checks
+EPISODE_NEXT = "episode_next"  # what can start now, read from the database
+EPISODE_THINK = "episode_think"  # a step Claude does: the script, the shot list
+EPISODE_MAKE = "episode_make"  # a step the studio does: the animatic, the publication
+EPISODE_STOP = "episode_stop"  # cancelled: what waits is given up
+EPISODE_FAILED = "episode_failed"  # a step broke in a way it could not write itself
 
 # Exception class names that end a generation at once (errors.py keeps these names). An
 # activity also marks any error that is not worth retrying as non-retryable.
@@ -250,6 +255,69 @@ class UnitStep:
     take_id: str | None = None
     generation_id: str | None = None
     outcome: str = ""
+
+
+@dataclass(frozen=True)
+class EpisodeBuildInput:
+    """An episode; everything else is read from the database at each turn (ADR 0014)."""
+
+    episode_id: str
+    retry: RetryInput
+    step_timeout_s: float
+    submit_timeout_s: float
+    collect_timeout_s: float
+    perceive_timeout_s: float
+    think_timeout_s: float
+    make_timeout_s: float
+
+    @classmethod
+    def of(cls, episode_id: UUID | str, config: WorkflowsConfig) -> EpisodeBuildInput:
+        lab = config.lab_generation
+        return cls(
+            episode_id=str(episode_id),
+            retry=RetryInput(**config.retry.model_dump()),
+            step_timeout_s=lab.step_timeout_s,
+            submit_timeout_s=lab.submit_timeout_s,
+            collect_timeout_s=lab.collect_timeout_s,
+            perceive_timeout_s=config.perceive_timeout_s,
+            think_timeout_s=config.episode_think_timeout_s,
+            make_timeout_s=config.make_timeout_s,
+        )
+
+    def generation(self, generation_id: str) -> LabGenerationInput:
+        return LabGenerationInput(
+            generation_id=generation_id,
+            retry=self.retry,
+            step_timeout_s=self.step_timeout_s,
+            submit_timeout_s=self.submit_timeout_s,
+            collect_timeout_s=self.collect_timeout_s,
+        )
+
+    def unit(self, unit_id: str) -> GenerateUnitInput:
+        return GenerateUnitInput(
+            unit_id=unit_id,
+            retry=self.retry,
+            step_timeout_s=self.step_timeout_s,
+            submit_timeout_s=self.submit_timeout_s,
+            collect_timeout_s=self.collect_timeout_s,
+            perceive_timeout_s=self.perceive_timeout_s,
+        )
+
+
+@dataclass(frozen=True)
+class BuildJob:
+    """Something an episode can start. `key` names it while it runs."""
+
+    kind: Literal["generation", "clip", "think", "make"]
+    key: str
+    target: str  # a generation, a clip, or the name of the step
+
+
+@dataclass(frozen=True)
+class EpisodePlan:
+    status: str
+    paused: bool = False
+    jobs: list[BuildJob] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

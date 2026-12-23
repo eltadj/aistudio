@@ -55,6 +55,15 @@ def style_guide(style: Mapping[str, Any]) -> str:
     return guide.strip() if isinstance(guide, str) else ""
 
 
+def universe_format(style: Mapping[str, Any]) -> tuple[str, int]:
+    """The frame and the length its episodes have, unless one says otherwise."""
+    aspect, seconds = style.get("format"), style.get("episode_s")
+    return (
+        str(aspect) if aspect in ("9:16", "16:9", "1:1") else "9:16",
+        max(15, min(90, int(seconds))) if isinstance(seconds, int | float) else 45,
+    )
+
+
 def style_facts(style: Mapping[str, Any]) -> dict[str, Any]:
     """The style as Claude reads it: words and numbers, the images only counted."""
     facts = {k: v for k, v in sorted(style.items()) if v and k != "anchors"}

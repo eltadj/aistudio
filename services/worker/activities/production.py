@@ -3,22 +3,67 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import cast
 from uuid import UUID
 
 from temporalio import activity
 
 from services.worker.activities.lab import guarded
 from studio_core.deps import StudioDeps
-from studio_core.lab.orchestration import UNIT_NEXT, UNIT_PERCEIVE, UnitStep
+from studio_core.errors import StudioError
+from studio_core.lab.orchestration import (
+    EPISODE_FAILED,
+    EPISODE_MAKE,
+    EPISODE_NEXT,
+    EPISODE_STOP,
+    EPISODE_THINK,
+    UNIT_NEXT,
+    UNIT_PERCEIVE,
+    EpisodePlan,
+    GenerationFailure,
+    UnitStep,
+)
 from studio_core.lab.runner import GenerationRunner
+from studio_core.production.build import EpisodeBuild
+from studio_core.production.state import Step
 
 
 class ProductionActivities:
     def __init__(self, deps: StudioDeps) -> None:
         self.deps = deps
+        self.build = EpisodeBuild(deps)
 
     def all(self) -> list[Callable[..., object]]:
-        return [self.unit_next, self.unit_perceive]
+        return [
+            self.unit_next,
+            self.unit_perceive,
+            self.episode_next,
+            self.episode_think,
+            self.episode_make,
+            self.episode_stop,
+            self.episode_failed,
+        ]
+
+    @activity.defn(name=EPISODE_NEXT)
+    async def episode_next(self, episode_id: str, running: list[str]) -> EpisodePlan:
+        return await guarded(lambda: self.build.next(UUID(episode_id), running))
+
+    @activity.defn(name=EPISODE_THINK)
+    async def episode_think(self, episode_id: str, step: str) -> None:
+        await guarded(lambda: self.build.think(UUID(episode_id), cast(Step, step)))
+
+    @activity.defn(name=EPISODE_MAKE)
+    async def episode_make(self, episode_id: str, step: str) -> None:
+        await guarded(lambda: self.build.make(UUID(episode_id), cast(Step, step)))
+
+    @activity.defn(name=EPISODE_STOP)
+    async def episode_stop(self, episode_id: str) -> None:
+        await guarded(lambda: self.build.stop(UUID(episode_id)))
+
+    @activity.defn(name=EPISODE_FAILED)
+    async def episode_failed(self, episode_id: str, step: str, failure: GenerationFailure) -> None:
+        broken = StudioError(failure.message)
+        await guarded(lambda: self.build.failed(UUID(episode_id), cast(Step, step), broken))
 
     @activity.defn(name=UNIT_NEXT)
     async def unit_next(self, unit_id: str, cancel: bool) -> UnitStep:
