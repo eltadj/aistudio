@@ -15,8 +15,9 @@ lab_generation: # LabGenerationWorkflow
 think_timeout_s: 600 # a step Claude does in an Autopilot run, its attempts included
 perceive_timeout_s: 3600 # reading a finished clip of an episode, its checks included
 episode_think_timeout_s: 1800 # the script (its questions to the canon included), the shot list
-# What FFmpeg makes: the animatic, the episode, its exports. An episode of 45 s takes about five
-# minutes of processor; a small shared machine that worked all evening gives a sixteenth of one.
+# What FFmpeg makes: the animatic, the episode, its exports. The four films of an episode of 45 s
+# take 7 to 13 minutes of processor, and a small shared machine that worked all evening gives a
+# sixteenth of one. Each film is kept as soon as it is ready: a new attempt makes the others.
 make_timeout_s: 10800
 # These long steps say they are alive. Not heard of for this long, the worker is gone (killed, or
 # its machine replaced) and the step starts again at once, on the next one.
