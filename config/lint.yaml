@@ -3,7 +3,11 @@
 
 # A finding from the llm executor is kept only at or above this confidence.  # à calibrer
 llm_min_confidence: 0.6
-# Output cap of one llm judgment ({violated, evidence, confidence}).
-llm_max_tokens: 1024
+# Output cap of one llm judgment: what the model thinks, then {violated, evidence, confidence}.
+llm_max_tokens: 4000  # à calibrer
+llm_effort: low
+# An answer cut short, invalid or refused by an outage is asked again, this many times in all;
+# then the rule is reported as not checked: a script already paid for is never lost.
+llm_attempts: 2
 # Longest excerpt sent to the llm executor, in characters; longer text is split.
 max_excerpt_chars: 12000

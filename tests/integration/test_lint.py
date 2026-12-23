@@ -13,6 +13,7 @@ from sqlalchemy import update
 from studio_core.config import load_lint_config
 from studio_core.db import models
 from studio_core.db.session import Database
+from studio_core.errors import BudgetExceeded, ProviderError, RateLimited
 from studio_core.ir import EntityRef, Placement, story_pos
 from studio_core.ledger.changesets import ChangeSetService
 from studio_core.ledger.events import (
@@ -120,6 +121,44 @@ async def test_a_draft_entity_is_not_read(db: Database, demo: uuid.UUID) -> None
         )
     assert {f.rule_id for f in findings} == {"laundromat-six-dryers"}
     assert llm.calls_for("lint.forbidden_action") == []
+
+
+async def test_a_rule_claude_cannot_read_is_said_and_never_loses_the_text(
+    db: Database, demo: uuid.UUID
+) -> None:
+    """ST-33: the check comes after a script already paid for."""
+    text = "Gus grimpe sur la sécheuse 7."
+    subject = LintSubject(universe_id=demo, branch="ep-14", text=text)
+    left: list[Any] = []
+
+    def answer(call: LLMCall) -> dict[str, Any]:
+        outcome = left.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome if outcome else judge(call)
+
+    async with db.session() as s:
+        # An answer cut short, then a good one: the rule is read.
+        llm, left[:] = FakeLLM(answer), [{"violated": True}, {}]
+        by_rule = {f.rule_id: f for f in await linter(s, llm).lint(subject)}
+        assert by_rule["gus-cannot-climb"].severity == "blocker"
+        first, again = llm.calls_for("lint.forbidden_action")
+        assert first == again and first.effort == "low"
+        assert first.max_tokens >= 4000  # it thinks before it answers
+
+        # Never one: the other rules are checked, this one is left to the person.
+        for outcomes, asked in (
+            ([RateLimited("busy"), RateLimited("busy")], 2),
+            ([ProviderError("Your credit balance is too low", retryable=False)], 1),
+            ([BudgetExceeded("the episode's cap is reached")], 1),
+        ):
+            llm, left[:] = FakeLLM(answer), outcomes
+            by_rule = {f.rule_id: f for f in await linter(s, llm).lint(subject)}
+            assert set(by_rule) == {"gus-cannot-climb", "laundromat-six-dryers"}
+            unread = by_rule["gus-cannot-climb"]
+            assert (unread.severity, unread.executor) == ("low", "llm")
+            assert unread.message.startswith("Claude n’a pas pu vérifier cette règle")
+            assert len(llm.calls_for("lint.forbidden_action")) == asked
 
 
 async def test_clean_text_and_out_of_scope_rules(db: Database, demo: uuid.UUID) -> None:

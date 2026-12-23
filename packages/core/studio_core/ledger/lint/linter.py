@@ -8,7 +8,8 @@
 - `proportion` belongs to the perception executor (section 15) and is skipped here.
 
 The llm executor answers `{violated, evidence, confidence}`; a finding is kept at or above
-`llm_min_confidence` (config/lint.yaml, overridable per universe).
+`llm_min_confidence` (config/lint.yaml, overridable per universe). A rule it could not read is a
+finding of its own, low, that says so: the check never loses what it checks (ST-33).
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.config import LintConfig
 from studio_core.db import models
-from studio_core.errors import NotFound
+from studio_core.errors import BudgetExceeded, NotFound, ProviderError
 from studio_core.ir.base import story_pos
 from studio_core.ir.shot import ShotIR
 from studio_core.ir.story import StoryIR
@@ -49,10 +50,11 @@ from studio_core.ledger.lint.rules import (
 )
 from studio_core.ledger.projections import Projector
 from studio_core.logging import get_logger
-from studio_core.providers.llm import LLMCall, LLMClient
+from studio_core.providers.llm import LLMCall, LLMClient, LLMOutputInvalid
 
 log = get_logger(__name__)
 
+NOT_CHECKED = "Claude n’a pas pu vérifier cette règle, relisez-la vous-même :"
 JUDGE_SYSTEM = """\
 You check an excerpt of an animated series (script lines, scene summaries or canon \
 changes) against one canon rule of its universe.
@@ -328,9 +330,19 @@ class _Run:
                 system=JUDGE_SYSTEM,
                 prompt=f"{question}\n\nExcerpt:\n<<<\n{chunk}\n>>>",
                 max_tokens=self.config.llm_max_tokens,
+                effort=self.config.llm_effort,
                 metadata={"rule_id": rule.id, "universe_id": str(self.subject.universe_id)},
             )
-            verdict = (await llm.structured(call, LintVerdict)).output
+            verdict = await self.read(llm, call)
+            if verdict is None:
+                return [
+                    LintFinding(
+                        rule_id=rule.id,
+                        severity="low",
+                        message=f"{NOT_CHECKED} {rule.description or rule.id}",
+                        executor="llm",
+                    )
+                ]
             if verdict.violated and verdict.confidence >= self.config.llm_min_confidence:
                 return [
                     LintFinding(
@@ -344,6 +356,23 @@ class _Run:
                     )
                 ]
         return []
+
+    async def read(self, llm: LLMClient, call: LLMCall) -> LintVerdict | None:
+        """The verdict of one call, asked again when it was cut, invalid or met an outage; None
+        when there is none to have, the budget of the episode being reached included."""
+        for attempt in range(1, self.config.llm_attempts + 1):
+            try:
+                return (await llm.structured(call, LintVerdict)).output
+            except (ProviderError, BudgetExceeded) as exc:
+                log.warning(
+                    "lint.not_read", purpose=call.purpose, attempt=attempt, detail=exc.detail
+                )
+                again = isinstance(exc, LLMOutputInvalid) or (
+                    isinstance(exc, ProviderError) and exc.is_retryable
+                )
+                if not again:
+                    return None
+        return None
 
     def chunks(self) -> list[str]:
         limit = self.config.max_excerpt_chars
