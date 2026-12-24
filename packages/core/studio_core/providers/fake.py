@@ -366,12 +366,12 @@ class FakeVideoBackend:
         return json.dumps(json.loads(comment) | {"said": said}) if said else comment
 
     async def _as_drawn(self, body: Mapping[str, Any], comment: str) -> str:
-        """A clip that starts from one image and nothing else shows who that image shows: read in
-        the image, when it is in a store of this machine."""
-        references = body["references"]
-        if len(references) != 1 or references[0]["role"] != "keyframe":
+        """A clip that starts from one image and nothing else to look at (voices aside) shows who
+        that image shows: read in the image, when it is in a store of this machine."""
+        seen = [r for r in body["references"] if r["role"] != "voice"]
+        if len(seen) != 1 or seen[0]["role"] != "keyframe":
             return comment
-        url = str(references[0]["url"])
+        url = str(seen[0]["url"])
         if urlsplit(url).hostname not in ("localhost", "127.0.0.1"):
             return comment
         async with httpx.AsyncClient(trust_env=False) as client:
