@@ -135,12 +135,14 @@ async def test_a_sheet_makes_views_with_their_angle_and_expressions(
             ("views", 6),
             ("expressions", 6),
             ("poses", 5),
+            ("in_set", 3),
             ("motions", 2),
         ]
-        assert [s["free"] for s in estimate["available"]] == [None, "expression", "pose", "motion"]
-        assert [s["media"] for s in estimate["available"]] == ["image"] * 3 + ["video"]
-        assert [s["estimated_usd"] for s in estimate["sets"]] == [0.24, 0.24, 0.2, 0.4]
-        assert estimate["estimated_usd"] == 1.08
+        free = [None, "expression", "pose", "setting", "motion"]
+        assert [s["free"] for s in estimate["available"]] == free
+        assert [s["media"] for s in estimate["available"]] == ["image"] * 4 + ["video"]
+        assert [s["estimated_usd"] for s in estimate["sets"]] == [0.24, 0.24, 0.2, 0.12, 0.4]
+        assert estimate["estimated_usd"] == 1.2
 
         sets = [{"set": "views"}, {"set": "expressions", "extra": ["malicieux"]}]
         r = await api.post(
