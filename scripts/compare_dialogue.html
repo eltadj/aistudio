@@ -4,6 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Comparer les façons de parler</title>
+    <meta
+      name="claude:search"
+      content="Page de comparaison à l’aveugle : le même plan d’animation fait de plusieurs façons, un clip par lettre. On regarde chaque clip, on le note de 1 à 5, on copie ses notes, puis on dévoile la méthode de chacun."
+    />
     <style>
       :root {
         --bg: #f6f4f0;
@@ -212,6 +216,13 @@
         align-items: center;
         justify-content: center;
       }
+      textarea {
+        width: 100%;
+        font: inherit;
+        color: inherit;
+        background: var(--bg);
+        border: 1px solid var(--line);
+      }
       button {
         font: inherit;
         padding: 8px 14px;
@@ -250,6 +261,7 @@
     </main>
     <div class="bar">
       <span class="soft" id="count" aria-live="polite"></span>
+      <textarea id="notes" rows="4" readonly hidden aria-label="Vos notes, à copier"></textarea>
       <button id="copy" type="button">Copier mes notes</button>
       <button id="tell" type="button" class="main">Dévoiler les méthodes</button>
     </div>
@@ -381,7 +393,9 @@
           await navigator.clipboard.writeText(text);
           $("copy").textContent = "Notes copiées";
         } catch {
-          window.prompt("Copiez vos notes :", text);
+          $("notes").value = text;
+          $("notes").hidden = false;
+          $("notes").select();
         }
         setTimeout(() => ($("copy").textContent = "Copier mes notes"), 2500);
       });

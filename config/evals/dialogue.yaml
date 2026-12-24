@@ -265,11 +265,16 @@ steps:
     of: { film: "{film}", voice: "{own}", around: "{around}" }
 
   # The same clip, its mouth drawn again on the character's own voice.
+  said_there: # the same line, at an address: Sync 3 refuses a sound sent inside the request
+    makes: audio
+    endpoint: fal-ai/elevenlabs/audio-isolation
+    output: audio.url
+    input: { audio_url: "{said}" }
   lips_drawn:
     makes: video
     endpoint: fal-ai/sync-lipsync/v3
     output: video.url
-    input: { video_url: "{film}", audio_url: "{said}", sync_mode: cut_off }
+    input: { video_url: "{film}", audio_url: "{said_there}", sync_mode: cut_off }
   lips_clip:
     makes: video
     local: mix

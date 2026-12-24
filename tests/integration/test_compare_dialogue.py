@@ -11,15 +11,18 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+import httpx
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import func, select
 
 from studio_core.assets import ObjectStore
 from studio_core.db import models
 from studio_core.db.session import Database
-from studio_core.errors import ProviderError
+from studio_core.errors import BudgetExceeded, ProviderError
 from studio_core.media import MediaTools
 from studio_core.perception.dialogue_set import load_dialogue_set
+from studio_core.providers.registry import load_capabilities
 from tests.integration.test_smoke_vertical_slice import make_smoke
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -105,6 +108,12 @@ async def test_each_voice_is_heard_only_during_its_line(bench: Any, tmp_path: Pa
     assert 1 < float(end) < 5
 
 
+async def test_the_line_lasts_exactly_as_long_as_the_shot(bench: Any) -> None:
+    one = bench("close")
+    made = await one.made("said")
+    assert await one._lasts(made.path) == pytest.approx(one.seconds, abs=0.1)
+
+
 async def test_a_way_that_fails_does_not_stop_the_others(
     script: ModuleType, bench: Any, tmp_path: Path
 ) -> None:
@@ -127,3 +136,68 @@ async def test_a_way_that_fails_does_not_stop_the_others(
     assert told["Image de départ seule"] is None
     assert "the provider is down" in told["Image de départ et image de fin"]
     assert set(data["questions"]) == {"set", "drawing", "life"}  # nobody speaks
+
+
+async def test_nothing_is_sent_beyond_the_agreed_amount(bench: Any) -> None:
+    one = bench("two")
+    one.max_usd = one.plan.price("two", "drawn") + Decimal("0.01")
+    await one.made("drawn")
+    assert one.spent() == one.plan.price("two", "drawn")
+    with pytest.raises(BudgetExceeded, match="at most"):
+        await one.made("film_two")
+    assert one.provider.calls == ["google/nano-banana-3/edit"]
+
+
+async def test_a_job_sent_before_a_restart_is_followed_and_not_paid_again(
+    script: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[str] = []
+    at = "https://queue.fal.run/a/b/requests/1"
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(f"{request.method} {request.url.path}")
+        if request.method == "POST":
+            return httpx.Response(200, json={"status_url": f"{at}/status", "response_url": at})
+        if seen.count("GET /a/b/requests/1/status") == 1:
+            raise httpx.ConnectError("cut", request=request)  # reading is tried again
+        if request.url.path.endswith("/status"):
+            return httpx.Response(200, json={"status": "COMPLETED"})
+        return httpx.Response(200, json={"audio": {"url": "u"}})
+
+    def queue(limit_s: float) -> Any:
+        client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+        caps = load_capabilities(ROOT / "config").get("fal.muse-video-2")
+        one = script.FalQueue(caps, api_key=SecretStr("test"), client=client)
+        one.jobs, one.wait_s, one.limit_s = tmp_path / "jobs", 0, limit_s
+        return one
+
+    with pytest.raises(ProviderError, match="nothing after"):  # stopped just after sending
+        await queue(0).call("a/b", {"text": "x"})
+    assert seen == ["POST /a/b"]
+    assert await queue(60).call("a/b", {"text": "x"}) == {"audio": {"url": "u"}}
+    assert [s for s in seen if s.startswith("POST")] == ["POST /a/b"]
+
+
+async def test_a_job_that_broke_at_the_provider_is_asked_anew(
+    script: ModuleType, tmp_path: Path
+) -> None:
+    sent = 0
+    at = "https://queue.fal.run/a/b/requests/1"
+    broken = {"detail": [{"msg": "Downstream", "type": "downstream_service_unavailable"}]}
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        nonlocal sent
+        if request.method == "POST":
+            sent += 1
+            return httpx.Response(200, json={"status_url": f"{at}/status", "response_url": at})
+        if request.url.path.endswith("/status"):
+            return httpx.Response(200, json={"status": "COMPLETED"})
+        return httpx.Response(504, json=broken) if sent == 1 else httpx.Response(200, json={})
+
+    caps = load_capabilities(ROOT / "config").get("fal.muse-video-2")
+    client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    one = script.FalQueue(caps, api_key=SecretStr("test"), client=client)
+    one.jobs, one.wait_s = tmp_path / "jobs", 0
+    with pytest.raises(ProviderError):
+        await one.call("a/b", {})
+    assert await one.call("a/b", {}) == {} and sent == 2

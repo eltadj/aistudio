@@ -88,6 +88,12 @@ méthode de chaque clip, met tous les sons au même niveau, et demande cinq note
 dessin stable, lèvres, voix, vie du plan. À côté, ce qui se mesure : ressemblance de la première image, part du
 texte bien dite, prix, temps.
 
+**Essai 1, fait le 24 décembre 2026 : 4,36 $, les huit méthodes ont donné un clip, tous les mots sont justes.**
+Les notes du créateur sont attendues ; rien n’est choisi avant. En chemin : Sync 3 refuse un son joint à la
+demande, il lui faut une adresse ; Kling met six minutes quand les autres en mettent moins d’une ; Muse a refusé une
+fois (service indisponible) et répondu à la seconde demande. Dans un workflow, chaque étape doit donc être reprise
+seule.
+
 **Ce que ces essais ne diront pas.** Un clip par méthode montre un défaut, il ne donne pas un taux d’échec :
 c’est le premier épisode fait ainsi qui le dira, par les décisions prises sur ses prises (« Qualité »). Personne
 ne mesure ici la ressemblance d’une voix : c’est l’oreille du créateur qui juge.

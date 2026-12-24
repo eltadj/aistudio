@@ -3,6 +3,7 @@ By hand only: paid.
 
     uv run python scripts/compare_dialogue.py --dry-run                     # the prices
     uv run python scripts/compare_dialogue.py --shot close --image a.png    # asks, then pays
+    uv run python scripts/compare_dialogue.py --shot close --image a.png --step drawn
     uv run python scripts/compare_dialogue.py --shot desk --image a.png --ways witness,convert
     uv run python scripts/compare_dialogue.py --shot close --image a.png --fake  # for free
 
@@ -31,9 +32,10 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Protocol
 
+import httpx
 from _smoke import MIME, Smoke
 
-from studio_core.errors import ConfigError, InvalidInput, ProviderError, StudioError
+from studio_core.errors import BudgetExceeded, ConfigError, InvalidInput, ProviderError, StudioError
 from studio_core.media import MediaTools
 from studio_core.perception.dialogue import Line, compare
 from studio_core.perception.dialogue_set import SOURCE, DialogueSet, fill, load_dialogue_set, pick
@@ -78,35 +80,63 @@ class FalQueue(FalBackend):
 
     wait_s = 3.0
     limit_s = 1500.0
+    jobs: Path  # where a job being made is written down, to be found again after a restart
 
     async def call(self, endpoint: str, payload: Mapping[str, Any]) -> dict[str, Any]:
-        sent = await self.send(
-            "POST", f"{self.queue_url}/{endpoint}", self._headers, json=dict(payload)
-        )
-        job = sent.json()
+        sent = json.dumps([endpoint, payload], sort_keys=True, ensure_ascii=False).encode()
+        kept = self.jobs / f"{hashlib.sha256(sent).hexdigest()[:24]}.json"
+        if await asyncio.to_thread(kept.is_file):  # sent before, and never answered here
+            job = json.loads(await asyncio.to_thread(kept.read_text, "utf-8"))
+        else:
+            job = (
+                await self.send(
+                    "POST", f"{self.queue_url}/{endpoint}", self._headers, json=dict(payload)
+                )
+            ).json()
+            await asyncio.to_thread(self.jobs.mkdir, parents=True, exist_ok=True)
+            await asyncio.to_thread(kept.write_text, json.dumps(job), "utf-8")
         status_url, answer_url = str(job.get("status_url")), str(job.get("response_url"))
         if not (status_url.startswith(QUEUE) and answer_url.startswith(QUEUE)):
             raise ProviderError(f"{endpoint}: the queue gave no address to follow")
         until = time.monotonic() + self.limit_s
         while time.monotonic() < until:
-            status = (await self.send("GET", status_url, self._headers)).json()
+            status = await self._read(status_url)
             if status.get("status") == "COMPLETED":
-                if status.get("error"):
-                    raise ProviderError(f"{endpoint}: {status['error']}")
-                answer = (await self.send("GET", answer_url, self._headers)).json()
-                return dict(answer)
+                try:
+                    if status.get("error"):
+                        raise ProviderError(f"{endpoint}: {status['error']}")
+                    return await self._read(answer_url)
+                except ProviderError as exc:
+                    # Refused or broken there, it will never answer: ask anew next time. A cut
+                    # connection says nothing of the job, which is kept.
+                    if not isinstance(exc.__cause__, httpx.HTTPError):
+                        await asyncio.to_thread(kept.unlink, missing_ok=True)
+                    raise
             await asyncio.sleep(self.wait_s)
         raise ProviderError(f"{endpoint}: nothing after {self.limit_s:.0f} s ({status_url})")
+
+    async def _read(self, url: str) -> dict[str, Any]:
+        """An answer of the queue. Reading is free: a cut connection is tried again."""
+        for left in (3, 2, 1, 0):
+            try:
+                return dict((await self.send("GET", url, self._headers)).json())
+            except ProviderError as exc:
+                if not left or not exc.is_retryable:
+                    raise
+                await asyncio.sleep(self.wait_s)
+        raise AssertionError("unreachable")
 
     async def fetch(self, url: str, dest: Path) -> Path:
         return await self.stream_to(url, dest, {})
 
 
-def fal_queue(smoke: Smoke) -> FalQueue:
+def fal_queue(smoke: Smoke, jobs: Path) -> FalQueue:
     if smoke.settings.fal_key is None:
         raise ConfigError("FAL_KEY is not set (environment or .env)")
     caps = smoke.registry.get("fal.muse-video-2").model_copy(update={"backend_id": "fal"})
-    return FalQueue(caps, api_key=smoke.settings.fal_key)
+    queue = FalQueue(caps, api_key=smoke.settings.fal_key)
+    queue.jobs = jobs
+    return queue
 
 
 class FakeQueue:
@@ -179,7 +209,10 @@ class Bench:
     media: MediaTools
     folder: Path
     fake: bool = False
+    max_usd: Decimal = Decimal(5)  # for this trial, whatever was paid in earlier runs included
     _made: dict[str, asyncio.Task[Made | None]] = field(default_factory=dict)
+    _under_way: Decimal = Decimal(0)
+    _told: list[StudioError] = field(default_factory=list)
 
     @property
     def words(self) -> dict[str, Any]:
@@ -213,6 +246,15 @@ class Bench:
         return seen
 
     async def _make(self, name: str) -> Made | None:
+        try:
+            return await self._step(name)
+        except StudioError as exc:
+            if exc not in self._told:  # said once, by the step that failed
+                self._told.append(exc)
+                print(f"  {name}: {exc}")
+            raise
+
+    async def _step(self, name: str) -> Made | None:
         step = self.plan.steps[name]
         if step.local is not None:
             needed = await self._needed(step.of)
@@ -264,6 +306,23 @@ class Bench:
             return saved["answer"], Decimal(saved["usd"]), saved["seconds"]
         if problems := input_problems(endpoint, payload):
             raise InvalidInput(f"{endpoint}: {problems[0]}")
+        so_far = self.spent() + self._under_way
+        if so_far + usd > self.max_usd:
+            raise BudgetExceeded(f"{name}: {so_far:.2f} $ so far, {self.max_usd} $ at most")
+        self._under_way += usd
+        try:
+            return await self._pay(name, endpoint, payload, usd, kept)
+        finally:
+            self._under_way -= usd
+
+    def spent(self) -> Decimal:
+        """What the answers kept in the folder cost."""
+        kept = (self.folder / "steps").glob("*.answer.json")
+        return sum((Decimal(json.loads(p.read_text("utf-8"))["usd"]) for p in kept), Decimal(0))
+
+    async def _pay(
+        self, name: str, endpoint: str, payload: Mapping[str, Any], usd: Decimal, kept: Path
+    ) -> tuple[dict[str, Any], Decimal, float]:
         await asyncio.to_thread(kept.parent.mkdir, parents=True, exist_ok=True)
         request = {"endpoint": endpoint, "input": dict(payload), "estimated_usd": str(usd)}
         await asyncio.to_thread(
@@ -303,8 +362,9 @@ class Bench:
                 pace = max(lasts / room, 1.0)
                 if pace > with_["faster_at_most"]:
                     raise InvalidInput(f"the line lasts {lasts:.1f} s: too long for this shot")
-                delay = round(with_["before_s"] * 1000)
-                fit = f"atempo={pace:.4f},adelay={delay}:all=1,apad"
+                # The silence goes first: after `atempo`, FFmpeg forgets it when it counts to -t.
+                delay = round(with_["before_s"] * 1000 * pace)
+                fit = f"adelay={delay}:all=1,atempo={pace:.4f},apad"
                 await make("-i", str(of["sound"]), "-af", fit, "-t", str(self.seconds), *mp3)
             case "still":
                 w, h = output_size(str(self.words["ratio"]))
@@ -517,6 +577,7 @@ async def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--shot", help="which trial (every one with --dry-run)")
     parser.add_argument("--ways", help="only these ways, separated by commas")
+    parser.add_argument("--step", help="only this step and what it needs, to look at it first")
     parser.add_argument("--image", type=Path, help="the picture everything starts from")
     parser.add_argument("--out", type=Path, default=Path(".data/dialogue"))
     parser.add_argument("--max-usd", type=Decimal, default=Decimal(5))
@@ -529,6 +590,8 @@ async def main() -> int:
     ways = args.ways.split(",") if args.ways else None
     if args.shot and args.shot not in plan.shots:
         raise SystemExit(f"--shot: one of {', '.join(plan.shots)}")
+    if args.step and args.step not in plan.steps:
+        raise SystemExit(f"--step: one of {', '.join(plan.steps)}")
     if args.dry_run:
         shots = [args.shot] if args.shot else list(plan.shots)
         for name in shots:
@@ -552,7 +615,7 @@ async def main() -> int:
         if args.fake:
             provider = FakeQueue(media, folder / "fake", plan, args.shot)
         else:
-            provider = fal_queue(smoke)
+            provider = fal_queue(smoke, folder / "jobs")
             left = await smoke.guard.estimate_usd(
                 usd, scope="system", confirm_above_usd=args.max_usd
             )
@@ -566,7 +629,15 @@ async def main() -> int:
         source = folder / "source.png"
         await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
         await media.ffmpeg("-i", str(args.image), "-frames:v", "1", str(source))
-        bench = Bench(smoke, plan, args.shot, source, provider, media, folder, fake=args.fake)
+        bench = Bench(
+            *(smoke, plan, args.shot, source, provider, media, folder),
+            fake=args.fake,
+            max_usd=args.max_usd,
+        )
+        if args.step:
+            made = await bench.made(args.step)
+            print(f"spent: {bench.spent():.2f} $\n{args.step}: {made.path if made else 'nothing'}")
+            return 0
         page = await bench.run(mine)
         if isinstance(provider, FalQueue):
             await provider.aclose()
@@ -577,6 +648,7 @@ async def main() -> int:
     ]
     for clip in failed:
         print(f"  {clip['label']}: {clip['failed']}")
+    print(f"spent: {bench.spent():.2f} $")
     print(f"page: {page}")
     return 1 if failed else 0
 

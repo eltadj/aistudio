@@ -239,3 +239,5 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-23 · ST-43 · Le banc d’essai des dialogues est un script lancé à la main, comme les fumées de fournisseurs, et non un écran : il sert une fois, à choisir. Les prix de ses modèles restent dans `config/evals/dialogue.yaml` ; un modèle retenu entrera dans `pricing.yaml` et `capabilities.yaml`.
 - 2026-12-23 · ST-43 · Tous ses appels passent par la file de fal, même ceux que le studio fait en direct : une seule adresse à autoriser, et un appel long ne se perd pas.
 - 2026-12-23 · ST-43 · La règle de choix est écrite avant de voir les clips (ADR 0022), pour ne pas l’ajuster au résultat.
+- 2026-12-24 · ST-43 · Le banc retient chaque demande envoyée (`jobs/`) : après un redémarrage, il suit celle qui court au lieu d’en payer une autre ; et le plafond `--max-usd` vaut pour tout l’essai, reprises comprises.
+- 2026-12-24 · ST-43 · Les clips des essais ne vont pas dans le dépôt, qui est public : ils sont sur une page privée du créateur.
