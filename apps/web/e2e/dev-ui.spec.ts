@@ -27,6 +27,7 @@ test.describe("component gallery", () => {
   });
 
   test("has no serious accessibility violation", async ({ page }) => {
+    test.slow(); // The whole gallery is read twice, and it grows with every component.
     expect(await seriousViolations(page)).toEqual([]);
     // Identity card open (portal content).
     await page.getByTestId("section-mention-pill").getByText("Mira").first().hover();
