@@ -101,6 +101,10 @@ demande, il lui faut une adresse ; Kling met six minutes quand les autres en met
 fois (service indisponible) et répondu à la seconde demande. Dans un workflow, chaque étape doit donc être reprise
 seule.
 
+**Essais 2 et 3, faits le 24 décembre 2026 : 1,03 $ et 0,72 $.** L’essai 2 oppose la méthode de F à la voix convertie,
+toujours à l’aveugle ; l’essai 3 est la méthode de F avec un extrait de chaque voix. Les trois clips disent le bon
+texte ; dans l’essai 3, la transcription entend deux personnes, dans le bon ordre. Le jugement du créateur est attendu.
+
 **Ce que ces essais ne diront pas.** Un clip par méthode montre un défaut, il ne donne pas un taux d’échec :
 c’est le premier épisode fait ainsi qui le dira, par les décisions prises sur ses prises (« Qualité »). Personne
 ne mesure ici la ressemblance d’une voix : c’est l’oreille du créateur qui juge.
