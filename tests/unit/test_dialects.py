@@ -13,6 +13,7 @@ from pydantic import SecretStr
 from studio_core.compiler.contracts import derive_contracts
 from studio_core.compiler.dialects import UnitWords, render_prompt, sketch_label, timeline
 from studio_core.compiler.emit import emit, tagged
+from studio_core.config import load_lab_presets
 from studio_core.errors import ConfigError
 from studio_core.ir import (
     CameraSpec,
@@ -33,7 +34,9 @@ from tests.factories import GUS, LAUNDROMAT, MIRA, RED_SOCK, asset_uuid, resolve
 from tests.factories import generation_unit as unit
 from tests.snapshots import assert_snapshot
 
-REGISTRY = load_capabilities(Path(__file__).resolve().parents[2] / "config")
+CONFIG = Path(__file__).resolve().parents[2] / "config"
+REGISTRY = load_capabilities(CONFIG)
+LAB = load_lab_presets(CONFIG).references  # the words the Lab and the episodes share
 
 
 def reference(media: str, i: int, role: RefRole, entity=MIRA) -> SpecReference:  # type: ignore[no-untyped-def]
@@ -126,6 +129,8 @@ WORDS = UnitWords(
     weather="rain on the windows",
     style="Soft watercolour, thick outlines.",
     several="Mira and Gus are different people.",
+    one_drawing=LAB.one_drawing,
+    sharp_set=LAB.sharp_set,
 )
 
 
@@ -231,7 +236,10 @@ def test_the_shots_open_on_their_key_images() -> None:
     # A clip filmed before says what it said.
     before = render_prompt("muse_video", scene(), tagged([*sent, key_image(1)]), WORDS)
     assert "Compose it as in @Image6: same framing, same poses. What everybody looks" in before
-    assert "Keep every character exactly as in their reference images." in before
+    assert "Keep every character exactly as in their reference images. No captions" in before
+    # No key image yet: made from references, but as one picture (ST-39).
+    text = render_prompt("muse_video", scene(), tagged(sent), opens)
+    assert text.endswith(f"{LAB.one_drawing} {LAB.sharp_set} No captions, no written text.")
 
 
 def test_a_shot_alone_starts_from_its_key_image() -> None:

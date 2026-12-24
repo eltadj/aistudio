@@ -499,6 +499,11 @@ class LabReferencesConfig(BaseModel):
     style_prompt: str = Field(pattern=r"\{tags\}")
     start_prompt: str = Field(pattern=r"\{tag\}")
     end_prompt: str = Field(pattern=r"\{tag\}")
+    # What every new video is asked (ST-39): `as_opened` when it starts from an image,
+    # `one_drawing` when it is made from references.
+    as_opened: str = Field(min_length=1)
+    one_drawing: str = Field(min_length=1)
+    sharp_set: str = Field(min_length=1)
 
 
 SheetFramingName = Literal[

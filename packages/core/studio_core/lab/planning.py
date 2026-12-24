@@ -94,9 +94,9 @@ async def plan_prompt(
     temporary = await temporary_references(
         session, resolved.prompt.ref_asset_ids(), source="manual", reason="déposée dans le prompt"
     )
-    # A new image follows the universe's style; a video takes it from its characters and places,
-    # an edit from its source, and an exploration of a new style starts from nothing (L2-06).
-    styled = caps.kind == "image" and operator == "generate"
+    # What is made anew follows the universe's style image; an edit takes its style from its
+    # source, and an exploration of a new style starts from nothing (L2-06).
+    styled = caps.kind in ("image", "video") and operator == "generate"
     if exploration_id is not None:
         exploration = await ExplorationService(session, ui).get(exploration_id)
         if exploration.universe_id != universe_id:
@@ -135,6 +135,8 @@ async def plan_prompt(
         kept = {t.item.asset_id for t in temporary}
         overrides = [o for o in overrides if o.op in ("add", "pin") or o.target_asset_id in kept]
 
+    # A video that starts from an image has its style there (ST-39).
+    styled = styled and not frames
     universe = await session.get(models.Universe, universe_id) if styled else None
     style = style_references(universe, presets.references.style_images) if universe else []
 
@@ -197,6 +199,10 @@ async def plan_prompt(
             opens += " " + presets.references.end_prompt.format(tag=tags[opening.last])
         text = f"{opens} {text}"
     said = guidance(plan.references, entities, (r.item.asset_id for r in style), presets.references)
+    if caps.kind == "video" and operator == "generate":
+        words = presets.references
+        drawn = words.as_opened if opening else words.one_drawing
+        said = " ".join(filter(None, (said, drawn, words.sharp_set)))
     return PromptPlan(
         prompt=f"{text if text[-1] in '.!?…' else text + '.'} {said}" if text and said else text,
         prompt_doc=resolved.prompt,

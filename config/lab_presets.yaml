@@ -37,6 +37,13 @@ references:
     Open exactly on {tag}: this very picture, with its people, its set, its light and its drawing.
     Only the movement is new.
   end_prompt: End exactly on {tag}.
+  # Said in every new video (ST-39), in the Lab and in the episodes: a model that assembles
+  # references lights the people apart from their set, and blurs what is behind them.
+  as_opened: People, set, light and drawing stay as in the first picture until the last image.
+  one_drawing: >-
+    People and set are one picture made by the same hand: same line, same colours, same grain, the
+    same light on both, the shadows of the people on the set.
+  sharp_set: The set stays sharp, never blurred.
 
 # Character sheets (17.7, step 7), by entity kind. One generation of one image per cell
 # (ADR 0008): its prompt is the base prompt, the identity reference, the set's `prompt`, the

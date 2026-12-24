@@ -327,7 +327,9 @@ async def test_a_video_starts_from_its_image_alone(db: Database, api: httpx.Asyn
 
     alone = await plan()
     assert sent(alone) == [(str(picture.id), "keyframe")]
-    assert alone["prompt"] == "@Image1 Mira runs" and alone["problems"] == []
+    kept = "People, set, light and drawing stay as in the first picture until the last image."
+    sharp = "The set stays sharp, never blurred."
+    assert alone["prompt"] == f"@Image1 Mira runs. {kept} {sharp}" and alone["problems"] == []
     first = {"first_asset_id": str(picture.id), "last_asset_id": None}
     assert alone["opening"] == {**first, "alone": True, "left_out": ["Mira"]}
 

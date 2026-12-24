@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator, Callable
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -15,6 +16,7 @@ from sqlalchemy import select
 
 from services.api.main import create_app
 from studio_core.assets import AssetService, ObjectStore
+from studio_core.config import load_lab_presets
 from studio_core.db import models
 from studio_core.db.session import Database
 from studio_core.media.synth import solid_png
@@ -25,6 +27,7 @@ from tests.integration.test_references_api import world
 pytestmark = pytest.mark.integration
 AUTH = {"Authorization": f"Bearer {make_token()}"}
 AGENT = {"Authorization": f"Bearer {make_token(act={'sub': 'agent:art-director'})}"}
+LAB = load_lab_presets(Path(__file__).resolve().parents[2] / "config").references
 GUIDE = (
     "Trait encré irrégulier, formes rondes. Palette : bleu nuit, ocre, rose néon. Lumière basse "
     "et dure, grain de papier visible. Cadre large, beaucoup d’air. Éviter les dégradés lisses."
@@ -134,15 +137,26 @@ async def test_an_adopted_style_image_follows_every_new_image(
     without = await plan(api, uid, overrides=[remove])
     assert without["references"] == [] and "art style" not in without["prompt"]
 
-    # An exploration of another style starts from nothing; a video takes it from its people.
+    # So does a new video, made as one picture (ST-39), unless it starts from an image: the style
+    # is there already.
+    video = await plan(api, uid, backend_id="fake.video")
+    assert [r["reference"]["item"]["asset_id"] for r in video["references"]] == [str(first.id)]
+    assert video["prompt"].endswith(f"{LAB.one_drawing} {LAB.sharp_set}")
+    start = {"segments": [{"kind": "ref", "asset_id": str(second.id)}]}
+    begun = await plan(api, uid, backend_id="fake.video", prompt_doc=start)
+    assert [r["reference"]["item"]["asset_id"] for r in begun["references"]] == [str(second.id)]
+    assert begun["prompt"].endswith(f"{LAB.as_opened} {LAB.sharp_set}")
+
+    # An exploration of another style starts from nothing, a video there too.
     r = await api.post(
         f"/universes/{uid}/explorations",
         json={"kind": "style", "title": "Un autre trait"},
         headers=key(),
     )
     assert r.status_code == 201, r.text
-    assert (await plan(api, uid, exploration_id=r.json()["id"]))["references"] == []
-    assert (await plan(api, uid, backend_id="fake.video"))["references"] == []
+    apart = {"exploration_id": r.json()["id"]}
+    assert (await plan(api, uid, **apart))["references"] == []
+    assert (await plan(api, uid, **apart, backend_id="fake.video"))["references"] == []
 
     # Only the guide: the images stay. No image any more: nothing follows.
     r = await api.put(f"/universes/{uid}/style", json={"guide": "Autre."}, headers=key())

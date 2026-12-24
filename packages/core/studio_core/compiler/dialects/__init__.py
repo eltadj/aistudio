@@ -55,6 +55,8 @@ class UnitWords:
     several: str = ""  # said when several people share the clip
     people: frozenset[UUID] = frozenset()  # those who could speak, among who is on screen
     opens: bool = False  # each shot opens on its key image, instead of taking its framing (ST-37)
+    one_drawing: str = ""  # said of people and set when no key image shows them (ST-39)
+    sharp_set: str = ""
     carries_on: bool = False  # a film goes on: its key image says how it is drawn, not where it is
 
     def name(self, entity: EntityRef) -> str:

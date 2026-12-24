@@ -371,14 +371,17 @@ test("T1: a character, from an idea to the canon, with a voice of fal and no mad
 test("T1: a six-second video of them although fal is busy at first, then a scene, then its animation", async () => {
   await page.getByTestId("test-video").click();
   await expect(page.getByTestId("exploration-title")).toHaveText("Vidéo test · Arthur Penn");
-  await expect(page.getByTestId("planned-reference")).toHaveCount(VIEWS.length + 7);
+  // Who they are, and the look of the universe: nothing here starts the video (ST-39).
+  const sent = VIEWS.length + 8;
+  await expect(page.getByTestId("planned-reference")).toHaveCount(sent);
   await write("salue la caméra, plan fixe");
   await launch(/0,48/);
   // The first submit is refused (503): the studio tries again by itself.
   const video = await settled();
   expect(video.status).toBe("completed");
   expect(video.request.endpoint).toBe("meta/muse-video-2/reference-to-video");
-  expect(video.request.input.reference_image_urls).toHaveLength(VIEWS.length + 7);
+  expect(video.request.input.reference_image_urls).toHaveLength(sent);
+  expect(video.request.input.prompt).toContain("one picture made by the same hand");
   await plays(video, concept);
 
   // The home page shows the video by its poster, never a broken image (ST-24).
@@ -409,6 +412,7 @@ test("T1: a six-second video of them although fal is busy at first, then a scene
   const animated = await settled();
   expect(animated.status).toBe("completed");
   expect(animated.request.endpoint).toBe("meta/muse-video-2/image-to-video");
+  expect(animated.request.input.prompt).toContain("The set stays sharp, never blurred.");
   await plays(animated, picture.asset.sha256);
 });
 
@@ -554,14 +558,21 @@ test("T2: a first episode, from an idea to files ready to publish", async () => 
   // At the real price the studio asks once more, with the amount, before it spends.
   await expect(page.getByText(/^Dépenser jusqu’à 3,\d\d\s\$ \?$/)).toBeVisible();
   await page.getByRole("button", { name: "Confirmer" }).click();
-  await press(/Garder les \d+ prises prêtes/, { paid: false });
+  // One clip per shot: they come one after the other, and are kept together once all are there.
+  const { clips: asked } = await api<Clips>(`/api/v1/episodes/${id}/clips`);
+  await expect(page.getByTestId("take-verdict")).toHaveCount(asked.length, { timeout: 90_000 });
+  await press(`Garder les ${asked.length} prises prêtes`, { paid: false });
   await status("final_review");
   // What the clips say was written down by a service, so that the subtitles follow the voices.
   const { clips } = await api<Clips>(`/api/v1/episodes/${id}/clips`);
   for (const { takes } of clips) {
-    const made = await detail(takes[0]!.generation_id);
-    expect(made.request.endpoint).toBe("meta/muse-video-2/reference-to-video");
-    expect(made.request.input.reference_image_urls).not.toHaveLength(0);
+    const { request } = await detail(takes[0]!.generation_id);
+    // Each starts from the validated image of its shot, and from nothing else (ST-37): exactly
+    // when it is silent, with the voice of whoever speaks otherwise (ST-43).
+    const route = request.endpoint.replace("meta/muse-video-2/", "");
+    expect(["reference-to-video", "image-to-video"]).toContain(route);
+    if (route === "image-to-video") expect(request.input.image_url).toBeTruthy();
+    else expect(request.input.reference_image_urls).toHaveLength(1);
   }
 
   const film = page.getByTestId("montage-film");

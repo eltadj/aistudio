@@ -800,6 +800,8 @@ class EpisodeCompiler:
             several=several_people(people, self.lab) if len(people) > 1 else "",
             people=frozenset(e.ref.entity_id for e in entities if e.kind in PERSON_KINDS),
             opens=opens,
+            one_drawing=self.lab.one_drawing,
+            sharp_set=self.lab.sharp_set,
         )
         return plan, words
 

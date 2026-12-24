@@ -169,7 +169,8 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   and what a person added since the drawing (`drawn_from`); a silent one takes the first-frame route (`only_frames` in `providers/base.py`).
   Never add a character sheet or a plate there. The Lab does the same (`lab/opening.py`, `ReferencePlanOut.opening`): the one
   image placed for a new video is its first frame and goes alone, unless a person says otherwise (`first_frame`, `bring_references`; words and
-  switch in `lib/opening.ts` and `lab/reference-tray.tsx`); in a video `keyframe` means first frame, `style` an inspiration. A clip already launched keeps `rules-1` and its shots until it is filmed again
+  switch in `lib/opening.ts` and `lab/reference-tray.tsx`); in a video `keyframe` means first frame, `style` an inspiration.
+  What every new video asks for (one hand, one light, a sharp set; ST-39) is worded once, in `references` of `config/lab_presets.yaml`. A clip already launched keeps `rules-1` and its shots until it is filmed again
   (`compile_unit(renew=True)`, `EpisodeCompiler.renewed`, `ClipOut.next`, screen `production/next-take.tsx`); storyboard images stay in
   `rules-1`. Never deploy `claude/start-end-frames` before the creator says so.
 - Orchestration (M5, ADR 0014): `EpisodeBuildWorkflow` and `GenerateUnitWorkflow` (`services/worker/workflows`) hold no
