@@ -45,12 +45,12 @@ async def test_the_set_is_judged_priced_and_marked(
     assert Decimal(0) < evaluation.price() < Decimal(1)
     marks, spent = await evaluation.run()
     calls = llm.calls_for("production.judge_clip")
-    assert len(calls) == 20 and spent > 0
+    assert len(calls) == 21 and spent > 0
     # The picture goes after the official references, as in production.
     both = next(c for c in calls if c.metadata["eval"] == "01-both.png")
     assert [i.label for i in both.images][:2] == ["Mira, character", "Gus, creature"]
-    # One stranger is really there; the 19 others are invented.
-    assert (marks.found, marks.invented) == (1, 19)
+    # One stranger is really there; the 20 others are invented.
+    assert (marks.found, marks.invented) == (1, 20)
     assert "10-stranger.png" not in {m.image for m in marks.mistakes}
 
     await evaluation.keep(marks)
@@ -59,6 +59,6 @@ async def test_the_set_is_judged_priced_and_marked(
         rows = {r.metric: r for r in await s.scalars(select(models.ModelEval))}
         ledger = (await s.scalars(select(models.CostLedgerEntry))).all()
     assert set(rows) == {"recall", "precision", "accuracy"}
-    assert rows["precision"].value == pytest.approx(1 / 20) and rows["precision"].n == marks.asked
+    assert rows["precision"].value == pytest.approx(1 / 21) and rows["precision"].n == marks.asked
     assert {row.scope for row in ledger} == {"system"}
     assert "invented" in script.report(marks, evaluation.model, spent)
