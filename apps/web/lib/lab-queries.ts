@@ -26,6 +26,7 @@ import {
   filterStates,
 } from "./lab";
 import type { Generation } from "./lab";
+import type { FirstFrame } from "./opening";
 import type { ApiPromptDoc } from "./prompt-doc";
 
 const EXPLORATIONS_PAGE = 48;
@@ -177,6 +178,10 @@ export interface PlanBody {
   /** None when asked outside an exploration (a zone edited from the library). */
   exploration_id?: string;
   overrides: ReferenceOverride[];
+  /** A video: the image it starts from, when the person says it (ST-38). */
+  first_frame?: FirstFrame;
+  /** A video that starts from an image: also send the references of whoever is mentioned. */
+  bring_references?: boolean;
 }
 
 /** The references the planner proposes for the composition (`POST /references/plan`). */
@@ -186,7 +191,12 @@ export function useReferencePlan(body: PlanBody | null) {
     enabled: body !== null,
     placeholderData: keepPreviousData,
     retry: false,
-    queryFn: async () => unwrap(await browserApi.POST("/api/v1/references/plan", { body: body! })),
+    queryFn: async () =>
+      unwrap(
+        await browserApi.POST("/api/v1/references/plan", {
+          body: { ...body!, bring_references: body!.bring_references ?? false },
+        }),
+      ),
   });
 }
 

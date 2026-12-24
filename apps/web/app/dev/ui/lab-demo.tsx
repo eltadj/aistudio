@@ -179,6 +179,12 @@ function planned(
   } as PlannedReference;
 }
 
+/** The sheet of somebody: a reference with its entity, unlike an image somebody placed. */
+function inCanon(r: PlannedReference): PlannedReference {
+  const entity = { ir_version: "1", entity_id: "mira", slug: "mira" } as const;
+  return { ...r, reference: { ...r.reference, item: { ...r.reference.item, entity } } };
+}
+
 const PLAN = {
   prompt: "Mira (@Image1 @Image2) plie le linge sous la pluie, ambiance @Image3",
   prompt_doc: { ir_version: "1", segments: [] },
@@ -251,6 +257,46 @@ const MANY: ReferencePlan = {
   }),
 };
 
+/** A video and the image placed for it (ST-38): its start alone, with the references of who is
+ * in it, or an inspiration. */
+const VIDEO_PLANS: { plan: ReferencePlan; brought: boolean }[] = [
+  {
+    plan: {
+      ...PLAN,
+      references: [planned("ref-import", "@Image1", "manual", "temporary", "Mira au bar", null)],
+      opening: {
+        first_asset_id: "ref-import",
+        last_asset_id: null,
+        alone: true,
+        left_out: ["Mira"],
+      },
+    },
+    brought: false,
+  },
+  {
+    plan: {
+      ...PLAN,
+      references: [
+        planned("ref-import", "@Image1", "manual", "temporary", "Mira au bar", null),
+        inCanon(planned("ref-anchor", "@Image2", "auto", "canonical", "Mira", "Mira")),
+      ],
+      opening: { first_asset_id: "ref-import", last_asset_id: null, alone: false, left_out: [] },
+    },
+    brought: true,
+  },
+  {
+    plan: {
+      ...PLAN,
+      references: [
+        inCanon(planned("ref-anchor", "@Image1", "auto", "canonical", "Mira", "Mira")),
+        planned("ref-import", "@Image2", "manual", "temporary", "ambiance", null),
+      ],
+      opening: null,
+    },
+    brought: false,
+  },
+];
+
 export function ReferenceTrayDemo() {
   const thumb = (r: PlannedReference) =>
     solid(REF_COLOURS[r.reference.item.asset_id] ?? "#888888", 96, 128);
@@ -306,6 +352,22 @@ export function ReferenceTrayDemo() {
         onReset={noop}
         thumbnailSrc={(r) => solid(`#${r.reference.item.asset_id.slice(-6)}`, 96, 128)}
       />
+      {VIDEO_PLANS.map(({ plan, brought }, i) => (
+        <ReferenceTray
+          key={i}
+          plan={plan}
+          pending={false}
+          error={null}
+          edited={i > 0}
+          uploading={false}
+          uploadError={null}
+          onRemove={noop}
+          onUpload={noop}
+          onReset={noop}
+          opening={{ brought, onStart: noop, onBring: noop }}
+          thumbnailSrc={thumb}
+        />
+      ))}
     </div>
   );
 }

@@ -87,6 +87,27 @@ test("an image of the gallery becomes the first frame of a video, chosen from th
   await page.getByRole("textbox", { name: "Prompt" }).click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Le hublot tourne.");
+
+  // Mira named, the image still goes alone: she is in it (ST-37). The person may decide
+  // otherwise, and sees it: her references too, or the image as an inspiration only (ST-38).
+  await page.keyboard.type(" @Mira");
+  await page.getByRole("option", { name: /Mira/ }).first().click();
+  const starts = composer.getByTestId("opening-words");
+  await expect(starts).toContainText("où Mira est déjà : aucune autre référence ne part");
+  await expect(planned).toHaveCount(1);
+  await expect(planned).toHaveAttribute("data-part", "start");
+  await composer.getByTestId("bring-references").click();
+  await expect(starts).toContainText("les autres références peuvent l’en éloigner");
+  await expect(planned.first()).toHaveAttribute("data-asset-id", image.id);
+  expect(await planned.count()).toBeGreaterThan(1);
+  await composer.getByRole("button", { name: "Ne garder que l’image" }).click();
+  await expect(planned).toHaveCount(1);
+  await composer.getByRole("button", { name: "Inspiration" }).click();
+  await expect(starts).toContainText("sans partir d’elle");
+  expect(await planned.count()).toBeGreaterThan(1);
+  await composer.getByRole("button", { name: "Rétablir" }).click();
+  await expect(starts).toContainText("part exactement de cette image");
+  await expect(planned).toHaveCount(1);
   await page.getByTestId("launch").click();
   await expect(page).not.toHaveURL(/[?&]animate=/);
 

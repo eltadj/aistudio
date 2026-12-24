@@ -21,6 +21,7 @@ import {
 import { type Manner, fitting, imageModels } from "@/lib/image-model";
 import { type Model, assetMedia, outputMedia } from "@/lib/lab";
 import { type GenerationDetailData, useGeneration } from "@/lib/lab-queries";
+import { startsFromItsImage } from "@/lib/opening";
 import { cn } from "@/lib/utils";
 import { useViewer } from "@/lib/viewer";
 
@@ -228,6 +229,11 @@ function VariantView({
             </li>
           ))}
         </ul>
+      )}
+      {startsFromItsImage(variant.spec) && (
+        <p className="text-[0.6875rem] text-ink-muted" data-testid="card-starts">
+          La vidéo part exactement de cette image.
+        </p>
       )}
       {variant.generation_id &&
         (resultFor ? (

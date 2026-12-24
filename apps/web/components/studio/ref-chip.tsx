@@ -25,6 +25,7 @@ export function RefChip({
   thumbnailUrl,
   reason,
   onRemove,
+  roleLabel = REF_ROLE_LABELS[role],
   className,
 }: {
   assetId: string;
@@ -36,6 +37,8 @@ export function RefChip({
   /** Why the planner chose it; shown as the tooltip. */
   reason?: string;
   onRemove?: () => void;
+  /** What it is here, when its role alone does not say it (the first image of a video). */
+  roleLabel?: string;
   className?: string;
 }) {
   const look = refLook(source, scope);
@@ -47,7 +50,7 @@ export function RefChip({
       data-temporary={look.temporary ?? undefined}
       title={reason}
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-chip border border-line bg-raised py-1 pr-1 pl-1 text-xs text-ink",
+        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-chip whitespace-nowrap border border-line bg-raised py-1 pr-1 pl-1 text-xs text-ink",
         look.origin === "auto" && "border-l-2 border-l-claude",
         !onRemove && "pr-2",
         !look.temporary && className,
@@ -62,7 +65,7 @@ export function RefChip({
       />
       <span className="flex min-w-0 flex-col leading-tight">
         <span className="max-w-32 truncate font-medium">{label}</span>
-        <span className="text-[0.6875rem] text-ink-muted">{REF_ROLE_LABELS[role]}</span>
+        <span className="text-[0.6875rem] text-ink-muted">{roleLabel}</span>
       </span>
       {look.temporary && (
         <span className="inline-flex items-center gap-0.5 text-[0.6875rem] text-ink-muted">
@@ -92,6 +95,8 @@ export function RefChip({
   );
   if (!look.temporary) return chip;
   return (
-    <span className={cn("hatched inline-flex rounded-[0.5rem] p-[2px]", className)}>{chip}</span>
+    <span className={cn("hatched inline-flex shrink-0 rounded-[0.5rem] p-[2px]", className)}>
+      {chip}
+    </span>
   );
 }

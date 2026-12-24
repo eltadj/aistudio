@@ -35,6 +35,7 @@ import {
   useLaunch,
   useReferencePlan,
 } from "@/lib/lab-queries";
+import type { FirstFrame } from "@/lib/opening";
 import { emptyPromptDoc, isEmptyPrompt, toApiPromptDoc } from "@/lib/prompt-doc";
 import { uploadFile } from "@/lib/upload";
 import { cn } from "@/lib/utils";
@@ -174,6 +175,8 @@ export function Composer({
   const [overrides, setOverrides] = useState<ReferenceOverride[]>(() => [
     ...(initialReferences ?? []),
   ]);
+  const [firstFrame, setFirstFrame] = useState<FirstFrame>(null);
+  const [brought, setBrought] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [settings, setSettings] = useState(false);
 
@@ -223,6 +226,7 @@ export function Composer({
           outfits,
           exploration_id: explorationId,
           overrides,
+          ...(still ? {} : { first_frame: firstFrame, bring_references: brought }),
         }
       : null;
   const settledBody = useDebounced(body);
@@ -346,12 +350,17 @@ export function Composer({
             delivery={body && estimateCurrent ? estimate.data?.delivery : undefined}
             pending={body !== null && !planCurrent && !plan.isError}
             error={plan.isError ? plan.error.message : null}
-            edited={overrides.length > 0}
+            edited={overrides.length > 0 || (!still && (firstFrame !== null || brought))}
             uploading={upload.isPending}
             uploadError={upload.isError ? upload.error.message : null}
             onRemove={(assetId) => setOverrides((all) => withoutReference(all, assetId))}
             onUpload={(file) => upload.mutate(file)}
-            onReset={() => setOverrides([])}
+            onReset={() => {
+              setOverrides([]);
+              setFirstFrame(null);
+              setBrought(false);
+            }}
+            opening={still ? undefined : { brought, onStart: setFirstFrame, onBring: setBrought }}
           />
           {(planData?.wardrobes ?? []).map((w) => (
             <OutfitSelect
