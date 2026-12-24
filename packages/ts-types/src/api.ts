@@ -9858,9 +9858,14 @@ export interface components {
             estimated_usd: number | null;
             /**
              * Free
-             * @description What an added cell names (expression, pose, motion); null when it takes none
+             * @description What an added cell names (expression, pose, setting…); null when it takes none
              */
             free: string | null;
+            /**
+             * Hint
+             * @description What the set is for, when it says so
+             */
+            hint?: string | null;
             /** Label */
             label: string;
             /**

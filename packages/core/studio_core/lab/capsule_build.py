@@ -110,6 +110,11 @@ def _covers(item: models.CapsuleItem, cell: SheetCell, check: CapsuleCheck, tole
     return bool(wanted) and isinstance(got, str) and got.casefold() == str(wanted).casefold()
 
 
+def _made_for(item: models.CapsuleItem) -> str:
+    """The sheet set an item was made for ("views"), else nothing."""
+    return str((item.attrs or {}).get("preset") or "").partition(".")[0]
+
+
 def check_coverage(
     checks: Sequence[CapsuleCheck],
     cells: dict[str, list[SheetCell]],
@@ -133,8 +138,12 @@ def check_coverage(
             )
             continue
         slots = []
+        # An image made for a line of its own fills that one: somebody drawn in a set is not one
+        # of the plain views that show their shape (ST-41).
+        others = cells.keys() - {check.sheet_set}
+        offered = [i for i in approved if _made_for(i) not in others]
         for cell in cells[check.sheet_set]:
-            by = next((i.id for i in approved if _covers(i, cell, check, tolerance)), None)
+            by = next((i.id for i in offered if _covers(i, cell, check, tolerance)), None)
             slots.append(Slot(cell.key, cell.label, by))
         covered = sum(1 for s in slots if s.covered_by is not None)
         needed = min(check.min or len(slots), len(slots))

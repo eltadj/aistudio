@@ -819,7 +819,7 @@ export function Gallery() {
       <Section
         id="capsule-card"
         title="Capsule : liste de contrôle"
-        note="Capsule pas encore vérifiée ; incomplète (vues 3/6, expressions 1/4, pas de voix) avec une vue signalée, « Générer les manquants » et un avertissement de changement ; complète avec sa voix, aucune vue sous le seuil, manifeste v1."
+        note="Capsule pas encore vérifiée ; incomplète (vues 3/6, expressions 1/4, pas de voix) avec une vue signalée, « Générer les manquants » et un avertissement de changement ; complète avec sa voix, aucune vue sous le seuil, manifeste v1 et images conseillées en plus."
       >
         <CapsuleCardDemo />
       </Section>

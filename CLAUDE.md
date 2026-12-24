@@ -170,6 +170,8 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   Never add a character sheet or a plate there. The Lab does the same (`lab/opening.py`, `ReferencePlanOut.opening`): the one
   image placed for a new video is its first frame and goes alone, unless a person says otherwise (`first_frame`, `bring_references`; words and
   switch in `lib/opening.ts` and `lab/reference-tray.tsx`); in a video `keyframe` means first frame, `style` an inspiration.
+  A video made from references takes somebody drawn in a set first (ST-41: sheet `in_set`, `in_set_sheets`, `in_set()` and `in_their_set()` in
+  `lab/references.py`, for both planners; never for an image).
   What every new video asks for (one hand, one light, a sharp set; ST-39) is worded once, in `references` of `config/lab_presets.yaml`. A clip already launched keeps `rules-1` and its shots until it is filmed again
   (`compile_unit(renew=True)`, `EpisodeCompiler.renewed`, `ClipOut.next`, screen `production/next-take.tsx`); storyboard images stay in
   `rules-1`. Never deploy `claude/start-end-frames` before the creator says so.

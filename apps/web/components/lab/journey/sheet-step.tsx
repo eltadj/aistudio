@@ -82,6 +82,7 @@ const FREE_PLACEHOLDERS: Record<string, string> = {
   pose: "pose libre",
   element: "nommer un élément fixe",
   motion: "mouvement libre",
+  setting: "nommer un décor",
 };
 
 /** What is made for a cell: an image, or a clip (L2-08). */
@@ -886,6 +887,7 @@ export function SheetStep({
                     {s.cells.map((c) => c.label).join(" · ")}
                   </span>
                 </div>
+                {s.hint && <p className="pl-6 text-xs text-ink-muted">{s.hint}</p>}
                 {s.free && (
                   <div className="flex flex-wrap items-center gap-1.5 pl-6">
                     {(extras[s.set] ?? []).map((x) => (

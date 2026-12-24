@@ -14,7 +14,7 @@ import pytest
 from sqlalchemy import func, select
 
 from studio_core.assets import ObjectStore
-from studio_core.config import load_assets_config, load_budget_config
+from studio_core.config import load_assets_config, load_budget_config, load_lab_presets
 from studio_core.db import models
 from studio_core.db.session import Database
 from studio_core.lab.runner import GenerationRunner, LabDeps
@@ -25,6 +25,7 @@ from tests.integration.conftest import CONFIG, Lab
 
 pytestmark = pytest.mark.integration
 ASSETS = load_assets_config(CONFIG)
+PRESETS = load_lab_presets(CONFIG)
 
 
 def key() -> dict[str, str]:
@@ -318,6 +319,8 @@ async def run(lab: Lab, db: Database, store: ObjectStore, generation_id: str) ->
         backends=lab.pool(),
         presign_ttl_s=600,
         media=MediaTools(ASSETS.media),
+        sheet_checks=PRESETS.sheet_checks,
+        in_set_sheets=PRESETS.references.in_set_sheets,
     )
     runner = GenerationRunner(deps)
     gid = uuid.UUID(generation_id)

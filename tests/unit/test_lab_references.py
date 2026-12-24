@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import random
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -48,6 +49,8 @@ def item(
     media: str = "image",
     age: int = 0,
     lighting: str | None = None,
+    preset: str | None = None,
+    from_clip: bool = False,
 ) -> Candidate:
     return Candidate(
         asset_id=uid(n),
@@ -61,6 +64,8 @@ def item(
         approved_at=T0 + timedelta(hours=age),
         created_at=T0 + timedelta(hours=age),
         lighting=lighting,
+        preset=preset,
+        from_clip=from_clip,
     )
 
 
@@ -139,6 +144,51 @@ def test_the_complement_keeps_a_margin_and_never_uses_negatives_or_voices() -> N
     assert {r.item.asset_id for r in roomy.references} == {uid(n) for n in range(1, 7)}
     detail = next(r for r in roomy.references if r.item.asset_id == uid(6))
     assert (detail.item.role, detail.item.reason) == (RefRole.DETAIL, "détail approuvé")
+
+
+def test_a_video_takes_somebody_drawn_in_a_set_before_their_plain_portraits() -> None:
+    """ST-41: beside portraits on a plain background, a model pastes the person on the set."""
+    lived = replace(
+        MIRA,
+        items=(
+            *MIRA.items,
+            item(11, yaw=45, age=8, preset="in_set.outdoors"),
+            item(12, age=9, preset="in_set.free"),  # a set somebody named: no known angle
+            item(13, age=10, from_clip=True),  # a frame of an episode
+        ),
+    )
+    video = plan([lived], camera="three_quarter_right", sets_first=True)
+    sent = [r.item.asset_id for r in video.references]
+    # The official image, the view in a set close to the camera, the others in a set, a detail.
+    assert sent[:2] == [uid(1), uid(11)]
+    assert set(sent) == {uid(n) for n in (1, 11, 12, 13, 6)}
+    second, third = video.references[1:3]
+    assert second.item.label == "Mira, three-quarter right view, in a set"
+    assert {second.item.reason, third.item.reason} == {"dessiné dans un décor"}
+
+    # From behind, no picture in a set shows it: the plain view is still the closest.
+    back = replace(lived, items=(*lived.items, item(14, yaw=180)))
+    behind = plan([back], camera="back", sets_first=True)
+    assert behind.references[1].item.asset_id == uid(14)
+
+    # An image asks for the shape: nothing changes for it, nor for whoever has no such picture.
+    roomy = Limits(images=20, videos=0, audios=0)
+    image = plan([lived], camera="three_quarter_right", limits=roomy)
+    assert {r.item.asset_id for r in image.references} >= {uid(n) for n in range(1, 7)}
+    assert plan([MIRA], sets_first=True).references == plan([MIRA]).references
+
+
+def test_a_picture_in_a_set_never_brings_other_clothes() -> None:
+    dressed = entity(
+        1,
+        "Mira",
+        item(1, role="anchor", yaw=0, anchor=True),
+        item(2, yaw=0, outfit="pyjama"),
+        item(3, yaw=45, preset="in_set.outdoors"),
+        item(4, role="detail"),
+    )
+    result = plan([dressed], sets_first=True, outfits={uid(1001): "pyjama"})
+    assert {r.item.asset_id for r in result.references} == {uid(1), uid(2), uid(4)}
 
 
 def test_every_reference_carries_its_source_and_scope() -> None:

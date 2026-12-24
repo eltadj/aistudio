@@ -42,6 +42,7 @@ from studio_core.ir.lab import ReferenceOverride, SpecReference
 from studio_core.ir.shot import Placement, ShotIR
 from studio_core.lab.references import (
     FILL_ROLES,
+    IN_SET_REASON,
     PERSON_KINDS,
     Candidate,
     Limits,
@@ -53,6 +54,8 @@ from studio_core.lab.references import (
     by_outfit,
     check_limits,
     front_first,
+    in_set,
+    in_their_set,
     usual_outfit,
 )
 from studio_core.ledger.projections import ActiveCondition
@@ -233,14 +236,21 @@ def plan_references(
             and i.capsule_role in ("anchor", "view", "outfit")
             and not picker.has(i.asset_id)
         ]
+        # A clip made from references takes somebody drawn in a set first (ST-41).
+        drawn = [
+            i
+            for i in views
+            if opens and in_set(i, config) and _off(i, angles[eid])[0] <= config.near_view_deg
+        ]
         if views:
-            view = min(views, key=lambda i: (*_off(i, angles[eid]), *_tie(i)))
+            view = min(drawn or views, key=lambda i: (*_off(i, angles[eid]), *_tie(i)))
             picker.take(
                 entity,
                 view,
                 label=f"{entity.name}, {view_words(view.view_yaw)}"
-                + (f", in the outfit {view.outfit}" if view.outfit else ""),
-                reason="vue la plus proche de la caméra",
+                + (f", in the outfit {view.outfit}" if view.outfit else "")
+                + (", in a set" if drawn else ""),
+                reason=IN_SET_REASON if drawn else "vue la plus proche de la caméra",
             )
         elif outfit := worn[eid]:  # the outfit goes along, whatever its angle
             for item in front_first(i for i in look if i.outfit == outfit)[:1]:
@@ -358,7 +368,7 @@ def plan_references(
 
     # Complement by score, the margin left free, dealt in turn between those on screen.
     shown = [*people, *things, *([place] if place else [])]
-    _complete(picker, shown, of_look, angles, light, config, room)
+    _complete(picker, shown, of_look, angles, light, config, room, sets_first=opens)
 
     _voices(picker, unit, members, limits, problems, dropped, said)
     references = _overridden(picker.chosen, overrides, scopes or {})
@@ -509,6 +519,8 @@ def _complete(
     light: str,
     config: LabReferencesConfig,
     room: int,
+    *,
+    sets_first: bool,
 ) -> None:
     stamps = sorted(
         {i.approved_at or i.created_at for m in members for i in m.entity.items}, reverse=True
@@ -518,9 +530,9 @@ def _complete(
         eid = member.entity.ref.entity_id
         images = of_look(member) if member.entity.kind in PERSON_KINDS else _images(member)
         dressed = any(i.outfit is not None for i in images)
-        ranked = []
+        offered = []
         for item in images:
-            if item.capsule_role not in FILL_ROLES or picker.has(item.asset_id):
+            if item.capsule_role not in FILL_ROLES:
                 continue
             if item.lighting not in (None, light) and item.capsule_role == "plate":
                 continue  # the light of another hour
@@ -528,6 +540,13 @@ def _complete(
                 continue  # the usual clothes, whole: they would fight the outfit
             if item.capsule_role == "detail" and item.tags and member.entity.kind in PERSON_KINDS:
                 continue  # a tagged detail is a condition: shown when the story says so
+            offered.append(item)
+        if sets_first and member.entity.kind in PERSON_KINDS:
+            offered = in_their_set(offered, config)
+        ranked = []
+        for item in offered:
+            if picker.has(item.asset_id):
+                continue
             angle = (
                 1 - _off(item, angles[eid])[0] / 180
                 if item.view_yaw is not None and eid in angles
@@ -551,12 +570,10 @@ def _complete(
         *_, member = min(turn, key=lambda t: t[:3])
         _, item = waiting[member.entity.ref.entity_id].pop(0)
         what = view_words(item.view_yaw) if item.view_yaw is not None else item.capsule_role
-        picker.take(
-            member.entity,
-            item,
-            label=f"{member.entity.name}, {what}",
-            reason=_FILL_REASONS.get(item.capsule_role, "autre angle approuvé"),
-        )
+        reason = _FILL_REASONS.get(item.capsule_role, "autre angle approuvé")
+        if sets_first and member.entity.kind in PERSON_KINDS and in_set(item, config):
+            what, reason = "in a set", IN_SET_REASON
+        picker.take(member.entity, item, label=f"{member.entity.name}, {what}", reason=reason)
 
 
 _FILL_REASONS = {

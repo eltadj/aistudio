@@ -22,17 +22,20 @@ import { ImageModelButton } from "../image-model";
 import { LaunchButton } from "../launch-button";
 import { NextButton, NextSlot } from "./next-slot";
 
-/** « Générer les manquants »: the sheet again, only the cells the checklist lacks. */
+/** « Générer les manquants »: the sheet again, only the cells the checklist lacks. `advised`:
+ * nothing it requires is missing, so these images are a suggestion and not the next thing to do. */
 function GenerateMissing({
   exploration,
   models,
   request,
+  advised,
   disabled,
   onLaunched,
 }: {
   exploration: Exploration;
   models: readonly Model[];
   request: ReturnType<typeof missingRequest>;
+  advised: boolean;
   disabled: boolean;
   onLaunched: () => void;
 }) {
@@ -62,13 +65,18 @@ function GenerateMissing({
       className="flex flex-wrap items-end justify-between gap-3 rounded-chip border border-line bg-raised p-3"
     >
       <p className="text-xs text-ink-muted">
-        {count} image{count > 1 ? "s" : ""} manque{count > 1 ? "nt" : ""} encore : elles peuvent
-        partir du concept choisi.
+        {advised
+          ? `${count} image${count > 1 ? "s" : ""} de plus ${count > 1 ? "sont conseillées" : "est conseillée"} : `
+          : `${count} image${count > 1 ? "s manquent" : " manque"} encore : `}
+        {count > 1 ? "elles peuvent" : "elle peut"} partir du concept choisi.
       </p>
       <ImageModelButton models={models} />
       <LaunchButton
-        label={`Générer les manquants (${count})`}
+        label={
+          advised ? `Faire les images conseillées (${count})` : `Générer les manquants (${count})`
+        }
         testId="launch-missing"
+        quiet={advised}
         estimate={estimate.data}
         estimating={estimate.isFetching}
         disabledReason={reason}
@@ -195,6 +203,7 @@ export function CapsuleStep({
               exploration={exploration}
               models={models}
               request={request}
+              advised={last.complete && !stale}
               disabled={disabled}
               onLaunched={onGenerated}
             />

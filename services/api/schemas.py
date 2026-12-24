@@ -1706,9 +1706,10 @@ class SheetIn(_In):
 class SheetSetOut(BaseModel):
     set: str
     label: str
+    hint: str | None = Field(default=None, description="What the set is for, when it says so")
     cells: list[SheetCellOut]
     free: str | None = Field(
-        description="What an added cell names (expression, pose, motion); null when it takes none"
+        description="What an added cell names (expression, pose, setting…); null when it takes none"
     )
     media: Literal["image", "video"] = "image"
     estimated_usd: float | None = Field(

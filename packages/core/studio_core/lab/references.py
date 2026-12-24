@@ -51,6 +51,7 @@ _TAG_PREFIX: dict[str, str] = {"image": "Image", "video": "Video", "audio": "Aud
 # Capsule roles the complement by score may use (never a negative, a voice or a motion).
 FILL_ROLES = frozenset({"anchor", "view", "expression", "outfit", "detail", "plate"})
 PERSON_KINDS = frozenset({"character", "creature"})
+IN_SET_REASON = "dessiné dans un décor"
 # Role of an image, video or sound the person brings: an image to follow, a movement, a voice.
 TEMPORARY_ROLES: dict[str, RefRole] = {
     "image": RefRole.KEYFRAME,
@@ -76,6 +77,8 @@ class Candidate:
     created_at: datetime
     lighting: str | None = None  # a plate's time of day (L2-01)
     tags: tuple[str, ...] = ()
+    preset: str | None = None  # the sheet cell it was made for ("views.front")
+    from_clip: bool = False  # a frame of an episode's clip (M8-05)
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,6 +194,21 @@ def front_first(items: Iterable[Candidate]) -> list[Candidate]:
     )
 
 
+def in_set(item: Candidate, config: LabReferencesConfig) -> bool:
+    """Somebody drawn in a set of the universe (ST-41): an image of a sheet that asks for one, or
+    a frame of a clip."""
+    return item.from_clip or (item.preset or "").partition(".")[0] in config.in_set_sheets
+
+
+def in_their_set(items: Sequence[Candidate], config: LabReferencesConfig) -> list[Candidate]:
+    """What may fill a video made from references, for somebody (ST-41). As soon as there is an
+    image of them in a set, their portraits on a plain background stay behind: beside them, a
+    model cuts the person out and pastes them. A detail still goes."""
+    if not any(in_set(i, config) for i in items):
+        return list(items)
+    return [i for i in items if in_set(i, config) or i.capsule_role == "detail"]
+
+
 def nearest(items: Iterable[Candidate], yaw: int) -> list[Candidate]:
     """Views ranked by their angle to `yaw`; ties to eye level, anchors, then the oldest."""
     return sorted(
@@ -295,8 +313,12 @@ def plan_lab_references(
     style: Sequence[SpecReference] = (),
     overrides: Sequence[ReferenceOverride] = (),
     scopes: Mapping[UUID, Scope] | None = None,
+    sets_first: bool = False,
 ) -> LabReferencePlan:
     """The references of a Lab generation, in the order that fixes @Image1, @Image2…
+
+    `sets_first`: a new video made from references takes the images of somebody drawn in a set
+    before their portraits on a plain background (ST-41).
 
     1. Hard constraints, per entity in mention order: a person gets its anchor (front first)
        and the view closest to the camera preset, in its outfit; a prop, an outfit or a
@@ -393,7 +415,22 @@ def plan_lab_references(
                 views = front_first(
                     i for i in wanted if i.outfit == worn and not picker.has(i.asset_id)
                 )
-            if views:
+            drawn = [
+                i
+                for i in views
+                if sets_first
+                and in_set(i, config)
+                and i.view_yaw is not None
+                and yaw_distance(i.view_yaw, camera.yaw) <= config.near_view_deg
+            ]
+            if drawn:
+                picker.take(
+                    entity,
+                    drawn[0],
+                    label=f"{entity.name}, {_view_phrase(drawn[0], camera)}, in a set",
+                    reason=IN_SET_REASON,
+                )
+            elif views:
                 picker.take(
                     entity,
                     views[0],
@@ -449,6 +486,7 @@ def plan_lab_references(
             continue
         worn = outfits.get(entity.ref.entity_id)
         ranked = waiting.setdefault(entity.ref.entity_id, [])
+        offered = []
         for item in entity.items:
             if item.outfit not in (None, worn):
                 continue  # another outfit would leak
@@ -457,9 +495,12 @@ def plan_lab_references(
                 continue  # the usual clothes, whole: they would fight the outfit
             if item.media != "image" or item.capsule_role not in FILL_ROLES:
                 continue
-            if picker.has(item.asset_id):
-                continue
-            ranked.append((_score(item, camera, by_age, config), item))
+            offered.append(item)
+        if sets_first and entity.kind in PERSON_KINDS:
+            offered = in_their_set(offered, config)
+        for item in offered:
+            if not picker.has(item.asset_id):
+                ranked.append((_score(item, camera, by_age, config), item))
         ranked.sort(key=lambda c: (-c[0], str(c[1].asset_id)))
     while picker.count("image") < room:
         # The entity with the fewest images takes its best one next; ties: the best score,
@@ -476,7 +517,10 @@ def plan_lab_references(
         label = f"{entity.name}, {item.capsule_role}"
         if item.lighting:
             label += f", {item.lighting} light"
-        picker.take(entity, item, label=label, reason=_fill_reason(item, camera, config))
+        reason = _fill_reason(item, camera, config)
+        if sets_first and entity.kind in PERSON_KINDS and in_set(item, config):
+            label, reason = f"{entity.name}, in a set", IN_SET_REASON
+        picker.take(entity, item, label=label, reason=reason)
 
     references = apply_overrides(picker.chosen, overrides, scopes or {})
     problems += check_limits(references, limits, entities)
@@ -860,6 +904,8 @@ async def load_entities(
                 created_at=item.created_at,
                 lighting=item.attrs.get("lighting"),
                 tags=tuple(item.tags),
+                preset=item.attrs.get("preset"),
+                from_clip=bool(item.attrs.get("from_take")),
             )
         )
     versions: dict[UUID, int] = {}

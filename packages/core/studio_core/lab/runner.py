@@ -93,6 +93,7 @@ class LabDeps:
     presign_ttl_s: int
     media: MediaTools | None = None  # probes outputs and makes their thumbnails
     sheet_checks: SheetChecksConfig = field(default_factory=SheetChecksConfig)
+    in_set_sheets: Sequence[str] = ()  # sheets whose images have a whole set in them (ST-41)
 
 
 class GenerationRunner:
@@ -243,6 +244,9 @@ class GenerationRunner:
             exploration = await s.get(models.Exploration, gen.exploration_id)
             if exploration is not None and exploration.kind in SEVERAL_AREAS:
                 found["suspect"] = None  # several drawn areas are no second figure there
+        here = _only_cell(gen.sheet)
+        if here and here[0] in self.deps.in_set_sheets:
+            found["suspect"] = None  # a window or a lamp is no second figure, nor a panel
         g, o = models.Generation, models.GenerationOutput
         earlier = await s.execute(
             select(o.id, o.scores, g.sheet)
@@ -254,7 +258,6 @@ class GenerationRunner:
             )
             .order_by(o.created_at)
         )
-        here = _only_cell(gen.sheet)
         found["duplicate_of"] = next(
             (
                 str(row.id)

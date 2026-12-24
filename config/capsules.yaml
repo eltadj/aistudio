@@ -20,6 +20,13 @@ checklists:
       match: expression
       min: 4
       required: false
+    - key: in_set
+      label: En situation
+      role: view
+      sheet_set: in_set
+      match: preset
+      min: 2
+      required: false
     - { key: voice, label: Voix, role: voice, min: 1, required: false }
   # A place (ST-20): an anchor (the chosen concept), its perspectives, its named fixed elements.
   location:

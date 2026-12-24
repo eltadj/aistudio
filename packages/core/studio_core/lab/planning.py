@@ -161,6 +161,7 @@ async def plan_prompt(
         style=style,
         overrides=list(overrides),
         scopes=scopes,
+        sets_first=caps.kind == "video" and operator == "generate" and not frames,
     )
     if caps.kind == "video" and operator == "generate":
         plan = replace(plan, references=with_frames(plan.references, frames))

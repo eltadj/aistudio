@@ -95,6 +95,7 @@ def studio_deps(
         presign_ttl_s=settings.s3_presign_ttl_s,
         media=media,
         sheet_checks=presets.sheet_checks,
+        in_set_sheets=presets.references.in_set_sheets,
         llm=llm or claude_client(settings, llm_config),
         llm_config=llm_config,
         agent_models=settings.agent_models,

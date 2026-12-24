@@ -226,7 +226,7 @@ def test_the_shots_open_on_their_key_images() -> None:
     text = render_prompt("muse_video", scene(), tagged([key_image(1), key_image(2), *sent]), opens)
     assert "Open exactly on @Image1: this very picture, with its people, its set" in text
     assert "This shot opens exactly on @Image2: this very picture" in text
-    assert "never take their plain background or its light" in text
+    assert "never take their background or its light" in text
     assert "exactly as in their reference images" not in text
     assert_snapshot("dialects/muse_video_key_images", {"prompt": text})
     # It carries on from the clip before: that frame is where it starts.

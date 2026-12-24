@@ -29,7 +29,7 @@ CAPSULES = load_capsules_config(CONFIG, PRESETS)
 CHECKS = CAPSULES.checklists["character"]
 CELLS = {
     name: expand_set(PRESETS, "character", SheetSetRequest(set=name)).cells
-    for name in ("views", "expressions")
+    for name in ("views", "expressions", "in_set")
 }
 
 
@@ -71,6 +71,23 @@ def test_a_front_anchor_covers_the_front_cell_and_expressions_match_by_name() ->
     results = by_key(check_coverage(CHECKS, CELLS, approved, tolerance=22))
     assert [s.key for s in results["views"].slots if s.covered_by] == ["front"]
     assert [s.key for s in results["expressions"].slots if s.covered_by] == ["joy", "anger"]
+
+
+def test_somebody_drawn_in_a_set_fills_their_own_line_only() -> None:
+    """ST-41: that image does not show their shape as a plain view does, and the other way."""
+    approved = [
+        item("anchor", yaw=0, anchor=True),
+        item("view", yaw=45, preset="in_set.outdoors"),
+        item("view", yaw=-45, preset="views.three_quarter_left"),
+    ]
+    results = by_key(check_coverage(CHECKS, CELLS, approved, tolerance=22))
+    assert [s.key for s in results["views"].slots if s.covered_by] == [
+        "front",
+        "three_quarter_left",
+    ]
+    line = results["in_set"]
+    assert [s.key for s in line.slots if s.covered_by] == ["outdoors"]
+    assert (line.needed, line.ok, line.required) == (2, False, False)
 
 
 def test_identity_scores_flag_what_is_far_from_the_anchors() -> None:

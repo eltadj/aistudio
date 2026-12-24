@@ -50,6 +50,7 @@ def item(
     media: str = "image",
     lighting: str | None = None,
     tags: tuple[str, ...] = (),
+    preset: str | None = None,
 ) -> Candidate:
     return Candidate(
         asset_id=uid(n),
@@ -64,6 +65,7 @@ def item(
         created_at=T0 + timedelta(hours=n),
         lighting=lighting,
         tags=tags,
+        preset=preset,
     )
 
 
@@ -395,6 +397,27 @@ def test_without_its_key_image_a_shot_needs_the_usual_references() -> None:
     # Nothing pushes a key image out, even where there is little room.
     tight = Limits(images=3, videos=0, audios=0)
     assert numbers(plan(two, sketches=[key_image(1)], limits=tight)) == [201, 1, 21]
+
+
+def test_without_its_key_image_a_shot_takes_people_drawn_in_a_set() -> None:
+    """ST-41: the portraits on a plain background stay behind, but for the official image."""
+    lived = (
+        *MIRA_ITEMS,
+        item(11, yaw=40, preset="in_set.outdoors"),
+        item(12, preset="in_set.free"),
+    )
+    members = {**everybody(), MIRA.entity_id: member(MIRA, "character", *lived)}
+    u = unit(seen(1, MIRA, yaw=45))
+    clip = plan(u, members)
+    of_mira = [r for r in clip.references if r.item.entity == MIRA and r.item.media == "image"]
+    assert [r.item.asset_id for r in of_mira] == [uid(1), uid(11), uid(12)]
+    assert of_mira[1].item.label == "Mira, three-quarter right view, in a set"
+    # The images of the storyboard, and the clips filmed before, choose as they did.
+    before = numbers(plan(u, members, planner_version=RULES_1))
+    assert before[:2] == [1, 3]
+    # Nothing in a set shows them from there: the plain view is still sent.
+    behind = numbers(plan(unit(seen(1, MIRA, yaw=180)), members))
+    assert behind[:2] == [1, 4]
 
 
 def test_what_a_person_added_goes_along_unless_it_was_drawn() -> None:

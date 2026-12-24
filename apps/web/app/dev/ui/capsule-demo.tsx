@@ -178,6 +178,20 @@ function checks(complete: boolean): CapsuleCheck[] {
       ],
     },
     {
+      key: "in_set",
+      label: "En situation",
+      required: false,
+      needed: 2,
+      covered: 0,
+      ok: false,
+      sheet_set: "in_set",
+      slots: [
+        slot("outdoors", "dehors, le jour", null),
+        slot("indoors", "à l’intérieur, le soir", null),
+        slot("talking", "face à quelqu’un", null),
+      ],
+    },
+    {
       key: "voice",
       label: "Voix",
       required: false,
@@ -475,10 +489,10 @@ export function CapsuleCardDemo() {
         generate={
           <div className="flex flex-wrap items-end justify-between gap-3 rounded-chip border border-line bg-raised p-3">
             <p className="text-xs text-ink-muted">
-              La planche peut faire les 6 cases qui manquent depuis le concept choisi.
+              8 images manquent encore : elles peuvent partir du concept choisi.
             </p>
             <LaunchButton
-              label="Générer les manquants (6)"
+              label="Générer les manquants (8)"
               estimate={estimate(0.24)}
               estimating={false}
               disabledReason={null}
@@ -508,7 +522,25 @@ export function CapsuleCardDemo() {
         items={COMPLETE_ITEMS}
         stale={false}
         measure={measure}
-        generate={null}
+        generate={
+          <div className="flex flex-wrap items-end justify-between gap-3 rounded-chip border border-line bg-raised p-3">
+            <p className="text-xs text-ink-muted">
+              5 images de plus sont conseillées : elles peuvent partir du concept choisi.
+            </p>
+            <LaunchButton
+              label="Faire les images conseillées (5)"
+              estimate={estimate(0.2)}
+              estimating={false}
+              disabledReason={null}
+              launching={false}
+              confirming={false}
+              onRequest={noop}
+              onConfirm={noop}
+              onCancel={noop}
+              quiet
+            />
+          </div>
+        }
         srcOf={capsuleSrc}
       />
       <CapsuleCard

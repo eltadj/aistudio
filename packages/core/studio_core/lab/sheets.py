@@ -47,6 +47,7 @@ _FREE_PROMPTS = {
     "pose": "{text} pose",
     "element": "close-up of the {text}",
     "motion": "{text}",
+    "setting": "in this set: {text}",
 }
 _STALE_TAG = re.compile(r"@(Image|Video|Audio)\d+")
 

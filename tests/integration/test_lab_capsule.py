@@ -219,6 +219,7 @@ async def test_the_build_checks_coverage_scores_identity_and_stores_a_stable_man
         ("anchor", 0, 1, False),
         ("views", 0, 6, False),
         ("expressions", 0, 4, False),
+        ("in_set", 0, 2, False),
         ("voice", 0, 1, False),
     ]
     assert empty["manifest"]["items"] == [] and empty["manifest"]["version"] == 1
@@ -266,7 +267,8 @@ async def test_the_build_checks_coverage_scores_identity_and_stores_a_stable_man
         "back",
     ]
     assert all(s["covered_by"] for s in views_check["slots"])
-    assert [c["ok"] for c in done["checks"]] == [True, True, False, False]  # recommended ones
+    # The last three are only advised.
+    assert [c["ok"] for c in done["checks"]] == [True, True, False, False, False]
     # The views and the stranger were embedded now: 7 images at 0.001 $.
     assert (done["embedded"], done["cost_usd"]) == (7, 0.007)
     scores = {s["item_id"]: s for s in done["coherence"]["scores"]}
@@ -527,17 +529,24 @@ async def test_a_place_gets_its_perspectives_named_fixed_elements_and_a_complete
 
 
 @pytest.mark.parametrize(
-    ("kind", "suspect"), [("character", "several"), ("location", None), ("prop", None)]
+    ("kind", "cell", "suspect"),
+    [
+        ("character", "views.front", "several"),
+        ("character", "in_set.outdoors", None),
+        ("location", "perspectives.establishing", None),
+        ("prop", "views.front", None),
+    ],
 )
-async def test_several_drawn_areas_are_suspect_on_a_figure_not_on_a_place_nor_a_prop(
+async def test_several_drawn_areas_are_suspect_on_a_figure_not_in_a_set_nor_on_a_prop(
     lab: Lab,
     db: Database,
     object_store: ObjectStore,
     monkeypatch: pytest.MonkeyPatch,
     kind: str,
+    cell: str,
     suspect: str | None,
 ) -> None:
-    """ST-20: two lit windows at night are not two silhouettes."""
+    """ST-20, ST-41: two lit windows at night are not two silhouettes."""
 
     def two_areas(raster: Raster, config: SheetChecksConfig) -> Composition:
         return dataclasses.replace(analyse(raster, config), columns=2, rows=1)
@@ -549,12 +558,14 @@ async def test_several_drawn_areas_are_suspect_on_a_figure_not_on_a_place_nor_a_
     await lab.api.post(
         f"/explorations/{x['id']}/concept", json={"output_id": concept["id"]}, headers=key()
     )
-    one = {"set": "views", "only": ["front"]}
-    if kind == "location":
-        one = {"set": "perspectives", "only": ["establishing"]}
+    which, only = cell.split(".")
     r = await lab.api.post(
         f"/explorations/{x['id']}/character-sheet",
-        json={"backend_id": "fake.image", "sets": [one], "confirm_usd": 1},
+        json={
+            "backend_id": "fake.image",
+            "sets": [{"set": which, "only": [only]}],
+            "confirm_usd": 1,
+        },
         headers=key(),
     )
     assert r.status_code == 202, r.text
@@ -562,3 +573,61 @@ async def test_several_drawn_areas_are_suspect_on_a_figure_not_on_a_place_nor_a_
     await run(lab, db, object_store, g["id"])
     [output] = (await lab.api.get(f"/generations/{g['id']}")).json()["outputs"]
     assert output["composition"]["suspect"] == suspect
+
+
+async def test_somebody_drawn_in_a_set_goes_first_in_a_video(
+    lab: Lab, db: Database, object_store: ObjectStore
+) -> None:
+    """ST-41: the sheet « En situation », from its launch to what a video is sent."""
+    uid, arthur, _, views = await with_views(lab, db, object_store)
+    base = f"/explorations/{arthur['id']}/character-sheet"
+    r = await lab.api.post(f"{base}/estimate", json={"backend_id": "fake.image"})
+    [offered] = [s for s in r.json()["available"] if s["set"] == "in_set"]
+    assert offered["hint"].startswith("Le personnage dessiné dans un vrai décor")
+    assert (offered["free"], len(offered["cells"])) == ("setting", 3)
+
+    sets = [{"set": "in_set", "only": ["outdoors"], "extra": ["la laverie, la nuit"]}]
+    r = await lab.api.post(
+        base,
+        json={"backend_id": "fake.image", "sets": sets, "confirm_usd": 0.8},
+        headers=key(),
+    )
+    assert r.status_code == 202, r.text
+    outdoors, named = r.json()["generations"]
+    assert "living in a set of their own world" in outdoors["prompt"]
+    assert "plain" not in outdoors["prompt"]
+    assert "in this set: la laverie, la nuit." in named["prompt"]
+    made = []
+    for g in (outdoors, named):
+        await run(lab, db, object_store, g["id"])
+        [o] = (await lab.api.get(f"/generations/{g['id']}")).json()["outputs"]
+        made.append(o)
+
+    entity = arthur["entity_id"]
+    for o in (*views, *made):
+        r = await lab.api.post(
+            f"/generation-outputs/{o['id']}/promote", json={"approve": True}, headers=key()
+        )
+        assert r.status_code == 201, r.text
+    by_line = {c["key"]: c for c in (await build(lab, entity))["checks"]}
+    line = by_line["in_set"]
+    assert (line["covered"], line["needed"], line["required"]) == (1, 2, False)
+
+    async def sent(backend: str) -> list[dict[str, Any]]:
+        who = {"entity_id": entity, "slug": "arthur"}
+        body = {
+            "universe_id": uid,
+            "prompt_doc": {"segments": [{"kind": "mention", "entity": who, "label": "Arthur"}]},
+            "backend_id": backend,
+        }
+        r = await lab.api.post("/references/plan", json=body)
+        assert r.status_code == 200, r.text
+        return [x["reference"]["item"] for x in r.json()["references"]]
+
+    video = await sent("fake.video")
+    plain = {v["asset"]["id"] for v in views}
+    in_sets = {o["asset"]["id"] for o in made}
+    assert in_sets <= {i["asset_id"] for i in video}
+    assert len(plain & {i["asset_id"] for i in video}) <= 1  # the closest view, at most
+    assert {i["reason"] for i in video if i["asset_id"] in in_sets} == {"dessiné dans un décor"}
+    assert plain <= {i["asset_id"] for i in await sent("fake.image")}

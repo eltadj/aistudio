@@ -504,6 +504,8 @@ class LabReferencesConfig(BaseModel):
     as_opened: str = Field(min_length=1)
     one_drawing: str = Field(min_length=1)
     sharp_set: str = Field(min_length=1)
+    # The sheet sets that draw somebody in a set of the universe (ST-41).
+    in_set_sheets: list[str] = []
 
 
 SheetFramingName = Literal[
@@ -554,11 +556,12 @@ class SheetSetPreset(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     label: str = Field(min_length=1)
+    hint: str | None = Field(default=None, min_length=1)  # French: what it is for
     prompt: str = Field(min_length=1)
     framing: SheetFramingName | None = None
     # The field of cells a person adds; "element" names a fixed element of a place (ST-20),
-    # "motion" says what the character does (L2-08).
-    free: Literal["expression", "pose", "element", "motion"] | None = None
+    # "motion" says what the character does (L2-08), "setting" where they are (ST-41).
+    free: Literal["expression", "pose", "element", "motion", "setting"] | None = None
     # Capsule role of its images when they become references (step 10).
     role: Literal["view", "expression", "outfit", "detail", "plate", "motion"] = "view"
     # A set of clips (L2-08): one short video per cell, of `duration_s`.
@@ -637,6 +640,9 @@ class LabPresetsConfig(BaseModel):
                         raise ValueError(
                             f"sheet set {kind}.{key}: unknown camera preset {cell.camera!r}"
                         )
+        known = {key for sets in self.sheets.values() for key in sets}
+        if unknown := sorted(set(self.references.in_set_sheets) - known):
+            raise ValueError(f"references.in_set_sheets: no sheet set {', '.join(unknown)}")
         return self
 
 

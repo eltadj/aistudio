@@ -221,6 +221,11 @@ test("Nouveau personnage, steps 1 to 14: describe, Claude's profile, concepts, 3
   await expect(
     page.locator('[data-testid="sheet-set"][data-set="views"] input[type="checkbox"]'),
   ).toBeChecked();
+  // Drawn in a set of the universe (ST-41): offered with what it is for, never ticked in advance.
+  const inSet = page.locator('[data-testid="sheet-set"][data-set="in_set"]');
+  await expect(inSet).toContainText("Le personnage dessiné dans un vrai décor");
+  await expect(inSet.getByRole("checkbox")).not.toBeChecked();
+  await expect(inSet.getByPlaceholder("nommer un décor")).toBeVisible();
   await expect(page.getByTestId("launch-sheet-cost")).toContainText("0,00");
   await expect(page.getByTestId("launch-sheet")).toBeEnabled();
   await page.getByTestId("launch-sheet").click();

@@ -15804,8 +15804,20 @@
                 "type": "null"
               }
             ],
-            "description": "What an added cell names (expression, pose, motion); null when it takes none",
+            "description": "What an added cell names (expression, pose, setting…); null when it takes none",
             "title": "Free"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the set is for, when it says so",
+            "title": "Hint"
           },
           "label": {
             "title": "Label",

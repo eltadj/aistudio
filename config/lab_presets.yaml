@@ -42,8 +42,12 @@ references:
   as_opened: People, set, light and drawing stay as in the first picture until the last image.
   one_drawing: >-
     People and set are one picture made by the same hand: same line, same colours, same grain, the
-    same light on both, the shadows of the people on the set.
+    same light on both, the shadows of the people on the set. What is behind somebody in their
+    reference images never comes along.
   sharp_set: The set stays sharp, never blurred.
+  # The sheets that draw somebody in a set of the universe (ST-41). A video made from references
+  # takes these images before the portraits on a plain background.
+  in_set_sheets: [in_set]
 
 # Character sheets (17.7, step 7), by entity kind. One generation of one image per cell
 # (ADR 0008): its prompt is the base prompt, the identity reference, the set's `prompt`, the
@@ -96,6 +100,35 @@ sheets:
         - { key: run, label: course, prompt: running, pose: run }
         - { key: sit, label: assis, prompt: sitting, pose: sit }
         - { key: point, label: désigne, prompt: pointing forward, pose: point }
+    # In a set of the universe (ST-41): what a video made from references needs to blend them in.
+    in_set:
+      label: En situation
+      hint: >-
+        Le personnage dessiné dans un vrai décor. Une vidéo faite à partir de références les prend
+        avant les portraits sur fond uni : il s’y fond mieux.
+      role: view
+      references: 3 # the concept, then the approved views closest to the front
+      prompt: >-
+        one finished picture of the character living in a set of their own world, people and set
+        drawn by the same hand, the same light on both, their shadow on the ground, the set
+        complete and sharp behind them
+      framing: medium_wide
+      ratio: "16:9"
+      free: setting
+      tag_cells: true
+      cells:
+        - key: outdoors
+          camera: three_quarter_right
+          label: dehors, le jour
+          prompt: three-quarter right view, walking outdoors in full daylight
+        - key: indoors
+          camera: three_quarter_left
+          label: à l’intérieur, le soir
+          prompt: three-quarter left view, sitting indoors in the evening, lit by a lamp
+        - key: talking
+          camera: front
+          label: face à quelqu’un
+          prompt: front view from the waist up, standing in a lived-in room, listening to somebody off screen
     # Motion references (L2-08): short clips of how the character moves. A video model takes
     # them as an input, so they last at least 4 s, in one of its frames.
     motions:

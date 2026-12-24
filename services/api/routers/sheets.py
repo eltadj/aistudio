@@ -84,6 +84,7 @@ def _set_out(sheet_set: SheetSet, usd: Decimal | None, preset: SheetSetPreset) -
     return SheetSetOut(
         set=sheet_set.key,
         label=sheet_set.label,
+        hint=preset.hint,
         cells=[SheetCellOut(key=c.key, label=c.label, attrs=c.attrs) for c in sheet_set.cells],
         free=preset.free,
         media=preset.media,

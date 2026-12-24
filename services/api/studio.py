@@ -40,6 +40,7 @@ def get_studio(
         presign_ttl_s=settings.s3_presign_ttl_s,
         media=MediaTools(state.assets_config.media),
         sheet_checks=state.lab_presets.sheet_checks,
+        in_set_sheets=state.lab_presets.references.in_set_sheets,
         llm=state.assist_llm,
         llm_config=state.llm_config,
         agent_models=settings.agent_models,
