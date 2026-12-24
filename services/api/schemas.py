@@ -1814,6 +1814,16 @@ class ReferencePlanIn(_In):
     overrides: list[ReferenceOverride] = Field(
         default=[], max_length=50, description="remove, replace, add, pin; applied by kind"
     )
+    first_frame: UUID | Literal["none"] | None = Field(
+        default=None,
+        description="A new video: the image it starts from, or `none` of them, which then only "
+        "inspire it. By default, the one image placed in the prompt or beside it",
+    )
+    bring_references: bool = Field(
+        default=False,
+        description="A video that starts from an image is sent it alone: also send the references "
+        "of whoever is mentioned",
+    )
 
 
 class ReferenceProblemOut(BaseModel):
@@ -1852,6 +1862,15 @@ class WardrobeOut(BaseModel):
     choices: list[OutfitChoiceOut]
 
 
+class OpeningOut(BaseModel):
+    """What a new video starts from: its `keyframe` references, in order."""
+
+    first_asset_id: UUID
+    last_asset_id: UUID | None = Field(description="The image it ends on, for a model that can")
+    alone: bool = Field(description="No other reference goes: the video starts from that picture")
+    left_out: list[str] = Field(description="The names of those whose references do not go")
+
+
 class ReferencePlanOut(BaseModel):
     prompt: str = Field(description="The provider's text: mentions with their tags")
     prompt_doc: PromptDoc = Field(description="The prompt with each mention's current name")
@@ -1862,6 +1881,9 @@ class ReferencePlanOut(BaseModel):
     planner_version: str
     wardrobes: list[WardrobeOut] = Field(
         default_factory=list, description="Mentioned entities with several looks to choose from"
+    )
+    opening: OpeningOut | None = Field(
+        default=None, description="A new video that starts from an image; its others inspire it"
     )
 
 

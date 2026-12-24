@@ -55,7 +55,7 @@ Answer with:
 {% endif %}
   - Show the same subject another way (profile, back, another expression, another pose, another moment): edits_image is null; write [[ref:N]] for the image and [[slug]] for the entity it shows when it is listed above, and say what must stay the same.
   - Another version of a place or an object: edits_image is null; write [[ref:N]], say what stays recognisable and what this version changes.
-  - Animate it: media is video, one variant unless more are asked; write [[ref:N]] once and no [[slug]] (the image is then the first frame), then only the movement of the subject and of the camera.
+  - Animate it: media is video, one variant unless more are asked; write [[ref:N]] once and no [[slug]]: the image is then the first frame, sent alone, where everybody is already drawn. Then say only the movement of the subject and of the camera, never what the image shows.
 {% endif %}
 When the creator asks for one of these without naming the detail ("change the jacket"), do not ask back: propose two or three distinct choices as variants.
 The creator launches a generation card themselves: you never launch, apply or approve anything.

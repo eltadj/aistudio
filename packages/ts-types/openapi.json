@@ -11739,7 +11739,7 @@
           },
           "openings": {
             "items": {
-              "$ref": "#/components/schemas/OpeningOut"
+              "$ref": "#/components/schemas/services__api__production_schemas__OpeningOut"
             },
             "title": "Openings",
             "type": "array"
@@ -11910,36 +11910,6 @@
           "region"
         ],
         "title": "NoteIn",
-        "type": "object"
-      },
-      "OpeningOut": {
-        "properties": {
-          "key": {
-            "enum": [
-              "direct",
-              "close",
-              "moment"
-            ],
-            "title": "Key",
-            "type": "string"
-          },
-          "preview": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AssetOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "A light copy to watch; null: being made"
-          }
-        },
-        "required": [
-          "key",
-          "preview"
-        ],
-        "title": "OpeningOut",
         "type": "object"
       },
       "OutfitChanged": {
@@ -14145,6 +14115,12 @@
             "title": "Backend Id",
             "type": "string"
           },
+          "bring_references": {
+            "default": false,
+            "description": "A video that starts from an image is sent it alone: also send the references of whoever is mentioned",
+            "title": "Bring References",
+            "type": "boolean"
+          },
           "camera_preset": {
             "anyOf": [
               {
@@ -14169,6 +14145,23 @@
             ],
             "description": "Its pinned references and imported images join the plan",
             "title": "Exploration Id"
+          },
+          "first_frame": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "const": "none",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A new video: the image it starts from, or `none` of them, which then only inspire it. By default, the one image placed in the prompt or beside it",
+            "title": "First Frame"
           },
           "operator": {
             "default": "generate",
@@ -14233,6 +14226,17 @@
           "limits": {
             "$ref": "#/components/schemas/ReferenceLimitsOut",
             "description": "What the model accepts for this operator"
+          },
+          "opening": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/services__api__schemas__OpeningOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A new video that starts from an image; its others inspire it"
           },
           "planner_version": {
             "title": "Planner Version",
@@ -19928,6 +19932,36 @@
         "title": "WorkingCopyOut",
         "type": "object"
       },
+      "services__api__production_schemas__OpeningOut": {
+        "properties": {
+          "key": {
+            "enum": [
+              "direct",
+              "close",
+              "moment"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A light copy to watch; null: being made"
+          }
+        },
+        "required": [
+          "key",
+          "preview"
+        ],
+        "title": "OpeningOut",
+        "type": "object"
+      },
       "services__api__production_schemas__TakeOriginOut": {
         "description": "The exploration of the Lab a take was adopted from.",
         "properties": {
@@ -19971,6 +20005,50 @@
           "share"
         ],
         "title": "WayOut",
+        "type": "object"
+      },
+      "services__api__schemas__OpeningOut": {
+        "description": "What a new video starts from: its `keyframe` references, in order.",
+        "properties": {
+          "alone": {
+            "description": "No other reference goes: the video starts from that picture",
+            "title": "Alone",
+            "type": "boolean"
+          },
+          "first_asset_id": {
+            "format": "uuid",
+            "title": "First Asset Id",
+            "type": "string"
+          },
+          "last_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The image it ends on, for a model that can",
+            "title": "Last Asset Id"
+          },
+          "left_out": {
+            "description": "The names of those whose references do not go",
+            "items": {
+              "type": "string"
+            },
+            "title": "Left Out",
+            "type": "array"
+          }
+        },
+        "required": [
+          "first_asset_id",
+          "last_asset_id",
+          "alone",
+          "left_out"
+        ],
+        "title": "OpeningOut",
         "type": "object"
       },
       "services__api__schemas__TakeOriginOut": {
@@ -29966,7 +30044,7 @@
     },
     "/api/v1/references/plan": {
       "post": {
-        "description": "References proposed for a prompt (rules-1, Lab version): for each mentioned entity\nits anchor and the view closest to the camera preset, in its outfit (a canonical entity\nfrom the capsule version in force); the images of the prompt and the exploration's\npinned ones; a complement by score; then the overrides. Nothing is written.",
+        "description": "References proposed for a prompt (rules-1, Lab version): for each mentioned entity\nits anchor and the view closest to the camera preset, in its outfit (a canonical entity\nfrom the capsule version in force); the images of the prompt and the exploration's\npinned ones; a complement by score; then the overrides. A new video that starts from an\nimage is sent it alone (`opening`). Nothing is written.",
         "operationId": "plan_references_api_v1_references_plan_post",
         "requestBody": {
           "content": {

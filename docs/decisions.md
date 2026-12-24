@@ -246,3 +246,5 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-24 · ST-43 · Une référence changée avant le dessin est déjà dans l’image clé : elle ne part plus avec le clip. Une image ajoutée après part avec lui, et l’écran prévient.
 - 2026-12-24 · ST-43 · Qui n’a pas de voix approuvée parle avec sa réplique du storyboard, sinon Muse inventerait une voix à chaque plan. C’est un point d’attention, jamais un blocage.
 - 2026-12-24 · ST-43 · Rien d’appris (M9-06) ne choisit les images d’un clip qui part de ses images clés : il est toujours noté `rules-2`. L’essai garde ses réglages et n’avance plus que sur les clips sans image clé.
+- 2026-12-24 · ST-37 · Dans une nouvelle vidéo du Lab, l’unique image placée dans le prompt (sinon l’unique image importée à côté) est la première image et part seule. Deux images : départ et arrivée pour un modèle qui sait finir sur une image, sinon deux inspirations.
+- 2026-12-24 · ST-38 · Le choix « Départ / Inspiration » vit dans la composition (`first_frame`, `bring_references` de `POST /references/plan`), pas dans l’image : la même image peut ouvrir une vidéo et en inspirer une autre. Une inspiration part avec le rôle `style`.

@@ -2332,7 +2332,8 @@ export interface paths {
          * @description References proposed for a prompt (rules-1, Lab version): for each mentioned entity
          *     its anchor and the view closest to the camera preset, in its outfit (a canonical entity
          *     from the capsule version in force); the images of the prompt and the exploration's
-         *     pinned ones; a complement by score; then the overrides. Nothing is written.
+         *     pinned ones; a complement by score; then the overrides. A new video that starts from an
+         *     image is sent it alone (`opening`). Nothing is written.
          */
         post: operations["plan_references_api_v1_references_plan_post"];
         delete?: never;
@@ -8140,7 +8141,7 @@ export interface components {
              */
             opening_s: number;
             /** Openings */
-            openings: components["schemas"]["OpeningOut"][];
+            openings: components["schemas"]["services__api__production_schemas__OpeningOut"][];
             /** Proposed */
             proposed: components["schemas"]["ProposedReferenceOut"][];
             /** Released */
@@ -8206,16 +8207,6 @@ export interface components {
             region: components["schemas"]["Region"];
             /** Text */
             text: string;
-        };
-        /** OpeningOut */
-        OpeningOut: {
-            /**
-             * Key
-             * @enum {string}
-             */
-            key: "direct" | "close" | "moment";
-            /** @description A light copy to watch; null: being made */
-            preview: components["schemas"]["AssetOut"] | null;
         };
         /** OutfitChanged */
         OutfitChanged: {
@@ -9138,6 +9129,12 @@ export interface components {
              */
             backend_id: string;
             /**
+             * Bring References
+             * @description A video that starts from an image is sent it alone: also send the references of whoever is mentioned
+             * @default false
+             */
+            bring_references: boolean;
+            /**
              * Camera Preset
              * @description Entry of config/lab_presets.yaml (default: default_camera)
              */
@@ -9147,6 +9144,11 @@ export interface components {
              * @description Its pinned references and imported images join the plan
              */
             exploration_id?: string | null;
+            /**
+             * First Frame
+             * @description A new video: the image it starts from, or `none` of them, which then only inspire it. By default, the one image placed in the prompt or beside it
+             */
+            first_frame?: string | "none" | null;
             /**
              * Operator
              * @description An image edit or variation keeps a place for its source
@@ -9181,6 +9183,8 @@ export interface components {
             camera_preset: string;
             /** @description What the model accepts for this operator */
             limits: components["schemas"]["ReferenceLimitsOut"];
+            /** @description A new video that starts from an image; its others inspire it */
+            opening?: components["schemas"]["services__api__schemas__OpeningOut"] | null;
             /** Planner Version */
             planner_version: string;
             /** Problems */
@@ -11717,6 +11721,16 @@ export interface components {
              */
             removed: components["schemas"]["AssetOut"][];
         };
+        /** OpeningOut */
+        services__api__production_schemas__OpeningOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "direct" | "close" | "moment";
+            /** @description A light copy to watch; null: being made */
+            preview: components["schemas"]["AssetOut"] | null;
+        };
         /**
          * TakeOriginOut
          * @description The exploration of the Lab a take was adopted from.
@@ -11738,6 +11752,32 @@ export interface components {
              */
             label: string | null;
             share: components["schemas"]["ShareOut"];
+        };
+        /**
+         * OpeningOut
+         * @description What a new video starts from: its `keyframe` references, in order.
+         */
+        services__api__schemas__OpeningOut: {
+            /**
+             * Alone
+             * @description No other reference goes: the video starts from that picture
+             */
+            alone: boolean;
+            /**
+             * First Asset Id
+             * Format: uuid
+             */
+            first_asset_id: string;
+            /**
+             * Last Asset Id
+             * @description The image it ends on, for a model that can
+             */
+            last_asset_id: string | null;
+            /**
+             * Left Out
+             * @description The names of those whose references do not go
+             */
+            left_out: string[];
         };
         /**
          * TakeOriginOut

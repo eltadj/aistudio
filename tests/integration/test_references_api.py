@@ -301,6 +301,64 @@ async def test_overrides_and_pinned_imports_join_the_plan(
     assert missing.status_code == 422
 
 
+async def test_a_video_starts_from_its_image_alone(db: Database, api: httpx.AsyncClient) -> None:
+    """ST-37: sent beside the image, the sheets of whoever is in it would be pasted on it."""
+    w = await world(db, api)
+    picture, other = await asset(db), await asset(db)
+    mira = [str(w.assets[k]) for k in ("mira_front", "mira_right")]
+
+    async def plan(backend: str = "fake.video", **said: Any) -> dict[str, Any]:
+        dropped = [{"kind": "ref", "asset_id": str(picture.id)}]
+        body = {
+            "universe_id": w.universe_id,
+            "prompt_doc": {
+                "segments": [*dropped, text(" "), mention(w.mira, "Mira"), text(" runs")]
+            },
+            "backend_id": backend,
+        }
+        r = await api.post("/references/plan", json={**body, **said})
+        assert r.status_code == 200, r.text
+        found: dict[str, Any] = r.json()
+        return found
+
+    def sent(planned: dict[str, Any]) -> list[tuple[str, str]]:
+        items = [r["reference"]["item"] for r in planned["references"]]
+        return [(i["asset_id"], i["role"]) for i in items]
+
+    alone = await plan()
+    assert sent(alone) == [(str(picture.id), "keyframe")]
+    assert alone["prompt"] == "@Image1 Mira runs" and alone["problems"] == []
+    first = {"first_asset_id": str(picture.id), "last_asset_id": None}
+    assert alone["opening"] == {**first, "alone": True, "left_out": ["Mira"]}
+
+    # Her references too, if the person says so: the model is told which picture is the first.
+    both = await plan(bring_references=True)
+    assert sent(both)[0] == (str(picture.id), "keyframe")
+    assert {i for i, _ in sent(both)[1:]} >= set(mira)
+    assert both["prompt"].startswith("Open exactly on @Image1: this very picture")
+    assert both["opening"] == {**first, "alone": False, "left_out": []}
+
+    # Or an inspiration: the video starts otherwise, from her references.
+    inspired = await plan(first_frame="none")
+    assert inspired["opening"] is None
+    assert (str(picture.id), "style") in sent(inspired) and mira[0] in dict(sent(inspired))
+    # A change of a reference that no longer goes is not an error.
+    changed = [{"op": "remove", "target_asset_id": mira[0]}]
+    assert sent(await plan(overrides=changed)) == sent(alone)
+    # The image taken away, she is there again.
+    gone = await plan(overrides=[{"op": "remove", "target_asset_id": str(picture.id)}])
+    assert gone["opening"] is None and mira[0] in dict(sent(gone))
+
+    # An image imported beside it inspires the video, unless the person starts from that one.
+    item = {"asset_id": str(other.id), "sha256": other.sha256, "media": "image", "role": "style"}
+    beside = {"overrides": [{"op": "add", "item": {**item, "label": "x", "reason": "x"}}]}
+    assert sent(await plan(**beside)) == [(str(picture.id), "keyframe"), (str(other.id), "style")]
+    swapped = await plan(**beside, first_frame=str(other.id))
+    assert sent(swapped) == [(str(other.id), "keyframe"), (str(picture.id), "style")]
+    # Images are made as before.
+    assert (await plan("fake.image"))["opening"] is None
+
+
 async def test_a_rename_never_changes_the_stored_mention(
     db: Database, api: httpx.AsyncClient
 ) -> None:

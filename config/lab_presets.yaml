@@ -31,6 +31,12 @@ references:
   style_images: 1
   style_prompt: >-
     Follow only the art style of {tags} (line, colours, light, texture), never its subject.
+  # A new video that starts from an image (ST-37), when other references go with it: which one is
+  # the first picture, and the last one for a model that ends on an image.
+  start_prompt: >-
+    Open exactly on {tag}: this very picture, with its people, its set, its light and its drawing.
+    Only the movement is new.
+  end_prompt: End exactly on {tag}.
 
 # Character sheets (17.7, step 7), by entity kind. One generation of one image per cell
 # (ADR 0008): its prompt is the base prompt, the identity reference, the set's `prompt`, the

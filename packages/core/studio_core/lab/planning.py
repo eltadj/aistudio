@@ -9,7 +9,7 @@ overrides), plans, and renders the provider text. The route and Claude's generat
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from uuid import UUID
 
 from sqlalchemy import select
@@ -19,10 +19,11 @@ from studio_core.assets import AssetService
 from studio_core.config import LabPresetsConfig, UiConfig
 from studio_core.db import models
 from studio_core.errors import InvalidInput, NotFound
-from studio_core.ir.generation import ReferenceItem
+from studio_core.ir.generation import ReferenceItem, RefRole
 from studio_core.ir.lab import Operator, ReferenceOverride, SpecReference
 from studio_core.ir.prompt import PromptDoc
 from studio_core.lab.explorations import Brief, ExplorationService
+from studio_core.lab.opening import FirstFrame, Opening, frames_of, with_frames
 from studio_core.lab.references import (
     LabReferencePlan,
     Limits,
@@ -33,10 +34,11 @@ from studio_core.lab.references import (
     render_prompt,
     scopes_of,
     style_references,
+    tags_by_asset,
     temporary_references,
 )
 from studio_core.mentions import resolve_prompt
-from studio_core.providers.base import ModelCapabilities
+from studio_core.providers.base import ModelCapabilities, only_frames
 
 # Operators whose image source is the first input image (plan, section 10).
 SOURCE_OPERATORS = frozenset({"edit", "variation", "upscale"})
@@ -52,6 +54,7 @@ class PromptPlan:
     assets: dict[UUID, models.Asset]  # the planned references' assets
     # The looks to choose from, for the entities that have several (L2-02).
     wardrobes: dict[UUID, list[str | None]] = field(default_factory=dict)
+    opening: Opening | None = None  # what a new video starts from (ST-37)
 
     @property
     def references(self) -> list[SpecReference]:
@@ -73,8 +76,13 @@ async def plan_prompt(
     overrides: Sequence[ReferenceOverride] = (),
     outfits: Mapping[UUID, str] | None = None,
     story_pos: int | None = None,
+    first_frame: FirstFrame = None,
+    bring_references: bool = False,
 ) -> PromptPlan:
-    """Plan the references of `prompt_doc` within the limits of `caps`. Nothing is written."""
+    """Plan the references of `prompt_doc` within the limits of `caps`. Nothing is written.
+
+    A new video that starts from an image is sent that image alone (`opening.py`): the references
+    of whoever is mentioned and the images of the exploration go only if `bring_references`."""
     camera_id = camera_preset or presets.default_camera
     if camera_id not in presets.camera:
         raise InvalidInput(f"unknown camera preset {camera_id!r}", field="camera_preset")
@@ -106,6 +114,27 @@ async def plan_prompt(
             session, imported, source="pinned", reason="importée dans l’exploration"
         )
 
+    frames: tuple[UUID, ...] = ()
+    if caps.kind == "video" and operator == "generate":
+        gone = {o.target_asset_id for o in overrides if o.op == "remove"}
+        images = [t for t in temporary if t.item.media == "image" and t.item.asset_id not in gone]
+        placed = [o.item for o in overrides if o.item is not None and o.item.media == "image"]
+        frames = frames_of(
+            first_frame,
+            marked=[i.asset_id for i in placed if i.role is RefRole.KEYFRAME],
+            dropped=[t.item.asset_id for t in images if t.source == "manual"],
+            added=[i.asset_id for i in placed if i.entity is None],
+            brought=[t.item.asset_id for t in images if t.source == "pinned"],
+            mentions=bool(entities),
+            ends=caps.supports.last_frame,
+        )
+    alone = bool(frames) and not bring_references
+    if alone:
+        # What stays behind can no longer be taken away or replaced.
+        temporary = [t for t in temporary if t.source == "manual" or t.item.asset_id in frames]
+        kept = {t.item.asset_id for t in temporary}
+        overrides = [o for o in overrides if o.op in ("add", "pin") or o.target_asset_id in kept]
+
     universe = await session.get(models.Universe, universe_id) if styled else None
     style = style_references(universe, presets.references.style_images) if universe else []
 
@@ -120,7 +149,7 @@ async def plan_prompt(
         audios=caps.max_ref_audios,
     )
     plan = plan_lab_references(
-        entities,
+        [] if alone else entities,
         camera_id=camera_id,
         camera=presets.camera[camera_id],
         limits=limits,
@@ -131,6 +160,17 @@ async def plan_prompt(
         overrides=list(overrides),
         scopes=scopes,
     )
+    if caps.kind == "video" and operator == "generate":
+        plan = replace(plan, references=with_frames(plan.references, frames))
+    opening = None
+    if frames:
+        behind = [e.name for e in entities if alone and any(i.media == "image" for i in e.items)]
+        opening = Opening(
+            first=frames[0],
+            last=frames[1] if len(frames) > 1 else None,
+            alone=all(r.item.asset_id in frames for r in plan.references),
+            left_out=tuple(behind),
+        )
 
     ids = [r.item.asset_id for r in plan.references]
     rows = {
@@ -146,8 +186,16 @@ async def plan_prompt(
                 field="overrides",
             )
     names = {e.ref.entity_id: e.name for e in entities}
-    wardrobes = {e.ref.entity_id: looks for e in entities if len(looks := outfits_of(e)) > 1}
+    dressed = [] if alone else entities
+    wardrobes = {e.ref.entity_id: looks for e in dressed if len(looks := outfits_of(e)) > 1}
     text = render_prompt(resolved.prompt, plan.references, names)
+    if opening and text and not only_frames(caps, [r.item for r in plan.references]):
+        # Among references, the model has to be told which picture is the first one.
+        tags = tags_by_asset(plan.references)
+        opens = presets.references.start_prompt.format(tag=tags[opening.first])
+        if opening.last is not None:
+            opens += " " + presets.references.end_prompt.format(tag=tags[opening.last])
+        text = f"{opens} {text}"
     said = guidance(plan.references, entities, (r.item.asset_id for r in style), presets.references)
     return PromptPlan(
         prompt=f"{text if text[-1] in '.!?…' else text + '.'} {said}" if text and said else text,
@@ -157,4 +205,5 @@ async def plan_prompt(
         names=names,
         assets=rows,
         wardrobes=wardrobes,
+        opening=opening,
     )

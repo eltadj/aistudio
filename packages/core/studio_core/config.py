@@ -497,6 +497,8 @@ class LabReferencesConfig(BaseModel):
     several_people: str = Field(pattern=r"\{names\}")
     style_images: int = Field(ge=0, le=3)
     style_prompt: str = Field(pattern=r"\{tags\}")
+    start_prompt: str = Field(pattern=r"\{tag\}")
+    end_prompt: str = Field(pattern=r"\{tag\}")
 
 
 SheetFramingName = Literal[

@@ -15,6 +15,7 @@ from services.api.routers.universes import get_universe
 from services.api.schemas import (
     AssetOut,
     CameraPresetOut,
+    OpeningOut,
     OutfitChoiceOut,
     PlannedReferenceOut,
     ReferenceLimitsOut,
@@ -88,7 +89,8 @@ async def plan_references(
     """References proposed for a prompt (rules-1, Lab version): for each mentioned entity
     its anchor and the view closest to the camera preset, in its outfit (a canonical entity
     from the capsule version in force); the images of the prompt and the exploration's
-    pinned ones; a complement by score; then the overrides. Nothing is written."""
+    pinned ones; a complement by score; then the overrides. A new video that starts from an
+    image is sent it alone (`opening`). Nothing is written."""
     await get_universe(session, body.universe_id)
     planned = await plan_prompt(
         session,
@@ -104,7 +106,10 @@ async def plan_references(
         overrides=body.overrides,
         outfits=body.outfits,
         story_pos=None if body.at is None else body.at.pos,
+        first_frame=body.first_frame,
+        bring_references=body.bring_references,
     )
+    opening = planned.opening
     plan, limits, names = planned.plan, planned.plan.limits, planned.names
     tags = tags_by_asset(plan.references)
     return ReferencePlanOut(
@@ -129,4 +134,12 @@ async def plan_references(
         camera_preset=planned.camera_preset,
         planner_version=plan.planner_version,
         wardrobes=await _wardrobes(session, body, planned),
+        opening=None
+        if opening is None
+        else OpeningOut(
+            first_asset_id=opening.first,
+            last_asset_id=opening.last,
+            alone=opening.alone,
+            left_out=list(opening.left_out),
+        ),
     )
