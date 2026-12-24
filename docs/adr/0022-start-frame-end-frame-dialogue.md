@@ -4,7 +4,7 @@
   (« Appliquer la méthode F »)
 - Date : 2026-12-23, dialogues le 2026-12-24
 - Tickets : ST-37 à ST-43
-- Branche : `claude/start-end-frames`, sans mise en ligne avant validation
+- Branche : `claude/start-end-frames` jusqu’à la validation du créateur, le 24 décembre 2026 (« Mettre en ligne »)
 
 ## Contexte
 

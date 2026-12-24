@@ -174,7 +174,7 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   `lab/references.py`, for both planners; never for an image).
   What every new video asks for (one hand, one light, a sharp set; ST-39) is worded once, in `references` of `config/lab_presets.yaml`. A clip already launched keeps `rules-1` and its shots until it is filmed again
   (`compile_unit(renew=True)`, `EpisodeCompiler.renewed`, `ClipOut.next`, screen `production/next-take.tsx`); storyboard images stay in
-  `rules-1`. Never deploy `claude/start-end-frames` before the creator says so.
+  `rules-1`. The optional last image is not built: its trial (four, `config/evals/dialogue.yaml`) needs the creator's budget first.
 - Orchestration (M5, ADR 0014): `EpisodeBuildWorkflow` and `GenerateUnitWorkflow` (`services/worker/workflows`) hold no
   state: they read the database and end when only a person can go on; a decision commits, then wakes them
   (`services/api/studio.py`: `wake`, `nudge`). `production/situation.py` says what an episode does or waits for,
