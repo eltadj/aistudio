@@ -185,6 +185,10 @@ async def test_the_golden_episode(creator: Creator, tmp_path: Path) -> None:
     await me.until("animatic_review", "animatic_gate")
     board = await me.ok("GET", "/episodes/{id}/storyboard")
     assert board["animatic_current"] and all(s["image"] for s in board["shots"])
+    drawn_from = {
+        r["reference"]["item"]["asset_id"] for shot in board["shots"] for r in shot["references"]
+    }
+    assert drawn_from & set(images), "Mira's references never reached an image"
     await me.approve("animatic")
 
     # ----- its clips, each take kept by a person
@@ -192,16 +196,21 @@ async def test_the_golden_episode(creator: Creator, tmp_path: Path) -> None:
     await me.launch("clips")
     await me.until("generating", "takes")
     clips = (await me.ok("GET", "/episodes/{id}/clips"))["clips"]
-    received: set[str] = set()
+    shots = {shot["key"]: shot for shot in board["shots"]}
+    assert len(clips) == len(shots)
     for clip in clips:
         [take] = clip["takes"]
         assert take["status"] == "needs_review"
         generation = await me.ok("GET", f"/generations/{take['generation_id']}")
         assert generation["backend_id"] == "fake.video"
-        received |= {r["item"]["asset_id"] for r in generation["spec"]["references"]}
+        # It starts from the validated image of its shot, alone, and hears whoever speaks.
+        [shot] = [shots[key] for key in clip["unit"]["shots"]]
+        sent = [r["item"] for r in generation["spec"]["references"]]
+        assert [i["asset_id"] for i in sent if i["media"] == "image"] == [shot["image"]["id"]]
+        speakers = {line["speaker"]["entity_id"] for line in shot["shot"]["dialogue"]}
+        assert {i["entity"]["entity_id"] for i in sent if i["media"] == "audio"} == speakers
         kept = {"item_type": "take", "item_id": take["id"], "verdict": "accept"}
         await me.ok("POST", "/reviews", kept)
-    assert received & set(images), "Mira's references never reached a clip"
 
     # ----- the film, approved: the episode is out
     film = await me.until("final_review", "final_gate")

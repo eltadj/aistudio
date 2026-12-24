@@ -86,7 +86,7 @@ def test_no_unit_is_too_long_and_no_shot_is_lost(
             total = sum(s.duration_s for s in unit.shots)
             assert total <= unit.duration_s <= durations.max
             assert unit.duration_s >= durations.min and unit.duration_s < max(low, total) + 1
-            assert len(unit.shots) <= CONFIG.max_shots
+            assert len(unit.shots) <= CONFIG.max_shots or list(unit.shot_ids) in kept
             assert len({s.location for s in unit.shots}) == 1
             assert len({s.time.scene for s in unit.shots}) == 1
 
@@ -137,6 +137,17 @@ def test_the_groups_of_an_episode_hold_when_one_shot_changes() -> None:
     # A shot added between two groups is on its own, the groups stay.
     added = [*before[:5], one(11, MIRA), *before[5:]]
     assert ids(grouped(added, keep=groups)) == [[1, 2, 3, 4, 5], [11], [6, 7, 8, 9, 10]]
+
+
+def test_each_shot_has_its_own_clip_but_those_filmed_together() -> None:
+    """ST-37: what the studio asks for now. A clip already filmed holds the shots it was filmed
+    with, however many."""
+    alone = UnitsConfig(max_shots=1)
+    shots = [one(n, MIRA, seconds=2) for n in range(1, 6)]
+    made = group_units(shots, MUSE, alone, aspect="9:16")
+    assert ids(made) == [[1], [2], [3], [4], [5]] and {u.duration_s for u in made} == {4}
+    filmed = [["ep14.sh02", "ep14.sh03", "ep14.sh04"]]
+    assert ids(group_units(shots, MUSE, alone, aspect="9:16", keep=filmed)) == [[1], [2, 3, 4], [5]]
 
 
 def test_unit_keys_go_on_after_z() -> None:

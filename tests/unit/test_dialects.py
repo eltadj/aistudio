@@ -248,7 +248,46 @@ def test_a_shot_alone_starts_from_its_key_image() -> None:
     assert str(sent["endpoint"]).endswith("/image-to-video")
     said = str(sent["input"]["prompt"])  # type: ignore[index]
     assert "Open exactly on the image: this very picture" in said and "@Image" not in said
-    assert "Keep the people, the set and the drawing of this first picture" in said
+    assert "People, set and drawing stay as in this first picture until the last image." in said
+    assert "One single shot, no cut." in said and "The set stays sharp, never blurred." in said
+
+
+def test_a_shot_where_somebody_speaks_is_told_so_and_nothing_else_is_shown() -> None:
+    """ST-43: the words that gave the clip the creator picked, on the key image and the voices."""
+    made = scene()
+    alone = made.model_copy(
+        update={"shots": made.shots[1:], "shot_ids": made.shot_ids[1:], "duration_s": 7}
+    )
+    voices = [r for r in cast_refs() if r.item.media == "audio"]
+    both = frozenset({MIRA.entity_id, GUS.entity_id})
+    words = replace(WORDS, several="", people=both, opens=True)
+    model = REGISTRY.get("fal.muse-video-2")
+    spec = emit(alone, [key_image(2), *voices], model, planner_version="rules-2", words=words)
+    assert_snapshot("dialects/muse_video_first_image_and_voice", {"prompt": spec.prompt})
+    assert "The lips of whoever speaks follow every word." in spec.prompt
+    assert "Whoever listens keeps their mouth closed." in spec.prompt
+    assert "stay as in this first picture until the last image" in spec.prompt
+    assert "off screen" not in spec.prompt
+    sent = FalMuseVideoBackend(model, api_key=SecretStr("k")).build(spec, resolve(spec)).body
+    assert str(sent["endpoint"]).endswith("/reference-to-video")
+    given = sent["input"]
+    assert isinstance(given, dict)
+    assert len(given["reference_image_urls"]) == len(given["reference_audio_urls"]) == 1
+
+    # Heard, not seen: no lips to follow, and nobody on screen says it.
+    shot_2 = alone.shots[0]
+    sock = shot_2.model_copy(
+        update={"placements": [shot_2.placements[1]], "dialogue": shot_2.dialogue[:1]}
+    )
+    heard = alone.model_copy(update={"shots": [sock]})
+    text = render_prompt("muse_video", heard, tagged([key_image(2)]), words)
+    assert 'Mira, off screen, whispered: "' in text
+    assert "lips" not in text and "listens" not in text
+    # In a clip that carries on from another, both images are whole ones.
+    frame = [r for r in cast_refs() if r.item.role is RefRole.CONTINUITY]
+    text = render_prompt("muse_video", alone, tagged([*frame, key_image(2)]), words)
+    assert "stay as in these pictures until the last image" in text
+    assert "plain background" not in text
 
 
 @pytest.mark.parametrize("backend_id", ["meta.muse-video-2", "fal.muse-video-2"])

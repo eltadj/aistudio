@@ -28,6 +28,7 @@ from studio_core.production.repairs import RepairOption
 from studio_core.providers.fake import FakeLLM
 from tests.conductor import make_clip
 from tests.conftest import make_settings
+from tests.factories import grouping
 from tests.integration.conftest import lab as lab
 from tests.integration.test_episode_compiler import Studio
 from tests.integration.test_episode_compiler import studio as studio
@@ -63,7 +64,10 @@ class Bench:
     unit_id: uuid.UUID = field(default_factory=uuid.uuid4)
 
     async def film(self, *shots: Any, mode: str = "copilot") -> models.Take:
-        """The clip of these shots, filmed and read. Its first take."""
+        """The clip of these shots, filmed and read. Its first take. Several shots: a clip as
+        they were before each shot had its own (ST-37)."""
+        assert self.deps.production is not None
+        self.deps.production = grouping(self.deps.production, len(shots))
         episode_id = await self.studio.episode(14, list(shots))
         async with self.studio.db.session() as s:
             episode = await s.get_one(models.Episode, episode_id)

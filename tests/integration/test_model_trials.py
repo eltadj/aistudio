@@ -124,7 +124,7 @@ async def test_a_new_model_in_the_yaml_is_tried_then_films(desk: Desk) -> None:
 
     # It films the next episode; a clip already launched keeps the model it was launched with.
     studio = desk.studio
-    shots = [studio.shot(n, "mira", duration_s=11.0) for n in range(1, 5)]
+    shots = [studio.shot(n, "mira", duration_s=11.0) for n in range(1, 3)]
     episode = await studio.episode(14, shots)
     units = [c.row for c in await studio.compile(episode)]
     assert {u.backend_id for u in units} == {FIRST}  # that compiler was given no lessons

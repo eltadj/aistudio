@@ -53,7 +53,9 @@ class UnitWords:
     weather: str = ""
     style: str = ""  # the art direction of the universe, in words
     several: str = ""  # said when several people share the clip
+    people: frozenset[UUID] = frozenset()  # those who could speak, among who is on screen
     opens: bool = False  # each shot opens on its key image, instead of taking its framing (ST-37)
+    carries_on: bool = False  # a film goes on: its key image says how it is drawn, not where it is
 
     def name(self, entity: EntityRef) -> str:
         return self.names.get(entity.entity_id) or _name(entity.slug)
@@ -72,6 +74,12 @@ class TimedShot:
     sketch: str = ""  # the tag of its key image, when the storyboard has one
     view: str = ""  # the tag of what its camera sees of the stage, when it was given that view
     sides: tuple[str, ...] = ()  # who is to the left of whom when it opens
+    speaks: bool = False  # the lips of somebody on screen are seen saying something
+    listens: bool = False  # somebody else is on screen meanwhile
+
+    @property
+    def on_screen(self) -> frozenset[EntityRef]:
+        return frozenset(p.entity for p in self.shot.placements)
 
 
 def _angle(shot: ShotIR) -> str:
@@ -164,6 +172,8 @@ def timeline(
     start, known = 0.0, dict[UUID, str]()
     for shot in unit.shots:
         looks = []
+        seen = {p.entity.entity_id for p in shot.placements}
+        heard = [line.speaker.entity_id for line in shot.dialogue]
         for ref in dict.fromkeys(p.entity for p in shot.placements):
             look = _look_of(shot, ref, words)
             if known.get(ref.entity_id, "") != look:
@@ -179,6 +189,8 @@ def timeline(
                 sketch=sketches.get(sketch_label(shot.shot_id), ""),
                 view=sketches.get(view_label(shot.shot_id), ""),
                 sides=_sides(shot, words),
+                speaks=any(eid in seen for eid in heard),
+                listens=any((seen & words.people) - {eid} for eid in heard),
             )
         )
         start += shot.duration_s

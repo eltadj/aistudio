@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_ALLOWED_EMAIL } from "../playwright.config";
-import { castUniverse, episodeAt, get, post } from "./episodes";
+import { castUniverse, episodeAt, get, pictures, post } from "./episodes";
 import { login } from "./helpers";
 import { fetchBytes, sha256Hex } from "./media";
 
@@ -154,6 +154,33 @@ test("a shot shows how its takes were made, and adopts a video of the Lab", asyn
     checked: true,
     adopted_from: { id: exploration },
   });
+
+  // ----- the next take starts from the validated image, never from a character on white
+  const next = page.getByTestId("next-take");
+  await expect(next).toContainText("Le clip part de cette image");
+  const sent = next.getByTestId("next-reference");
+  await expect(sent).toHaveCount(1);
+  await expect(sent).toHaveAttribute("data-role", "keyframe");
+  await expect
+    .poll(() => sent.locator("img").evaluate((i: HTMLImageElement) => i.naturalWidth))
+    .toBeGreaterThan(0);
+  // A picture added goes with it, and can be taken back.
+  const [anyPicture] = await pictures(page);
+  await next.getByTestId("next-reference-upload").setInputFiles({
+    name: "ambiance.png",
+    mimeType: "image/png",
+    buffer: await (await page.request.get(`/api/v1/assets/${anyPicture}/content`)).body(),
+  });
+  await expect(sent).toHaveCount(2, { timeout: 30_000 });
+  await expect(next).toContainText("Une image a été ajoutée");
+  await shot("prochaine-prise");
+  await next.getByRole("button", { name: "Retirer ambiance" }).click();
+  await expect(sent).toHaveCount(1);
+  // To change who is in it, the drawing is made again: the link shows that very shot.
+  await next.getByRole("link", { name: /redessinez/ }).click();
+  await expect(page.locator('[data-testid="shot-card"][aria-pressed="true"]')).toHaveCount(1);
+  await page.goBack();
+  await expect(page.getByTestId("shot-title")).toHaveText("Plan 1");
 
   // the next shot is one click away
   await page.getByRole("link", { name: "Plan suivant" }).click();

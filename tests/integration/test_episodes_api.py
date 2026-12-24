@@ -279,6 +279,12 @@ async def test_one_shot_changes_and_only_its_image_and_clip_follow(desk: Desk) -
     assert clips[0]["unit"]["cache_key"] != before[0]["unit"]["cache_key"]
     assert clips[1]["unit"]["cache_key"] == before[1]["unit"]["cache_key"]
     assert clips[0]["launched"] is False and clips[0]["takes"][0]["current"] is False
+    # What its next take sends: the image as it was validated, and the voice of who speaks.
+    coming = clips[0]["next"]["references"]
+    assert coming == clips[0]["unit"]["references"]
+    images = [r for r in coming if r["reference"]["item"]["media"] == "image"]
+    assert [r["reference"]["item"]["role"] for r in images] == ["keyframe"]
+    assert images[0]["asset"]["id"] == board["shots"][0]["image"]["id"]
 
     # That clip again, and nothing else, with what the person says.
     price = await desk.launch("clips", shots=[changed["id"]], note="Plus lent")

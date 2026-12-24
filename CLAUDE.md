@@ -164,10 +164,12 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   Build graph: `buildgraph` (`cache_key` of what the provider receives; nothing is ever marked dirty, another
   input is another key; `BuildGraph.lookup`, `invalidate`). Agents of an episode: `agents/production.py`. Production
   DTOs: `services/api/production_schemas.py`, clip routes `routers/units.py`.
-- What a clip opens on (ST-37, ADR 0022): `rules-2` of `compiler/references.py` puts the key images first, and a clip of one silent shot is
-  sent its key image alone (`only_frames` in `providers/base.py` then takes the first-frame route). A clip already launched keeps `rules-1`
-  until it is filmed again (`compile_unit(renew=True)`, `EpisodeCompiler.renewed`); storyboard images stay in `rules-1`. How a speaking shot
-  is made (animation, voice, lips apart) waits for the creator's choice: nothing of it is wired. Never deploy `claude/start-end-frames`.
+- What a clip opens on (ST-37, ST-43, ADR 0022): one shot, one clip (`units.max_shots`). `rules-2` of `compiler/references.py` sends its
+  validated key image alone, with the voice of whoever speaks (`_on_key_images`; without a voice of their own, their line of the storyboard)
+  and what a person added since the drawing (`drawn_from`); a silent one takes the first-frame route (`only_frames` in `providers/base.py`).
+  Never add a character sheet or a plate there. A clip already launched keeps `rules-1` and its shots until it is filmed again
+  (`compile_unit(renew=True)`, `EpisodeCompiler.renewed`, `ClipOut.next`, screen `production/next-take.tsx`); storyboard images stay in
+  `rules-1`. Never deploy `claude/start-end-frames` before the creator says so.
 - Orchestration (M5, ADR 0014): `EpisodeBuildWorkflow` and `GenerateUnitWorkflow` (`services/worker/workflows`) hold no
   state: they read the database and end when only a person can go on; a decision commits, then wakes them
   (`services/api/studio.py`: `wake`, `nudge`). `production/situation.py` says what an episode does or waits for,
@@ -228,7 +230,8 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   `calibrations`, never edited). Faces (M9-04): `identity_head.py` (pure, numpy) and `heads.py` (`FaceLearning`, weekly, per universe,
   from the vectors the checks keep in `identity_figures`); `read_identity(tell=…)` sees through the head in force.
   References (M9-06): `learning/references.py` (`ReferencePolicy`, pure; ways in the config) picks how a new clip's free room is
-  filled, `EpisodeCompiler` keeps the way in `reference_package.planner_version`; the storyboard's images keep `rules-1`.
+  filled, `EpisodeCompiler` keeps the way in `reference_package.planner_version`; the storyboard's images keep `rules-1`, and a clip on
+  its key images leaves nothing to choose.
 - Which model films (M9-07, ADR 0020): `learning/router.py` (`Router`, pure, reads `model_evals`) is asked by
   `EpisodeCompiler.route_unit`: the first model of the configuration until another does clearly better on that kind of shot
   at a close price; a clip already launched keeps its model, so read a clip's model on its row, never `route()`. Each model

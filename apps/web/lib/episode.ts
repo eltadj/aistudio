@@ -284,7 +284,7 @@ export function episodeNext(e: Episode, ready = 0): EpisodeNext {
         done: e.done
           ? `${count(e.done, "clip choisi", "clips choisis")} sur ${e.total}`
           : "L’animatique est approuvée",
-        left: "Chaque clip est généré avec les références de ses plans.",
+        left: "Chaque clip part de l’image validée de son plan, avec la voix de ceux qui parlent.",
         action: {
           kind: "launch",
           step: "clips",
@@ -709,6 +709,11 @@ export function dropReference(
   return target
     ? [...others, { ir_version: "1", op: "remove", target_asset_id: target, item: null, note: "" }]
     : others;
+}
+
+/** How many key images the next take of a clip opens on; 0: it is made from references. */
+export function startsFrom(next: Clip["next"]): number {
+  return next.references.filter((r) => r.reference.item.role === "keyframe").length;
 }
 
 /** An approved reference of an entity, in the role of the one it replaces. */

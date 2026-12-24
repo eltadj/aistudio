@@ -1,6 +1,7 @@
 "use client";
 
 import { Clapperboard, ListRestart } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { useScreenContext } from "@/components/selection-provider";
 import { ImageModelButton } from "@/components/lab/image-model";
@@ -90,7 +91,9 @@ export function StoryboardTab({
 }) {
   const query = useStoryboard(episode.id, true);
   const redraw = useLaunchStep(episode.id);
-  const [picked, setPicked] = useState<string | null>(null);
+  // A link may name the shot to show (`?shot=`); a click then says another.
+  const asked = useSearchParams().get("shot");
+  const [picked, setPicked] = useState<string | null>(asked);
   const board = query.data;
   const shots = useMemo(() => board?.shots ?? [], [board]);
   const selected = shots.find((s) => s.id === picked) ?? shots[0] ?? null;

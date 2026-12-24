@@ -134,9 +134,15 @@ test("a place is built, a shot is framed on it, and its image follows", async ({
   await expect(page.getByTestId("place-camera")).toHaveText("Revoir la caméra sur le plateau");
   await page.getByTestId("redraw-shot-open").click();
   await page.getByTestId("redraw-shot").click();
-  await expect(page.getByTestId("stale-image")).toBeHidden({ timeout: 60_000 });
+  // The word goes as soon as the drawing starts; the new image comes later.
+  await expect
+    .poll(
+      async () => (await get<Board>(page, `/episodes/${episode}/storyboard`)).shots[0]!.image!.id,
+      { timeout: 60_000 },
+    )
+    .not.toBe(first.image!.id);
+  await expect(page.getByTestId("stale-image")).toBeHidden();
   const after = (await get<Board>(page, `/episodes/${episode}/storyboard`)).shots[0]!;
-  expect(after.image!.id).not.toBe(first.image!.id);
   const { items } = await get<{
     items: { id: string; outputs: { asset: { id: string } }[] }[];
   }>(page, `/generations?universe_id=${id}&limit=50`);

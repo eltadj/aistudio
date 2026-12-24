@@ -4485,6 +4485,7 @@ export interface components {
              * @description The video model that films it, by its name
              */
             model: string;
+            next: components["schemas"]["NextTakeOut"];
             /**
              * Takes
              * @description The last one first
@@ -8169,6 +8170,17 @@ export interface components {
              * @enum {string}
              */
             type: "Moved";
+        };
+        /**
+         * NextTakeOut
+         * @description What filming a clip now would send. A clip already filmed keeps the request it was made
+         *     from (`UnitOut.references`); its next take is asked the way clips are asked for now.
+         */
+        NextTakeOut: {
+            /** Problems */
+            problems: components["schemas"]["ReferenceProblemOut"][];
+            /** References */
+            references: components["schemas"]["PlannedReferenceOut"][];
         };
         /** NightIn */
         NightIn: {

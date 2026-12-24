@@ -87,6 +87,7 @@ interface Montage {
 interface Clips {
   clips: {
     unit: { key: string };
+    next: { references: { asset: { sha256: string }; reference: { item: { role: string } } }[] };
     takes: { status: string; generation_id: string; clip: { sha256: string } | null }[];
   }[];
 }
@@ -220,7 +221,13 @@ test("from an idea to its files: script, a reference replaced, animatic, clips, 
     page,
     `/api/v1/generations/${filmed.takes.at(-1)!.generation_id}`,
   );
-  expect(request.request!.references.map((r) => r.sha256)).toContain(chosen.sha256);
+  // It opens on the validated image alone, the chosen reference being drawn in it; with the
+  // voice of whoever speaks.
+  const sent = request.request!.references.map((r) => r.sha256);
+  expect(sent[0]).toBe(board.shots[2]!.image!.sha256);
+  expect(sent).not.toContain(chosen.sha256);
+  expect(filmed.next.references.map((r) => r.asset.sha256)).toEqual(sent);
+  expect(filmed.next.references.slice(1).map((r) => r.reference.item.role)).toEqual(["voice"]);
   // The clip on screen is the one stored.
   const src = await clips.first().locator("video").first().getAttribute("src");
   expect(sha256Hex(await fetchBytes(page, src!))).toBe(made.clips[0]!.takes[0]!.clip!.sha256);

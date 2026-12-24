@@ -208,8 +208,8 @@ export function ReferencesSection({
         </h2>
         <p className="mt-1 max-w-2xl text-sm text-ink-muted">{choiceText(choice)}</p>
         <p className="mt-1 max-w-2xl text-sm text-ink-muted">
-          L’image officielle, la tenue du moment et le lieu partent toujours : seules les images
-          ajoutées ensuite changent.
+          Un clip qui part de l’image validée de son plan n’emporte pas d’autre image : cet essai ne
+          concerne que les autres clips.
         </p>
       </div>
       {tried && (

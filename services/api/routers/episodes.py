@@ -41,6 +41,7 @@ from services.api.production_schemas import (
     GateIn,
     MontageOut,
     MontagePatch,
+    NextTakeOut,
     OpeningOut,
     ProductionJobOut,
     ProposedReferenceOut,
@@ -58,7 +59,7 @@ from services.api.production_schemas import (
     references_of,
 )
 from services.api.routers.takes import takes_out
-from services.api.routers.units import unit_out
+from services.api.routers.units import planned_out, unit_out
 from services.api.schemas import AssetOut, ExplorationOut
 from services.api.studio import StudioDep, nudge, wake
 from studio_core.db import models
@@ -593,10 +594,14 @@ async def get_clips(
     for c in compiled:
         after = continues(c.row)
         launched = c.row.launched_key != "" and c.row.launched_key == c.row.cache_key
+        coming, _ = await compiler.renewed(c)
         clips.append(
             ClipOut(
                 unit=await unit_out(
                     c, session, deps.backends, deps.generations(session), deps.guard, ui
+                ),
+                next=NextTakeOut(
+                    references=await planned_out(session, coming), problems=problems_of(coming)
                 ),
                 model=names[c.row.backend_id],
                 launched=launched,

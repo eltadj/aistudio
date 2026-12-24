@@ -282,7 +282,11 @@ def test_a_voice_per_speaker_even_out_of_the_frame() -> None:
     assert codes(one) == ["no_voice_room"]
     mute = everybody()
     mute[GUS.entity_id] = member(GUS, "creature", *GUS_ITEMS[:2])
-    assert codes(plan(unit(says(1, GUS)), mute)) == ["no_voice"]
+    [early] = plan(unit(says(1, GUS)), mute).problems  # the storyboard has not said it yet
+    assert (early.code, early.blocking) == ("no_voice", False)
+    assert "ses clips garderont sa voix du storyboard" in early.message
+    [never] = plan(unit(says(1, GUS)), mute, said={}).problems
+    assert "le modèle en inventera une" in never.message
     assert numbers(plan(unit(seen(1, MIRA))), media="audio") == []
 
 
@@ -326,61 +330,101 @@ def previous_frame() -> SpecReference:
     return SpecReference(item=item, source="auto", scope="temporary")
 
 
-def test_a_silent_shot_starts_from_its_key_image_alone() -> None:
-    """ST-37: whoever is in it is drawn there already, in their set. Nothing else is sent."""
-    one = unit(seen(1, MIRA, GUS))
-    result = plan(one, sketches=[key_image(1)], first_frame=True)
+def says_it(shot_: ShotIR, *speakers: EntityRef) -> ShotIR:
+    lines = [DialogueLine(line_id=f"l{n}", speaker=s, text="Oh!") for n, s in enumerate(speakers)]
+    return shot_.model_copy(update={"dialogue": lines})
+
+
+def test_a_shot_is_sent_its_key_image_and_nothing_else_to_look_at() -> None:
+    """ST-37 and ST-43: whoever is in it is drawn there already, in their set. The voice of whoever
+    speaks goes along; no other image does."""
+    one = unit(seen(1, MIRA, GUS, RED_SOCK))
+    result = plan(one, sketches=[key_image(1)])
     assert numbers(result) == [201] and result.problems == []
-    # A model that cannot start from an image, a voice, a clip to carry on from, or an image a
-    # person added: the others go too, after it.
-    line = DialogueLine(line_id="l1", speaker=MIRA, text="Blorp.")
-    more = [
-        plan(one, sketches=[key_image(1)]),
-        plan(unit(seen(1, MIRA, dialogue=[line])), sketches=[key_image(1)], first_frame=True),
-        plan(
-            one,
-            sketches=[key_image(1)],
-            first_frame=True,
-            overrides=[ReferenceOverride(op="add", item=manual(99))],
-        ),
-        plan(unit(seen(1, MIRA), seen(2, GUS)), sketches=[key_image(1)], first_frame=True),
+    both = plan(unit(says_it(seen(1, MIRA, GUS), MIRA, GUS)), sketches=[key_image(1)])
+    assert numbers(both) == [201] and numbers(both, media="audio") == [8, 23]
+    assert both.problems == []
+    # Several shots in one clip, as those filmed before had: their key images.
+    group = unit(seen(1, MIRA), says_it(seen(2, GUS), GUS))
+    sent = plan(group, sketches=[key_image(1), key_image(2)])
+    assert numbers(sent) == [201, 202] and numbers(sent, media="audio") == [23]
+    # The clip it carries on from comes first: that is where it starts.
+    carried = plan(one, sketches=[key_image(1)], previous=previous_frame())
+    assert numbers(carried) == [300, 201]
+    # Whoever has no voice still speaks, and the person is told.
+    mute = everybody()
+    mute[GUS.entity_id] = member(GUS, "creature", *GUS_ITEMS[:2])
+    assert codes(plan(unit(says_it(seen(1, GUS), GUS)), mute, sketches=[key_image(1)])) == [
+        "no_voice"
     ]
-    for others in more:
-        assert numbers(others)[0] == 201 and len(numbers(others)) > 2
-    carried = plan(one, sketches=[key_image(1)], first_frame=True, previous=previous_frame())
-    assert numbers(carried)[:2] == [300, 201]
-    # Without its key image, the clip is asked for as before.
-    bare = [ReferenceOverride(op="remove", target_asset_id=uid(201))]
-    assert numbers(plan(one, sketches=[key_image(1)], first_frame=True, overrides=bare)) == (
-        numbers(plan(one))
+
+
+def test_whoever_has_no_voice_keeps_the_one_of_the_storyboard() -> None:
+    """Each shot being a clip, a voice left to the model would change at every shot."""
+    mute = everybody()
+    mute[GUS.entity_id] = member(GUS, "creature", *GUS_ITEMS[:2])
+    line = ref_item("audio", 9).model_copy(
+        update={"asset_id": uid(400), "role": RefRole.VOICE, "entity": GUS}
     )
+    heard = {
+        eid: SpecReference(item=line, source="auto", scope="temporary")
+        for eid in (GUS.entity_id, MIRA.entity_id)
+    }
+    both = unit(says_it(seen(1, MIRA, GUS), MIRA, GUS))
+    result = plan(both, mute, sketches=[key_image(1)], said=heard)
+    assert numbers(result, media="audio") == [8, 400]  # Mira has her own
+    assert codes(result) == ["storyboard_voice"] and not result.blocking
+    # Their own voice once they have one; a model that takes no voice says so.
+    chosen = plan(both, sketches=[key_image(1)], said=heard)
+    assert numbers(chosen, media="audio") == [8, 23] and chosen.problems == []
+    deaf = plan(both, mute, sketches=[key_image(1)], said=heard, limits=replace(MUSE, audios=0))
+    assert set(codes(deaf)) == {"no_voice_room"}
 
 
-def test_the_key_images_come_first_and_the_others_are_fewer() -> None:
-    u = unit(seen(1, MIRA), seen(2, GUS))
-    both = [key_image(1), key_image(2)]
-    members = everybody()
-    many = tuple(item(400 + n, yaw=n * 9) for n in range(20))
-    members[MIRA.entity_id] = member(MIRA, "character", *MIRA_ITEMS, *many)
-    drawn = numbers(plan(u, members, sketches=both))
-    assert drawn[:2] == [201, 202] and len(drawn) == RULES.with_key_images
-    # A shot without its key image needs what everybody looks like: the room is the usual one.
-    half = numbers(plan(u, members, sketches=both[:1]))
-    assert half[0] == 201 and half[1:] == numbers(plan(u, members)) and len(half) > len(drawn)
+def test_without_its_key_image_a_shot_needs_the_usual_references() -> None:
+    one = unit(seen(1, MIRA, GUS))
+    usual = numbers(plan(one))
+    bare = [ReferenceOverride(op="remove", target_asset_id=uid(201))]
+    assert numbers(plan(one, sketches=[key_image(1)], overrides=bare)) == usual
+    # A clip takes the frame of an image sent alone: one of another shape is not sent alone.
+    assert numbers(plan(one, sketches=[key_image(1)], framed=False)) == [201, *usual]
+    # One shot of the clip has none: the key image there is comes first, then everybody.
+    two = unit(seen(1, MIRA), seen(2, GUS))
+    half = numbers(plan(two, sketches=[key_image(1)]))
+    assert half == [201, *numbers(plan(two))]
     # Nothing pushes a key image out, even where there is little room.
     tight = Limits(images=3, videos=0, audios=0)
-    assert numbers(plan(u, members, sketches=both, limits=tight)) == [201, 202, 1]
+    assert numbers(plan(two, sketches=[key_image(1)], limits=tight)) == [201, 1, 21]
+
+
+def test_what_a_person_added_goes_along_unless_it_was_drawn() -> None:
+    """A reference changed before the storyboard is in the drawing: sent again on its plain
+    background, it would have the model put the shot together."""
+    one = unit(says_it(seen(1, MIRA), MIRA))
+    sketch = [key_image(1)]
+    changed = [
+        ReferenceOverride(op="add", item=manual(99)),
+        ReferenceOverride(op="replace", target_asset_id=uid(1), item=manual(98)),
+        ReferenceOverride(op="remove", target_asset_id=uid(43)),
+    ]
+    drawn = plan(one, sketches=sketch, overrides=changed, drawn_from=frozenset({uid(98), uid(99)}))
+    assert numbers(drawn) == [201] and numbers(drawn, media="audio") == [8]
+    since = plan(one, sketches=sketch, overrides=changed, drawn_from=frozenset({uid(98)}))
+    assert numbers(since) == [201, 99]
+    assert since.references[-1].source == "manual"
 
 
 def test_a_clip_filmed_before_keeps_its_request() -> None:
     """In rules-1 the key images came last and gave the framing only."""
     u = unit(seen(1, MIRA))
     for version in (RULES_1, "learned-1:few"):
-        old = plan(u, sketches=[key_image(1)], first_frame=True, planner_version=version)
+        old = plan(u, sketches=[key_image(1)], planner_version=version)
         assert 201 in numbers(old) and numbers(old)[0] == 1
         hard = numbers(plan(u, planner_version=version))
         assert [n for n in numbers(old) if n != 201] == hard[: len(numbers(old)) - 1]
-    assert numbers(plan(u, sketches=[key_image(1)], planner_version="learned-2:few"))[0] == 201
+    # Nothing is left to choose: what the studio learned of it does not count for that clip.
+    new = plan(u, sketches=[key_image(1)], planner_version="learned-2:few")
+    assert numbers(new) == [201] and new.planner_version == PLANNER_VERSION
 
 
 def test_what_is_missing_is_said() -> None:

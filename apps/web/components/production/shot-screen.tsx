@@ -33,6 +33,7 @@ import {
   shotHref,
   shotNumber,
   shownTake,
+  startsFrom,
   takeWorking,
   theClip,
 } from "@/lib/episode";
@@ -58,6 +59,7 @@ import { replaceUrl } from "@/lib/url";
 import { useViewer } from "@/lib/viewer";
 import { AdoptVideo } from "./adopt-video";
 import { ChangeRequest } from "./change-request";
+import { NextTake } from "./next-take";
 import { RepairTake } from "./repair-take";
 import { ShotLines } from "./shot-inspector";
 import { ShotReferences } from "./shot-references";
@@ -144,6 +146,7 @@ function ShotWorkspace({
   const lines = plan.flatMap((s) => s.lines.map((l) => l.line));
   const ids = plan.map((s) => s.id);
   const idle = !takes[0] || !takeWorking(takes[0]);
+  const opens = clip !== null && startsFrom(clip.next) > 0;
   const filming = ["generating", "final_review"].includes(episode.status) && clip !== null;
 
   const show = (takeId: string) => replaceUrl(`${pathname}?take=${takeId}`);
@@ -352,8 +355,8 @@ function ShotWorkspace({
               </h2>
               {!readOnly && (
                 <p className="text-sm text-ink-muted">
-                  Une référence changée ici part avec la prochaine prise ; celles déjà faites ne
-                  changent pas.
+                  {opens ? "" : "Une référence changée ici part avec la prochaine prise. "}
+                  Les prises déjà faites ne changent pas.
                 </p>
               )}
             </div>
@@ -381,13 +384,26 @@ function ShotWorkspace({
               />
             )}
           </div>
-          <ShotReferences
-            shot={shot}
-            readOnly={readOnly || !shot.unit_id}
-            pending={references.isPending}
-            error={references.error?.message ?? null}
-            onChange={(overrides) => references.mutate({ unitId: shot.unit_id!, overrides })}
-          />
+          {opens ? (
+            <NextTake
+              next={clip.next}
+              overrides={clip.unit.overrides}
+              aspect={aspect}
+              storyboardHref={`${episodeHref(episode.id)}?tab=storyboard&shot=${shot.id}`}
+              readOnly={readOnly}
+              pending={references.isPending}
+              error={references.error?.message ?? null}
+              onChange={(overrides) => references.mutate({ unitId: clip.unit.id, overrides })}
+            />
+          ) : (
+            <ShotReferences
+              shot={shot}
+              readOnly={readOnly || !shot.unit_id}
+              pending={references.isPending}
+              error={references.error?.message ?? null}
+              onChange={(overrides) => references.mutate({ unitId: shot.unit_id!, overrides })}
+            />
+          )}
         </section>
       </div>
     </div>

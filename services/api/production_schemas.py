@@ -681,8 +681,7 @@ class UnitOut(BaseModel):
     def of(
         cls,
         compiled: CompiledUnit,
-        assets: Mapping[UUID, models.Asset],
-        names: Mapping[UUID, str],
+        references: list[PlannedReferenceOut],
         limits: ReferenceLimitsOut,
         estimate: EstimateOut | None,
     ) -> UnitOut:
@@ -698,7 +697,7 @@ class UnitOut(BaseModel):
             backend_id=row.backend_id,
             prompt=compiled.spec.prompt,
             cache_key=row.cache_key,
-            references=references_of(plan, assets, names),
+            references=references,
             problems=problems_of(plan),
             limits=limits,
             overrides=[ReferenceOverride.model_validate(o) for o in row.reference_overrides],
@@ -707,10 +706,19 @@ class UnitOut(BaseModel):
         )
 
 
+class NextTakeOut(BaseModel):
+    """What filming a clip now would send. A clip already filmed keeps the request it was made
+    from (`UnitOut.references`); its next take is asked the way clips are asked for now."""
+
+    references: list[PlannedReferenceOut]
+    problems: list[ReferenceProblemOut]
+
+
 class ClipOut(BaseModel):
     """A clip of the episode and everything made for it."""
 
     unit: UnitOut
+    next: NextTakeOut
     model: str = Field(description="The video model that films it, by its name")
     launched: bool = Field(description="Asked for, as it is now")
     after: str | None = Field(description="It starts from the last image of this clip")

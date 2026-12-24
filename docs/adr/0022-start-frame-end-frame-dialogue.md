@@ -1,8 +1,8 @@
 # 0022 — Partir d’une image, finir sur une image, et faire parler sans perdre ni le dessin ni la voix
 
-- Statut : accepté pour l’image de départ et l’image de fin ; **proposé** pour les dialogues, en
-  attendant les essais comparatifs et le choix du créateur (section 4)
-- Date : 2026-12-23
+- Statut : accepté ; pour les dialogues, le 24 décembre 2026, après les essais 1 à 3 et le choix du créateur
+  (« Appliquer la méthode F »)
+- Date : 2026-12-23, dialogues le 2026-12-24
 - Tickets : ST-37 à ST-43
 - Branche : `claude/start-end-frames`, sans mise en ligne avant validation
 
@@ -22,8 +22,8 @@ Il a validé le principe d’un pipeline conduit par une image de départ, avec 
 1. **Une image de départ par plan.** Le modèle d’image dessine les personnages et le décor ensemble, d’après
    les références du canon. Une personne valide cette image avant qu’une seconde de vidéo soit payée. Le clip
    part exactement d’elle : c’est `image_url` d’`image-to-video`, pas une référence de plus.
-2. **Un plan muet est un clip**, demandé avec sa seule image. Toute référence ajoutée le ferait repartir vers
-   la route des références, donc vers l’assemblage.
+2. **Un plan est un clip**, demandé avec sa seule image, et avec la voix de ceux qui y parlent. Le
+   personnage sur fond neutre et le lieu vide n’en font plus partie : c’est eux que le modèle assemblait.
 3. **Une image de fin, au choix**, faite en retouchant l’image de départ (même cadre, même décor), validée
    de la même façon. Muse Video 2 n’en prend pas ; Seedance 2.5 oui (`end_image_url`), environ six fois plus
    cher la seconde. Elle sert donc aux plans dont l’arrivée compte, jamais par défaut.
@@ -105,6 +105,21 @@ seule.
 toujours à l’aveugle ; l’essai 3 est la méthode de F avec un extrait de chaque voix. Les trois clips disent le bon
 texte ; dans l’essai 3, la transcription entend deux personnes, dans le bon ordre. Le jugement du créateur est attendu.
 
+**Choix du créateur, le 24 décembre 2026 : la méthode de F.** Il a tranché à l’œil, sans donner les notes que la
+règle ci-dessous demandait ; c’est sa décision qui compte. Aucune des familles A à D n’est donc construite.
+
+## Un plan parlé, tel qu’il est filmé
+
+| Ce qui part | Détail |
+| --- | --- |
+| L’image clé validée, et aucune autre | Muse `reference-to-video` ; la demande dit d’ouvrir exactement dessus. Un plan muet passe par `image-to-video`, qui part de l’image au pixel près |
+| Un extrait de la voix de chaque personnage qui parle | Sa voix approuvée ; sinon sa réplique du storyboard, pour qu’il garde la même voix d’un clip à l’autre, et l’écran le dit |
+| La dernière image du clip d’avant, quand il le continue | Comme avant |
+| Ce qu’une personne ajoute après le dessin | Une image ajoutée part avec le clip, l’écran prévient qu’il peut s’éloigner du dessin. Une référence changée avant le dessin y est déjà : elle ne repart pas |
+
+La demande ajoute : seul celui qui parle remue les lèvres, un seul plan sans coupe, le décor reste net, ni
+musique ni texte à l’image.
+
 **Ce que ces essais ne diront pas.** Un clip par méthode montre un défaut, il ne donne pas un taux d’échec :
 c’est le premier épisode fait ainsi qui le dira, par les décisions prises sur ses prises (« Qualité »). Personne
 ne mesure ici la ressemblance d’une voix : c’est l’oreille du créateur qui juge.
@@ -116,8 +131,15 @@ cadre les dialogues pour que les lèvres se voient moins.
 
 ## Conséquences
 
-- Rien des familles A à D n’est branché sur les épisodes tant que le choix n’est pas fait. Le compilateur envoie
-  un plan muet avec sa seule image ; un plan parlé garde ses références, son image clé en premier.
-- Une fois une méthode choisie, elle devient les étapes d’un clip parlé dans le workflow (chacune réservée,
-  stockée et reprise séparément), et la voix d’une réplique devient un objet à part, entre le script et le montage.
+- Un clip parlé reste un seul appel : ni étape de voix, ni étape de lèvres, le workflow ne change pas. Le banc
+  d’essai reste, pour rejouer la comparaison quand un modèle change.
+- **Un clip par plan coûte plus cher quand les plans sont courts.** Muse facture 4 secondes au moins : un plan de
+  3 secondes en paie 4, le surplus est coupé au montage. Environ un tiers de plus pour un épisode fait de plans de
+  3 secondes, rien pour des plans de 4 secondes ou plus. Le prix est annoncé avant chaque lancement.
+- Les réparations suivent la même règle : une fin de clip refaite est dessinée d’après l’image clé, sans y revenir.
+- Qui est dans le plan se change en refaisant son image dans le storyboard, plus en changeant une référence du clip.
+- Une image clé qui n’a pas le format de l’épisode ne peut pas ouvrir le clip : celui-ci garde ses références.
+- L’essai des références (M9-06) n’a plus rien à choisir sur ces clips : il ne reçoit plus de nouveaux cas.
+- Dans la voix, Muse suit un extrait, il ne la copie pas : si elle dérive d’un clip à l’autre, la conversion de la
+  famille A s’ajoute après, sans toucher à l’image.
 - fal facture aussi la vidéo reçue quand Muse modifie ou continue un clip (ST-42).

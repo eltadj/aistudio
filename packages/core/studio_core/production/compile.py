@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import math
 import uuid
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from typing import Any
 from uuid import UUID
 
@@ -56,6 +56,7 @@ from studio_core.lab.image_model import ImageChoice, ImageModels, kept_manner
 from studio_core.lab.references import (
     PERSON_KINDS,
     Limits,
+    MentionedEntity,
     by_outfit,
     front_first,
     load_entities,
@@ -68,7 +69,13 @@ from studio_core.learning.outcomes import people_among, unit_class
 from studio_core.learning.references import ReferenceLearning, ReferencePolicy, settings_of
 from studio_core.learning.router import Router, can_film, marks_of
 from studio_core.ledger.projections import EntityState, Projector, WorldState
-from studio_core.production.pictures import key_images
+from studio_core.production.pictures import (
+    LINE,
+    STORYBOARD,
+    key_images,
+    marked,
+    output_files,
+)
 from studio_core.providers.base import ModelCapabilities
 from studio_core.providers.params import framed_like
 from studio_core.stages.model import Placed, Plate, StageContent
@@ -174,6 +181,38 @@ def look_words(state: EntityState) -> str:
         str(v) for v in [*state.core.values(), *state.surface.values()] if isinstance(v, str) and v
     ]
     return ", ".join(facts)[:LOOK_MAX_CHARS]
+
+
+def _lines(shots: Iterable[ShotIR]) -> dict[UUID, list[str]]:
+    """What each speaker says, the longest first."""
+    found: dict[UUID, list[str]] = {}
+    for shot in shots:
+        for line in shot.dialogue:
+            found.setdefault(line.speaker.entity_id, []).append(line.text.strip())
+    return {who: sorted(texts, key=len, reverse=True) for who, texts in found.items()}
+
+
+def _speaker(line: models.Generation) -> str | None:
+    """Who says a line of the storyboard, by name."""
+    cells = (line.sheet or {}).get("cells") or [{}]
+    said_by: str | None = cells[0].get("label")
+    return said_by
+
+
+def _voice(entity: MentionedEntity, sound: models.Asset) -> SpecReference:
+    return SpecReference(
+        item=ReferenceItem(
+            asset_id=sound.id,
+            sha256=sound.sha256,
+            media="audio",
+            role=RefRole.VOICE,
+            entity=entity.ref,
+            label=f"{entity.name}, voice",
+            reason="voix du storyboard",
+        ),
+        source="auto",
+        scope="temporary",
+    )
 
 
 class EpisodeCompiler:
@@ -310,7 +349,12 @@ class EpisodeCompiler:
             model.duration_s,
             self.production.units,
             aspect=episode.aspect,  # type: ignore[arg-type]
-            keep=[[keys[i] for i in row.shot_ids if i in keys] for row in known],
+            keep=[
+                [keys[i] for i in row.shot_ids if i in keys]
+                for row in known
+                # Shots grouped before each had its own clip (ST-37), and filmed so: they stay.
+                if len(row.shot_ids) <= self.production.units.max_shots or await self._filmed(row)
+            ],
         )
         rows = await self._rows(episode, units, known, model)
         compiled: list[CompiledUnit] = []
@@ -474,7 +518,8 @@ class EpisodeCompiler:
         self, unit_id: UUID, shot_ids: Sequence[str], seconds: float, *, tail: bool = False
     ) -> tuple[GenerationUnitIR, UnitReferencePlan, GenerationSpec]:
         """Some shots of a clip made by themselves, on the same references: a shot to redo, or
-        what is left of a clip to carry on (`tail`). Nothing is written."""
+        what is left of a clip to carry on (`tail`), which is drawn like its key image without
+        going back to it. Nothing is written."""
         row = await self.unit(unit_id)
         episode = await self._episode(row.episode_id)
         whole = GenerationUnitIR.model_validate(row.unit_ir)
@@ -495,7 +540,7 @@ class EpisodeCompiler:
         planner = planner_of(row)
         if not opens_on_key_images(planner):
             planner = PLANNER_VERSION  # made now, so asked the way clips are asked for now
-        sketches, fits = ([], False) if tail else await self._sketches(episode, unit)
+        sketches, fits = await self._sketches(episode, unit)
         plan, words = await self._plan(
             episode,
             unit,
@@ -503,10 +548,13 @@ class EpisodeCompiler:
             planner=planner,
             overrides=[ReferenceOverride.model_validate(o) for o in row.reference_overrides],
             sketches=sketches,
-            first_frame=fits and model.supports.first_frame_param,
+            framed=fits,
+            drawn_from=await self._drawn_from(episode, unit, row),
+            said=await self._said(episode, unit, planner) if sketches else None,
             views=[] if tail else await self._views(episode, unit, drawn=sketches),
         )
-        spec = emit(unit, plan.references, model, planner_version=planner, words=words)
+        words = replace(words, carries_on=tail)
+        spec = emit(unit, plan.references, model, planner_version=plan.planner_version, words=words)
         return unit, plan, spec
 
     # ------------------------------------------------------------------ helpers
@@ -624,10 +672,13 @@ class EpisodeCompiler:
             overrides=[ReferenceOverride.model_validate(o) for o in row.reference_overrides],
             previous=await self._last_frame(unit, rows),
             sketches=sketches,
-            first_frame=fits and model.supports.first_frame_param,
+            framed=fits,
+            drawn_from=await self._drawn_from(episode, unit, row),
+            said=await self._said(episode, unit, planner) if sketches else None,
             views=await self._views(episode, unit, drawn=sketches),
         )
-        return plan, emit(unit, plan.references, model, planner_version=planner, words=words)
+        planned_by = plan.planner_version
+        return plan, emit(unit, plan.references, model, planner_version=planned_by, words=words)
 
     async def renewed(self, compiled: CompiledUnit) -> tuple[UnitReferencePlan, GenerationSpec]:
         """The same clip, asked the way clips are asked for now: what making it again sends.
@@ -670,7 +721,9 @@ class EpisodeCompiler:
         overrides: Sequence[ReferenceOverride] = (),
         previous: SpecReference | None = None,
         sketches: Sequence[SpecReference] = (),
-        first_frame: bool = False,
+        framed: bool = True,
+        drawn_from: frozenset[UUID] = frozenset(),
+        said: Mapping[UUID, models.Asset] | None = None,
         views: Sequence[SpecReference] = (),
     ) -> tuple[UnitReferencePlan, UnitWords]:
         """What goes with a request, and what it says of the canon at that time."""
@@ -708,7 +761,15 @@ class EpisodeCompiler:
             style=episode.style,
             previous=previous,
             sketches=sketches,
-            first_frame=first_frame,
+            framed=framed,
+            drawn_from=drawn_from,
+            said=None
+            if said is None
+            else {
+                e.ref.entity_id: _voice(e, said[e.ref.entity_id])
+                for e in entities
+                if e.ref.entity_id in said
+            },
             stage_views=views,
             overrides=overrides,
             scopes=await scopes_of(
@@ -737,6 +798,7 @@ class EpisodeCompiler:
             weather="" if scene is None else scene.weather,
             style=" ".join(style_guide(episode.universe.style).split()),
             several=several_people(people, self.lab) if len(people) > 1 else "",
+            people=frozenset(e.ref.entity_id for e in entities if e.kind in PERSON_KINDS),
             opens=opens,
         )
         return plan, words
@@ -831,6 +893,49 @@ class EpisodeCompiler:
             for image in images.values()
         )
         return found, fits
+
+    async def _said(
+        self, episode: _Episode, unit: GenerationUnitIR, planner: str
+    ) -> dict[UUID, models.Asset]:
+        """How the storyboard says the longest line of each speaker, as last made for it. A line
+        written since has no voice yet: another one of theirs in the episode is as good. The clips
+        filmed before (`rules-1`) were not sent it: their request does not change."""
+        here = _lines(unit.shots)
+        if not here or not opens_on_key_images(planner):
+            return {}
+        elsewhere = _lines(ShotIR.model_validate(s.shot_ir) for s in episode.shots)
+        e = models.Entity
+        names = {r.id: r.name for r in await self.session.scalars(select(e).where(e.id.in_(here)))}
+        done = await marked(self.session, episode.row.id, LINE, statuses=("completed",))
+        files = await output_files(self.session, [g.id for g in done])
+        said: dict[tuple[str | None, str], models.Asset] = {}
+        for g in done:  # newest first
+            if g.id in files:
+                said.setdefault((_speaker(g), g.spec["prompt"]), files[g.id])
+        found = {}
+        for who, texts in here.items():
+            made = (said.get((names.get(who), t)) for t in [*texts, *elsewhere.get(who, ())])
+            if (sound := next((m for m in made if m is not None), None)) is not None:
+                found[who] = sound
+        return found
+
+    async def _drawn_from(
+        self, episode: _Episode, unit: GenerationUnitIR, row: models.GenerationUnit
+    ) -> frozenset[UUID]:
+        """The images a person had chosen for the drawings of these shots: they are in them
+        already, the clip needs no second look. One the studio had chosen, which a person adds
+        since, is something they want sent."""
+        if not any(o.get("item") for o in row.reference_overrides):
+            return frozenset()
+        shots = {s.id for s in episode.shots if s.key in unit.shot_ids}
+        done = await marked(self.session, episode.row.id, STORYBOARD, statuses=("completed",))
+        drawn = (
+            SpecReference.model_validate(r)
+            for g in done
+            if g.shot_id in shots
+            for r in g.spec.get("references", [])
+        )
+        return frozenset(r.item.asset_id for r in drawn if r.source != "auto")
 
     async def _views(
         self, episode: _Episode, unit: GenerationUnitIR, *, drawn: Sequence[SpecReference] = ()

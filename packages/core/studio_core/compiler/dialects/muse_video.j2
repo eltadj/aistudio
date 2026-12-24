@@ -5,7 +5,7 @@
 {% for t in timeline %}
 {% block heading scoped %}Shot {{ loop.index }}, {{ t.start_s | seconds }}-{{ t.end_s | seconds }}s: {% endblock %}{{ t.shot.camera.framing | human }}{% if t.angle %}, {{ t.angle }}{% endif %}{% if t.shot.camera.move != "static" %}, {{ t.shot.camera.move | human }}{% endif %}.
 {{ t.shot.description }}
-{% if t.sketch and words.opens %}{% if loop.first and frame %}Compose it as in {{ t.sketch }}: same framing, same poses, same people, same set, same light, same drawing.{% else %}{% if loop.first %}Open{% else %}This shot opens{% endif %} exactly on {{ t.sketch }}: this very picture, with its people, its set, its light and its drawing. Only the movement is new.{% endif %}
+{% if t.sketch and words.carries_on %}{{ t.sketch }} is how this shot is drawn: same people, same set, same light, same drawing. Never go back to that picture.{% elif t.sketch and words.opens %}{% if loop.first and frame %}Compose it as in {{ t.sketch }}: same framing, same poses, same people, same set, same light, same drawing.{% else %}{% if loop.first %}Open{% else %}This shot opens{% endif %} exactly on {{ t.sketch }}: this very picture, with its people, its set, its light and its drawing. Only the movement is new.{% endif %}
 {% elif t.sketch %}Compose it as in {{ t.sketch }}: same framing, same poses. What everybody looks like comes from their own references.{% elif t.view %}Compose it as in {{ t.view }}, a grey mock-up of this shot: same framing, everybody at the same place. Nothing else comes from it, no grey volume, no mannequin.{% endif %}
 {% if t.sides %}When the shot opens, as the viewer sees it: {{ t.sides | join("; ") }}.{% endif %}
 
@@ -16,10 +16,12 @@
 {% set setting = refs.tags_for(t.shot.location) %}Setting: {{ words.name(t.shot.location) }}{% if setting %} {{ setting }}{% elif words.looks.get(t.shot.location.entity_id) %} ({{ words.looks[t.shot.location.entity_id] }}){% endif %}{% if words.light %}, {{ words.light }}{% endif %}{% if words.weather %}, {{ words.weather }}{% endif %}.
 {% if t.shot.intent %}The viewer must get: {{ t.shot.intent }}{% endif %}
 
-{% for line in t.shot.dialogue %}{% set voice = refs.voice_tag(line.speaker) %}{{ words.name(line.speaker) }}{% if line.delivery %}, {{ line.delivery }}{% endif %}{% if voice %}, voice {{ voice }}{% endif %}: "{{ line.text }}"
+{% for line in t.shot.dialogue %}{% set voice = refs.voice_tag(line.speaker) %}{{ words.name(line.speaker) }}{% if words.opens and line.speaker not in t.on_screen %}, off screen{% endif %}{% if line.delivery %}, {{ line.delivery }}{% endif %}{% if voice %}, voice {{ voice }}{% endif %}: "{{ line.text }}"
 {% endfor %}
+{% if words.opens and t.shot.dialogue %}{% if t.speaks %}The lips of whoever speaks follow every word. {% endif %}{% if t.listens %}Whoever listens keeps their mouth closed.{% endif %}{% endif %}
+
 {% endfor %}
 {% set style = refs.tags_for_role("style") %}{% if style or words.style %}Style: {% if style %}{{ style }}, only its line, colours, light and texture, never its subject. {% endif %}{{ words.style }}{% endif %}
 
 {{ words.several }}
-{% if words.opens and refs.tags_for_role("keyframe") %}{% if refs.items | length == 1 %}Keep the people, the set and the drawing of this first picture until the last image.{% else %}People, set and drawing stay as in the pictures the shots open on. The other images of a character only say what these do not show of their face, hair and clothes: never take their plain background or its light.{% endif %}{% else %}Keep every character exactly as in their reference images.{% endif %} No captions, no written text.
+{% if words.opens and refs.tags_for_role("keyframe") %}{% if timeline | length == 1 %}One single shot, no cut. {% endif %}{% if refs.whole_pictures %}People, set and drawing stay as in {% if refs.of_media("image") | length == 1 %}{% if words.carries_on %}this{% else %}this first{% endif %} picture{% else %}these pictures{% endif %} until the last image.{% else %}People, set and drawing stay as in the pictures the shots open on. The other images of a character only say what these do not show of their face, hair and clothes: never take their plain background or its light.{% endif %} The set stays sharp, never blurred. No music, no captions, no written text.{% else %}Keep every character exactly as in their reference images. No captions, no written text.{% endif %}

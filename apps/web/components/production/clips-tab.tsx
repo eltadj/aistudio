@@ -99,7 +99,7 @@ export function ClipsTab({ episode }: { episode: Episode }) {
       {query.data.models.length > 0 && (
         <p className="text-sm text-ink-muted" data-testid="clips-model">
           {clips.length} clip{clips.length > 1 ? "s" : ""} avec {listNames(query.data.models)}, son
-          compris. Les références de chaque plan partent avec lui.
+          compris. Chacun part de l’image validée de son plan.
         </p>
       )}
       {(review.error ?? judge.error) && (

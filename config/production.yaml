@@ -10,17 +10,17 @@ shots:
   speech_chars_per_s: 14 # how fast a line is said, à calibrer
   speech_margin_s: 0.4 # silence around a line, à calibrer
 
-# group_units: shots generated together, in one clip.
+# group_units: shots generated together, in one clip. One: each clip starts from the validated image
+# of its shot (ST-37, ADR 0022). A model bills its shortest clip at least (4 s), what is too long is
+# cut in the edit. The clips already filmed keep their shots.
 units:
-  max_shots: 5
+  max_shots: 1
 
-# plan_references (rules-1): the images and voices sent with a clip. The margin, the weights of
+# plan_references: the images and voices sent with a clip, and what a key image is drawn from. Once every
+# shot has its key image, a clip is sent those alone, with the voices (ST-43). The margin, the weights of
 # the score and the quota per kind are those of the Lab (config/lab_presets.yaml, references).
 references:
   plates: 2 # images of the place
-  # When every shot opens on its key image (ST-37), other images are added up to this many in all:
-  # drawings on a plain background pull the clip away from the picture that was validated.
-  with_key_images: 8
   # The plates of a place that suit the time of day of a scene (L2-01 gives a plate its light).
   lighting: { dawn: dusk, day: day, dusk: dusk, night: night }
 

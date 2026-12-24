@@ -1,11 +1,13 @@
 """`group_units`: the shots generated together, in one clip (docs/plan.md 11; ticket M4-03).
 
 A unit holds consecutive shots of one scene and one place, with at most one new face from a
-shot to the next, five shots at most and no longer than the model's longest clip. Grouping
-costs less and keeps faces and light steady across the cuts.
+shot to the next, no more shots than the configuration says and no longer than the model's
+longest clip. It says one (ST-37, ADR 0022): each clip starts from the validated image of its
+shot, which keeps faces and light steady better than a clip of several shots did.
 
 An episode being worked on keeps its groups (`keep`): a line changed in shot 3 must not move
-shot 9 into another clip. A group that no longer fits is grouped again, alone.
+shot 9 into another clip, and a clip already filmed holds the shots it was filmed with, however
+many. A group that no longer fits is grouped again, alone.
 """
 
 from __future__ import annotations
@@ -67,8 +69,8 @@ def _group(shots: Sequence[ShotIR], durations: DurationRange, most: int) -> list
     return groups
 
 
-def _still_fits(shots: Sequence[ShotIR], durations: DurationRange, most: int) -> bool:
-    return len(_group(shots, durations, most)) == 1
+def _still_fits(shots: Sequence[ShotIR], durations: DurationRange) -> bool:
+    return len(_group(shots, durations, len(shots))) == 1
 
 
 def group_units(
@@ -98,7 +100,7 @@ def group_units(
             continue
         start = ids.index(group[0])
         if ids[start : start + len(group)] == list(group) and _still_fits(
-            shots[start : start + len(group)], durations, config.max_shots
+            shots[start : start + len(group)], durations
         ):
             kept[start] = len(group)
 

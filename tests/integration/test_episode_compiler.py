@@ -35,7 +35,7 @@ from studio_core.ledger.events import (
 from studio_core.ledger.store import MAIN, EventStore, create_universe
 from studio_core.media.fingerprint import band_values, fingerprint_png
 from studio_core.production.compile import CompiledUnit, EpisodeCompiler
-from tests.factories import shot, story
+from tests.factories import grouping, shot, story
 from tests.integration.conftest import CONFIG, Lab
 from tests.integration.test_references_api import asset, key, reference
 
@@ -52,6 +52,7 @@ class Studio:
     universe_id: uuid.UUID
     refs: dict[str, EntityRef]
     images: dict[str, uuid.UUID]
+    together: int = 1  # how many shots a clip may hold
 
     def assets(self, s: Any) -> AssetService:
         return AssetService(s, self.store, self.lab.app.state.assets_config, presign_ttl_s=60)
@@ -62,7 +63,7 @@ class Studio:
             assets=self.assets(s),
             backends=self.lab.pool(),
             lab=load_lab_presets(CONFIG).references,
-            production=load_production_config(CONFIG),
+            production=grouping(load_production_config(CONFIG), self.together),
         )
 
     async def compile(self, episode_id: uuid.UUID) -> list[CompiledUnit]:
@@ -228,6 +229,7 @@ async def test_an_episode_becomes_clips_with_their_contracts_and_references(
         *(studio.shot(n, "mira", duration_s=11.0) for n in range(3, 6)),
     ]
     episode = await studio.episode(14, shots)
+    studio.together = 5  # several shots in a clip, as before ST-37
     first, second = await studio.compile(episode)
     assert (first.row.key, first.unit.shot_ids) == (
         "ep14.uA",
@@ -273,6 +275,7 @@ async def test_a_changed_line_invalidates_its_clip_and_what_comes_from_it(
     episode = await studio.episode(
         14, [studio.shot(n, "mira", duration_s=11.0) for n in range(1, 7)]
     )
+    studio.together = 5
     before = await studio.compile(episode)
     assert [c.unit.shot_ids for c in before] == [
         ["ep14.sh01", "ep14.sh02"],
@@ -396,7 +399,7 @@ async def test_a_capsule_of_episode_20_leaves_episode_19_alone(studio: Studio) -
 
 async def test_a_persons_references_change_their_clip_alone_and_stay(studio: Studio) -> None:
     episode = await studio.episode(
-        14, [studio.shot(n, "mira", duration_s=11.0) for n in range(1, 5)]
+        14, [studio.shot(n, "mira", duration_s=11.0) for n in range(1, 3)]
     )
     before = await studio.compile(episode)
     unit = before[1].row.id
@@ -430,8 +433,8 @@ async def test_a_persons_references_change_their_clip_alone_and_stay(studio: Stu
     }
     assert out["references"][-1]["tag"] == "@Image3" and "@Image3" in out["prompt"]
     assert out["references"][0]["entity_name"] == "Mira"
-    assert out["shots"] == ["ep14.sh03", "ep14.sh04"] and out["duration_s"] == 22
-    assert out["estimate"]["estimated_usd"] == pytest.approx(22 * 0.05)
+    assert out["shots"] == ["ep14.sh02"] and out["duration_s"] == 11
+    assert out["estimate"]["estimated_usd"] == pytest.approx(11 * 0.05)
     assert out["estimate"]["caps"][0]["scope"] == "episode"
 
     # Its clip has another key; the other one has not moved, and both survive a compilation.

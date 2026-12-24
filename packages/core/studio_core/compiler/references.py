@@ -18,11 +18,13 @@ voice per speaker. A person's overrides come last: they may break the margin, ne
 model's limits. The planning is pure and always gives the same package for the same input.
 
 The key images of the storyboard are what a person validated: each shot opens on its own
-(rules-2, ST-37, ADR 0022). They go first, and nothing pushes them out. A clip of one silent shot
-is sent its key image and nothing else: the model then starts from that very picture, where
-everybody is drawn in their set, instead of putting separate drawings together. When every shot
-has one, fewer other images go along (`with_key_images`). In rules-1, which the clips filmed
-before keep, they came last and gave the framing only.
+(rules-2, ST-37, ADR 0022). When every shot has one, they are the only images sent, with the voice
+of each speaker: everybody is drawn there in their set, and a drawing on a plain background sent
+beside it would have the model put them together again. The creator chose that way blind, among
+eight (ST-43). What a person added still goes, unless the key image was drawn from it. A shot
+without its key image needs the usual references; the key images there are go first, and nothing
+pushes them out. In rules-1, which the clips filmed before keep, they came last and gave the
+framing only.
 """
 
 from __future__ import annotations
@@ -131,7 +133,9 @@ def plan_references(
     previous: SpecReference | None = None,
     sketches: Sequence[SpecReference] = (),
     stage_views: Sequence[SpecReference] = (),
-    first_frame: bool = False,
+    framed: bool = True,
+    drawn_from: frozenset[UUID] = frozenset(),
+    said: Mapping[UUID, SpecReference] | None = None,
     overrides: Sequence[ReferenceOverride] = (),
     scopes: Mapping[UUID, Scope] | None = None,
     planner_version: str = PLANNER_VERSION,
@@ -141,15 +145,20 @@ def plan_references(
     `members` holds everything the unit places, says or is set in. `previous` is the last
     frame of the clip before, when this one carries on from it, `sketches` the key images of its
     shots, `stage_views` what the cameras of the stage see for those that have none.
-    `first_frame`: the model starts a clip from an image sent alone. `config` may be a way the
-    studio learns (`planner_version` says which, M9-06): it changes only how the room left by the
-    hard constraints is filled."""
+    `framed`: the key images have the shape of the clip, which takes that of an image sent alone.
+    `drawn_from`: the images they were drawn from. `said`: how the storyboard says a line of each
+    speaker, for those who have no voice of their own (None: too early to know, the storyboard
+    says its lines after its images). `config` may be a way the studio learns
+    (`planner_version` says which, M9-06): it changes only how the room left by the hard
+    constraints is filled."""
     opens = opens_on_key_images(planner_version)
     if opens:
         gone = {o.target_asset_id for o in overrides if o.op == "remove"}
         sketches = [s for s in sketches if s.item.asset_id not in gone]
-        if first_frame and sketches and _says_it_all(unit, previous, overrides):
-            return UnitReferencePlan([*sketches], [], planner_version=planner_version)
+        if framed and sketches and len(sketches) == len(unit.shots):
+            alone = [*([previous] if previous is not None else []), *sketches]
+            since = _since(overrides, alone, drawn_from)
+            return _on_key_images(unit, members, limits, alone, said, since, scopes or {})
     problems: list[Problem] = []
     dropped: list[str] = []
     time_on_screen: dict[UUID, float] = {}
@@ -340,8 +349,6 @@ def plan_references(
     if opens and sketches:
         first = [previous] if previous is not None and previous in picker.chosen else []
         picker.chosen = [*first, *sketches, *(r for r in picker.chosen if r not in first)]
-        if len(sketches) == len(unit.shots):
-            room = min(room, rules.with_key_images)
     elif not opens:
         for ref in sketches:
             if picker.count("image") < limits.images:
@@ -353,7 +360,61 @@ def plan_references(
     shown = [*people, *things, *([place] if place else [])]
     _complete(picker, shown, of_look, angles, light, config, room)
 
-    # One voice per speaker.
+    _voices(picker, unit, members, limits, problems, dropped, said)
+    references = _overridden(picker.chosen, overrides, scopes or {})
+    problems += check_limits(references, limits, [m.entity for m in members.values()])
+    return UnitReferencePlan(
+        references=references, problems=problems, dropped=dropped, planner_version=planner_version
+    )
+
+
+def _on_key_images(
+    unit: GenerationUnitIR,
+    members: Mapping[UUID, UnitMember],
+    limits: Limits,
+    pictures: Sequence[SpecReference],
+    said: Mapping[UUID, SpecReference] | None,
+    overrides: Sequence[ReferenceOverride],
+    scopes: Mapping[UUID, Scope],
+) -> UnitReferencePlan:
+    """The key image of every shot, after the image the clip carries on from, the voice of
+    whoever speaks, and what a person added since the drawing. No room is left to fill, so
+    nothing learned changes it: it is always done by the rules."""
+    picker = Picker(limits=limits)
+    picker.chosen = [*pictures]
+    problems: list[Problem] = []
+    dropped: list[str] = []
+    _voices(picker, unit, members, limits, problems, dropped, said)
+    references = _overridden(picker.chosen, overrides, scopes)
+    problems += check_limits(references, limits, [m.entity for m in members.values()])
+    return UnitReferencePlan(references=references, problems=problems, dropped=dropped)
+
+
+def _since(
+    overrides: Sequence[ReferenceOverride],
+    pictures: Sequence[SpecReference],
+    drawn_from: frozenset[UUID],
+) -> list[ReferenceOverride]:
+    """The changes the drawing does not show yet, and those about the pictures themselves."""
+    held = {r.item.asset_id for r in pictures}
+    return [
+        o
+        for o in overrides
+        if o.item is None or o.item.asset_id not in drawn_from or o.target_asset_id in held
+    ]
+
+
+def _voices(
+    picker: Picker,
+    unit: GenerationUnitIR,
+    members: Mapping[UUID, UnitMember],
+    limits: Limits,
+    problems: list[Problem],
+    dropped: list[str],
+    said: Mapping[UUID, SpecReference] | None = None,
+) -> None:
+    """One voice per speaker: their own, else the one the storyboard gave them (`said`). Left to
+    invent one, the model would give them another voice at each clip."""
     speakers = dict.fromkeys(line.speaker.entity_id for s in unit.shots for line in s.dialogue)
     for eid in speakers:
         speaker = members.get(eid)
@@ -364,11 +425,17 @@ def plan_references(
             (i for i in entity.items if i.media == "audio" and i.capsule_role == "voice"),
             key=lambda i: (i.created_at, str(i.asset_id)),
         )
-        if not voices:
+        heard = (said or {}).get(eid)
+        if not voices and heard is None:
             problems.append(
                 Problem(
                     "no_voice",
-                    f"{entity.name} parle sans voix choisie : le modèle en inventera une",
+                    f"{entity.name} n’a pas de voix approuvée : "
+                    + (
+                        "ses clips garderont sa voix du storyboard"
+                        if said is None
+                        else "le modèle en inventera une"
+                    ),
                     entity_id=eid,
                 )
             )
@@ -381,29 +448,18 @@ def plan_references(
                     entity_id=eid,
                 )
             )
-        else:
+        elif voices:
             picker.take(entity, voices[-1], label=f"{entity.name}, voice", reason="voix choisie")
-
-    references = _overridden(picker.chosen, overrides, scopes or {})
-    problems += check_limits(references, limits, [m.entity for m in members.values()])
-    return UnitReferencePlan(
-        references=references, problems=problems, dropped=dropped, planner_version=planner_version
-    )
-
-
-def _says_it_all(
-    unit: GenerationUnitIR,
-    previous: SpecReference | None,
-    overrides: Sequence[ReferenceOverride],
-) -> bool:
-    """The key image is enough: one shot, nobody to hear (a voice is a reference), no clip to
-    carry on from, and nothing a person added."""
-    return (
-        len(unit.shots) == 1
-        and previous is None
-        and not unit.shots[0].dialogue
-        and all(o.item is None for o in overrides)
-    )
+        elif heard is not None:
+            picker.chosen.append(heard)
+            problems.append(
+                Problem(
+                    "storyboard_voice",
+                    f"{entity.name} n’a pas de voix approuvée : le clip reprend sa voix du "
+                    "storyboard",
+                    entity_id=eid,
+                )
+            )
 
 
 _LIGHTS = {"day": "lumière du jour", "dusk": "lumière du soir", "night": "lumière de nuit"}

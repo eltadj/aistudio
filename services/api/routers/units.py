@@ -8,6 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.api.deps import (
     BackendsDep,
@@ -18,9 +19,10 @@ from services.api.deps import (
     UiConfigDep,
     require_user,
 )
-from services.api.production_schemas import ReferenceOverridesIn, UnitOut
-from services.api.schemas import EstimateOut, ReferenceLimitsOut
+from services.api.production_schemas import ReferenceOverridesIn, UnitOut, references_of
+from services.api.schemas import EstimateOut, PlannedReferenceOut, ReferenceLimitsOut
 from services.api.studio import StudioDep, nudge
+from studio_core.compiler.references import UnitReferencePlan
 from studio_core.db import models
 from studio_core.production.compile import CompiledUnit, EpisodeCompiler
 
@@ -34,6 +36,19 @@ def get_compiler(session: SessionDep, deps: StudioDep) -> EpisodeCompiler:
 CompilerDep = Annotated[EpisodeCompiler, Depends(get_compiler)]
 
 
+async def planned_out(session: AsyncSession, plan: UnitReferencePlan) -> list[PlannedReferenceOut]:
+    """The references of a plan, with their files and the names of who they show."""
+    refs = [r.item for r in plan.references]
+    a, e = models.Asset, models.Entity
+    assets = {
+        row.id: row
+        for row in await session.scalars(select(a).where(a.id.in_([i.asset_id for i in refs])))
+    }
+    shown = {i.entity.entity_id for i in refs if i.entity}
+    names = await session.execute(select(e.id, e.name).where(e.id.in_(shown)))
+    return references_of(plan, assets, {entity_id: name for entity_id, name in names})
+
+
 async def unit_out(
     compiled: CompiledUnit,
     session: SessionDep,
@@ -42,14 +57,6 @@ async def unit_out(
     guard: BudgetGuardDep,
     ui: UiConfigDep,
 ) -> UnitOut:
-    refs = [r.item for r in compiled.plan.references]
-    a, e = models.Asset, models.Entity
-    assets = {
-        row.id: row
-        for row in await session.scalars(select(a).where(a.id.in_([i.asset_id for i in refs])))
-    }
-    shown = {i.entity.entity_id for i in refs if i.entity}
-    names = await session.execute(select(e.id, e.name).where(e.id.in_(shown)))
     estimate = None
     if not compiled.plan.blocking:
         priced = await generations.price(compiled.spec)
@@ -68,9 +75,8 @@ async def unit_out(
         videos=caps.max_ref_videos if caps.supports.reference_videos else 0,
         audios=caps.max_ref_audios,
     )
-    return UnitOut.of(
-        compiled, assets, {entity_id: name for entity_id, name in names}, limits, estimate
-    )
+    references = await planned_out(session, compiled.plan)
+    return UnitOut.of(compiled, references, limits, estimate)
 
 
 @router.get("/generation-units/{unit_id}", response_model=UnitOut)

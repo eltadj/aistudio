@@ -6,6 +6,7 @@ import { useState } from "react";
 import { EpisodeHero } from "@/components/home/home-screen";
 import { AdoptChoice } from "@/components/production/adopt-video";
 import { ClipCard } from "@/components/production/clip-card";
+import { NextTake } from "@/components/production/next-take";
 import { NotePanel } from "@/components/production/note-panel";
 import { EpisodeCard } from "@/components/production/episode-card";
 import { EpisodeBudget, EpisodeTabs } from "@/components/production/episode-header";
@@ -253,6 +254,32 @@ export const take = (status: Take["status"], over: Partial<Take> = {}): Take => 
   created_at: AT,
   ...over,
 });
+const inNext = (
+  id: string,
+  name: string,
+  over: Partial<Clip["next"]["references"][number]["reference"]["item"]>,
+  source: "auto" | "manual" = "auto",
+): Clip["next"]["references"][number] => {
+  const r = reference(id, name, source);
+  return { ...r, reference: { ...r.reference, item: { ...r.reference.item, ...over } } };
+};
+/** What the next take of a speaking shot sends: its image, a voice, and one picture added. */
+const NEXT: Clip["next"] = {
+  references: [
+    inNext("1", "Plan 1", { role: "keyframe" }),
+    inNext("2", "Lumière du soir", { role: "style" }, "manual"),
+    inNext("3", "Mira", { role: "voice", media: "audio", entity: ref("mira") }),
+  ],
+  problems: [
+    {
+      code: "storyboard_voice",
+      message: "Mira n’a pas de voix approuvée : le clip reprend sa voix du storyboard",
+      blocking: false,
+      entity_id: ref("mira").entity_id,
+    },
+  ],
+};
+
 function clip(over: Partial<Clip> = {}, status = "planned"): Clip {
   return {
     model: "Muse Video 2",
@@ -274,6 +301,7 @@ function clip(over: Partial<Clip> = {}, status = "planned"): Clip {
       planner_version: "rules-1",
       estimate: { estimated_usd: 2.4 } as Clip["unit"]["estimate"],
     },
+    next: { references: [], problems: [] },
     launched: false,
     after: null,
     waits_for_previous: false,
@@ -677,6 +705,18 @@ export function EpisodeShotsDemo() {
             onChange={noop}
           />
         </QueryClientProvider>
+      </div>
+      <div className="max-w-xl rounded-card bg-panel p-5">
+        <NextTake
+          next={NEXT}
+          overrides={[]}
+          aspect="9 / 16"
+          storyboardHref="#"
+          pending={false}
+          error={null}
+          srcOf={(a) => STILLS[a.id === "ref-1" ? 0 : 1]!}
+          onChange={noop}
+        />
       </div>
       {clips.map(([c, shown], i) => (
         <ClipCard

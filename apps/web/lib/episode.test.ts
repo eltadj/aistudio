@@ -33,6 +33,7 @@ import {
   waitLabel,
   withSummary,
   workTab,
+  startsFrom,
 } from "./episode";
 import type { ReferenceOverride } from "./lab";
 
@@ -297,6 +298,20 @@ describe("the script on screen", () => {
     expect(storyProblem({ ...STORY, title: " " })).toBe("Donnez un titre à l’épisode");
     expect(storyProblem(addBeat(0, 0)(STORY))).toMatch(/^Scène 1 : dites ce qui se passe/);
     expect(storyProblem(addLine(0, 0, MIRA)(STORY))).toMatch(/une réplique est vide/);
+  });
+});
+
+describe("what the next take of a clip starts from", () => {
+  const sent = (...roles: string[]) =>
+    ({
+      references: roles.map((role) => ({ reference: { item: { role } } })),
+      problems: [],
+    }) as unknown as Clip["next"];
+
+  it("is its key images once they are validated, its references before", () => {
+    expect(startsFrom(sent("identity", "location_plate", "voice"))).toBe(0);
+    expect(startsFrom(sent("keyframe", "voice"))).toBe(1);
+    expect(startsFrom(sent("continuity", "keyframe", "keyframe"))).toBe(2);
   });
 });
 

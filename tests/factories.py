@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import uuid
 
+from studio_core.config import ProductionConfig, UnitsConfig
 from studio_core.ir import (
     BeatIR,
     CameraSpec,
@@ -233,3 +234,8 @@ def resolve(
         source=source,
         mask=mask,
     )
+
+
+def grouping(config: ProductionConfig, shots: int) -> ProductionConfig:
+    """The production's settings with this many shots in a clip."""
+    return config.model_copy(update={"units": UnitsConfig(max_shots=shots)})

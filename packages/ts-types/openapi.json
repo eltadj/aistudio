@@ -3371,6 +3371,9 @@
             "title": "Model",
             "type": "string"
           },
+          "next": {
+            "$ref": "#/components/schemas/NextTakeOut"
+          },
           "takes": {
             "description": "The last one first",
             "items": {
@@ -3390,6 +3393,7 @@
         },
         "required": [
           "unit",
+          "next",
           "model",
           "launched",
           "after",
@@ -11827,6 +11831,31 @@
           "location_id"
         ],
         "title": "Moved",
+        "type": "object"
+      },
+      "NextTakeOut": {
+        "description": "What filming a clip now would send. A clip already filmed keeps the request it was made\nfrom (`UnitOut.references`); its next take is asked the way clips are asked for now.",
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceProblemOut"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedReferenceOut"
+            },
+            "title": "References",
+            "type": "array"
+          }
+        },
+        "required": [
+          "references",
+          "problems"
+        ],
+        "title": "NextTakeOut",
         "type": "object"
       },
       "NightIn": {

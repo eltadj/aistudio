@@ -453,6 +453,12 @@ class ResolvedReferences(_Frozen):
     def tags_for_role(self, role: RefRole | str) -> str:
         return self._where(role=RefRole(role))
 
+    @property
+    def whole_pictures(self) -> bool:
+        """Only images a shot starts from, where everything is drawn: nothing to put together."""
+        seen = {r.item.role for r in self.items if r.item.media != "audio"}
+        return bool(seen) and seen <= {RefRole.KEYFRAME, RefRole.CONTINUITY}
+
     def voice_tag(self, entity: EntityRef) -> str:
         for r in self.of_media("audio"):
             if r.item.role is RefRole.VOICE and r.item.entity == entity:

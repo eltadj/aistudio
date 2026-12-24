@@ -34,7 +34,7 @@ class History:
 
     async def units(self, count: int) -> list[uuid.UUID]:
         studio = self.desk.studio
-        shots = [studio.shot(n, "mira", duration_s=11.0) for n in range(1, 2 * count + 1)]
+        shots = [studio.shot(n, "mira", duration_s=11.0) for n in range(1, count + 1)]
         episode = await studio.episode(14, shots)
         made = [c.row.id for c in await studio.compile(episode)]
         assert len(made) == count
