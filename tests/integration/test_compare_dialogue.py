@@ -70,7 +70,7 @@ async def test_two_people_are_compared_without_saying_which_way_is_which(
     clips = json.loads((tmp_path / "two" / "results.json").read_text("utf-8"))["clips"]
     assert [c["letter"] for c in clips] == ["A", "B"]
     assert {c["label"] for c in clips} == {
-        "Aujourd’hui",
+        "Image clé et voix en références",
         "Image exacte, puis chaque voix convertie",
     }
     for clip in clips:

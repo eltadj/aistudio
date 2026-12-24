@@ -89,7 +89,14 @@ dessin stable, lèvres, voix, vie du plan. À côté, ce qui se mesure : ressemb
 texte bien dite, prix, temps.
 
 **Essai 1, fait le 24 décembre 2026 : 4,36 $, les huit méthodes ont donné un clip, tous les mots sont justes.**
-Les notes du créateur sont attendues ; rien n’est choisi avant. En chemin : Sync 3 refuse un son joint à la
+Avis du créateur, donné à l’aveugle : « le clip F est très bien ». F est la route des références, avec **l’image clé
+pour seule image** et un extrait de la voix. La page l’appelait « Aujourd’hui », à tort : le studio y joint
+d’autres images (le personnage sur fond neutre, le lieu). L’hypothèse qui en sort : pour un plan parlé, ce ne sont
+pas l’image et la voix qu’il faut séparer, ce sont ces autres images qu’il ne faut pas envoyer. Reste à le vérifier
+sur un cas difficile et à deux voix (essais 2 et 3) ; le détail de ses notes est attendu, rien n’est choisi avant.
+Défaut vu dans F : le décor devient flou quand la caméra approche ; les demandes suivantes disent qu’il reste net.
+
+En chemin : Sync 3 refuse un son joint à la
 demande, il lui faut une adresse ; Kling met six minutes quand les autres en mettent moins d’une ; Muse a refusé une
 fois (service indisponible) et répondu à la seconde demande. Dans un workflow, chaque étape doit donc être reprise
 seule.

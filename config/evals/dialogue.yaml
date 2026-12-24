@@ -105,8 +105,10 @@ shots:
 
 ways:
   witness:
-    label: Aujourd’hui
-    says: Muse filme d’après l’image clé et un extrait de la voix, donnés en références.
+    label: Image clé et voix en références
+    says: >-
+      Muse filme d’après l’image clé seule et un extrait de la voix, donnés en références. Le studio
+      y joint aujourd’hui d’autres images (le personnage sur fond neutre, le lieu).
     last: with_references
   convert:
     label: Image exacte, puis voix convertie
@@ -139,8 +141,8 @@ ways:
     says: Muse continue un clip immobile de l’image de départ, avec la vraie voix en référence.
     last: carried_on
   witness_two:
-    label: Aujourd’hui
-    says: Muse filme d’après l’image clé et un extrait de chaque voix, donnés en références.
+    label: Image clé et voix en références
+    says: Muse filme d’après l’image clé seule et un extrait de chaque voix, donnés en références.
     last: with_two_voices
   convert_two:
     label: Image exacte, puis chaque voix convertie
@@ -197,7 +199,7 @@ steps:
     of: { sound: "{spoken}" }
     with: { before_s: 0.5, faster_at_most: 1.15 }
 
-  # As today: everything is a reference.
+  # The route of today, but its only image is the key image (trial 1: the one the creator chose).
   with_references:
     makes: video
     endpoint: meta/muse-video-2/reference-to-video
@@ -207,7 +209,7 @@ steps:
         Open exactly on @Image1: this very picture, with its people, its set, its light and its
         drawing. Only the movement is new. {action} The woman, {delivery}, in French, voice @Audio1:
         "{line}" Her lips follow every word. One single shot, no cut. People, set and drawing stay as in
-        @Image1 until the last image. No music, no captions, no written text.
+        @Image1 until the last image. The set stays sharp, never blurred. No music, no captions, no written text.
       reference_image_urls: ["{opens}"]
       reference_audio_urls: ["{sample}"]
       aspect_ratio: "{ratio}"
@@ -222,7 +224,7 @@ steps:
       prompt: >-
         {action} The woman, {delivery}, says in French: "{line}" Her lips follow every word. One single
         shot, no cut. People, set, light and drawing stay as in this first picture until the last
-        image. No music, no captions, no written text.
+        image. The set stays sharp, never blurred. No music, no captions, no written text.
       image_url: "{opens}"
       duration: "{seconds}"
   played: # the voice alone
@@ -320,7 +322,7 @@ steps:
       prompt: >-
         The picture comes to life without a cut. {action} The woman, {delivery}, in French, voice
         @Audio1: "{line}" Her lips follow every word. People, set, light and drawing stay exactly the
-        same. No music, no captions, no written text.
+        same. The set stays sharp, never blurred. No music, no captions, no written text.
       reference_audio_urls: ["{said}"]
       duration: "{seconds}"
 
@@ -334,7 +336,7 @@ steps:
         Open exactly on @Image1: this very picture, with its people, its set, its light and its
         drawing. Only the movement is new. {action} The woman, {delivery}, in French, voice @Audio1:
         "{line}" The man, calm, in French, voice @Audio2: "{other_line}" One single shot, no cut. People,
-        set and drawing stay as in @Image1 until the last image. No music, no captions, no written text.
+        set and drawing stay as in @Image1 until the last image. The set stays sharp, never blurred. No music, no captions, no written text.
       reference_image_urls: ["{opens}"]
       reference_audio_urls: ["{sample}", "{other_sample}"]
       aspect_ratio: "{ratio}"
@@ -347,7 +349,7 @@ steps:
       prompt: >-
         {action} The woman, {delivery}, says in French: "{line}" Then the man, calm, answers in French:
         "{other_line}" One single shot, no cut. People, set, light and drawing stay as in this first
-        picture until the last image. No music, no captions, no written text.
+        picture until the last image. The set stays sharp, never blurred. No music, no captions, no written text.
       image_url: "{opens}"
       duration: "{seconds}"
   played_two:
@@ -386,7 +388,7 @@ steps:
     input:
       prompt: >-
         Compose it as in @Image1: same framing, same poses, same people, same set, same light, same
-        drawing. {action} Nobody speaks. No music, no captions, no written text.
+        drawing. {action} Nobody speaks. The set stays sharp, never blurred. No music, no captions, no written text.
       reference_image_urls: ["{opens}"]
       aspect_ratio: "{ratio}"
       duration: "{seconds}"
@@ -397,7 +399,7 @@ steps:
     input:
       prompt: >-
         {action} Nobody speaks. People, set, light and drawing stay as in this first picture until the
-        last image. No music, no captions, no written text.
+        last image. The set stays sharp, never blurred. No music, no captions, no written text.
       image_url: "{opens}"
       duration: "{seconds}"
   end_drawn:
