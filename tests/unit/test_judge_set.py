@@ -31,8 +31,8 @@ def says(number: int, verdict: str = "yes", confidence: float = 0.95) -> Answer:
     )
 
 
-def test_there_are_twenty_pictures_right_and_wrong(cases: list[Case]) -> None:
-    assert len(cases) == 20
+def test_there_are_pictures_right_and_wrong(cases: list[Case]) -> None:
+    assert len(cases) == 21
     assert sum(not c.wrong for c in cases) == 8
     # Every kind of fault a still picture can show.
     codes = {q.code for c in cases for q in c.questions if q.number in c.wrong}
@@ -40,6 +40,7 @@ def test_there_are_twenty_pictures_right_and_wrong(cases: list[Case]) -> None:
         DefectCode.MISSING_ENTITY, DefectCode.EXTRA_ENTITY, DefectCode.OUTFIT_MISMATCH,
         DefectCode.ID_DRIFT, DefectCode.ARTIFACT, DefectCode.CONTRACT_VIOLATION,
         DefectCode.SPATIAL_MISMATCH, DefectCode.PROP_WRONG, DefectCode.STYLE_DRIFT,
+        DefectCode.COMPOSITE_LOOK,
     }  # fmt: skip
     for c in cases:
         for name in [c.picture.image, *(file for _, file in c.references)]:
@@ -53,7 +54,7 @@ def test_perfect_eyes_get_full_marks(cases: list[Case]) -> None:
             for c in cases
         ]
     )
-    assert (marks.found, marks.faults, marks.invented) == (12, 12, 0)
+    assert (marks.found, marks.faults, marks.invented) == (13, 13, 0)
     assert marks.metrics() == {"recall": 1.0, "precision": 1.0, "accuracy": 1.0}
     assert marks.mistakes == []
 
@@ -61,7 +62,7 @@ def test_perfect_eyes_get_full_marks(cases: list[Case]) -> None:
 def test_a_judge_who_likes_everything_misses_every_fault(cases: list[Case]) -> None:
     marks = score([(c, [says(q.number) for q in c.questions]) for c in cases])
     assert marks.recall == 0 and marks.invented == 0
-    assert {m.kind for m in marks.mistakes} == {"missed"} and len(marks.mistakes) == 12
+    assert {m.kind for m in marks.mistakes} == {"missed"} and len(marks.mistakes) == 13
     assert marks.accuracy > 0.8  # which is why the accuracy alone says little
 
 

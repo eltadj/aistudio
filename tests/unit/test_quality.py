@@ -170,6 +170,11 @@ def test_a_question_per_thing_to_check_and_yes_is_always_right() -> None:
     assert codes.count(DefectCode.ID_DRIFT) == 1  # Gus has no picture to be compared with
     assert {DefectCode.ID_SWAP, DefectCode.EXTRA_ENTITY, DefectCode.ARTIFACT} <= set(codes)
     assert "Flat colours" in next(q.text for q in asked if q.code == DefectCode.STYLE_DRIFT)
+    [together] = [q for q in asked if q.code == DefectCode.COMPOSITE_LOOK]  # ST-40
+    assert "do Mira and Gus belong to the same picture as the set" in together.text
+    assert (together.severity, together.shot_id) == ("high", None)
+    alone = questions([scene(1)], CAST, compared=compared, at_most=40)
+    assert DefectCode.COMPOSITE_LOOK not in {q.code for q in alone}  # a set with nobody in it
     # What is measured is not asked; too many questions leave the least serious ones out.
     fewer = questions(
         shots,

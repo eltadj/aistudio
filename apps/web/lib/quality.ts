@@ -26,6 +26,7 @@ export const DEFECT_LABELS: Record<DefectCode, string> = {
   WRONG_SPEAKER: "Réplique dite par un autre",
   LIPSYNC_OFFSET: "Lèvres décalées",
   STYLE_DRIFT: "Style différent",
+  COMPOSITE_LOOK: "Personnage collé sur le décor",
   INTENT_MISMATCH: "Intention absente",
   ARTIFACT: "Défaut visible",
   DURATION_MISMATCH: "Durée différente",

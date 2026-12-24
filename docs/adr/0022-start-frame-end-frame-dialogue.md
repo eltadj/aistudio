@@ -143,3 +143,6 @@ cadre les dialogues pour que les lèvres se voient moins.
 - Dans la voix, Muse suit un extrait, il ne la copie pas : si elle dérive d’un clip à l’autre, la conversion de la
   famille A s’ajoute après, sans toucher à l’image.
 - fal facture aussi la vidéo reçue quand Muse modifie ou continue un clip (ST-42).
+- Le contrat des défauts (`ir/qc.py`) a un code de plus, `COMPOSITE_LOOK` : quelqu’un semble collé sur son décor.
+  C’est ce que cette méthode doit faire disparaître, et ce que « Qualité » permettra de compter. La colonne est du
+  texte : pas de migration, seuls les types de l’interface sont régénérés.

@@ -1,6 +1,6 @@
 """How good the judge's eyes are, on pictures whose faults are known (docs/plan.md 15; M6-03).
 
-`config/evals/judge.yaml` holds twenty drawn scenes with their labels. Each one goes through the
+`config/evals/judge.yaml` holds twenty-one drawn scenes with their labels. Each one goes through the
 questions and the prompt of production; `score` compares the answers with the labels. Run by a
 person (`scripts/eval_judge.py`): it is paid. Pure module.
 """

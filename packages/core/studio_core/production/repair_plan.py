@@ -44,6 +44,7 @@ WAYS: Mapping[str, tuple[RepairOperator, ...]] = {
     "WRONG_SPEAKER": ("redub", "regenerate_shot"),
     "LIPSYNC_OFFSET": ("redub", "regenerate_shot"),
     "STYLE_DRIFT": (),
+    "COMPOSITE_LOOK": (),  # the whole picture is in question: from its validated image again
     "INTENT_MISMATCH": ("edit", "regenerate_shot"),
     "ARTIFACT": ("edit", "regenerate_shot"),
     "DURATION_MISMATCH": (),  # the edit cuts it

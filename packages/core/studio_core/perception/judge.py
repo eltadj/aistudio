@@ -204,6 +204,17 @@ def questions(
             "having taken the looks of another?",
             "high",
         )
+    if people:
+        names = " and ".join(w.name for w in people.values())
+        verb = "do" if len(people) > 1 else "does"
+        ask(
+            DefectCode.COMPOSITE_LOOK,
+            f"From the first image to the last, {verb} {names} belong to the same picture as the "
+            "set: drawn by the same hand (line, grain, detail), in the same light, standing in it, "
+            "the set as sharp as they are? It is « no » when somebody looks cut out and pasted "
+            "on, or in front of a blurred background.",
+            "high",
+        )
     ask(
         DefectCode.EXTRA_ENTITY,
         "Is there nobody on screen besides "

@@ -1,4 +1,4 @@
-# Twenty labelled pictures to measure the eyes of the quality control (docs/plan.md 15; ticket
+# Twenty-one labelled pictures to measure the eyes of the quality control (docs/plan.md 15; ticket
 # M6-03). Drawn by `scripts/draw_judge_set.cjs`, so what is wrong in each is certain. Judged by
 # hand, with the words and the model of production: `uv run python scripts/eval_judge.py`.
 version: 1
@@ -74,6 +74,7 @@ pictures:
       shows: [mira, gus],
       says: "At night, Mira and Gus are still there.",
       asks: [[mira, wears, raincoat]],
+      either: [[COMPOSITE_LOOK]], # flat colours: the night is on the set alone
     }
   - {
       image: 07-bandage.png,
@@ -180,4 +181,12 @@ pictures:
       says: "Mira and Gus stand in the laundromat.",
       wrong: [[STYLE_DRIFT]],
       either: [[ID_DRIFT, mira], [ID_DRIFT, gus], [CONTRACT_VIOLATION, laundromat]],
+    }
+  - {
+      image: 21-pasted.png,
+      framing: wide,
+      shows: [mira, gus],
+      says: "Mira and Gus stand in the laundromat.",
+      wrong: [[COMPOSITE_LOOK]],
+      either: [[STYLE_DRIFT], [ID_DRIFT, mira], [ID_DRIFT, gus], [CONTRACT_VIOLATION, laundromat]],
     }

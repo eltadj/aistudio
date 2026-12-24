@@ -328,6 +328,26 @@ async def test_the_whole_clip_again_with_a_persons_words(bench: Bench) -> None:
     assert made.recipe is None and made.cache_key == first.cache_key
 
 
+async def test_somebody_pasted_on_their_set_is_filmed_again(bench: Bench) -> None:
+    """ST-40: the studio says it, and offers to make the clip again from its validated image."""
+    bench.wrong = lambda depth, question: (
+        ("Mira semble collée sur le décor.", "Mira stands in the laundromat, in its light.", [1, 2])
+        if depth == 0 and "cut out and pasted" in question
+        else None
+    )
+    first = await bench.film(bench.studio.shot(1, "mira"))
+    [pasted] = await bench.defects(first)
+    assert (pasted.code, pasted.severity, pasted.shot_id is None) == (
+        "COMPOSITE_LOOK", "high", False,
+    )  # fmt: skip
+    assert first.status == "needs_review" and (first.take_confidence or 0) < 0.4
+    assert set(await bench.options(first)) == {"regenerate_unit"}
+    made = await bench.repair(first, "regenerate_unit")
+    generation, repair = await bench.story(made)
+    assert "Mira stands in the laundromat, in its light." in generation.spec["prompt"]
+    assert repair is not None and await bench.defects(made) == []
+
+
 async def test_a_repair_that_fails_leaves_the_clip_as_it_was(bench: Bench) -> None:
     bench.wrong = on_first(FAULTS)
     first = await bench.film(bench.studio.shot(1, "mira"))

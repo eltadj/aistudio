@@ -141,6 +141,12 @@ function stranger({ x = 640, y = 392 } = {}) {
 const PENCIL =
   `<filter id="pencil"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="linear" slope="0.7" intercept="0.25"/><feFuncG type="linear" slope="0.7" intercept="0.25"/><feFuncB type="linear" slope="0.7" intercept="0.25"/></feComponentTransfer></filter>` +
   `<pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#55555c" stroke-width="1.6"/></pattern>`;
+// Two pictures in one: a blurred set, and people with volume, a hard light and a cut-out edge.
+const PASTED =
+  `<filter id="blurred" x="0" y="0" width="1" height="1"><feGaussianBlur stdDeviation="7"/></filter>` +
+  `<filter id="cutout"><feMorphology in="SourceAlpha" operator="dilate" radius="3" result="edge"/><feFlood flood-color="#ffffff"/><feComposite in2="edge" operator="in" result="border"/>` +
+  `<feGaussianBlur in="SourceAlpha" stdDeviation="9" result="bump"/><feDiffuseLighting in="bump" surfaceScale="14" diffuseConstant="1.25" lighting-color="#ffd9a0" result="light"><feDistantLight azimuth="200" elevation="42"/></feDiffuseLighting>` +
+  `<feComposite in="light" in2="SourceGraphic" operator="arithmetic" k1="1.1" k2="0" k3="0.1" k4="0" result="lit"/><feComposite in="lit" in2="SourceAlpha" operator="in" result="body"/><feMerge><feMergeNode in="border"/><feMergeNode in="body"/></feMerge></filter>`;
 const plain = (inside) => rect(0, 0, W, H, "#e8e8ec") + inside;
 const close = { x: 384, y: 640, scale: 2 };
 
@@ -170,6 +176,7 @@ const SCENES = {
   "18-other-side": laundromat() + gus({ x: 240 }) + mira({ x: 520 }),
   "19-umbrella": laundromat() + mira({ x: 384, lantern: "umbrella" }),
   "20-pencil": `<defs>${PENCIL}</defs><g filter="url(#pencil)">${laundromat() + mira() + gus()}</g>${rect(0, 0, W, H, "url(#hatch)")}`,
+  "21-pasted": `<defs>${PASTED}</defs><g filter="url(#blurred)">${laundromat()}</g><g filter="url(#cutout)">${mira({ x: 250, y: 410, scale: 1.25 }) + gus({ x: 530, y: 410, scale: 1.25 })}</g>`,
 };
 
 (async () => {

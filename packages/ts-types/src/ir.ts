@@ -36,6 +36,7 @@ export type DefectCode =
   | "WRONG_SPEAKER"
   | "LIPSYNC_OFFSET"
   | "STYLE_DRIFT"
+  | "COMPOSITE_LOOK"
   | "INTENT_MISMATCH"
   | "ARTIFACT"
   | "DURATION_MISMATCH";

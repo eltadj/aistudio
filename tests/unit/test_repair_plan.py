@@ -69,6 +69,7 @@ def test_the_operators_of_each_defect() -> None:
     assert ways(found("EXTRA_ENTITY")) == {"edit", "regenerate_shot", "regenerate_unit"}
     assert ways(found("MISSING_ENTITY")) == {"regenerate_shot", "regenerate_unit"}
     assert ways(found("ID_SWAP")) == {"regenerate_unit"}
+    assert ways(found("COMPOSITE_LOOK")) == {"regenerate_unit"}
     assert ways(found("DIALOGUE_MISMATCH", **line)) == {
         "redub",
         "regenerate_shot",

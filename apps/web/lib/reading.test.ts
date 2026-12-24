@@ -47,6 +47,9 @@ describe("what was looked at", () => {
     expect(lookedAtText(looked({ code: "STYLE_DRIFT", entity: null }))).toBe(
       "Le style de l’univers",
     );
+    expect(lookedAtText(looked({ code: "COMPOSITE_LOOK", entity: null }))).toBe(
+      "Personnages et décor vont ensemble",
+    );
     expect(lookedAtText(looked({ kind: "extra_cut", code: null }))).toBe("Pas de coupe en trop");
   });
 

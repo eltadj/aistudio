@@ -1074,7 +1074,7 @@ class DefectCode(StrEnum):
     CONTRACT_VIOLATION = "CONTRACT_VIOLATION"; PROP_WRONG = "PROP_WRONG"
     SPATIAL_MISMATCH = "SPATIAL_MISMATCH"; DIALOGUE_MISMATCH = "DIALOGUE_MISMATCH"
     WRONG_SPEAKER = "WRONG_SPEAKER"; LIPSYNC_OFFSET = "LIPSYNC_OFFSET"
-    STYLE_DRIFT = "STYLE_DRIFT"; INTENT_MISMATCH = "INTENT_MISMATCH"
+    STYLE_DRIFT = "STYLE_DRIFT"; COMPOSITE_LOOK = "COMPOSITE_LOOK"; INTENT_MISMATCH = "INTENT_MISMATCH"
     ARTIFACT = "ARTIFACT"; DURATION_MISMATCH = "DURATION_MISMATCH"
 
 class Defect(IRModel):
@@ -1798,6 +1798,7 @@ Après chaque prise, la perception relit l’image et le son, les compare à l�
 | `WRONG_SPEAKER` | Locuteur pyannote ≠ locuteur attendu | — | `redub` |
 | `LIPSYNC_OFFSET` | Décalage audio-vidéo mesuré (phase 2) | > 120 ms | `redub` |
 | `STYLE_DRIFT` | Similarité à l’ancre de style | cos < 0,75 | `regenerate_unit` |
+| `COMPOSITE_LOOK` | Juge VLM : quelqu’un semble collé sur son décor (trait, lumière, fond flou ; ST-40) | conf > 0,7 | `regenerate_unit` |
 | `INTENT_MISMATCH` | Juge VLM sur `intent` | conf > 0,7 | `edit` |
 | `ARTIFACT` | Juge VLM (membres, morphing, texte illisible) | conf > 0,8 | `edit` ; sinon `regenerate_shot` |
 | `DURATION_MISMATCH` | Sonde FFmpeg | > 0,5 s | découpe au montage |
@@ -2686,7 +2687,7 @@ Parallélisme possible avec deux agents : U1-01 à U1-04 en parallèle de M3-04 
 | ST-37 🟡 | Partir de l’image validée. Constat du créateur : « dans l’image la fille et son décor sont de même nature, dans la vidéo absolument pas » ; cause : la vidéo était demandée avec des références que le modèle assemblait (ADR 0022) | Épisodes (fait) : un plan est un clip, demandé avec sa seule image clé ; muet, il prend la route qui part exactement d’elle ; un clip déjà filmé garde sa demande et son état ; la page du plan montre ce que la prochaine prise envoie. Lab (fait) : une image placée pour une vidéo est sa première image et part seule, même quand un personnage est nommé (`lab/opening.py`). À faire : l’image de fin au choix (retouche de l’image de départ, validée, filmée par Seedance) |
 | ST-38 ✅ | Dire à l’écran si une image est « image de départ » ou « inspiration », et pouvoir changer | Le composeur, les cartes de Claude et la carte d’un clip le disent avant le lancement ; un clic change l’un en l’autre et dit ce que cela change |
 | ST-39 ✅ | Même lumière et même trait partout, sans flou de fond | Chaque nouvelle vidéo le demande avec les mêmes mots, au Lab et dans les épisodes (`references` de `config/lab_presets.yaml`) ; celle qui ne part pas d’une image reçoit aussi l’image de style de l’univers |
-| ST-40 | Contrôle « personnage collé sur son décor » | Claude le cherche dans chaque prise, le montre comme un défaut et propose de refaire ; un dessin du jeu d’essai du juge a ce défaut |
+| ST-40 ✅ | Contrôle « personnage collé sur son décor » | Claude le cherche dans chaque prise où il y a quelqu’un (`COMPOSITE_LOOK`), le montre comme un défaut et propose de refaire le clip, qui repart de son image validée ; un dessin du jeu d’essai du juge a ce défaut |
 | ST-41 | Références des personnages dans un vrai décor | Une planche « En situation » par personnage, préférée aux vues sur fond neutre quand une vidéo ne part pas d’une image |
 | ST-42 ✅ | Le prix de « Modifier la vidéo » et de « Prolonger » compte les secondes que fal reçoit. Constat en étudiant les routes de Muse : le studio n’annonçait que celles qu’il fabrique, environ la moitié du vrai prix | L’estimation, la réservation et le registre suivent la règle publiée par fal ; les autres routes ne changent pas |
 | ST-43 ✅ | Dissocier l’animation, la voix et les lèvres dans les dialogues : étude et banc d’essai (ADR 0022). Demande du créateur : « conserver à la fois l’identité visuelle et vocale des personnages », avec des tests réels avant de généraliser | Quatre familles étudiées avec leurs prix ; un banc joue les mêmes plans de chaque façon, à l’aveugle, avec un prix annoncé et un plafond ; il tourne en CI sans rien payer. Essais 1 à 3 faits (6,11 $), choix du créateur : la méthode de F. Un plan parlé part de son image clé seule, avec un extrait de la voix de chacun ; qui n’a pas de voix approuvée garde celle du storyboard. Sur la branche séparée, pas en ligne |
