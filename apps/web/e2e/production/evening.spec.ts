@@ -555,8 +555,9 @@ test("T2: a first episode, from an idea to files ready to publish", async () => 
   await press("Approuver l’animatique", { paid: false });
   await status("generating");
   await press("Générer les clips");
-  // At the real price the studio asks once more, with the amount, before it spends.
-  await expect(page.getByText(/^Dépenser jusqu’à 3,\d\d\s\$ \?$/)).toBeVisible();
+  // At the real price the studio asks once more, with the amount, before it spends: six clips of
+  // eight seconds (3,84 $), and at most 1,60 $ to look at each of them, then at the whole film.
+  await expect(page.getByText(/^Dépenser jusqu’à 5,\d\d\s\$ \?$/)).toBeVisible();
   await page.getByRole("button", { name: "Confirmer" }).click();
   // One clip per shot: they come one after the other, and are kept together once all are there.
   const { clips: asked } = await api<Clips>(`/api/v1/episodes/${id}/clips`);
