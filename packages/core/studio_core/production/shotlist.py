@@ -28,8 +28,8 @@ from studio_core.ir.story import StoryIR
 from studio_core.lab.style import style_facts
 from studio_core.ledger.lint.linter import UniverseLinter
 from studio_core.logging import get_logger
-from studio_core.production.script import EpisodeRow, episode_row, story_of
-from studio_core.production.state import BuildState, ShotNote, expect
+from studio_core.production.script import EpisodeRow, changes_of, episode_row, story_of
+from studio_core.production.state import BuildState, Continuity, ShotNote, expect
 
 if TYPE_CHECKING:
     from studio_core.deps import StudioDeps
@@ -113,13 +113,15 @@ class ShotListService:
             session, row.universe, branch=row.episode.branch, episode=row.episode.number
         )
         note = BuildState.read(row.episode).shot_message
+        cast = cast_of(canon)
         return (
             ShotBrief(
                 series=row.series.name,
                 story=story,
-                cast=cast_of(canon),
+                cast=cast,
                 style=style_facts(row.universe.style),
                 marks=canon.marks,
+                changes=changes_of(story, cast),
                 note=note,
                 current=await self.shots(session, row.episode.id) if note else [],
             ),
@@ -190,6 +192,7 @@ class ShotListService:
         reused = made.reworded and set(rows) == {s.shot_id for s in made.shots}
         if not reused:  # another list: its images are its own
             state.images = {}
+            state.continuity = Continuity(wanted=True)
             await session.execute(
                 update(sh).where(sh.episode_id == episode_id).values(approved_take_id=None)
             )
@@ -210,6 +213,8 @@ class ShotListService:
         state.shot_notes = made.notes
         state.shot_message = ""
         state.done("shots")
+        if state.continuity.missing:  # written with the shots, before anything is drawn
+            state.ask("continuity")
         state.write(episode)
         await session.flush()
         await self.deps.compiler(session).compile(episode_id)

@@ -21,6 +21,7 @@ Wait = Literal[
     "answer",  # the canon says otherwise: choose a way out
     "script_gate",
     "shots",  # ask for the shot list
+    "continuity",  # the sheet is missing, or says what a person must settle before the drawings
     "storyboard",  # launch the key images that are missing
     "animatic_gate",
     "clips",  # launch the clips that are missing
@@ -72,6 +73,8 @@ async def situation(deps: StudioDeps, session: AsyncSession, episode: models.Epi
     if not is_drawn(episode, state):
         asked = "shots" in state.asked
         return Situation(doing="shots" if asked else None, waits=None if asked else "shots")
+    if "continuity" in state.asked:
+        return Situation(doing="continuity")
     boards = deps.storyboards(session)
     board = await boards.plan(episode.id)
     sounds = [s for c in board.cards for s in c.sounds if s.spec is not None]
@@ -79,6 +82,8 @@ async def situation(deps: StudioDeps, session: AsyncSession, episode: models.Epi
     total = len(board.cards) + len(sounds)
     if board.jobs():
         return Situation(doing="storyboard", done=done, total=total)
+    if state.continuity.stopped:
+        return Situation(waits="continuity", done=done, total=total)
     if not (board.drawn and board.heard):
         return Situation(waits="storyboard", done=done, total=total)
     if await boards.animatic(episode.id, board) is None or episode.status == "blocking":

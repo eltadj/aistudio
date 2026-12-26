@@ -13,6 +13,7 @@ import {
 } from "@tanstack/react-query";
 import type { components } from "@studio/ts-types/api";
 import { browserApi, unwrap } from "./browser-api";
+import type { SheetChanges } from "./continuity";
 import type { Episode, Gate, LaunchableStep, ShotChanges, Story } from "./episode";
 import type { ReferenceOverride } from "./lab";
 import { key } from "./lab-queries";
@@ -57,6 +58,58 @@ export function useStoryboard(episodeId: string, enabled: boolean) {
           params: { path: { episode_id: episodeId } },
         }),
       ),
+  });
+}
+
+/** Who wears what, where the furniture stands, and what does not follow (ST-44). */
+export function useContinuity(episodeId: string, enabled = true) {
+  return useQuery({
+    queryKey: [...one(episodeId), "continuity"],
+    enabled,
+    queryFn: async () =>
+      unwrap(
+        await browserApi.GET("/api/v1/episodes/{episode_id}/continuity", {
+          params: { path: { episode_id: episodeId } },
+        }),
+      ),
+  });
+}
+
+/** A person's hand in the sheet: other words, an answer to a remark, or no sheet at all. */
+export function useContinuityEdit(episodeId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (
+      change: { sheet: SheetChanges } | { note: string; intended: boolean } | { without: true },
+    ) => {
+      const path = { episode_id: episodeId };
+      if ("sheet" in change) {
+        return unwrap(
+          await browserApi.PATCH("/api/v1/episodes/{episode_id}/continuity", {
+            params: { path },
+            body: { looks: [], rooms: [], shots: [], ...change.sheet },
+          }),
+        );
+      }
+      if ("note" in change) {
+        return unwrap(
+          await browserApi.PUT("/api/v1/episodes/{episode_id}/continuity/notes/{note_id}", {
+            params: { path: { ...path, note_id: change.note } },
+            body: { intended: change.intended },
+          }),
+        );
+      }
+      return unwrap(
+        await browserApi.DELETE("/api/v1/episodes/{episode_id}/continuity", { params: { path } }),
+      );
+    },
+    onSuccess: (now) => {
+      queryClient.setQueryData([...one(episodeId), "continuity"], now);
+      void queryClient.invalidateQueries({
+        queryKey: ["episodes"],
+        predicate: (q) => q.queryKey.at(-1) !== "continuity",
+      });
+    },
   });
 }
 

@@ -29,6 +29,9 @@ Script, beat by beat:
 [{{ beat.id }}] scene {{ beat.scene }}, {{ beat.place }}, {{ beat.time_of_day }}{% if beat.weather %}, {{ beat.weather }}{% endif %} ({{ beat.purpose }})
 {{ beat.summary }}
 Cast: {{ beat.cast | join(", ") or "nobody" }}
+{% for change in beat.changes %}
+What it changes: {{ change }}
+{% endfor %}
 {% if beat.marks %}
 Marks of the set: {{ beat.marks | join(", ") }}
 {% endif %}

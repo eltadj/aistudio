@@ -1,7 +1,8 @@
 """The steps of an episode a person launches, priced the same way (docs/plan.md 12, 17):
 
     script       the showrunner writes it, with what the person asks
-    shots        the shot list again
+    shots        the shot list again, and the continuity sheet it needs
+    continuity   that sheet again, with what the person asks
     storyboard   the key images and the voices that are missing; with `shots`, their images again
     clips        the clips that are missing; with `shots`, the clips that hold them again
 
@@ -23,15 +24,16 @@ from studio_core.errors import InvalidStateTransition, NotFound
 from studio_core.production.episodes import EpisodeService
 from studio_core.production.pictures import STORYBOARD
 from studio_core.production.script import episode_row
-from studio_core.production.state import CLOSED, Gate, Step, expect
+from studio_core.production.state import CLOSED, BuildState, Gate, Step, expect
 from studio_core.production.storyboard import Wanted, total_usd
 from studio_core.production.takes import ClipLaunch
 
 if TYPE_CHECKING:
     from studio_core.deps import StudioDeps
 
-Launchable = Literal["script", "shots", "storyboard", "clips"]
+Launchable = Literal["script", "shots", "continuity", "storyboard", "clips"]
 STAGES: dict[Launchable, tuple[str, ...]] = {
+    "continuity": ("blocking", "animatic_review"),
     "storyboard": ("blocking", "animatic_review", "generating", "final_review"),
     "clips": ("generating", "final_review"),
 }
@@ -87,6 +89,11 @@ class StepService:
             return StepPlan(step, cost.usd, cost.max_usd, note, cost.model)
         if step == "shots":
             cost = await self.deps.shot_lists().estimate(self.session, episode_id)
+            continuity = self.deps.continuity()
+            sheet, tries = continuity.price(), self.deps.scripts().agents().max_attempts
+            return StepPlan(step, cost.usd + sheet, cost.max_usd + sheet * tries, note, cost.model)
+        if step == "continuity":
+            cost = await self.deps.continuity().estimate(self.session, episode_id, note)
             return StepPlan(step, cost.usd, cost.max_usd, note, cost.model)
         if step == "storyboard":
             boards = self.deps.storyboards(self.session)
@@ -116,9 +123,16 @@ class StepService:
             return await episodes.write_script(episode_id, plan.note)
         if plan.step == "shots":
             return await episodes.redraw(episode_id, plan.note)
+        if plan.step == "continuity":
+            return await episodes.write_sheet(episode_id, plan.note)
         if not (plan.wanted if plan.step == "storyboard" else plan.clips):
             raise InvalidStateTransition("Il n’y a rien à lancer")
         if plan.step == "storyboard":
+            row = await episode_row(self.session, episode_id)
+            if BuildState.read(row.episode).continuity.stopped:
+                raise InvalidStateTransition(
+                    "La fiche de continuité attend une réponse avant de dessiner"
+                )
             await self.deps.storyboards(self.session).launch(episode_id, plan.wanted, by=by)
         else:
             assert plan.launch is not None

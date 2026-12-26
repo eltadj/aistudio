@@ -1378,6 +1378,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/episodes/{episode_id}/continuity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Continuity
+         * @description The continuity sheet: who wears what, how each room is laid out, what each shot opens and
+         *     ends on, and what does not follow.
+         */
+        get: operations["get_continuity_api_v1_episodes__episode_id__continuity_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Without Continuity
+         * @description Goes on without the sheet that could not be written.
+         */
+        delete: operations["without_continuity_api_v1_episodes__episode_id__continuity_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit Continuity
+         * @description A person changes lines of the sheet, for free. Images and clips made from another version
+         *     of those lines are to be made again; nothing is launched.
+         */
+        patch: operations["edit_continuity_api_v1_episodes__episode_id__continuity_patch"];
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/continuity/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Answer Note
+         * @description « C’est voulu », or that answer taken back.
+         */
+        put: operations["answer_note_api_v1_episodes__episode_id__continuity_notes__note_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/episodes/{episode_id}/costs": {
         parameters: {
             query?: never;
@@ -3551,7 +3601,7 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "script" | "shots" | "storyboard" | "animatic" | "clips" | "assembly" | "export" | "publication";
+            step: "script" | "shots" | "continuity" | "storyboard" | "animatic" | "clips" | "assembly" | "export" | "publication";
             /** Title */
             title?: string | null;
         };
@@ -4769,6 +4819,105 @@ export interface components {
             /** Options */
             options: components["schemas"]["CardWayOut"][];
         };
+        /** ContinuityNote */
+        ContinuityNote: {
+            /** At S */
+            at_s?: number | null;
+            entity?: components["schemas"]["EntityRef"] | null;
+            /**
+             * Fix
+             * @default
+             */
+            fix: string;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /** Look Id */
+            look_id?: string | null;
+            /** Note Id */
+            note_id: string;
+            /** Said */
+            said: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high" | "blocker";
+            /** Shots */
+            shots: string[];
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "clothes" | "shoes" | "hair" | "face" | "jewellery" | "hands" | "props" | "room" | "light" | "action" | "story" | "drawing" | "sound" | "rhythm";
+            /**
+             * Verdict
+             * @default contradiction
+             * @enum {string}
+             */
+            verdict: "contradiction" | "uncertain";
+        };
+        /**
+         * ContinuityNoteOut
+         * @description Something that does not follow from one shot to the next.
+         */
+        ContinuityNoteOut: {
+            /**
+             * Blocking
+             * @description The episode waits for a person's answer to it
+             */
+            blocking: boolean;
+            /**
+             * Intended
+             * @description A person said it is meant to be so
+             */
+            intended: boolean;
+            note: components["schemas"]["ContinuityNote"];
+        };
+        /**
+         * ContinuityOut
+         * @description What stays the same from one shot to the next (ADR 0023).
+         */
+        ContinuityOut: {
+            /**
+             * Notes
+             * @description What the sheet has to say
+             */
+            notes: components["schemas"]["ContinuityNoteOut"][];
+            /** People */
+            people: components["schemas"]["DressedOut"][];
+            sheet: components["schemas"]["ContinuitySheet"] | null;
+            /**
+             * Waits
+             * @description A person answers before anything is drawn
+             */
+            waits: boolean;
+            /**
+             * Wanted
+             * @description Nothing is drawn before the sheet, unless a person says so
+             */
+            wanted: boolean;
+            /** Writing */
+            writing: boolean;
+        };
+        /** ContinuitySheet */
+        ContinuitySheet: {
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /** Looks */
+            looks: components["schemas"]["Look"][];
+            /** Rooms */
+            rooms: components["schemas"]["RoomPlan"][];
+            /** Shots */
+            shots: components["schemas"]["ShotSheet"][];
+        };
         /**
          * Contradiction
          * @description What the creator asked goes against the canon: the showrunner says so, and offers two
@@ -5172,6 +5321,26 @@ export interface components {
             tags?: string[] | null;
             /** Thumbnail Asset Id */
             thumbnail_asset_id?: string | null;
+        };
+        /**
+         * DressedOut
+         * @description Somebody the sheet dresses, and the outfits an approved image shows them in.
+         */
+        DressedOut: {
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Outfits
+             * @description Beyond their usual clothes
+             */
+            outfits: components["schemas"]["services__api__production_schemas__OutfitChoiceOut"][];
+            /** Slug */
+            slug: string;
         };
         /** Emotion */
         Emotion: {
@@ -5609,7 +5778,7 @@ export interface components {
              * Waits
              * @description The decision it waits for, from its stage alone
              */
-            waits: ("script" | "answer" | "script_gate" | "shots" | "storyboard" | "animatic_gate" | "clips" | "takes" | "final_gate") | null;
+            waits: ("script" | "answer" | "script_gate" | "shots" | "continuity" | "storyboard" | "animatic_gate" | "clips" | "takes" | "final_gate") | null;
         };
         /**
          * EpisodeCostOut
@@ -5700,7 +5869,7 @@ export interface components {
              * Doing
              * @description What the studio is doing now
              */
-            doing: ("script" | "shots" | "storyboard" | "animatic" | "clips" | "assembly" | "export" | "publication") | null;
+            doing: ("script" | "shots" | "continuity" | "storyboard" | "animatic" | "clips" | "assembly" | "export" | "publication") | null;
             /**
              * Done
              * @description Of `total`: images and lines, or clips
@@ -5767,7 +5936,7 @@ export interface components {
              * Waits
              * @description The decision it waits for, from its stage alone
              */
-            waits: ("script" | "answer" | "script_gate" | "shots" | "storyboard" | "animatic_gate" | "clips" | "takes" | "final_gate") | null;
+            waits: ("script" | "answer" | "script_gate" | "shots" | "continuity" | "storyboard" | "animatic_gate" | "clips" | "takes" | "final_gate") | null;
             /** Workflow Id */
             workflow_id: string;
         };
@@ -6872,6 +7041,38 @@ export interface components {
             entity: components["schemas"]["EntityOut"];
             state: components["schemas"]["EntityState"];
         };
+        /** Hands */
+        Hands: {
+            /**
+             * Ends
+             * @default
+             */
+            ends: string;
+            entity: components["schemas"]["EntityRef"];
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * Opens
+             * @default
+             */
+            opens: string;
+        };
+        /** HandsChanges */
+        HandsChanges: {
+            /** Ends */
+            ends: string;
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /** Opens */
+            opens: string;
+        };
         /** HealthReport */
         HealthReport: {
             /** Checks */
@@ -7493,6 +7694,21 @@ export interface components {
             /** Resolution */
             resolution: string | null;
         };
+        /** LineChanges */
+        LineChanges: {
+            /** Action */
+            action?: string | null;
+            /** Behind */
+            behind?: string | null;
+            /** Hands */
+            hands?: components["schemas"]["HandsChanges"][] | null;
+            /** Light */
+            light?: string | null;
+            /** Shot Id */
+            shot_id: string;
+            /** Things */
+            things?: string | null;
+        };
         /** LineIn */
         LineIn: {
             /**
@@ -7801,6 +8017,61 @@ export interface components {
              * @description Langfuse trace of the calls
              */
             trace_id: string;
+        };
+        /** Look */
+        Look: {
+            /** Clothes */
+            clothes: string;
+            entity: components["schemas"]["EntityRef"];
+            /**
+             * Hair
+             * @default
+             */
+            hair: string;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * Jewellery
+             * @default
+             */
+            jewellery: string;
+            /** Look Id */
+            look_id: string;
+            /** Name */
+            name: string;
+            /** Outfit */
+            outfit?: string | null;
+            /**
+             * Pictured
+             * @default true
+             */
+            pictured: boolean;
+            /**
+             * Shoes
+             * @default
+             */
+            shoes: string;
+        };
+        /** LookChanges */
+        LookChanges: {
+            /** Clothes */
+            clothes?: string | null;
+            /** Hair */
+            hair?: string | null;
+            /** Jewellery */
+            jewellery?: string | null;
+            /** Look Id */
+            look_id: string;
+            /** Name */
+            name?: string | null;
+            /** Outfit */
+            outfit?: string | null;
+            /** Shoes */
+            shoes?: string | null;
         };
         /**
          * LookOut
@@ -8191,6 +8462,14 @@ export interface components {
              */
             usd: number | null;
         };
+        /** NoteAnswerIn */
+        NoteAnswerIn: {
+            /**
+             * Intended
+             * @description « C’est voulu »: it no longer stops the episode
+             */
+            intended: boolean;
+        };
         /**
          * NoteIn
          * @description What a person sees wrong: when, where on the image when it is there, and what it should
@@ -8217,16 +8496,6 @@ export interface components {
              * @enum {string}
              */
             type: "OutfitChanged";
-        };
-        /** OutfitChoiceOut */
-        OutfitChoiceOut: {
-            /** Label */
-            label: string;
-            /**
-             * Slug
-             * @description null: the entity's usual look
-             */
-            slug: string | null;
         };
         /**
          * OutputPatch
@@ -9547,6 +9816,28 @@ export interface components {
              */
             width: number;
         };
+        /** RoomChanges */
+        RoomChanges: {
+            /** Layout */
+            layout: string;
+            /**
+             * Place Id
+             * Format: uuid
+             */
+            place_id: string;
+        };
+        /** RoomPlan */
+        RoomPlan: {
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /** Layout */
+            layout: string;
+            place: components["schemas"]["EntityRef"];
+        };
         /** RulesIn */
         RulesIn: {
             /**
@@ -9707,6 +9998,24 @@ export interface components {
              * @description Shown in the interface (French)
              */
             label: string;
+        };
+        /** SheetChanges */
+        SheetChanges: {
+            /**
+             * Looks
+             * @default []
+             */
+            looks: components["schemas"]["LookChanges"][];
+            /**
+             * Rooms
+             * @default []
+             */
+            rooms: components["schemas"]["RoomChanges"][];
+            /**
+             * Shots
+             * @default []
+             */
+            shots: components["schemas"]["LineChanges"][];
         };
         /** SheetChoiceIn */
         SheetChoiceIn: {
@@ -10077,6 +10386,58 @@ export interface components {
              */
             key: string;
         };
+        /** ShotSheet */
+        ShotSheet: {
+            /**
+             * Action
+             * @default
+             */
+            action: string;
+            /**
+             * Behind
+             * @default
+             */
+            behind: string;
+            /**
+             * Change
+             * @default none
+             * @enum {string}
+             */
+            change: "none" | "shown" | "ellipsis" | "story";
+            /**
+             * Hands
+             * @default []
+             */
+            hands: components["schemas"]["Hands"][];
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * Light
+             * @default
+             */
+            light: string;
+            /**
+             * Looks
+             * @default []
+             */
+            looks: string[];
+            /** Shot Id */
+            shot_id: string;
+            /**
+             * Things
+             * @default
+             */
+            things: string;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
+        };
         /** ShotWindowOut */
         ShotWindowOut: {
             /** End S */
@@ -10438,7 +10799,7 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "script" | "shots" | "storyboard" | "clips";
+            step: "script" | "shots" | "continuity" | "storyboard" | "clips";
         };
         /** StepIn */
         StepIn: {
@@ -11623,7 +11984,7 @@ export interface components {
          */
         WardrobeOut: {
             /** Choices */
-            choices: components["schemas"]["OutfitChoiceOut"][];
+            choices: components["schemas"]["services__api__schemas__OutfitChoiceOut"][];
             /**
              * Entity Id
              * Format: uuid
@@ -11736,6 +12097,13 @@ export interface components {
             /** @description A light copy to watch; null: being made */
             preview: components["schemas"]["AssetOut"] | null;
         };
+        /** OutfitChoiceOut */
+        services__api__production_schemas__OutfitChoiceOut: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
         /**
          * TakeOriginOut
          * @description The exploration of the Lab a take was adopted from.
@@ -11783,6 +12151,16 @@ export interface components {
              * @description The names of those whose references do not go
              */
             left_out: string[];
+        };
+        /** OutfitChoiceOut */
+        services__api__schemas__OutfitChoiceOut: {
+            /** Label */
+            label: string;
+            /**
+             * Slug
+             * @description null: the entity's usual look
+             */
+            slug: string | null;
         };
         /**
          * TakeOriginOut
@@ -15499,6 +15877,183 @@ export interface operations {
             };
         };
     };
+    get_continuity_api_v1_episodes__episode_id__continuity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContinuityOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    without_continuity_api_v1_episodes__episode_id__continuity_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContinuityOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    edit_continuity_api_v1_episodes__episode_id__continuity_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContinuityOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    answer_note_api_v1_episodes__episode_id__continuity_notes__note_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContinuityOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     episode_costs_api_v1_episodes__episode_id__costs_get: {
         parameters: {
             query?: never;
@@ -15776,7 +16331,7 @@ export interface operations {
             };
             path: {
                 episode_id: string;
-                step: "script" | "shots" | "storyboard" | "clips";
+                step: "script" | "shots" | "continuity" | "storyboard" | "clips";
             };
             cookie?: never;
         };
@@ -15823,7 +16378,7 @@ export interface operations {
             header?: never;
             path: {
                 episode_id: string;
-                step: "script" | "shots" | "storyboard" | "clips";
+                step: "script" | "shots" | "continuity" | "storyboard" | "clips";
             };
             cookie?: never;
         };

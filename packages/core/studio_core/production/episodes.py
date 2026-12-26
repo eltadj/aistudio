@@ -30,7 +30,15 @@ from studio_core.ledger.store import MAIN, EventStore
 from studio_core.logging import get_logger
 from studio_core.production.gates import pass_gate
 from studio_core.production.script import EpisodeRow, episode_row
-from studio_core.production.state import CLOSED, BuildState, Gate, Step, expect, progress
+from studio_core.production.state import (
+    CLOSED,
+    THOUGHT,
+    BuildState,
+    Gate,
+    Step,
+    expect,
+    progress,
+)
 
 if TYPE_CHECKING:
     from studio_core.deps import StudioDeps
@@ -188,6 +196,17 @@ class EpisodeService:
         row.episode.status = "blocking"
         return await self._save(row, state)
 
+    async def write_sheet(self, episode_id: UUID, note: str = "") -> models.Episode:
+        """The continuity sheet, or the same with what the person asks of it."""
+        row, state = await self._open(episode_id)
+        expect(row.episode, "blocking", "animatic_review")
+        if state.continuity.sheet is not None and not note.strip():
+            raise InvalidInput("Dites ce qu’il faut changer à la fiche", field="note")
+        state.continuity.message = note.strip()
+        state.continuity.wanted = True
+        state.ask("continuity")
+        return await self._save(row, state)
+
     async def launched(self, episode_id: UUID, step: Step) -> models.Episode:
         """Images or clips were asked for: what had stopped them no longer does."""
         row, state = await self._open(episode_id)
@@ -223,7 +242,7 @@ class EpisodeService:
         if step in ("export", "publication"):
             raise InvalidStateTransition("Validez de nouveau l’épisode pour le publier")
         state.ask(step)
-        if step != "shots":
+        if step not in THOUGHT:
             state.done(step)
         return await self._save(row, state)
 

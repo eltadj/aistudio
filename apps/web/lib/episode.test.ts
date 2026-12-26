@@ -150,6 +150,16 @@ describe("where an episode is", () => {
     expect(episodeNext(at({ status: "published", waits: null })).action?.kind).toBe("another");
   });
 
+  it("writes the continuity before drawing, and leaves its remarks to the person", () => {
+    const writing = episodeNext(at({ status: "blocking", doing: "continuity", waits: null }));
+    expect(writing).toMatchObject({ working: true, tab: "storyboard" });
+    expect(writing.left).toMatch(/fiche de continuité/);
+    const asked = at({ status: "blocking", waits: "continuity" });
+    expect(episodeNext(asked).action).toBeUndefined();
+    const problem = { step: "continuity" } as Episode["problem"];
+    expect(episodeNext({ ...asked, problem }).action).toMatchObject({ step: "continuity" });
+  });
+
   it("says what the studio makes for free, and how far it is", () => {
     const film = at({ status: "final_review", doing: "assembly", waits: null, done: 1, total: 3 });
     expect(episodeNext(film)).toMatchObject({ working: true, tab: "montage" });

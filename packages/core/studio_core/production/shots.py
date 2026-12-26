@@ -20,7 +20,7 @@ from studio_core.lab.explorations import Brief, ExplorationService
 from studio_core.logging import get_logger
 from studio_core.production.pictures import key_images
 from studio_core.production.script import episode_row
-from studio_core.production.state import expect, progress
+from studio_core.production.state import BuildState, expect, progress
 
 if TYPE_CHECKING:
     from studio_core.deps import StudioDeps
@@ -121,6 +121,7 @@ async def edit_shot(
     )
     if after == before and view == _AS_IT_WAS:
         return shot
+    _off_the_sheet(row.episode, before, after)
     shot.shot_ir = after.model_dump(mode="json")
     shot.ir_version += 1
     await session.flush()
@@ -128,6 +129,26 @@ async def edit_shot(
     await progress(session, row.episode, row.universe.id)
     log.info("shot.edited", shot=shot.key, version=shot.ir_version, fields=sorted(given))
     return shot
+
+
+def _off_the_sheet(episode: models.Episode, before: ShotIR, after: ShotIR) -> None:
+    """What the continuity sheet said of the gesture, or of what is behind, no longer holds once
+    a person has written another one or moved the camera: the shot itself says it."""
+    state = BuildState.read(episode)
+    sheet = state.continuity.sheet
+    line = None if sheet is None else sheet.shot(after.shot_id)
+    if sheet is None or line is None:
+        return
+    gone: dict[str, str] = {}
+    if (before.description, before.placements) != (after.description, after.placements):
+        gone["action"] = ""
+    if before.camera != after.camera:
+        gone["behind"] = ""
+    if gone:
+        now = line.model_copy(update=gone)
+        lines = [now if s.shot_id == now.shot_id else s for s in sheet.shots]
+        state.continuity.sheet = sheet.model_copy(update={"shots": lines})
+        state.write(episode)
 
 
 async def _moved(

@@ -175,6 +175,11 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   What every new video asks for (one hand, one light, a sharp set; ST-39) is worded once, in `references` of `config/lab_presets.yaml`. A clip already launched keeps `rules-1` and its shots until it is filmed again
   (`compile_unit(renew=True)`, `EpisodeCompiler.renewed`, `ClipOut.next`, screen `production/next-take.tsx`); storyboard images stay in
   `rules-1`. The optional last image is not built: its trial (four, `config/evals/dialogue.yaml`) needs the creator's budget first.
+- Continuity (ST-44 to ST-49, ADR 0023): what stays the same from shot to shot is written once, before any drawing: `ContinuitySheet`
+  (`ir/continuity.py`: looks, rooms, one line per shot), by `agents/continuity.py` (`production.write_continuity`), refused by the pure pass
+  `compiler/continuity.py` when it has a hole, kept in `episodes.build` (`BuildState.continuity`; an episode without one works as before).
+  `production/continuity.py` (`ContinuityService`) writes, edits and answers its notes; a `ContinuityNote` that `stops()` holds the episode
+  until a person mends it or says « C’est voulu ». Screen `production/continuity-sheet.tsx`, `continuity-notes.tsx`, words `lib/continuity.ts`.
 - Orchestration (M5, ADR 0014): `EpisodeBuildWorkflow` and `GenerateUnitWorkflow` (`services/worker/workflows`) hold no
   state: they read the database and end when only a person can go on; a decision commits, then wakes them
   (`services/api/studio.py`: `wake`, `nudge`). `production/situation.py` says what an episode does or waits for,

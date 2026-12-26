@@ -58,6 +58,8 @@ export type Framing =
  */
 export interface StudioIR {
   CapsuleManifest?: CapsuleManifest;
+  ContinuityNote?: ContinuityNote;
+  ContinuitySheet?: ContinuitySheet;
   Defect?: Defect;
   EntityProfile?: EntityProfile;
   GenerationSpec?: GenerationSpec;
@@ -109,6 +111,98 @@ export interface ReferenceItem {
   reason: string;
   role: RefRole;
   sha256: string;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "ContinuityNote".
+ */
+export interface ContinuityNote {
+  at_s?: number | null;
+  entity?: EntityRef | null;
+  fix?: string;
+  ir_version?: "1";
+  look_id?: string | null;
+  note_id: string;
+  said: string;
+  severity: "low" | "medium" | "high" | "blocker";
+  shots: string[];
+  topic:
+    | "clothes"
+    | "shoes"
+    | "hair"
+    | "face"
+    | "jewellery"
+    | "hands"
+    | "props"
+    | "room"
+    | "light"
+    | "action"
+    | "story"
+    | "drawing"
+    | "sound"
+    | "rhythm";
+  verdict?: "contradiction" | "uncertain";
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "ContinuitySheet".
+ */
+export interface ContinuitySheet {
+  ir_version?: "1";
+  looks: Look[];
+  rooms: RoomPlan[];
+  shots: ShotSheet[];
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "Look".
+ */
+export interface Look {
+  clothes: string;
+  entity: EntityRef;
+  hair?: string;
+  ir_version?: "1";
+  jewellery?: string;
+  look_id: string;
+  name: string;
+  outfit?: string | null;
+  pictured?: boolean;
+  shoes?: string;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "RoomPlan".
+ */
+export interface RoomPlan {
+  ir_version?: "1";
+  layout: string;
+  place: EntityRef;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "ShotSheet".
+ */
+export interface ShotSheet {
+  action?: string;
+  behind?: string;
+  change?: "none" | "shown" | "ellipsis" | "story";
+  hands?: Hands[];
+  ir_version?: "1";
+  light?: string;
+  looks?: string[];
+  shot_id: string;
+  things?: string;
+  why?: string;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "Hands".
+ */
+export interface Hands {
+  ends?: string;
+  entity: EntityRef;
+  ir_version?: "1";
+  opens?: string;
 }
 /**
  * This interface was referenced by `StudioIR`'s JSON-Schema

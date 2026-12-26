@@ -22,6 +22,7 @@ from services.api.schemas import (
 from studio_core.assets.capsules import CapsuleStatus
 from studio_core.compiler.references import UnitReferencePlan
 from studio_core.db import models
+from studio_core.ir.continuity import ContinuityNote, ContinuitySheet
 from studio_core.ir.generation import Aspect
 from studio_core.ir.lab import ReferenceOverride, Region
 from studio_core.ir.prompt import PromptDoc
@@ -33,15 +34,18 @@ from studio_core.lab.references import tags_by_asset
 from studio_core.ledger.lint.base import LintFinding
 from studio_core.production.adoption import Misfit
 from studio_core.production.compile import CompiledUnit
+from studio_core.production.continuity import Dressed
 from studio_core.production.repair_plan import RepairOperator
 from studio_core.production.repairs import RepairOption
 from studio_core.production.situation import Situation, Wait
 from studio_core.production.state import (
     BuildProblem,
     BuildState,
+    Continuity,
     Contradiction,
     EpisodeStatus,
     Step,
+    stops,
 )
 from studio_core.production.steps import Launchable, StepPlan
 from studio_core.production.take_state import TakeStatus
@@ -351,6 +355,58 @@ class StoryboardOut(BaseModel):
     findings: list[LintFinding] = Field(description="What the rules say of the whole list")
     lab_model: str = Field(description="The image model that draws")
     lengths: ShotLengthsOut
+
+
+# ------------------------------------------------------------------ continuity
+class ContinuityNoteOut(BaseModel):
+    """Something that does not follow from one shot to the next."""
+
+    note: ContinuityNote
+    blocking: bool = Field(description="The episode waits for a person's answer to it")
+    intended: bool = Field(description="A person said it is meant to be so")
+
+    @classmethod
+    def of(cls, note: ContinuityNote, continuity: Continuity) -> ContinuityNoteOut:
+        intended = note.note_id in continuity.intended
+        return cls(note=note, blocking=stops(note) and not intended, intended=intended)
+
+
+class OutfitChoiceOut(BaseModel):
+    slug: str
+    name: str
+
+
+class DressedOut(BaseModel):
+    """Somebody the sheet dresses, and the outfits an approved image shows them in."""
+
+    entity_id: UUID
+    slug: str
+    name: str
+    outfits: list[OutfitChoiceOut] = Field(description="Beyond their usual clothes")
+
+    @classmethod
+    def of(cls, person: Dressed) -> DressedOut:
+        return cls(
+            entity_id=person.entity.entity_id,
+            slug=person.entity.slug,
+            name=person.name,
+            outfits=[OutfitChoiceOut(slug=s, name=n) for s, n in person.outfits.items()],
+        )
+
+
+class ContinuityOut(BaseModel):
+    """What stays the same from one shot to the next (ADR 0023)."""
+
+    wanted: bool = Field(description="Nothing is drawn before the sheet, unless a person says so")
+    writing: bool
+    sheet: ContinuitySheet | None
+    people: list[DressedOut]
+    notes: list[ContinuityNoteOut] = Field(description="What the sheet has to say")
+    waits: bool = Field(description="A person answers before anything is drawn")
+
+
+class NoteAnswerIn(_In):
+    intended: bool = Field(description="« C’est voulu »: it no longer stops the episode")
 
 
 class ShotImageIn(_In):

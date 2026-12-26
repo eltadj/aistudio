@@ -121,6 +121,7 @@ export function waitLabel(waits: Wait | null): string | null {
     answer: "Une question sur le canon",
     script_gate: "Script à approuver",
     shots: "Découpage à lancer",
+    continuity: "Continuité à régler",
     storyboard: "Images à dessiner",
     animatic_gate: "Animatique à approuver",
     clips: "Clips à générer",
@@ -189,6 +190,12 @@ export function episodeNext(e: Episode, ready = 0): EpisodeNext {
         ...working,
         done: "Script approuvé",
         left: "Claude le découpe en plans : cadrage, durée, qui est là.",
+      };
+    case "continuity":
+      return {
+        ...working,
+        done: "Le découpage est prêt",
+        left: "Claude écrit la fiche de continuité : qui porte quoi, où sont les meubles, ce que tient chaque main.",
       };
     case "storyboard":
       return {
@@ -260,6 +267,19 @@ export function episodeNext(e: Episode, ready = 0): EpisodeNext {
         left: "Il reste à le découper en plans.",
         action: { kind: "launch", step: "shots", label: "Découper en plans" },
       };
+    case "continuity":
+      return e.problem?.step === "continuity"
+        ? {
+            ...idle,
+            done: "La fiche de continuité n’a pas pu être écrite",
+            left: "Sans elle, chaque plan invente ses vêtements et ses meubles.",
+            action: { kind: "launch", step: "continuity", label: "Écrire la fiche" },
+          }
+        : {
+            ...idle,
+            done: "La fiche de continuité attend une réponse",
+            left: "Répondez aux remarques en rouge : rien n’est dessiné avant.",
+          };
     case "storyboard":
       return {
         ...idle,

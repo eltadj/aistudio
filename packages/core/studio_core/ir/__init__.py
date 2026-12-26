@@ -13,6 +13,14 @@ from studio_core.ir.base import (
     split_story_pos,
     story_pos,
 )
+from studio_core.ir.continuity import (
+    ContinuityNote,
+    ContinuitySheet,
+    Hands,
+    Look,
+    RoomPlan,
+    ShotSheet,
+)
 from studio_core.ir.generation import (
     GenerationUnitIR,
     ReferenceItem,
@@ -47,6 +55,9 @@ EXPORTED_MODELS: tuple[type[IRModel], ...] = (
     GenerationSpec,
     ReferenceOverride,
     CapsuleManifest,
+    # What keeps an episode the same from one shot to the next (ADR 0023).
+    ContinuitySheet,
+    ContinuityNote,
 )
 
 __all__ = [
@@ -55,6 +66,8 @@ __all__ = [
     "BeatIR",
     "CameraSpec",
     "CapsuleManifest",
+    "ContinuityNote",
+    "ContinuitySheet",
     "Defect",
     "DefectCode",
     "DialogueLine",
@@ -63,7 +76,9 @@ __all__ = [
     "Framing",
     "GenerationSpec",
     "GenerationUnitIR",
+    "Hands",
     "IRModel",
+    "Look",
     "MentionSegment",
     "Placement",
     "Predicate",
@@ -77,9 +92,11 @@ __all__ = [
     "Region",
     "RepairPlan",
     "RepairStep",
+    "RoomPlan",
     "SceneIR",
     "ShotContract",
     "ShotIR",
+    "ShotSheet",
     "SpecReference",
     "StoryIR",
     "StoryTime",

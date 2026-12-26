@@ -32,6 +32,7 @@ from studio_core.perception.identity import Tracker
 from studio_core.perception.speech import Transcriber
 from studio_core.production.adoption import Adoption
 from studio_core.production.compile import EpisodeCompiler
+from studio_core.production.continuity import ContinuityService
 from studio_core.production.enrich import Enrichment
 from studio_core.production.montage import MontageService
 from studio_core.production.notes import TakeNotes
@@ -116,6 +117,9 @@ class StudioDeps(LabDeps):
 
     def shot_lists(self) -> ShotListService:
         return ShotListService(self)
+
+    def continuity(self) -> ContinuityService:
+        return ContinuityService(self)
 
     def storyboards(self, session: AsyncSession) -> StoryboardService:
         return StoryboardService(session, self)

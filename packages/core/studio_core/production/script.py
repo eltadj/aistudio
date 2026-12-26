@@ -26,7 +26,7 @@ from studio_core.agents.production import AgentEstimate, ProductionAgents
 from studio_core.agents.showrunner import Showrunner, WritingTask, Written, cast_of
 from studio_core.agents.structured import EpisodeLLM
 from studio_core.agents.tools import CanonReader
-from studio_core.compiler.lowering import beats_of, check_length
+from studio_core.compiler.lowering import CastEntry, beats_of, check_length
 from studio_core.compiler.script import story_ops
 from studio_core.db import models
 from studio_core.errors import (
@@ -43,6 +43,7 @@ from studio_core.ledger.changesets import ChangeSetService
 from studio_core.ledger.events import EventOp, Retcon, StoredEvent
 from studio_core.ledger.lint.base import LintFinding
 from studio_core.ledger.lint.linter import UniverseLinter
+from studio_core.ledger.lint.render import render_op
 from studio_core.ledger.store import EventStore
 from studio_core.logging import get_logger
 from studio_core.production.state import BuildState, expect
@@ -70,6 +71,18 @@ class EpisodeRow:
     episode: models.Episode
     series: models.Series
     universe: models.Universe
+
+
+def changes_of(story: StoryIR, cast: Mapping[str, CastEntry]) -> dict[str, list[str]]:
+    """What each beat of a script changes in the canon, in words: "Mira wears the raincoat"."""
+    names = {c.ref.entity_id: c.name for c in cast.values()}
+    said: dict[str, list[str]] = {}
+    for op in story_ops(story):
+        beat = str(op.source_ref).removeprefix("script:beat ")
+        said.setdefault(beat, []).append(
+            render_op(op, lambda i: "nobody" if i is None else names.get(i, "somebody"))
+        )
+    return said
 
 
 async def episode_row(session: AsyncSession, episode_id: UUID, *, lock: bool = False) -> EpisodeRow:

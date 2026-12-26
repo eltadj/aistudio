@@ -102,6 +102,12 @@ def _angle(shot: ShotIR) -> str:
     return ", ".join(parts)
 
 
+def camera_words(shot: ShotIR) -> str:
+    """How a shot is framed, for somebody who reads the list: "medium shot, left profile"."""
+    move = "" if shot.camera.move == "static" else _human(shot.camera.move)
+    return ", ".join(p for p in (_human(shot.camera.framing), _angle(shot), move) if p)
+
+
 def _look_of(shot: ShotIR, entity: EntityRef, words: UnitWords) -> str:
     """What the contract wants seen: "wearing yellow raincoat, bandage on the left hand"."""
     said = []

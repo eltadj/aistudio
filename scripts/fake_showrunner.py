@@ -186,6 +186,72 @@ def lower_story(call: LLMCall) -> dict[str, Any]:
     return {"shots": shots}
 
 
+NIGHTGOWN = "chemise de nuit"  # no approved image shows it: the studio says so, and stops
+
+
+def write_continuity(call: LLMCall) -> dict[str, Any]:
+    """Everybody in the outfit the canon gives them, the same from the first shot to the last."""
+    who, rest = call.prompt.split("Who is seen (use these slugs):", 1)[1].split("\nPlaces:", 1)
+    places, shots = rest.split("The script and its shots:", 1)
+    note = re.search(r"^They ask: (.*)", shots, re.M)
+    found = re.findall(r"^- (\S+?): ([^,\n]+).*\n+ *approved outfits: (.*)", who, re.M)
+    people = [(slug, name) for slug, name, _ in found]
+    approved = {slug: re.findall(r"(\S+) \(", outfits) for slug, _, outfits in found}
+    script = shots.split("\nThe sheet the creator has now:")[0].split("\nWrite:\n")[0]
+    listed = re.split(r"\n(?=\[ep\d+)", script)[1:]
+    looks: dict[tuple[str, str], dict[str, Any]] = {}
+
+    def dressed(slug: str, outfit: str) -> str:
+        name = dict(people)[slug]
+        known = looks.setdefault(
+            (slug, outfit),
+            {
+                "id": f"{slug}-{outfit}",
+                "who": slug,
+                "name": f"{name}, chemise de nuit" if outfit == "missing" else f"{name}, au lavoir",
+                "outfit": outfit,
+                "clothes": f"the clothes of {name}" + (f", {note.group(1)}" if note else ""),
+                "shoes": "bare feet" if outfit == "missing" else "white trainers",
+                "hair": "loose",
+                "jewellery": "none",
+            },
+        )
+        return str(known["id"])
+
+    lines = []
+    for shot in listed:
+        shot_id = re.match(r"\[(\S+?)\]", shot).group(1)  # type: ignore[union-attr]
+        seen = []
+        for slug, words in re.findall(r"^- (\S+?)(?: at |: |$)(.*)", shot, re.M):
+            if slug in dict(people):
+                told = re.search(r"the canon says they wear (\S+?)\)", words)
+                worn = told.group(1) if told and told.group(1) in approved[slug] else "usual"
+                bare = slug == people[0][0] and NIGHTGOWN in call.prompt
+                seen.append(dressed(slug, "missing" if bare else worn))
+        lines.append(
+            {
+                "shot": shot_id,
+                "looks": seen,
+                "hands": [],
+                "things": "a warm letter in the drum",
+                "light": "night, the tubes of the ceiling",
+                "behind": "the machines along the back wall, the door on the right",
+                "action": "they turn their head to the machine, then lean over it",
+                "change": "none",
+                "why": "",
+            }
+        )
+    return {
+        "looks": list(looks.values()),
+        "rooms": [
+            {"place": slug, "layout": "the machines along the back wall, the door on the right"}
+            for slug in re.findall(r"^- (\S+?): ", places, re.M)
+        ],
+        "shots": lines,
+        "problems": [],
+    }
+
+
 def judge(call: LLMCall) -> dict[str, Any]:
     """The rules Claude reads: nothing breaks them, unless the text says `INTERDIT`."""
     excerpt = call.prompt.partition("Excerpt:")[2]
@@ -236,6 +302,7 @@ def with_showrunner(llm: FakeLLM) -> FakeLLM:
     llm.on(purpose="production.write_story", respond=write_story)
     llm.on(purpose="production.talk", respond=talk)
     llm.on(purpose="production.lower_story", respond=lower_story)
+    llm.on(purpose="production.write_continuity", respond=write_continuity)
     llm.on(purpose="production.judge_clip", respond=judge_clip)
     llm.responders.append(lambda call: judge(call) if call.purpose.startswith("lint.") else None)
     return llm

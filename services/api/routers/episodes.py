@@ -30,7 +30,10 @@ from services.api.production_schemas import (
     CaptionOut,
     ClipOut,
     ClipsOut,
+    ContinuityNoteOut,
+    ContinuityOut,
     CutOut,
+    DressedOut,
     EpisodeCardOut,
     EpisodeCostOut,
     EpisodeIn,
@@ -42,6 +45,7 @@ from services.api.production_schemas import (
     MontageOut,
     MontagePatch,
     NextTakeOut,
+    NoteAnswerIn,
     OpeningOut,
     ProductionJobOut,
     ProposedReferenceOut,
@@ -71,6 +75,7 @@ from studio_core.lab.generations import FROM_TAKE
 from studio_core.lab.orchestration import CANCEL_SIGNAL, episode_build_workflow_id
 from studio_core.ledger.branches import BranchService
 from studio_core.production.build import EpisodeBuild
+from studio_core.production.continuity import SheetChanges
 from studio_core.production.episodes import EpisodeService
 from studio_core.production.montage import OPENINGS
 from studio_core.production.pictures import STORYBOARD, key_images, marked, output_files
@@ -527,6 +532,72 @@ async def get_storyboard(episode_id: UUID, session: SessionDep, deps: StudioDep)
         lab_model=model.label,
         lengths=ShotLengthsOut.model_validate(lengths, from_attributes=True),
     )
+
+
+# ------------------------------------------------------------------ continuity
+async def _continuity(session: AsyncSession, deps: StudioDeps, episode_id: UUID) -> ContinuityOut:
+    e = (await episode_row(session, episode_id)).episode
+    state = BuildState.read(e)
+    known, service = state.continuity, deps.continuity()
+    shots = await deps.shot_lists().shots(session, episode_id)
+    people = [] if known.sheet is None else await service.people(session, episode_id)
+    return ContinuityOut(
+        wanted=known.wanted,
+        writing="continuity" in state.asked,
+        sheet=known.sheet,
+        people=[DressedOut.of(p) for p in people],
+        notes=[ContinuityNoteOut.of(n, known) for n in service.notes(known, shots)],
+        waits=known.stopped and "continuity" not in state.asked,
+    )
+
+
+@router.get("/episodes/{episode_id}/continuity", response_model=ContinuityOut)
+async def get_continuity(episode_id: UUID, session: SessionDep, deps: StudioDep) -> ContinuityOut:
+    """The continuity sheet: who wears what, how each room is laid out, what each shot opens and
+    ends on, and what does not follow."""
+    return await _continuity(session, deps, episode_id)
+
+
+@router.patch("/episodes/{episode_id}/continuity", response_model=ContinuityOut)
+async def edit_continuity(
+    episode_id: UUID,
+    body: SheetChanges,
+    session: SessionDep,
+    deps: StudioDep,
+    launcher: LauncherDep,
+    user: HumanDep,
+) -> ContinuityOut:
+    """A person changes lines of the sheet, for free. Images and clips made from another version
+    of those lines are to be made again; nothing is launched."""
+    await deps.continuity().edit(session, episode_id, body)
+    await nudge(session, launcher, (await episode_row(session, episode_id)).episode)
+    return await _continuity(session, deps, episode_id)
+
+
+@router.put("/episodes/{episode_id}/continuity/notes/{note_id}", response_model=ContinuityOut)
+async def answer_note(
+    episode_id: UUID,
+    note_id: str,
+    body: NoteAnswerIn,
+    session: SessionDep,
+    deps: StudioDep,
+    launcher: LauncherDep,
+    user: HumanDep,
+) -> ContinuityOut:
+    """« C’est voulu », or that answer taken back."""
+    await deps.continuity().answer(session, episode_id, note_id, intended=body.intended, by=user)
+    await nudge(session, launcher, (await episode_row(session, episode_id)).episode)
+    return await _continuity(session, deps, episode_id)
+
+
+@router.delete("/episodes/{episode_id}/continuity", response_model=ContinuityOut)
+async def without_continuity(
+    episode_id: UUID, session: SessionDep, deps: StudioDep, launcher: LauncherDep, user: HumanDep
+) -> ContinuityOut:
+    """Goes on without the sheet that could not be written."""
+    await deps.continuity().without(session, episode_id)
+    await nudge(session, launcher, (await episode_row(session, episode_id)).episode)
+    return await _continuity(session, deps, episode_id)
 
 
 async def _episode_of(session: AsyncSession, shot: models.Shot) -> EpisodeRow:

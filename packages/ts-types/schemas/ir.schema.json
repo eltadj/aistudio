@@ -183,6 +183,146 @@
       "title": "CapsuleManifest",
       "type": "object"
     },
+    "ContinuityNote": {
+      "additionalProperties": false,
+      "properties": {
+        "at_s": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "entity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EntityRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fix": {
+          "default": "",
+          "type": "string"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "look_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "note_id": {
+          "type": "string"
+        },
+        "said": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "blocker"
+          ],
+          "type": "string"
+        },
+        "shots": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "topic": {
+          "enum": [
+            "clothes",
+            "shoes",
+            "hair",
+            "face",
+            "jewellery",
+            "hands",
+            "props",
+            "room",
+            "light",
+            "action",
+            "story",
+            "drawing",
+            "sound",
+            "rhythm"
+          ],
+          "type": "string"
+        },
+        "verdict": {
+          "default": "contradiction",
+          "enum": [
+            "contradiction",
+            "uncertain"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "note_id",
+        "topic",
+        "severity",
+        "shots",
+        "said"
+      ],
+      "title": "ContinuityNote",
+      "type": "object"
+    },
+    "ContinuitySheet": {
+      "additionalProperties": false,
+      "properties": {
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "looks": {
+          "items": {
+            "$ref": "#/$defs/Look"
+          },
+          "type": "array"
+        },
+        "rooms": {
+          "items": {
+            "$ref": "#/$defs/RoomPlan"
+          },
+          "type": "array"
+        },
+        "shots": {
+          "items": {
+            "$ref": "#/$defs/ShotSheet"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "looks",
+        "rooms",
+        "shots"
+      ],
+      "title": "ContinuitySheet",
+      "type": "object"
+    },
     "Defect": {
       "additionalProperties": false,
       "properties": {
@@ -604,6 +744,89 @@
         "shots"
       ],
       "title": "GenerationUnitIR",
+      "type": "object"
+    },
+    "Hands": {
+      "additionalProperties": false,
+      "properties": {
+        "ends": {
+          "default": "",
+          "type": "string"
+        },
+        "entity": {
+          "$ref": "#/$defs/EntityRef"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "opens": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "title": "Hands",
+      "type": "object"
+    },
+    "Look": {
+      "additionalProperties": false,
+      "properties": {
+        "clothes": {
+          "type": "string"
+        },
+        "entity": {
+          "$ref": "#/$defs/EntityRef"
+        },
+        "hair": {
+          "default": "",
+          "type": "string"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "jewellery": {
+          "default": "",
+          "type": "string"
+        },
+        "look_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "outfit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "pictured": {
+          "default": true,
+          "type": "boolean"
+        },
+        "shoes": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "look_id",
+        "entity",
+        "name",
+        "clothes"
+      ],
+      "title": "Look",
       "type": "object"
     },
     "MentionSegment": {
@@ -1098,6 +1321,28 @@
       "title": "RepairStep",
       "type": "object"
     },
+    "RoomPlan": {
+      "additionalProperties": false,
+      "properties": {
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "layout": {
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/$defs/EntityRef"
+        }
+      },
+      "required": [
+        "place",
+        "layout"
+      ],
+      "title": "RoomPlan",
+      "type": "object"
+    },
     "SceneIR": {
       "additionalProperties": false,
       "properties": {
@@ -1237,6 +1482,68 @@
         "description"
       ],
       "title": "ShotIR",
+      "type": "object"
+    },
+    "ShotSheet": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "default": "",
+          "type": "string"
+        },
+        "behind": {
+          "default": "",
+          "type": "string"
+        },
+        "change": {
+          "default": "none",
+          "enum": [
+            "none",
+            "shown",
+            "ellipsis",
+            "story"
+          ],
+          "type": "string"
+        },
+        "hands": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Hands"
+          },
+          "type": "array"
+        },
+        "ir_version": {
+          "const": "1",
+          "default": "1",
+          "type": "string"
+        },
+        "light": {
+          "default": "",
+          "type": "string"
+        },
+        "looks": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "shot_id": {
+          "type": "string"
+        },
+        "things": {
+          "default": "",
+          "type": "string"
+        },
+        "why": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "shot_id"
+      ],
+      "title": "ShotSheet",
       "type": "object"
     },
     "SpecReference": {
@@ -1407,6 +1714,12 @@
   "properties": {
     "CapsuleManifest": {
       "$ref": "#/$defs/CapsuleManifest"
+    },
+    "ContinuityNote": {
+      "$ref": "#/$defs/ContinuityNote"
+    },
+    "ContinuitySheet": {
+      "$ref": "#/$defs/ContinuitySheet"
     },
     "Defect": {
       "$ref": "#/$defs/Defect"

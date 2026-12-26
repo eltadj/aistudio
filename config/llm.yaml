@@ -87,3 +87,5 @@ production:
     lower_story: { agent: cinematographer, max_tokens: 16000, effort: medium }
     # M6-03: the questions of a clip's contract, on a few of its images. Once per clip.
     judge_clip: { agent: qc_judge, max_tokens: 6000, effort: medium }
+    # ST-44: the continuity sheet of a shot list, once, before anything is drawn.
+    write_continuity: { agent: continuity, max_tokens: 20000, effort: high }

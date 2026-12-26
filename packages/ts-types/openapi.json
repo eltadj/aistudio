@@ -1027,6 +1027,7 @@
             "enum": [
               "script",
               "shots",
+              "continuity",
               "storyboard",
               "animatic",
               "clips",
@@ -3926,6 +3927,236 @@
         "title": "ConflictCard",
         "type": "object"
       },
+      "ContinuityNote": {
+        "additionalProperties": false,
+        "properties": {
+          "at_s": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At S"
+          },
+          "entity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fix": {
+            "default": "",
+            "title": "Fix",
+            "type": "string"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "look_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Look Id"
+          },
+          "note_id": {
+            "title": "Note Id",
+            "type": "string"
+          },
+          "said": {
+            "title": "Said",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "blocker"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "shots": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Shots",
+            "type": "array"
+          },
+          "topic": {
+            "enum": [
+              "clothes",
+              "shoes",
+              "hair",
+              "face",
+              "jewellery",
+              "hands",
+              "props",
+              "room",
+              "light",
+              "action",
+              "story",
+              "drawing",
+              "sound",
+              "rhythm"
+            ],
+            "title": "Topic",
+            "type": "string"
+          },
+          "verdict": {
+            "default": "contradiction",
+            "enum": [
+              "contradiction",
+              "uncertain"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note_id",
+          "topic",
+          "severity",
+          "shots",
+          "said"
+        ],
+        "title": "ContinuityNote",
+        "type": "object"
+      },
+      "ContinuityNoteOut": {
+        "description": "Something that does not follow from one shot to the next.",
+        "properties": {
+          "blocking": {
+            "description": "The episode waits for a person's answer to it",
+            "title": "Blocking",
+            "type": "boolean"
+          },
+          "intended": {
+            "description": "A person said it is meant to be so",
+            "title": "Intended",
+            "type": "boolean"
+          },
+          "note": {
+            "$ref": "#/components/schemas/ContinuityNote"
+          }
+        },
+        "required": [
+          "note",
+          "blocking",
+          "intended"
+        ],
+        "title": "ContinuityNoteOut",
+        "type": "object"
+      },
+      "ContinuityOut": {
+        "description": "What stays the same from one shot to the next (ADR 0023).",
+        "properties": {
+          "notes": {
+            "description": "What the sheet has to say",
+            "items": {
+              "$ref": "#/components/schemas/ContinuityNoteOut"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/DressedOut"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "sheet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContinuitySheet"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waits": {
+            "description": "A person answers before anything is drawn",
+            "title": "Waits",
+            "type": "boolean"
+          },
+          "wanted": {
+            "description": "Nothing is drawn before the sheet, unless a person says so",
+            "title": "Wanted",
+            "type": "boolean"
+          },
+          "writing": {
+            "title": "Writing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "wanted",
+          "writing",
+          "sheet",
+          "people",
+          "notes",
+          "waits"
+        ],
+        "title": "ContinuityOut",
+        "type": "object"
+      },
+      "ContinuitySheet": {
+        "additionalProperties": false,
+        "properties": {
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "looks": {
+            "items": {
+              "$ref": "#/components/schemas/Look"
+            },
+            "title": "Looks",
+            "type": "array"
+          },
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/RoomPlan"
+            },
+            "title": "Rooms",
+            "type": "array"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/ShotSheet"
+            },
+            "title": "Shots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "looks",
+          "rooms",
+          "shots"
+        ],
+        "title": "ContinuitySheet",
+        "type": "object"
+      },
       "Contradiction": {
         "description": "What the creator asked goes against the canon: the showrunner says so, and offers two\nways out instead of a script.",
         "properties": {
@@ -4787,6 +5018,40 @@
           }
         },
         "title": "DraftPatch",
+        "type": "object"
+      },
+      "DressedOut": {
+        "description": "Somebody the sheet dresses, and the outfits an approved image shows them in.",
+        "properties": {
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outfits": {
+            "description": "Beyond their usual clothes",
+            "items": {
+              "$ref": "#/components/schemas/services__api__production_schemas__OutfitChoiceOut"
+            },
+            "title": "Outfits",
+            "type": "array"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "slug",
+          "name",
+          "outfits"
+        ],
+        "title": "DressedOut",
         "type": "object"
       },
       "Emotion": {
@@ -5662,6 +5927,7 @@
                   "answer",
                   "script_gate",
                   "shots",
+                  "continuity",
                   "storyboard",
                   "animatic_gate",
                   "clips",
@@ -5898,6 +6164,7 @@
                 "enum": [
                   "script",
                   "shots",
+                  "continuity",
                   "storyboard",
                   "animatic",
                   "clips",
@@ -6051,6 +6318,7 @@
                   "answer",
                   "script_gate",
                   "shots",
+                  "continuity",
                   "storyboard",
                   "animatic_gate",
                   "clips",
@@ -8939,6 +9207,62 @@
         "title": "GoldenRecordOut",
         "type": "object"
       },
+      "Hands": {
+        "additionalProperties": false,
+        "properties": {
+          "ends": {
+            "default": "",
+            "title": "Ends",
+            "type": "string"
+          },
+          "entity": {
+            "$ref": "#/components/schemas/EntityRef"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "opens": {
+            "default": "",
+            "title": "Opens",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity"
+        ],
+        "title": "Hands",
+        "type": "object"
+      },
+      "HandsChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "ends": {
+            "maxLength": 600,
+            "title": "Ends",
+            "type": "string"
+          },
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "opens": {
+            "maxLength": 600,
+            "title": "Opens",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "opens",
+          "ends"
+        ],
+        "title": "HandsChanges",
+        "type": "object"
+      },
       "HealthReport": {
         "properties": {
           "checks": {
@@ -10321,6 +10645,82 @@
         "title": "LimitsOut",
         "type": "object"
       },
+      "LineChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "maxLength": 1500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "behind": {
+            "anyOf": [
+              {
+                "maxLength": 1500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Behind"
+          },
+          "hands": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HandsChanges"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hands"
+          },
+          "light": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Light"
+          },
+          "shot_id": {
+            "title": "Shot Id",
+            "type": "string"
+          },
+          "things": {
+            "anyOf": [
+              {
+                "maxLength": 1500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Things"
+          }
+        },
+        "required": [
+          "shot_id"
+        ],
+        "title": "LineChanges",
+        "type": "object"
+      },
       "LineIn": {
         "additionalProperties": false,
         "properties": {
@@ -10980,6 +11380,158 @@
           "directions"
         ],
         "title": "LocationDirectionsOut",
+        "type": "object"
+      },
+      "Look": {
+        "additionalProperties": false,
+        "properties": {
+          "clothes": {
+            "title": "Clothes",
+            "type": "string"
+          },
+          "entity": {
+            "$ref": "#/components/schemas/EntityRef"
+          },
+          "hair": {
+            "default": "",
+            "title": "Hair",
+            "type": "string"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "jewellery": {
+            "default": "",
+            "title": "Jewellery",
+            "type": "string"
+          },
+          "look_id": {
+            "title": "Look Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outfit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outfit"
+          },
+          "pictured": {
+            "default": true,
+            "title": "Pictured",
+            "type": "boolean"
+          },
+          "shoes": {
+            "default": "",
+            "title": "Shoes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "look_id",
+          "entity",
+          "name",
+          "clothes"
+        ],
+        "title": "Look",
+        "type": "object"
+      },
+      "LookChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "clothes": {
+            "anyOf": [
+              {
+                "maxLength": 1500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clothes"
+          },
+          "hair": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hair"
+          },
+          "jewellery": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jewellery"
+          },
+          "look_id": {
+            "title": "Look Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "outfit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outfit"
+          },
+          "shoes": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shoes"
+          }
+        },
+        "required": [
+          "look_id"
+        ],
+        "title": "LookChanges",
         "type": "object"
       },
       "LookOut": {
@@ -11882,6 +12434,21 @@
         "title": "NightIn",
         "type": "object"
       },
+      "NoteAnswerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "intended": {
+            "description": "« C’est voulu »: it no longer stops the episode",
+            "title": "Intended",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "intended"
+        ],
+        "title": "NoteAnswerIn",
+        "type": "object"
+      },
       "NoteIn": {
         "additionalProperties": false,
         "description": "What a person sees wrong: when, where on the image when it is there, and what it should\nbe.",
@@ -11933,32 +12500,6 @@
           "outfit_slug"
         ],
         "title": "OutfitChanged",
-        "type": "object"
-      },
-      "OutfitChoiceOut": {
-        "properties": {
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "slug": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "null: the entity's usual look",
-            "title": "Slug"
-          }
-        },
-        "required": [
-          "slug",
-          "label"
-        ],
-        "title": "OutfitChoiceOut",
         "type": "object"
       },
       "OutputPatch": {
@@ -15046,6 +15587,52 @@
         "title": "Room",
         "type": "object"
       },
+      "RoomChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "layout": {
+            "maxLength": 3000,
+            "minLength": 1,
+            "title": "Layout",
+            "type": "string"
+          },
+          "place_id": {
+            "format": "uuid",
+            "title": "Place Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "place_id",
+          "layout"
+        ],
+        "title": "RoomChanges",
+        "type": "object"
+      },
+      "RoomPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "layout": {
+            "title": "Layout",
+            "type": "string"
+          },
+          "place": {
+            "$ref": "#/components/schemas/EntityRef"
+          }
+        },
+        "required": [
+          "place",
+          "layout"
+        ],
+        "title": "RoomPlan",
+        "type": "object"
+      },
       "RulesIn": {
         "additionalProperties": false,
         "properties": {
@@ -15455,6 +16042,37 @@
           "attrs"
         ],
         "title": "SheetCellOut",
+        "type": "object"
+      },
+      "SheetChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "looks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LookChanges"
+            },
+            "title": "Looks",
+            "type": "array"
+          },
+          "rooms": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RoomChanges"
+            },
+            "title": "Rooms",
+            "type": "array"
+          },
+          "shots": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LineChanges"
+            },
+            "title": "Shots",
+            "type": "array"
+          }
+        },
+        "title": "SheetChanges",
         "type": "object"
       },
       "SheetChoiceIn": {
@@ -16326,6 +16944,78 @@
         "title": "ShotPlaceOut",
         "type": "object"
       },
+      "ShotSheet": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "default": "",
+            "title": "Action",
+            "type": "string"
+          },
+          "behind": {
+            "default": "",
+            "title": "Behind",
+            "type": "string"
+          },
+          "change": {
+            "default": "none",
+            "enum": [
+              "none",
+              "shown",
+              "ellipsis",
+              "story"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "hands": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Hands"
+            },
+            "title": "Hands",
+            "type": "array"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "light": {
+            "default": "",
+            "title": "Light",
+            "type": "string"
+          },
+          "looks": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Looks",
+            "type": "array"
+          },
+          "shot_id": {
+            "title": "Shot Id",
+            "type": "string"
+          },
+          "things": {
+            "default": "",
+            "title": "Things",
+            "type": "string"
+          },
+          "why": {
+            "default": "",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shot_id"
+        ],
+        "title": "ShotSheet",
+        "type": "object"
+      },
       "ShotWindowOut": {
         "properties": {
           "end_s": {
@@ -17116,6 +17806,7 @@
             "enum": [
               "script",
               "shots",
+              "continuity",
               "storyboard",
               "clips"
             ],
@@ -19715,7 +20406,7 @@
         "properties": {
           "choices": {
             "items": {
-              "$ref": "#/components/schemas/OutfitChoiceOut"
+              "$ref": "#/components/schemas/services__api__schemas__OutfitChoiceOut"
             },
             "title": "Choices",
             "type": "array"
@@ -19975,6 +20666,24 @@
         "title": "OpeningOut",
         "type": "object"
       },
+      "services__api__production_schemas__OutfitChoiceOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "OutfitChoiceOut",
+        "type": "object"
+      },
       "services__api__production_schemas__TakeOriginOut": {
         "description": "The exploration of the Lab a take was adopted from.",
         "properties": {
@@ -20062,6 +20771,32 @@
           "left_out"
         ],
         "title": "OpeningOut",
+        "type": "object"
+      },
+      "services__api__schemas__OutfitChoiceOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the entity's usual look",
+            "title": "Slug"
+          }
+        },
+        "required": [
+          "slug",
+          "label"
+        ],
+        "title": "OutfitChoiceOut",
         "type": "object"
       },
       "services__api__schemas__TakeOriginOut": {
@@ -26221,6 +26956,275 @@
         ]
       }
     },
+    "/api/v1/episodes/{episode_id}/continuity": {
+      "delete": {
+        "description": "Goes on without the sheet that could not be written.",
+        "operationId": "without_continuity_api_v1_episodes__episode_id__continuity_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContinuityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Without Continuity",
+        "tags": [
+          "episodes"
+        ]
+      },
+      "get": {
+        "description": "The continuity sheet: who wears what, how each room is laid out, what each shot opens and\nends on, and what does not follow.",
+        "operationId": "get_continuity_api_v1_episodes__episode_id__continuity_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContinuityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Continuity",
+        "tags": [
+          "episodes"
+        ]
+      },
+      "patch": {
+        "description": "A person changes lines of the sheet, for free. Images and clips made from another version\nof those lines are to be made again; nothing is launched.",
+        "operationId": "edit_continuity_api_v1_episodes__episode_id__continuity_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SheetChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContinuityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Continuity",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/continuity/notes/{note_id}": {
+      "put": {
+        "description": "« C’est voulu », or that answer taken back.",
+        "operationId": "answer_note_api_v1_episodes__episode_id__continuity_notes__note_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContinuityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Answer Note",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
     "/api/v1/episodes/{episode_id}/costs": {
       "get": {
         "description": "The whole episode: what it cost, and what its missing images and clips would.",
@@ -26672,6 +27676,7 @@
               "enum": [
                 "script",
                 "shots",
+                "continuity",
                 "storyboard",
                 "clips"
               ],
@@ -26778,6 +27783,7 @@
               "enum": [
                 "script",
                 "shots",
+                "continuity",
                 "storyboard",
                 "clips"
               ],

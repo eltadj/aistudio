@@ -2,7 +2,7 @@
 M5-03, ADR 0014).
 
     next   read from the database: what can start now, inside `build` of production.yaml
-    think  a step Claude does: the script, the shot list
+    think  a step Claude does: the script, the shot list, the continuity sheet
     make   a step the studio does: the animatic, the montage, the files, the publication
     stop   the person cancels: what waits is given up, what was asked for finishes
 
@@ -83,6 +83,8 @@ class EpisodeBuild:
             case _:
                 return []
         jobs = await self._pictures(s, episode, running)
+        if "continuity" in state.asked:  # nothing new is drawn before it is written
+            return [BuildJob("think", "continuity", "continuity"), *jobs]
         drawing = bool(jobs) or _drawing(running)
         if episode.status in ("blocking", "animatic_review") and not drawing:
             jobs = await self._storyboard(s, row, state, running)
@@ -125,6 +127,8 @@ class EpisodeBuild:
         boards = self.deps.storyboards(s)
         board = await boards.plan(episode.id)
         alone = episode.mode == "autopilot" and state.problem is None
+        if state.continuity.stopped:  # a person answers first
+            return []
         if alone:
             never = await boards.wanted(board, never_asked=True)
             if never and await self._afford(state, "storyboard", total_usd(never), episode.id):
@@ -218,14 +222,22 @@ class EpisodeBuild:
 
     # ------------------------------------------------------------------ steps
     async def think(self, episode_id: UUID, step: Step) -> None:
-        """The script or the shot list. No session is held while Claude thinks; what goes wrong
-        is written for the person, and asked again only by them."""
+        """The script, the shot list or the continuity sheet. No session is held while Claude
+        thinks; what goes wrong is written for the person, and asked again only by them."""
         async with self.deps.db.session() as s:
             row = await episode_row(s, episode_id)
             if step not in BuildState.read(row.episode).asked:
                 return  # cancelled, or an earlier attempt did it
         try:
-            await (self._script(episode_id) if step == "script" else self._shots(episode_id))
+            match step:
+                case "script":
+                    await self._script(episode_id)
+                case "shots":
+                    await self._shots(episode_id)
+                case "continuity":
+                    await self._continuity(episode_id)
+                case _:  # pragma: no cover - the workflow asks what `next` gave it
+                    raise ConfigError(f"nobody thinks about {step!r}")
         except StudioError as exc:
             await self.failed(episode_id, step, exc)
 
@@ -276,6 +288,16 @@ class EpisodeBuild:
                 return
             await lists.record(s, episode_id, made)
             await progress(s, row.episode, row.universe.id)
+
+    async def _continuity(self, episode_id: UUID) -> None:
+        service = self.deps.continuity()
+        written = await service.write(episode_id)
+        async with self.deps.db.session() as s:
+            row = await episode_row(s, episode_id, lock=True)
+            if "continuity" not in BuildState.read(row.episode).asked:
+                log.info("continuity.dropped", episode_id=str(episode_id))
+                return
+            await service.record(s, episode_id, written)
 
     async def make(self, episode_id: UUID, step: Step) -> None:
         """What the studio does itself. It costs nothing, and gives the same thing twice."""

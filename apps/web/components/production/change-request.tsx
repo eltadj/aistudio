@@ -23,6 +23,7 @@ export function ChangeRequest({
   label,
   testId,
   optional = false,
+  initial = "",
   pending,
   error,
   onLaunch,
@@ -39,13 +40,15 @@ export function ChangeRequest({
   label: string;
   testId: string;
   optional?: boolean;
+  /** Words already there, to keep or to change. */
+  initial?: string;
   pending: boolean;
   error: string | null;
   onLaunch: (note: string, usd: number | null, done: () => void) => void;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(initial);
   const settled = useDebounced(note.trim(), 400);
   const estimate = useStepEstimate(episodeId, open ? { step, shots, note: settled } : null);
   const asked = note.trim();
@@ -80,7 +83,7 @@ export function ChangeRequest({
             onLaunch={(usd) =>
               onLaunch(asked, usd, () => {
                 setOpen(false);
-                setNote("");
+                setNote(initial);
               })
             }
           />

@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from scripts.recorded_providers import recorded_claude
 from studio_core.agents.showrunner import PanelAnswer, ShowrunnerAnswer
 from studio_core.agents.structured import estimate_call
+from studio_core.compiler.continuity import SheetDraft
 from studio_core.compiler.lowering import ShotListDraft
 from studio_core.compiler.script import ScriptDraft
 from studio_core.config import load_llm_config
@@ -41,6 +42,7 @@ SCRIPT = {
 }
 CONSTRAINED: list[type[BaseModel]] = [
     ShotListDraft,
+    SheetDraft,
     JudgeAnswer,
     LintVerdict,
     chat.ChatAnswer,
@@ -55,6 +57,8 @@ CONSTRAINED: list[type[BaseModel]] = [
     assist.StyleGuideAnswer,
     assist.RankingAnswer,
 ]
+# Beyond what the API compiles: in the instructions, checked here.
+WRITTEN: list[type[BaseModel]] = [ShowrunnerAnswer, PanelAnswer]
 
 
 def call(**changes: Any) -> LLMCall:
@@ -99,14 +103,14 @@ def claude(*answers: str | tuple[int, str]) -> tuple[AnthropicLLM, list[dict[str
     return AnthropicLLM(client, CONFIG), sent
 
 
-def test_only_the_scripts_are_too_large_for_the_api() -> None:
-    for schema in (ShowrunnerAnswer, PanelAnswer):
+def test_only_the_largest_answers_are_written_in_the_instructions() -> None:
+    for schema in WRITTEN:
         assert not fitted(call(), schema, CONFIG.schemas).constrained, schema.__name__
     for schema in CONSTRAINED:
         assert fitted(call(), schema, CONFIG.schemas) == call(), (schema, shape_of(schema))
     # Every call is above: the actions of the configuration, the Lab's panel, the canon check.
     actions = [*CONFIG.assist.actions, *CONFIG.production.actions, "chat.lab", "lint"]
-    assert len(CONSTRAINED) + 2 == len(actions)
+    assert len(CONSTRAINED) + len(WRITTEN) == len(actions)
 
 
 def test_a_written_schema_says_everything_the_answer_must_follow() -> None:

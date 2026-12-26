@@ -9,12 +9,14 @@ step left there. Everything else is read from the shots, the clips and their gen
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from studio_core.compiler.continuity import missing_outfits
 from studio_core.db import models
 from studio_core.errors import (
     AgentOutputInvalid,
@@ -22,6 +24,7 @@ from studio_core.errors import (
     ProviderError,
     StudioError,
 )
+from studio_core.ir.continuity import ContinuityNote, ContinuitySheet
 from studio_core.ledger.lint.base import LintFinding
 from studio_core.providers.explain import UNEXPLAINED, explain
 from studio_core.realtime import StreamEvent, publish
@@ -30,6 +33,7 @@ Gate = Literal["script", "animatic", "final"]
 Step = Literal[
     "script",
     "shots",
+    "continuity",
     "storyboard",
     "animatic",
     "clips",
@@ -37,6 +41,8 @@ Step = Literal[
     "export",
     "publication",
 ]
+# The steps Claude does: asked for, then done by `EpisodeBuild.think`.
+THOUGHT: frozenset[Step] = frozenset({"script", "shots", "continuity"})
 EpisodeStatus = Literal[
     "draft",
     "planning",
@@ -124,6 +130,43 @@ class Release(BaseModel):
     files: dict[str, UUID] = Field(default_factory=dict)
 
 
+class Continuity(BaseModel):
+    """What keeps the episode the same from one shot to the next (ADR 0023)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    # A sheet was asked for: nothing is drawn until it is there, or a person goes on without it.
+    wanted: bool = False
+    sheet: ContinuitySheet | None = None
+    notes: list[ContinuityNote] = Field(default_factory=list)  # of the sheet
+    message: str = ""  # what the creator asks to change in it
+    # By note: who said it is meant to be so.
+    intended: dict[str, str] = Field(default_factory=dict)
+
+    @property
+    def missing(self) -> bool:
+        return self.wanted and self.sheet is None
+
+    @property
+    def of_sheet(self) -> list[ContinuityNote]:
+        """What the sheet has to say: the clothes nobody has an image of, then what Claude found."""
+        return [] if self.sheet is None else [*missing_outfits(self.sheet), *self.notes]
+
+    @property
+    def stopped(self) -> bool:
+        """Nothing is drawn: the sheet is not there, or it says what a person must settle."""
+        return self.missing or bool(self.blocking(self.of_sheet))
+
+    def blocking(self, notes: Sequence[ContinuityNote]) -> list[ContinuityNote]:
+        """Those that stop the episode until a person has answered."""
+        return [n for n in notes if stops(n) and n.note_id not in self.intended]
+
+
+def stops(note: ContinuityNote) -> bool:
+    """A serious contradiction. A doubt is said, and stops nobody."""
+    return note.verdict == "contradiction" and note.severity in ("high", "blocker")
+
+
 class BuildState(BaseModel):
     """`episodes.build`."""
 
@@ -142,6 +185,7 @@ class BuildState(BaseModel):
     # The script the shots were made from (StoryIR): what is compared when it changes.
     drawn: dict[str, Any] | None = None
     images: dict[str, UUID] = Field(default_factory=dict)  # by shot id: the one a person chose
+    continuity: Continuity = Field(default_factory=Continuity)
     asked: list[Step] = Field(default_factory=list)  # launched by a person, not finished yet
     animatic: str = ""  # the key of the animatic a person watched and approved
     moment: UUID | None = None  # the shot of the strong moment, when a person chose it
@@ -199,8 +243,10 @@ async def progress(session: AsyncSession, episode: models.Episode, universe_id: 
 __all__ = [
     "CLOSED",
     "GATE_OF",
+    "THOUGHT",
     "BuildProblem",
     "BuildState",
+    "Continuity",
     "Contradiction",
     "EpisodeStatus",
     "Gate",
@@ -209,4 +255,5 @@ __all__ = [
     "WayOut",
     "expect",
     "progress",
+    "stops",
 ]

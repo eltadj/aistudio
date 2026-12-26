@@ -14,12 +14,18 @@ import {
   isClosed,
   shotNumber,
 } from "@/lib/episode";
-import { useLaunchStep, useStoryboard } from "@/lib/episode-queries";
+import {
+  useContinuity,
+  useContinuityEdit,
+  useLaunchStep,
+  useStoryboard,
+} from "@/lib/episode-queries";
 import { assetMedia } from "@/lib/lab";
 import { formatDuration } from "@/lib/media";
 import type { SelectedItem } from "@/lib/selection";
 import { useViewer } from "@/lib/viewer";
 import { ChangeRequest } from "./change-request";
+import { ContinuityPanel, ShotContinuity } from "./continuity-sheet";
 import { Findings } from "./findings";
 import { ShotCard } from "./shot-card";
 import { ShotInspector } from "./shot-inspector";
@@ -90,6 +96,8 @@ export function StoryboardTab({
   universeSlug: string | null;
 }) {
   const query = useStoryboard(episode.id, true);
+  const continuity = useContinuity(episode.id);
+  const editSheet = useContinuityEdit(episode.id);
   const redraw = useLaunchStep(episode.id);
   // A link may name the shot to show (`?shot=`); a click then says another.
   const asked = useSearchParams().get("shot");
@@ -159,6 +167,14 @@ export function StoryboardTab({
       {board.animatic && (
         <Animatic film={board.animatic} current={board.animatic_current} aspect={aspect} />
       )}
+      <ContinuityPanel
+        episode={episode}
+        continuity={continuity.data}
+        shots={shots}
+        universeSlug={universeSlug}
+        readOnly={readOnly}
+        onShot={(key) => setPicked(shots.find((s) => s.key === key)?.id ?? null)}
+      />
       <Findings findings={board.findings} label="Remarques sur le découpage" />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <section aria-label="Plans" className="flex min-w-0 flex-col gap-2">
@@ -212,6 +228,15 @@ export function StoryboardTab({
               lengths={board.lengths}
               readOnly={readOnly}
               onOpen={() => openShot(selected.id)}
+              continuity={
+                <ShotContinuity
+                  shotKey={selected.key}
+                  continuity={continuity.data}
+                  readOnly={readOnly}
+                  pending={editSheet.isPending}
+                  onChange={(changes) => editSheet.mutate({ sheet: changes })}
+                />
+              }
             />
           </div>
         )}

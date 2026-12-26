@@ -3,7 +3,7 @@
 import { Box, FlaskConical, Pause, Play, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { MediaCard } from "@/components/media/media-card";
 import { Zoomable } from "@/components/media/zoomable";
 import { AngleControl, ChoiceControl, MetaList, MetaRow } from "@/components/studio/meta-row";
@@ -147,6 +147,7 @@ export function ShotInspector({
   lengths,
   readOnly,
   onOpen,
+  continuity,
 }: {
   episodeId: string;
   universeSlug: string | null;
@@ -157,6 +158,8 @@ export function ShotInspector({
   readOnly: boolean;
   /** Opens the viewer on this shot. */
   onOpen: () => void;
+  /** What the continuity sheet says of it. */
+  continuity?: ReactNode;
 }) {
   const router = useRouter();
   const edit = useEditShot();
@@ -292,6 +295,7 @@ export function ShotInspector({
         readOnly={readOnly}
         onSave={(description) => change({ description })}
       />
+      {continuity}
       <section aria-label="Caméra" aria-busy={edit.isPending || undefined}>
         <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">Caméra</h3>

@@ -64,6 +64,7 @@ class ShotBrief:
     story: StoryIR
     cast: Mapping[str, CastEntry]  # by slug: every entity a shot may show, places included
     style: Mapping[str, Any] = field(default_factory=dict)  # `lab.style.style_facts`
+    changes: Mapping[str, Sequence[str]] = field(default_factory=dict)  # by beat, in words
     marks: Mapping[str, Sequence[str]] = field(default_factory=dict)  # by place: Stage marks
     note: str = ""  # what the creator asks to change in the list they saw
     current: Sequence[ShotIR] = ()  # that list
@@ -117,6 +118,7 @@ class ProductionAgents:
                     "place": placed.beat.location.slug,
                     "marks": list(brief.marks.get(placed.beat.location.slug, ())),
                     "cast": [ref.slug for ref in placed.beat.cast],
+                    "changes": list(brief.changes.get(placed.beat.beat_id, ())),
                     "lines": [
                         {
                             "id": line.line_id,
@@ -223,6 +225,10 @@ class ProductionAgents:
         return cost_of(self.config.price(self.models.for_agent(action.agent)), usage)
 
     # -------------------------------------------------------------- running
+    @property
+    def max_attempts(self) -> int:
+        return self.config.production.max_attempts
+
     def estimate(self, prepared: PreparedCall[Any, Any]) -> AgentEstimate:
         usd = estimate_call(prepared.call, self.config, prepared.schema)
         return AgentEstimate(

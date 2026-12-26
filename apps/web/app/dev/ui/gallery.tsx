@@ -45,6 +45,7 @@ import {
   EpisodeShotsDemo,
   ShotTakesDemo,
 } from "./production-demo";
+import { ContinuityDemo } from "./continuity-demo";
 import { ReviewDemo } from "./review-demo";
 import { ChatCardStatesDemo, ChatConversationDemo } from "./chat-demo";
 import { ImageModelDemo } from "./image-model-demo";
@@ -894,6 +895,14 @@ export function Gallery() {
         note="Un plan à dessiner, en cours, dessiné, dépassé par une correction, refusé ; ses références, dont une choisie ; un clip à générer, en cours, à regarder, choisi, en échec."
       >
         <EpisodeShotsDemo />
+      </Section>
+
+      <Section
+        id="continuity"
+        title="Épisode : continuité"
+        note="La fiche en cours d’écriture, manquante, écrite et modifiable sur place ; les remarques : celles qui arrêtent l’épisode, celles à vérifier, celle à laquelle la personne a répondu « c’est voulu »."
+      >
+        <ContinuityDemo />
       </Section>
 
       <Section

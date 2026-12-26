@@ -1005,6 +1005,25 @@ class StageConfig(BaseModel):
         return self
 
 
+class SameMovesConfig(BaseModel):
+    """When the same camera move again and again is worth a remark."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    least_shots: int = Field(ge=2)
+    same_at_most: float = Field(gt=0, le=1)  # part of the shots with the same move
+
+
+class ContinuityConfig(BaseModel):
+    """What keeps an episode the same from one shot to the next (ADR 0023)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    references: int = Field(ge=0, le=20)  # official images shown with the sheet and the checks
+    reference_side_px: int = Field(ge=128, le=1568)
+    moves: SameMovesConfig
+
+
 class ProductionConfig(BaseModel):
     """How an episode is compiled and made (production.yaml)."""
 
@@ -1017,6 +1036,7 @@ class ProductionConfig(BaseModel):
     units: UnitsConfig
     references: UnitReferencesConfig
     storyboard: StoryboardConfig
+    continuity: ContinuityConfig
     stage: StageConfig
     post: PostConfig
     enrich: EnrichConfig
@@ -1112,7 +1132,7 @@ class ChatConfig(BaseModel):
     outputs_per_variant: int = Field(ge=1, le=10)
 
 
-ProductionAction = Literal["write_story", "lower_story", "talk", "judge_clip"]
+ProductionAction = Literal["write_story", "lower_story", "talk", "judge_clip", "write_continuity"]
 
 
 class ContextPackConfig(BaseModel):
