@@ -8,7 +8,7 @@ light of the scene, the art direction."""
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
@@ -17,8 +17,10 @@ from uuid import UUID
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, TemplateNotFound
 
 from studio_core.compiler.contracts import condition_words
+from studio_core.compiler.sheet_words import SheetWords, sheet_words
 from studio_core.errors import ConfigError
 from studio_core.ir.base import EntityRef
+from studio_core.ir.continuity import ContinuitySheet
 from studio_core.ir.generation import GenerationUnitIR
 from studio_core.ir.shot import ShotIR
 from studio_core.providers.base import ResolvedReferences
@@ -57,6 +59,7 @@ class UnitWords:
     opens: bool = False  # each shot opens on its key image, instead of taking its framing (ST-37)
     one_drawing: str = ""  # said of people and set when no key image shows them (ST-39)
     sharp_set: str = ""
+    sheet: ContinuitySheet | None = None  # what stays the same from shot to shot (ST-45)
     carries_on: bool = False  # a film goes on: its key image says how it is drawn, not where it is
 
     def name(self, entity: EntityRef) -> str:
@@ -78,6 +81,7 @@ class TimedShot:
     sides: tuple[str, ...] = ()  # who is to the left of whom when it opens
     speaks: bool = False  # the lips of somebody on screen are seen saying something
     listens: bool = False  # somebody else is on screen meanwhile
+    sheet: SheetWords | None = None  # its line of the continuity sheet
 
     @property
     def on_screen(self) -> frozenset[EntityRef]:
@@ -108,17 +112,23 @@ def camera_words(shot: ShotIR) -> str:
     return ", ".join(p for p in (_human(shot.camera.framing), _angle(shot), move) if p)
 
 
-def _look_of(shot: ShotIR, entity: EntityRef, words: UnitWords) -> str:
+def _look_of(
+    shot: ShotIR, entity: EntityRef, words: UnitWords, sheet: SheetWords | None = None
+) -> str:
     """What the contract wants seen: "wearing yellow raincoat, bandage on the left hand"."""
     said = []
     for p in shot.contract.invariants:
         if p.subject != entity:
             continue
         if p.kind == "wears":
+            if sheet is not None:  # it says it, head to toe
+                continue
             said.append(f"wearing {words.thing(p.value)}")
         elif p.kind == "condition":
             said.append(condition_words(p.value))
         elif p.kind == "holds" and p.severity != "low":
+            if sheet is not None and entity.entity_id in sheet.held_by:
+                continue
             said.append(f"holding {words.thing(p.value)}")
     return ", ".join(said)
 
@@ -182,8 +192,9 @@ def timeline(
         looks = []
         seen = {p.entity.entity_id for p in shot.placements}
         heard = [line.speaker.entity_id for line in shot.dialogue]
+        sheet = None if words.sheet is None else sheet_words(words.sheet, shot, words.name)
         for ref in dict.fromkeys(p.entity for p in shot.placements):
-            look = _look_of(shot, ref, words)
+            look = _look_of(shot, ref, words, sheet)
             if known.get(ref.entity_id, "") != look:
                 looks.append(f"{words.name(ref)}: {look or 'back to their usual look'}")
             known[ref.entity_id] = look
@@ -199,10 +210,18 @@ def timeline(
                 sides=_sides(shot, words),
                 speaks=any(eid in seen for eid in heard),
                 listens=any((seen & words.people) - {eid} for eid in heard),
+                sheet=sheet,
             )
         )
         start += shot.duration_s
     return out
+
+
+def companion_words(companions: Sequence[tuple[str, Sequence[str], bool]]) -> str:
+    """What the frames already drawn are for: their tag, who wears the same clothes there, and
+    whether it is the same place."""
+    template = _environment().get_template("companions.j2")
+    return " ".join(template.render(companions=companions).split())
 
 
 def render_prompt(

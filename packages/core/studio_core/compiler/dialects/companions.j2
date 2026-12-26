@@ -1,0 +1,8 @@
+{#- The frames of the episode a key image is drawn after (ADR 0023, ST-45): (tag, who wears the
+    same clothes there, whether it is the same place), in the order they are sent. -#}
+{% for tag, people, place in companions %}
+{{ tag }} is another frame of this very film, already drawn.
+{% if people %}{{ people | join(" and ") }} {{ "look" if people | length > 1 else "looks" }} the same here, to the last detail: same face, same hair, same garments with their fastenings, same shoes, same jewellery on the same side.{% endif %}
+{% if place %}It is the same place: every piece of furniture keeps its shape, its colour and the wall it stands against, and the light is the same.{% endif %}
+{% endfor %}
+{% if companions %}Do not copy the framing or the poses of {{ "these frames" if companions | length > 1 else "this frame" }}: this one has its own camera, its own moment and its own gestures.{% endif %}

@@ -179,7 +179,9 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   (`ir/continuity.py`: looks, rooms, one line per shot), by `agents/continuity.py` (`production.write_continuity`), refused by the pure pass
   `compiler/continuity.py` when it has a hole, kept in `episodes.build` (`BuildState.continuity`; an episode without one works as before).
   `production/continuity.py` (`ContinuityService`) writes, edits and answers its notes; a `ContinuityNote` that `stops()` holds the episode
-  until a person mends it or says « C’est voulu ». Screen `production/continuity-sheet.tsx`, `continuity-notes.tsx`, words `lib/continuity.ts`.
+  until a person mends it or says « C’est voulu ». Each prompt gets its line of the sheet (`compiler/sheet_words.py`), and a key image is drawn
+  after the ones it must agree with (`compiler/companions.py`, pure; `Storyboards.in_turn` makes it wait, then attaches them): they are in the
+  price and not in its key, and a shot never waits for a later one. Screen `production/continuity-sheet.tsx`, `continuity-notes.tsx`, words `lib/continuity.ts`.
 - Orchestration (M5, ADR 0014): `EpisodeBuildWorkflow` and `GenerateUnitWorkflow` (`services/worker/workflows`) hold no
   state: they read the database and end when only a person can go on; a decision commits, then wakes them
   (`services/api/studio.py`: `wake`, `nudge`). `production/situation.py` says what an episode does or waits for,

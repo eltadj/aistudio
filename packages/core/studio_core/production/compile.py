@@ -32,6 +32,7 @@ from studio_core.buildgraph import (
     request_inputs,
     unit_node,
 )
+from studio_core.compiler.companions import companions_of
 from studio_core.compiler.contracts import derive_contract
 from studio_core.compiler.dialects import UnitWords, render_prompt, sketch_label, view_label
 from studio_core.compiler.emit import emit, tagged
@@ -47,6 +48,7 @@ from studio_core.compiler.units import group_units
 from studio_core.config import LabReferencesConfig, LearningConfig, ProductionConfig
 from studio_core.db import models
 from studio_core.errors import ConfigError, InvalidInput, NotFound
+from studio_core.ir.continuity import ContinuitySheet
 from studio_core.ir.generation import GenerationUnitIR, ReferenceItem, RefRole
 from studio_core.ir.lab import GenerationSpec, ReferenceOverride, SpecReference
 from studio_core.ir.shot import ShotIR
@@ -76,6 +78,7 @@ from studio_core.production.pictures import (
     marked,
     output_files,
 )
+from studio_core.production.state import BuildState
 from studio_core.providers.base import ModelCapabilities
 from studio_core.providers.params import framed_like
 from studio_core.stages.model import Placed, Plate, StageContent
@@ -104,6 +107,8 @@ class Still:
     spec: GenerationSpec
     key: str  # what it is made from: another key, another image
     keys: frozenset[str]  # this one, and the same shot by each model it was drawn with
+    names: Mapping[UUID, str] = field(default_factory=dict)  # of the canon, by entity
+    after: tuple[str, ...] = ()  # the shots it is drawn after, when they are all drawn (ST-45)
 
 
 def still_spec(
@@ -157,6 +162,7 @@ class _Episode:
     scenes: Sequence[SceneIR] = ()
     style: list[SpecReference] = field(default_factory=list)
     stages: Mapping[UUID, StageContent] = field(default_factory=dict)  # by place
+    sheet: ContinuitySheet | None = None  # what stays the same from shot to shot (ST-44)
 
     def view_of(self, shot: ShotIR) -> Plate | None:
         """The view of the stage a person gave to this shot (M9-02)."""
@@ -304,6 +310,7 @@ class EpisodeCompiler:
             scenes=StoryIR.model_validate(episode.story_ir).scenes if episode.story_ir else (),
             style=style_references(universe, self.lab.style_images),
             stages=await self._stages(read),
+            sheet=BuildState.read(episode).continuity.sheet,
         )
 
     async def _stages(self, shots: Sequence[ShotIR]) -> dict[UUID, StageContent]:
@@ -405,8 +412,9 @@ class EpisodeCompiler:
         episode = await self._episode(episode_id)
         rows = await self.units(episode_id)
         chosen = await self.drawing_model()
+        shots = self._contracts(episode)
         out = []
-        for row, shot in zip(episode.shots, self._contracts(episode), strict=True):
+        for row, shot in zip(episode.shots, shots, strict=True):
             unit = GenerationUnitIR(
                 unit_id=shot.shot_id,
                 shot_ids=[shot.shot_id],
@@ -423,10 +431,11 @@ class EpisodeCompiler:
                 if o.item is None or o.item.media == "image"
             ]
             views = await self._views(episode, unit)
+            after = self._after(episode.sheet, shot, shots)
             plans: dict[int, tuple[UnitReferencePlan, UnitWords]] = {}
             asked: list[tuple[GenerationSpec, str]] = []
             for choice in (chosen, *(drawn_with or {}).get(row.id, ())):
-                room = choice.model.max_ref_images
+                room = max(1, choice.model.max_ref_images - len(after))
                 if room not in plans:
                     plans[room] = await self._plan(
                         episode,
@@ -435,22 +444,36 @@ class EpisodeCompiler:
                         planner=RULES_1,
                         overrides=overrides,
                         views=views,
+                        drawing=True,
                     )
                 spec = still_spec(choice, unit, *plans[room])
                 made_by = choice.model.model or choice.backend_id
                 asked.append((spec, cache_key("keyframe", request_inputs(spec, made_by))))
             spec, key = asked[0]
+            plan, words = plans[max(1, chosen.model.max_ref_images - len(after))]
             out.append(
                 Still(
                     row=row,
                     shot=shot,
-                    plan=plans[chosen.model.max_ref_images][0],
+                    plan=plan,
                     spec=spec,
                     key=key,
                     keys=frozenset(k for _, k in asked),
+                    names=words.names,
+                    after=after,
                 )
             )
         return out
+
+    def _after(
+        self, sheet: ContinuitySheet | None, shot: ShotIR, shots: Sequence[ShotIR]
+    ) -> tuple[str, ...]:
+        """The shots a drawing is made after. Room is kept for them among its references: which
+        ones really go is known when its turn comes, and changes nothing to its key."""
+        if sheet is None:
+            return ()
+        most = self.production.continuity.companions
+        return tuple(c.shot_id for c in companions_of(shot.shot_id, sheet, shots, most))
 
     async def seen(self, episode_id: UUID, unit: GenerationUnitIR) -> dict[str, list[Placed]]:
         """Where the view given to each shot shows everybody (M9-03), by shot."""
@@ -725,8 +748,10 @@ class EpisodeCompiler:
         drawn_from: frozenset[UUID] = frozenset(),
         said: Mapping[UUID, models.Asset] | None = None,
         views: Sequence[SpecReference] = (),
+        drawing: bool = False,
     ) -> tuple[UnitReferencePlan, UnitWords]:
-        """What goes with a request, and what it says of the canon at that time."""
+        """What goes with a request, and what it says of the canon at that time. `drawing`: a
+        key image, not a clip."""
         first = unit.shots[0]
         world = episode.worlds[first.time.pos]
         placed = [p.entity.entity_id for s in unit.shots for p in s.placements]
@@ -739,10 +764,20 @@ class EpisodeCompiler:
             story_pos=first.time.pos,
             branch=episode.row.branch,
         )
+        opens = opens_on_key_images(planner)
+        # A clip filmed the old way was never told the sheet: its request does not change.
+        sheet = episode.sheet if drawing or opens else None
+        worn = {} if sheet is None else {k.entity.entity_id: k for k in sheet.worn(first.shot_id)}
+
+        def outfit_of(entity_id: UUID) -> str | None:
+            """What they wear in this shot; none: their usual clothes, or only words say it."""
+            look = worn.get(entity_id)
+            return world.entity(entity_id).outfit if look is None else look.outfit
+
         members = {
             e.ref.entity_id: UnitMember(
                 e,
-                outfit=world.entity(e.ref.entity_id).outfit,
+                outfit=outfit_of(e.ref.entity_id),
                 conditions=tuple(world.entity(e.ref.entity_id).visible_conditions),
             )
             for e in entities
@@ -777,7 +812,6 @@ class EpisodeCompiler:
             ),
         )
         shown = {r.item.entity.entity_id for r in plan.references if r.item.entity}
-        opens = opens_on_key_images(planner)
         people = [
             e.name
             for e in entities
@@ -802,6 +836,7 @@ class EpisodeCompiler:
             opens=opens,
             one_drawing=self.lab.one_drawing,
             sharp_set=self.lab.sharp_set,
+            sheet=sheet,
         )
         return plan, words
 

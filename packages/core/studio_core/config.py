@@ -1022,6 +1022,7 @@ class ContinuityConfig(BaseModel):
     references: int = Field(ge=0, le=20)  # official images shown with the sheet and the checks
     reference_side_px: int = Field(ge=128, le=1568)
     moves: SameMovesConfig
+    companions: int = Field(ge=0, le=4)  # frames already drawn that go with a new one (ST-45)
 
 
 class ProductionConfig(BaseModel):

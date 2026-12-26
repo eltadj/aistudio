@@ -266,7 +266,9 @@ def test_a_place_without_a_plate_of_the_hour_gives_its_official_image() -> None:
     day = plan(unit(seen(1, MIRA)), members, time_of_day="day")
     assert [n for n in numbers(day) if n > 40] == [42, 41]
     dawn = plan(unit(seen(1, MIRA)), members, time_of_day="dawn")
-    assert [n for n in numbers(dawn) if n > 40] == [41]
+    assert [n for n in numbers(dawn) if n > 40] == [42, 41]  # a morning is lit like the day
+    dusk = plan(unit(seen(1, MIRA)), members, time_of_day="dusk")
+    assert [n for n in numbers(dusk) if n > 40] == [41]
 
 
 def test_a_voice_per_speaker_even_out_of_the_frame() -> None:

@@ -11,7 +11,13 @@ import pytest
 from pydantic import SecretStr
 
 from studio_core.compiler.contracts import derive_contracts
-from studio_core.compiler.dialects import UnitWords, render_prompt, sketch_label, timeline
+from studio_core.compiler.dialects import (
+    UnitWords,
+    companion_words,
+    render_prompt,
+    sketch_label,
+    timeline,
+)
 from studio_core.compiler.emit import emit, tagged
 from studio_core.config import load_lab_presets
 from studio_core.errors import ConfigError
@@ -24,6 +30,7 @@ from studio_core.ir import (
     ShotContract,
     ShotIR,
 )
+from studio_core.ir.continuity import ContinuitySheet, Hands, Look, RoomPlan, ShotSheet
 from studio_core.ir.generation import GenerationUnitIR, ReferenceItem, RefRole
 from studio_core.ir.lab import SpecReference
 from studio_core.ledger.projections import ActiveCondition, EntityState, WorldState
@@ -210,6 +217,36 @@ def test_a_scene_says_who_stands_on_which_side() -> None:
     # The key image says it too; it has no opening, it is one moment.
     still = render_prompt("still", made, tagged(cast_refs()), WORDS)
     assert "As the viewer sees it: Gus is to the left of Mira." in still
+
+
+def test_the_sheet_says_what_stays_the_same() -> None:
+    """ST-45: clothes head to toe, hands, furniture and light, the same words in every shot."""
+    made = scene()
+    look = {"clothes": "a yellow raincoat over a grey dress", "shoes": "green boots."}
+    line = ShotSheet(
+        shot_id=made.shot_ids[0],
+        looks=["mira"],
+        hands=[Hands(entity=MIRA, opens="the red sock in the right hand", ends="both empty")],
+        things="the red sock, one basket on the floor",
+        light="neon light from above, dark outside",
+        behind="two machines on the left, the door on the right",
+        action="opens the drum with the left hand, then drops the sock in",
+    )
+    sheet = ContinuitySheet(
+        looks=[Look(look_id="mira", entity=MIRA, name="Ciré", pictured=False, **look)],
+        rooms=[RoomPlan(place=LAUNDROMAT, layout="four machines along the left wall")],
+        shots=[line],
+    )
+    words = replace(WORDS, sheet=sheet)
+    still = render_prompt("still", made, tagged(cast_refs()), words)
+    clip = render_prompt("muse_video", made, tagged(cast_refs()), replace(words, opens=True))
+    frames = companion_words([("@Image4", ["Mira", "Gus"], True), ("@Image5", [], True)])
+    assert_snapshot("dialects/continuity", {"still": still, "clip": clip, "frames": frames})
+    first, second = still.split("One frame of an animated film")[1:]
+    # The sheet says it instead; the second shot has no line there.
+    assert "wearing the yellow raincoat" not in first and "wearing the yellow raincoat" in second
+    rest = render_prompt("muse_video", made, tagged(cast_refs()), replace(words, carries_on=True))
+    assert "The gestures happen once" not in rest and "Nothing appears" in rest
 
 
 def key_image(n: int) -> SpecReference:

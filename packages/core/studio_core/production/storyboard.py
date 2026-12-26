@@ -9,12 +9,15 @@
 The voice of a line is the one its character has in the canon; else a ready voice, only to hear
 the rhythm. Changing a line, a reference or a voice changes the key of what is made from it:
 nothing else is made again.
+
+With a continuity sheet, an image waits for the ones it is drawn after (`in_turn`, ST-45): it
+receives them when its turn comes, and its key does not depend on them.
 """
 
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
@@ -25,9 +28,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.buildgraph import BuildGraph, Node, cache_key, request_inputs
+from studio_core.compiler.companions import companions_of
+from studio_core.compiler.dialects import companion_words
 from studio_core.db import models
 from studio_core.errors import ConfigError, InvalidInput, InvalidStateTransition, NotFound
-from studio_core.ir.lab import GenerationSpec
+from studio_core.ir.continuity import ContinuitySheet
+from studio_core.ir.generation import ReferenceItem, RefRole
+from studio_core.ir.lab import GenerationSpec, SpecReference
 from studio_core.ir.shot import ShotIR
 from studio_core.ir.story import DialogueLine
 from studio_core.lab.generations import Priced
@@ -112,10 +119,27 @@ class Wanted:
     cell: str
     priced: Priced
     instruction: str = ""
+    # At most, for the frames it will be drawn after: they are not made yet.
+    after_usd: Decimal = Decimal(0)
+
+    @property
+    def usd(self) -> Decimal:
+        return self.priced.usd + self.after_usd
 
 
 def _busy(job: models.Generation) -> bool:
     return job.status in ACTIVE_STATUSES
+
+
+def _joins(g: models.Generation) -> bool:
+    """A drawing not asked for yet, and not told which frames it is drawn after."""
+    sheet = g.sheet or {}
+    return (
+        sheet.get("set") == STORYBOARD
+        and "after" not in sheet
+        and g.status == "queued"
+        and g.request is None
+    )
 
 
 def frame_size(aspect: str, short_side: int) -> tuple[int, int]:
@@ -264,6 +288,9 @@ class StoryboardService:
                         field="references",
                         shot_id=str(card.still.row.id),
                     )
+                priced = await self.generations.price(
+                    self.compiler.asked(card.still.spec, instruction)
+                )
                 out.append(
                     Wanted(
                         kind=STORYBOARD,
@@ -271,10 +298,9 @@ class StoryboardService:
                         label="Storyboard",
                         shot_id=card.still.row.id,
                         cell=f"Plan {n}",
-                        priced=await self.generations.price(
-                            self.compiler.asked(card.still.spec, instruction)
-                        ),
+                        priced=priced,
                         instruction=" ".join(instruction.split()),
+                        after_usd=await self._after_usd(priced, len(card.still.after)),
                     )
                 )
             for sound in card.sounds:
@@ -295,6 +321,136 @@ class StoryboardService:
                     )
                 )
         return out
+
+    async def _after_usd(self, priced: Priced, frames: int) -> Decimal:
+        """What so many frames more add to a drawing: the price of its first reference again."""
+        images = [r for r in priced.spec.references if r.item.media == "image"]
+        frames = min(frames, priced.caps.max_ref_images - len(images))
+        if frames <= 0 or not images:
+            return Decimal(0)
+        more = [*priced.spec.references, *[images[0]] * frames]
+        fuller = await self.generations.price(priced.spec.model_copy(update={"references": more}))
+        return max(Decimal(0), fuller.usd - priced.usd)
+
+    # ------------------------------------------------------------------ one after the other
+    async def in_turn(
+        self, episode_id: UUID, waiting: Sequence[models.Generation]
+    ) -> list[models.Generation]:
+        """Of the drawings asked for and not there yet (all of them, those being made included),
+        those whose turn has come. Each has just received the frames it is drawn after, and what
+        they are for."""
+        row = await episode_row(self.session, episode_id)
+        sheet = BuildState.read(row.episode).continuity.sheet
+        if sheet is None or not any(_joins(g) for g in waiting):
+            return list(waiting)
+        cards = (await self.plan(episode_id)).cards
+        of_shot = {c.still.row.id: c for c in cards}
+        coming = {
+            of_shot[g.shot_id].shot.shot_id
+            for g in waiting
+            if g.media == "image" and g.shot_id in of_shot
+        }
+        ready = []
+        for g in waiting:
+            card = of_shot.get(g.shot_id) if g.shot_id is not None else None
+            if card is None or not _joins(g):
+                ready.append(g)
+            elif (after := self._frames(card, cards, coming, sheet)) is not None:
+                await self._draw_after(g, card, after, cards, sheet)
+                ready.append(g)
+        return ready
+
+    def _frames(
+        self, card: Card, cards: Sequence[Card], coming: Collection[str], sheet: ContinuitySheet
+    ) -> dict[str, models.Asset] | None:
+        """The frames this one is drawn after, by shot; none: one of them is still being drawn."""
+        drawn = {
+            c.shot.shot_id: c.made.asset
+            for c in cards
+            if c.made is not None and c.fresh and c.shot.shot_id not in coming
+        }
+        assert self.deps.production is not None
+        found = companions_of(
+            card.shot.shot_id,
+            sheet,
+            [c.shot for c in cards],
+            self.deps.production.continuity.companions,
+            among={*drawn, *coming},
+            later=drawn,
+        )
+        if any(c.shot_id in coming for c in found):
+            return None
+        return {c.shot_id: drawn[c.shot_id] for c in found}
+
+    async def _draw_after(
+        self,
+        g: models.Generation,
+        card: Card,
+        after: Mapping[str, models.Asset],
+        cards: Sequence[Card],
+        sheet: ContinuitySheet,
+    ) -> None:
+        """Its request, with these frames and what each is for. Its price is worked out again."""
+        spec = GenerationSpec.model_validate(g.spec)
+        sent = {r.item.asset_id for r in spec.references}
+        images = sum(r.item.media == "image" for r in spec.references)
+        room = self.deps.backends.capabilities(spec.backend_id).max_ref_images - images
+        frames: list[tuple[str, models.Asset]] = []
+        for shot_id, asset in after.items():
+            if asset.id not in sent and len(frames) < room:
+                frames.append((shot_id, asset))
+                sent.add(asset.id)
+        numbers = {c.shot.shot_id: n for n, c in enumerate(cards, start=1)}
+        if frames:
+            common = {
+                c.shot_id: c
+                for c in companions_of(
+                    card.shot.shot_id,
+                    sheet,
+                    [c.shot for c in cards],
+                    len(cards),
+                    among=after,
+                    later=after,
+                )
+            }
+            added = [
+                SpecReference(
+                    item=ReferenceItem(
+                        asset_id=asset.id,
+                        sha256=asset.sha256,
+                        media="image",
+                        role=RefRole.CONTINUITY,
+                        label=f"frame of {shot_id}",
+                        reason=f"plan {numbers[shot_id]} : même tenue ou même lieu",
+                    ),
+                    source="auto",
+                    scope="temporary",
+                )
+                for shot_id, asset in frames
+            ]
+            names = card.still.names
+            words = companion_words(
+                [
+                    (
+                        f"@Image{images + n}",
+                        [names.get(p.entity_id, p.slug) for p in common[shot_id].people],
+                        common[shot_id].place,
+                    )
+                    for n, (shot_id, _) in enumerate(frames, start=1)
+                ]
+            )
+            priced = await self.generations.price(
+                spec.model_copy(
+                    update={
+                        "references": [*spec.references, *added],
+                        "prompt": f"{spec.prompt}\n{words}",
+                    }
+                )
+            )
+            g.spec = priced.spec.model_dump(mode="json")
+            g.estimated_usd = priced.usd
+        g.sheet = {**(g.sheet or {}), "after": [shot_id for shot_id, _ in frames]}
+        await self.session.flush()
 
     async def launch(
         self, episode_id: UUID, wanted: Sequence[Wanted], *, by: str
@@ -441,7 +597,7 @@ class StoryboardService:
 
 
 def total_usd(wanted: Sequence[Wanted]) -> Decimal:
-    return sum((w.priced.usd for w in wanted), Decimal(0))
+    return sum((w.usd for w in wanted), Decimal(0))
 
 
 __all__ = ["Card", "Sound", "Storyboard", "StoryboardService", "Wanted", "frame_size", "total_usd"]

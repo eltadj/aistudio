@@ -12,6 +12,12 @@
 {% for p in t.shot.placements %}{% set tags = refs.tags_for(p.entity) %}{{ words.name(p.entity) }}{% if tags %} {{ tags }}{% elif words.looks.get(p.entity.entity_id) %} ({{ words.looks[p.entity.entity_id] }}){% endif %}{% if p.action %} {{ p.action }}{% endif %}{% if p.facing in ("left", "right") %}, facing {{ p.facing }}{% elif p.facing == "away" %}, facing away from the camera{% endif %}. {% endfor %}
 
 {% for look in t.looks %}{{ look }}. {% endfor %}
+{% if t.sheet %}
+{% if t.sheet.action and not words.carries_on %}The gestures happen once, in this order, each one finished before the next: {{ t.sheet.action }}. A hand touches what it moves before it moves.{% endif %}
+{% if t.sheet.things %}Objects: {{ t.sheet.things }}.{% endif %}
+{% if t.sheet.ends %}When the shot ends, {{ t.sheet.ends | join("; ") }}.{% endif %}
+Nothing appears, disappears, doubles or goes through something else. {% if t.sheet.becomes %}By the end, {{ t.sheet.becomes | join("; ") }}. Nothing else changes on anybody{% else %}Clothes, shoes, hair and jewellery do not change{% endif %}, and the furniture stays where it is.
+{% endif %}
 
 {% set setting = refs.tags_for(t.shot.location) %}Setting: {{ words.name(t.shot.location) }}{% if setting %} {{ setting }}{% elif words.looks.get(t.shot.location.entity_id) %} ({{ words.looks[t.shot.location.entity_id] }}){% endif %}{% if words.light %}, {{ words.light }}{% endif %}{% if words.weather %}, {{ words.weather }}{% endif %}.
 {% if t.shot.intent %}The viewer must get: {{ t.shot.intent }}{% endif %}

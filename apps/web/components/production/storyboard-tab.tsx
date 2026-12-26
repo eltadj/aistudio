@@ -1,6 +1,6 @@
 "use client";
 
-import { Clapperboard, ListRestart } from "lucide-react";
+import { Clapperboard, ListRestart, RefreshCw } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { useScreenContext } from "@/components/selection-provider";
@@ -20,7 +20,7 @@ import {
   useLaunchStep,
   useStoryboard,
 } from "@/lib/episode-queries";
-import { assetMedia } from "@/lib/lab";
+import { assetMedia, isActive } from "@/lib/lab";
 import { formatDuration } from "@/lib/media";
 import type { SelectedItem } from "@/lib/selection";
 import { useViewer } from "@/lib/viewer";
@@ -127,6 +127,11 @@ export function StoryboardTab({
   // The shot shown in full is what « ce plan » means to Claude.
   useScreenContext(selected ? [shotSelection(selected)] : []);
   const readOnly = isClosed(episode);
+  const stale = shots
+    .filter(
+      (s) => s.image && !s.fresh && !(s.job && isActive({ status: s.job.status as "running" })),
+    )
+    .map((s) => s.id);
 
   if (episode.doing === "shots" || query.isPending) {
     return (
@@ -183,6 +188,33 @@ export function StoryboardTab({
               {shots.length} plan{shots.length > 1 ? "s" : ""}
             </h2>
             {!readOnly && <ImageModelButton />}
+            {!readOnly && stale.length > 1 && (
+              <ChangeRequest
+                episodeId={episode.id}
+                step="storyboard"
+                shots={stale}
+                title={`Refaire les ${stale.length} images dépassées ?`}
+                hint="Leur plan, ou la fiche de continuité, a changé depuis qu’elles sont dessinées."
+                placeholder="Laissez vide pour les refaire telles que décrites."
+                label="Refaire ces images"
+                testId="redraw-stale"
+                optional
+                pending={redraw.isPending}
+                error={redraw.error?.message ?? null}
+                onLaunch={(note, usd, done) =>
+                  redraw.mutate(
+                    { step: "storyboard", shots: stale, note, usd },
+                    { onSuccess: done },
+                  )
+                }
+                trigger={
+                  <>
+                    <RefreshCw aria-hidden="true" />
+                    {stale.length} images dépassées
+                  </>
+                }
+              />
+            )}
             {!readOnly && (
               <ChangeRequest
                 episodeId={episode.id}

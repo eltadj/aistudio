@@ -98,25 +98,28 @@ class EpisodeBuild:
         """The key images and the lines asked for and not there yet, as many as may run."""
         assert self.deps.production is not None
         g, t = models.Generation, models.Take
-        rows = await s.execute(
-            select(g.id, g.media)
-            .outerjoin(t, t.generation_id == g.id)
-            .where(g.episode_id == episode.id, g.status.in_(ACTIVE_STATUSES), t.id.is_(None))
-            .order_by(g.created_at, g.id)
+        rows = list(
+            await s.scalars(
+                select(g)
+                .outerjoin(t, t.generation_id == g.id)
+                .where(g.episode_id == episode.id, g.status.in_(ACTIVE_STATUSES), t.id.is_(None))
+                .order_by(g.created_at, g.id)
+            )
         )
+        rows = await self.deps.storyboards(s).in_turn(episode.id, rows) if rows else []
         limits = self.deps.production.build
         room = {
             "image": limits.images - _count(running, "image"),
             "voice": limits.voices - _count(running, "voice"),
         }
         jobs = []
-        for generation_id, media in rows:
-            kind = "voice" if media == "audio" else "image"
-            key = f"{kind}:{generation_id}"
+        for made in rows:
+            kind = "voice" if made.media == "audio" else "image"
+            key = f"{kind}:{made.id}"
             if key in running or room[kind] <= 0:
                 continue
             room[kind] -= 1
-            jobs.append(BuildJob("generation", key, str(generation_id)))
+            jobs.append(BuildJob("generation", key, str(made.id)))
         return jobs
 
     async def _storyboard(

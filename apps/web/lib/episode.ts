@@ -201,7 +201,7 @@ export function episodeNext(e: Episode, ready = 0): EpisodeNext {
       return {
         ...working,
         done: `Storyboard : ${e.done} sur ${e.total}`,
-        left: "Les images et les voix arrivent une à une.",
+        left: "Les images arrivent une à une : chacune est dessinée d’après les précédentes.",
       };
     case "animatic":
       return {
@@ -284,7 +284,7 @@ export function episodeNext(e: Episode, ready = 0): EpisodeNext {
       return {
         ...idle,
         done: e.done ? `Storyboard : ${e.done} sur ${e.total}` : "Le découpage est prêt",
-        left: "Une image par plan et une voix par réplique, puis l’animatique.",
+        left: "Une image par plan, l’une après l’autre pour garder tenues et décor, et une voix par réplique.",
         action: {
           kind: "launch",
           step: "storyboard",

@@ -9,12 +9,24 @@ One frame of an animated film: {{ t.shot.camera.framing | human }}{% if t.angle 
 {% for p in t.shot.placements %}{% set tags = refs.tags_for(p.entity) %}{{ words.name(p.entity) }}{% if tags %} {{ tags }}{% elif words.looks.get(p.entity.entity_id) %} ({{ words.looks[p.entity.entity_id] }}){% endif %}{% if p.action %} {{ p.action }}{% endif %}{% if p.facing in ("left", "right") %}, facing {{ p.facing }}{% elif p.facing == "away" %}, facing away from the camera{% endif %}. {% endfor %}
 
 {% for look in t.looks %}{{ look }}. {% endfor %}
+{% if t.sheet %}
+{% for worn in t.sheet.worn %}{{ worn }}. {% endfor %}
+{% if t.sheet.by_words %}Of {{ t.sheet.by_words | join(" and ") }}, the reference images give the face, the hair colour and the build only: the clothes are the ones just said, not the ones they wear there.{% endif %}
+{% for hands in t.sheet.opens %}{{ hands }}. {% endfor %}
+{% if t.sheet.action %}This picture is the very first instant of what follows, before any of it has happened: {{ t.sheet.action }}.{% endif %}
+{% if t.sheet.things %}Objects: {{ t.sheet.things }}. No other object is held or added.{% endif %}
+{% endif %}
 
 {% set setting = refs.tags_for(t.shot.location) %}Setting: {{ words.name(t.shot.location) }}{% if setting %} {{ setting }}{% elif words.looks.get(t.shot.location.entity_id) %} ({{ words.looks[t.shot.location.entity_id] }}){% endif %}{% if words.light %}, {{ words.light }}{% endif %}{% if words.weather %}, {{ words.weather }}{% endif %}.
+{% if t.sheet %}
+{% if t.sheet.room %}The room never changes: {{ t.sheet.room }}.{% endif %}
+{% if t.sheet.behind %}From this camera: {{ t.sheet.behind }}.{% endif %}
+{% if t.sheet.light %}Light: {{ t.sheet.light }}.{% endif %}
+{% endif %}
 {% if t.shot.intent %}The viewer must get: {{ t.shot.intent }}{% endif %}
 
 {% endfor %}
 {% set style = refs.tags_for_role("style") %}{% if style or words.style %}Style: {% if style %}{{ style }}, only its line, colours, light and texture, never its subject. {% endif %}{{ words.style }}{% endif %}
 
 {{ words.several }}
-Keep every character exactly as in their reference images. A single full-frame picture: no grid, no panels, no border, no captions, no written text.
+{% if timeline | selectattr("sheet") | map(attribute="sheet") | selectattr("by_words") | list %}Keep every face exactly as in the reference images.{% else %}Keep every character exactly as in their reference images.{% endif %} A single full-frame picture: no grid, no panels, no border, no captions, no written text.

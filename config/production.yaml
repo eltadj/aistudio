@@ -22,7 +22,8 @@ units:
 references:
   plates: 2 # images of the place
   # The plates of a place that suit the time of day of a scene (L2-01 gives a plate its light).
-  lighting: { dawn: dusk, day: day, dusk: dusk, night: night }
+  # A morning is lit like the day: the evening plate made one look like the end of the afternoon.
+  lighting: { dawn: day, day: day, dusk: dusk, night: night }
 
 # The storyboard and its animatic (docs/plan.md 12, M5-07).
 storyboard:
@@ -37,6 +38,9 @@ storyboard:
 continuity:
   references: 12 # official images shown with it: people, their outfits, places
   reference_side_px: 768
+  # A key image is drawn after so many of the ones already drawn: the nearest one with the same
+  # clothes and the same place, then what it does not show, or how the scene began (ST-45).
+  companions: 2
   # The same camera move in more than this part of the shots is said before the clips are paid.
   moves: { least_shots: 5, same_at_most: 0.6 } # à calibrer
 

@@ -4,6 +4,7 @@ produced with the fakes; another key image recompiles only its shot."""
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -13,11 +14,13 @@ from services.worker.main import studio_deps
 from studio_core.db import models
 from studio_core.deps import StudioDeps
 from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound
+from studio_core.ir.continuity import ContinuitySheet, Hands, Look, RoomPlan, ShotSheet
 from studio_core.ir.generation import ReferenceItem, RefRole
 from studio_core.ir.lab import ReferenceOverride
 from studio_core.ir.shot import ShotIR
 from studio_core.lab.runner import GenerationRunner
 from studio_core.production.compile import CompiledUnit
+from studio_core.production.state import BuildState
 from studio_core.production.storyboard import Storyboard, frame_size, total_usd
 from studio_core.settings import Settings
 from tests.conftest import make_settings
@@ -360,3 +363,174 @@ async def test_a_line_said_again_is_not_paid_again(board: Board) -> None:
 )
 def test_frame_size(aspect: str, size: tuple[int, int]) -> None:
     assert frame_size(aspect, 540) == size
+
+
+# ---------------------------------------------------------------- one after the other (ST-45)
+def sheet_of(studio: Studio, shots: list[ShotIR], **looks: list[str]) -> ContinuitySheet:
+    """Everybody in the same clothes from beginning to end; `looks` says otherwise, by shot."""
+    who = {p.entity.slug: p.entity for s in shots for p in s.placements}
+    every = [*who, *(i for ids in looks.values() for i in ids if i not in who)]
+    return ContinuitySheet(
+        looks=[
+            Look(
+                look_id=i,
+                entity=who[i.split("-")[0]],
+                name=i,
+                pictured="-" not in i,
+                clothes=f"the clothes of {i}",
+                shoes="black boots",
+            )
+            for i in every
+        ],
+        rooms=[RoomPlan(place=shots[0].location, layout="the machines on the left")],
+        shots=[
+            ShotSheet(
+                shot_id=s.shot_id,
+                looks=looks.get(s.shot_id[-4:], [p.entity.slug for p in s.placements]),
+                hands=[Hands(entity=s.placements[0].entity, opens="a red sock", ends="empty")],
+                light="neon light from above",
+                behind="the machines, on the left",
+                action="opens the drum, then lets the sock fall",
+            )
+            for s in shots
+        ],
+    )
+
+
+async def keep(board: Board, sheet: ContinuitySheet | None) -> None:
+    async with board.studio.db.session() as s:
+        row = await s.get_one(models.Episode, board.episode_id)
+        state = BuildState.read(row)
+        state.continuity.sheet = sheet
+        state.write(row)
+
+
+async def ask(board: Board, *shots: uuid.UUID) -> tuple[list[models.Generation], Decimal]:
+    """The images of these shots, asked and not made yet; and what was announced."""
+    async with board.studio.db.session() as s:
+        boards = board.deps.storyboards(s)
+        wanted = await boards.wanted(await boards.plan(board.episode_id), list(shots) or None)
+        drawn = [w for w in wanted if w.kind == "storyboard"]
+        return await boards.launch(board.episode_id, drawn, by="me@example.com"), total_usd(drawn)
+
+
+async def turn(board: Board, waiting: list[models.Generation]) -> list[models.Generation]:
+    async with board.studio.db.session() as s:
+        rows = [await s.get_one(models.Generation, g.id) for g in waiting]
+        rows = [g for g in rows if g.status == "queued"]
+        return await board.deps.storyboards(s).in_turn(board.episode_id, rows)
+
+
+async def draw(board: Board, *rows: models.Generation) -> None:
+    runner = GenerationRunner(board.deps)
+    for row in rows:
+        await runner.prepare(row.id)
+        await runner.run(row.id)
+        await runner.settle(row.id)
+
+
+async def test_each_image_is_drawn_after_the_ones_it_must_agree_with(board: Board) -> None:
+    studio = board.studio
+    shots = [
+        studio.shot(1, "mira", dialogue=[]),
+        studio.shot(2, "gus", dialogue=[]),
+        studio.shot(3, "mira", dialogue=[]),
+        studio.shot(4, "mira", "gus", dialogue=[]),
+    ]
+    await board.open(*shots)
+    plain = [c.still.key for c in (await board.plan()).cards]
+    await keep(board, sheet_of(studio, shots, sh03=["mira-nightgown"]))
+    cards = (await board.plan()).cards
+    assert not {c.still.key for c in cards} & set(plain)  # another request: the sheet is in it
+    said = cards[0].still.spec.prompt
+    assert "Mira wears the clothes of mira; shoes: black boots." in said
+    assert "The room never changes: the machines on the left." in said
+    assert "Mira's hands: a red sock." in said and "very first instant" in said
+    assert "give the face, the hair colour and the build only" not in said
+    assert "give the face, the hair colour and the build only" in cards[2].still.spec.prompt
+
+    waiting, announced = await ask(board)
+    order = {g.shot_id: n for n, g in enumerate(waiting)}
+    seen: list[list[int]] = []
+    while ready := await turn(board, waiting):
+        seen.append([order[g.shot_id] for g in ready])
+        await draw(board, *ready)
+    # All in one room: each remembers the ones before. The fourth has nothing to learn from the
+    # third, where Mira is in other clothes: they are drawn together.
+    assert seen == [[0], [1], [2, 3]]
+
+    made = {c.shot.shot_id: c.made for c in (await board.plan()).cards}
+    async with studio.db.session() as s:
+        rows = [await s.get_one(models.Generation, g.id) for g in waiting]
+        after = [(g.sheet or {})["after"] for g in rows]
+        # The fourth: who is in it was drawn in the second and the first; the third is another look.
+        assert after == [
+            [],
+            ["ep14.sh01"],
+            ["ep14.sh02", "ep14.sh01"],
+            ["ep14.sh02", "ep14.sh01"],
+        ]
+        last = rows[3].spec
+        frames = [r for r in last["references"] if r["item"]["role"] == "continuity"]
+        first = made["ep14.sh01"]
+        assert first is not None
+        assert frames[1]["item"]["asset_id"] == str(first.asset.id)
+        assert "Gus looks the same here" in last["prompt"]
+        assert "Mira looks the same here" in last["prompt"]
+        spent = sum((g.estimated_usd or Decimal(0) for g in rows), Decimal(0))
+        assert announced >= spent  # the frames it is drawn after were in the price
+    assert all(c.fresh for c in (await board.plan()).cards)  # they do not change its key
+
+
+async def test_an_image_made_again_waits_only_for_what_is_being_drawn(board: Board) -> None:
+    studio = board.studio
+    shots = [studio.shot(n, "mira", dialogue=[], description=f"Moment {n}.") for n in (1, 2, 3)]
+    await board.open(*shots)
+    await keep(board, sheet_of(studio, shots))
+    waiting, _ = await ask(board)
+    while ready := await turn(board, waiting):
+        await draw(board, *ready)
+    first, second, third = [c.still.row.id for c in (await board.plan()).cards]
+
+    # The second and the third again: the third waits, and takes the new second image.
+    waiting, _ = await ask(board, second, third)
+    [ready] = await turn(board, waiting)
+    assert ready.shot_id == second
+    await draw(board, ready)
+    [ready] = await turn(board, waiting)
+    assert ready.shot_id == third
+    new = (await board.plan()).cards[1].made
+    assert new is not None
+    assert str(new.asset.id) in {r["item"]["asset_id"] for r in ready.spec["references"]}
+
+    # The first again: nothing before it, so it agrees with the ones after it.
+    waiting, _ = await ask(board, first)
+    [ready] = await turn(board, waiting)
+    assert (ready.sheet or {})["after"] == ["ep14.sh02", "ep14.sh03"]
+
+
+async def test_without_a_sheet_everything_is_drawn_at_once(board: Board) -> None:
+    studio = board.studio
+    await board.open(*(studio.shot(n, "mira", dialogue=[]) for n in (1, 2, 3)))
+    waiting, announced = await ask(board)
+    assert len(await turn(board, waiting)) == 3
+    assert announced == sum(g.estimated_usd or 0 for g in waiting)
+    assert all("after" not in (g.sheet or {}) for g in waiting)
+
+
+async def test_the_clip_is_told_how_its_gesture_goes(board: Board) -> None:
+    studio = board.studio
+    shots = [studio.shot(1, "mira", dialogue=[])]
+    await board.open(*shots)
+    await board.make()
+    await board.status("generating")
+    [before] = await board.compiled()
+    await keep(board, sheet_of(studio, shots))
+    [clip] = await board.compiled()
+    said = clip.spec.prompt
+    assert "in this order, each one finished before the next: opens the drum, then lets" in said
+    assert "When the shot ends, Mira's hands: empty." in said
+    assert (
+        "Nothing appears, disappears, doubles" in said
+        and "Nothing appears" not in before.spec.prompt
+    )
