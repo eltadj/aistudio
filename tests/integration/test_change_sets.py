@@ -472,7 +472,13 @@ async def test_concurrent_proposals_on_one_branch_do_not_deadlock(
                 author=slug,
                 summary=slug,
             )
-            return cs.status
+            if cs.status == "applied":
+                return cs.status
+            # Refused at its validation, or later, when another one landed in between: the same
+            # reason either way.
+            assert cs.status in ("invalid", "conflicted")
+            assert ChangeSetService.report_of(cs).conflicts
+            return "conflicted"
 
     for _ in range(3):
         statuses = await asyncio.gather(*(propose(f"outfit-{i}") for i in range(4)))
