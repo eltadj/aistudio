@@ -3,6 +3,7 @@
 sheet   the script, the shots and the official images -> what stays the same from one shot to
         the next, before anything is drawn (ST-44)
 board   the images of the whole storyboard, together -> what does not follow (ST-46)
+film    a few images of every shot of the finished film, and its sound measured -> the same (ST-48)
 """
 
 from __future__ import annotations
@@ -14,7 +15,14 @@ from typing import Any
 
 from studio_core.agents.production import PreparedCall, ProductionAgents
 from studio_core.agents.structured import CheckFailed
-from studio_core.compiler.comparing import BoardDraft, lower_board
+from studio_core.compiler.comparing import (
+    BoardDraft,
+    FilmDraft,
+    Moment,
+    Reading,
+    lower_board,
+    lower_film,
+)
 from studio_core.compiler.continuity import (
     SheetDraft,
     SheetInvalid,
@@ -28,7 +36,7 @@ from studio_core.config import ProductionAction
 from studio_core.ir.continuity import ContinuityNote, ContinuitySheet
 from studio_core.ir.shot import ShotIR
 from studio_core.ir.story import StoryIR
-from studio_core.providers.llm import LLMImage, LLMUsage, cost_of
+from studio_core.providers.llm import LLMCall, LLMImage, LLMUsage, cost_of
 
 
 @dataclass(frozen=True)
@@ -65,6 +73,25 @@ class BoardBrief:
     fresh: Sequence[str] = ()  # the shots nobody has compared yet
     known: Sequence[str] = ()  # what was said and still holds
     meant: Sequence[str] = ()  # what the creator says is meant to be so
+
+
+@dataclass(frozen=True)
+class FilmBrief:
+    """The finished film as somebody who checks it sees it."""
+
+    series: str
+    story: StoryIR
+    shots: Sequence[ShotIR]
+    people: Mapping[str, Sequence[str]]
+    moments: Sequence[Moment]  # the images shown, in the order of the film
+    sheet: ContinuitySheet | None = None  # none: an episode made before there was one
+    sound: Sequence[str] = ()  # what was measured of it, in words
+    style: Mapping[str, Any] = field(default_factory=dict)
+    pictures: Sequence[LLMImage] = ()
+    frames: Sequence[LLMImage] = ()  # one per moment
+    fresh: Sequence[str] = ()
+    known: Sequence[str] = ()
+    meant: Sequence[str] = ()
 
 
 class ContinuityAgent:
@@ -218,13 +245,71 @@ class ContinuityAgent:
             prompt=prompt,
             images=(*brief.pictures, *brief.frames),
         )
-        room = self.agents.production.continuity.answer
-        most = min(call.max_tokens, room.tokens + room.per_shot * len(fresh))
         return PreparedCall(
-            call=call.model_copy(update={"max_tokens": most}),
+            call=self._with_room(call, len(fresh)),
             schema=BoardDraft,
             check=check,
             what="what the images of the storyboard show, and what does not follow",
+        )
+
+    def _with_room(self, call: LLMCall, shots: int) -> LLMCall:
+        """What an answer may write, and cost, follows the number of shots to describe."""
+        room = self.agents.production.continuity.answer
+        most = min(call.max_tokens, room.tokens + room.per_shot * shots)
+        return call.model_copy(update={"max_tokens": most})
+
+    # -------------------------------------------------------------- the film
+    def film(self, brief: FilmBrief) -> PreparedCall[FilmDraft, Reading]:
+        order = [s.shot_id for s in brief.shots]
+        fresh = [s for s in order if s in brief.fresh]
+        images: dict[str, list[str]] = {}
+        for n, m in enumerate(brief.moments, start=1):
+            images.setdefault(m.shot, []).append(f"{n} at {m.at_s:.1f} s")
+        prompt = self.agents.prompts.render(
+            "production/film_check.md",
+            story=brief.story,
+            pictures=[p.label for p in brief.pictures],
+            count=len(brief.moments),
+            sheet="" if brief.sheet is None else _as_words(brief.sheet),
+            sound=list(brief.sound),
+            shots=[
+                {
+                    "id": s.shot_id,
+                    "scene": s.time.scene,
+                    "place": s.location.slug,
+                    "camera": camera_words(s),
+                    "images": ", ".join(images.get(s.shot_id, ())),
+                    "description": s.description,
+                    "people": list(brief.people.get(s.shot_id, ())),
+                    "lines": [
+                        {"speaker": line.speaker.slug, "text": line.text} for line in s.dialogue
+                    ],
+                }
+                for s in brief.shots
+            ],
+            fresh=fresh if len(fresh) < len(order) else [],
+            known=list(brief.known),
+            meant=list(brief.meant),
+            language=self.agents.config.assist.creator_language,
+        )
+
+        def check(answer: FilmDraft) -> Reading:
+            try:
+                return lower_film(answer, order, brief.people, fresh, brief.moments)
+            except SheetInvalid as exc:
+                raise CheckFailed(exc.errors) from exc
+
+        call = self.agents._call(
+            "check_film",
+            system=self._system(brief.series, brief.style),
+            prompt=prompt,
+            images=(*brief.pictures, *brief.frames),
+        )
+        return PreparedCall(
+            call=self._with_room(call, len(fresh)),
+            schema=FilmDraft,
+            check=check,
+            what="what the film shows, and what does not follow",
         )
 
 
@@ -252,4 +337,4 @@ def _as_words(sheet: ContinuitySheet) -> str:
     return "\n".join(lines)
 
 
-__all__ = ["BoardBrief", "ContinuityAgent", "SheetBrief"]
+__all__ = ["BoardBrief", "ContinuityAgent", "FilmBrief", "SheetBrief"]

@@ -19,6 +19,7 @@ import {
   entityRef,
   episodeHref,
   episodeNext,
+  checks,
   makes,
   readyTakes,
   removeBeat,
@@ -150,6 +151,19 @@ describe("where an episode is", () => {
     expect(episodeNext(at({ status: "published", waits: null })).action?.kind).toBe("another");
   });
 
+  it("has the film watched before it is published", () => {
+    const now = episodeNext(at({ status: "final_review", doing: "film_check", waits: null }));
+    expect(now).toMatchObject({ working: true, tab: "montage" });
+    const due = at({ status: "final_review", waits: "film_check" });
+    expect(episodeNext(due).action).toMatchObject({ kind: "launch", step: "film_check" });
+    const problem = { step: "film_check" } as Episode["problem"];
+    expect(episodeNext({ ...due, problem }).done).toMatch(/n’a pas pu/);
+    const wrong = episodeNext(at({ status: "final_review", waits: "film_notes" }));
+    expect(wrong.action).toBeUndefined(); // the remarks are answered on the film
+    expect(wrong.done).toBe("Le film se contredit");
+    expect(waitLabel("film_notes")).toBe("Film qui se contredit");
+  });
+
   it("writes the continuity before drawing, and leaves its remarks to the person", () => {
     const writing = episodeNext(at({ status: "blocking", doing: "continuity", waits: null }));
     expect(writing).toMatchObject({ working: true, tab: "storyboard" });
@@ -257,6 +271,9 @@ describe("clips and their takes", () => {
     expect(makes({ images: 5, lines: 3, clips: 0 })).toBe("5 images et 3 voix");
     expect(makes({ images: 0, lines: 0, clips: 1 })).toBe("1 clip");
     expect(enoughBudget(8.6)).toBe(15);
+    const price = { check_usd: 0.4, images: 0, clips: 2 };
+    expect(checks(price, "clips")).toMatch(/film entier/);
+    expect(checks({ ...price, check_usd: 0 }, "clips")).toBe("");
   });
 });
 

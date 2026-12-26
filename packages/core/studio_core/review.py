@@ -36,7 +36,7 @@ WAITS: dict[Gate, tuple[Wait, ...]] = {
     "script": ("script_gate",),
     # Images that contradict each other are answered first, on the same panel.
     "animatic": ("animatic_gate", "contradictions", "board_check"),
-    "final": ("final_gate",),
+    "final": ("final_gate", "film_check", "film_notes"),
 }
 FILMING = ("generating", "final_review")
 

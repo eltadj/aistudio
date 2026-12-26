@@ -12,6 +12,7 @@ import {
   type EpisodeTab,
   type Story,
   isClosed,
+  checks,
   makes,
   storyProblem,
 } from "@/lib/episode";
@@ -106,7 +107,13 @@ export function EpisodeBar({
 
   const said =
     priced && estimate.data && action?.kind === "launch" && makes(estimate.data)
-      ? `${makes(estimate.data)[0]!.toUpperCase()}${makes(estimate.data).slice(1)}. ${next.left}`
+      ? [
+          `${makes(estimate.data)[0]!.toUpperCase()}${makes(estimate.data).slice(1)}.`,
+          checks(estimate.data, action.step),
+          next.left,
+        ]
+          .filter(Boolean)
+          .join(" ")
       : next.left;
   const rewritable = tab === "script" && episode.story !== null && !isClosed(episode);
   return (

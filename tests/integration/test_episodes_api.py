@@ -12,7 +12,7 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-from scripts.fake_showrunner import check_board, write_continuity
+from scripts.fake_showrunner import check_board, check_film, write_continuity
 from services.worker.main import studio_deps
 from studio_core.db import models
 from studio_core.deps import StudioDeps
@@ -58,6 +58,7 @@ class Desk:
         self.llm.on(purpose="production.lower_story", respond=shot_list)
         self.llm.on(purpose="production.write_continuity", respond=write_continuity)
         self.llm.on(purpose="production.check_board", respond=check_board)
+        self.llm.on(purpose="production.check_film", respond=check_film)
         app = studio.lab.app
         app.state.assist_llm = self.llm
         self.deps: StudioDeps = studio_deps(
@@ -181,7 +182,9 @@ async def test_from_the_intent_to_the_canon(desk: Desk) -> None:
     price = await desk.launch("clips")
     checking = 2 * float(desk.deps.quality().price(8))  # Claude looks at each of them
     assert price["clips"] == 2 and checking > 0
-    assert price["estimated_usd"] == pytest.approx(16 * 0.05 + checking)
+    # And at the whole film they make, before it is published (ST-48).
+    assert 0 < price["check_usd"] < 0.6
+    assert price["estimated_usd"] == pytest.approx(16 * 0.05 + checking + price["check_usd"])
     now = await desk.play()
     assert (now["waits"], now["done"], now["total"]) == ("takes", 0, 2)
     clips = (await desk.ok("GET", "/episodes/{id}/clips"))["clips"]

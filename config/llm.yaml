@@ -93,3 +93,5 @@ production:
     # ST-46: every image of the storyboard, compared with the others and with the sheet. What a
     # call may write follows the number of shots (`continuity.answer` of production.yaml).
     check_board: { agent: continuity, max_tokens: 32000, effort: high }
+    # ST-48: the finished film, a few images of every shot and what its sound measures.
+    check_film: { agent: continuity, max_tokens: 32000, effort: high }

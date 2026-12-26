@@ -1033,6 +1033,7 @@
               "animatic",
               "clips",
               "assembly",
+              "film_check",
               "export",
               "publication"
             ],
@@ -4068,10 +4069,11 @@
             "$ref": "#/components/schemas/ContinuityNote"
           },
           "source": {
-            "description": "Where it was seen: the sheet, or the storyboard",
+            "description": "Where it was seen: the sheet, the storyboard, the film",
             "enum": [
               "sheet",
-              "board"
+              "board",
+              "film"
             ],
             "title": "Source",
             "type": "string"
@@ -4100,8 +4102,19 @@
             "title": "Board",
             "type": "string"
           },
+          "film": {
+            "description": "The finished film watched as a whole: none before it is assembled; due when a clip changed since, when it failed, or for an episode without a sheet nobody asked for",
+            "enum": [
+              "none",
+              "due",
+              "running",
+              "done"
+            ],
+            "title": "Film",
+            "type": "string"
+          },
           "notes": {
-            "description": "What the sheet has to say, then what the images show",
+            "description": "What the sheet has to say, then what the images show, then the film",
             "items": {
               "$ref": "#/components/schemas/ContinuityNoteOut"
             },
@@ -4125,6 +4138,11 @@
               }
             ]
           },
+          "viewer": {
+            "description": "What somebody who knows nothing of the film understands, and asks",
+            "title": "Viewer",
+            "type": "string"
+          },
           "waits": {
             "description": "A person answers before anything is drawn",
             "title": "Waits",
@@ -4147,7 +4165,9 @@
           "people",
           "notes",
           "waits",
-          "board"
+          "board",
+          "film",
+          "viewer"
         ],
         "title": "ContinuityOut",
         "type": "object"
@@ -5969,6 +5989,8 @@
                   "animatic_gate",
                   "clips",
                   "takes",
+                  "film_check",
+                  "film_notes",
                   "final_gate"
                 ],
                 "type": "string"
@@ -6207,6 +6229,7 @@
                   "animatic",
                   "clips",
                   "assembly",
+                  "film_check",
                   "export",
                   "publication"
                 ],
@@ -6363,6 +6386,8 @@
                   "animatic_gate",
                   "clips",
                   "takes",
+                  "film_check",
+                  "film_notes",
                   "final_gate"
                 ],
                 "type": "string"
@@ -17860,7 +17885,8 @@
               "continuity",
               "storyboard",
               "board_check",
-              "clips"
+              "clips",
+              "film_check"
             ],
             "title": "Step",
             "type": "string"
@@ -27744,7 +27770,8 @@
                 "continuity",
                 "storyboard",
                 "board_check",
-                "clips"
+                "clips",
+                "film_check"
               ],
               "title": "Step",
               "type": "string"
@@ -27852,7 +27879,8 @@
                 "continuity",
                 "storyboard",
                 "board_check",
-                "clips"
+                "clips",
+                "film_check"
               ],
               "title": "Step",
               "type": "string"

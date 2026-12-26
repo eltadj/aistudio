@@ -13,7 +13,7 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-from scripts.fake_showrunner import check_board, judge_clip, write_continuity
+from scripts.fake_showrunner import check_board, check_film, judge_clip, write_continuity
 from studio_core.assets.embeddings import FingerprintEmbedder
 from studio_core.db import models
 from studio_core.media.synth import solid_png
@@ -199,6 +199,7 @@ async def test_a_clip_that_puts_people_on_the_wrong_side_is_told(desk: Desk, by:
     desk.llm.on(purpose="production.lower_story", respond=side_by_side)
     desk.llm.on(purpose="production.write_continuity", respond=write_continuity)
     desk.llm.on(purpose="production.check_board", respond=check_board)
+    desk.llm.on(purpose="production.check_film", respond=check_film)
     eyes = Eyes()
     if by == "the tracker":
         await desk.studio.draw()

@@ -185,6 +185,10 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   `board_check`, `ContinuityService.compare`, pure pass `compiler/comparing.py`, prompt `production/board_check.md`): a `Reading` keeps what
   each shot showed, so only a new image or a new neighbour is looked at again; a note with `redo` names the image to draw again
   (`mend` on `POST …/steps/storyboard` sends each its own `fix`), and gate `animatic` refuses while one that `stops()` is unanswered.
+  The finished film is watched as a whole (ST-48: step `film_check`, `production/film.py` `FilmCheck`, `lower_film`, prompt `production/film_check.md`,
+  settings `continuity.film` of `config/production.yaml`): frames of the kept clips at their time in the film, the words heard, the silences measured;
+  gate `final` refuses while a note that `stops()` is unanswered (`film_notes`); rhythm and sound never stop anybody (`TASTE`). Its price is in the clips'
+  (`check_usd`); an episode without a sheet is watched only when a person asks. Screen `production/film-check.tsx`. In e2e « du mauvais côté » fails once.
   Images go to Claude through `production/looking.py`. Screen `production/continuity-sheet.tsx`, `continuity-notes.tsx`, words `lib/continuity.ts`.
 - Orchestration (M5, ADR 0014): `EpisodeBuildWorkflow` and `GenerateUnitWorkflow` (`services/worker/workflows`) hold no
   state: they read the database and end when only a person can go on; a decision commits, then wakes them

@@ -25,6 +25,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.buildgraph import BuildGraph, Node
+from studio_core.compiler.comparing import Shown
 from studio_core.db import models
 from studio_core.errors import ConfigError, InvalidStateTransition
 from studio_core.ir.generation import GenerationUnitIR
@@ -105,6 +106,13 @@ class MontagePlan:
     chosen: bool  # by a person
     previews: tuple[FileNode, ...]
     files: tuple[FileNode, ...]
+
+    @property
+    def shown(self) -> list[Shown]:
+        """What each shot of the film shows, in its order: its clip."""
+        return [
+            Shown(shot=ir.shot_id, sha256=k.clip.sha256) for k in self.kept for _, ir in k.shots
+        ]
 
 
 @dataclass(frozen=True)

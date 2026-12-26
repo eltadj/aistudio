@@ -186,8 +186,14 @@ class EpisodeBuild:
             ]
             if never:
                 launch = await takes.plan(episode.id, never)
-                if await self._afford(state, "clips", launch.usd, episode.id):
+                film, cost = self.deps.film_check(), launch.usd
+                if watched := film.checks(episode) and "film_check" not in state.asked:
+                    shots = [i for c in launch.clips for i in c.row.shot_ids]
+                    cost += (await film.estimate(s, episode.id, shots)).usd
+                if await self._afford(state, "clips", cost, episode.id):
                     await takes.launch(launch, created_by=CONDUCTOR)
+                    if watched:
+                        state.ask("film_check")  # paid with the clips, done once they are kept
                 units = await compiler.units(episode.id)
                 known = await takes.of_units([u.id for u in units])
         if units and all(u.status == "approved" for u in units):
@@ -195,8 +201,22 @@ class EpisodeBuild:
                 episode.status = "final_review"
                 log.info("episode.clips_ready", episode_id=str(episode.id))
             montage = self.deps.montage()
-            if await montage.assembled(s, await montage.plan(s, episode.id)):
-                return []
+            plan = await montage.plan(s, episode.id)
+            if await montage.assembled(s, plan):
+                film = self.deps.film_check()
+                if not state.continuity.to_watch(plan.shown):
+                    state.done("film_check")
+                elif (
+                    episode.mode == "autopilot"
+                    and state.problem is None
+                    and film.checks(episode)
+                    and "film_check" not in state.asked
+                ):
+                    watching = await film.estimate(s, episode.id)
+                    if await self._afford(state, "film_check", watching.usd, episode.id):
+                        state.ask("film_check")
+                asked = "film_check" in state.asked
+                return [BuildJob("think", "film_check", "film_check")] if asked else []
             failed = state.problem is not None and state.problem.step == "assembly"
             return [] if failed else [BuildJob("make", "assembly", "assembly")]
         episode.status = "generating"  # a clip was refused, or changed, after the last one
@@ -257,6 +277,8 @@ class EpisodeBuild:
                     await self._continuity(episode_id)
                 case "board_check":
                     await self._board_check(episode_id)
+                case "film_check":
+                    await self._film_check(episode_id)
                 case _:  # pragma: no cover - the workflow asks what `next` gave it
                     raise ConfigError(f"nobody thinks about {step!r}")
         except StudioError as exc:
@@ -329,6 +351,16 @@ class EpisodeBuild:
                 log.info("board_check.dropped", episode_id=str(episode_id))
                 return
             await service.record_board(s, episode_id, read)
+
+    async def _film_check(self, episode_id: UUID) -> None:
+        film = self.deps.film_check()
+        read = await film.watch(episode_id)
+        async with self.deps.db.session() as s:
+            row = await episode_row(s, episode_id, lock=True)
+            if "film_check" not in BuildState.read(row.episode).asked:
+                log.info("film_check.dropped", episode_id=str(episode_id))
+                return
+            await film.record(s, episode_id, read)
 
     async def make(self, episode_id: UUID, step: Step) -> None:
         """What the studio does itself. It costs nothing, and gives the same thing twice."""

@@ -1,4 +1,4 @@
-"""ST-46: the images of a storyboard, compared with each other."""
+"""ST-46: the images of a storyboard, compared with each other. ST-48: those of the film."""
 
 from __future__ import annotations
 
@@ -8,9 +8,12 @@ import pytest
 
 from studio_core.compiler.comparing import (
     BoardDraft,
+    FilmDraft,
+    Moment,
     Reading,
     Shown,
     lower_board,
+    lower_film,
     standing,
     to_compare,
 )
@@ -113,3 +116,30 @@ def test_a_new_image_or_a_new_neighbour_is_compared_again() -> None:
     now = shown("a", "c", order=["ep1.sh01", "ep1.sh03"])
     assert to_compare(read, now) == ["ep1.sh03"]
     assert [n.shots for n in standing(read, now)] == [["ep1.sh01"]]
+
+
+# ------------------------------------------------------------------ the film (ST-48)
+MOMENTS = [Moment(s, t) for s, t in zip([s for s in ORDER for _ in "ab"], range(6), strict=True)]
+
+
+def watch(problems: list[dict[str, Any]], viewer: str = "Elle est en retard.") -> Reading:
+    shots = [seen(s, *PEOPLE[s]) for s in ORDER]
+    draft = FilmDraft.model_validate({"shots": shots, "viewer": viewer, "problems": problems})
+    return lower_film(draft, ORDER, PEOPLE, ORDER, MOMENTS)
+
+
+def test_a_remark_on_the_film_leads_to_its_instant() -> None:
+    read = watch([problem(image=4), problem(image=0), problem(image=0, redo="")])
+    assert [n.at_s for n in read.notes] == [3, 2, 0]  # the image, the shot to redo, the first one
+    assert read.viewer == "Elle est en retard." and read.seen == []
+
+
+def test_a_matter_of_taste_never_stops_a_film() -> None:
+    said = [problem(topic=t, image=0, redo="") for t in ("rhythm", "sound", "room")]
+    assert [n.severity for n in watch(said).notes] == ["medium", "medium", "high"]
+
+
+def test_an_image_that_is_not_there_is_sent_back() -> None:
+    with pytest.raises(SheetInvalid) as refused:
+        watch([problem(image=7)], viewer=" ")
+    assert "from 1 to 6" in refused.value.errors[0] and "viewer" in refused.value.errors[1]

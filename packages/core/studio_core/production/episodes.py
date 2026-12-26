@@ -221,15 +221,28 @@ class EpisodeService:
         state.ask("board_check")
         return await self._save(row, state)
 
+    async def watch_film(self, episode_id: UUID) -> models.Episode:
+        """The finished film, watched as a whole."""
+        row, state = await self._open(episode_id)
+        expect(row.episode, "final_review")
+        montage = self.deps.montage()
+        film = await montage.plan(self.session, episode_id)
+        if not await montage.assembled(self.session, film):
+            raise InvalidStateTransition("Le montage se prépare encore : attendez-le")
+        if not state.continuity.to_watch(film.shown):
+            raise InvalidStateTransition("Ce film a déjà été regardé")
+        state.ask("film_check")
+        return await self._save(row, state)
+
     async def launched(
-        self, episode_id: UUID, step: Step, *, compared: bool = False
+        self, episode_id: UUID, step: Step, *, then: Step | None = None
     ) -> models.Episode:
-        """Images or clips were asked for: what had stopped them no longer does. `compared`:
-        the price said yes to holds the comparison of the images, done once they are there."""
+        """Images or clips were asked for: what had stopped them no longer does. `then`: what
+        the price said yes to also holds, done once they are all there."""
         row, state = await self._open(episode_id)
         state.done(step)
-        if compared:
-            state.ask("board_check")
+        if then is not None:
+            state.ask(then)
         if step == "clips" and row.episode.status == "final_review":
             row.episode.status = "generating"  # its montage waits for them
         return await self._save(row, state)

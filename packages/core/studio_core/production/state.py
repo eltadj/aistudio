@@ -40,11 +40,12 @@ Step = Literal[
     "animatic",
     "clips",
     "assembly",
+    "film_check",
     "export",
     "publication",
 ]
 # The steps Claude does: asked for, then done by `EpisodeBuild.think`.
-THOUGHT: frozenset[Step] = frozenset({"script", "shots", "continuity", "board_check"})
+THOUGHT: frozenset[Step] = frozenset({"script", "shots", "continuity", "board_check", "film_check"})
 EpisodeStatus = Literal[
     "draft",
     "planning",
@@ -143,6 +144,7 @@ class Continuity(BaseModel):
     notes: list[ContinuityNote] = Field(default_factory=list)  # of the sheet
     message: str = ""  # what the creator asks to change in it
     board: Reading | None = None  # the storyboard, all its images compared (ST-46)
+    film: Reading | None = None  # the finished film, watched as a whole (ST-48)
     # By note: who said it is meant to be so.
     intended: dict[str, str] = Field(default_factory=dict)
 
@@ -167,6 +169,14 @@ class Continuity(BaseModel):
     def of_board(self, board: Sequence[Shown]) -> list[ContinuityNote]:
         """What was said of the storyboard and still holds for its images."""
         return [] if self.sheet is None else standing(self.board, board)
+
+    def to_watch(self, film: Sequence[Shown]) -> list[str]:
+        """The shots of the film nobody has watched as they are, with those around them."""
+        return to_compare(self.film, film)
+
+    def of_film(self, film: Sequence[Shown]) -> list[ContinuityNote]:
+        """What was said of the film and still holds for its clips."""
+        return standing(self.film, film)
 
     def blocking(self, notes: Sequence[ContinuityNote]) -> list[ContinuityNote]:
         """Those that stop the episode until a person has answered."""

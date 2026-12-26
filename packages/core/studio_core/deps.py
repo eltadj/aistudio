@@ -34,6 +34,7 @@ from studio_core.production.adoption import Adoption
 from studio_core.production.compile import EpisodeCompiler
 from studio_core.production.continuity import ContinuityService
 from studio_core.production.enrich import Enrichment
+from studio_core.production.film import FilmCheck
 from studio_core.production.montage import MontageService
 from studio_core.production.notes import TakeNotes
 from studio_core.production.perceive import Perception
@@ -141,6 +142,9 @@ class StudioDeps(LabDeps):
 
     def enrichment(self) -> Enrichment:
         return Enrichment(self)
+
+    def film_check(self) -> FilmCheck:
+        return FilmCheck(self)
 
     def montage(self) -> MontageService:
         return MontageService(self)

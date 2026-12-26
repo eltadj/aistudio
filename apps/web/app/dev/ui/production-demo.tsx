@@ -752,7 +752,7 @@ const LINE = {
   speaker: ref("mira"),
   text: "Gus, tu as entendu ?",
 } as Montage["cuts"][number]["lines"][number];
-const MONTAGE: Montage = {
+export const MONTAGE: Montage = {
   complete: true,
   fps: 24,
   aspect: "9:16",

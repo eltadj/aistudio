@@ -3601,7 +3601,7 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "script" | "shots" | "continuity" | "storyboard" | "board_check" | "animatic" | "clips" | "assembly" | "export" | "publication";
+            step: "script" | "shots" | "continuity" | "storyboard" | "board_check" | "animatic" | "clips" | "assembly" | "film_check" | "export" | "publication";
             /** Title */
             title?: string | null;
         };
@@ -4880,10 +4880,10 @@ export interface components {
             note: components["schemas"]["ContinuityNote"];
             /**
              * Source
-             * @description Where it was seen: the sheet, or the storyboard
+             * @description Where it was seen: the sheet, the storyboard, the film
              * @enum {string}
              */
-            source: "sheet" | "board";
+            source: "sheet" | "board" | "film";
         };
         /**
          * ContinuityOut
@@ -4897,13 +4897,24 @@ export interface components {
              */
             board: "none" | "due" | "running" | "done";
             /**
+             * Film
+             * @description The finished film watched as a whole: none before it is assembled; due when a clip changed since, when it failed, or for an episode without a sheet nobody asked for
+             * @enum {string}
+             */
+            film: "none" | "due" | "running" | "done";
+            /**
              * Notes
-             * @description What the sheet has to say, then what the images show
+             * @description What the sheet has to say, then what the images show, then the film
              */
             notes: components["schemas"]["ContinuityNoteOut"][];
             /** People */
             people: components["schemas"]["DressedOut"][];
             sheet: components["schemas"]["ContinuitySheet"] | null;
+            /**
+             * Viewer
+             * @description What somebody who knows nothing of the film understands, and asks
+             */
+            viewer: string;
             /**
              * Waits
              * @description A person answers before anything is drawn
@@ -5792,7 +5803,7 @@ export interface components {
              * Waits
              * @description The decision it waits for, from its stage alone
              */
-            waits: ("script" | "answer" | "script_gate" | "shots" | "continuity" | "storyboard" | "board_check" | "contradictions" | "animatic_gate" | "clips" | "takes" | "final_gate") | null;
+            waits: ("script" | "answer" | "script_gate" | "shots" | "continuity" | "storyboard" | "board_check" | "contradictions" | "animatic_gate" | "clips" | "takes" | "film_check" | "film_notes" | "final_gate") | null;
         };
         /**
          * EpisodeCostOut
@@ -5883,7 +5894,7 @@ export interface components {
              * Doing
              * @description What the studio is doing now
              */
-            doing: ("script" | "shots" | "continuity" | "storyboard" | "board_check" | "animatic" | "clips" | "assembly" | "export" | "publication") | null;
+            doing: ("script" | "shots" | "continuity" | "storyboard" | "board_check" | "animatic" | "clips" | "assembly" | "film_check" | "export" | "publication") | null;
             /**
              * Done
              * @description Of `total`: images and lines, or clips
@@ -5950,7 +5961,7 @@ export interface components {
              * Waits
              * @description The decision it waits for, from its stage alone
              */
-            waits: ("script" | "answer" | "script_gate" | "shots" | "continuity" | "storyboard" | "board_check" | "contradictions" | "animatic_gate" | "clips" | "takes" | "final_gate") | null;
+            waits: ("script" | "answer" | "script_gate" | "shots" | "continuity" | "storyboard" | "board_check" | "contradictions" | "animatic_gate" | "clips" | "takes" | "film_check" | "film_notes" | "final_gate") | null;
             /** Workflow Id */
             workflow_id: string;
         };
@@ -10824,7 +10835,7 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "script" | "shots" | "continuity" | "storyboard" | "board_check" | "clips";
+            step: "script" | "shots" | "continuity" | "storyboard" | "board_check" | "clips" | "film_check";
         };
         /** StepIn */
         StepIn: {
@@ -16368,7 +16379,7 @@ export interface operations {
             };
             path: {
                 episode_id: string;
-                step: "script" | "shots" | "continuity" | "storyboard" | "board_check" | "clips";
+                step: "script" | "shots" | "continuity" | "storyboard" | "board_check" | "clips" | "film_check";
             };
             cookie?: never;
         };
@@ -16415,7 +16426,7 @@ export interface operations {
             header?: never;
             path: {
                 episode_id: string;
-                step: "script" | "shots" | "continuity" | "storyboard" | "board_check" | "clips";
+                step: "script" | "shots" | "continuity" | "storyboard" | "board_check" | "clips" | "film_check";
             };
             cookie?: never;
         };

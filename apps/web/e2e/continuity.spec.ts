@@ -121,3 +121,94 @@ async function images(page: Page, id: string): Promise<(string | undefined)[]> {
   );
   return board.shots.map((s) => s.image?.sha256);
 }
+
+// ST-48: the finished film is watched as a whole, sound included, before it is published. The shot
+// that is wrong is filmed again with what is said of it, then only what changed is watched again.
+
+test("a film that contradicts itself is not published until a shot is filmed again", async ({
+  page,
+}, info) => {
+  test.setTimeout(300_000);
+  await login(page, E2E_ALLOWED_EMAIL);
+  await expect(page).toHaveURL(/\/$/);
+  const { id: universe } = await castUniverse(page, "film");
+  const id = await episodeAt(page, universe, "Zoé court vers une lettre", "storyboard");
+  const { shots } = await get<{ shots: { id: string; shot: { description: string } }[] }>(
+    page,
+    `/episodes/${id}/storyboard`,
+  );
+  const second = shots[1]!;
+  const edited = await page.request.patch(`/api/v1/shots/${second.id}`, {
+    data: { description: `${second.shot.description} La porte est du mauvais côté.` },
+  });
+  expect(edited.ok(), await edited.text()).toBe(true);
+  await filmed(page, id);
+
+  await page.goto(`/e/${id}?tab=montage`);
+  const check = page.getByTestId("film-check");
+  const note = check.getByTestId("continuity-note");
+  await expect(note).toHaveCount(1, { timeout: 120_000 });
+  await expect(note).toHaveAttribute("data-blocking", "true");
+  await expect(note).toContainText("Décor");
+  await expect(check.getByTestId("film-viewer")).toContainText("une lettre");
+  await expect(page.getByText("Le film se contredit")).toBeVisible();
+  await expect(page.getByTestId("episode-action")).toHaveCount(0); // nothing to publish
+  await page.screenshot({ path: info.outputPath("film.png") });
+
+  // ----- the remark leads to its instant
+  const { cuts } = await get<{ cuts: { start_s: number }[] }>(page, `/episodes/${id}/montage`);
+  await note.getByTestId("note-show").click();
+  const video = page.locator("video").first();
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+    .toBeGreaterThanOrEqual(cuts[1]!.start_s - 0.05);
+
+  // ----- the shot is filmed again with the words of the remark, at its price
+  await note.getByTestId("note-refilm-open").click();
+  await expect(page.getByRole("dialog").getByRole("textbox")).toHaveValue(/porte à droite/);
+  const again = page.getByTestId("note-refilm");
+  await expect(again).toBeEnabled();
+  await again.click();
+  const confirm = page.getByRole("button", { name: /Confirmer|Dépenser/ });
+  await confirm.click({ timeout: 3_000 }).catch(() => undefined);
+  await expect(page.getByText("5 clips choisis sur 6")).toBeVisible({ timeout: 120_000 });
+  const kept = page.getByRole("button", { name: "Garder la prise prête" });
+  await kept.click({ timeout: 120_000 });
+  await page.goto(`/e/${id}?tab=montage`);
+  await expect(page.getByTestId("film-agrees")).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByTestId("episode-action")).toContainText("publier", { timeout: 60_000 });
+});
+
+/** Every take to look at is kept as it arrives, until the film can be put together. */
+async function keep(page: Page, id: string) {
+  type Clips = { clips: { takes: { id: string; status: string }[] }[] };
+  await expect
+    .poll(
+      async () => {
+        const { clips } = await get<Clips>(page, `/episodes/${id}/clips`);
+        const ready = clips.flatMap((c) => c.takes).filter((t) => t.status === "needs_review");
+        for (const take of ready) {
+          await post(page, "/reviews", { item_type: "take", item_id: take.id, verdict: "accept" });
+        }
+        return (await get<{ status: string }>(page, `/episodes/${id}`)).status;
+      },
+      { timeout: 120_000 },
+    )
+    .toBe("final_review");
+}
+
+/** From the storyboard to a film whose every clip is kept. */
+async function filmed(page: Page, id: string) {
+  const until = (waits: string) =>
+    expect
+      .poll(async () => (await get<{ waits: string }>(page, `/episodes/${id}`)).waits, {
+        timeout: 120_000,
+      })
+      .toBe(waits);
+  await post(page, `/episodes/${id}/steps/storyboard`, { confirm_usd: 50 });
+  await until("animatic_gate");
+  await post(page, `/episodes/${id}/gates/animatic`, { decision: "approve", confirm_usd: 50 });
+  await until("clips");
+  await post(page, `/episodes/${id}/steps/clips`, { confirm_usd: 50 });
+  await keep(page, id);
+}

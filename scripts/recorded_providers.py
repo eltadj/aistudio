@@ -484,7 +484,7 @@ def answers_by_schema() -> dict[str, tuple[str, type[BaseModel]]]:
     """purpose and model of each structured answer, by the schema sent on the wire: compiled
     (its JSON), or written in the instructions (its text)."""
     from studio_core.agents.showrunner import PanelAnswer, ShowrunnerAnswer
-    from studio_core.compiler.comparing import BoardDraft
+    from studio_core.compiler.comparing import BoardDraft, FilmDraft
     from studio_core.compiler.continuity import SheetDraft
     from studio_core.compiler.lowering import ShotListDraft
     from studio_core.lab import assist, chat
@@ -497,6 +497,7 @@ def answers_by_schema() -> dict[str, tuple[str, type[BaseModel]]]:
         "production.lower_story": ShotListDraft,
         "production.write_continuity": SheetDraft,
         "production.check_board": BoardDraft,
+        "production.check_film": FilmDraft,
         "production.judge_clip": JudgeAnswer,
         # One schema for every kind of rule: the answer does not depend on it.
         "lint.forbidden_action": LintVerdict,

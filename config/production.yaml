@@ -45,6 +45,14 @@ continuity:
   # tell a bare foot from a shoe in a wide shot.
   board_side_px: 1024
   answer: { tokens: 8000, per_shot: 600 } # thinking, then what each image shows; à calibrer
+  # ST-48: the finished film before it is published, a few images of every shot (its first and its
+  # last always). Each clip was already looked at twice a second: here it is the whole that counts.
+  film:
+    per_s: 0.7
+    images: 48
+    side_px: 768
+    # A film this quiet for this part of its length is said, never refused. À calibrer.
+    quiet: { under_db: -35, at_least_s: 0.8, part: 0.25 }
   # The same camera move in more than this part of the shots is said before the clips are paid.
   moves: { least_shots: 5, same_at_most: 0.6 } # à calibrer
 

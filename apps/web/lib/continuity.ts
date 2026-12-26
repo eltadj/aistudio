@@ -64,6 +64,11 @@ export function redoOf(n: ContinuityNote, shots: readonly StoryboardShot[]): Sto
   return shots.find((s) => s.key === n.note.redo) ?? null;
 }
 
+/** The shot a remark on the film asks to film again; one that stops it always has one. */
+export function filmedAgain(n: ContinuityNote): string | null {
+  return n.note.redo ?? (n.blocking ? (n.note.shots.at(-1) ?? null) : null);
+}
+
 /** What saying yes to it means. */
 export function intendedLabel(n: ContinuityNote): string {
   return isMissingOutfit(n) ? "Dessiner d’après les mots" : "C’est voulu";

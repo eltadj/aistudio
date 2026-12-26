@@ -18,7 +18,7 @@ import pytest
 from sqlalchemy import select
 from temporalio.client import Client
 
-from scripts.fake_showrunner import check_board, write_continuity
+from scripts.fake_showrunner import check_board, check_film, write_continuity
 from services.worker.main import build_worker, studio_deps
 from studio_core.db import models
 from studio_core.deps import StudioDeps
@@ -190,6 +190,7 @@ def show(studio: Studio, temporal_client: Client, migrated_url: str) -> Show:
     llm.on(purpose="production.lower_story", respond=lambda call: drawn(13))
     llm.on(purpose="production.write_continuity", respond=write_continuity)
     llm.on(purpose="production.check_board", respond=check_board)
+    llm.on(purpose="production.check_film", respond=check_film)
     llm.on(
         purpose="lint.forbidden_action",
         respond=lambda call: {"violated": False, "evidence": "", "confidence": 0.9},

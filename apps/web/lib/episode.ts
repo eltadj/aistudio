@@ -128,6 +128,8 @@ export function waitLabel(waits: Wait | null): string | null {
     animatic_gate: "Animatique à approuver",
     clips: "Clips à générer",
     takes: "Prises à choisir",
+    film_check: "Film à vérifier",
+    film_notes: "Film qui se contredit",
     final_gate: "Montage à approuver",
   };
   return waits ? labels[waits] : null;
@@ -231,6 +233,12 @@ export function episodeNext(e: Episode, ready = 0): EpisodeNext {
         ...working,
         done: "Tous les clips sont choisis",
         left: `Le montage s’assemble, sans frais : ${e.done} ouverture${e.done > 1 ? "s" : ""} sur ${e.total}.`,
+      };
+    case "film_check":
+      return {
+        ...working,
+        done: "Le film est monté",
+        left: "Claude le regarde en entier : visages, tenues, décor, gestes, son.",
       };
     case "export":
       return {
@@ -346,6 +354,22 @@ export function episodeNext(e: Episode, ready = 0): EpisodeNext {
             label: ready > 1 ? `Garder les ${ready} prises prêtes` : "Garder la prise prête",
           },
         }),
+      };
+    case "film_check":
+      return {
+        ...idle,
+        done:
+          e.problem?.step === "film_check"
+            ? "Le film n’a pas pu être vérifié"
+            : "Le film a changé depuis qu’il a été vérifié",
+        left: "Claude le regarde en entier avant la publication.",
+        action: { kind: "launch", step: "film_check", label: "Vérifier le film" },
+      };
+    case "film_notes":
+      return {
+        ...idle,
+        done: "Le film se contredit",
+        left: "Refaites les plans en cause, ou dites que c’est voulu : la publication attend.",
       };
     case "final_gate":
       return {
@@ -473,6 +497,16 @@ export function makes(e: Pick<StepEstimate, "images" | "lines" | "clips">): stri
   ]
     .filter(Boolean)
     .join(" et ");
+}
+
+/** What the price of a launch holds besides what it makes: Claude's look at the whole. */
+export function checks(
+  e: Pick<StepEstimate, "check_usd" | "images" | "clips">,
+  step: LaunchableStep,
+): string {
+  if (e.check_usd <= 0) return "";
+  if (step === "clips") return "La vérification du film entier est comprise.";
+  return step === "storyboard" ? "La comparaison des images est comprise." : "";
 }
 
 /** A cap that lets the episode be finished, with room for a few retakes. */

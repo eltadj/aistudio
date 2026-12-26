@@ -8,9 +8,10 @@ import {
   SheetView,
   ShotContinuity,
 } from "@/components/production/continuity-sheet";
+import { FilmCheck } from "@/components/production/film-check";
 import { Button } from "@/components/ui/button";
 import type { Continuity, ContinuityNote, ContinuitySheet } from "@/lib/continuity";
-import { DRAWN, EPISODE } from "./production-demo";
+import { DRAWN, EPISODE, MONTAGE } from "./production-demo";
 
 const noop = () => {};
 const CLIENT = new QueryClient();
@@ -150,6 +151,8 @@ const base: Continuity = {
   notes: NOTES,
   waits: true,
   board: "none",
+  film: "none",
+  viewer: "",
 };
 
 const SEEN: ContinuityNote[] = [
@@ -173,6 +176,32 @@ const SEEN: ContinuityNote[] = [
       said: "Le comptoir passe de droite à gauche alors que la caméra n’a pas traversé la pièce.",
     },
     { source: "board" },
+  ),
+];
+
+const WATCHED: ContinuityNote[] = [
+  note(
+    {
+      note_id: "f1",
+      topic: "room",
+      shots: ["ep14.sh01", "ep14.sh03"],
+      redo: "ep14.sh03",
+      at_s: 10.2,
+      said: "Le comptoir est à gauche au plan 3 ; il était à droite au plan 1, vu du même côté.",
+      fix: "Montrer le comptoir à droite.",
+    },
+    { source: "film", blocking: true },
+  ),
+  note(
+    {
+      note_id: "f2",
+      topic: "sound",
+      severity: "medium",
+      shots: [],
+      at_s: 6,
+      said: "Un tiers du film est presque silencieux : ni ambiance, ni bruits.",
+    },
+    { source: "film" },
   ),
 ];
 
@@ -202,6 +231,18 @@ export function ContinuityDemo() {
       onShot={noop}
     />
   );
+  const watched = (
+    film: Continuity["film"],
+    waits: typeof EPISODE.waits = "final_gate",
+    more: Partial<Continuity> = {},
+  ) => (
+    <FilmCheck
+      episode={{ ...EPISODE, status: "final_review", waits }}
+      continuity={{ ...base, notes: [], film, ...more }}
+      cuts={MONTAGE.cuts}
+      onShow={noop}
+    />
+  );
   return (
     <QueryClientProvider client={CLIENT}>
       <div className="flex flex-col gap-5">
@@ -211,6 +252,13 @@ export function ContinuityDemo() {
         {compared("due")}
         {compared("done")}
         {compared("done", SEEN)}
+        {watched("running", null)}
+        {watched("due", "film_check")}
+        {watched("due")}
+        {watched("done", "final_gate", {
+          viewer: "Mira reçoit une lettre qu’elle n’attendait pas. On ne sait pas qui l’a écrite.",
+        })}
+        {watched("done", "film_notes", { notes: WATCHED })}
         <ContinuityNotes
           notes={NOTES}
           label="Remarques de continuité"

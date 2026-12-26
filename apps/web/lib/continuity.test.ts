@@ -3,6 +3,7 @@ import {
   type ContinuityNote,
   type Look,
   answeredLabel,
+  filmedAgain,
   imagesToRedo,
   intendedLabel,
   outfitChoices,
@@ -85,6 +86,15 @@ describe("the images to draw again", () => {
     const shots = [{ key: "ep1.sh01" }, { key: "ep1.sh02" }] as StoryboardShot[];
     expect(redoOf(wrong("shoes", "ep1.sh02"), shots)).toBe(shots[1]);
     expect(redoOf(wrong("script", null), shots)).toBeNull();
+  });
+
+  it("films again the shot said to be wrong, else the last one a serious remark is about", () => {
+    const about = (n: ContinuityNote, ...shots: string[]) =>
+      ({ ...n, note: { ...n.note, shots } }) as ContinuityNote;
+    expect(filmedAgain(about(wrong("room", "ep1.sh02"), "ep1.sh01", "ep1.sh03"))).toBe("ep1.sh02");
+    expect(filmedAgain(about(wrong("room", null), "ep1.sh01", "ep1.sh03"))).toBe("ep1.sh03");
+    expect(filmedAgain(about(wrong("sound", null, false), "ep1.sh01"))).toBeNull();
+    expect(filmedAgain(wrong("light", null))).toBeNull();
   });
 });
 

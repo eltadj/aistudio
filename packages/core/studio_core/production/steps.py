@@ -6,7 +6,9 @@
     storyboard   the key images and the voices that are missing; with `shots`, their images again;
                  with `mend`, those the check says are wrong. The check that follows is in the price
     board_check  the images of the storyboard, compared again
-    clips        the clips that are missing; with `shots`, the clips that hold them again
+    clips        the clips that are missing; with `shots`, the clips that hold them again. Watching
+                 the film they make is in the price
+    film_check   the finished film, watched as a whole
 
 `plan` says what a launch would make and cost, `start` asks for exactly that.
 """
@@ -34,12 +36,15 @@ from studio_core.production.takes import ClipLaunch
 if TYPE_CHECKING:
     from studio_core.deps import StudioDeps
 
-Launchable = Literal["script", "shots", "continuity", "storyboard", "board_check", "clips"]
+Launchable = Literal[
+    "script", "shots", "continuity", "storyboard", "board_check", "clips", "film_check"
+]
 STAGES: dict[Launchable, tuple[str, ...]] = {
     "continuity": ("blocking", "animatic_review"),
     "board_check": DRAWING,
     "storyboard": ("blocking", "animatic_review", "generating", "final_review"),
     "clips": ("generating", "final_review"),
+    "film_check": ("final_review",),
 }
 
 
@@ -52,7 +57,7 @@ class StepPlan:
     model: str = ""
     wanted: Sequence[Wanted] = ()  # storyboard
     launch: ClipLaunch | None = None  # clips
-    check_usd: Decimal = Decimal(0)  # of `usd`: comparing what is made, once it is there
+    check_usd: Decimal = Decimal(0)  # of `usd`: looking at what is made, once it is there
 
     @property
     def images(self) -> int:
@@ -111,12 +116,29 @@ class StepService:
         if step == "board_check":
             cost = await self.deps.continuity().board_estimate(self.session, episode_id)
             return StepPlan(step, cost.usd, cost.max_usd, note, cost.model)
+        if step == "film_check":
+            cost = await self.deps.film_check().estimate(self.session, episode_id)
+            return StepPlan(step, cost.usd, cost.max_usd, note, cost.model)
         launch = await self.deps.takes(self.session).plan(
             episode_id,
             await self._units(episode_id, shots) if shots else None,
             instruction=note,
         )
-        return StepPlan(step, launch.usd, launch.usd, note, launch=launch)
+        film = self.deps.film_check()
+        asked = "film_check" in BuildState.read(row.episode).asked  # and paid with other clips
+        if not launch.clips or asked or not film.checks(row.episode):
+            return StepPlan(step, launch.usd, launch.usd, note, launch=launch)
+        check = await film.estimate(
+            self.session, episode_id, [i for c in launch.clips for i in c.row.shot_ids]
+        )
+        return StepPlan(
+            step,
+            launch.usd + check.usd,
+            launch.usd + check.max_usd,
+            note,
+            launch=launch,
+            check_usd=check.usd,
+        )
 
     async def _storyboard(
         self, episode: models.Episode, note: str, shots: Sequence[UUID], *, mend: bool
@@ -162,6 +184,8 @@ class StepService:
             return await episodes.write_sheet(episode_id, plan.note)
         if plan.step == "board_check":
             return await episodes.compare_board(episode_id)
+        if plan.step == "film_check":
+            return await episodes.watch_film(episode_id)
         if not (plan.wanted if plan.step == "storyboard" else plan.clips):
             raise InvalidStateTransition("Il n’y a rien à lancer")
         if plan.step == "storyboard":
@@ -174,7 +198,8 @@ class StepService:
         else:
             assert plan.launch is not None
             await self.deps.takes(self.session).launch(plan.launch, created_by=by)
-        return await episodes.launched(episode_id, plan.step, compared=plan.check_usd > 0)
+        then: Step = "board_check" if plan.step == "storyboard" else "film_check"
+        return await episodes.launched(episode_id, plan.step, then=then if plan.check_usd else None)
 
 
 __all__ = ["Launchable", "Step", "StepPlan", "StepService", "step_of_refusal"]

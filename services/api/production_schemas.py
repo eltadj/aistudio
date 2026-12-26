@@ -370,7 +370,7 @@ class ContinuityNoteOut(BaseModel):
     """Something that does not follow from one shot to the next."""
 
     note: ContinuityNote
-    source: NoteSource = Field(description="Where it was seen: the sheet, or the storyboard")
+    source: NoteSource = Field(description="Where it was seen: the sheet, the storyboard, the film")
     blocking: bool = Field(description="The episode waits for a person's answer to it")
     intended: bool = Field(description="A person said it is meant to be so")
 
@@ -415,12 +415,19 @@ class ContinuityOut(BaseModel):
     sheet: ContinuitySheet | None
     people: list[DressedOut]
     notes: list[ContinuityNoteOut] = Field(
-        description="What the sheet has to say, then what the images show"
+        description="What the sheet has to say, then what the images show, then the film"
     )
     waits: bool = Field(description="A person answers before anything is drawn")
     board: Literal["none", "due", "running", "done"] = Field(
         description="The images of the storyboard compared together: none before they are all "
         "there, or without a sheet; due when some are new since, or when it failed"
+    )
+    film: Literal["none", "due", "running", "done"] = Field(
+        description="The finished film watched as a whole: none before it is assembled; due when "
+        "a clip changed since, when it failed, or for an episode without a sheet nobody asked for"
+    )
+    viewer: str = Field(
+        description="What somebody who knows nothing of the film understands, and asks"
     )
 
 

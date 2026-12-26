@@ -28,6 +28,8 @@ Wait = Literal[
     "animatic_gate",
     "clips",  # launch the clips that are missing
     "takes",  # choose or refuse the clips that are ready
+    "film_check",  # watch the finished film: a clip changed since, or the check failed
+    "film_notes",  # it contradicts itself: film a shot again, or say it is meant to be so
     "final_gate",
 ]
 
@@ -116,7 +118,16 @@ async def _files(
         return Situation(doing=None if failed else step, done=done, total=total)
     if final:
         return Situation(doing="publication", done=done, total=total)
-    return Situation(waits="final_gate", done=done, total=total)
+    state = BuildState.read(episode)
+    fresh = state.continuity.to_watch(plan.shown)
+    if fresh and "film_check" in state.asked:
+        return Situation(doing="film_check", done=done, total=total)
+    waits: Wait = "final_gate"
+    if fresh and state.continuity.sheet is not None:
+        waits = "film_check"
+    elif state.continuity.blocking(state.continuity.of_film(plan.shown)):
+        waits = "film_notes"
+    return Situation(waits=waits, done=done, total=total)
 
 
 async def _clips(deps: StudioDeps, session: AsyncSession, episode: models.Episode) -> Situation:

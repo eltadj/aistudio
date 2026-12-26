@@ -77,8 +77,15 @@ async def pass_gate(
     else:
         expect(episode, "final_review")
         montage = deps.montage()
-        if not await montage.assembled(session, await montage.plan(session, episode.id)):
+        film = await montage.plan(session, episode.id)
+        if not await montage.assembled(session, film):
             raise InvalidStateTransition("Le montage se prépare encore : attendez-le")
+        if state.continuity.to_watch(film.shown) and "film_check" in state.asked:
+            raise InvalidStateTransition("Claude regarde encore le film : attendez-le")
+        if state.continuity.blocking(state.continuity.of_film(film.shown)):
+            raise InvalidStateTransition(
+                "Le film se contredit : refaites ces plans, ou dites que c’est voulu"
+            )
         merge = await BranchService(session).preview_merge(row.universe.id, episode.branch)
         if merge:
             raise BranchConflict(

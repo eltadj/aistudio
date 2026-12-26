@@ -26,6 +26,12 @@ import { type Position, ReviewFilm, ReviewHeader, ReviewShell } from "./review-p
 
 type Item = ReviewOf<"gate">;
 
+/** What a person answers before the gate opens. */
+const BLOCKED: Record<string, string> = {
+  contradictions: "Des images se contredisent : répondez d’abord aux remarques en rouge.",
+  film_notes: "Le film se contredit : répondez d’abord aux remarques en rouge.",
+};
+
 /** A gate of an episode: its script to read, or its animatic or film to watch. */
 export function GateReview({
   item,
@@ -135,9 +141,7 @@ export function GateReview({
               ? "Le budget est atteint : augmentez celui de l’épisode, ou attendez demain."
               : paid && !estimate
                 ? "Le prix se calcule…"
-                : episode.waits === "contradictions"
-                  ? "Des images se contredisent : répondez d’abord aux remarques en rouge."
-                  : null,
+                : (BLOCKED[episode.waits ?? ""] ?? null),
           confirm:
             gate === "final"
               ? `Publier l’épisode ${episode.number} ? Ses faits entrent au canon pour de bon.`
@@ -177,9 +181,10 @@ export function GateReviewConnected({
   const changes = useCanonDiff(gate === "script" ? episode.change_set_id : null);
   const estimate = useStepEstimate(episode.id, gate === "script" ? { step: "shots" } : null);
   const decide = useDecideGate(episode.id);
-  const continuity = useContinuity(episode.id, gate === "animatic");
+  const continuity = useContinuity(episode.id, gate !== "script");
   const answer = useContinuityEdit(episode.id);
-  const against = (continuity.data?.notes ?? []).filter((n) => n.source === "board");
+  const seen = gate === "animatic" ? "board" : "film";
+  const against = (continuity.data?.notes ?? []).filter((n) => n.source === seen);
   return (
     <GateReview
       item={item}
@@ -187,10 +192,14 @@ export function GateReviewConnected({
       changes={episode.change_set_id ? (changes.data ?? null) : NO_CHANGE}
       estimate={estimate.data ?? null}
       notes={
-        gate === "animatic" && (
+        gate !== "script" && (
           <ContinuityNotes
             notes={against}
-            label="Ce qui se contredit d’une image à l’autre"
+            label={
+              gate === "animatic"
+                ? "Ce qui se contredit d’une image à l’autre"
+                : "Ce qui ne se suit pas dans le film"
+            }
             universeSlug={null}
             pending={answer.isPending}
             onAnswer={(note, intended) => answer.mutate({ note, intended })}

@@ -1023,6 +1023,27 @@ class AnswerRoomConfig(BaseModel):
     per_shot: int = Field(ge=0)
 
 
+class QuietConfig(BaseModel):
+    """When a film with next to nothing to hear is worth a remark."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    under_db: float = Field(lt=0)
+    at_least_s: float = Field(gt=0)
+    part: float = Field(gt=0, le=1)  # of the film
+
+
+class FilmLookConfig(BaseModel):
+    """The images of the finished film Claude looks at (ST-48)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    per_s: float = Field(gt=0, le=4)
+    images: int = Field(ge=2, le=100)
+    side_px: int = Field(ge=256, le=1568)
+    quiet: QuietConfig
+
+
 class ContinuityConfig(BaseModel):
     """What keeps an episode the same from one shot to the next (ADR 0023)."""
 
@@ -1034,6 +1055,7 @@ class ContinuityConfig(BaseModel):
     companions: int = Field(ge=0, le=4)  # frames already drawn that go with a new one (ST-45)
     board_side_px: int = Field(ge=256, le=1568)  # a key image as Claude sees it (ST-46)
     answer: AnswerRoomConfig
+    film: FilmLookConfig
 
 
 class ProductionConfig(BaseModel):
@@ -1145,7 +1167,13 @@ class ChatConfig(BaseModel):
 
 
 ProductionAction = Literal[
-    "write_story", "lower_story", "talk", "judge_clip", "write_continuity", "check_board"
+    "write_story",
+    "lower_story",
+    "talk",
+    "judge_clip",
+    "write_continuity",
+    "check_board",
+    "check_film",
 ]
 
 

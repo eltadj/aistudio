@@ -1,4 +1,5 @@
-"""What keeps an episode the same from one shot to the next (ADR 0023; tickets ST-44 to ST-48).
+"""What keeps an episode the same from one shot to the next (ADR 0023; tickets ST-44 to ST-46; the
+finished film: `film.py`).
 
     write, record   the continuity sheet, once the shots are known and before anything is drawn:
                     Claude reads the whole episode with the official images and says who wears what,
@@ -68,7 +69,7 @@ if TYPE_CHECKING:
 log = get_logger("production.continuity")
 SHEET_WORDS = 9000  # input tokens of a script and its shots, before they are written
 DRAWING = ("blocking", "animatic_review")  # the stages where the storyboard is made
-NoteSource = Literal["sheet", "board"]
+NoteSource = Literal["sheet", "board", "film"]
 BoardState = Literal["none", "due", "running", "done"]
 _WHOLE = ("anchor", "view", "outfit")  # images that show somebody dressed
 
@@ -136,7 +137,7 @@ class ContinuityService:
         return ContinuityAgent(self.deps.scripts().agents())
 
     # ------------------------------------------------------------------ the sheet
-    async def _episode(
+    async def episode(
         self, session: AsyncSession, episode_id: UUID
     ) -> tuple[EpisodeRow, StoryIR, list[ShotIR]]:
         row = await episode_row(session, episode_id)
@@ -146,7 +147,7 @@ class ContinuityService:
             raise InvalidStateTransition("Cet épisode n’a pas encore de plans")
         return row, story, shots
 
-    async def _seen(
+    async def seen(
         self, session: AsyncSession, row: EpisodeRow, shots: Sequence[ShotIR]
     ) -> list[MentionedEntity]:
         """Who, what and where the shots show, with their official images."""
@@ -176,12 +177,12 @@ class ContinuityService:
         self, session: AsyncSession, episode_id: UUID, note: str
     ) -> tuple[SheetBrief, list[tuple[str, UUID]]]:
         """What Claude reads, and the images to show with it: a label and an asset each."""
-        row, story, shots = await self._episode(session, episode_id)
+        row, story, shots = await self.episode(session, episode_id)
         canon = await CanonReader.open(
             session, row.universe, branch=row.episode.branch, episode=row.episode.number
         )
         cast = cast_of(canon)
-        seen = await self._seen(session, row, shots)
+        seen = await self.seen(session, row, shots)
         entries = {
             e.ref.slug: cast.get(e.ref.slug) or CastEntry(e.ref, e.kind, e.name) for e in seen
         }
@@ -252,7 +253,7 @@ class ContinuityService:
         images = await pictures(
             self.deps, [i for _, i in shown], side_px=self.config.reference_side_px
         )
-        brief = replace(brief, pictures=_labelled(images, shown))
+        brief = replace(brief, pictures=labelled(images, shown))
         agent = self.agent
         run = await agent.agents.run(agent.sheet(brief), episode_id=episode_id)
         return run.output
@@ -301,12 +302,12 @@ class ContinuityService:
     ) -> tuple[BoardBrief, list[tuple[str, UUID]], Storyboard]:
         """What Claude is told of the storyboard, the official images, and the storyboard.
         `fresh`: the shots to look at; none: those nobody compared as they are."""
-        row, story, shots = await self._episode(session, episode_id)
+        row, story, shots = await self.episode(session, episode_id)
         continuity = BuildState.read(row.episode).continuity
         if continuity.sheet is None:
             raise InvalidStateTransition("Cet épisode n’a pas de fiche de continuité")
         board = await self.deps.storyboards(session).plan(episode_id)
-        seen = await self._seen(session, row, shots)
+        seen = await self.seen(session, row, shots)
         people = {e.ref.slug for e in seen if e.kind in PERSONS}
         standing = continuity.of_board(board.shown)
         said = [*continuity.of_sheet, *(continuity.board.notes if continuity.board else [])]
@@ -363,8 +364,8 @@ class ContinuityService:
             raise StorageError(f"L’image de {', '.join(lost)} n’a pas pu être lue", retryable=True)
         brief = replace(
             brief,
-            pictures=_labelled(images, shown),
-            frames=_labelled(frames, [(f"shot {s.shot_id}", made[s.shot_id]) for s in brief.shots]),
+            pictures=labelled(images, shown),
+            frames=labelled(frames, [(f"shot {s.shot_id}", made[s.shot_id]) for s in brief.shots]),
         )
         agent = self.agent
         run = await agent.agents.run(agent.board(brief), episode_id=episode_id)
@@ -407,8 +408,8 @@ class ContinuityService:
     # ------------------------------------------------------------------ reading
     async def people(self, session: AsyncSession, episode_id: UUID) -> list[Dressed]:
         """Who the sheet dresses, and in what it may dress them now."""
-        row, _, shots = await self._episode(session, episode_id)
-        found = [e for e in await self._seen(session, row, shots) if e.kind in PERSONS]
+        row, _, shots = await self.episode(session, episode_id)
+        found = [e for e in await self.seen(session, row, shots) if e.kind in PERSONS]
         worn = {e.ref.slug: [o for o in outfits_of(e) if o is not None] for e in found}
         names = await self._names(session, row.universe.id, [o for v in worn.values() for o in v])
         return [
@@ -426,13 +427,15 @@ class ContinuityService:
         self, session: AsyncSession, episode_id: UUID, continuity: Continuity
     ) -> dict[NoteSource, list[ContinuityNote]]:
         """Everything that is said of the episode and still holds, by where it comes from."""
-        if continuity.sheet is None:
-            return {}
-        board = await self.deps.storyboards(session).plan(episode_id)
-        return {
-            "sheet": self.notes(continuity, [c.shot for c in board.cards]),
-            "board": continuity.of_board(board.shown),
-        }
+        said: dict[NoteSource, list[ContinuityNote]] = {}
+        if continuity.sheet is not None:
+            board = await self.deps.storyboards(session).plan(episode_id)
+            said["sheet"] = self.notes(continuity, [c.shot for c in board.cards])
+            said["board"] = continuity.of_board(board.shown)
+        if continuity.film is not None:
+            plan = await self.deps.montage().plan(session, episode_id)
+            said["film"] = continuity.of_film(plan.shown)
+        return said
 
     # ------------------------------------------------------------------ a person's hand
     async def edit(self, session: AsyncSession, episode_id: UUID, changes: SheetChanges) -> None:
@@ -470,7 +473,7 @@ class ContinuityService:
 
 
 # ---------------------------------------------------------------- helpers
-def _labelled(images: Mapping[UUID, LLMImage], shown: Sequence[tuple[str, UUID]]) -> list[LLMImage]:
+def labelled(images: Mapping[UUID, LLMImage], shown: Sequence[tuple[str, UUID]]) -> list[LLMImage]:
     return [images[i].model_copy(update={"label": label}) for label, i in shown if i in images]
 
 
@@ -571,6 +574,7 @@ __all__ = [
     "NoteSource",
     "RoomChanges",
     "SheetChanges",
+    "labelled",
     "official",
     "plan_of",
 ]

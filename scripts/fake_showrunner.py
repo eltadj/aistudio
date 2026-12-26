@@ -303,6 +303,61 @@ def check_board(call: LLMCall) -> dict[str, Any]:
     return {"shots": shots, "problems": wrong}
 
 
+WRONG_SIDE = "du mauvais côté"  # a shot filmed from it contradicts the others, the first time
+
+
+def check_film(call: LLMCall) -> dict[str, Any]:
+    """The film follows from shot to shot, but where something is « du mauvais côté »: once that
+    shot is filmed again, it is right."""
+    listed = call.prompt.split("\nThe shots:\n", 1)[1].split("\nFirst `shots`", 1)[0]
+    again = re.search(r"no longer after the same shot: (.+?)\. Compare", listed)
+    shots, wrong, order = [], [], []
+    for shot, images, words in re.findall(r"^\[(\S+?)\] .*?; images (.+?): (.*)$", listed, re.M):
+        order.append(shot)
+        if again and shot not in again.group(1).split(", "):
+            continue
+        seen = re.search(r" On screen: (.+)\.$", words)
+        shots.append(
+            {
+                "shot": shot,
+                "people": [
+                    {
+                        "who": who,
+                        "face": "round, brown eyes, about ten",
+                        "clothes": "as the sheet says",
+                        "shoes": "white trainers",
+                        "hair": "loose",
+                        "jewellery": "none",
+                        "hands": "empty from the first image to the last",
+                    }
+                    for who in (seen.group(1).split(", ") if seen else [])
+                ],
+                "furniture": "the machines at the back, the door on the right",
+                "light": "the tubes of the ceiling, night",
+                "gesture": "as described",
+            }
+        )
+        if WRONG_SIDE in words and not again:
+            wrong.append(
+                {
+                    "topic": "room",
+                    "verdict": "contradiction",
+                    "severity": "high",
+                    "shots": [*order[-2:]],
+                    "redo": shot,
+                    "image": int(images.split()[0]),
+                    "said": "La porte est à gauche dans ce plan ; elle est à droite dans le "
+                    "plan d’avant, vue du même côté.",
+                    "fix": "Montrer la porte à droite, les machines au fond.",
+                }
+            )
+    return {
+        "shots": shots,
+        "viewer": "On comprend que Mira a trouvé une lettre. On se demande qui l’a écrite.",
+        "problems": wrong,
+    }
+
+
 def judge(call: LLMCall) -> dict[str, Any]:
     """The rules Claude reads: nothing breaks them, unless the text says `INTERDIT`."""
     excerpt = call.prompt.partition("Excerpt:")[2]
@@ -356,6 +411,7 @@ def with_showrunner(llm: FakeLLM) -> FakeLLM:
     llm.on(purpose="production.lower_story", respond=lower_story)
     llm.on(purpose="production.write_continuity", respond=write_continuity)
     llm.on(purpose="production.check_board", respond=check_board)
+    llm.on(purpose="production.check_film", respond=check_film)
     llm.on(purpose="production.judge_clip", respond=judge_clip)
     llm.responders.append(lambda call: judge(call) if call.purpose.startswith("lint.") else None)
     return llm

@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from scripts.recorded_providers import recorded_claude
 from studio_core.agents.showrunner import PanelAnswer, ShowrunnerAnswer
 from studio_core.agents.structured import estimate_call
-from studio_core.compiler.comparing import BoardDraft
+from studio_core.compiler.comparing import BoardDraft, FilmDraft
 from studio_core.compiler.continuity import SheetDraft
 from studio_core.compiler.lowering import ShotListDraft
 from studio_core.compiler.script import ScriptDraft
@@ -45,6 +45,7 @@ CONSTRAINED: list[type[BaseModel]] = [
     ShotListDraft,
     SheetDraft,
     BoardDraft,
+    FilmDraft,
     JudgeAnswer,
     LintVerdict,
     chat.ChatAnswer,

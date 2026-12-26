@@ -551,6 +551,8 @@ async def _continuity(session: AsyncSession, deps: StudioDeps, episode_id: UUID)
         ],
         waits=known.stopped and "continuity" not in state.asked,
         board=await service.board_state(session, episode_id),
+        film=await deps.film_check().state(session, episode_id),
+        viewer=known.film.viewer if known.film else "",
     )
 
 

@@ -21,11 +21,18 @@ import {
   shotsLabel,
   theClip,
 } from "@/lib/episode";
-import { useDecideGate, useMontage, useSetMoment, useStoryboard } from "@/lib/episode-queries";
+import {
+  useContinuity,
+  useDecideGate,
+  useMontage,
+  useSetMoment,
+  useStoryboard,
+} from "@/lib/episode-queries";
 import { formatDuration } from "@/lib/media";
 import { claimPlayback } from "@/lib/now-playing";
 import { cn } from "@/lib/utils";
 import { ChangeRequest } from "./change-request";
+import { FilmCheck } from "./film-check";
 import { shotSelection } from "./storyboard-tab";
 
 const KEYS = Object.keys(OPENINGS) as OpeningKey[];
@@ -42,6 +49,7 @@ export function MontageView({
   onOpening,
   cut,
   onCut,
+  goTo = null,
   actions,
   srcOf = assetContentUrl,
 }: {
@@ -54,6 +62,8 @@ export function MontageView({
   /** The shot on screen. */
   cut: MontageCut | null;
   onCut: (cut: MontageCut | null) => void;
+  /** An instant of the film to show, in seconds; another object asks for it again. */
+  goTo?: { atS: number } | null;
   actions?: ReactNode;
   srcOf?: (assetId: string) => string;
 }) {
@@ -70,6 +80,13 @@ export function MontageView({
   const follow = () => {
     if (video.current) onCut(cutAt(montage, opening, video.current.currentTime));
   };
+  const offset = filmOffset(montage, opening);
+  useEffect(() => {
+    if (!goTo || !video.current) return;
+    video.current.pause();
+    video.current.currentTime = goTo.atS + offset;
+    video.current.scrollIntoView({ block: "nearest" });
+  }, [goTo, offset]);
   return (
     <div className="flex flex-col gap-4" data-testid="montage" data-opening={opening}>
       <div className="flex flex-wrap gap-6 rounded-card bg-panel p-4">
@@ -198,8 +215,7 @@ export function MontageView({
                       onCut(c);
                       if (video.current)
                         // A little inside: its first image may still be the end of the one before.
-                        video.current.currentTime =
-                          c.start_s + filmOffset(montage, opening) + 0.5 / montage.fps;
+                        video.current.currentTime = c.start_s + offset + 0.5 / montage.fps;
                     }}
                     className={cn(
                       "flex w-full items-center gap-2 rounded-chip bg-panel p-1.5 text-left text-xs hover:bg-raised",
@@ -251,6 +267,8 @@ export function MontageTab({ episode }: { episode: Episode }) {
   const decide = useDecideGate(episode.id);
   const [opening, setOpening] = useState<OpeningKey>("direct");
   const [at, setAt] = useState<string | null>(null);
+  const [goTo, setGoTo] = useState<{ atS: number } | null>(null);
+  const continuity = useContinuity(episode.id);
   const montage = query.data;
   const cut = montage?.cuts.find((c) => c.shot_id === at) ?? montage?.cuts[0] ?? null;
   const shots = board.data?.shots ?? [];
@@ -280,8 +298,23 @@ export function MontageTab({ episode }: { episode: Episode }) {
   const strong = cut?.shot_id === montage.moment_shot_id;
   const together = cut ? montage.cuts.filter((c) => c.unit_key === cut.unit_key) : [];
   const error = setMoment.error ?? decide.error;
+  const check = (
+    <FilmCheck
+      key="check"
+      episode={episode}
+      continuity={continuity.data}
+      cuts={montage.cuts}
+      onShow={({ shotId, atS }) => {
+        const shown = montage.cuts.find((c) => c.shot_id === shotId);
+        setGoTo({ atS: atS ?? (shown ? shown.start_s + 0.5 / montage.fps : 0) });
+      }}
+    />
+  );
+  // What the episode waits for comes first.
+  const answers = episode.waits === "film_notes" || episode.waits === "film_check";
   return (
-    <>
+    <div className="flex flex-col gap-5">
+      {answers && check}
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error.message}
@@ -295,6 +328,7 @@ export function MontageTab({ episode }: { episode: Episode }) {
         onOpening={setOpening}
         cut={cut}
         onCut={(next) => setAt(next?.shot_id ?? null)}
+        goTo={goTo}
         actions={
           cut &&
           !isClosed(episode) && (
@@ -351,6 +385,7 @@ export function MontageTab({ episode }: { episode: Episode }) {
           )
         }
       />
-    </>
+      {!answers && check}
+    </div>
   );
 }

@@ -23,6 +23,7 @@ export function ChangeRequest({
   label,
   testId,
   optional = false,
+  small = false,
   initial = "",
   pending,
   error,
@@ -40,6 +41,8 @@ export function ChangeRequest({
   label: string;
   testId: string;
   optional?: boolean;
+  /** Among the small buttons of a remark. */
+  small?: boolean;
   /** Words already there, to keep or to change. */
   initial?: string;
   pending: boolean;
@@ -55,7 +58,7 @@ export function ChangeRequest({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" data-testid={`${testId}-open`}>
+        <Button variant="ghost" size={small ? "sm" : undefined} data-testid={`${testId}-open`}>
           {trigger}
         </Button>
       </PopoverTrigger>

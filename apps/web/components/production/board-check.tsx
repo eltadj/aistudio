@@ -95,6 +95,7 @@ export function BoardCheck({
           const shot = redoOf(n, shots);
           return shot ? (
             <ChangeRequest
+              small
               episodeId={episode.id}
               step="storyboard"
               shots={[shot.id]}
@@ -116,6 +117,7 @@ export function BoardCheck({
             />
           ) : (
             <ChangeRequest
+              small
               episodeId={episode.id}
               step="shots"
               title="Que changer dans le découpage ?"
