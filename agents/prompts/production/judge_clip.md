@@ -1,5 +1,5 @@
 {% if references %}
-Official references, the first {{ references | length }} picture(s), in this order:
+Pictures to compare with, the first {{ references | length }}, in this order:
 {% for r in references %}
 - picture {{ loop.index }}: {{ r }}
 {% endfor %}
@@ -14,7 +14,9 @@ What the clip should show:
 - Shot {{ loop.index }} ({{ s.framing }}, {{ s.seconds }} s, in {{ s.place }}): {{ s.description }}{% if s.people %} On screen: {{ s.people | join(", ") }}.{% endif %}
 
 {% endfor %}
-Answer every question below, once each:
+First `watched`, one line per image, in order: what is really there, not what should be. Say what each hand touches or holds, what everybody has on down to the shoes, which objects and furniture are there and on which side of the picture. Write "not visible" for what is hidden or out of the frame.
+
+Then read your own lines one against the other, and answer every question below, once each:
 {% for q in questions %}
 {{ q.number }}. {{ q.text }}
 {% endfor %}

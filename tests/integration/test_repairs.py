@@ -294,7 +294,7 @@ async def test_a_shot_is_filmed_again_in_its_place(bench: Bench, tmp_path: Path)
 
 
 async def test_the_end_is_filmed_again_from_a_good_beginning(bench: Bench, tmp_path: Path) -> None:
-    bench.wrong = on_first("the creature of the reference", 6, 7)
+    bench.wrong = on_first("the creature of the reference", 17, 18)
     first = await bench.film(bench.studio.shot(1, "gus", duration_s=12.0))
     [drift] = await bench.defects(first)
     assert drift.code == "ID_DRIFT" and drift.t_start_ms > 7000
@@ -315,7 +315,9 @@ async def test_a_line_is_said_again_over_the_same_images(bench: Bench, tmp_path:
     bench.ears.times = 1
     first = await bench.film(bench.studio.shot(1, "mira"))
     options = await bench.options(first)
-    assert options["redub"].recommended and options["redub"].usd < Decimal("0.05")
+    # A line costs next to nothing: what is paid is the check of the clip it makes.
+    assert options["redub"].recommended and options["redub"].usd < Decimal("0.2")
+    assert options["redub"].usd < options["regenerate_unit"].usd / 2
     made = await bench.repair(first, "redub")
     generation, repair = await bench.story(made)
     assert generation.media == "audio" and repair is not None and repair.succeeded is True

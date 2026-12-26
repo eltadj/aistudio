@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 import uuid
 from collections.abc import Sequence
@@ -9,14 +10,24 @@ from pathlib import Path
 
 import pytest
 
+from studio_core.compiler.companions import Beside
 from studio_core.config import MediaConfig, load_production_config, load_qc_config
 from studio_core.ir import Placement, Predicate, ShotContract, ShotIR
+from studio_core.ir.continuity import ContinuitySheet, Hands, RoomPlan, ShotSheet
+from studio_core.ir.continuity import Look as Worn
 from studio_core.ir.qc import DefectCode
 from studio_core.media import MediaTools
 from studio_core.perception.cuts import Cut, ShotWindow, align, find_cuts, sample_times
 from studio_core.perception.dialogue import Line, compare, wrong_voices
 from studio_core.perception.identity import Look, Person, Track, assign, centroid, read_identity
-from studio_core.perception.judge import Answer, JudgeAnswer, Known, problems, questions
+from studio_core.perception.judge import (
+    Answer,
+    JudgeAnswer,
+    Known,
+    Neighbour,
+    problems,
+    questions,
+)
 from studio_core.perception.places import at_fault, read_places
 from studio_core.perception.speech import Word
 from studio_core.perception.verdict import Fault, audited, blocks, confidence_of
@@ -186,6 +197,101 @@ def test_a_question_per_thing_to_check_and_yes_is_always_right() -> None:
     assert len(fewer) == 2 and DefectCode.ARTIFACT in {q.code for q in fewer}
 
 
+# ---------------------------------------------------------------- what stays the same (ST-47)
+def kept(*, change: str = "none") -> ContinuitySheet:
+    """Mira goes out through the door, dressed as her sheet says and not as she usually is."""
+    return ContinuitySheet(
+        looks=[
+            Worn(
+                look_id="mira-night",
+                entity=MIRA,
+                name="Chemise de nuit",
+                pictured=False,
+                clothes="a white nightgown.",
+                shoes="bare feet",
+                jewellery="a watch on the left wrist",
+            )
+        ],
+        rooms=[RoomPlan(place=LAUNDROMAT, layout="the machines on the left")],
+        shots=[
+            ShotSheet(
+                shot_id=scene(1).shot_id,
+                looks=["mira-night"],
+                hands=[Hands(entity=MIRA, opens="a pink bag in the left", ends="the same bag")],
+                things="the bag, closed",
+                light="morning, from the window",
+                behind="the door on the right",
+                action="her right hand lowers the handle, then the door opens inwards",
+            ),
+            ShotSheet(shot_id=scene(2).shot_id, looks=["mira-night"], change=change),  # type: ignore[arg-type]
+        ],
+    )
+
+
+def test_the_line_of_the_sheet_is_asked_piece_by_piece() -> None:
+    worn = Predicate(
+        predicate_id="w", subject=MIRA, kind="wears", value="raincoat", severity="high"
+    )
+    one = scene(1, MIRA).model_copy(update={"contract": ShotContract(invariants=[worn])})
+    before = questions([one], CAST, compared={MIRA.entity_id}, at_most=40)
+    asked = questions([one], CAST, compared={MIRA.entity_id}, sheet=kept(), at_most=40)
+    texts = [q.text for q in asked]
+    said = " ".join(texts)
+    for part in (
+        "clothes: a white nightgown; shoes: bare feet",
+        "jewellery: a watch on the left wrist",
+        "on the first image, a pink bag in the left; on the last one, the same bag",
+        "the door on the right",
+        "her right hand lowers the handle, then the door opens inwards? Look at the images in the",
+        "morning, from the window",
+        "whatever they wear: same face",
+    ):
+        assert part in said, part
+    # The sheet dresses her: nobody asks for the raincoat of the canon any more.
+    assert any("raincoat" in q.text for q in before) and "raincoat" not in said
+    codes = [q.code for q in asked]
+    assert codes.count(DefectCode.OUTFIT_MISMATCH) == 2
+    assert codes.count(DefectCode.CONTINUITY_BREAK) == 6  # five of the sheet, and what vanishes
+    assert "from its first image to its last: is everything" in said
+    # Seen changing before the next shot: what she wears is only right as the shot opens.
+    changing = questions([one], CAST, compared=set(), sheet=kept(change="shown"), at_most=40)
+    assert any("as the shot opens: is everything" in q.text for q in changing)
+
+
+def test_what_vanishes_is_asked_of_any_clip() -> None:
+    asked = questions([scene(1, MIRA)], CAST, compared=set(), at_most=40)
+    [exists] = [q for q in asked if q.code is DefectCode.CONTINUITY_BREAK]
+    assert "goes through something solid" in exists.text and exists.severity == "high"
+    assert not blocks("CONTINUITY_BREAK", "high", 0.6, QC.verdict)
+    assert blocks("CONTINUITY_BREAK", "high", 0.8, QC.verdict)
+
+
+def test_a_clip_is_compared_with_the_pictures_of_its_neighbours() -> None:
+    before = Neighbour(Beside("before", "ep1.sh00", (MIRA,), place=True, at_once=True), 3, True)
+    after = Neighbour(Beside("after", "ep1.sh03", (), place=True), 4)
+    shots = [scene(1, MIRA), scene(2, MIRA)]
+    asked = questions(shots, CAST, compared=set(), neighbours=[before, after], at_most=40)
+    [_, first, last] = [q for q in asked if q.code is DefectCode.CONTINUITY_BREAK]
+    assert first.shot_id == shots[0].shot_id and last.shot_id == shots[1].shot_id
+    assert "Shot 1, on its first image, next to picture 3, which the shot before it ends on" in (
+        first.text
+    )
+    assert "the same Mira (face, hair, clothes" in first.text and "same hands" in first.text
+    assert "Shot 2, on its last image, next to picture 4, which the shot after it opens on" in (
+        last.text
+    )
+    assert "Mira" not in last.text and "same hands" not in last.text
+
+
+def test_two_images_a_second_are_looked_at() -> None:
+    """A pot goes through a tray in half a second: one image every two seconds never saw it."""
+    samples = QC.samples
+    window = [ShotWindow("a", 0, 5, True)]
+    times = [t for _, t in sample_times(window, samples.judge_per_s, samples.judge_images)]
+    assert len(times) == 11
+    assert max(b - a for a, b in itertools.pairwise(times)) <= 0.5
+
+
 # ---------------------------------------------------------------- the places (M9-03)
 def staged() -> tuple[ShotIR, dict[str, list[Placed]]]:
     """Mira on the left at the door, Gus on the right at the tub, as the shot opens."""
@@ -261,11 +367,21 @@ def test_an_answer_is_complete_or_sent_back() -> None:
         base = {"verdict": "yes", "confidence": 0.9, "images": [], "seen": "", "fix": ""}
         return Answer.model_validate({"question": number, **base, **more})
 
-    right = JudgeAnswer(answers=[says(q.number) for q in asked])
+    lines = ["Mira, debout."] * 4
+    right = JudgeAnswer(watched=lines, answers=[says(q.number) for q in asked])
     assert problems(right, asked, 4) == []
-    wrong = JudgeAnswer(answers=[says(1, verdict="no", images=[9]), says(1), says(99)])
+    wrong = JudgeAnswer(
+        watched=lines[:3], answers=[says(1, verdict="no", images=[9]), says(1), says(99)]
+    )
     said = " | ".join(problems(wrong, asked, 4))
-    for part in ("no answer", "unknown", "one answer per", "from 1 to 4", "what the images"):
+    for part in (
+        "no answer",
+        "unknown",
+        "one answer per",
+        "from 1 to 4",
+        "what the images",
+        "4 in",
+    ):
         assert part in said
 
 

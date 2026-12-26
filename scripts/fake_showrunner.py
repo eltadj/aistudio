@@ -330,7 +330,8 @@ def judge_clip(call: LLMCall, wrong: Wrong | None = None) -> dict[str, Any]:
     is seen, how to fix it and on which images. `depth`: 0 for a first version, 1 for its repair."""
     if wrong is None:
         wrong = third_hand if "ses deux mains" in call.prompt else fine
-    asked = call.prompt.split("Answer every question below", 1)[1]
+    shown, asked = call.prompt.split("answer every question below", 1)
+    looked = len(re.findall(r"^- image \d+: ", shown, flags=re.M))
     depth = int(call.metadata.get("depth", 0))
     answers = []
     for number, text in re.findall(r"^(\d+)\. (.+)$", asked, flags=re.M):
@@ -346,7 +347,7 @@ def judge_clip(call: LLMCall, wrong: Wrong | None = None) -> dict[str, Any]:
                 "fix": fix,
             }
         )
-    return {"answers": answers}
+    return {"watched": ["Tout est à sa place."] * looked, "answers": answers}
 
 
 def with_showrunner(llm: FakeLLM) -> FakeLLM:

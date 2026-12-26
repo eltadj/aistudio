@@ -42,7 +42,7 @@ async def test_the_set_is_judged_priced_and_marked(
         ),
     )
     evaluation = script.JudgeEval(make_settings(migrated_url), db, llm)
-    assert Decimal(0) < evaluation.price() < Decimal(1)
+    assert Decimal(0) < evaluation.price() < Decimal(3)
     marks, spent = await evaluation.run()
     calls = llm.calls_for("production.judge_clip")
     assert len(calls) == 21 and spent > 0

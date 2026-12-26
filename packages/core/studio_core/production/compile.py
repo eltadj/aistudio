@@ -32,7 +32,7 @@ from studio_core.buildgraph import (
     request_inputs,
     unit_node,
 )
-from studio_core.compiler.companions import companions_of
+from studio_core.compiler.companions import Beside, beside, companions_of
 from studio_core.compiler.contracts import derive_contract
 from studio_core.compiler.dialects import UnitWords, render_prompt, sketch_label, view_label
 from studio_core.compiler.emit import emit, tagged
@@ -149,6 +149,15 @@ class Member:
     look: str
     reference: UUID | None  # the official image that shows them best, in their outfit
     anchors: tuple[UUID, ...] = ()
+    pictured: bool = True  # that image shows what they wear here
+
+
+@dataclass(frozen=True)
+class Surroundings:
+    """What a clip must follow: the sheet of its episode, and the images of its neighbours."""
+
+    sheet: ContinuitySheet | None = None
+    beside: tuple[tuple[Beside, UUID, bool], ...] = ()  # an image; whether that shot ends on it
 
 
 @dataclass(frozen=True)
@@ -491,6 +500,8 @@ class EpisodeCompiler:
             )
         )[first.time.pos]
         named = {p.value for s in unit.shots for p in s.contract.invariants if p.value}
+        sheet = episode.sheet
+        worn = {} if sheet is None else {k.entity.entity_id: k for k in sheet.worn(first.shot_id)}
         placed = [first.location.entity_id]
         placed += [p.entity.entity_id for s in unit.shots for p in s.placements]
         e = models.Entity
@@ -512,9 +523,10 @@ class EpisodeCompiler:
         found = []
         for entity in entities:
             state = world.entity(entity.ref.entity_id)
+            look = worn.get(entity.ref.entity_id)
             images = [
                 i
-                for i in by_outfit(entity.items, state.outfit)
+                for i in by_outfit(entity.items, look.outfit if look else state.outfit)
                 if i.media == "image" and i.capsule_role in ("anchor", "view", "outfit", "plate")
             ]
             best = sorted(front_first(images), key=lambda i: not i.is_anchor)
@@ -527,9 +539,40 @@ class EpisodeCompiler:
                     look=look_words(state),
                     reference=best[0].asset_id if best else None,
                     anchors=tuple(i.asset_id for i in images if i.is_anchor),
+                    pictured=look is None or look.pictured,
                 )
             )
         return found
+
+    async def surroundings(self, episode_id: UUID, unit: GenerationUnitIR) -> Surroundings:
+        """What a clip is compared with besides the canon (ST-47): the shot before as its kept
+        clip ends, else as it opens, and the image the shot after opens on."""
+        episode = await self._episode(episode_id)
+        rows = {row.key: row for row in episode.shots}
+        if not set(unit.shot_ids) <= set(rows):
+            return Surroundings(episode.sheet)  # the shot list changed since
+        shots = [ShotIR.model_validate(row.shot_ir) for row in episode.shots]
+        near = beside(unit.shot_ids, shots, episode.sheet)
+        drawn = await key_images(self.session, episode.row, {rows[b.shot_id].id: "" for b in near})
+        found = []
+        for b in near:
+            row = rows[b.shot_id]
+            if b.when == "before" and (last := await self._ends_on(row)) is not None:
+                found.append((b, last, True))
+            elif (image := drawn.get(row.id)) is not None:
+                found.append((b, image.asset.id, False))
+        return Surroundings(episode.sheet, tuple(found))
+
+    async def _ends_on(self, shot: models.Shot) -> UUID | None:
+        """The last image of the clip kept for this shot."""
+        if shot.approved_take_id is None:
+            return None
+        take = await self.session.get(models.Take, shot.approved_take_id)
+        video = None if take is None else await self._kept(take.unit_id)
+        if video is None:
+            return None
+        key = last_frame_node(video.sha256).key
+        return (await self.graph.lookup([key])).get(key)
 
     async def style_of(self, episode_id: UUID) -> tuple[str, UUID | None]:
         """The art direction of the universe in words, and its official image."""

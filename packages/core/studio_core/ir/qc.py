@@ -26,6 +26,7 @@ class DefectCode(StrEnum):
     LIPSYNC_OFFSET = "LIPSYNC_OFFSET"
     STYLE_DRIFT = "STYLE_DRIFT"
     COMPOSITE_LOOK = "COMPOSITE_LOOK"  # somebody looks pasted on their set (ST-40, ADR 0022)
+    CONTINUITY_BREAK = "CONTINUITY_BREAK"  # does not follow the sheet or a neighbour (ADR 0023)
     INTENT_MISMATCH = "INTENT_MISMATCH"
     ARTIFACT = "ARTIFACT"
     DURATION_MISMATCH = "DURATION_MISMATCH"

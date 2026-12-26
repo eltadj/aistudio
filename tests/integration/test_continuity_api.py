@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from scripts.fake_showrunner import lower_story, write_continuity
+from scripts.fake_showrunner import judge_clip, lower_story, write_continuity
 from studio_core.production.looking import pictures
 from tests.conftest import make_token
 from tests.integration.test_episode_compiler import studio as studio
@@ -294,3 +294,29 @@ async def test_an_episode_without_a_sheet_is_as_before(desk: Desk) -> None:
     await desk.launch("storyboard")
     assert (await desk.play())["waits"] == "animatic_gate"
     assert desk.llm.calls_for("production.check_board") == []
+
+
+async def test_a_clip_is_checked_against_its_sheet_and_its_neighbours(desk: Desk) -> None:
+    """ST-47: the clothes, the hands and the furniture of the sheet, and the shots around it."""
+
+    def seen(depth: int, question: str) -> tuple[str, str, list[int]] | None:
+        if question.startswith("Shot 1") and "next to picture" in question:
+            return ("Les machines sont passées à droite.", "The machines are on the left.", [1])
+        return None
+
+    desk.llm.on(purpose="production.judge_clip", respond=lambda call: judge_clip(call, seen))
+    await desk.to_clips()
+    await desk.launch("clips")
+    await desk.play()
+    calls = desk.llm.calls_for("production.judge_clip")
+    asked = " ".join(c.prompt for c in calls)
+    assert "shoes: white trainers" in asked and "same hair and same jewellery" in asked
+    assert "does the gesture go in this order: they turn their head" in asked
+    labels = [i.label for c in calls for i in c.images if i.label]
+    assert any("just after this clip" in x for x in labels)
+    assert any("just before this clip" in x for x in labels)
+
+    clips = (await desk.ok("GET", "/episodes/{id}/clips"))["clips"]
+    found = [d for c in clips for t in c["takes"] for d in t["defects"]]
+    assert {d["code"] for d in found} == {"CONTINUITY_BREAK"} and len(found) == len(clips)
+    assert found[0]["description"] == "Les machines sont passées à droite."

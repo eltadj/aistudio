@@ -200,7 +200,7 @@ Python porte tout ce qui touche à l’IA, aux données et à l’orchestration 
 | --- | --- | --- |
 | Agent showrunner | Anthropic API, `claude-opus-5-5` | Planification, script, change sets ; tool use + validation Pydantic ; cache de prompt pour la bible |
 | Agents spécialistes | `claude-sonnet-5-5` | Continuité, cinématographie, dialogues |
-| Questions QC en volume | `claude-haiku-5-5` (vision) | Questions oui/non sur des images échantillonnées |
+| Questions QC en volume | `claude-sonnet-5-5` (vision ; Haiku avant ST-47) | Questions oui/non sur des images échantillonnées |
 | Vidéo principale | Meta Model API, modèle `muse-video-2.0` | Base `https://api.meta.ai/v1`, `POST /v1/videos` en JSON, sondage du job, téléchargement MP4 |
 | Vidéo, secours | fal : `meta/muse-video-2/text-to-video`, `image-to-video`, `reference-to-video`, `continue-video`, `video-to-video` (routage ST-10) | Même modèle via file d’attente fal |
 | Vidéo, second back end | Seedance 2.5 (fal ou Together) | Jusqu’à 30 images, 10 vidéos, 10 audios ; première et dernière image |
@@ -1075,6 +1075,7 @@ class DefectCode(StrEnum):
     SPATIAL_MISMATCH = "SPATIAL_MISMATCH"; DIALOGUE_MISMATCH = "DIALOGUE_MISMATCH"
     WRONG_SPEAKER = "WRONG_SPEAKER"; LIPSYNC_OFFSET = "LIPSYNC_OFFSET"
     STYLE_DRIFT = "STYLE_DRIFT"; COMPOSITE_LOOK = "COMPOSITE_LOOK"; INTENT_MISMATCH = "INTENT_MISMATCH"
+    CONTINUITY_BREAK = "CONTINUITY_BREAK"
     ARTIFACT = "ARTIFACT"; DURATION_MISMATCH = "DURATION_MISMATCH"
 
 class Defect(IRModel):
@@ -1658,7 +1659,7 @@ Un agent showrunner (Claude Opus) planifie et propose ; des agents spécialistes
 | Cinématographe | `claude-sonnet-5-5` | `StoryIR`, Stage (marques), style de la série | Liste de `ShotIR` |
 | Continuité | `claude-sonnet-5-5` | Script + règles `llm` du lint + états d’entités | Liste de violations `{rule_id, evidence, confidence}` |
 | Dialogue | `claude-sonnet-5-5` | Répliques + fiches de voix des personnages | Répliques révisées + justification |
-| Juge QC | `claude-haiku-5-5` (vision) | Frames échantillonnées + prédicats | `{predicate_id, verdict, frame_index, confidence}` |
+| Juge QC | `claude-sonnet-5-5` (vision) | Frames échantillonnées + prédicats + fiche et plans voisins (ST-47) | `{predicate_id, verdict, frame_index, confidence}` |
 | Rédacteur d’édition | `claude-sonnet-5-5` | Défauts d’une prise | Instruction d’édition courte et précise |
 | Directeur artistique (Lab, révision 2) | `claude-opus-5-5` | Brief, images importées, sélection, profil courant, style de l’univers | `EntityProfile`, prompts reformulés, cartes de génération proposées, comparaison argumentée |
 | Archiviste (révision 2) | `claude-haiku-5-5` (vision) | Sorties d’une génération + métadonnées attendues du préréglage | Tags proposés, `ReferenceAttrs` détectées, écarts signalés (`{output_id, expected, seen, confidence}`) |
@@ -1799,6 +1800,7 @@ Après chaque prise, la perception relit l’image et le son, les compare à l�
 | `LIPSYNC_OFFSET` | Décalage audio-vidéo mesuré (phase 2) | > 120 ms | `redub` |
 | `STYLE_DRIFT` | Similarité à l’ancre de style | cos < 0,75 | `regenerate_unit` |
 | `COMPOSITE_LOOK` | Juge VLM : quelqu’un semble collé sur son décor (trait, lumière, fond flou ; ST-40) | conf > 0,7 | `regenerate_unit` |
+| `CONTINUITY_BREAK` | Juge VLM, deux images par seconde : ce que disent la fiche (mains, objets, meubles, lumière, ordre du geste) et les plans voisins (ST-47) ; les vêtements restent `OUTFIT_MISMATCH` | conf > 0,7 | `edit`, puis `regenerate_shot` |
 | `INTENT_MISMATCH` | Juge VLM sur `intent` | conf > 0,7 | `edit` |
 | `ARTIFACT` | Juge VLM (membres, morphing, texte illisible) | conf > 0,8 | `edit` ; sinon `regenerate_shot` |
 | `DURATION_MISMATCH` | Sonde FFmpeg | > 0,5 s | découpe au montage |
@@ -2694,7 +2696,7 @@ Parallélisme possible avec deux agents : U1-01 à U1-04 en parallèle de M3-04 
 | ST-44 ✅ | Une fiche de continuité écrite avant tout dessin (ADR 0023). Constat du créateur sur son premier épisode : « comment la continuité n’est pas ok, elle devrait être la priorité » | Claude dit qui porte quoi, où sont les meubles, ce que tient chaque main, comment va chaque geste ; un changement sans raison est refusé ; une tenue sans image arrête l’épisode jusqu’à la réponse d’une personne ; tout se corrige sur place, sans frais |
 | ST-45 ✅ | Le storyboard est dessiné dans l’ordre | Chaque image reçoit sa ligne de la fiche et les images déjà dessinées de la même tenue et du même lieu ; un épisode sans fiche garde ses textes et ses clés |
 | ST-46 ✅ | Tout le storyboard est regardé d’un coup avant les clips | Une contradiction sérieuse retient l’animatique jusqu’à « refaire » ou « c’est voulu » ; seuls les plans changés sont regardés de nouveau |
-| ST-47 | Chaque clip est comparé à sa fiche et à ses voisins, deux images par seconde | Un vêtement, un objet, un meuble ou un geste qui ne suit pas est un défaut de la prise (`CONTINUITY_BREAK`) |
+| ST-47 ✅ | Chaque clip est comparé à sa fiche et à ses voisins, deux images par seconde | Un objet, un meuble, une main ou un geste qui ne suit pas est un défaut de la prise (`CONTINUITY_BREAK`) ; un vêtement, une chaussure ou un bijou aussi (`OUTFIT_MISMATCH`) |
 | ST-48 | Tout le film est regardé, son compris, avant la publication | Mêmes remarques, mêmes réponses ; la publication attend ; un ancien épisode peut le demander |
 | ST-49 | L’examen : un jeu d’essai étiqueté et l’épisode du créateur | Un rapport dit ce qui est trouvé, manqué, inventé, et ce que cela coûte ; rien de l’épisode n’entre dans le dépôt |
 | ST-90 | Mise en ligne de la version stabilisée, puis session de test du créateur avec les vraies API (budget convenu) | Console et API au même commit, pré-vol vert ; le créateur valide chaque ticket ST, ou un nouveau ticket est créé pour ce qui ne va pas État au 22 décembre 2026 : version prête et vérifiée, guide de session et budget dans [`deploy.md`](deploy.md) (section 7) ; en ligne le 22 décembre 2026, console et API au même commit ([`deployment-status.md`](deployment-status.md)). Pré-vol sur Fly sans échec. Le créateur a levé la suspension le 22 décembre 2026 (L2-00) |

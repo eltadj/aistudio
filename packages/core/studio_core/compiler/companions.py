@@ -10,12 +10,16 @@ dresser. So a shot takes along the frames that show what it must keep:
 
 A shot waits for the ones it is drawn after. They are always before it: nothing ever waits in a
 circle. The first shot of all waits for nobody; drawn again later, it looks at the ones after it.
+
+Once filmed, a clip is looked at next to the shot before it and the shot after it (`beside`,
+ST-47): what they must still have in common.
 """
 
 from __future__ import annotations
 
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
+from typing import Literal
 from uuid import UUID
 
 from studio_core.ir.base import EntityRef
@@ -69,6 +73,51 @@ def companions_of(
     return chosen
 
 
+@dataclass(frozen=True)
+class Beside:
+    """The shot just before or just after a clip, and what must follow from one to the other."""
+
+    when: Literal["before", "after"]
+    shot_id: str
+    people: tuple[EntityRef, ...] = ()  # in the same clothes
+    place: bool = False
+    at_once: bool = False  # one goes on where the other stops: light, hands and objects too
+
+
+def beside(
+    unit: Sequence[str], shots: Sequence[ShotIR], sheet: ContinuitySheet | None
+) -> list[Beside]:
+    """The neighbours of a clip, when something must follow. Without a sheet, only inside a
+    scene: nobody wrote what changes from one scene to the next."""
+    order = [s.shot_id for s in shots]
+    first, last = order.index(unit[0]), order.index(unit[-1])
+    found = []
+    if first > 0 and (one := _next_to(shots[first - 1], shots[first], sheet, "before")):
+        found.append(one)
+    if last + 1 < len(shots) and (one := _next_to(shots[last], shots[last + 1], sheet, "after")):
+        found.append(one)
+    return found
+
+
+def _next_to(
+    earlier: ShotIR, later: ShotIR, sheet: ContinuitySheet | None, when: Literal["before", "after"]
+) -> Beside | None:
+    other = earlier if when == "before" else later
+    same_scene = earlier.time.scene == later.time.scene
+    if sheet is None:
+        ids = {p.entity.entity_id for p in later.placements}
+        both = [p.entity for p in earlier.placements if p.entity.entity_id in ids]
+        people = tuple(both) if same_scene else ()
+        place = same_scene and earlier.location.entity_id == later.location.entity_id
+        at_once = False
+    else:
+        shared = _shared(earlier, later, sheet)
+        people, place = shared.people, shared.place
+        line = sheet.shot(later.shot_id)
+        at_once = same_scene and place and line is not None and line.change == "none"
+    return Beside(when, other.shot_id, people, place, at_once) if people or place else None
+
+
 def _adds(companion: Companion, seen: Collection[UUID], placed: bool) -> int:
     """What it shows that the ones already chosen do not."""
     people = sum(p.entity_id not in seen for p in companion.people)
@@ -84,4 +133,4 @@ def _shared(other: ShotIR, shot: ShotIR, sheet: ContinuitySheet) -> Companion:
     )
 
 
-__all__ = ["Companion", "companions_of"]
+__all__ = ["Beside", "Companion", "beside", "companions_of"]

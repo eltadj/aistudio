@@ -22,8 +22,8 @@ cuts:
 
 # The images looked at.
 samples:
-  judge_per_s: 0.5
-  judge_images: 12 # at most, for the whole clip
+  judge_per_s: 2 # a hand that goes through a tray lasts half a second (ST-47)
+  judge_images: 24 # at most, for the whole clip
   judge_side_px: 768
   references: 6 # official images shown to the judge next to them, one per person, place or thing
   max_duration_gap_s: 0.5 # a clip this much longer or shorter than asked is said
@@ -62,7 +62,7 @@ places:
 
 # The questions asked to Claude about a clip.
 judge:
-  max_questions: 28
+  max_questions: 36
   cannot_tell_costs: 0.01 # what an unanswered question takes from the confidence
 
 # The words said against the script.
@@ -87,6 +87,7 @@ verdict:
     LIPSYNC_OFFSET: 0.6
     STYLE_DRIFT: 0.7
     COMPOSITE_LOOK: 0.7
+    CONTINUITY_BREAK: 0.7
     INTENT_MISMATCH: 0.7
     ARTIFACT: 0.8
     DURATION_MISMATCH: 0.5

@@ -209,7 +209,10 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   words `lib/quality.ts`, screen `production/clip-card.tsx`, `take-verdict.tsx`, `repair-take.tsx`. How good Claude's eyes
   are: `scripts/eval_judge.py` (paid, by hand, `--dry-run`) on the labelled drawings of `config/evals/judge.yaml`.
   `COMPOSITE_LOOK` (ST-40): somebody looks pasted on their set; only making
-  the clip again cures it. In e2e a shot described with « ses deux mains » fails once, then its repair is right (`third_hand` in `fake_showrunner.py`).
+  the clip again cures it. Two images a second are looked at (`judge_per_s`), Claude writes a line per image (`watched`) before it answers,
+  and with a continuity sheet each thing its line says is a question (ST-47: `CONTINUITY_BREAK`; clothes, shoes and jewellery stay
+  `OUTFIT_MISMATCH`), as is each neighbour (`EpisodeCompiler.surroundings`, `compiler/companions.beside`: the last image of the kept clip
+  before, the key image after). In e2e a shot described with « ses deux mains » fails once, then its repair is right (`third_hand` in `fake_showrunner.py`).
 - Notes on a take (M7-02): `production/notes.py` (`TakeNotes`): what a person says is wrong at a moment, in a zone or in the voice, is
   a defect of origin `human` (and a `reviews` row, verdict `fix`), repaired like the studio's; only a person says whether that repair
   is right, `wontfix` is « ce n’est pas un défaut » and no longer counts. Screen `production/note-panel.tsx`, which the viewer opens in

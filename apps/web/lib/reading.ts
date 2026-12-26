@@ -65,6 +65,7 @@ const RIGHT: Record<NonNullable<LookedAt["code"]>, (who: string | null) => strin
   LIPSYNC_OFFSET: () => "Les lèvres suivent la voix",
   STYLE_DRIFT: () => "Le style de l’univers",
   COMPOSITE_LOOK: () => "Personnages et décor vont ensemble",
+  CONTINUITY_BREAK: () => "Rien ne change sans raison",
   INTENT_MISMATCH: () => "L’action demandée se voit",
   ARTIFACT: () => "Aucun défaut visible",
   DURATION_MISMATCH: () => "La durée demandée",

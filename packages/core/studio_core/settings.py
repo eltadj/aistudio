@@ -24,7 +24,7 @@ class AgentModels(BaseModel):
     cinematographer: str = "claude-sonnet-5-5"
     continuity: str = "claude-opus-5-5"  # the sheet, the storyboard and the film (ADR 0023)
     dialogue: str = "claude-sonnet-5-5"
-    qc_judge: str = "claude-haiku-5-5"
+    qc_judge: str = "claude-sonnet-5-5"
     edit_writer: str = "claude-sonnet-5-5"
     lint: str = "claude-sonnet-5-5"
     art_director: str = "claude-opus-5-5"  # Lab (revision 2)

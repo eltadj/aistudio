@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from studio_core.compiler.companions import companions_of
+from studio_core.compiler.companions import beside, companions_of
 from studio_core.compiler.sheet_words import sheet_words
 from studio_core.ir import CameraSpec, Placement, ShotIR, StoryTime
 from studio_core.ir.base import EntityRef
@@ -118,3 +118,33 @@ def test_a_change_we_see_is_said_at_the_end_of_the_shot_before() -> None:
         first, last = [sheet_words(told, s, lambda e: e.slug.title()) for s in shots]
         assert first is not None and first.becomes == becomes
         assert last is not None and last.becomes == ()
+
+
+def test_a_clip_is_looked_at_next_to_the_shots_that_must_follow() -> None:
+    sheet, shots = episode(
+        (ROOM, ["work"]), (ROOM, ["work", "suit"]), (ROOM, ["work"]), (KITCHEN, ["suit"])
+    )
+
+    def found(unit: list[str], sheet: ContinuitySheet | None) -> list[tuple[str, str, int, bool]]:
+        near = beside([f"ep1.{s}" for s in unit], shots, sheet)
+        return [(b.when, b.shot_id[4:], len(b.people), b.place) for b in near]
+
+    assert found(["sh02"], sheet) == [("before", "sh01", 1, True), ("after", "sh03", 1, True)]
+    assert found(["sh01", "sh02"], sheet) == [("after", "sh03", 1, True)]
+    assert found(["sh04"], sheet) == []  # somebody else, somewhere else
+    assert all(b.at_once for b in beside(["ep1.sh02"], shots, sheet))
+    # Taken out of the film, a shot leaves its neighbours face to face.
+    shorter = [s for s in shots if s.shot_id != "ep1.sh02"]
+    [_, after_it] = [*beside(["ep1.sh03"], shorter, sheet), *beside(["ep1.sh01"], shorter, sheet)]
+    assert after_it.shot_id == "ep1.sh03"
+    # An ellipsis: the same clothes and the same room, but not the same moment.
+    later = [line.model_copy(update={"change": "ellipsis"}) for line in sheet.shots]
+    [_, then] = beside(["ep1.sh02"], shots, sheet.model_copy(update={"shots": later}))
+    assert then.people and then.place and not then.at_once
+
+
+def test_without_a_sheet_only_a_scene_must_follow() -> None:
+    _, shots = episode((ROOM, ["work"]), (ROOM, ["work"]), (ROOM, ["work"]))
+    third = shots[2].model_copy(update={"time": StoryTime(episode=1, scene=2, beat=1, shot=3)})
+    [only] = beside(["ep1.sh02"], [*shots[:2], third], None)
+    assert (only.when, only.place, only.at_once) == ("before", True, False)

@@ -3,7 +3,8 @@
     its length, its changes of image      FFmpeg, on this machine
     who is who, moment after moment       a tracker on a GPU, when there is one
     the lines, and with which voice       the words written down (`perceive.py`)
-    everything else a person would see    Claude, on a few images next to the references
+    everything else a person would see    Claude, on two images a second next to the references,
+                                          the continuity sheet and the neighbouring shots
 
 Each part does what it can: a service that is not configured, or that fails, is said in the
 report and leaves its questions to the next one. Nothing here holds a session while a service
@@ -29,6 +30,7 @@ from studio_core.agents.production import ClipBrief
 from studio_core.assets.embeddings import ImageEmbedder, cosine
 from studio_core.assets.vectors import AssetVectors
 from studio_core.buildgraph import BuildGraph, Graph, Node
+from studio_core.compiler.companions import Beside
 from studio_core.config import QcConfig
 from studio_core.db import models
 from studio_core.errors import StorageError, StudioError
@@ -49,11 +51,12 @@ from studio_core.perception.identity import (
     centroid,
     read_identity,
 )
-from studio_core.perception.judge import Answer, Known, Question, questions
+from studio_core.perception.judge import Answer, Known, Neighbour, Question, questions
 from studio_core.perception.places import Seat, at_fault, read_places, said_by, side_of
 from studio_core.perception.speech import Word
 from studio_core.perception.verdict import Check, Fault, Report, Seen, confidence_of
-from studio_core.production.compile import Member
+from studio_core.production.compile import Member, Surroundings
+from studio_core.production.looking import pictures
 from studio_core.providers.budget import Spend
 from studio_core.providers.llm import LLMImage
 from studio_core.stages.model import Placed
@@ -66,6 +69,7 @@ log = get_logger("production.quality")
 
 NO_CLAUDE = "Claude n’a pas pu regarder ce clip"
 NO_WORDS = "les répliques n’ont pas pu être écoutées"
+NEIGHBOURS = 2  # the shot before and the shot after
 
 
 @dataclass(frozen=True)
@@ -80,6 +84,7 @@ class _Clip:
     style_image: UUID | None
     alignment: Alignment
     seen: Mapping[str, Sequence[Placed]]  # what the stage shows of each shot, when it was used
+    around: Surroundings  # what it must follow
 
     @property
     def unit(self) -> GenerationUnitIR:
@@ -135,7 +140,9 @@ class QualityControl:
         if self.deps.tracker is not None and self.deps.embedder is not None:
             usd += Decimal(str(self.deps.tracker.price(seconds)))
         if self.deps.llm is not None and self.deps.llm_config is not None:
-            images = self.config.samples.judge_images + self.config.samples.references
+            samples = self.config.samples
+            looked = min(samples.judge_images, round(seconds * samples.judge_per_s) + 1)
+            images = looked + samples.references + NEIGHBOURS
             usd += self.deps.scripts().agents().price_of_judging(images)
         return usd
 
@@ -183,6 +190,7 @@ class QualityControl:
             members = await compiler.members(found.episode_id, found.unit)
             style, image = await compiler.style_of(found.episode_id)
             seen = await compiler.seen(found.episode_id, found.unit)
+            around = await compiler.surroundings(found.episode_id, found.unit)
         shots = [(shot.shot_id, shot.duration_s) for shot in found.unit.shots]
         cuts = await find_cuts(media, path, self.config.cuts) if len(shots) > 1 else []
         return _Clip(
@@ -194,6 +202,7 @@ class QualityControl:
             style_image=image,
             alignment=align(shots, cuts, seconds, self.config.cuts),
             seen=seen,
+            around=around,
         )
 
     # ------------------------------------------------------------------ length and cuts
@@ -516,6 +525,11 @@ class QualityControl:
         samples = self.config.samples
         images = await self._images([m.reference for m in clip.members if m.reference])
         shown = [m for m in clip.members if m.reference in images][: samples.references]
+        # The neighbours as large as the clip: a shoe is small.
+        near = await pictures(
+            self.deps, [i for _, i, _ in clip.around.beside], side_px=samples.judge_side_px
+        )
+        beside = [(b, i, ends) for b, i, ends in clip.around.beside if i in near]
         known = {m.slug: Known(m.entity_id, m.slug, m.name, m.kind, m.look) for m in clip.members}
         asked = questions(
             clip.unit.shots,
@@ -524,6 +538,10 @@ class QualityControl:
             style=clip.style,
             measured=measured,
             seen=clip.seen,
+            sheet=clip.around.sheet,
+            neighbours=[
+                Neighbour(b, len(shown) + n, ends) for n, (b, _, ends) in enumerate(beside, start=1)
+            ],
             at_most=self.config.judge.max_questions,
         )
         agents = self.deps.scripts().agents()
@@ -532,7 +550,7 @@ class QualityControl:
             {
                 "video": clip.take.clip.sha256,
                 "questions": [q.text for q in asked],
-                "references": [str(m.reference) for m in shown],
+                "references": [str(m.reference) for m in shown] + [str(i) for _, i, _ in beside],
                 "times": [[f.shot_id, f.at_s] for f in frames],
                 "model": agents.models.for_agent(
                     agents.config.production.actions["judge_clip"].agent
@@ -542,9 +560,12 @@ class QualityControl:
         if known_answers := await self._judged(node):
             return asked, known_answers
         references = [
-            images[m.reference].model_copy(update={"label": f"{m.name}, {m.kind}"})
+            images[m.reference].model_copy(update={"label": _reference_label(m)})
             for m in shown
             if m.reference
+        ]
+        references += [
+            near[i].model_copy(update={"label": _neighbour_label(b, ends)}) for b, i, ends in beside
         ]
         brief = ClipBrief(
             shots=clip.unit.shots,
@@ -686,6 +707,15 @@ class QualityControl:
                 continue
             found[asset_id] = LLMImage(media_type=sent.mime, data=data)
         return found
+
+
+def _reference_label(m: Member) -> str:
+    return f"{m.name}, {m.kind}" + ("" if m.pictured else ", in other clothes than in this clip")
+
+
+def _neighbour_label(b: Beside, ends: bool) -> str:
+    side = "just before this clip, its last image" if ends else f"just {b.when} this clip"
+    return f"another shot of the film, {side}"
 
 
 def _shot_at(windows: Sequence[ShotWindow], at_s: float) -> str | None:
