@@ -186,6 +186,11 @@ test("from an idea to its files: script, a reference replaced, animatic, clips, 
   await expect(main(page)).toContainText("Générer les clips");
   await shot(page, info, "5-estimate");
   await press(page, "Générer les clips");
+  // The fake clips are free, not having each of them and the film looked at: more than 1 $ is asked.
+  await page
+    .getByRole("alertdialog", { name: "Confirmer la dépense" })
+    .getByRole("button", { name: "Confirmer" })
+    .click();
   await expect(main(page)).toContainText(/Garder (la|les) .*prête/, { timeout: 90_000 });
   const clips = page.getByTestId("clip");
   const wanted = await clips.count();

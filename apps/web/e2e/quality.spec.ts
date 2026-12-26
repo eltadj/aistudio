@@ -135,6 +135,11 @@ test("the video models are tried, judged and watched, their price first", async 
     (r) => r.url().endsWith("/api/v1/model-trials") && r.request().method() === "POST",
   );
   await launch.click();
+  // Six clips to look at, two images a second: more than 1 $ at most, so it asks.
+  await panel
+    .getByRole("alertdialog", { name: "Confirmer la dépense" })
+    .getByRole("button", { name: "Confirmer" })
+    .click();
   expect((await asked).status()).toBe(202);
   await expect(panel).not.toHaveAttribute("data-running", "0");
   await expect(launch).toBeDisabled();
