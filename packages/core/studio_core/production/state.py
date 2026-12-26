@@ -16,6 +16,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from studio_core.compiler.comparing import Reading, Shown, standing, to_compare
 from studio_core.compiler.continuity import missing_outfits
 from studio_core.db import models
 from studio_core.errors import (
@@ -35,6 +36,7 @@ Step = Literal[
     "shots",
     "continuity",
     "storyboard",
+    "board_check",
     "animatic",
     "clips",
     "assembly",
@@ -42,7 +44,7 @@ Step = Literal[
     "publication",
 ]
 # The steps Claude does: asked for, then done by `EpisodeBuild.think`.
-THOUGHT: frozenset[Step] = frozenset({"script", "shots", "continuity"})
+THOUGHT: frozenset[Step] = frozenset({"script", "shots", "continuity", "board_check"})
 EpisodeStatus = Literal[
     "draft",
     "planning",
@@ -140,6 +142,7 @@ class Continuity(BaseModel):
     sheet: ContinuitySheet | None = None
     notes: list[ContinuityNote] = Field(default_factory=list)  # of the sheet
     message: str = ""  # what the creator asks to change in it
+    board: Reading | None = None  # the storyboard, all its images compared (ST-46)
     # By note: who said it is meant to be so.
     intended: dict[str, str] = Field(default_factory=dict)
 
@@ -156,6 +159,14 @@ class Continuity(BaseModel):
     def stopped(self) -> bool:
         """Nothing is drawn: the sheet is not there, or it says what a person must settle."""
         return self.missing or bool(self.blocking(self.of_sheet))
+
+    def to_compare(self, board: Sequence[Shown]) -> list[str]:
+        """The shots whose image nobody has compared with the others; none without a sheet."""
+        return [] if self.sheet is None else to_compare(self.board, board)
+
+    def of_board(self, board: Sequence[Shown]) -> list[ContinuityNote]:
+        """What was said of the storyboard and still holds for its images."""
+        return [] if self.sheet is None else standing(self.board, board)
 
     def blocking(self, notes: Sequence[ContinuityNote]) -> list[ContinuityNote]:
         """Those that stop the episode until a person has answered."""

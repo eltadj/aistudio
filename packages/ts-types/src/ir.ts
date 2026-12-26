@@ -123,6 +123,7 @@ export interface ContinuityNote {
   ir_version?: "1";
   look_id?: string | null;
   note_id: string;
+  redo?: string | null;
   said: string;
   severity: "low" | "medium" | "high" | "blocker";
   shots: string[];

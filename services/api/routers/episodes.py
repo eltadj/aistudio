@@ -305,7 +305,7 @@ async def _priced(
     body: StepIn,
 ) -> tuple[StepPlan, Estimate]:
     plan = await StepService(session, deps).plan(
-        episode_id, step, note=body.note.strip(), shots=body.shots
+        episode_id, step, note=body.note.strip(), shots=body.shots, mend=body.mend
     )
     estimate = await deps.guard.estimate_usd(
         plan.usd, confirm_above_usd=ui.confirm_above_usd, scope="episode", episode_id=episode_id
@@ -539,15 +539,18 @@ async def _continuity(session: AsyncSession, deps: StudioDeps, episode_id: UUID)
     e = (await episode_row(session, episode_id)).episode
     state = BuildState.read(e)
     known, service = state.continuity, deps.continuity()
-    shots = await deps.shot_lists().shots(session, episode_id)
     people = [] if known.sheet is None else await service.people(session, episode_id)
+    said = await service.all_notes(session, episode_id, known)
     return ContinuityOut(
         wanted=known.wanted,
         writing="continuity" in state.asked,
         sheet=known.sheet,
         people=[DressedOut.of(p) for p in people],
-        notes=[ContinuityNoteOut.of(n, known) for n in service.notes(known, shots)],
+        notes=[
+            ContinuityNoteOut.of(n, source, known) for source, notes in said.items() for n in notes
+        ],
         waits=known.stopped and "continuity" not in state.asked,
+        board=await service.board_state(session, episode_id),
     )
 
 

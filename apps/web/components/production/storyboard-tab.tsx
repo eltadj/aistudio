@@ -25,6 +25,7 @@ import { formatDuration } from "@/lib/media";
 import type { SelectedItem } from "@/lib/selection";
 import { useViewer } from "@/lib/viewer";
 import { ChangeRequest } from "./change-request";
+import { BoardCheck } from "./board-check";
 import { ContinuityPanel, ShotContinuity } from "./continuity-sheet";
 import { Findings } from "./findings";
 import { ShotCard } from "./shot-card";
@@ -167,11 +168,25 @@ export function StoryboardTab({
       </p>
     );
   }
+  const check = (
+    <BoardCheck
+      key="check"
+      episode={episode}
+      continuity={continuity.data}
+      shots={shots}
+      universeSlug={universeSlug}
+      readOnly={readOnly}
+      onShot={(key) => setPicked(shots.find((s) => s.key === key)?.id ?? null)}
+    />
+  );
+  const film = board.animatic && (
+    <Animatic key="film" film={board.animatic} current={board.animatic_current} aspect={aspect} />
+  );
+  // What the episode waits for comes first.
+  const answers = episode.waits === "contradictions" || episode.waits === "board_check";
   return (
     <div className="flex flex-col gap-5">
-      {board.animatic && (
-        <Animatic film={board.animatic} current={board.animatic_current} aspect={aspect} />
-      )}
+      {answers ? [check, film] : [film, check]}
       <ContinuityPanel
         episode={episode}
         continuity={continuity.data}

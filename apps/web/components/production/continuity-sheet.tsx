@@ -320,7 +320,7 @@ export function ContinuityPanel({
   return (
     <section aria-label="Continuité" className="flex flex-col gap-2">
       <ContinuityNotes
-        notes={continuity.notes}
+        notes={continuity.notes.filter((n) => n.source === "sheet")}
         label="Remarques de continuité"
         universeSlug={universeSlug}
         readOnly={readOnly}

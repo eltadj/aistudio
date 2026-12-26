@@ -232,6 +232,17 @@
         "note_id": {
           "type": "string"
         },
+        "redo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "said": {
           "type": "string"
         },

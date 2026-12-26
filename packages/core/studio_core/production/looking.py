@@ -46,7 +46,8 @@ async def _one(deps: StudioDeps, asset: models.Asset, at: Path, side_px: int) ->
     if small or deps.media is None:
         data = await deps.store.get_bytes(asset.storage_key)
         return LLMImage(media_type=asset.mime, data=data)
-    source = at.with_suffix(Path(asset.storage_key).suffix)
+    # `still` writes a PNG beside its image: the source keeps another name.
+    source = at.with_name(f"{at.name}-source{Path(asset.storage_key).suffix}")
     await deps.store.download(asset.storage_key, source)
     image = await deps.media.still(source, at.with_suffix(".jpg"), at_s=0, side_px=side_px)
     return LLMImage(media_type="image/jpeg", data=await asyncio.to_thread(image.read_bytes))

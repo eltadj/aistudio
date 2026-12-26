@@ -3,13 +3,16 @@ import {
   type ContinuityNote,
   type Look,
   answeredLabel,
+  imagesToRedo,
   intendedLabel,
   outfitChoices,
   outfitOf,
   plansLabel,
+  redoOf,
   sheetSummary,
   sortNotes,
 } from "./continuity";
+import type { StoryboardShot } from "./episode";
 
 const MIRA = { ir_version: "1" as const, entity_id: "mira", slug: "mira" };
 const look = (over: Partial<Look> = {}): Look => ({
@@ -58,6 +61,30 @@ describe("the remarks", () => {
     expect(intendedLabel(note("a"))).toBe("C’est voulu");
     expect(intendedLabel(note("a", {}, "mira-night"))).toBe("Dessiner d’après les mots");
     expect(answeredLabel(note("a", {}, "mira-night"))).toMatch(/les mots/);
+  });
+});
+
+describe("the images to draw again", () => {
+  const wrong = (id: string, redo: string | null, blocking = true) => {
+    const n = note(id, { blocking });
+    return { ...n, note: { ...n.note, redo } } as ContinuityNote;
+  };
+
+  it("counts each image once, and leaves out what was answered or is not theirs", () => {
+    const notes = [
+      wrong("shoes", "ep1.sh02"),
+      wrong("dress", "ep1.sh02"),
+      wrong("sofa", "ep1.sh04"),
+      wrong("meant", "ep1.sh05", false),
+      wrong("script", null),
+    ];
+    expect(imagesToRedo(notes)).toEqual(["ep1.sh02", "ep1.sh04"]);
+  });
+
+  it("finds the shot a remark is about, or nobody's when the script is wrong", () => {
+    const shots = [{ key: "ep1.sh01" }, { key: "ep1.sh02" }] as StoryboardShot[];
+    expect(redoOf(wrong("shoes", "ep1.sh02"), shots)).toBe(shots[1]);
+    expect(redoOf(wrong("script", null), shots)).toBeNull();
   });
 });
 

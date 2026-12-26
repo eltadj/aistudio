@@ -3,7 +3,9 @@
     script       the showrunner writes it, with what the person asks
     shots        the shot list again, and the continuity sheet it needs
     continuity   that sheet again, with what the person asks
-    storyboard   the key images and the voices that are missing; with `shots`, their images again
+    storyboard   the key images and the voices that are missing; with `shots`, their images again;
+                 with `mend`, those the check says are wrong. The check that follows is in the price
+    board_check  the images of the storyboard, compared again
     clips        the clips that are missing; with `shots`, the clips that hold them again
 
 `plan` says what a launch would make and cost, `start` asks for exactly that.
@@ -21,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.db import models
 from studio_core.errors import InvalidStateTransition, NotFound
+from studio_core.production.continuity import DRAWING
 from studio_core.production.episodes import EpisodeService
 from studio_core.production.pictures import STORYBOARD
 from studio_core.production.script import episode_row
@@ -31,9 +34,10 @@ from studio_core.production.takes import ClipLaunch
 if TYPE_CHECKING:
     from studio_core.deps import StudioDeps
 
-Launchable = Literal["script", "shots", "continuity", "storyboard", "clips"]
+Launchable = Literal["script", "shots", "continuity", "storyboard", "board_check", "clips"]
 STAGES: dict[Launchable, tuple[str, ...]] = {
     "continuity": ("blocking", "animatic_review"),
+    "board_check": DRAWING,
     "storyboard": ("blocking", "animatic_review", "generating", "final_review"),
     "clips": ("generating", "final_review"),
 }
@@ -48,6 +52,7 @@ class StepPlan:
     model: str = ""
     wanted: Sequence[Wanted] = ()  # storyboard
     launch: ClipLaunch | None = None  # clips
+    check_usd: Decimal = Decimal(0)  # of `usd`: comparing what is made, once it is there
 
     @property
     def images(self) -> int:
@@ -77,7 +82,13 @@ class StepService:
         self.deps = deps
 
     async def plan(
-        self, episode_id: UUID, step: Launchable, *, note: str = "", shots: Sequence[UUID] = ()
+        self,
+        episode_id: UUID,
+        step: Launchable,
+        *,
+        note: str = "",
+        shots: Sequence[UUID] = (),
+        mend: bool = False,
     ) -> StepPlan:
         row = await episode_row(self.session, episode_id)
         if row.episode.status in CLOSED:
@@ -96,18 +107,42 @@ class StepService:
             cost = await self.deps.continuity().estimate(self.session, episode_id, note)
             return StepPlan(step, cost.usd, cost.max_usd, note, cost.model)
         if step == "storyboard":
-            boards = self.deps.storyboards(self.session)
-            wanted = await boards.wanted(
-                await boards.plan(episode_id), list(shots) or None, instruction=note
-            )
-            usd = total_usd(wanted)
-            return StepPlan(step, usd, usd, note, wanted=wanted)
+            return await self._storyboard(row.episode, note, shots, mend=mend)
+        if step == "board_check":
+            cost = await self.deps.continuity().board_estimate(self.session, episode_id)
+            return StepPlan(step, cost.usd, cost.max_usd, note, cost.model)
         launch = await self.deps.takes(self.session).plan(
             episode_id,
             await self._units(episode_id, shots) if shots else None,
             instruction=note,
         )
         return StepPlan(step, launch.usd, launch.usd, note, launch=launch)
+
+    async def _storyboard(
+        self, episode: models.Episode, note: str, shots: Sequence[UUID], *, mend: bool
+    ) -> StepPlan:
+        boards, service = self.deps.storyboards(self.session), self.deps.continuity()
+        board = await boards.plan(episode.id)
+        each: dict[UUID, str] = {}
+        if mend:
+            each = service.to_mend(BuildState.read(episode).continuity, board)
+            if not each:
+                raise InvalidStateTransition("Aucune image n’est à corriger")
+        again = [*shots, *(i for i in each if i not in shots)]
+        wanted = await boards.wanted(board, again or None, instruction=note, each=each)
+        usd = total_usd(wanted)
+        if not wanted or not service.checks(episode):
+            return StepPlan("storyboard", usd, usd, note, wanted=wanted)
+        drawn = [w.shot_id for w in wanted if w.kind == STORYBOARD]
+        check = await service.board_estimate(self.session, episode.id, drawn)
+        return StepPlan(
+            "storyboard",
+            usd + check.usd,
+            usd + check.max_usd,
+            note,
+            wanted=wanted,
+            check_usd=check.usd,
+        )
 
     async def _units(self, episode_id: UUID, shots: Sequence[UUID]) -> list[UUID]:
         units = await self.deps.compiler(self.session).units(episode_id)
@@ -125,6 +160,8 @@ class StepService:
             return await episodes.redraw(episode_id, plan.note)
         if plan.step == "continuity":
             return await episodes.write_sheet(episode_id, plan.note)
+        if plan.step == "board_check":
+            return await episodes.compare_board(episode_id)
         if not (plan.wanted if plan.step == "storyboard" else plan.clips):
             raise InvalidStateTransition("Il n’y a rien à lancer")
         if plan.step == "storyboard":
@@ -137,7 +174,7 @@ class StepService:
         else:
             assert plan.launch is not None
             await self.deps.takes(self.session).launch(plan.launch, created_by=by)
-        return await episodes.launched(episode_id, plan.step)
+        return await episodes.launched(episode_id, plan.step, compared=plan.check_usd > 0)
 
 
 __all__ = ["Launchable", "Step", "StepPlan", "StepService", "step_of_refusal"]

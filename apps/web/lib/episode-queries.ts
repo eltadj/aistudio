@@ -157,11 +157,17 @@ export interface StepRequest {
   step: LaunchableStep;
   note?: string;
   shots?: string[];
+  /** Also the images the comparison says are wrong, each with its remark. */
+  mend?: boolean;
 }
 
 /** What launching a step would make and cost. */
 export function useStepEstimate(episodeId: string, request: StepRequest | null) {
-  const body = { note: request?.note ?? "", shots: request?.shots ?? [] };
+  const body = {
+    note: request?.note ?? "",
+    shots: request?.shots ?? [],
+    mend: request?.mend ?? false,
+  };
   return useQuery({
     queryKey: [...one(episodeId), "estimate", request?.step, body],
     enabled: request !== null,
@@ -219,11 +225,11 @@ export function useUpdateEpisode(episodeId: string) {
 export function useLaunchStep(episodeId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ step, note, shots, usd }: StepRequest & { usd: number | null }) =>
+    mutationFn: async ({ step, note, shots, mend, usd }: StepRequest & { usd: number | null }) =>
       unwrap(
         await browserApi.POST("/api/v1/episodes/{episode_id}/steps/{step}", {
           params: { path: { episode_id: episodeId, step }, header: key() },
-          body: { note: note ?? "", shots: shots ?? [], confirm_usd: usd },
+          body: { note: note ?? "", shots: shots ?? [], mend: mend ?? false, confirm_usd: usd },
         }),
       ),
     onSuccess: (episode) => show(queryClient, episode),
@@ -253,6 +259,7 @@ export function useDecideGate(episodeId: string) {
             decision: note ? "changes" : "approve",
             note: note ?? "",
             shots: shots ?? [],
+            mend: false,
             confirm_usd: usd ?? null,
           },
         }),

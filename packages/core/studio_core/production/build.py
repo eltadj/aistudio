@@ -2,7 +2,7 @@
 M5-03, ADR 0014).
 
     next   read from the database: what can start now, inside `build` of production.yaml
-    think  a step Claude does: the script, the shot list, the continuity sheet
+    think  a step Claude does: the script, the shot list, the continuity sheet and its checks
     make   a step the studio does: the animatic, the montage, the files, the publication
     stop   the person cancels: what waits is given up, what was asked for finishes
 
@@ -134,23 +134,39 @@ class EpisodeBuild:
             return []
         if alone:
             never = await boards.wanted(board, never_asked=True)
-            if never and await self._afford(state, "storyboard", total_usd(never), episode.id):
+            cost = total_usd(never)
+            if never and state.continuity.sheet is not None:
+                cost += (await self.deps.continuity().board_estimate(s, episode.id)).usd
+            if never and await self._afford(state, "storyboard", cost, episode.id):
                 state.write(episode)
                 await boards.launch(episode.id, never, by=CONDUCTOR)
+                if state.continuity.sheet is not None:
+                    state.ask("board_check")  # paid with the images, done once they are there
                 state.images = BuildState.read(episode).images
                 return await self._pictures(s, episode, running)
         if not (board.drawn and board.heard):
             return []
+        jobs = []
+        fresh = state.continuity.to_compare(board.shown)
+        if not fresh:
+            state.done("board_check")
+        elif alone and "board_check" not in state.asked:
+            compared = await self.deps.continuity().board_estimate(s, episode.id)
+            if await self._afford(state, "board_check", compared.usd, episode.id):
+                state.ask("board_check")
+        if "board_check" in state.asked:
+            jobs.append(BuildJob("think", "board_check", "board_check"))
         film = await boards.animatic(episode.id, board)
         if film is None:
             failed = state.problem is not None and state.problem.step == "animatic"
-            return [] if failed else [BuildJob("make", "animatic", "animatic")]
+            return jobs if failed else [*jobs, BuildJob("make", "animatic", "animatic")]
         if episode.status == "blocking":
             episode.status = "animatic_review"
             log.info("episode.animatic_ready", episode_id=str(episode.id))
-        if alone and not state.findings and not state.shot_notes:
+        agree = not fresh and not state.continuity.blocking(state.continuity.of_board(board.shown))
+        if alone and agree and not state.findings and not state.shot_notes:
             await pass_gate(self.deps, s, row, state, "animatic", reviewer=CONDUCTOR)
-        return []  # past its gate, `_jobs` goes on with the clips
+        return jobs  # past its gate, `_jobs` goes on with the clips
 
     async def _clips(
         self, s: AsyncSession, row: EpisodeRow, state: BuildState, running: Sequence[str]
@@ -239,6 +255,8 @@ class EpisodeBuild:
                     await self._shots(episode_id)
                 case "continuity":
                     await self._continuity(episode_id)
+                case "board_check":
+                    await self._board_check(episode_id)
                 case _:  # pragma: no cover - the workflow asks what `next` gave it
                     raise ConfigError(f"nobody thinks about {step!r}")
         except StudioError as exc:
@@ -302,6 +320,16 @@ class EpisodeBuild:
                 return
             await service.record(s, episode_id, written)
 
+    async def _board_check(self, episode_id: UUID) -> None:
+        service = self.deps.continuity()
+        read = await service.compare(episode_id)
+        async with self.deps.db.session() as s:
+            row = await episode_row(s, episode_id, lock=True)
+            if "board_check" not in BuildState.read(row.episode).asked:
+                log.info("board_check.dropped", episode_id=str(episode_id))
+                return
+            await service.record_board(s, episode_id, read)
+
     async def make(self, episode_id: UUID, step: Step) -> None:
         """What the studio does itself. It costs nothing, and gives the same thing twice."""
         try:
@@ -312,6 +340,9 @@ class EpisodeBuild:
             elif step == "animatic":
                 async with self.deps.db.session() as s:
                     await self.deps.storyboards(s).make_animatic(episode_id)
+                    # A new one of the same stage changes nothing else: the screen is told here.
+                    row = await episode_row(s, episode_id)
+                    await progress(s, row.episode, row.universe.id)
             elif step == "publication":
                 async with self.deps.db.session() as s:
                     await self._publish(s, episode_id)

@@ -3601,7 +3601,7 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "script" | "shots" | "continuity" | "storyboard" | "animatic" | "clips" | "assembly" | "export" | "publication";
+            step: "script" | "shots" | "continuity" | "storyboard" | "board_check" | "animatic" | "clips" | "assembly" | "export" | "publication";
             /** Title */
             title?: string | null;
         };
@@ -4839,6 +4839,8 @@ export interface components {
             look_id?: string | null;
             /** Note Id */
             note_id: string;
+            /** Redo */
+            redo?: string | null;
             /** Said */
             said: string;
             /**
@@ -4876,6 +4878,12 @@ export interface components {
              */
             intended: boolean;
             note: components["schemas"]["ContinuityNote"];
+            /**
+             * Source
+             * @description Where it was seen: the sheet, or the storyboard
+             * @enum {string}
+             */
+            source: "sheet" | "board";
         };
         /**
          * ContinuityOut
@@ -4883,8 +4891,14 @@ export interface components {
          */
         ContinuityOut: {
             /**
+             * Board
+             * @description The images of the storyboard compared together: none before they are all there, or without a sheet; due when some are new since, or when it failed
+             * @enum {string}
+             */
+            board: "none" | "due" | "running" | "done";
+            /**
              * Notes
-             * @description What the sheet has to say
+             * @description What the sheet has to say, then what the images show
              */
             notes: components["schemas"]["ContinuityNoteOut"][];
             /** People */
@@ -5778,7 +5792,7 @@ export interface components {
              * Waits
              * @description The decision it waits for, from its stage alone
              */
-            waits: ("script" | "answer" | "script_gate" | "shots" | "continuity" | "storyboard" | "animatic_gate" | "clips" | "takes" | "final_gate") | null;
+            waits: ("script" | "answer" | "script_gate" | "shots" | "continuity" | "storyboard" | "board_check" | "contradictions" | "animatic_gate" | "clips" | "takes" | "final_gate") | null;
         };
         /**
          * EpisodeCostOut
@@ -5869,7 +5883,7 @@ export interface components {
              * Doing
              * @description What the studio is doing now
              */
-            doing: ("script" | "shots" | "continuity" | "storyboard" | "animatic" | "clips" | "assembly" | "export" | "publication") | null;
+            doing: ("script" | "shots" | "continuity" | "storyboard" | "board_check" | "animatic" | "clips" | "assembly" | "export" | "publication") | null;
             /**
              * Done
              * @description Of `total`: images and lines, or clips
@@ -5936,7 +5950,7 @@ export interface components {
              * Waits
              * @description The decision it waits for, from its stage alone
              */
-            waits: ("script" | "answer" | "script_gate" | "shots" | "continuity" | "storyboard" | "animatic_gate" | "clips" | "takes" | "final_gate") | null;
+            waits: ("script" | "answer" | "script_gate" | "shots" | "continuity" | "storyboard" | "board_check" | "contradictions" | "animatic_gate" | "clips" | "takes" | "final_gate") | null;
             /** Workflow Id */
             workflow_id: string;
         };
@@ -6503,6 +6517,12 @@ export interface components {
              * @enum {string}
              */
             decision: "approve" | "changes";
+            /**
+             * Mend
+             * @description Storyboard: also the images the check says are wrong, each with its remark
+             * @default false
+             */
+            mend: boolean;
             /**
              * Note
              * @description What the person asks of it
@@ -10770,6 +10790,11 @@ export interface components {
             blocking: ("episode" | "lab" | "daily") | null;
             /** Caps */
             caps: components["schemas"]["CapUsageOut"][];
+            /**
+             * Check Usd
+             * @description Of the estimate: Claude comparing what is made, once it is there
+             */
+            check_usd: number;
             /** Clips */
             clips: number;
             /** Confirm Above Usd */
@@ -10799,10 +10824,16 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "script" | "shots" | "continuity" | "storyboard" | "clips";
+            step: "script" | "shots" | "continuity" | "storyboard" | "board_check" | "clips";
         };
         /** StepIn */
         StepIn: {
+            /**
+             * Mend
+             * @description Storyboard: also the images the check says are wrong, each with its remark
+             * @default false
+             */
+            mend: boolean;
             /**
              * Note
              * @description What the person asks of it
@@ -10823,6 +10854,12 @@ export interface components {
              * @description Required, ≥ the estimate, above confirm_above_usd
              */
             confirm_usd?: number | null;
+            /**
+             * Mend
+             * @description Storyboard: also the images the check says are wrong, each with its remark
+             * @default false
+             */
+            mend: boolean;
             /**
              * Note
              * @description What the person asks of it
@@ -16331,7 +16368,7 @@ export interface operations {
             };
             path: {
                 episode_id: string;
-                step: "script" | "shots" | "continuity" | "storyboard" | "clips";
+                step: "script" | "shots" | "continuity" | "storyboard" | "board_check" | "clips";
             };
             cookie?: never;
         };
@@ -16378,7 +16415,7 @@ export interface operations {
             header?: never;
             path: {
                 episode_id: string;
-                step: "script" | "shots" | "continuity" | "storyboard" | "clips";
+                step: "script" | "shots" | "continuity" | "storyboard" | "board_check" | "clips";
             };
             cookie?: never;
         };

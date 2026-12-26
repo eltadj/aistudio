@@ -1014,6 +1014,15 @@ class SameMovesConfig(BaseModel):
     same_at_most: float = Field(gt=0, le=1)  # part of the shots with the same move
 
 
+class AnswerRoomConfig(BaseModel):
+    """What Claude may write when it compares images: its thinking, then a few lines per shot."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    tokens: int = Field(ge=4000)
+    per_shot: int = Field(ge=0)
+
+
 class ContinuityConfig(BaseModel):
     """What keeps an episode the same from one shot to the next (ADR 0023)."""
 
@@ -1023,6 +1032,8 @@ class ContinuityConfig(BaseModel):
     reference_side_px: int = Field(ge=128, le=1568)
     moves: SameMovesConfig
     companions: int = Field(ge=0, le=4)  # frames already drawn that go with a new one (ST-45)
+    board_side_px: int = Field(ge=256, le=1568)  # a key image as Claude sees it (ST-46)
+    answer: AnswerRoomConfig
 
 
 class ProductionConfig(BaseModel):
@@ -1133,7 +1144,9 @@ class ChatConfig(BaseModel):
     outputs_per_variant: int = Field(ge=1, le=10)
 
 
-ProductionAction = Literal["write_story", "lower_story", "talk", "judge_clip", "write_continuity"]
+ProductionAction = Literal[
+    "write_story", "lower_story", "talk", "judge_clip", "write_continuity", "check_board"
+]
 
 
 class ContextPackConfig(BaseModel):

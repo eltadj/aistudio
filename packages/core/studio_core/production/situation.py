@@ -23,6 +23,8 @@ Wait = Literal[
     "shots",  # ask for the shot list
     "continuity",  # the sheet is missing, or says what a person must settle before the drawings
     "storyboard",  # launch the key images that are missing
+    "board_check",  # compare the images: some changed since, or the comparison failed
+    "contradictions",  # they contradict each other: draw one again, or say it is meant to be so
     "animatic_gate",
     "clips",  # launch the clips that are missing
     "takes",  # choose or refuse the clips that are ready
@@ -86,10 +88,15 @@ async def situation(deps: StudioDeps, session: AsyncSession, episode: models.Epi
         return Situation(waits="continuity", done=done, total=total)
     if not (board.drawn and board.heard):
         return Situation(waits="storyboard", done=done, total=total)
+    fresh = state.continuity.to_compare(board.shown)
+    if fresh and "board_check" in state.asked:
+        return Situation(doing="board_check", done=done, total=total)
     if await boards.animatic(episode.id, board) is None or episode.status == "blocking":
         failed = state.problem is not None and state.problem.step == "animatic"
         return Situation(doing=None if failed else "animatic", done=done, total=total)
-    return Situation(waits="animatic_gate", done=done, total=total)
+    against = state.continuity.blocking(state.continuity.of_board(board.shown))
+    waits: Wait = "board_check" if fresh else "contradictions" if against else "animatic_gate"
+    return Situation(waits=waits, done=done, total=total)
 
 
 async def _files(

@@ -114,9 +114,10 @@ class ContinuityNote(IRModel):
     topic: ContinuityTopic
     verdict: NoteVerdict = "contradiction"
     severity: Severity
-    shots: list[str]  # the ids of the shots it is about; the last one is what would be redone
+    shots: list[str]  # the ids of the shots it is about
+    redo: str | None = None  # the one to make again; none: the script or the shot list is wrong
     said: str  # for the creator
-    fix: str = ""  # one instruction in English, for whoever draws or films it again
+    fix: str = ""  # what to ask of whoever makes it again, in words the creator may change
     entity: EntityRef | None = None
     look_id: str | None = None  # clothes nobody has an approved image of
     at_s: float | None = Field(default=None, ge=0)  # in the film

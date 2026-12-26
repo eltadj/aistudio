@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { type Page, expect, test } from "@playwright/test";
 import { E2E_ALLOWED_EMAIL } from "../playwright.config";
 import { castUniverse, episodeAt, get, post } from "./episodes";
 import { login } from "./helpers";
@@ -58,3 +58,66 @@ test("clothes without an image stop the storyboard until somebody answers", asyn
   );
   await expect(page.getByTestId("episode-action")).toContainText("Dessiner le storyboard");
 });
+
+// ST-46: once drawn, the images are compared with each other, all together. The one that is wrong
+// is drawn again with what is said of it; nothing is filmed before.
+
+test("images that contradict each other stop the clips until one is drawn again", async ({
+  page,
+}, info) => {
+  test.setTimeout(240_000);
+  await login(page, E2E_ALLOWED_EMAIL);
+  await expect(page).toHaveURL(/\/$/);
+  const { id: universe } = await castUniverse(page, "raccord");
+  const id = await episodeAt(page, universe, "Zoé court vers une lettre", "storyboard");
+  const { shots } = await get<{ shots: { id: string; shot: { description: string } }[] }>(
+    page,
+    `/episodes/${id}/storyboard`,
+  );
+  const second = shots[1]!;
+  const edited = await page.request.patch(`/api/v1/shots/${second.id}`, {
+    data: { description: `${second.shot.description} Elle est pieds nus.` },
+  });
+  expect(edited.ok(), await edited.text()).toBe(true);
+
+  await page.goto(`/e/${id}?tab=storyboard`);
+  const action = page.getByTestId("episode-action");
+  await expect(action).toContainText("Dessiner le storyboard");
+  await expect(page.getByTestId("board-check")).toHaveCount(0);
+  await action.click();
+  const confirm = page.getByRole("button", { name: /Confirmer|Dépenser/ });
+  await confirm.click({ timeout: 3_000 }).catch(() => undefined); // asked above a certain price
+
+  const note = page.getByTestId("board-check").getByTestId("continuity-note");
+  await expect(note).toHaveCount(1, { timeout: 120_000 });
+  await expect(note).toHaveAttribute("data-blocking", "true");
+  await expect(note).toContainText("Chaussures");
+  await expect(page.getByText("Des images se contredisent")).toBeVisible();
+  await expect(action).toHaveCount(0); // no way to the clips
+  await page.screenshot({ path: info.outputPath("contradiction.png") });
+
+  // ----- the remark opens the image it is about, and its own words are ready to send
+  await note.getByTestId("note-redraw-open").click();
+  await expect(page.getByRole("dialog").getByRole("textbox")).toHaveValue(/baskets blanches/);
+  await page.keyboard.press("Escape");
+
+  // ----- the one action of the screen: draw the wrong image again, at its price
+  const before = await images(page, id);
+  const mend = page.getByTestId("mend-images");
+  await expect(mend).toBeEnabled();
+  await mend.click();
+  await confirm.click({ timeout: 3_000 }).catch(() => undefined);
+  await expect(page.getByTestId("board-agrees")).toBeVisible({ timeout: 120_000 });
+  // Its animatic is made again first, for free.
+  await expect(action).toContainText("Approuver l’animatique", { timeout: 60_000 });
+  const after = await images(page, id);
+  expect(after.filter((sha, i) => sha !== before[i])).toHaveLength(1);
+});
+
+async function images(page: Page, id: string): Promise<(string | undefined)[]> {
+  const board = await get<{ shots: { image: { sha256: string } | null }[] }>(
+    page,
+    `/episodes/${id}/storyboard`,
+  );
+  return board.shots.map((s) => s.image?.sha256);
+}

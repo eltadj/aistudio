@@ -88,6 +88,12 @@ class Concern(_Answer):
     fix: str
 
 
+class Found(Concern):
+    """The same, said of images: one of them is wrong."""
+
+    redo: str = Field(description="The shot to draw or film again; empty: none of them")
+
+
 class SheetDraft(_Answer):
     looks: list[LookDraft]
     rooms: list[RoomDraft]
@@ -129,6 +135,7 @@ def note(
     entity: EntityRef | None = None,
     look_id: str | None = None,
     at_s: float | None = None,
+    redo: str | None = None,
     note_id: str = "",
 ) -> ContinuityNote:
     """`note_id`: for what is worked out again at each reading, always the same."""
@@ -138,6 +145,7 @@ def note(
         verdict=verdict,
         severity=severity,
         shots=list(shots),
+        redo=redo or None,
         said=" ".join(said.split()),
         fix=" ".join(fix.split()),
         entity=entity,
@@ -162,6 +170,8 @@ def concerns_wrong(concerns: Sequence[Concern], shots: Sequence[str]) -> list[st
             errors.append(f"problem {n}: name the shots it is about")
         if not c.said.strip():
             errors.append(f"problem {n}: say what is wrong")
+        if isinstance(c, Found) and c.redo and c.redo not in c.shots:
+            errors.append(f"problem {n}: `redo` is one of its own shots, or empty")
     return errors
 
 
@@ -175,6 +185,7 @@ def said_by(concerns: Sequence[Concern], order: Sequence[str]) -> list[Continuit
             severity=c.severity,
             verdict=c.verdict,
             fix=c.fix,
+            redo=c.redo if isinstance(c, Found) else None,
         )
         for c in concerns
     ]
@@ -401,6 +412,7 @@ __all__ = [
     "PERSONS",
     "USUAL",
     "Concern",
+    "Found",
     "HandsDraft",
     "LookDraft",
     "RoomDraft",

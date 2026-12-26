@@ -2,6 +2,7 @@
 
 sheet   the script, the shots and the official images -> what stays the same from one shot to
         the next, before anything is drawn (ST-44)
+board   the images of the whole storyboard, together -> what does not follow (ST-46)
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from typing import Any
 
 from studio_core.agents.production import PreparedCall, ProductionAgents
 from studio_core.agents.structured import CheckFailed
+from studio_core.compiler.comparing import BoardDraft, lower_board
 from studio_core.compiler.continuity import (
     SheetDraft,
     SheetInvalid,
@@ -23,7 +25,7 @@ from studio_core.compiler.continuity import (
 from studio_core.compiler.dialects import camera_words
 from studio_core.compiler.lowering import CastEntry
 from studio_core.config import ProductionAction
-from studio_core.ir.continuity import ContinuitySheet
+from studio_core.ir.continuity import ContinuityNote, ContinuitySheet
 from studio_core.ir.shot import ShotIR
 from studio_core.ir.story import StoryIR
 from studio_core.providers.llm import LLMImage, LLMUsage, cost_of
@@ -46,6 +48,23 @@ class SheetBrief:
     pictures: Sequence[LLMImage] = ()  # their label says who or what
     current: ContinuitySheet | None = None  # what the creator read
     note: str = ""  # and what they ask
+
+
+@dataclass(frozen=True)
+class BoardBrief:
+    """The storyboard as somebody who checks it sees it."""
+
+    series: str
+    story: StoryIR
+    shots: Sequence[ShotIR]
+    sheet: ContinuitySheet
+    people: Mapping[str, Sequence[str]]  # by shot: the slugs of who is on screen
+    style: Mapping[str, Any] = field(default_factory=dict)
+    pictures: Sequence[LLMImage] = ()  # official ones; their label says who or what
+    frames: Sequence[LLMImage] = ()  # one per shot, in the same order
+    fresh: Sequence[str] = ()  # the shots nobody has compared yet
+    known: Sequence[str] = ()  # what was said and still holds
+    meant: Sequence[str] = ()  # what the creator says is meant to be so
 
 
 class ContinuityAgent:
@@ -161,6 +180,53 @@ class ContinuityAgent:
             what="a continuity sheet of the shots",
         )
 
+    # -------------------------------------------------------------- the storyboard
+    def board(self, brief: BoardBrief) -> PreparedCall[BoardDraft, list[ContinuityNote]]:
+        order = [s.shot_id for s in brief.shots]
+        fresh = [s for s in order if s in brief.fresh]
+        prompt = self.agents.prompts.render(
+            "production/board_check.md",
+            story=brief.story,
+            pictures=[p.label for p in brief.pictures],
+            sheet=_as_words(brief.sheet),
+            shots=[
+                {
+                    "id": s.shot_id,
+                    "scene": s.time.scene,
+                    "place": s.location.slug,
+                    "camera": camera_words(s),
+                    "description": s.description,
+                    "people": list(brief.people.get(s.shot_id, ())),
+                }
+                for s in brief.shots
+            ],
+            fresh=fresh if len(fresh) < len(order) else [],
+            known=list(brief.known),
+            meant=list(brief.meant),
+            language=self.agents.config.assist.creator_language,
+        )
+
+        def check(answer: BoardDraft) -> list[ContinuityNote]:
+            try:
+                return lower_board(answer, order, brief.people, fresh)
+            except SheetInvalid as exc:
+                raise CheckFailed(exc.errors) from exc
+
+        call = self.agents._call(
+            "check_board",
+            system=self._system(brief.series, brief.style),
+            prompt=prompt,
+            images=(*brief.pictures, *brief.frames),
+        )
+        room = self.agents.production.continuity.answer
+        most = min(call.max_tokens, room.tokens + room.per_shot * len(fresh))
+        return PreparedCall(
+            call=call.model_copy(update={"max_tokens": most}),
+            schema=BoardDraft,
+            check=check,
+            what="what the images of the storyboard show, and what does not follow",
+        )
+
 
 def _as_words(sheet: ContinuitySheet) -> str:
     """A sheet as Claude wrote it, to be changed in one place."""
@@ -186,4 +252,4 @@ def _as_words(sheet: ContinuitySheet) -> str:
     return "\n".join(lines)
 
 
-__all__ = ["ContinuityAgent", "SheetBrief"]
+__all__ = ["BoardBrief", "ContinuityAgent", "SheetBrief"]

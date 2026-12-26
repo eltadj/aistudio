@@ -3,17 +3,21 @@ what it says is missing."""
 
 from __future__ import annotations
 
+import struct
+import zlib
 from typing import Any
 
 import pytest
 
-from scripts.fake_showrunner import write_continuity
+from scripts.fake_showrunner import lower_story, write_continuity
+from studio_core.production.looking import pictures
 from tests.conftest import make_token
 from tests.integration.test_episode_compiler import studio as studio
 from tests.integration.test_episodes_api import Desk
 from tests.integration.test_episodes_api import desk as desk
 
 pytestmark = pytest.mark.integration
+SIZES = [(1600, 900), (640, 360)]
 
 
 def undressed(call: Any) -> dict[str, Any]:
@@ -152,3 +156,141 @@ async def test_a_shot_changed_by_hand_leaves_its_line_of_the_sheet(desk: Desk) -
     await desk.ok("PATCH", path, framing="wide")
     lines = (await desk.ok("GET", "/episodes/{id}/continuity"))["sheet"]["shots"]
     assert lines[0]["behind"] and not lines[1]["behind"] and lines[1]["light"]
+
+
+def picture(width: int, height: int) -> bytes:
+    """A PNG as large as the ones the image models make."""
+    row = b"\x00" + bytes(i % 251 for i in range(3 * width))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(kind + data)
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", crc)
+
+    head = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    body = zlib.compress(row * height)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", body) + chunk(b"IEND", b"")
+
+
+async def test_claude_sees_every_image_whatever_its_size(desk: Desk) -> None:
+    """A large PNG was left out without a word (ST-46)."""
+    async with desk.deps.db.session() as s:
+        assets = desk.deps.assets(s)
+        ids = [(await assets.put(picture(*size), mime="image/png")).asset.id for size in SIZES]
+    seen = await pictures(desk.deps, ids, side_px=768)
+    assert [seen[i].media_type for i in ids] == ["image/jpeg", "image/png"]
+    assert len(seen[ids[0]].data) > 1000 and seen[ids[0]].data[:2] == b"\xff\xd8"
+
+
+# ------------------------------------------------------------------ the storyboard (ST-46)
+def barefoot(call: Any) -> dict[str, Any] | None:
+    """The second shot shows bare feet: the fake of the comparison sees it."""
+    if call.purpose != "production.lower_story":
+        return None
+    made = lower_story(call)
+    made["shots"][1]["description"] += " Mira est pieds nus."
+    return made
+
+
+async def test_images_that_contradict_each_other_stop_the_clips(desk: Desk) -> None:
+    desk.llm.responders.insert(0, barefoot)
+    await desk.to_storyboard()
+    price = await desk.ok("POST", "/episodes/{id}/steps/storyboard/estimate")
+    assert 0 < price["check_usd"] < price["estimated_usd"] <= price["max_usd"]
+    assert (await desk.ok("GET", "/episodes/{id}/continuity"))["board"] == "none"
+    await desk.launch("storyboard")
+    now = await desk.play()
+    assert (now["waits"], now["doing"], now["status"]) == (
+        "contradictions",
+        None,
+        "animatic_review",
+    )
+    [asked] = desk.llm.calls_for("production.check_board")
+    assert [i.label for i in asked.images][-2:] == ["shot ep13.sh01", "shot ep13.sh02"]
+
+    found = await desk.ok("GET", "/episodes/{id}/continuity")
+    [item] = [n for n in found["notes"] if n["source"] == "board"]
+    assert found["board"] == "done" and item["blocking"] and not found["waits"]
+    assert item["note"]["redo"] == "ep13.sh02" and "pieds nus" in item["note"]["said"]
+    refused = await desk.call("POST", "/episodes/{id}/gates/animatic", decision="approve")
+    assert refused.status_code == 409 and "se contredisent" in refused.text
+    [waiting] = (await desk.ok("GET", "/review-queue"))["items"]
+    assert (waiting["kind"], waiting["gate"]) == ("gate", "animatic")
+
+    # The image that is wrong, again, with what is said of it: the others stay.
+    before = await desk.ok("GET", "/episodes/{id}/storyboard")
+    price = await desk.ok("POST", "/episodes/{id}/steps/storyboard/estimate", mend=True)
+    assert (price["images"], price["lines"]) == (1, 0) and price["check_usd"] > 0
+    await desk.launch("storyboard", mend=True)
+    now = await desk.play()
+    assert now["waits"] == "animatic_gate"
+    after = await desk.ok("GET", "/episodes/{id}/storyboard")
+    images = [[s["image"]["id"] for s in board["shots"]] for board in (before, after)]
+    assert images[0][0] == images[1][0] and images[0][1] != images[1][1]
+    [_, again] = desk.llm.calls_for("production.check_board")
+    assert "no longer after the same shot: ep13.sh02." in again.prompt
+    assert again.max_tokens < asked.max_tokens
+    nothing = await desk.call("POST", "/episodes/{id}/steps/storyboard/estimate", mend=True)
+    assert nothing.status_code == 409
+    await desk.gate("animatic")
+    assert (await desk.ok("GET", "/episodes/{id}"))["waits"] == "clips"
+
+
+async def test_a_person_says_it_is_meant_to_be_so(desk: Desk) -> None:
+    desk.llm.responders.insert(0, barefoot)
+    await desk.to_storyboard()
+    await desk.launch("storyboard")
+    await desk.play()
+    [item] = [
+        n
+        for n in (await desk.ok("GET", "/episodes/{id}/continuity"))["notes"]
+        if n["source"] == "board"
+    ]
+    await desk.ok(
+        "PUT", f"/episodes/{{id}}/continuity/notes/{item['note']['note_id']}", intended=True
+    )
+    assert (await desk.ok("GET", "/episodes/{id}"))["waits"] == "animatic_gate"
+    # Another image is compared, and Claude is told what is meant to be so.
+    shots = (await desk.ok("GET", "/episodes/{id}/storyboard"))["shots"]
+    await desk.launch("storyboard", shots=[shots[0]["id"]], note="de plus près")
+    assert (await desk.play())["waits"] == "animatic_gate"
+    [_, again] = desk.llm.calls_for("production.check_board")
+    assert "meant to be so" in again.prompt and "pieds nus" in again.prompt
+
+
+async def test_a_comparison_that_fails_holds_nobody_but_the_agents(desk: Desk) -> None:
+    wrong = [True]
+    desk.llm.responders.insert(
+        0,
+        lambda call: (
+            {"shots": [], "problems": []}
+            if wrong[0] and call.purpose == "production.check_board"
+            else None
+        ),
+    )
+    await desk.to_storyboard()
+    await desk.launch("storyboard")
+    now = await desk.play()
+    assert (now["waits"], now["problem"]["step"]) == ("board_check", "board_check")
+    assert (await desk.ok("GET", "/episodes/{id}/continuity"))["board"] == "due"
+    assert now["status"] == "animatic_review"  # a person may watch it, and go on without
+
+    wrong[0] = False
+    price = await desk.ok("POST", "/episodes/{id}/steps/board_check/estimate")
+    assert price["images"] == 0 and price["model"] == "claude-opus-5-5"
+    await desk.launch("board_check")
+    assert (await desk.ok("GET", "/episodes/{id}"))["doing"] == "board_check"
+    now = await desk.play()
+    assert (now["waits"], now["problem"]) == ("animatic_gate", None)
+    again = await desk.call("POST", "/episodes/{id}/steps/board_check", confirm_usd=9)
+    assert again.status_code == 409  # these images were compared already
+
+
+async def test_an_episode_without_a_sheet_is_as_before(desk: Desk) -> None:
+    answers(desk, lambda call: {**write_continuity(call), "shots": []})
+    await desk.to_storyboard()
+    await desk.ok("DELETE", "/episodes/{id}/continuity")
+    price = await desk.ok("POST", "/episodes/{id}/steps/storyboard/estimate")
+    assert price["check_usd"] == 0
+    await desk.launch("storyboard")
+    assert (await desk.play())["waits"] == "animatic_gate"
+    assert desk.llm.calls_for("production.check_board") == []

@@ -12,7 +12,7 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-from scripts.fake_showrunner import write_continuity
+from scripts.fake_showrunner import check_board, write_continuity
 from services.worker.main import studio_deps
 from studio_core.db import models
 from studio_core.deps import StudioDeps
@@ -57,6 +57,7 @@ class Desk:
         )
         self.llm.on(purpose="production.lower_story", respond=shot_list)
         self.llm.on(purpose="production.write_continuity", respond=write_continuity)
+        self.llm.on(purpose="production.check_board", respond=check_board)
         app = studio.lab.app
         app.state.assist_llm = self.llm
         self.deps: StudioDeps = studio_deps(

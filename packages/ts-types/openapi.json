@@ -1029,6 +1029,7 @@
               "shots",
               "continuity",
               "storyboard",
+              "board_check",
               "animatic",
               "clips",
               "assembly",
@@ -3978,6 +3979,17 @@
             "title": "Note Id",
             "type": "string"
           },
+          "redo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redo"
+          },
           "said": {
             "title": "Said",
             "type": "string"
@@ -4054,10 +4066,20 @@
           },
           "note": {
             "$ref": "#/components/schemas/ContinuityNote"
+          },
+          "source": {
+            "description": "Where it was seen: the sheet, or the storyboard",
+            "enum": [
+              "sheet",
+              "board"
+            ],
+            "title": "Source",
+            "type": "string"
           }
         },
         "required": [
           "note",
+          "source",
           "blocking",
           "intended"
         ],
@@ -4067,8 +4089,19 @@
       "ContinuityOut": {
         "description": "What stays the same from one shot to the next (ADR 0023).",
         "properties": {
+          "board": {
+            "description": "The images of the storyboard compared together: none before they are all there, or without a sheet; due when some are new since, or when it failed",
+            "enum": [
+              "none",
+              "due",
+              "running",
+              "done"
+            ],
+            "title": "Board",
+            "type": "string"
+          },
           "notes": {
-            "description": "What the sheet has to say",
+            "description": "What the sheet has to say, then what the images show",
             "items": {
               "$ref": "#/components/schemas/ContinuityNoteOut"
             },
@@ -4113,7 +4146,8 @@
           "sheet",
           "people",
           "notes",
-          "waits"
+          "waits",
+          "board"
         ],
         "title": "ContinuityOut",
         "type": "object"
@@ -5929,6 +5963,8 @@
                   "shots",
                   "continuity",
                   "storyboard",
+                  "board_check",
+                  "contradictions",
                   "animatic_gate",
                   "clips",
                   "takes",
@@ -6166,6 +6202,7 @@
                   "shots",
                   "continuity",
                   "storyboard",
+                  "board_check",
                   "animatic",
                   "clips",
                   "assembly",
@@ -6320,6 +6357,8 @@
                   "shots",
                   "continuity",
                   "storyboard",
+                  "board_check",
+                  "contradictions",
                   "animatic_gate",
                   "clips",
                   "takes",
@@ -7822,6 +7861,12 @@
             ],
             "title": "Decision",
             "type": "string"
+          },
+          "mend": {
+            "default": false,
+            "description": "Storyboard: also the images the check says are wrong, each with its remark",
+            "title": "Mend",
+            "type": "boolean"
           },
           "note": {
             "default": "",
@@ -17767,6 +17812,11 @@
             "title": "Caps",
             "type": "array"
           },
+          "check_usd": {
+            "description": "Of the estimate: Claude comparing what is made, once it is there",
+            "title": "Check Usd",
+            "type": "number"
+          },
           "clips": {
             "title": "Clips",
             "type": "integer"
@@ -17808,6 +17858,7 @@
               "shots",
               "continuity",
               "storyboard",
+              "board_check",
               "clips"
             ],
             "title": "Step",
@@ -17825,7 +17876,8 @@
           "caps",
           "blocking",
           "requires_confirmation",
-          "confirm_above_usd"
+          "confirm_above_usd",
+          "check_usd"
         ],
         "title": "StepEstimateOut",
         "type": "object"
@@ -17833,6 +17885,12 @@
       "StepIn": {
         "additionalProperties": false,
         "properties": {
+          "mend": {
+            "default": false,
+            "description": "Storyboard: also the images the check says are wrong, each with its remark",
+            "title": "Mend",
+            "type": "boolean"
+          },
           "note": {
             "default": "",
             "description": "What the person asks of it",
@@ -17870,6 +17928,12 @@
             ],
             "description": "Required, ≥ the estimate, above confirm_above_usd",
             "title": "Confirm Usd"
+          },
+          "mend": {
+            "default": false,
+            "description": "Storyboard: also the images the check says are wrong, each with its remark",
+            "title": "Mend",
+            "type": "boolean"
           },
           "note": {
             "default": "",
@@ -27678,6 +27742,7 @@
                 "shots",
                 "continuity",
                 "storyboard",
+                "board_check",
                 "clips"
               ],
               "title": "Step",
@@ -27785,6 +27850,7 @@
                 "shots",
                 "continuity",
                 "storyboard",
+                "board_check",
                 "clips"
               ],
               "title": "Step",

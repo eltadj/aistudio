@@ -160,6 +160,15 @@ describe("where an episode is", () => {
     expect(episodeNext({ ...asked, problem }).action).toMatchObject({ step: "continuity" });
   });
 
+  it("compares the images before the clips, and leaves a contradiction to the person", () => {
+    const looking = episodeNext(at({ status: "blocking", doing: "board_check", waits: null }));
+    expect(looking).toMatchObject({ working: true, tab: "storyboard" });
+    const fresh = at({ status: "animatic_review", waits: "board_check" });
+    expect(episodeNext(fresh).action).toMatchObject({ kind: "launch", step: "board_check" });
+    const wrong = at({ status: "animatic_review", waits: "contradictions" });
+    expect(episodeNext(wrong).action).toBeUndefined(); // the board has its own button
+  });
+
   it("says what the studio makes for free, and how far it is", () => {
     const film = at({ status: "final_review", doing: "assembly", waits: null, done: 1, total: 3 });
     expect(episodeNext(film)).toMatchObject({ working: true, tab: "montage" });

@@ -84,6 +84,7 @@ export async function episodeAt(page: Page, universe: string, intent: string, st
   if (stop === "script_gate") return id;
   await approve("script");
   await until("storyboard");
+  if (stop === "storyboard") return id;
   await launch("storyboard");
   await until("animatic_gate");
   if (stop === "animatic_gate") return id;

@@ -32,10 +32,11 @@ GATES: dict[str, Gate] = {
     "animatic_review": "animatic",
     "final_review": "final",
 }
-WAITS: dict[Gate, Wait] = {
-    "script": "script_gate",
-    "animatic": "animatic_gate",
-    "final": "final_gate",
+WAITS: dict[Gate, tuple[Wait, ...]] = {
+    "script": ("script_gate",),
+    # Images that contradict each other are answered first, on the same panel.
+    "animatic": ("animatic_gate", "contradictions", "board_check"),
+    "final": ("final_gate",),
 }
 FILMING = ("generating", "final_review")
 
@@ -86,7 +87,7 @@ class ReviewQueue:
         for episode, since in (await self.session.execute(stmt)).all():
             now = await situation(self.deps, self.session, episode)
             gate = GATES.get(episode.status)  # read again: the studio may have gone on since
-            if gate is not None and now.waits == WAITS[gate]:
+            if gate is not None and now.waits in WAITS[gate]:
                 found.append(Waiting("gate", episode.id, since))
         return found
 

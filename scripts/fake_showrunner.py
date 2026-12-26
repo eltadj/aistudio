@@ -252,6 +252,57 @@ def write_continuity(call: LLMCall) -> dict[str, Any]:
     }
 
 
+BARE_FEET = "pieds nus"  # an image drawn from it contradicts the sheet, the first time
+
+
+def check_board(call: LLMCall) -> dict[str, Any]:
+    """The storyboard follows its sheet, but where somebody is « pieds nus »: once drawn again,
+    that image is right."""
+    listed = call.prompt.split("\nThe shots:\n", 1)[1].split("\nFirst `shots`", 1)[0]
+    again = re.search(r"no longer after the same shot: (.+?)\. Compare", listed)
+    shots, wrong = [], []
+    order = []
+    for shot, words in re.findall(r"^\[(\S+?)\] (.*)$", listed, re.M):
+        order.append(shot)
+        if again and shot not in again.group(1).split(", "):
+            continue
+        seen = re.search(r" On screen: (.+)\.$", words)
+        shots.append(
+            {
+                "shot": shot,
+                "people": [
+                    {
+                        "who": who,
+                        "face": "round, brown eyes, about ten",
+                        "clothes": "as the sheet says",
+                        "shoes": "bare feet" if BARE_FEET in words else "white trainers",
+                        "hair": "loose",
+                        "jewellery": "none",
+                        "hands": "empty",
+                    }
+                    for who in (seen.group(1).split(", ") if seen else [])
+                ],
+                "furniture": "the machines at the back, the door on the right",
+                "light": "the tubes of the ceiling, night",
+                "gesture": "as described",
+            }
+        )
+        if BARE_FEET in words and not again:
+            wrong.append(
+                {
+                    "topic": "shoes",
+                    "verdict": "contradiction",
+                    "severity": "high",
+                    "shots": [*order[-2:]],
+                    "redo": shot,
+                    "said": "Dans ce plan, le personnage est pieds nus ; il porte des baskets "
+                    "dans les autres.",
+                    "fix": "Montrer ses baskets blanches, les deux pieds au sol.",
+                }
+            )
+    return {"shots": shots, "problems": wrong}
+
+
 def judge(call: LLMCall) -> dict[str, Any]:
     """The rules Claude reads: nothing breaks them, unless the text says `INTERDIT`."""
     excerpt = call.prompt.partition("Excerpt:")[2]
@@ -303,6 +354,7 @@ def with_showrunner(llm: FakeLLM) -> FakeLLM:
     llm.on(purpose="production.talk", respond=talk)
     llm.on(purpose="production.lower_story", respond=lower_story)
     llm.on(purpose="production.write_continuity", respond=write_continuity)
+    llm.on(purpose="production.check_board", respond=check_board)
     llm.on(purpose="production.judge_clip", respond=judge_clip)
     llm.responders.append(lambda call: judge(call) if call.purpose.startswith("lint.") else None)
     return llm

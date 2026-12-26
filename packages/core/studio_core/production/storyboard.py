@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.buildgraph import BuildGraph, Node, cache_key, request_inputs
 from studio_core.compiler.companions import companions_of
+from studio_core.compiler.comparing import Shown
 from studio_core.compiler.dialects import companion_words
 from studio_core.db import models
 from studio_core.errors import ConfigError, InvalidInput, InvalidStateTransition, NotFound
@@ -92,6 +93,15 @@ class Storyboard:
     @property
     def drawn(self) -> bool:
         return bool(self.cards) and all(c.made is not None for c in self.cards)
+
+    @property
+    def shown(self) -> list[Shown]:
+        """What there is to see, in the order of the film."""
+        return [
+            Shown(shot=c.shot.shot_id, sha256=c.made.asset.sha256)
+            for c in self.cards
+            if c.made is not None
+        ]
 
     @property
     def heard(self) -> bool:
@@ -265,11 +275,13 @@ class StoryboardService:
         shots: Sequence[UUID] | None = None,
         *,
         instruction: str = "",
+        each: Mapping[UUID, str] | None = None,
         never_asked: bool = False,
         only_ready: bool = False,
     ) -> list[Wanted]:
         """What a launch would make. Without `shots`: whatever is missing. With them: their
-        images again, whatever they show now, and the lines they lack."""
+        images again, whatever they show now, and the lines they lack. `each`: what to ask of
+        a shot more than of the others."""
         if shots is not None:
             known = {c.still.row.id for c in board.cards}
             if unknown := [s for s in shots if s not in known]:
@@ -288,9 +300,8 @@ class StoryboardService:
                         field="references",
                         shot_id=str(card.still.row.id),
                     )
-                priced = await self.generations.price(
-                    self.compiler.asked(card.still.spec, instruction)
-                )
+                said = " ".join(f"{instruction} {(each or {}).get(card.still.row.id, '')}".split())
+                priced = await self.generations.price(self.compiler.asked(card.still.spec, said))
                 out.append(
                     Wanted(
                         kind=STORYBOARD,
@@ -299,7 +310,7 @@ class StoryboardService:
                         shot_id=card.still.row.id,
                         cell=f"Plan {n}",
                         priced=priced,
-                        instruction=" ".join(instruction.split()),
+                        instruction=said,
                         after_usd=await self._after_usd(priced, len(card.still.after)),
                     )
                 )
@@ -340,10 +351,14 @@ class StoryboardService:
         those whose turn has come. Each has just received the frames it is drawn after, and what
         they are for."""
         row = await episode_row(self.session, episode_id)
-        sheet = BuildState.read(row.episode).continuity.sheet
+        continuity = BuildState.read(row.episode).continuity
+        sheet = continuity.sheet
         if sheet is None or not any(_joins(g) for g in waiting):
             return list(waiting)
-        cards = (await self.plan(episode_id)).cards
+        board = await self.plan(episode_id)
+        cards = board.cards
+        # An image said to be wrong is not an example for the others.
+        wrong = {n.redo for n in continuity.blocking(continuity.of_board(board.shown))}
         of_shot = {c.still.row.id: c for c in cards}
         coming = {
             of_shot[g.shot_id].shot.shot_id
@@ -355,19 +370,27 @@ class StoryboardService:
             card = of_shot.get(g.shot_id) if g.shot_id is not None else None
             if card is None or not _joins(g):
                 ready.append(g)
-            elif (after := self._frames(card, cards, coming, sheet)) is not None:
+            elif (after := self._frames(card, cards, coming, wrong, sheet)) is not None:
                 await self._draw_after(g, card, after, cards, sheet)
                 ready.append(g)
         return ready
 
     def _frames(
-        self, card: Card, cards: Sequence[Card], coming: Collection[str], sheet: ContinuitySheet
+        self,
+        card: Card,
+        cards: Sequence[Card],
+        coming: Collection[str],
+        wrong: Collection[str | None],
+        sheet: ContinuitySheet,
     ) -> dict[str, models.Asset] | None:
         """The frames this one is drawn after, by shot; none: one of them is still being drawn."""
         drawn = {
             c.shot.shot_id: c.made.asset
             for c in cards
-            if c.made is not None and c.fresh and c.shot.shot_id not in coming
+            if c.made is not None
+            and c.fresh
+            and c.shot.shot_id not in coming
+            and c.shot.shot_id not in wrong
         }
         assert self.deps.production is not None
         found = companions_of(

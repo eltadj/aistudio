@@ -54,6 +54,15 @@ async def pass_gate(
         board = await boards.plan(episode.id)
         if board.jobs() or await boards.animatic(episode.id, board) is None:
             raise InvalidStateTransition("L’animatique se prépare encore : attendez-la")
+        fresh = state.continuity.to_compare(board.shown)
+        if fresh and "board_check" in state.asked:
+            raise InvalidStateTransition("Claude compare encore les images : attendez-le")
+        if fresh and reviewer.startswith("agent:"):
+            raise Forbidden("only a person goes on without the comparison", gate=gate)
+        if state.continuity.blocking(state.continuity.of_board(board.shown)):
+            raise InvalidStateTransition(
+                "Des images se contredisent : refaites-les, ou dites que c’est voulu"
+            )
         state.animatic = (await boards.animatic_node(episode.id, board)).key
         episode.status = "generating"
         sh = models.Shot

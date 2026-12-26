@@ -181,7 +181,11 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   `production/continuity.py` (`ContinuityService`) writes, edits and answers its notes; a `ContinuityNote` that `stops()` holds the episode
   until a person mends it or says « C’est voulu ». Each prompt gets its line of the sheet (`compiler/sheet_words.py`), and a key image is drawn
   after the ones it must agree with (`compiler/companions.py`, pure; `Storyboards.in_turn` makes it wait, then attaches them): they are in the
-  price and not in its key, and a shot never waits for a later one. Screen `production/continuity-sheet.tsx`, `continuity-notes.tsx`, words `lib/continuity.ts`.
+  price and not in its key, and a shot never waits for a later one. Once drawn, all the images are compared together (ST-46: step
+  `board_check`, `ContinuityService.compare`, pure pass `compiler/comparing.py`, prompt `production/board_check.md`): a `Reading` keeps what
+  each shot showed, so only a new image or a new neighbour is looked at again; a note with `redo` names the image to draw again
+  (`mend` on `POST …/steps/storyboard` sends each its own `fix`), and gate `animatic` refuses while one that `stops()` is unanswered.
+  Images go to Claude through `production/looking.py`. Screen `production/continuity-sheet.tsx`, `continuity-notes.tsx`, words `lib/continuity.ts`.
 - Orchestration (M5, ADR 0014): `EpisodeBuildWorkflow` and `GenerateUnitWorkflow` (`services/worker/workflows`) hold no
   state: they read the database and end when only a person can go on; a decision commits, then wakes them
   (`services/api/studio.py`: `wake`, `nudge`). `production/situation.py` says what an episode does or waits for,

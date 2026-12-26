@@ -1,6 +1,7 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BoardCheck } from "@/components/production/board-check";
 import { ContinuityNotes } from "@/components/production/continuity-notes";
 import {
   ContinuityPanel,
@@ -9,7 +10,7 @@ import {
 } from "@/components/production/continuity-sheet";
 import { Button } from "@/components/ui/button";
 import type { Continuity, ContinuityNote, ContinuitySheet } from "@/lib/continuity";
-import { EPISODE } from "./production-demo";
+import { DRAWN, EPISODE } from "./production-demo";
 
 const noop = () => {};
 const CLIENT = new QueryClient();
@@ -82,8 +83,10 @@ const note = (
     entity: null,
     look_id: null,
     at_s: null,
+    redo: null,
     ...n,
   },
+  source: "sheet",
   blocking: false,
   intended: false,
   ...over,
@@ -146,7 +149,32 @@ const base: Continuity = {
   people: PEOPLE,
   notes: NOTES,
   waits: true,
+  board: "none",
 };
+
+const SEEN: ContinuityNote[] = [
+  note(
+    {
+      note_id: "b1",
+      topic: "shoes",
+      shots: ["ep14.sh01", "ep14.sh02"],
+      redo: "ep14.sh02",
+      said: "Mira est pieds nus au plan 1 et porte des talons au plan 2, sans les avoir mis.",
+      fix: "Montrer ses pieds nus.",
+    },
+    { source: "board", blocking: true },
+  ),
+  note(
+    {
+      note_id: "b2",
+      topic: "room",
+      shots: ["ep14.sh01", "ep14.sh03"],
+      severity: "medium",
+      said: "Le comptoir passe de droite à gauche alors que la caméra n’a pas traversé la pièce.",
+    },
+    { source: "board" },
+  ),
+];
 
 /** The continuity of an episode: being written, missing, written, and what does not follow. */
 export function ContinuityDemo() {
@@ -160,11 +188,29 @@ export function ContinuityDemo() {
       onShot={noop}
     />
   );
+  const compared = (board: Continuity["board"], notes: ContinuityNote[] = []) => (
+    <BoardCheck
+      episode={{
+        ...EPISODE,
+        status: "animatic_review",
+        waits: board === "due" ? "board_check" : "animatic_gate",
+      }}
+      continuity={{ ...base, board, notes }}
+      shots={DRAWN}
+      universeSlug="moon"
+      readOnly={false}
+      onShot={noop}
+    />
+  );
   return (
     <QueryClientProvider client={CLIENT}>
       <div className="flex flex-col gap-5">
         {panel({ ...base, sheet: null, notes: [], writing: true, waits: false })}
         {panel({ ...base, sheet: null, notes: [] })}
+        {compared("running")}
+        {compared("due")}
+        {compared("done")}
+        {compared("done", SEEN)}
         <ContinuityNotes
           notes={NOTES}
           label="Remarques de continuité"

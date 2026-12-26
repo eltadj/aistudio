@@ -89,3 +89,6 @@ production:
     judge_clip: { agent: qc_judge, max_tokens: 6000, effort: medium }
     # ST-44: the continuity sheet of a shot list, once, before anything is drawn.
     write_continuity: { agent: continuity, max_tokens: 20000, effort: high }
+    # ST-46: every image of the storyboard, compared with the others and with the sheet. What a
+    # call may write follows the number of shots (`continuity.answer` of production.yaml).
+    check_board: { agent: continuity, max_tokens: 32000, effort: high }

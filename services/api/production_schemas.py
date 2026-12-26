@@ -34,7 +34,7 @@ from studio_core.lab.references import tags_by_asset
 from studio_core.ledger.lint.base import LintFinding
 from studio_core.production.adoption import Misfit
 from studio_core.production.compile import CompiledUnit
-from studio_core.production.continuity import Dressed
+from studio_core.production.continuity import Dressed, NoteSource
 from studio_core.production.repair_plan import RepairOperator
 from studio_core.production.repairs import RepairOption
 from studio_core.production.situation import Situation, Wait
@@ -222,6 +222,10 @@ class StepIn(_In):
     shots: list[UUID] = Field(
         default=[], max_length=60, description="Only these, again; empty: whatever is missing"
     )
+    mend: bool = Field(
+        default=False,
+        description="Storyboard: also the images the check says are wrong, each with its remark",
+    )
 
 
 class StepLaunchIn(StepIn):
@@ -246,6 +250,9 @@ class StepEstimateOut(BaseModel):
     blocking: Literal["episode", "lab", "daily"] | None
     requires_confirmation: bool
     confirm_above_usd: float
+    check_usd: float = Field(
+        description="Of the estimate: Claude comparing what is made, once it is there"
+    )
 
     @classmethod
     def of(cls, plan: StepPlan, estimate: Estimate) -> StepEstimateOut:
@@ -262,6 +269,7 @@ class StepEstimateOut(BaseModel):
             blocking=None if cap is None else cap.scope,
             requires_confirmation=estimate.requires_confirmation,
             confirm_above_usd=float(estimate.confirm_above_usd),
+            check_usd=float(plan.check_usd),
         )
 
 
@@ -362,13 +370,18 @@ class ContinuityNoteOut(BaseModel):
     """Something that does not follow from one shot to the next."""
 
     note: ContinuityNote
+    source: NoteSource = Field(description="Where it was seen: the sheet, or the storyboard")
     blocking: bool = Field(description="The episode waits for a person's answer to it")
     intended: bool = Field(description="A person said it is meant to be so")
 
     @classmethod
-    def of(cls, note: ContinuityNote, continuity: Continuity) -> ContinuityNoteOut:
+    def of(
+        cls, note: ContinuityNote, source: NoteSource, continuity: Continuity
+    ) -> ContinuityNoteOut:
         intended = note.note_id in continuity.intended
-        return cls(note=note, blocking=stops(note) and not intended, intended=intended)
+        return cls(
+            note=note, source=source, blocking=stops(note) and not intended, intended=intended
+        )
 
 
 class OutfitChoiceOut(BaseModel):
@@ -401,8 +414,14 @@ class ContinuityOut(BaseModel):
     writing: bool
     sheet: ContinuitySheet | None
     people: list[DressedOut]
-    notes: list[ContinuityNoteOut] = Field(description="What the sheet has to say")
+    notes: list[ContinuityNoteOut] = Field(
+        description="What the sheet has to say, then what the images show"
+    )
     waits: bool = Field(description="A person answers before anything is drawn")
+    board: Literal["none", "due", "running", "done"] = Field(
+        description="The images of the storyboard compared together: none before they are all "
+        "there, or without a sheet; due when some are new since, or when it failed"
+    )
 
 
 class NoteAnswerIn(_In):

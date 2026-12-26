@@ -3,7 +3,7 @@
  * words: the sheet written before anything is drawn, and the remarks. Pure, so unit-tested.
  */
 import type { components } from "@studio/ts-types/api";
-import { shotNumber } from "./episode";
+import { type StoryboardShot, shotNumber } from "./episode";
 import type { Choice } from "./meta";
 
 type Schemas = components["schemas"];
@@ -52,6 +52,17 @@ export function sortNotes(notes: readonly ContinuityNote[]): ContinuityNote[] {
 
 /** Clothes no approved image shows: a matter of the wardrobe, not of a shot to draw again. */
 export const isMissingOutfit = (n: ContinuityNote) => n.note.look_id !== null;
+
+/** The images the unanswered remarks say are wrong, each once. */
+export function imagesToRedo(notes: readonly ContinuityNote[]): string[] {
+  const wrong = notes.flatMap((n) => (n.blocking && n.note.redo ? [n.note.redo] : []));
+  return [...new Set(wrong)];
+}
+
+/** The shot whose image a remark asks to draw again; null: the images are not to blame. */
+export function redoOf(n: ContinuityNote, shots: readonly StoryboardShot[]): StoryboardShot | null {
+  return shots.find((s) => s.key === n.note.redo) ?? null;
+}
 
 /** What saying yes to it means. */
 export function intendedLabel(n: ContinuityNote): string {

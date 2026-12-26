@@ -123,6 +123,8 @@ export function waitLabel(waits: Wait | null): string | null {
     shots: "Découpage à lancer",
     continuity: "Continuité à régler",
     storyboard: "Images à dessiner",
+    board_check: "Images à comparer",
+    contradictions: "Images qui se contredisent",
     animatic_gate: "Animatique à approuver",
     clips: "Clips à générer",
     takes: "Prises à choisir",
@@ -202,6 +204,12 @@ export function episodeNext(e: Episode, ready = 0): EpisodeNext {
         ...working,
         done: `Storyboard : ${e.done} sur ${e.total}`,
         left: "Les images arrivent une à une : chacune est dessinée d’après les précédentes.",
+      };
+    case "board_check":
+      return {
+        ...working,
+        done: "Toutes les images sont là",
+        left: "Claude les compare entre elles : visages, tenues, objets, meubles, lumière.",
       };
     case "animatic":
       return {
@@ -290,6 +298,22 @@ export function episodeNext(e: Episode, ready = 0): EpisodeNext {
           step: "storyboard",
           label: e.done ? "Dessiner ce qui manque" : "Dessiner le storyboard",
         },
+      };
+    case "board_check":
+      return {
+        ...idle,
+        done:
+          e.problem?.step === "board_check"
+            ? "Les images n’ont pas pu être comparées"
+            : "Des images sont nouvelles",
+        left: "Claude les regarde toutes ensemble avant que les clips partent d’elles.",
+        action: { kind: "launch", step: "board_check", label: "Comparer les images" },
+      };
+    case "contradictions":
+      return {
+        ...idle,
+        done: "Des images se contredisent",
+        left: "Refaites celles qui sont fausses, ou dites que c’est voulu : les clips partiront d’elles.",
       };
     case "animatic_gate":
       return {

@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef } from "react";
+import { type ReactNode, useMemo, useRef } from "react";
 import { Findings } from "@/components/production/findings";
+import { ContinuityNotes } from "@/components/production/continuity-notes";
 import { CanonChanges } from "@/components/production/script-tab";
 import { StoryOutline } from "@/components/production/story-outline";
 import { CostChip } from "@/components/studio/cost-chip";
@@ -11,7 +12,12 @@ import { assetContentUrl } from "@/lib/browser-api";
 import { type CanonDiff, NO_CHANGE } from "@/lib/canon-diff";
 import { useCanonDiff } from "@/lib/canon-queries";
 import { type Names, type StepEstimate, episodeHref, episodeNext } from "@/lib/episode";
-import { useDecideGate, useStepEstimate } from "@/lib/episode-queries";
+import {
+  useContinuity,
+  useContinuityEdit,
+  useDecideGate,
+  useStepEstimate,
+} from "@/lib/episode-queries";
 import { formatUsd } from "@/lib/format";
 import { useEntities } from "@/lib/queries";
 import { GATE_DONE, GATE_NAMES, type ReviewOf, reviewHref, reviewTitle } from "@/lib/review";
@@ -26,6 +32,7 @@ export function GateReview({
   names,
   changes,
   estimate,
+  notes,
   now,
   position,
   walk,
@@ -41,6 +48,8 @@ export function GateReview({
   changes: CanonDiff | null;
   /** Approving the script has Claude cut it into shots: the price of that. Null: free. */
   estimate: Pick<StepEstimate, "estimated_usd" | "blocking" | "requires_confirmation"> | null;
+  /** What the images contradict, to answer before the gate opens. */
+  notes?: ReactNode;
   now: number;
   position?: Position;
   walk: Walk;
@@ -107,6 +116,7 @@ export function GateReview({
           <CanonChanges diff={changes} />
         </>
       )}
+      {notes}
       <Decision
         walk={walk}
         busy={busy}
@@ -114,7 +124,8 @@ export function GateReview({
         film={item.film ? keys : null}
         initial={initial}
         approve={{
-          label: next.action?.label ?? "Approuver",
+          label:
+            gate === "animatic" ? "Approuver l’animatique" : (next.action?.label ?? "Approuver"),
           testId: "approve-gate",
           cost: paid ? (
             <CostChip usd={estimate?.estimated_usd} state={estimate ? "estimate" : "pending"} />
@@ -124,7 +135,9 @@ export function GateReview({
               ? "Le budget est atteint : augmentez celui de l’épisode, ou attendez demain."
               : paid && !estimate
                 ? "Le prix se calcule…"
-                : null,
+                : episode.waits === "contradictions"
+                  ? "Des images se contredisent : répondez d’abord aux remarques en rouge."
+                  : null,
           confirm:
             gate === "final"
               ? `Publier l’épisode ${episode.number} ? Ses faits entrent au canon pour de bon.`
@@ -164,17 +177,31 @@ export function GateReviewConnected({
   const changes = useCanonDiff(gate === "script" ? episode.change_set_id : null);
   const estimate = useStepEstimate(episode.id, gate === "script" ? { step: "shots" } : null);
   const decide = useDecideGate(episode.id);
+  const continuity = useContinuity(episode.id, gate === "animatic");
+  const answer = useContinuityEdit(episode.id);
+  const against = (continuity.data?.notes ?? []).filter((n) => n.source === "board");
   return (
     <GateReview
       item={item}
       names={names}
       changes={episode.change_set_id ? (changes.data ?? null) : NO_CHANGE}
       estimate={estimate.data ?? null}
+      notes={
+        gate === "animatic" && (
+          <ContinuityNotes
+            notes={against}
+            label="Ce qui se contredit d’une image à l’autre"
+            universeSlug={null}
+            pending={answer.isPending}
+            onAnswer={(note, intended) => answer.mutate({ note, intended })}
+          />
+        )
+      }
       now={now}
       position={position}
       walk={walk}
       busy={decide.isPending}
-      error={decide.error?.message ?? estimate.error?.message ?? null}
+      error={decide.error?.message ?? answer.error?.message ?? estimate.error?.message ?? null}
       onApprove={(usd) =>
         void decide.mutateAsync({ gate, usd }).then(
           () => {

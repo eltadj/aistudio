@@ -207,10 +207,29 @@ class EpisodeService:
         state.ask("continuity")
         return await self._save(row, state)
 
-    async def launched(self, episode_id: UUID, step: Step) -> models.Episode:
-        """Images or clips were asked for: what had stopped them no longer does."""
+    async def compare_board(self, episode_id: UUID) -> models.Episode:
+        """The images of the storyboard, looked at together again."""
+        row, state = await self._open(episode_id)
+        expect(row.episode, "blocking", "animatic_review")
+        if state.continuity.sheet is None:
+            raise InvalidStateTransition("Cet épisode n’a pas de fiche de continuité")
+        board = await self.deps.storyboards(self.session).plan(episode_id)
+        if not board.drawn or board.jobs():
+            raise InvalidStateTransition("Le storyboard n’est pas encore complet")
+        if not state.continuity.to_compare(board.shown):
+            raise InvalidStateTransition("Ces images ont déjà été comparées")
+        state.ask("board_check")
+        return await self._save(row, state)
+
+    async def launched(
+        self, episode_id: UUID, step: Step, *, compared: bool = False
+    ) -> models.Episode:
+        """Images or clips were asked for: what had stopped them no longer does. `compared`:
+        the price said yes to holds the comparison of the images, done once they are there."""
         row, state = await self._open(episode_id)
         state.done(step)
+        if compared:
+            state.ask("board_check")
         if step == "clips" and row.episode.status == "final_review":
             row.episode.status = "generating"  # its montage waits for them
         return await self._save(row, state)
