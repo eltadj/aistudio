@@ -80,6 +80,8 @@ class EpisodeBuild:
                 return [BuildJob("think", "shots", "shots")] if "shots" in state.asked else []
             case "blocking" | "animatic_review" | "generating" | "final_review":
                 pass
+            case "published" if "film_check" in state.asked:
+                return [BuildJob("think", "film_check", "film_check")]
             case _:
                 return []
         jobs = await self._pictures(s, episode, running)

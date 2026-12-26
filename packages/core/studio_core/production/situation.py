@@ -70,6 +70,8 @@ async def situation(deps: StudioDeps, session: AsyncSession, episode: models.Epi
             return await _files(deps, session, episode, final=False)
         case "generating":
             return await _clips(deps, session, episode)
+        case "published" if "film_check" in state.asked:
+            return Situation(doing="film_check")
         case "blocking" | "animatic_review":
             pass
         case _:

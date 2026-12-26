@@ -27,6 +27,7 @@ export function ContinuityNotes({
   readOnly = false,
   pending = false,
   repair,
+  look,
   onShot,
   onAnswer,
 }: {
@@ -37,6 +38,8 @@ export function ContinuityNotes({
   pending?: boolean;
   /** The way to put it right, beside « C’est voulu ». */
   repair?: (note: ContinuityNote) => ReactNode;
+  /** The way to see it, even when nothing can be changed any more. */
+  look?: (note: ContinuityNote) => ReactNode;
   onShot?: (shotKey: string) => void;
   onAnswer: (noteId: string, intended: boolean) => void;
 }) {
@@ -106,9 +109,10 @@ export function ContinuityNotes({
                   )}
                 </p>
               ) : (
-                !readOnly && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {outfit && universeSlug && note.entity ? (
+                (look || !readOnly) && (
+                  <div className="flex flex-wrap items-center gap-2 empty:hidden">
+                    {look?.(n)}
+                    {readOnly ? null : outfit && universeSlug && note.entity ? (
                       <Button asChild variant="outline" size="sm">
                         <Link
                           href={`/u/${universeSlug}/library/${note.entity.slug}?tab=outfits`}
@@ -121,7 +125,7 @@ export function ContinuityNotes({
                     ) : (
                       repair?.(n)
                     )}
-                    {n.blocking && (
+                    {n.blocking && !readOnly && (
                       <Button
                         variant="outline"
                         size="sm"

@@ -63,3 +63,24 @@ migration. La fiche appartient à son découpage ; un autre découpage, une autr
   s’inscrit au registre comme les autres.
 - Le contrôle ne vaut que ce que valent les yeux de Claude : le jeu d’essai (ST-49) les mesure, et
   l’épisode du créateur sert d’examen, hors du dépôt.
+
+## Ce qui est vu, et par qui
+
+Les dix essais viennent d’un audit extérieur du premier épisode du créateur (T01 à T10).
+
+| Essai | Ce qui ne doit plus passer | Vu d’abord par | Mesuré par |
+| --- | --- | --- | --- |
+| T01 | Des chaussures qui apparaissent d’un plan à l’autre | fiche, storyboard | film `shoes` ; `shoes-shown` (on la voit les mettre) |
+| T02 | Un vêtement porté, puis mis | fiche, storyboard | film `coat` |
+| T03 | Un meuble qui change de côté | storyboard, clips | film `room` |
+| T04 | Une main à côté de la poignée, une porte dans le mauvais sens | clips (deux images par seconde) | film `door` |
+| T05 | Un visage qui n’est plus le même | storyboard, film | film `door` ; un visage triste n’en est pas un autre |
+| T06 | Des pieds qui glissent | non mesuré : cela ne se voit pas sur des images fixes | jugement du clip (M6) |
+| T07 | Une réplique qui n’est pas sur les lèvres | contrôle du dialogue (M6-03) | non mesuré ici : des dessins ne parlent pas |
+| T08 | Un geste fait deux fois | fiche, film | film `letter` |
+| T09 | Un plan retiré : les nouveaux voisins sont comparés | `production/continuity.py` | `tests/unit/test_comparing.py` |
+| T10 | Le film compris sans connaître l’histoire | film (« ce qu’un spectateur en retient ») | lu par une personne |
+
+`scripts/eval_continuity.py` note chaque regard : ce qu’il trouve, ce qu’il invente, son prix. Ses notes
+manquent tant qu’une personne n’a pas accepté de le payer. Un épisode déjà publié se fait regarder depuis
+l’interface (« Vérifier le film ») : rien n’y change.

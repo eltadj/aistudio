@@ -235,9 +235,10 @@ export function ContinuityDemo() {
     film: Continuity["film"],
     waits: typeof EPISODE.waits = "final_gate",
     more: Partial<Continuity> = {},
+    status: typeof EPISODE.status = "final_review",
   ) => (
     <FilmCheck
-      episode={{ ...EPISODE, status: "final_review", waits }}
+      episode={{ ...EPISODE, status, waits }}
       continuity={{ ...base, notes: [], film, ...more }}
       cuts={MONTAGE.cuts}
       onShow={noop}
@@ -259,6 +260,8 @@ export function ContinuityDemo() {
           viewer: "Mira reçoit une lettre qu’elle n’attendait pas. On ne sait pas qui l’a écrite.",
         })}
         {watched("done", "film_notes", { notes: WATCHED })}
+        {watched("due", null, {}, "published")}
+        {watched("done", null, { notes: WATCHED }, "published")}
         <ContinuityNotes
           notes={NOTES}
           label="Remarques de continuité"

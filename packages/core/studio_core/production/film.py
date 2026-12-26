@@ -39,7 +39,7 @@ from studio_core.production.continuity import BoardState, ContinuityService, lab
 from studio_core.production.looking import pictures
 from studio_core.production.montage import MontagePlan
 from studio_core.production.script import episode_row
-from studio_core.production.state import BuildState, progress
+from studio_core.production.state import WATCHABLE, BuildState, progress
 from studio_core.providers.llm import LLMImage
 
 if TYPE_CHECKING:
@@ -294,7 +294,7 @@ class FilmCheck:
         state = BuildState.read(episode)
         if plan.complete and state.continuity.film and not state.continuity.to_watch(plan.shown):
             return "done"
-        if episode.status != "final_review" or not await montage.assembled(session, plan):
+        if episode.status not in WATCHABLE or not await montage.assembled(session, plan):
             return "none"
         return "running" if "film_check" in state.asked else "due"
 

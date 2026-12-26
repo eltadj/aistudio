@@ -2698,7 +2698,7 @@ Parallélisme possible avec deux agents : U1-01 à U1-04 en parallèle de M3-04 
 | ST-46 ✅ | Tout le storyboard est regardé d’un coup avant les clips | Une contradiction sérieuse retient l’animatique jusqu’à « refaire » ou « c’est voulu » ; seuls les plans changés sont regardés de nouveau |
 | ST-47 ✅ | Chaque clip est comparé à sa fiche et à ses voisins, deux images par seconde | Un objet, un meuble, une main ou un geste qui ne suit pas est un défaut de la prise (`CONTINUITY_BREAK`) ; un vêtement, une chaussure ou un bijou aussi (`OUTFIT_MISMATCH`) |
 | ST-48 ✅ | Tout le film est regardé, son compris, avant la publication | Mêmes remarques, mêmes réponses ; la publication attend ; un ancien épisode peut le demander |
-| ST-49 | L’examen : un jeu d’essai étiqueté et l’épisode du créateur | Un rapport dit ce qui est trouvé, manqué, inventé, et ce que cela coûte ; rien de l’épisode n’entre dans le dépôt |
+| ST-49 ✅ | L’examen : un jeu d’essai étiqueté et l’épisode du créateur | Un rapport dit ce qui est trouvé, manqué, inventé, et ce que cela coûte ; rien de l’épisode n’entre dans le dépôt |
 | ST-90 | Mise en ligne de la version stabilisée, puis session de test du créateur avec les vraies API (budget convenu) | Console et API au même commit, pré-vol vert ; le créateur valide chaque ticket ST, ou un nouveau ticket est créé pour ce qui ne va pas État au 22 décembre 2026 : version prête et vérifiée, guide de session et budget dans [`deploy.md`](deploy.md) (section 7) ; en ligne le 22 décembre 2026, console et API au même commit ([`deployment-status.md`](deployment-status.md)). Pré-vol sur Fly sans échec. Le créateur a levé la suspension le 22 décembre 2026 (L2-00) |
 
 ### M0 — Fondations (semaine 1) ✅

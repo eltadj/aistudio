@@ -162,6 +162,9 @@ describe("where an episode is", () => {
     expect(wrong.action).toBeUndefined(); // the remarks are answered on the film
     expect(wrong.done).toBe("Le film se contredit");
     expect(waitLabel("film_notes")).toBe("Film qui se contredit");
+    // Once published it may still be watched: that changes nothing in it.
+    const later = episodeNext(at({ status: "published", doing: "film_check", waits: null }));
+    expect(later).toMatchObject({ working: true, tab: "montage", done: "Épisode publié" });
   });
 
   it("writes the continuity before drawing, and leaves its remarks to the person", () => {

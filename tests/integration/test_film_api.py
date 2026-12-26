@@ -153,3 +153,43 @@ async def test_an_older_episode_is_watched_when_a_person_asks(desk: Desk) -> Non
     found, notes = await film_notes(desk)
     assert now["waits"] == "film_notes" and found["film"] == "done"
     assert [n["note"]["topic"] for n in notes if n["blocking"]] == ["room"]
+
+
+async def test_a_published_film_is_watched_and_stays_as_it_is(desk: Desk) -> None:
+    """ST-49: an episode made before these checks is the exam of the studio."""
+    desk.llm.responders.insert(0, reversed_room)
+    desk.llm.responders.insert(
+        0,
+        lambda call: (
+            {**write_continuity(call), "shots": []}
+            if call.purpose == "production.write_continuity"
+            else None
+        ),
+    )
+    await desk.to_storyboard()
+    await desk.ok("DELETE", "/episodes/{id}/continuity")
+    await desk.launch("storyboard")
+    await desk.play()
+    await desk.gate("animatic")
+    await desk.launch("clips")
+    await desk.play()
+    await keep(desk)
+    await desk.gate("final")
+    before = await desk.play()
+    files = (await desk.ok("GET", "/episodes/{id}/montage"))["files"]
+    assert files and (before["status"], before["waits"]) == ("published", None)
+    assert (await film_notes(desk))[0]["film"] == "due"
+    # Everything else is over.
+    refused = await desk.call("POST", "/episodes/{id}/steps/clips/estimate")
+    assert refused.status_code == 409 and "terminé" in refused.text
+
+    price = await desk.launch("film_check")
+    assert price["estimated_usd"] > 0
+    now = await desk.play()
+    found, notes = await film_notes(desk)
+    assert (now["status"], now["doing"], now["waits"]) == ("published", None, None)
+    assert found["film"] == "done" and any(n["blocking"] for n in notes)
+    after = (await desk.ok("GET", "/episodes/{id}/montage"))["files"]
+    assert [f["key"] for f in after] == [f["key"] for f in files]
+    again = await desk.call("POST", "/episodes/{id}/gates/final", decision="approve")
+    assert again.status_code == 409

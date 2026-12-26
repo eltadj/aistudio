@@ -54,12 +54,14 @@ function forest() {
 function mira(o = {}) {
   const { x = 270, y = 392, scale = 1, coat = "#f4c430", hair = "#20202a", long = false } = o;
   const { mood = "smile", bandage = "", third = false, lantern = "" } = o;
+  const { barefoot = false, face = "round" } = o;
   const boots = "#c8403a";
   // Drawn facing the viewer: her left hand is on the right of the picture.
   let s = "";
   if (long) s += rect(-48, -250, 96, 130, hair, 34);
   s += limb(-18, -62, -20, -14, "#37507a", 20) + limb(18, -62, 20, -14, "#37507a", 20);
-  s += rect(-38, -28, 32, 28, boots, 8) + rect(6, -28, 32, 28, boots, 8);
+  if (barefoot) s += rect(-38, -12, 30, 12, SKIN, 6) + rect(8, -12, 30, 12, SKIN, 6);
+  else s += rect(-38, -28, 32, 28, boots, 8) + rect(6, -28, 32, 28, boots, 8);
   s += limb(-34, -142, -62, -84, coat, 22) + limb(34, -142, 62, -84, coat, 22);
   if (third) s += limb(30, -118, 92, -132, coat, 22) + circle(104, -134, 12, SKIN);
   s += `<path d="M -36 -160 Q 0 -174 36 -160 L 50 -52 L -50 -52 Z" fill="${coat}"/>`;
@@ -73,10 +75,20 @@ function mira(o = {}) {
       limb(at - 11, -80, at + 11, -72, "#b9b9c2", 2) +
       limb(at - 11, -72, at + 11, -80, "#b9b9c2", 2);
   }
-  s += circle(0, -200, 40, SKIN);
+  s +=
+    face === "round"
+      ? circle(0, -200, 40, SKIN)
+      : `<path d="M -40 -212 Q -36 -170 0 -144 Q 36 -170 40 -212 Q 30 -240 0 -240 Q -30 -240 -40 -212 Z" fill="${SKIN}"/>`;
   s += `<path d="M -43 -${long ? 170 : 186} Q -48 -248 0 -248 Q 48 -248 43 -${long ? 170 : 186} L 34 -204 Q 20 -224 0 -222 Q -20 -224 -34 -204 Z" fill="${hair}"/>`;
-  s += circle(-14, -200, 5, INK) + circle(14, -200, 5, INK);
-  s += circle(-26, -188, 6, "#eb9f8b") + circle(26, -188, 6, "#eb9f8b");
+  if (face === "round") {
+    s += circle(-14, -200, 5, INK) + circle(14, -200, 5, INK);
+    s += circle(-26, -188, 6, "#eb9f8b") + circle(26, -188, 6, "#eb9f8b");
+  } else
+    for (const eye of [-16, 16])
+      s +=
+        circle(eye, -200, 12, "#ffffff") +
+        circle(eye, -199, 8, "#3f9a5f") +
+        circle(eye, -199, 4, INK);
   if (mood === "smile") s += `<path d="M -15 -184 Q 0 -166 15 -184 Z" fill="#a4343a"/>`;
   else {
     s += `<path d="M -13 -174 Q 0 -188 13 -174" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
@@ -179,14 +191,19 @@ const SCENES = {
   "21-pasted": `<defs>${PASTED}</defs><g filter="url(#blurred)">${laundromat()}</g><g filter="url(#cutout)">${mira({ x: 250, y: 410, scale: 1.25 }) + gus({ x: 530, y: 410, scale: 1.25 })}</g>`,
 };
 
-(async () => {
+/** Writes each scene as `<folder>/<name>.png`. */
+async function draw(scenes, folder) {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: W, height: H } });
-  for (const [name, inside] of Object.entries(SCENES)) {
+  for (const [name, inside] of Object.entries(scenes)) {
     await page.setContent(
       `<body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${inside}</svg></body>`,
     );
-    await page.screenshot({ path: path.join(OUT, `${name}.png`) });
+    await page.screenshot({ path: path.join(folder, `${name}.png`) });
   }
   await browser.close();
-})();
+}
+
+module.exports = { H, INK, SKIN, W, circle, draw, gus, held, limb, mira, plain, rect };
+
+if (require.main === module) void draw(SCENES, OUT);

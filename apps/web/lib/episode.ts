@@ -64,6 +64,7 @@ export type EpisodeTab = (typeof EPISODE_TABS)[number]["key"];
 /** The tab where the episode's work is. */
 export function workTab(episode: Pick<Episode, "status"> & Partial<Episode>): EpisodeTab {
   if (episode.doing === "assembly" || episode.problem?.step === "assembly") return "montage";
+  if (episode.doing === "film_check") return "montage"; // of a published episode too
   switch (episode.status) {
     case "draft":
     case "planning":
@@ -237,7 +238,7 @@ export function episodeNext(e: Episode, ready = 0): EpisodeNext {
     case "film_check":
       return {
         ...working,
-        done: "Le film est monté",
+        done: isClosed(e) ? "Épisode publié" : "Le film est monté",
         left: "Claude le regarde en entier : visages, tenues, décor, gestes, son.",
       };
     case "export":

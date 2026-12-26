@@ -65,6 +65,7 @@ GATE_OF: dict[str, Gate] = {
     "final_review": "final",
 }
 CLOSED: tuple[EpisodeStatus, ...] = ("publishing", "published", "abandoned")
+WATCHABLE: tuple[EpisodeStatus, ...] = ("final_review", "published")  # there is a whole film
 
 
 class BuildProblem(BaseModel):
@@ -265,6 +266,7 @@ __all__ = [
     "CLOSED",
     "GATE_OF",
     "THOUGHT",
+    "WATCHABLE",
     "BuildProblem",
     "BuildState",
     "Continuity",

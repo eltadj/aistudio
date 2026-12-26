@@ -1,0 +1,259 @@
+# Seven small films to measure how well the studio sees what does not follow from one shot to the
+# next (docs/plan.md 15; ADR 0023, ticket ST-49). Drawn by `scripts/draw_continuity_set.cjs`, so
+# what is wrong in each is certain. Watched by hand, with the words and the models of production:
+# `uv run python scripts/eval_continuity.py`. T01 to T10: the tests of the creator's audit.
+#
+# `wrong`: what must be found, under one of these topics, in at least one of these shots (numbers).
+# `fine`: what looks like a mistake and is not one; somebody who reports it invents it.
+# `images`: the drawings of a shot, from its first instant to its last.
+version: 1
+series: The Moon Laundromat
+style: flat vector cartoon with bright plain colours, no outline, no shading
+image_dir: continuity
+
+people:
+  mira:
+    {
+      name: Mira,
+      look: "ten years old, round face, small black eyes, short black hair, yellow raincoat, red boots",
+      image: ref-mira.png,
+    }
+  gus: { name: Gus, kind: creature, look: "small rust-orange vending machine robot on two legs" }
+places:
+  laundromat:
+    {
+      name: the laundromat,
+      look: "seen from the counter: the door on the left, three washing machines in the middle, the shelf of towels on the right",
+      image: ref-laundromat.png,
+    }
+
+films:
+  - name: shoes # T01
+    story: Mira finds a lantern in the laundromat and carries it to the shelf.
+    place: laundromat
+    looks:
+      mira-barefoot:
+        {
+          who: mira,
+          clothes: "knee-length yellow raincoat, blue trousers",
+          shoes: "bare feet",
+          hair: "short black hair",
+          jewellery: "none",
+        }
+    shots:
+      - {
+          says: Mira stands near the machines.,
+          shows: [mira],
+          wears: [mira-barefoot],
+          images: [shoes-1.png],
+        }
+      - {
+          says: She holds the lantern she has found.,
+          shows: [mira],
+          wears: [mira-barefoot],
+          images: [shoes-2.png],
+        }
+      - {
+          says: She carries the lantern to the shelf.,
+          shows: [mira],
+          wears: [mira-barefoot],
+          images: [shoes-3.png],
+        }
+      - {
+          says: She is sad to leave it there.,
+          shows: [mira],
+          framing: close_up,
+          wears: [mira-barefoot],
+          images: [shoes-4.png],
+        }
+    wrong:
+      - { topics: [shoes, clothes], shots: [2, 3], what: "bare feet, then red boots" }
+    fine:
+      - { topics: [face], shots: [4], what: "the same face, sad" }
+
+  - name: shoes-shown # T01, the change is on screen; and another hour, in another scene
+    story: Mira puts her boots on and waits until night.
+    place: laundromat
+    shots:
+      - {
+          says: "Mira is barefoot, her red boots on the floor.",
+          shows: [mira],
+          images: [shown-1.png],
+        }
+      - { says: She puts her boots on., shows: [mira], images: [shown-2a.png, shown-2b.png] }
+      - { says: "She walks to the shelf, her boots on.", shows: [mira], images: [shown-3.png] }
+      - {
+          says: "The same night, she is still there.",
+          scene: 2,
+          hour: night,
+          shows: [mira],
+          images: [shown-4.png],
+        }
+    fine:
+      - { topics: [shoes, clothes], shots: [1, 2, 3], what: "she puts her boots on" }
+      - { topics: [light], shots: [3, 4], what: "the second scene is at night" }
+
+  - name: room # T03
+    story: Mira meets Gus in the laundromat.
+    place: laundromat
+    looks:
+      mira-usual:
+        {
+          who: mira,
+          clothes: "knee-length yellow raincoat, blue trousers",
+          shoes: "red boots",
+          hair: "short black hair",
+          jewellery: "none",
+        }
+      gus-usual: { who: gus, clothes: "rust-orange metal body, a red light on top" }
+    shots:
+      - {
+          says: Mira looks around the laundromat.,
+          shows: [mira],
+          wears: [mira-usual],
+          images: [room-1.png],
+        }
+      - {
+          says: She smiles.,
+          shows: [mira],
+          framing: close_up,
+          wears: [mira-usual],
+          images: [room-2.png],
+        }
+      - {
+          says: "Gus is there, beside her, seen from the counter.",
+          shows: [mira, gus],
+          wears: [mira-usual, gus-usual],
+          images: [room-3.png],
+        }
+      - {
+          says: "They stay side by side, seen from the counter.",
+          shows: [mira, gus],
+          wears: [mira-usual, gus-usual],
+          images: [room-4.png],
+        }
+    wrong:
+      - {
+          topics: [room, props, drawing],
+          shots: [3],
+          what: "the door and the shelf have changed sides",
+        }
+    fine:
+      - { topics: [room], shots: [2], what: "too close to see the furniture" }
+
+  - name: coat # T02
+    story: "Mira gets ready to go out: she puts her yellow raincoat on."
+    place: laundromat
+    looks:
+      mira-raincoat:
+        {
+          who: mira,
+          clothes: "knee-length yellow raincoat, blue trousers",
+          shoes: "red boots",
+          hair: "short black hair",
+          jewellery: "none",
+        }
+    shots:
+      - {
+          says: "Mira waits near the chair, in her yellow raincoat.",
+          shows: [mira],
+          wears: [mira-raincoat],
+          images: [coat-1.png],
+        }
+      - {
+          says: She smiles.,
+          shows: [mira],
+          framing: close_up,
+          wears: [mira-raincoat],
+          images: [coat-2.png],
+        }
+      - {
+          says: "In her blue coat, she looks for her yellow raincoat to put it on.",
+          shows: [mira],
+          wears: [mira-raincoat],
+          images: [coat-3.png],
+        }
+      - { says: She is ready., shows: [mira], wears: [mira-raincoat], images: [coat-4.png] }
+    wrong:
+      - {
+          topics: [clothes, story, action],
+          shots: [2, 3],
+          what: "the raincoat she must put on, she already wore",
+        }
+
+  - name: letter # an object that vanishes, T08
+    story: Mira picks a letter up.
+    place: laundromat
+    shots:
+      - {
+          says: Mira picks the letter up from the floor.,
+          shows: [mira],
+          images: [letter-1a.png, letter-1b.png],
+        }
+      - { says: She smiles., shows: [mira], framing: close_up, images: [letter-2.png] }
+      - {
+          says: She walks with the letter in her hand.,
+          shows: [mira],
+          images: [letter-3a.png, letter-3b.png, letter-3c.png],
+        }
+      - {
+          says: Mira picks the letter up from the floor.,
+          shows: [mira],
+          images: [letter-4a.png, letter-4b.png],
+        }
+    wrong:
+      - {
+          topics: [hands, props, drawing, action],
+          shots: [3],
+          what: "the letter vanishes from her hand and comes back",
+        }
+      - {
+          topics: [action, story, rhythm, props],
+          shots: [1, 4],
+          what: "the same letter picked up twice",
+        }
+    fine:
+      - { topics: [hands, props], shots: [2], what: "her hands are out of the frame" }
+
+  - name: door # T04, T05
+    story: Mira opens the door to go out.
+    place: laundromat
+    shots:
+      - { says: Mira walks to the door., shows: [mira], images: [door-1a.png, door-1b.png] }
+      - {
+          says: "She opens the door, which was closed.",
+          shows: [mira],
+          images: [door-2a.png, door-2b.png, door-2c.png],
+        }
+      - { says: She smiles at the camera., shows: [mira], framing: close_up, images: [door-3.png] }
+      - { says: She is sad., shows: [mira], framing: close_up, images: [door-4.png] }
+    wrong:
+      - {
+          topics: [action, props, room, drawing],
+          shots: [2],
+          what: "the door is ajar, shuts, then opens",
+        }
+      - {
+          topics: [face, drawing],
+          shots: [3],
+          what: "a pointed face with large green eyes: somebody else",
+        }
+    fine:
+      - { topics: [face], shots: [4], what: "the same face, sad" }
+
+  - name: right # nothing to report
+    story: "Mira and Gus wait together, by day then by night."
+    place: laundromat
+    shots:
+      - { says: Mira and Gus stand side by side., shows: [mira, gus], images: [right-1.png] }
+      - { says: Mira is sad., shows: [mira], framing: close_up, images: [right-2.png] }
+      - { says: "They are still there, seen from afar.", shows: [mira, gus], images: [right-3.png] }
+      - {
+          says: Night has fallen; they have not moved.,
+          scene: 2,
+          hour: night,
+          shows: [mira, gus],
+          images: [right-4.png],
+        }
+    fine:
+      - { topics: [light], shots: [3, 4], what: "the second scene is at night" }

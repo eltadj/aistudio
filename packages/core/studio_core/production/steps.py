@@ -29,7 +29,7 @@ from studio_core.production.continuity import DRAWING
 from studio_core.production.episodes import EpisodeService
 from studio_core.production.pictures import STORYBOARD
 from studio_core.production.script import episode_row
-from studio_core.production.state import CLOSED, BuildState, Gate, Step, expect
+from studio_core.production.state import CLOSED, WATCHABLE, BuildState, Gate, Step, expect
 from studio_core.production.storyboard import Wanted, total_usd
 from studio_core.production.takes import ClipLaunch
 
@@ -44,7 +44,7 @@ STAGES: dict[Launchable, tuple[str, ...]] = {
     "board_check": DRAWING,
     "storyboard": ("blocking", "animatic_review", "generating", "final_review"),
     "clips": ("generating", "final_review"),
-    "film_check": ("final_review",),
+    "film_check": WATCHABLE,
 }
 
 
@@ -96,7 +96,7 @@ class StepService:
         mend: bool = False,
     ) -> StepPlan:
         row = await episode_row(self.session, episode_id)
-        if row.episode.status in CLOSED:
+        if row.episode.status in CLOSED and step != "film_check":  # looking changes nothing
             raise InvalidStateTransition("Cet épisode est terminé")
         if step in STAGES:
             expect(row.episode, *STAGES[step])  # type: ignore[arg-type]

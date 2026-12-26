@@ -26,6 +26,8 @@ before any UI work. Milestone order: docs/plan.md section 20 (revision 2, ADR 00
 - Vertical slice smoke: `uv run python scripts/smoke_vertical_slice.py --dry-run` prices the whole journey (concepts, sheet, identity, Claude judge, 6 s video); without `--dry-run` it asks once and writes `docs/smoke/<date>-vertical-slice.html`; `--fake` runs it on fakes (what `tests/integration/test_smoke_vertical_slice.py` does)
 - Ways of making somebody speak (ST-43, ADR 0022): `uv run python scripts/compare_dialogue.py --dry-run` prices the four trials of
   `config/evals/dialogue.yaml`; `--shot close --image a.png` pays (by hand, after an agreed budget), `--fake` makes the page for free
+- Continuity exam (ST-49, ADR 0023): `uv run python scripts/eval_continuity.py --dry-run` prices the labelled films of
+  `config/evals/continuity.yaml`; without it, paid, by hand; `--exam FILE` for a real film described outside the repository
 - API: `uv run uvicorn services.api.main:app --reload`
 - Worker: `uv run python -m services.worker.main` (LabGenerationWorkflow on `TEMPORAL_TASK_QUEUE`; the API only starts workflows by name)
 - Web: `pnpm --filter web dev`
@@ -188,7 +190,9 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   The finished film is watched as a whole (ST-48: step `film_check`, `production/film.py` `FilmCheck`, `lower_film`, prompt `production/film_check.md`,
   settings `continuity.film` of `config/production.yaml`): frames of the kept clips at their time in the film, the words heard, the silences measured;
   gate `final` refuses while a note that `stops()` is unanswered (`film_notes`); rhythm and sound never stop anybody (`TASTE`). Its price is in the clips'
-  (`check_usd`); an episode without a sheet is watched only when a person asks. Screen `production/film-check.tsx`. In e2e « du mauvais côté » fails once.
+  (`check_usd`); an episode without a sheet is watched only when a person asks, and so is a published one (`WATCHABLE`), which it never changes. Screen `production/film-check.tsx`. In e2e « du mauvais côté » fails once.
+  How well the four eyes see (sheet, board, clips, film) is measured by `perception/continuity_set.py` and `scripts/eval_continuity.py`:
+  drawings by `scripts/draw_continuity_set.cjs`, a new kind of mistake gets its film there.
   Images go to Claude through `production/looking.py`. Screen `production/continuity-sheet.tsx`, `continuity-notes.tsx`, words `lib/continuity.ts`.
 - Orchestration (M5, ADR 0014): `EpisodeBuildWorkflow` and `GenerateUnitWorkflow` (`services/worker/workflows`) hold no
   state: they read the database and end when only a person can go on; a decision commits, then wakes them

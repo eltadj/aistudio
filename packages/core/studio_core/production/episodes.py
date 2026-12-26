@@ -33,6 +33,7 @@ from studio_core.production.script import EpisodeRow, episode_row
 from studio_core.production.state import (
     CLOSED,
     THOUGHT,
+    WATCHABLE,
     BuildState,
     Gate,
     Step,
@@ -222,9 +223,10 @@ class EpisodeService:
         return await self._save(row, state)
 
     async def watch_film(self, episode_id: UUID) -> models.Episode:
-        """The finished film, watched as a whole."""
+        """The finished film, watched as a whole. Once it is published it stays as it is: what is
+        said of it serves the next one."""
         row, state = await self._open(episode_id)
-        expect(row.episode, "final_review")
+        expect(row.episode, *WATCHABLE)
         montage = self.deps.montage()
         film = await montage.plan(self.session, episode_id)
         if not await montage.assembled(self.session, film):
