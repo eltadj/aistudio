@@ -12,8 +12,8 @@ providers:
     uploads_url: https://uploads.buffer.com/uploads
     timeout_s: 30
     upload_timeout_s: 300
-    part_mb: 50           # a larger file goes in parts of this size (100 at most)
-    together_s: 40        # the results of every post are read at once, and kept this long
+    part_mb: 50 # a larger file goes in parts of this size (100 at most)
+    together_s: 40 # the results of every post are read at once, and kept this long
   zernio:
     label: Zernio
     site: https://zernio.com
@@ -29,7 +29,8 @@ networks:
     label: TikTok
     provider: buffer
     formats:
-      video: {label: Vidéo, min_s: 3, max_s: 600, max_mb: 1000, shapes: [vertical, square, horizontal]}
+      video:
+        { label: Vidéo, min_s: 3, max_s: 600, max_mb: 1000, shapes: [vertical, square, horizontal] }
     text: 2200
     visibilities: [public]
     thumbnail: moment
@@ -39,7 +40,8 @@ networks:
     label: Instagram
     provider: buffer
     formats:
-      reel: {label: Reel, min_s: 3, max_s: 900, max_mb: 300, shapes: [vertical, square, horizontal]}
+      reel:
+        { label: Reel, min_s: 3, max_s: 900, max_mb: 300, shapes: [vertical, square, horizontal] }
     text: 2200
     visibilities: [public]
     thumbnail: moment
@@ -49,9 +51,16 @@ networks:
     label: YouTube
     provider: zernio
     formats:
-      short: {label: Short, min_s: 1, max_s: 180, max_mb: 5000, shapes: [vertical, square]}
-      video: {label: Vidéo, min_s: 1, max_s: 43200, max_mb: 5000, shapes: [vertical, square, horizontal]}
-    unverified_max_s: 900  # beyond, the channel must be verified by phone
+      short: { label: Short, min_s: 1, max_s: 180, max_mb: 5000, shapes: [vertical, square] }
+      video:
+        {
+          label: Vidéo,
+          min_s: 1,
+          max_s: 43200,
+          max_mb: 5000,
+          shapes: [vertical, square, horizontal],
+        }
+    unverified_max_s: 900 # beyond, the channel must be verified by phone
     title: 100
     text: 5000
     tags: 500
@@ -59,15 +68,22 @@ networks:
     visibilities: [public, unlisted, private]
     thumbnail: image
     asks_kids: true
-    category: "24"         # Divertissement (1, Films et animation, is not in Zernio's list)
+    category: "24" # Divertissement (1, Films et animation, is not in Zernio's list)
     notes:
       - YouTube n’affiche votre miniature que si la chaîne est vérifiée par téléphone.
   facebook:
     label: Facebook
     provider: zernio
     formats:
-      reel: {label: Reel, min_s: 3, max_s: 90, max_mb: 4000, shapes: [vertical]}
-      video: {label: Vidéo de Page, min_s: 1, max_s: 14400, max_mb: 4000, shapes: [vertical, square, horizontal]}
+      reel: { label: Reel, min_s: 3, max_s: 90, max_mb: 4000, shapes: [vertical] }
+      video:
+        {
+          label: Vidéo de Page,
+          min_s: 1,
+          max_s: 14400,
+          max_mb: 4000,
+          shapes: [vertical, square, horizontal],
+        }
     text: 63206
     visibilities: [public, draft]
     thumbnail: image
@@ -76,7 +92,14 @@ networks:
     label: X
     provider: buffer
     formats:
-      video: {label: Vidéo, min_s: 0.5, max_s: 1200, max_mb: 512, shapes: [vertical, square, horizontal]}
+      video:
+        {
+          label: Vidéo,
+          min_s: 0.5,
+          max_s: 1200,
+          max_mb: 512,
+          shapes: [vertical, square, horizontal],
+        }
     text: 280
     visibilities: [public]
     thumbnail: none
@@ -92,19 +115,19 @@ files:
     aspect: "16:9"
     short_side: 1080
     blur: 42
-    dim: 0.62              # how bright the background stays
+    dim: 0.62 # how bright the background stays
     crf: 18
-    max_kbps: 12000        # a noisy film stays light enough for every network
+    max_kbps: 12000 # a noisy film stays light enough for every network
     preset: veryfast
-  thumbnail_px: 1920       # the long side of the image sent as a thumbnail
+  thumbnail_px: 1920 # the long side of the image sent as a thumbnail
 
 # From the hour a post leaves to the day its result is known.
 delivery:
-  tries: 4                 # a service that is down: how many times it is asked again
-  retry_s: 60              # then twice as long each time
-  first_look_s: 20         # after the post left
-  slowest_look_s: 1800     # looking twice as rarely each time, at most this rarely
-  give_up_h: 50            # a network that still says nothing: a person looks (TikTok: 48 h)
-  look_back_s: 900         # a post that may have left is looked for from this long before
-  message_age_s: 300       # a signed message older than this is refused
-  late_h: 12               # a post whose hour passed this long ago is not sent without a person
+  tries: 4 # a service that is down: how many times it is asked again
+  retry_s: 60 # then twice as long each time
+  first_look_s: 20 # after the post left
+  slowest_look_s: 1800 # looking twice as rarely each time, at most this rarely
+  give_up_h: 50 # a network that still says nothing: a person looks (TikTok: 48 h)
+  look_back_s: 900 # a post that may have left is looked for from this long before
+  message_age_s: 300 # a signed message older than this is refused
+  late_h: 12 # a post whose hour passed this long ago is not sent without a person
