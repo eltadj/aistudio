@@ -1,5 +1,5 @@
-"""M3-04, M3-05, M6-08: one contract suite for every video adapter (Muse Video 2 on the Meta
-Model API and on fal, Seedance 2.5 on fal).
+"""M3-04, M3-05, M6-08, ST-50: one contract suite for every video adapter (Muse Video 2 on the
+Meta Model API and on fal, Seedance 2.5 and HeyGen Video 1 on fal).
 
 Each back end is described by a `Wire` (where its cassettes and snapshots live, how its body
 names things); the tests themselves are the same for all. Request bodies are snapshot-tested
@@ -9,6 +9,7 @@ for the three operators; statuses and errors are replayed from hand-written cass
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -57,6 +58,19 @@ class Wire:
     continue_usd = 0.0
     continue_ratio = "16:9"
     continue_prompt = ""  # said before the person's words
+
+    @property
+    def changes_clips(self) -> bool:
+        """It edits a clip and carries one on; a model that does not refuses both."""
+        return CAPS.get(self.backend_id).supports.edit
+
+    def said(self, prompt: str) -> str:
+        """What the provider reads of a prompt written by the dialect."""
+        return prompt
+
+    def usd(self, seconds: float, images: int) -> float:
+        """A new clip made from this many images."""
+        return seconds * self.usd_per_s
 
     def payload(self, request: ProviderRequest) -> dict[str, Any]:
         """What goes over the wire, as JSON."""
@@ -180,8 +194,37 @@ class SeedanceWire(FalWire):
         return ProviderRequest.of(self.backend_id, body, 2.838)
 
 
-WIRES = [MetaWire(), FalWire(), SeedanceWire()]
+class HeyGenWire(FalWire):
+    """New videos only. Its price follows the resolution and the route, and each image beyond the
+    second is billed (ADR 0024)."""
+
+    backend_id = "fal.heygen-video-1"
+    usd_per_s = 0.05  # from references, at 768p
+    folder = "fal_heygen"
+
+    def said(self, prompt: str) -> str:
+        return re.sub(r"@(Image|Video|Audio)(\d+)", r"\1 \2", prompt)
+
+    def usd(self, seconds: float, images: int) -> float:
+        return seconds * self.usd_per_s + max(images - 2, 0) * 0.02
+
+    def videos(self, request: ProviderRequest) -> list[str]:
+        return list(request.body["input"].get("reference_video_urls", []))
+
+    def forged(self, prompt: str) -> ProviderRequest:
+        body = {
+            "endpoint": "heygen/heygen-video/reference-to-video",
+            "input": {"prompt": prompt, "reference_image_urls": ["https://cdn.test/a.png"]},
+        }
+        return ProviderRequest.of(self.backend_id, body, 0.3)
+
+
+WIRES = [MetaWire(), FalWire(), SeedanceWire(), HeyGenWire()]
 by_backend = pytest.mark.parametrize("wire", WIRES, ids=[w.backend_id for w in WIRES])
+CHANGING = [w for w in WIRES if w.changes_clips]
+by_changing_backend = pytest.mark.parametrize(
+    "wire", CHANGING, ids=[w.backend_id for w in CHANGING]
+)
 
 
 def backend(wire: Wire, **kwargs: Any) -> Any:
@@ -223,15 +266,15 @@ def test_generate_body_snapshot(wire: Wire) -> None:
         params={"duration": 6, "ratio": "9:16"},
     )
     request = backend(wire).build(s, resolve(s))
-    assert request.estimated_cost_usd == pytest.approx(6 * wire.usd_per_s)
+    assert request.estimated_cost_usd == pytest.approx(wire.usd(6, 2))
     assert wire.images(request) == [f"https://cdn.test/{r.item.asset_id}" for r in s.references[:2]]
     assert wire.videos(request) == [] and wire.previous(request) is None
     assert wire.shape(request) == (6, "9:16")
-    assert wire.payload(request)["prompt"] == s.prompt  # the dialect's text, sent as is
+    assert wire.payload(request)["prompt"] == wire.said(s.prompt)  # the dialect's text, as is
     assert_snapshot(f"{wire.folder}/generate", request.model_dump(mode="json"))
 
 
-@by_backend
+@by_changing_backend
 def test_edit_body_snapshot_shifts_video_tags_and_words_the_region(wire: Wire) -> None:
     s = video_spec(
         wire,
@@ -257,7 +300,7 @@ def test_edit_body_snapshot_shifts_video_tags_and_words_the_region(wire: Wire) -
     assert_snapshot(f"{wire.folder}/edit", request.model_dump(mode="json"))
 
 
-@by_backend
+@by_changing_backend
 def test_continue_body_snapshot(wire: Wire) -> None:
     s = video_spec(
         wire,
@@ -279,9 +322,7 @@ def test_continue_body_snapshot(wire: Wire) -> None:
 def test_each_route_is_priced_by_its_own_rate(wire: Wire) -> None:
     """ST-12: the same model costs what each provider charges (Muse on fal: 0.08 $/s)."""
     s = video_spec(wire, params={"duration": 8, "ratio": "16:9"})
-    assert backend(wire).build(s, resolve(s)).estimated_cost_usd == pytest.approx(
-        8 * wire.usd_per_s
-    )
+    assert backend(wire).build(s, resolve(s)).estimated_cost_usd == pytest.approx(wire.usd(8, 2))
 
 
 @by_backend
@@ -294,8 +335,10 @@ def test_the_trial_shots_are_asked_like_a_clip_of_an_episode(wire: Wire) -> None
         s = canaries.request(name, model, stored)
         request = backend(wire).build(s, resolve(s))
         assert len(wire.images(request)) == len(shown)
-        assert wire.shape(request) == (canaries.set.seconds, "9:16")
-        assert request.estimated_cost_usd == model.video_cost(canaries.set.seconds)
+        assert wire.shape(request) == (canaries.seconds(model), "9:16")
+        assert request.estimated_cost_usd == pytest.approx(
+            wire.usd(canaries.seconds(model), len(shown))
+        )
 
 
 # `{images}` and `{videos}` in a message are what the model accepts; "one too many" and "all"
@@ -351,6 +394,8 @@ def test_build_refuses_before_sending(
     kwargs = {k: counts.get(v, v) if isinstance(v, str) else v for k, v in kwargs.items()}
     message = message.format(images=caps.max_ref_images, videos=caps.max_ref_videos)
     s = video_spec(wire, **kwargs)
+    if s.operator != "generate" and not wire.changes_clips:
+        message = f"operator {s.operator} not supported"
     with pytest.raises(ProviderError, match=message) as refused:
         backend(wire).build(s, resolve(s, source=source))
     assert refused.value.extra["provider_code"] == "invalid" and not is_retryable(refused.value)

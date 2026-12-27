@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.agents.production import ClipBrief
 from studio_core.compiler.dialects import UnitWords
-from studio_core.compiler.emit import emit
+from studio_core.compiler.emit import emit, tagged
 from studio_core.config import RouterConfig
 from studio_core.db import models
 from studio_core.errors import ConfigError, InvalidInput, StudioError
@@ -95,23 +95,29 @@ class Canaries:
     cast: JudgeSet
     pictures: Path
 
-    def case(self, name: str, *, at_most: int) -> Case:
+    def seconds(self, model: ModelCapabilities) -> int:
+        """How long its trials are: those of the set, unless its shortest clip is longer."""
+        return max(self.set.seconds, model.duration_s.min if model.duration_s else 0)
+
+    def case(self, name: str, *, at_most: int, seconds: int | None = None) -> Case:
         one = self.set.clips[name]
         picture = Picture(
             image=name, framing=one.framing, shows=one.shows, says=one.says, asks=one.asks
         )
-        return case(self.cast, picture, at_most=at_most, seconds=self.set.seconds)
+        length = seconds or self.set.seconds
+        return case(self.cast, picture, at_most=at_most, seconds=length)
 
     def request(
         self, name: str, model: ModelCapabilities, stored: Mapping[str, tuple[UUID, str]]
     ) -> GenerationSpec:
         """What the model is asked for, written like a clip of an episode. `stored`: the asset and
         the hash of each picture."""
-        one, cast = self.case(name, at_most=1), self.cast
+        seconds = self.seconds(model)
+        one, cast = self.case(name, at_most=1, seconds=seconds), self.cast
         unit = GenerationUnitIR(
             unit_id="trial",
             shot_ids=[one.shot.shot_id],
-            duration_s=self.set.seconds,
+            duration_s=seconds,
             aspect="9:16",
             shots=[one.shot],
         )
@@ -224,8 +230,16 @@ class ModelTrials:
         return [m for m in self.deps.backends.usable("video") if m.prompt_dialect is not None]
 
     def price(self, model: ModelCapabilities) -> Decimal:
-        """One trial clip and its judgement, at most."""
-        film = Decimal(str(model.video_cost(self.canaries.set.seconds)))
+        """One trial clip and its judgement, at most: its dearest shot, as it is asked."""
+        backend = self.deps.backends.get(model.backend_id)
+        film = Decimal(0)
+        for name in self.canaries.set.clips:
+            shown = sorted({p for _, p in self.canaries.case(name, at_most=1).shown})
+            spec = self.canaries.request(
+                name, model, {p: (UUID(int=n), f"{n:064x}") for n, p in enumerate(shown, 1)}
+            )
+            asked = backend.build(spec, tagged(spec.references))
+            film = max(film, Decimal(str(asked.estimated_cost_usd)))
         samples = self.qc.samples
         judging = (
             self.deps.scripts().agents().price_of_judging(samples.judge_images + samples.references)
@@ -237,11 +251,12 @@ class ModelTrials:
         known = {m.backend_id: m for m in self.films()}
         if missing := [b for b in backend_ids if b not in known]:
             raise InvalidInput(f"unknown model {', '.join(missing)}", field="models")
+        prices = {b: self.price(known[b]) for b in set(backend_ids)}
         return [
-            Due(m, name, self.price(m))
+            Due(m, name, prices[b])
             for name in self.canaries.set.clips
-            for m in known.values()
-            if m.backend_id in backend_ids
+            for b, m in known.items()
+            if b in prices
         ]
 
     async def due(self, session: AsyncSession, now: datetime) -> list[Due]:

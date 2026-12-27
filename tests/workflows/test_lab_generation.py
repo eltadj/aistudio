@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
+import tempfile
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -307,6 +309,38 @@ async def test_a_video_job_is_submitted_polled_and_collected(
         seen = statuses(lab.drain(), gid)
         assert seen[0] == "queued" and "submitted" in seen and "running" in seen
         assert seen[-1] == "completed"
+
+
+async def test_a_clip_of_another_model_is_cut_to_the_frame_of_the_one_that_changes_it(
+    db: Database, object_store: ObjectStore, temporal_client: Client, migrated_url: str
+) -> None:
+    """ST-50: a clip of 768x1344 is priced as it is, then sent at 720x1280."""
+    media = MediaTools(ASSETS.media)
+    async with lab_for(db, object_store, temporal_client, migrated_url) as lab:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = await media.color_clip(Path(tmp) / "c.mp4", width=768, height=1344, duration_s=5)
+            data = path.read_bytes()
+        async with db.session() as s:
+            assets = AssetService(s, object_store, ASSETS, presign_ttl_s=600, media=media)
+            clip = (await assets.put(data, mime="video/mp4")).asset
+        edit = GenerationSpec(
+            media="video",
+            operator="edit",
+            backend_id="fake.video",
+            instruction="Make the scarf red.",
+            source_asset_id=clip.id,
+        )
+        gid = await lab.launch(edit)
+        assert await lab.run(gid) == "completed"
+        gen = await lab.generation(gid)
+        assert gen.request is not None and gen.spec["source_asset_id"] == str(clip.id)
+        async with db.session() as s:
+            a = models.Asset
+            [cut] = await s.scalars(select(a).where(a.meta["cut_from"].astext == str(clip.id)))
+        assert (cut.width, cut.height, float(cut.fps or 0)) == (720, 1280, 24.0)
+        assert cut.duration_ms is not None and abs(cut.duration_ms - 5000) <= 60
+        sent = json.dumps(gen.request)
+        assert cut.storage_key in sent and clip.storage_key not in sent
 
 
 # ------------------------------------------------------------------ failures

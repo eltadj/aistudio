@@ -44,6 +44,26 @@ class TokenPrices(_Frozen):
     output_image_usd_per_m: Decimal = Field(ge=0)
 
 
+class VideoRates(_Frozen):
+    """A second of video that costs more or less with its resolution and with what is given to
+    the model (HeyGen Video 1, ADR 0024). `usd` of the rate is `alone` at the usual resolution."""
+
+    alone: dict[str, Decimal] = Field(
+        min_length=1, description="From words, or from the first image; by resolution"
+    )
+    with_references: dict[str, Decimal] = Field(
+        min_length=1, description="From references: the seconds of the videos sent count too"
+    )
+    free_images: int = Field(default=0, ge=0)
+    image_usd: Decimal = Field(default=Decimal(0), ge=0, description="Each reference beyond them")
+
+    @model_validator(mode="after")
+    def _same_resolutions(self) -> VideoRates:
+        if set(self.alone) != set(self.with_references):
+            raise ValueError("alone and with_references name the same resolutions")
+        return self
+
+
 class Rate(_Frozen):
     kind: RateKind
     usd: Decimal | None = Field(default=None, ge=0, description="Per unit (not per token)")
@@ -53,6 +73,7 @@ class Rate(_Frozen):
         description="Per second sent and produced alike, once the request carries a video",
     )
     tokens: TokenPrices | None = None
+    video: VideoRates | None = None
     valid_from: date | None = Field(default=None, alias="from")
     until: date | None = None
     source: str
@@ -130,8 +151,10 @@ class ModelPricing(_Frozen):
                 raise ValueError("a token-priced model needs `tokens` on every rate")
             if self.unit != "token" and rate.usd is None:
                 raise ValueError(f"a model priced per {self.unit} needs `usd` on every rate")
-            if rate.with_video_usd is not None and self.unit != "second":
-                raise ValueError("with_video_usd is for a model priced per second")
+            if (rate.with_video_usd is not None or rate.video) and self.unit != "second":
+                raise ValueError("with_video_usd and video are for a model priced per second")
+            if rate.video and rate.usd not in rate.video.alone.values():
+                raise ValueError("usd is what a second costs alone at the usual resolution")
         if self.unit == "token" and self.estimate is None:
             raise ValueError("a token-priced model needs an `estimate` block")
         return self
@@ -177,6 +200,16 @@ _UNIT_LABEL = {
     "image": "image",
     "1k_chars": "1 000 caractères",
 }
+
+
+def _line(unit: str, quantity: Decimal, per: Decimal) -> QuoteLine:
+    return QuoteLine(
+        label=_UNIT_LABEL[unit],
+        quantity=quantity,
+        unit=unit,
+        usd_per_unit=per,
+        usd=usd4(quantity * per),
+    )
 
 
 class PriceBook:
@@ -242,15 +275,33 @@ class PriceBook:
             raise ConfigError(f"{PRICING_FILE}: {backend_id} has no rate for a video sent")
         units = Decimal(str(quantity))
         billed = units / 1000 if pricing.unit == "1k_chars" else units
-        usd = usd4(billed * per)
-        line = QuoteLine(
-            label=_UNIT_LABEL[pricing.unit],
-            quantity=billed,
-            unit=pricing.unit,
-            usd_per_unit=per,
-            usd=usd,
-        )
-        return Quote(backend_id=backend_id, usd=usd, lines=[line], rate=rate, on=day)
+        line = _line(pricing.unit, billed, per)
+        return Quote(backend_id=backend_id, usd=line.usd, lines=[line], rate=rate, on=day)
+
+    def quote_video(
+        self,
+        backend_id: str,
+        seconds: Decimal | int | float,
+        *,
+        resolution: str,
+        referenced: bool,
+        images: int = 0,
+        day: date | None = None,
+    ) -> Quote:
+        """A clip of a model whose price follows its resolution (`Rate.video`): `seconds` made
+        and sent, and the reference images beyond the free ones."""
+        day = day or _today()
+        rate = self.rate(backend_id, day)
+        if rate.video is None:
+            raise ConfigError(f"{PRICING_FILE}: {backend_id} has no price by resolution")
+        rates = rate.video.with_references if referenced else rate.video.alone
+        if resolution not in rates:
+            raise ConfigError(f"{PRICING_FILE}: {backend_id} has no price at {resolution}")
+        lines = [_line("second", Decimal(str(seconds)), rates[resolution])]
+        if referenced and (more := images - rate.video.free_images) > 0:
+            lines.append(_line("image", Decimal(more), rate.video.image_usd))
+        usd = usd4(sum((line.usd for line in lines), Decimal(0)))
+        return Quote(backend_id=backend_id, usd=usd, lines=lines, rate=rate, on=day)
 
     def token_estimate(self, backend_id: str) -> TokenEstimate:
         estimate = self.get(backend_id).estimate

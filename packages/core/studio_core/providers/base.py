@@ -217,6 +217,9 @@ class CostFormula(_Frozen):
 IMAGE_RESOLUTIONS = ("1K", "2K", "4K", "8K")
 THINKING_LEVELS = ("minimal", "low", "medium", "high")
 IMAGE_QUALITIES = ("low", "medium", "high", "xhigh", "max")
+# Those of the video models that offer several, and how much one may rewrite the prompt (ADR 0024).
+VIDEO_RESOLUTIONS = ("480p", "720p", "768p", "1080p", "2k", "4k")
+ENHANCEMENTS = ("disabled", "turbo", "quality", "ultraquality")
 
 
 class ModelCapabilities(_Frozen):
@@ -233,6 +236,9 @@ class ModelCapabilities(_Frozen):
     max_ref_audios: int = Field(default=0, ge=0)
     max_ref_audio_bytes: int | None = Field(default=None, gt=0)
     max_ref_seconds: float | None = Field(default=None, gt=0)  # of video, and of sound, in all
+    # A clip to change whose shape is this close to one of the model's frames is cut to it before
+    # it is sent: another model's frames are a hair wider (ADR 0024). None: it must be exact.
+    input_gap: float | None = Field(default=None, gt=0, le=0.1)
     duration_s: DurationRange | None = None
     ratios: list[Aspect] = Field(default_factory=list)
     resolution: str | None = None
@@ -243,6 +249,8 @@ class ModelCapabilities(_Frozen):
     cost_usd_per_s: float | None = Field(default=None, ge=0)
     # Some models bill the seconds they receive too, at another rate (ADR 0017).
     cost_usd_per_s_with_video: float | None = Field(default=None, ge=0)
+    # A price that follows the resolution (`Rate.video`): a second alone, and from references.
+    cost_usd_per_s_at: dict[str, tuple[float, float]] = Field(default_factory=dict)
     cost_usd_per_image: float | None = Field(default=None, ge=0)
     cost_usd_per_1k_chars: float | None = Field(default=None, ge=0)
     output_retention_days: int | None = Field(default=None, gt=0)
@@ -323,8 +331,14 @@ class ModelCapabilities(_Frozen):
                     if why := self.image_sizes.check(int(width), int(height)):
                         return why
             case "resolution":
-                if spec.type != "enum" or set(spec.values or []) - set(IMAGE_RESOLUTIONS):
-                    return f"must be an enum among {', '.join(IMAGE_RESOLUTIONS)}"
+                known = VIDEO_RESOLUTIONS if self.kind == "video" else IMAGE_RESOLUTIONS
+                if spec.type != "enum" or set(spec.values or []) - set(known):
+                    return f"must be an enum among {', '.join(known)}"
+                if self.cost_usd_per_s_at and set(spec.values or []) - set(self.cost_usd_per_s_at):
+                    return "a resolution has no price"
+            case "enhancement":
+                if spec.type != "enum" or set(spec.values or []) - set(ENHANCEMENTS):
+                    return f"must be an enum among {', '.join(ENHANCEMENTS)}"
             case "thinking":
                 if spec.type != "enum" or set(spec.values or []) - set(THINKING_LEVELS):
                     return f"must be an enum among {', '.join(THINKING_LEVELS)}"
@@ -573,7 +587,17 @@ OUTPUT_SIZES: dict[str, dict[str, tuple[int, int]]] = {
         "4:3": (960, 720),
         "3:4": (720, 960),
         "21:9": (1680, 720),
-    }
+    },
+    # HeyGen Video 1, as measured on the clips fal shows: sides are multiples of 64, so a
+    # vertical clip is 4:7, a hair wider than 9:16.
+    "768p": {
+        "9:16": (768, 1344),
+        "16:9": (1344, 768),
+        "1:1": (768, 768),
+        "4:3": (1024, 768),
+        "3:4": (768, 1024),
+        "21:9": (1792, 768),
+    },
 }
 
 
@@ -711,6 +735,23 @@ def check_spec(caps: ModelCapabilities, spec: GenerationSpec, refs: ResolvedRefe
     check_references(caps, refs)
     check_tags(spec.prompt, refs)
     check_tags(spec.instruction, refs)
+
+
+def input_frame(caps: ModelCapabilities, width: int, height: int) -> tuple[int, int] | None:
+    """The frame of the model a clip of this size is sent in: the closest of its frames, when the
+    shape is within `input_gap`; None when the model would refuse it whatever is cut."""
+    sizes = OUTPUT_SIZES.get(caps.resolution or "720p", {})
+    frames = [sizes[r] for r in caps.ratios if r in sizes]
+    if (width, height) in frames:
+        return width, height
+    if caps.input_gap is None or not frames:
+        return None
+
+    def gap(frame: tuple[int, int]) -> float:
+        return abs((width * frame[1]) / (height * frame[0]) - 1)
+
+    best = min(frames, key=gap)
+    return best if gap(best) <= caps.input_gap else None
 
 
 def ratio_of(width: int, height: int, resolution: str | None = "720p") -> str:

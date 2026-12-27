@@ -1,0 +1,22 @@
+{
+  "backend_id": "fal.heygen-video-1",
+  "body": {
+    "endpoint": "heygen/heygen-video/reference-to-video",
+    "input": {
+      "aspect_ratio": "9:16",
+      "duration": 6,
+      "prompt": "Shot 1, 0-2s: medium close-up, slow push-in.\nMira Image 1 raises the red scarf. Gus Image 2 watches.\nMira, whispered, voice Audio 1: \"That's the sock!\"",
+      "prompt_enhancement": "disabled",
+      "reference_audio_urls": [
+        "https://cdn.test/00000000-0000-4000-9003-000000000000"
+      ],
+      "reference_image_urls": [
+        "https://cdn.test/00000000-0000-4000-9001-000000000000",
+        "https://cdn.test/00000000-0000-4000-9001-000000000001"
+      ],
+      "resolution": "768p"
+    }
+  },
+  "estimated_cost_usd": 0.3,
+  "request_hash": "1b9cc1f5e251c3b8bce65b7e1e8447fad29e7698332fced9ec3b53a2c7c84425"
+}

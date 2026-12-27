@@ -17,11 +17,13 @@ from studio_core.db import models
 from studio_core.errors import InvalidInput
 from studio_core.ir.lab import GenerationSpec
 from studio_core.providers.base import (
+    ModelCapabilities,
     ResolvedImage,
     ResolvedReference,
     ResolvedReferences,
     ResolvedSource,
     ResolvedVideo,
+    input_frame,
 )
 
 
@@ -58,6 +60,31 @@ def _source(asset: models.Asset, url: str) -> ResolvedSource:
             fps=float(asset.fps),
         )
     return _image(asset, url, "source")
+
+
+def cut_to(caps: ModelCapabilities, video: ResolvedVideo) -> tuple[int, int] | None:
+    """The frame of the model a clip must be cut to before it is sent, its pace with it; None when
+    it goes as it is, or when the model would refuse it anyway (`build` says why)."""
+    frame = input_frame(caps, video.width, video.height)
+    paced = caps.fps is None or abs(video.fps - caps.fps) <= 0.01
+    if frame is None or caps.input_gap is None:
+        return None
+    return None if paced and frame == (video.width, video.height) else frame
+
+
+def as_sent(
+    caps: ModelCapabilities, refs: ResolvedReferences, url: str | None = None
+) -> ResolvedReferences:
+    """The clip to change or to carry on in the frame of the model that receives it: another model
+    may have made it (ADR 0024). `url`: where the clip that was cut is; None, before the launch:
+    the request is only priced."""
+    video = refs.source
+    if not isinstance(video, ResolvedVideo) or (frame := cut_to(caps, video)) is None:
+        return refs
+    sent = {"width": frame[0], "height": frame[1], "fps": float(caps.fps or video.fps)}
+    return refs.model_copy(
+        update={"source": video.model_copy(update={**sent, "url": url or video.url})}
+    )
 
 
 async def resolve_references(

@@ -132,7 +132,10 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   not a model to pick gets its screen name from `label` in `config/pricing.yaml`. Chart: `costs/day-chart.tsx`.
 - Video models: the first video entry of `config/capabilities.yaml` films the episodes (Muse Video 2). Seedance 2.5
   (`providers/seedance.py`, ADR 0017) is the second engine: it bills the seconds sent with those made
-  (`with_video_usd`, `billed_seconds`, ledger unit `video_seconds`). Every video adapter passes
+  (`with_video_usd`, `billed_seconds`, ledger unit `video_seconds`). HeyGen Video 1 (`providers/heygen.py`, ADR 0024) is
+  the third: new videos only, a price that follows the request (`video` rates, `PriceBook.quote_video`), our words sent as
+  written (`enhancement`). A clip of one model goes to another cut to its frame (`input_gap`, `cut_to` in `lab/resolve.py`,
+  `media/framing.py`, which the montage uses too). Every video adapter passes
   `tests/unit/test_video_contract.py`: a new one adds its `Wire` there.
 - Image models: the first image entry of `config/capabilities.yaml` is the default (Nano Banana 3 on
   fal, `providers/fal_nano_banana.py`, framed by `ratio`/`resolution`/`thinking`, priced per token,

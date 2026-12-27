@@ -44,6 +44,28 @@ models:
           Prix publié par fal en 720p, son compris. Dès qu'une vidéo est envoyée, les
           secondes reçues sont facturées avec les secondes produites, à 0,283 $.
 
+  # A second costs more with its resolution, and more from references than from the first image
+  # or from words alone; from references, the seconds of the videos sent count too, and each
+  # image beyond the second. `usd`: the usual second, 768p, from the first image. No `endpoint`:
+  # fal's pricing API gives one price per endpoint, which would not compare.
+  fal.heygen-video-1:
+    unit: second
+    rates:
+      - kind: list
+        usd: 0.035
+        video:
+          alone: { 480p: 0.02, 768p: 0.035, 1080p: 0.075, 2k: 0.075 }
+          with_references: { 480p: 0.025, 768p: 0.05, 1080p: 0.08, 2k: 0.095 }
+          free_images: 2
+          image_usd: 0.02
+        source: https://fal.ai/models/heygen/heygen-video/image-to-video
+        checked: 2026-12-26
+        note: >-
+          Prix publiés par fal, son compris. Le prix d'une seconde suit la définition choisie. À
+          partir de références (image avec une voix, personnages, mouvement), la seconde coûte un
+          peu plus, les secondes des vidéos envoyées comptent aussi, et chaque image au-delà de la
+          deuxième coûte 0,02 $ ; les sons sont gratuits.
+
   fal.muse-image-2:
     unit: image
     endpoint: meta/muse-image-2

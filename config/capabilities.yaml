@@ -18,6 +18,9 @@ models:
     ratios: ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"]
     resolution: 720p
     fps: 24
+    # A clip to change must have one of its frames exactly: one of another model, a hair wider, is
+    # cut to it first (ADR 0024).
+    input_gap: 0.03
     supports:
       edit: true
       continue: true
@@ -68,6 +71,7 @@ models:
     ratios: ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"]
     resolution: 720p
     fps: 24
+    input_gap: 0.03
     supports:
       edit: true
       continue: true
@@ -81,6 +85,62 @@ models:
     timeout_s: 1800 # no published render time; generous on purpose
     secret: FAL_KEY
     params: *video_params
+
+  # The third video engine (ST-50, ADR 0024): half the price of Muse Video 2 at its usual
+  # definition. It makes new videos only: a clip of it is changed by another model.
+  fal.heygen-video-1:
+    kind: video
+    label: "HeyGen Video 1 (fal)"
+    adapter: studio_core.providers.heygen:HeyGenVideoBackend
+    model: heygen/heygen-video
+    max_ref_images: 9
+    max_ref_videos: 3
+    max_ref_audios: 3
+    max_ref_seconds: 15 # of video, in all
+    # fal's schema says 5 to 30, its page « 5 to 15 second »: what both agree on.
+    duration_s: { min: 5, max: 15 }
+    ratios: ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"]
+    resolution: 768p
+    fps: 24
+    supports:
+      first_frame_param: true
+      seed: true
+      audio_out: true
+      reference_videos: true
+    concurrency: 2 # à calibrer against the quotas
+    prompt_dialect: muse_video
+    poll_interval_s: 15
+    timeout_s: 1800 # no published render time; generous on purpose
+    secret: FAL_KEY
+    params:
+      duration:
+        { type: int, min: 5, max: 15, default: 6, label: "Durée (s)", operators: [generate] }
+      ratio:
+        type: enum
+        values: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"]
+        default: "9:16"
+        label: "Format"
+        operators: [generate]
+      resolution: &heygen_resolution
+        type: enum
+        values: ["480p", "768p", "1080p", "2k"]
+        value_labels: { 480p: "480p, brouillon", 768p: "768p", 1080p: "1080p", 2k: "2K" }
+        default: "768p"
+        label: "Définition"
+        operators: [generate]
+      # The studio writes the whole shot, down to what must not change: what a model adds of its
+      # own could contradict it. Its provider rewrites by default (« turbo »).
+      enhancement: &heygen_enhancement
+        type: enum
+        values: ["disabled", "turbo", "quality", "ultraquality"]
+        value_labels:
+          disabled: "Vos mots, tels quels"
+          turbo: "Réécrit, vite"
+          quality: "Réécrit avec soin"
+          ultraquality: "Réécrit au mieux, plus lent"
+        default: "disabled"
+        label: "Texte envoyé"
+        operators: [generate]
 
   # The default image model (ST-13): first image entry, so pickers offer it first.
   fal.nano-banana-3:
@@ -258,6 +318,7 @@ models:
     duration_s: { min: 4, max: 30 }
     ratios: ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"]
     fps: 24
+    input_gap: 0.03
     supports:
       edit: true
       continue: true

@@ -353,6 +353,9 @@ class CostCorrections:
             pricing = self.prices.get(row.provider)
             if pricing.unit == "token" or UNIT_OF_LEDGER[row.unit] != pricing.unit:
                 continue
+            rate = self.prices.rate(row.provider, row.created_at.date())
+            if rate.video is not None:  # its price followed the request, which the row does not say
+                continue
             quote = self.prices.quote_units(
                 row.provider,
                 row.units,

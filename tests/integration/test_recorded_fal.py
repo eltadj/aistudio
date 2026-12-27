@@ -61,3 +61,43 @@ async def test_a_job_costs_what_its_estimate_said(
     bill = json.loads(journal.read_text())
     assert bill["request_id"] == handle.provider_job_id
     assert bill["cost_total"] == pytest.approx(request.estimated_cost_usd)
+
+
+HEYGEN = "fal.heygen-video-1"
+
+
+@pytest.mark.parametrize(
+    ("asks", "frame", "usd"),
+    [
+        ({"images": 0}, (768, 1344), 6 * 0.035),
+        ({"images": 0, "resolution": "1080p"}, (1080, 1890), 6 * 0.075),
+        # The clip sent is billed with the clip made, and the images beyond the second.
+        ({"images": 3, "videos": 1}, (768, 1344), 10 * 0.05 + 0.02),
+    ],
+)
+async def test_heygen_bills_its_resolution_and_its_references(
+    tmp_path: Path, asks: dict[str, Any], frame: tuple[int, int], usd: float
+) -> None:
+    media = MediaTools(MediaConfig())
+    clip = await media.color_clip(tmp_path / "s.mp4", width=720, height=1280, duration_s=4)
+    journal = tmp_path / "bills.jsonl"
+    fal = RecordedFal(CAPS, media, video_s=0, journal=journal)
+    fal.busy = 0
+    fal.storage = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, content=clip.read_bytes()))
+    )
+    adapter: Any = CAPS.build(HEYGEN, api_key="k", client=httpx.AsyncClient(transport=fal))
+    s = spec(
+        backend_id=HEYGEN,
+        prompt="A red apple rolls.",
+        images=asks["images"],
+        videos=asks.get("videos", 0),
+        params={"duration": 6, "ratio": "9:16"}
+        | ({"resolution": asks["resolution"]} if "resolution" in asks else {}),
+    )
+    request = adapter.build(s, resolve(s))
+    handle = await adapter.submit(request)
+    made = await media.probe(await adapter.download(handle, tmp_path / "out.mp4"))
+    assert (made.width, made.height) == frame
+    assert request.estimated_cost_usd == pytest.approx(usd)
+    assert json.loads(journal.read_text())["cost_total"] == pytest.approx(usd)

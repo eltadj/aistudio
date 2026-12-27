@@ -78,7 +78,7 @@ IMAGE_TO_VIDEO = "image-to-video"
 REFERENCE_TO_VIDEO = "reference-to-video"
 VIDEO_TO_VIDEO = "video-to-video"
 CONTINUE_VIDEO = "continue-video"
-_FIRST_FRAME_TAG = re.compile(r"@Image1\b")
+FIRST_FRAME_TAG = re.compile(r"@Image1\b")
 
 _STATES = {
     "IN_QUEUE": JobState.QUEUED,
@@ -98,7 +98,7 @@ def check_input_tags(body: Mapping[str, Any]) -> None:
         str(payload.get("prompt", "")),
         {
             "Image": len(payload.get("reference_image_urls") or payload.get("image_urls") or []),
-            "Video": len(payload.get("video_urls") or []),
+            "Video": len(payload.get("reference_video_urls") or payload.get("video_urls") or []),
             "Audio": len(payload.get("reference_audio_urls") or payload.get("audio_urls") or []),
         },
     )
@@ -316,7 +316,7 @@ class FalMuseVideoBackend(FalVideoBackend):
                 endpoint = TEXT_TO_VIDEO
             elif only_frames(self.caps, [r.item for r in refs.items]):
                 endpoint = IMAGE_TO_VIDEO
-                payload["prompt"] = _FIRST_FRAME_TAG.sub("the image", spec.prompt)
+                payload["prompt"] = FIRST_FRAME_TAG.sub("the image", spec.prompt)
                 payload["image_url"] = images[0]
                 images = []
             else:

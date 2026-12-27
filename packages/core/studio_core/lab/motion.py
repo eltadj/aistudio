@@ -1,8 +1,8 @@
 """Motion references: short clips of how a character moves (docs/plan.md, L2-08).
 
-A clip is only useful if a video model takes it as an input: long enough, in one of the frames
-it makes, at its frame rate. That is checked when it becomes a reference, not when someone
-wants to use it (`motion` in config/lab_presets.yaml).
+A clip is only useful if a video model takes it as an input: long enough, of the shape of one of
+the frames it makes, at its frame rate. That is checked when it becomes a reference, not when
+someone wants to use it (`motion` in config/lab_presets.yaml).
 """
 
 from __future__ import annotations
@@ -23,8 +23,10 @@ def motion_problem(asset: models.Asset, config: MotionConfig) -> str | None:
         return f"La vidéo dure {seconds:.1f} s : il en faut au moins {config.min_s:g}."
     if seconds > config.max_s + 1 / config.fps:
         return f"La vidéo dure {seconds:.1f} s : {config.max_s:g} au plus."
-    frames = {size for sizes in OUTPUT_SIZES.values() for size in sizes.values()}
-    if (asset.width, asset.height) not in frames:
+    width, height = asset.width or 0, asset.height or 1
+    shapes = {w / h for sizes in OUTPUT_SIZES.values() for w, h in sizes.values()}
+    known = any(abs(width / height / s - 1) <= config.max_ratio_gap for s in shapes)
+    if not known or min(width, height) < config.min_side:
         return (
             f"La vidéo fait {asset.width} × {asset.height} : ce n’est pas un format que les "
             "modèles de vidéo acceptent."

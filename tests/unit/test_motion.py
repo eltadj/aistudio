@@ -32,7 +32,14 @@ def clip(**changes: Any) -> models.Asset:
 
 def test_a_clip_a_video_model_accepts_is_a_motion_reference() -> None:
     assert MotionConfig(min_s=4, max_s=30, fps=24) == MOTION
-    for good in (clip(), clip(duration_ms=3959), clip(width=1280, height=720), clip(fps=None)):
+    others = (clip(width=768, height=1344), clip(width=1080, height=1890))  # of another model
+    for good in (
+        clip(),
+        clip(duration_ms=3959),
+        clip(width=1280, height=720),
+        clip(fps=None),
+        *others,
+    ):
         assert motion_problem(good, MOTION) is None
 
 
@@ -43,6 +50,7 @@ def test_a_clip_a_video_model_accepts_is_a_motion_reference() -> None:
         ({"duration_ms": None}, "0.0 s"),
         ({"duration_ms": 31_000}, "30 au plus"),
         ({"width": 640, "height": 360}, "640 × 360"),
+        ({"width": 1000, "height": 1280}, "1000 × 1280"),
         ({"fps": Decimal(30)}, "30 images par seconde"),
         ({"kind": "image", "duration_ms": None}, "est une vidéo"),
     ],

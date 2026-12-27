@@ -24,16 +24,16 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from studio_core.errors import InvalidInput
 from studio_core.ir.lab import Operator
 
-# How a model works, whatever the picture is: what a person keeps from one image to the next
-# (ADR 0021). The frame, the number of images and the seed belong to each launch.
-MANNER = ("quality", "resolution", "thinking")
+# How a model works, whatever the picture is: what a person keeps from one image or video to the
+# next (ADR 0021, 0024). The frame, the length, the number and the seed belong to each launch.
+MANNER = ("quality", "resolution", "thinking", "enhancement")
 
 ParamType = Literal["int", "number", "enum", "bool", "text"]
 ParamValue = int | float | str | bool
 
 # What an adapter reads, by kind of model: `n_outputs` (the spec field) plus spec.params keys.
 PARAM_NAMES: dict[str, frozenset[str]] = {
-    "video": frozenset({"n_outputs", "duration", "ratio", "seed"}),
+    "video": frozenset({"n_outputs", "duration", "ratio", "resolution", "enhancement", "seed"}),
     "image": frozenset({"n_outputs", "size", "ratio", "resolution", "quality", "thinking", "seed"}),
     "voice": frozenset({"n_outputs", "seed", "language_code", "guidance_scale", "loudness"}),
 }

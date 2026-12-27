@@ -17,6 +17,9 @@ media:
   thumbnail_timeout_s: 300
   audio_timeout_s: 300
   render_timeout_s: 5400 # one FFmpeg command on a whole film (see make_timeout_s, workflows.yaml)
+  # Video models do not all make the same frame: a clip this close to the shape of the film fills
+  # it, a hair of its edges cut; another shape is shown whole, with bars (ADR 0024). À calibrer.
+  frame_gap: 0.03
   # Thumbnails fit in a square of this many pixels; smaller images are not enlarged.
   thumbnail_max_px: 480
   # JPEG quality as ffmpeg -q:v: 2 (best) to 31 (worst).

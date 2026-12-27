@@ -304,6 +304,30 @@ async def test_the_film_and_its_files(tmp_path: Path) -> None:
     assert (info.width, info.height) == (540, 960)
 
 
+async def test_a_clip_almost_of_the_shape_of_the_film_has_no_bars(tmp_path: Path) -> None:
+    """ST-50: 768x1344 is a hair wider than 9:16. Its edges are cut; a landscape clip is shown
+    whole. A clip of the exact frame is not touched."""
+
+    async def edges(width: int, height: int) -> list[tuple[int, int, int]]:
+        name = f"{width}"
+        src = await MEDIA.color_clip(
+            tmp_path / f"{name}.mp4", width=width, height=height, duration_s=1, rgb=RED
+        )
+        dst = tmp_path / f"{name}-fit.mp4"
+        await MEDIA.normalize_video(src, dst, width=720, height=1280)
+        info = await MEDIA.probe(dst)
+        assert (info.width, info.height, info.fps) == (720, 1280, 24)
+        image = await MEDIA.frame(dst, tmp_path / f"{name}.png", at_s=0.5)
+        raw = await MEDIA.raster(image, 72, 128)
+        middles = [(row * 72 + 36) * 3 for row in (0, 64, 127)]
+        return [(raw[at], raw[at + 1], raw[at + 2]) for at in middles]
+
+    for size in ((768, 1344), (1080, 1890), (720, 1280)):
+        assert all(near(c, RED) for c in await edges(*size)), size
+    top, middle, bottom = await edges(1280, 720)
+    assert near(middle, RED) and not near(top, RED) and not near(bottom, RED)
+
+
 async def test_a_silent_film_stays_silent(tmp_path: Path) -> None:
     a = source("uA", 4, 4)
     clips = {a.sha256: await clip(tmp_path / "a.mp4", RED, 4, hz=None)}

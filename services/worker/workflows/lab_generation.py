@@ -21,7 +21,7 @@ from temporalio.common import RetryPolicy
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from services.worker.workflows.common import activity_failure, retry_policy
+    from services.worker.workflows.common import activity_failure, heard_within, retry_policy
     from studio_core.lab.orchestration import (
         CANCEL_SIGNAL,
         LAB_COLLECT,
@@ -54,12 +54,18 @@ class LabGenerationWorkflow:
         return {"phase": self.phase, "cancel_requested": self.cancel_requested}
 
     async def _act(
-        self, name: str, *args: Any, timeout_s: float, result_type: type | None = None
+        self,
+        name: str,
+        *args: Any,
+        timeout_s: float,
+        result_type: type | None = None,
+        heartbeat_s: float = 0,
     ) -> Any:
         return await workflow.execute_activity(
             name,
             args=list(args),
             start_to_close_timeout=timedelta(seconds=timeout_s),
+            heartbeat_timeout=heard_within(heartbeat_s),
             retry_policy=self.retry,
             result_type=result_type,
         )
@@ -72,7 +78,11 @@ class LabGenerationWorkflow:
         try:
             self.phase = "preparing"
             plan: PreparedGeneration = await self._act(
-                LAB_PREPARE, gid, timeout_s=step, result_type=PreparedGeneration
+                LAB_PREPARE,
+                gid,
+                timeout_s=params.collect_timeout_s if params.heartbeat_s else step,
+                result_type=PreparedGeneration,
+                heartbeat_s=params.heartbeat_s,
             )
             if self.cancel_requested:
                 return await self._end(params, "cancelled", None)

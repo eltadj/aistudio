@@ -66,6 +66,8 @@ class MediaConfig(BaseModel):
     thumbnail_timeout_s: float = Field(default=60, gt=0)
     audio_timeout_s: float = Field(default=60, gt=0)  # decoding or encoding a sound
     render_timeout_s: float = Field(default=5400, gt=0)  # an animatic, an episode, an export
+    # A clip this close to the shape of a frame fills it, its edges cut; beyond, it has bars.
+    frame_gap: float = Field(default=0.03, gt=0, le=0.1)
     thumbnail_max_px: int = Field(default=480, ge=16, le=4096)
     thumbnail_jpeg_q: int = Field(default=4, ge=2, le=31)
     # Pre-flight run of the pipeline (health.check_ffmpeg): whole budget, and the time above
@@ -586,13 +588,15 @@ class SheetSetPreset(BaseModel):
 
 class MotionConfig(BaseModel):
     """What a clip must be to serve as a motion reference (L2-08): what the video models take
-    as an input. Its frame is one of their output sizes."""
+    as an input. Its shape is that of one of their frames, within `max_ratio_gap`."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     min_s: float = Field(default=4, gt=0)
     max_s: float = Field(default=30, gt=0)
     fps: float = Field(default=24, gt=0)
+    max_ratio_gap: float = Field(default=0.01, gt=0, le=0.1)
+    min_side: int = Field(default=480, ge=16)  # pixels, its shorter side
 
 
 class LabPresetsConfig(BaseModel):

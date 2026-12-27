@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 
 from studio_core.errors import MediaError
 from studio_core.media import MediaTools
+from studio_core.media.framing import framed
 from studio_core.post.captions import Caption, ass
 from studio_core.post.timeline import Timeline
 
@@ -100,8 +101,7 @@ class Renderer:
             await self._ffmpeg(
                 *at,
                 *("-i", str(source), "-an", "-vf"),
-                f"scale={width}:{height}:force_original_aspect_ratio=decrease:flags=lanczos,"
-                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},"
+                f"{framed(width, height, self.media.config.frame_gap)},fps={fps},"
                 "tpad=stop=-1:stop_mode=clone,format=yuv420p",
                 *("-frames:v", str(run.frames), "-c:v", "libx264"),
                 *("-preset", self.config.working.preset, "-crf", str(self.config.working.crf)),
@@ -241,9 +241,8 @@ class Renderer:
             keep = f"duration={length:.6f}"
             graph.append(
                 f"[{n}:v]trim=start={start:.6f}:end={end:.6f},setpts=PTS-STARTPTS,"
-                f"scale={width}:{height}:force_original_aspect_ratio=decrease:flags=lanczos,"
-                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},"
-                f"tpad=stop=-1:stop_mode=clone,trim={keep},setpts=PTS-STARTPTS,"
+                f"{framed(int(width or 0), int(height or 0), self.media.config.frame_gap)},"
+                f"fps={fps},tpad=stop=-1:stop_mode=clone,trim={keep},setpts=PTS-STARTPTS,"
                 f"format=yuv420p[v{n}]"
             )
             info = await self.media.probe(path)

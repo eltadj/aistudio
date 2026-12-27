@@ -80,9 +80,11 @@ MEDIA_FIELDS = (
     "video_url",
     "video_urls",
     "reference_image_urls",
+    "reference_video_urls",
     "reference_audio_urls",
 )
-VIDEO_FIELDS = ("video_url", "video_urls")
+VIDEO_FIELDS = ("video_url", "video_urls", "reference_video_urls")
+FRAME_SIDES = {"480p": 480, "720p": 720, "768p": 768, "1080p": 1080, "2k": 1440}
 SIDE_1K = 1024
 NO_RATIO = "3:4"  # `auto` without a source: the model decides
 
@@ -363,13 +365,25 @@ class RecordedFal(httpx.AsyncBaseTransport):
             made = payload["duration"]
             made = seconds[0] if made == "auto" else int(made)
             job["url"] = await self._film(payload, got, made, sent)
-            caps = next(m for m in self.registry if job["endpoint"].startswith(f"{m.model}/"))
-            counts = caps.cost_usd_per_s_with_video is not None and bool(sent)
-            quote = self.registry.prices.quote_units(
-                caps.backend_id, made + sum(seconds) if counts else made, with_video=counts
-            )
-            self._bill(request_id, job["endpoint"], float(quote.usd))
+            self._bill(request_id, job["endpoint"], self._cost(job, made, seconds))
         return _json(200, {"video": {"url": job["url"], "content_type": "video/mp4"}, "seed": 7})
+
+    def _cost(self, job: Mapping[str, Any], made: float, sent: list[float]) -> float:
+        """What fal bills for a clip of this length, made from videos of these lengths."""
+        prices, endpoint = self.registry.prices, str(job["endpoint"])
+        caps = next(m for m in self.registry if endpoint.startswith(f"{m.model}/"))
+        counts = caps.cost_usd_per_s_with_video is not None and bool(sent)
+        seconds = made + sum(sent) if counts else made
+        if not caps.cost_usd_per_s_at:
+            return float(prices.quote_units(caps.backend_id, seconds, with_video=counts).usd)
+        quote = prices.quote_video(  # by resolution and by route
+            caps.backend_id,
+            seconds,
+            resolution=str(job["payload"]["resolution"]),
+            referenced=endpoint.endswith("/reference-to-video"),
+            images=sum(name == "reference_image_urls" for name, _ in job["got"]),
+        )
+        return float(quote.usd)
 
     async def _submit(self, endpoint: str, payload: dict[str, Any]) -> httpx.Response:
         if self.busy:
@@ -412,15 +426,22 @@ class RecordedFal(httpx.AsyncBaseTransport):
         seconds: float,
         sent: list[MediaInfo],
     ) -> str:
-        """A 720p clip of the length and frame asked (those of the clip received when they are
-        left to the model), painted like the pictures."""
+        """A clip of the length and frame asked (those of the clip received when they are left to
+        the model, that of the image it opens on without a ratio), painted like the pictures: 720p,
+        or the resolution asked, enlarged from 768p as HeyGen does (1080x1890)."""
         ratio = str(payload.get("aspect_ratio") or "16:9")
         if ratio == "auto" and sent:
             width, height = sent[0].width or 1280, sent[0].height or 720
         else:
             w, h = (int(part) for part in (NO_RATIO if ratio == "auto" else ratio).split(":"))
-            long_side = round(720 * max(w, h) / min(w, h) / 2) * 2
-            width, height = (long_side, 720) if w >= h else (720, long_side)
+            if "aspect_ratio" not in payload and got and got[0][0] == "image_url":
+                opens_on = await self._probed(got[0][1])
+                w, h = opens_on.width or w, opens_on.height or h
+            side = FRAME_SIDES.get(str(payload.get("resolution")), 720)
+            long_side = round(side * max(w, h) / min(w, h) / 2) * 2
+            if side != 720:
+                long_side = round(768 * max(w, h) / min(w, h) // 32 * 32 * side / 768 / 2) * 2
+            width, height = (long_side, side) if w >= h else (side, long_side)
         colour, band, meta = self._paint(payload, got, 0)
         cells = band_cells(width, height)
         with tempfile.TemporaryDirectory() as tmp:

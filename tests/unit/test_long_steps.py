@@ -13,7 +13,7 @@ from temporalio.testing import ActivityEnvironment
 from services.worker.activities.lab import guarded
 from services.worker.workflows.common import heard_within
 from studio_core.config import load_assets_config, load_workflows_config
-from studio_core.lab.orchestration import EpisodeBuildInput
+from studio_core.lab.orchestration import EpisodeBuildInput, LabGenerationInput
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
 
@@ -68,3 +68,15 @@ def test_an_episode_has_the_time_a_small_machine_needs() -> None:
     # Five minutes of processor at a sixteenth of one, and no command outlives its step.
     assert asked.make_timeout_s >= 5 * 60 * 16
     assert load_assets_config(CONFIG_DIR).media.render_timeout_s < asked.make_timeout_s
+
+
+def test_preparing_a_clip_has_the_time_to_cut_the_one_it_changes() -> None:
+    """A clip of another model is cut to the frame of this one before it is sent (ST-50)."""
+    config = load_workflows_config(CONFIG_DIR)
+    alone = LabGenerationInput.of("0193", config)
+    in_an_episode = EpisodeBuildInput.of("0193", config).unit("0194").child("0195")
+    assert alone.heartbeat_s == in_an_episode.heartbeat_s == config.heartbeat_s > 0
+    assert alone.collect_timeout_s > alone.step_timeout_s
+    sent = {f.name: getattr(alone, f.name) for f in dataclasses.fields(alone)}
+    del sent["heartbeat_s"]  # a generation started by the version before
+    assert LabGenerationInput(**sent).heartbeat_s == 0

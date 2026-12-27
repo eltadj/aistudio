@@ -202,6 +202,7 @@ async def test_only_configured_back_ends_are_listed() -> None:
     assert [m["backend_id"] for m in (await catalog(prod)).json()] == [
         "fal.muse-video-2",
         "fal.seedance-2.5",  # the second engine (M6-08): never the default
+        "fal.heygen-video-1",  # the third (ST-50)
         "fal.nano-banana-3",  # the default image model comes first (ST-13)
         "fal.gpt-image-2.6-flare",  # then the ones a person may prefer (ST-34)
         "fal.gpt-image-2.6-sunburst",

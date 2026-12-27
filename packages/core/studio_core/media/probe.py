@@ -20,6 +20,7 @@ from weakref import WeakKeyDictionary
 
 from studio_core.config import MediaConfig
 from studio_core.errors import MediaError
+from studio_core.media.framing import framed
 
 _FPS_QUANTUM = Decimal("0.001")
 _MAX_FPS = Decimal("999.999")  # numeric(6,3)
@@ -454,8 +455,8 @@ class MediaTools:
     async def normalize_video(
         self, src: Path, dst: Path, *, width: int, height: int, fps: int = 24
     ) -> Path:
-        """Fit `src` into an exact `width`x`height` frame (scaled, padded), at `fps`, without
-        a rotation flag; H.264 + AAC (docs/plan.md, section 10)."""
+        """Fit `src` into an exact `width`x`height` frame (cut to it or padded, `framed`), at
+        `fps`, without a rotation flag; H.264 + AAC (docs/plan.md, section 10)."""
         await self._quick(
             [
                 self.config.ffmpeg,
@@ -466,12 +467,15 @@ class MediaTools:
                 "-i",
                 str(src),
                 "-vf",
-                f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
-                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,fps={fps},setsar=1",
+                f"{framed(width, height, self.config.frame_gap)},fps={fps}",
                 "-metadata:s:v",
                 "rotate=0",
                 "-c:v",
                 "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "16",
                 "-pix_fmt",
                 "yuv420p",
                 "-c:a",

@@ -18,6 +18,7 @@ state is published on the stream (`generation.updated`, `output.added`).
 
 from __future__ import annotations
 
+import asyncio
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -44,7 +45,7 @@ from studio_core.lab.jobs import (
     job_update,
 )
 from studio_core.lab.orchestration import GenerationFailure, PreparedGeneration
-from studio_core.lab.resolve import resolve_references
+from studio_core.lab.resolve import as_sent, cut_to, resolve_references
 from studio_core.lab.sheet_checks import Raster, analyse, duplicates, fit
 from studio_core.logging import get_logger
 from studio_core.media import MediaTools
@@ -55,6 +56,7 @@ from studio_core.providers.base import (
     ProviderBilling,
     ProviderRequest,
     ReportsBilling,
+    ResolvedVideo,
     VideoBackend,
 )
 from studio_core.providers.budget import Basis, BudgetGuard, Reservation
@@ -109,6 +111,15 @@ class GenerationRunner:
         if found is None:
             raise NotFound(f"generation {generation_id} not found")
         return found
+
+    def _assets(self, s: AsyncSession) -> AssetService:
+        return AssetService(
+            s,
+            self.deps.store,
+            self.deps.assets_config,
+            presign_ttl_s=self.deps.presign_ttl_s,
+            media=self.deps.media,
+        )
 
     async def _output_count(self, s: AsyncSession, generation_id: UUID) -> int:
         o = models.GenerationOutput
@@ -173,14 +184,7 @@ class GenerationRunner:
     ) -> int:
         """Copy the provider's files into the object store (hard rule 6), one output each."""
         async with self.deps.db.session() as s:
-            assets = AssetService(
-                s,
-                self.deps.store,
-                self.deps.assets_config,
-                presign_ttl_s=self.deps.presign_ttl_s,
-                media=self.deps.media,
-            )
-            stored = await store_outputs(assets, request, paths)
+            stored = await store_outputs(self._assets(s), request, paths)
             gen = await self._load(s, generation_id, lock=True)
             if existing := await self._output_count(s, generation_id):
                 return existing  # an earlier attempt stored them
@@ -270,10 +274,45 @@ class GenerationRunner:
         )
         return {"composition": found}
 
+    async def _cut_source(self, generation_id: UUID) -> str | None:
+        """The clip to change, cut to the frame of the model that receives it when another one
+        made it: where it is stored. None: it goes as it is."""
+        async with self.deps.db.session() as s:
+            gen = await self._load(s, generation_id)
+            if gen.status != "queued" or gen.media != "video" or self.deps.media is None:
+                return None
+            caps = self.deps.backends.capabilities(gen.backend_id)
+            spec = GenerationSpec.model_validate(gen.spec)
+            if spec.source_asset_id is None:
+                return None
+            refs = await resolve_references(s, self.deps.store, spec, ttl_s=self.deps.presign_ttl_s)
+            source = refs.source
+            if not isinstance(source, ResolvedVideo) or (frame := cut_to(caps, source)) is None:
+                return None
+            key = (await self._assets(s).get(source.asset_id)).storage_key
+        with tempfile.TemporaryDirectory(prefix="cut-") as tmp:
+            whole, cut = Path(tmp) / "source.mp4", Path(tmp) / "cut.mp4"
+            await self.deps.store.download(key, whole)
+            await self.deps.media.normalize_video(
+                whole, cut, width=frame[0], height=frame[1], fps=caps.fps or 24
+            )
+            data = await asyncio.to_thread(cut.read_bytes)
+        async with self.deps.db.session() as s:
+            meta = {"cut_from": str(source.asset_id)}
+            stored = await self._assets(s).put(data, mime="video/mp4", meta=meta)
+            log.info(
+                "lab.source_cut",
+                generation_id=str(generation_id),
+                was=f"{source.width}x{source.height}",
+                now=f"{frame[0]}x{frame[1]}",
+            )
+            return stored.asset.storage_key
+
     # ------------------------------------------------------------------ steps
     async def prepare(self, generation_id: UUID) -> PreparedGeneration:
         """Write the exact request and its hash, then reserve its cost: on the Lab's budget,
         or on its episode's."""
+        cut = await self._cut_source(generation_id)
         async with self.deps.db.session() as s:
             gen = await self._load(s, generation_id, lock=True)
             caps = self.deps.backends.capabilities(gen.backend_id)
@@ -289,6 +328,9 @@ class GenerationRunner:
             spec = GenerationSpec.model_validate(gen.spec)
             backend = self.deps.backends.get(gen.backend_id)
             refs = await resolve_references(s, self.deps.store, spec, ttl_s=self.deps.presign_ttl_s)
+            if cut is not None:
+                url = await self.deps.store.presign_get(cut, ttl_s=self.deps.presign_ttl_s)
+                refs = as_sent(caps, refs, url)
             request = build_request(backend, spec, refs)
             if Decimal(str(request.estimated_cost_usd)) > gen.estimated_usd:
                 raise InvalidInput(

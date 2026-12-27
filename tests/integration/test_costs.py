@@ -175,6 +175,9 @@ async def test_past_settlements_at_the_old_rate_are_corrected_not_rewritten(
     # A video sent and one made, billed at the rate of a request with a video (ADR 0017).
     sent = await generation(db, "fal.seedance-2.5")
     await settled(guard(app, db), sent, "fal.seedance-2.5", "3.396", 12, "video_seconds")
+    # HeyGen Video 1 in 1080p: its price followed the request, and is not judged by the seconds.
+    fine_video = await generation(db, "fal.heygen-video-1")
+    await settled(guard(app, db), fine_video, "fal.heygen-video-1", "0.45", 6, "seconds")
 
     # Nothing left to correct; a second run writes nothing.
     assert (await api.get("/costs/corrections")).json() == []
@@ -184,9 +187,9 @@ async def test_past_settlements_at_the_old_rate_are_corrected_not_rewritten(
     # Spending counts the correction, on the day of the settlement.
     since = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
     total = (await api.get("/dev/cost-ledger", params={"since": since})).json()
-    assert Decimal(str(total["settled_usd"])) == Decimal("0.56") + Decimal("3.396")
+    assert Decimal(str(total["settled_usd"])) == Decimal("0.56") + Decimal("3.846")
     lab = await guard(app, db).lab_spend()
-    assert lab == Decimal("3.9560")
+    assert lab == Decimal("4.4060")
 
 
 async def test_reconciliation_with_fal_billing_writes_the_gap(

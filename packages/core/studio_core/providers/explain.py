@@ -43,6 +43,11 @@ _RULES: list[tuple[re.Pattern[str], str, str]] = [
         "comme référence.",
     ),
     (
+        re.compile(r"operator (edit|continue) not supported", re.I),
+        "Ce modèle fait de nouvelles vidéos : il ne sait pas en modifier ni en prolonger une.",
+        "Choisissez un autre modèle vidéo pour ce clip.",
+    ),
+    (
         re.compile(r"accepts (\d+) reference (image|video|audio)", re.I),
         "Trop de références pour ce modèle.",
         "Retirez quelques références : le modèle en accepte un nombre limité.",
@@ -50,8 +55,8 @@ _RULES: list[tuple[re.Pattern[str], str, str]] = [
     (
         re.compile(r"[\d.]+s of reference (video|audio), [\d.]+s at most", re.I),
         "Les vidéos ou les sons de référence sont trop longs pour ce modèle.",
-        "Retirez-en, ou prenez un clip plus court : trente secondes au plus en tout, le clip "
-        "à modifier compris.",
+        "Retirez-en, ou prenez un clip plus court : la durée permise vaut pour tous ensemble, "
+        "le clip à modifier compris.",
     ),
     (
         re.compile(r"duration (\d+)s out of range", re.I),

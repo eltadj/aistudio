@@ -142,6 +142,9 @@ class LabGenerationInput:
     step_timeout_s: float
     submit_timeout_s: float
     collect_timeout_s: float
+    # Above 0, preparing may take as long as collecting (a clip of another model is cut to the
+    # frame of this one first) and says that it goes on. 0: a set, whose steps are short.
+    heartbeat_s: float = 0
 
     @classmethod
     def of(cls, generation_id: UUID | str, config: WorkflowsConfig) -> LabGenerationInput:
@@ -152,6 +155,7 @@ class LabGenerationInput:
             step_timeout_s=lab.step_timeout_s,
             submit_timeout_s=lab.submit_timeout_s,
             collect_timeout_s=lab.collect_timeout_s,
+            heartbeat_s=config.heartbeat_s,
         )
 
 
@@ -256,6 +260,7 @@ class GenerateUnitInput:
             step_timeout_s=self.step_timeout_s,
             submit_timeout_s=self.submit_timeout_s,
             collect_timeout_s=self.collect_timeout_s,
+            heartbeat_s=self.heartbeat_s,
         )
 
 

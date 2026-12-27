@@ -82,8 +82,18 @@ def _apply_price(
     if field in own:
         raise ConfigError(f"{source}: {backend_id}: {field} is set in {PRICING_FILE}, not here")
     entry[field] = prices.per_unit_usd(backend_id)
-    if (with_video := prices.rate(backend_id).with_video_usd) is not None:
-        entry["cost_usd_per_s_with_video"] = float(with_video)
+    rate = prices.rate(backend_id)
+    if rate.with_video_usd is not None:
+        entry["cost_usd_per_s_with_video"] = float(rate.with_video_usd)
+    if rate.video is not None:
+        usual = str(entry.get("resolution"))
+        if rate.video.alone.get(usual) != rate.usd:
+            raise ConfigError(f"{PRICING_FILE}: {backend_id}: usd is not the price at {usual}")
+        entry["cost_usd_per_s_at"] = {
+            resolution: (float(alone), float(rate.video.with_references[resolution]))
+            for resolution, alone in rate.video.alone.items()
+        }
+        entry["cost_usd_per_s_with_video"] = float(rate.video.with_references[usual])
 
 
 class CapabilityRegistry:

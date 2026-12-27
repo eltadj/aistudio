@@ -28,7 +28,7 @@ from studio_core.lab.backends import Backend, BackendPool
 from studio_core.lab.delivery import Delivery, delivery
 from studio_core.lab.drafts import clean_tags
 from studio_core.lab.references import rescope
-from studio_core.lab.resolve import resolve_references
+from studio_core.lab.resolve import as_sent, resolve_references
 from studio_core.providers.base import (
     ModelCapabilities,
     ProviderRequest,
@@ -138,6 +138,8 @@ class Priced:
 
     @property
     def usd_per_unit(self) -> float:
+        if self.rate is not None and self.rate.video is not None and self.units:
+            return round(self.request.estimated_cost_usd / float(self.units), 4)  # of this one
         with_video = self.caps.cost_usd_per_s_with_video
         if self.unit == VIDEO_SECONDS and with_video is not None:
             return with_video
@@ -202,6 +204,7 @@ class GenerationService:
             raise InvalidInput(exc.detail, field="spec_draft.region") from exc
         if spec.region is None and refs.mask is not None:
             refs = refs.model_copy(update={"mask": None})
+        refs = as_sent(caps, refs)
         request = build_request(backend, spec, refs)
         units, unit = billing_units(caps, spec, refs)
         prices = self.backends.registry.prices
