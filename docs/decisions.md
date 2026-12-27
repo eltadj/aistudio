@@ -282,3 +282,6 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-27 · ST-51 · Refaire un clip redemande le modèle du moment, essais compris, même si personne n’a rien choisi ; une réparation ne change jamais le modèle inscrit sur le clip.
 - 2026-12-27 · ST-51 · Le composeur du Lab n’a plus de choix à lui : le changer là le change partout. Seule une carte de Claude garde le sien, pour elle seule.
 - 2026-12-27 · ST-51 · Les écrans et le code du choix des images deviennent ceux des deux choix (`studio-model`) : un modèle, ses réglages, son prix, une seule façon de le changer.
+- 2026-12-27 · D-01 · Le format (Short, Reel, vidéo) n’est pas un choix : chaque réseau le déduit de la forme et de la durée du fichier, le studio fait pareil et l’annonce. Pour une vidéo YouTube longue, on choisit la version horizontale.
+- 2026-12-27 · D-01 · Une clé contre les doublons par essai, et non par publication : après un échec certain, la relance est une autre demande. Après un doute, la même clé sert à chercher.
+- 2026-12-27 · D-01 · Hors production et sans clé, les réseaux sont joués, comme les générateurs. Un mot dans le texte (`[refus]`, `[coupure]`…) décide de la panne, pour les tests du navigateur.

@@ -342,6 +342,119 @@ def load_learning_config(config_dir: Path) -> LearningConfig:
         raise ConfigError(f"invalid {config_dir / 'learning.yaml'}: {exc}") from exc
 
 
+class PublishingService(BaseModel):
+    """A service that publishes on the networks, and how it is spoken to (ADR 0025)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    label: str = Field(min_length=1)
+    site: str = Field(pattern=r"^https://")
+    base_url: str = Field(pattern=r"^https?://")
+    uploads_url: str | None = Field(default=None, pattern=r"^https?://")
+    timeout_s: float = Field(gt=0)
+    upload_timeout_s: float = Field(gt=0)
+    part_mb: int = Field(default=50, ge=5, le=100)
+    together_s: float = Field(ge=0)
+
+
+Shape = Literal["vertical", "square", "horizontal"]
+
+
+class NetworkFormat(BaseModel):
+    """One of the things a network makes of a video (a Short, a Reel), and what it takes."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    label: str = Field(min_length=1)  # shown in the interface (French)
+    min_s: float = Field(ge=0)
+    max_s: float = Field(gt=0)
+    max_mb: int = Field(gt=0)
+    shapes: frozenset[Shape] = Field(min_length=1)
+
+
+class NetworkConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    label: str = Field(min_length=1)
+    provider: str
+    formats: dict[Literal["short", "video", "reel"], NetworkFormat] = Field(min_length=1)
+    unverified_max_s: float | None = Field(default=None, gt=0)
+    title: int = Field(default=0, ge=0)  # characters; 0: this network has no title
+    text: int = Field(gt=0)
+    tags: int = Field(default=0, ge=0)  # characters of all the tags together; 0: none
+    forbidden: str = ""  # characters the title and the text may not hold
+    visibilities: tuple[Literal["public", "unlisted", "private", "draft"], ...] = Field(
+        min_length=1
+    )
+    # What it takes as a thumbnail: an image, only the moment of the film to show, or nothing.
+    thumbnail: Literal["image", "moment", "none"]
+    asks_kids: bool = False
+    per_day: int = Field(gt=0)
+    notes: tuple[str, ...] = ()
+
+
+class WideConfig(BaseModel):
+    """The horizontal version of a vertical film, on a background made of itself."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    aspect: str = Field(pattern=r"^\d+:\d+$")
+    short_side: int = Field(ge=360, le=2160)
+    blur: int = Field(ge=1, le=100)
+    dim: float = Field(gt=0, le=1)
+    video_kbps: int = Field(gt=0)
+    preset: str
+
+
+class SentFilesConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    containers: frozenset[str] = Field(min_length=1)
+    video_codecs: frozenset[str] = Field(min_length=1)
+    audio_codecs: frozenset[str] = Field(min_length=1)
+    wide: WideConfig
+    thumbnail_px: int = Field(ge=640, le=3840)
+
+
+class DeliveryConfig(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    tries: int = Field(ge=1)
+    retry_s: float = Field(ge=0)
+    first_look_s: float = Field(ge=0)
+    slowest_look_s: float = Field(gt=0)
+    give_up_h: float = Field(gt=0)
+    look_back_s: float = Field(ge=0)
+    message_age_s: float = Field(gt=0)
+    late_h: float = Field(gt=0)
+
+
+class DistributionConfig(BaseModel):
+    """What the networks take and who sends to them (ADR 0025)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    version: Literal[1]
+    providers: dict[str, PublishingService]
+    networks: dict[Literal["tiktok", "instagram", "youtube", "facebook", "x"], NetworkConfig]
+    files: SentFilesConfig
+    delivery: DeliveryConfig
+
+    @model_validator(mode="after")
+    def _served(self) -> DistributionConfig:
+        unknown = {n.provider for n in self.networks.values()} - set(self.providers)
+        if unknown:
+            raise ValueError(f"networks served by unknown services: {sorted(unknown)}")
+        return self
+
+
+def load_distribution_config(config_dir: Path) -> DistributionConfig:
+    try:
+        return DistributionConfig.model_validate(load_yaml("distribution.yaml", config_dir))
+    except ValidationError as exc:
+        raise ConfigError(f"invalid {config_dir / 'distribution.yaml'}: {exc}") from exc
+
+
 class BudgetConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 

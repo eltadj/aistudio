@@ -668,6 +668,50 @@ create table studio_settings (                 -- ce qu’une personne règle po
   updated_by text not null, updated_at timestamptz not null default now()
 );
 
+create table distribution_accounts (           -- comptes connectés chez un prestataire (ADR 0025)
+  id uuid primary key default gen_random_uuid(),
+  network text not null,                       -- 'tiktok','instagram','youtube','facebook','x'
+  provider text not null, external_id text not null,   -- jamais de jeton
+  name text not null, url text,
+  state text not null default 'connected',     -- 'connected','reconnect','blocked','gone'
+  detail jsonb not null default '{}',
+  checked_at timestamptz not null default now(), created_at timestamptz not null default now(),
+  unique (provider, external_id)
+);
+
+create table publications (                    -- un épisode, un fichier exact, un compte
+  id uuid primary key default gen_random_uuid(),
+  universe_id uuid not null references universes(id),
+  episode_id uuid not null references episodes(id),
+  account_id uuid not null references distribution_accounts(id),
+  file_key text not null, asset_id uuid not null references assets(id), file_sha256 char(64) not null,
+  round int not null default 1,                -- 2 : renvoyé exprès au même compte
+  title text not null default '', body text not null default '',
+  settings jsonb not null default '{}',        -- mots-clés, visibilité, déclarations, miniature
+  thumbnail_asset_id uuid references assets(id),
+  due_at timestamptz,
+  state text not null default 'draft',         -- 'draft','scheduled','sending','sent','published',
+                                               -- 'failed','attention','cancelled'
+  attempt int not null default 1, key text not null unique,   -- la clé contre les doublons
+  external_ref text, url text, problem jsonb,
+  confirmed_by text, confirmed_at timestamptz, confirmed_hash char(64),
+  sent_at timestamptz, published_at timestamptz,
+  created_by text not null,
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  unique (episode_id, account_id, file_sha256, round),
+  check (state in ('draft','cancelled') or confirmed_hash is not null)
+);
+
+create table publication_events (              -- le journal, en ajout seul
+  id bigint generated always as identity primary key,
+  publication_id uuid references publications(id),
+  kind text not null,                          -- 'decision','exchange','message','state'
+  provider text, external_id text,             -- un message reçu deux fois ne compte qu’une fois
+  actor text not null, data jsonb not null default '{}',
+  created_at timestamptz not null default now(),
+  unique (provider, external_id)
+);
+
 create table chat_messages (
   id uuid primary key default gen_random_uuid(),
   universe_id uuid not null references universes(id),
@@ -2890,6 +2934,23 @@ Ordre dans le jalon : M3-01 à M3-03 ✅, M3-09 ✅, M3-04 ✅, M3-05 ✅, M3-06
 | M9-05 | Calibration isotone de `take_confidence` + audit aléatoire 10 % | Erreur de calibration mesurée et affichée. État : livré le 23 décembre 2026 (ADR 0019) |
 | M9-06 | Planificateur de références appris (Thompson sampling) | Taux d’acceptation au premier passage ≥ rules-1 sur 50 unités en A/B. État : livré le 23 décembre 2026 (ADR 0019) |
 | M9-07 | Routeur et `model_evals` avec évaluations canari nocturnes | Un nouveau modèle ajouté au YAML est évalué sans code. État : livré le 23 décembre 2026 (ADR 0020) |
+
+### D — Diffusion (après M9, plan validé par le créateur le 27 décembre 2026, ADR 0025)
+
+Un épisode publié part sur TikTok, Instagram, YouTube, Facebook et X depuis le studio. Buffer et Zernio envoient,
+le studio tient le calendrier. Rien ne part sans la confirmation d’une personne, et chaque premier envoi réel se
+demande au créateur, un par un.
+
+| ID | Tâche | Critères d’acceptation |
+| --- | --- | --- |
+| D-01 | Socle : trois tables, contrat `Publisher`, réseaux joués, `config/distribution.yaml` | Une même suite de tests pour chaque prestataire ; une réponse perdue se retrouve sans second envoi |
+| D-02 | Fichiers : contrôles par réseau, version 16:9 sur fond étendu, miniature choisie dans l’épisode | Un fichier hors limites est refusé avant tout appel, avec le motif ; la version 16:9 montre l’image entière |
+| D-03 | Page « Comptes de diffusion » | Réseau, nom exact, état, vérification ; un accès révoqué bloque l’envoi et le dit |
+| D-04 | Zernio : YouTube et Facebook, messages signés | Clé d’unicité ; une signature fausse est refusée ; un message reçu deux fois compte une fois |
+| D-05 | Buffer : TikTok, Instagram et X | Résultats lus en groupe ; ce qui reste du quota est affiché |
+| D-06 | `PublishWorkflow` : attendre l’heure, contrôler, envoyer, suivre, réconcilier | Le worker s’arrête en plein envoi, reprend, et rien n’est publié deux fois |
+| D-07 | Onglet « Diffusion » de l’épisode | Une carte par destination, une confirmation qui dit tout, relance d’un seul réseau, « À valider » |
+| D-08 | Répétition dans un navigateur sur des réponses enregistrées, puis essais réels | Cinq destinations dont une en échec, relancée seule ; la liste des essais attend l’accord du créateur |
 
 ## 21. Fichier CLAUDE.md pour l’agent de code
 

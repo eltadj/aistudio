@@ -210,3 +210,57 @@ class AgentOutputInvalid(StudioError):
     code = "agent_output_invalid"
     status = 502
     title = "Claude's answer could not be used"
+
+
+# ---------------------------------------------------------------- sending to the networks
+class DeliveryError(StudioError):
+    """A publishing service did not take a post (ADR 0025). What is known of the post decides what
+    may be done next, so each case is its own class; only `DeliveryUncertain` may have sent it."""
+
+    code = "delivery_failed"
+    status = 502
+    title = "The post was not sent"
+
+
+class DeliveryRefused(DeliveryError):
+    """Nothing left, and the same request would be refused again."""
+
+    code = "delivery_refused"
+    status = 422
+    title = "The post was refused"
+
+
+class AccessLost(DeliveryError):
+    """The key, or the account behind it, is no longer accepted. Nothing left."""
+
+    code = "access_lost"
+    status = 409
+    title = "The account must be connected again"
+
+
+class QuotaReached(DeliveryError):
+    """The service or the network takes no more for now (`retry_after_s` when it says until
+    when). Nothing left."""
+
+    code = "delivery_quota"
+    status = 429
+    title = "No more posts for now"
+    retryable = True
+
+
+class DeliveryUnavailable(DeliveryError):
+    """The service did not answer before anything was asked of it. Nothing left."""
+
+    code = "delivery_unavailable"
+    status = 503
+    title = "The service does not answer"
+    retryable = True
+
+
+class DeliveryUncertain(DeliveryError):
+    """The post was asked for and no answer came: it may be on its way. Never send it again
+    before having looked for it."""
+
+    code = "delivery_uncertain"
+    status = 502
+    title = "Nobody knows whether the post left"

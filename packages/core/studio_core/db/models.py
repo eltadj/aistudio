@@ -162,6 +162,21 @@ GENERATION_STATUSES = (
     "budget_blocked",
 )
 OUTPUT_STATES = ("new", "kept", "rejected")
+NETWORKS = ("tiktok", "instagram", "youtube", "facebook", "x")
+ACCOUNT_STATES = ("connected", "reconnect", "blocked", "gone")
+# draft: a card nobody confirmed. scheduled: confirmed, waiting for its hour. sending: leaving.
+# sent: the service has it. attention: only a person can go on (`problem` says why).
+PUBLICATION_STATES = (
+    "draft",
+    "scheduled",
+    "sending",
+    "sent",
+    "published",
+    "failed",
+    "attention",
+    "cancelled",
+)
+PUBLICATION_EVENTS = ("decision", "exchange", "message", "state")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -1078,6 +1093,100 @@ class ChatMessage(Base):
     created_at: Mapped[datetime] = _created_at()
     exploration_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("explorations.id"))
     workspace: Mapped[str] = mapped_column(Text, nullable=False, server_default="production")
+
+
+# ===== Distribution (ADR 0025) =====
+class DistributionAccount(Base):
+    """An account connected at a service that publishes. Never a token: the service keeps them."""
+
+    __tablename__ = "distribution_accounts"
+    __table_args__ = (
+        CheckConstraint(_in("network", NETWORKS), name="distribution_accounts_network_check"),
+        CheckConstraint(_in("state", ACCOUNT_STATES), name="distribution_accounts_state_check"),
+        UniqueConstraint("provider", "external_id"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    network: Mapped[str] = mapped_column(Text, nullable=False)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    external_id: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    url: Mapped[str | None] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(Text, nullable=False, server_default="connected")
+    detail: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    checked_at: Mapped[datetime] = _created_at()
+    created_at: Mapped[datetime] = _created_at()
+
+
+class Publication(Base):
+    """An exact file of an episode for one account: what is said there, when, what was confirmed
+    and by whom, and what became of it."""
+
+    __tablename__ = "publications"
+    __table_args__ = (
+        CheckConstraint(_in("state", PUBLICATION_STATES), name="publications_state_check"),
+        CheckConstraint("round >= 1", name="publications_round_check"),
+        CheckConstraint("attempt >= 1", name="publications_attempt_check"),
+        CheckConstraint(
+            "state in ('draft', 'cancelled') or confirmed_hash is not null",
+            name="publications_check",
+        ),
+        UniqueConstraint("episode_id", "account_id", "file_sha256", "round"),
+        Index("publications_episode_idx", "episode_id", "created_at"),
+        Index("publications_state_idx", "state", "due_at"),
+        Index("publications_ref_idx", "external_ref"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    universe_id: Mapped[uuid.UUID] = mapped_column(UUID, _fk("universes.id"), nullable=False)
+    episode_id: Mapped[uuid.UUID] = mapped_column(UUID, _fk("episodes.id"), nullable=False)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        UUID, _fk("distribution_accounts.id"), nullable=False
+    )
+    file_key: Mapped[str] = mapped_column(Text, nullable=False)
+    asset_id: Mapped[uuid.UUID] = mapped_column(UUID, _fk("assets.id"), nullable=False)
+    file_sha256: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    round: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
+    title: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    body: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    settings: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    thumbnail_asset_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("assets.id"))
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    state: Mapped[str] = mapped_column(Text, nullable=False, server_default="draft")
+    attempt: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
+    key: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    external_ref: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    problem: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    confirmed_by: Mapped[str | None] = mapped_column(Text)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    confirmed_hash: Mapped[str | None] = mapped_column(CHAR(64))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _created_at()
+
+
+class PublicationEvent(Base):
+    """What was asked, answered and decided, only ever added to; no secret in it."""
+
+    __tablename__ = "publication_events"
+    __table_args__ = (
+        CheckConstraint(_in("kind", PUBLICATION_EVENTS), name="publication_events_kind_check"),
+        UniqueConstraint("provider", "external_id"),
+        Index("publication_events_publication_idx", "publication_id", "id"),
+        Index("publication_events_provider_idx", "provider", text("id DESC")),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    publication_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("publications.id"))
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    provider: Mapped[str | None] = mapped_column(Text)
+    external_id: Mapped[str | None] = mapped_column(Text)  # of a message: twice, it counts once
+    actor: Mapped[str] = mapped_column(Text, nullable=False)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    created_at: Mapped[datetime] = _created_at()
 
 
 # ===== API (ADR 0001) =====
