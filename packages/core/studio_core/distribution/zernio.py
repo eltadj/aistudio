@@ -8,7 +8,7 @@ Results come by signed messages (`signed.py`, `message_of`) and by reading the p
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import Any, NoReturn
@@ -21,6 +21,7 @@ from studio_core.distribution.base import (
     Account,
     AccountState,
     Exchange,
+    Leaving,
     MediaSource,
     Message,
     Network,
@@ -132,6 +133,7 @@ def message_of(body: Mapping[str, Any]) -> Message:
 
 class ZernioPublisher:
     provider = PROVIDER
+    keyed = True
 
     def __init__(
         self,
@@ -193,13 +195,17 @@ class ZernioPublisher:
 
     # ------------------------------------------------------------ sending
 
-    async def submit(self, post: Post, media: MediaSource, key: str) -> Submission:
+    async def submit(
+        self, post: Post, media: MediaSource, key: str, leaving: Leaving | None = None
+    ) -> Submission:
         video = await self._upload(media.video, media.name, "video/mp4", f"{key}-video")
         image = None
         if media.thumbnail is not None:
             image = await self._upload(
                 media.thumbnail, media.thumbnail.name, "image/jpeg", f"{key}-image"
             )
+        if leaving is not None:
+            await leaving()
         try:
             body = await self._json(
                 "submit",
@@ -281,7 +287,9 @@ class ZernioPublisher:
         outcome = outcome_of(post)
         return Submission(ref=str(post["id"]), url=outcome.url, at=_when(post.get("createdAt")))
 
-    async def find(self, key: str, post: Post, since: datetime) -> Submission | None:
+    async def find(
+        self, key: str, post: Post, since: datetime, known: Collection[str] = ()
+    ) -> Submission | None:
         return await self._by_key(key, post)
 
     async def _by_key(self, key: str, post: Post) -> Submission | None:

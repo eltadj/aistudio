@@ -10,6 +10,7 @@ from studio_core.config import (
     SpeechConfig,
     TrackerConfig,
 )
+from studio_core.distribution.buffer import BufferMemory, BufferPublisher
 from studio_core.distribution.fake import FakeNetworks
 from studio_core.distribution.publishers import Opener, Publishers
 from studio_core.distribution.zernio import ZernioPublisher
@@ -76,6 +77,9 @@ def open_publishers(s: Settings, config: DistributionConfig) -> Publishers:
     if s.studio_env != "prod":
         return Publishers(config, fakes=FakeNetworks.demo())
     openers: dict[str, Opener] = {}
+    if (buffer := s.buffer_api_key) is not None:
+        memory = BufferMemory()
+        openers["buffer"] = lambda: BufferPublisher(config, buffer, memory)
     if (zernio := s.zernio_api_key) is not None:
         openers["zernio"] = lambda: ZernioPublisher(config, zernio)
     return Publishers(config, openers=openers)

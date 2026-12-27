@@ -3,6 +3,7 @@ adapters read are answered here, never by the network. `trouble` makes one reque
 
 from __future__ import annotations
 
+import base64
 import json
 from datetime import UTC, datetime
 from typing import Any
@@ -202,3 +203,194 @@ class ZernioWorld:
             post["status"] = leg["status"] = "published"
             leg["publishedAt"] = datetime.now(UTC).isoformat().replace("+00:00", "Z")
             leg["platformPostUrl"] = f"https://{leg['platform']}.com/watch/{post['id']}"
+
+
+BUFFER = "https://api.buffer.com"
+UPLOADS = "https://uploads.buffer.com/uploads"
+WINDOWS = {
+    "RateLimit": '"15m"; r=98; t=897, "24h"; r=598; t=86397, "30d"; r={left}; t=696980',
+    "RateLimit-Policy": (
+        '"15m"; q=150; w=900; pk=:Zg:, "24h"; q=600; w=86400; pk=:Zg:, '
+        '"30d"; q=3000; w=2592000; pk=:Zg:'
+    ),
+}
+SERVICE_OF = {"tiktok": "tiktok", "instagram": "instagram", "x": "twitter"}
+
+
+class BufferWorld:
+    """What Buffer holds, and the answers of its GraphQL API and of its uploads."""
+
+    key = "bk-test"
+    organization = "org-1"
+
+    def __init__(self) -> None:
+        self.posts: list[dict[str, Any]] = []
+        self.inputs: list[dict[str, Any]] = []  # the `createPost` that made one
+        self.assets: dict[str, bytes] = {}
+        self.unfinished: dict[str, tuple[int, bytes]] = {}  # uploads in parts: length, so far
+        self.troubles: dict[str, list[Trouble]] = {}
+        self.later: dict[str, Trouble | None] = {}
+        self.asked: list[tuple[str, dict[str, Any]]] = []  # operation and variables
+        self.left = 3000
+        self.channels = [
+            self._channel("ch-tt", "tiktok", "studio.demo", "business"),
+            self._channel("ch-ig", "instagram", "studio.demo", "business"),
+            self._channel("ch-x", "twitter", "studiodemo", "profile"),
+            self._channel("ch-li", "linkedin", "Studio", "page"),
+        ]
+
+    @staticmethod
+    def _channel(ref: str, service: str, name: str, kind: str) -> dict[str, Any]:
+        return {
+            "id": ref,
+            "service": service,
+            "type": kind,
+            "name": name,
+            "displayName": name.title(),
+            "externalLink": f"https://{service}.com/{name}",
+            "isDisconnected": False,
+            "isLocked": False,
+        }
+
+    def transport(self) -> httpx.MockTransport:
+        return httpx.MockTransport(self.answer)
+
+    def of(self, network: str) -> list[dict[str, Any]]:
+        mine = {c["id"] for c in self.channels if c["service"] == SERVICE_OF[network]}
+        return [p for p in self.posts if p["channelId"] in mine]
+
+    def answer(self, request: httpx.Request) -> httpx.Response:
+        assert request.headers.get("Authorization") == f"Bearer {self.key}" or (
+            request.url.host == "api.buffer.com"
+        )
+        if str(request.url).startswith(UPLOADS):
+            return self._upload(request)
+        assert str(request.url).rstrip("/") == BUFFER
+        self.left -= 1
+        headers = {k: v.format(left=self.left) for k, v in WINDOWS.items()}
+        if request.headers.get("Authorization") != f"Bearer {self.key}":
+            return self._error("UNAUTHORIZED", "Not authorized")
+        body = json.loads(request.content)
+        name = body["query"].split("(")[0].split("{")[0].split()[1]
+        given = body["variables"]
+        self.asked.append((name, given))
+        match name:
+            case "Organizations":
+                rows = [{"id": self.organization, "name": "Studio"}]
+                data: dict[str, Any] = {"account": {"organizations": rows}}
+            case "Channels":
+                assert given["input"] == {"organizationId": self.organization}
+                data = {"channels": self.channels}
+            case "CreatePost":
+                return self._create(given["input"], request, headers)
+            case "Posts":
+                wanted = given["input"]["filter"]
+                since = datetime.fromisoformat(wanted["createdAt"]["start"])
+                rows = [
+                    p
+                    for p in reversed(self.posts)
+                    if datetime.fromisoformat(p["createdAt"]) >= since
+                    and p["channelId"] in wanted.get("channelIds", [p["channelId"]])
+                ]
+                shown = json.loads(json.dumps(rows))
+                if "channelIds" not in wanted:
+                    for post in rows:
+                        self._moves(post)
+                data = {"posts": {"edges": [{"node": p} for p in shown[: given["first"]]]}}
+            case "Post":
+                found = next((p for p in self.posts if p["id"] == given["input"]["id"]), None)
+                if found is None:
+                    return self._error("NOT_FOUND", "Post not found")
+                data = {"post": found}
+            case "DeletePost":
+                self.posts = [p for p in self.posts if p["id"] != given["input"]["id"]]
+                data = {"deletePost": {"__typename": "DeletePostSuccess", **given["input"]}}
+            case _:
+                raise AssertionError(f"no query {name}")
+        return httpx.Response(200, json={"data": data}, headers=headers)
+
+    @staticmethod
+    def _error(code: str, message: str, **extensions: Any) -> httpx.Response:
+        error = {"message": message, "extensions": {"code": code, **extensions}}
+        return httpx.Response(200, json={"data": None, "errors": [error]})
+
+    def _create(
+        self, given: dict[str, Any], request: httpx.Request, headers: dict[str, str]
+    ) -> httpx.Response:
+        channel = next(c for c in self.channels if c["id"] == given["channelId"])
+        assert given["assets"][0]["video"]["id"] in self.assets, "the file was uploaded first"
+        waiting = self.troubles.get(channel["service"]) or []
+        trouble = waiting.pop(0) if waiting else None
+
+        def typed(kind: str, message: str) -> httpx.Response:
+            made = {"createPost": {"__typename": kind, "message": message}}
+            return httpx.Response(200, json={"data": made}, headers=headers)
+
+        match trouble:
+            case "access":
+                return typed("UnauthorizedError", "Please reconnect this channel")
+            case "quota":
+                return httpx.Response(429, json={}, headers={"Retry-After": "753"})
+            case "refused":
+                return typed("InvalidInputError", "The video is too long")
+            case "down":
+                raise httpx.ConnectError("refused", request=request)
+            case "lost":
+                raise httpx.ReadTimeout("no answer", request=request)
+        ref = f"bp-{len(self.posts) + 1}"
+        post = {
+            "id": ref,
+            "channelId": given["channelId"],
+            "text": given["text"],
+            "status": "scheduled",
+            "createdAt": datetime.now(UTC).isoformat(),
+            "sentAt": None,
+            "externalLink": None,
+            "notificationStatus": None,
+            "error": None,
+        }
+        self.posts.append(post)
+        self.inputs.append(given)
+        self.later[ref] = trouble
+        if trouble == "lost_answer":
+            raise httpx.ReadTimeout("no answer", request=request)
+        made = {"createPost": {"__typename": "PostActionSuccess", "post": dict(post)}}
+        return httpx.Response(200, json={"data": made}, headers=headers)
+
+    def _moves(self, post: dict[str, Any]) -> None:
+        if post["status"] == "scheduled":
+            post["status"] = "sending"
+        elif post["status"] == "sending":
+            if self.later[post["id"]] == "refused_later":
+                post["status"] = "error"
+                post["error"] = {"message": "The video could not be processed", "rawError": None}
+                return
+            post["status"] = "sent"
+            post["sentAt"] = datetime.now(UTC).isoformat()
+            post["externalLink"] = f"https://network.example/{post['id']}"
+
+    def _upload(self, request: httpx.Request) -> httpx.Response:
+        assert request.headers["Tus-Resumable"] == "1.0.0"
+        if request.method == "PATCH":
+            ref = request.url.path.rsplit("/", 1)[-1]
+            length, so_far = self.unfinished[ref]
+            assert int(request.headers["Upload-Offset"]) == len(so_far)
+            so_far += request.content
+            self.unfinished[ref] = (length, so_far)
+            return self._stored(ref, so_far, 200) if len(so_far) == length else httpx.Response(204)
+        said = dict(pair.split(" ") for pair in request.headers["Upload-Metadata"].split(","))
+        facts = {k: base64.b64decode(v).decode() for k, v in said.items()}
+        assert facts["organizationId"] == self.organization and facts["filename"]
+        length = int(request.headers["Upload-Length"])
+        ref = f"as-{len(self.assets) + len(self.unfinished) + 1}"
+        if not request.content:
+            self.unfinished[ref] = (length, b"")
+            return httpx.Response(201, headers={"Location": f"/uploads/{ref}"})
+        assert length == len(request.content)
+        return self._stored(ref, request.content, 201)
+
+    def _stored(self, ref: str, data: bytes, status: int) -> httpx.Response:
+        self.assets[ref] = data
+        self.unfinished.pop(ref, None)
+        body = {"id": ref, "type": "video", "size": len(data), "status": "ready"}
+        return httpx.Response(status, json=body)

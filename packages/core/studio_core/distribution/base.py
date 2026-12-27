@@ -5,13 +5,14 @@ never decides anything: it checks (`check`, no call), sends (`submit`), looks fo
 have left (`find`), says what became of it (`status`) and takes it back while it can (`cancel`).
 
 `submit` raises a `DeliveryError`; its class says what is known. After `DeliveryUncertain`, or a
-process that stopped half-way, `find` is asked before anything is sent again: a service without a
-key of its own against duplicates (Buffer) has no other protection.
+process that stopped half-way, `find` is asked before anything is sent again. Only a service that
+knows our keys (`keyed`) may then be asked the same thing twice; for the others, not found is not
+proof enough, and a person decides.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -152,11 +153,20 @@ class Exchange:
     quota: Quota | None = None
 
 
+# Called right before the request that publishes: from then on, the post may have left.
+Leaving = Callable[[], Awaitable[None]]
+
+
 @runtime_checkable
 class Publisher(Protocol):
     """A service, spoken to for one task: `exchanges` is what was said during it."""
 
     provider: str
+
+    @property
+    def keyed(self) -> bool:
+        """The same key twice makes one post."""
+        ...
 
     @property
     def exchanges(self) -> list[Exchange]: ...
@@ -167,13 +177,18 @@ class Publisher(Protocol):
 
     async def accounts(self) -> list[Account]: ...
 
-    async def submit(self, post: Post, media: MediaSource, key: str) -> Submission:
-        """Send the files, then ask for the post to be published now. `key` is the same for every
-        try of the same sending."""
+    async def submit(
+        self, post: Post, media: MediaSource, key: str, leaving: Leaving | None = None
+    ) -> Submission:
+        """Send the files, say that it is `leaving`, then ask for the post to be published now.
+        `key` is the same for every try of the same sending."""
         ...
 
-    async def find(self, key: str, post: Post, since: datetime) -> Submission | None:
-        """The post of this sending if the service has it, `since` when it may have left."""
+    async def find(
+        self, key: str, post: Post, since: datetime, known: Collection[str] = ()
+    ) -> Submission | None:
+        """The post of this sending if the service has it, `since` when it may have left. Never one
+        of `known`, which other sendings made."""
         ...
 
     async def status(self, ref: str) -> Outcome: ...

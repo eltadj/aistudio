@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import hashlib
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Literal
@@ -25,6 +25,7 @@ from studio_core.config import DistributionConfig
 from studio_core.distribution.base import (
     Account,
     Exchange,
+    Leaving,
     MediaSource,
     Network,
     Outcome,
@@ -144,7 +145,13 @@ class FakePublisher:
         self._said("accounts", 200, count=len(found))
         return found
 
-    async def submit(self, post: Post, media: MediaSource, key: str) -> Submission:
+    @property
+    def keyed(self) -> bool:
+        return self.provider != "buffer"  # as the services themselves
+
+    async def submit(
+        self, post: Post, media: MediaSource, key: str, leaving: Leaving | None = None
+    ) -> Submission:
         known = next((s for s in self.world.posts.values() if s.key == key), None)
         if known is not None:  # the same sending asked twice: a service with keys answers this
             return Submission(ref=known.ref, at=known.at)
@@ -160,6 +167,8 @@ class FakePublisher:
         if trouble == "quota":
             self._said("submit", 429)
             raise QuotaReached("Too many posts today", retry_after_s=3600)
+        if trouble != "down" and leaving is not None:
+            await leaving()
         if trouble == "refused":
             self._said("submit", 422)
             raise DeliveryRefused("The network refused the file")
@@ -183,8 +192,11 @@ class FakePublisher:
         self._said("submit", 202, id=ref)
         return Submission(ref=ref, at=sent.at)
 
-    async def find(self, key: str, post: Post, since: datetime) -> Submission | None:
-        found = next((s for s in self.world.posts.values() if s.key == key and s.at >= since), None)
+    async def find(
+        self, key: str, post: Post, since: datetime, known: Collection[str] = ()
+    ) -> Submission | None:
+        mine = [s for r, s in self.world.posts.items() if r not in known and s.at >= since]
+        found = next((s for s in mine if s.key == key), None)
         self._said("find", 200, found=found is not None)
         return Submission(ref=found.ref, at=found.at) if found else None
 

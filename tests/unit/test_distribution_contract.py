@@ -22,11 +22,12 @@ from studio_core.distribution.base import (
     Post,
     Publisher,
 )
+from studio_core.distribution.buffer import BufferMemory, BufferPublisher
 from studio_core.distribution.fake import FakeNetworks, FakePublisher, Trouble
 from studio_core.distribution.rules import format_of, served_by
 from studio_core.distribution.zernio import ZernioPublisher
 from studio_core.errors import AccessLost, DeliveryRefused, DeliveryUncertain, QuotaReached
-from tests.networks import ZernioWorld
+from tests.networks import SERVICE_OF, BufferWorld, ZernioWorld
 
 CONFIG = load_distribution_config(Path(__file__).resolve().parents[2] / "config")
 LONG_AGO = timedelta(minutes=5)
@@ -115,12 +116,37 @@ class ZernioLine(Line):
         return len(self.world.of(network))
 
 
+class BufferLine(Line):
+    provider = "buffer"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.world = BufferWorld()
+        self.memory = BufferMemory()
+        # Read again at every look: the suite looks three times in a row.
+        service = CONFIG.providers["buffer"].model_copy(update={"together_s": 0})
+        self.config = CONFIG.model_copy(
+            update={"providers": {**CONFIG.providers, "buffer": service}}
+        )
+
+    def open(self) -> Publisher:
+        key = SecretStr(self.world.key)
+        return BufferPublisher(self.config, key, self.memory, self.world.transport())
+
+    def goes_wrong(self, network: Network, trouble: Trouble) -> None:
+        self.world.troubles.setdefault(SERVICE_OF[network], []).append(trouble)
+
+    def sent(self, network: Network) -> int:
+        return len(self.world.of(network))
+
+
 LINES: list[Callable[[], Line]] = [
     lambda: FakeLine("buffer"),
     lambda: FakeLine("zernio"),
     ZernioLine,
+    BufferLine,
 ]
-IDS = ["fake-buffer", "fake-zernio", "zernio"]
+IDS = ["fake-buffer", "fake-zernio", "zernio", "buffer"]
 
 
 @pytest.fixture(params=LINES, ids=IDS)
@@ -202,6 +228,30 @@ async def test_what_a_refusal_says(
     with pytest.raises(error):
         await line.open().submit(post_for(account), media, "studio-4")
     assert line.sent(account.network) == 0
+
+
+async def test_it_says_when_the_post_may_leave(line: Line, media: MediaSource) -> None:
+    """Nothing has left before `leaving`: a sending stopped earlier may be started over."""
+    account = (await line.open().accounts())[0]
+    seen: list[int] = []
+
+    async def leaving() -> None:
+        seen.append(line.sent(account.network))
+
+    await line.open().submit(post_for(account), media, "studio-7", leaving)
+    assert seen == [0]
+    assert line.sent(account.network) == 1
+
+
+async def test_a_post_of_another_sending_is_never_taken(line: Line, media: MediaSource) -> None:
+    """The same words sent again a minute later: the first post is not the second one's."""
+    account = (await line.open().accounts())[0]
+    post, since = post_for(account), datetime.now(UTC) - LONG_AGO
+    first = await line.open().submit(post, media, "studio-8")
+    found = await line.open().find("studio-8", post, since, known=[])
+    assert found is not None and found.ref == first.ref
+    if not line.open().keyed:
+        assert await line.open().find("studio-9", post, since, known=[first.ref]) is None
 
 
 async def test_a_network_that_refuses_later_says_why(line: Line, media: MediaSource) -> None:
