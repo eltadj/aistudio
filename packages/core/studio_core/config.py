@@ -389,6 +389,7 @@ class NetworkConfig(BaseModel):
     # What it takes as a thumbnail: an image, only the moment of the film to show, or nothing.
     thumbnail: Literal["image", "moment", "none"]
     asks_kids: bool = False
+    category: str | None = None  # YouTube: the number of the category a film goes in
     per_day: int = Field(gt=0)
     notes: tuple[str, ...] = ()
 

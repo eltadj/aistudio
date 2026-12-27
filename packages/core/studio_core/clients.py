@@ -11,7 +11,8 @@ from studio_core.config import (
     TrackerConfig,
 )
 from studio_core.distribution.fake import FakeNetworks
-from studio_core.distribution.publishers import Publishers
+from studio_core.distribution.publishers import Opener, Publishers
+from studio_core.distribution.zernio import ZernioPublisher
 from studio_core.media import MediaTools
 from studio_core.perception.identity import Tracker
 from studio_core.perception.speech import FakeTranscriber, FalTranscriber, Transcriber
@@ -74,4 +75,7 @@ def open_publishers(s: Settings, config: DistributionConfig) -> Publishers:
     """Who sends to the networks. Out of production they are played: nothing leaves (ADR 0025)."""
     if s.studio_env != "prod":
         return Publishers(config, fakes=FakeNetworks.demo())
-    return Publishers(config)
+    openers: dict[str, Opener] = {}
+    if (zernio := s.zernio_api_key) is not None:
+        openers["zernio"] = lambda: ZernioPublisher(config, zernio)
+    return Publishers(config, openers=openers)

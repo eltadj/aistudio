@@ -213,6 +213,14 @@ class AgentOutputInvalid(StudioError):
 
 
 # ---------------------------------------------------------------- sending to the networks
+class BadSignature(StudioError):
+    """A message said to come from a service, and nothing proves it."""
+
+    code = "bad_signature"
+    status = 401
+    title = "Unsigned message"
+
+
 class DeliveryError(StudioError):
     """A publishing service did not take a post (ADR 0025). What is known of the post decides what
     may be done next, so each case is its own class; only `DeliveryUncertain` may have sent it."""
@@ -231,7 +239,8 @@ class DeliveryRefused(DeliveryError):
 
 
 class AccessLost(DeliveryError):
-    """The key, or the account behind it, is no longer accepted. Nothing left."""
+    """The key, or the account behind it, is no longer accepted (`whose`: key or account).
+    Nothing left."""
 
     code = "access_lost"
     status = 409

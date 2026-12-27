@@ -43,6 +43,7 @@ StreamEventType = Literal[
     "autopilot.stopped",
     "workflow.progress",  # an episode moved: {episode_id, status}
     "take.updated",  # {take_id, unit_id, episode_id, status}
+    "publication.updated",  # what leaves for a network moved: {id, episode_id, state}
 ]
 
 JobStatus = Literal[

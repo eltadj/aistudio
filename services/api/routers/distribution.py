@@ -5,9 +5,9 @@ place refuses an agent."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request, status
 
-from services.api.deps import SessionDep, UserDep, require_user
+from services.api.deps import SessionDep, SettingsDep, UserDep, require_user
 from services.api.distribution_schemas import (
     AccountOut,
     CheckIn,
@@ -17,11 +17,16 @@ from services.api.distribution_schemas import (
 )
 from services.api.studio import StudioDep
 from studio_core.deps import StudioDeps
-from studio_core.errors import NotFound
+from studio_core.distribution.messages import Messages
+from studio_core.errors import InvalidInput, NotFound
 
 router = APIRouter(
     prefix="/distribution", tags=["distribution"], dependencies=[Depends(require_user)]
 )
+
+# The one door without a sign-in: the signature of the message is its proof (`Messages`).
+webhooks = APIRouter(prefix="/distribution/webhooks", tags=["distribution"])
+MAX_MESSAGE_BYTES = 256 * 1024
 
 
 async def _read(session: SessionDep, deps: StudioDeps) -> DistributionOut:
@@ -49,3 +54,14 @@ async def check_accounts(
         raise NotFound(f"unknown service {body.service!r}", field="service")
     await accounts.check(body.service, actor=user)
     return await _read(session, deps)
+
+
+@webhooks.post("/zernio", status_code=status.HTTP_204_NO_CONTENT, include_in_schema=False)
+async def hear_zernio(request: Request, deps: StudioDep, settings: SettingsDep) -> None:
+    """What became of a post, told by Zernio. Signed, and heard once."""
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_MESSAGE_BYTES:
+            raise InvalidInput("the message is too large")
+    await Messages(deps, settings).zernio(request.headers, bytes(body))

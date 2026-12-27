@@ -121,6 +121,17 @@ class Outcome(_Frozen):
         return self.state in ("published", "failed", "cancelled")
 
 
+class Message(_Frozen):
+    """What a service told the studio by itself, its signature checked."""
+
+    id: str
+    kind: str
+    ref: str | None = None  # the service's own id of the post
+    key: str | None = None  # the key of the sending
+    outcome: Outcome | None = None  # None: read the post again
+    accounts: bool = False  # about an account: read their list again
+
+
 class Quota(_Frozen):
     """How many requests the service still takes, as it last said."""
 
@@ -146,7 +157,9 @@ class Publisher(Protocol):
     """A service, spoken to for one task: `exchanges` is what was said during it."""
 
     provider: str
-    exchanges: list[Exchange]
+
+    @property
+    def exchanges(self) -> list[Exchange]: ...
 
     def check(self, post: Post, account: Account) -> list[Refusal]:
         """What would be refused; no call."""

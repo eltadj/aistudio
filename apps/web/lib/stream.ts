@@ -15,6 +15,7 @@ export const STREAM_EVENTS = [
   "autopilot.stopped",
   "workflow.progress",
   "take.updated",
+  "publication.updated",
 ] as const;
 export type StreamEventType = (typeof STREAM_EVENTS)[number];
 

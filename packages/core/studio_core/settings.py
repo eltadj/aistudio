@@ -97,6 +97,10 @@ class Settings(BaseSettings):
     elevenlabs_api_key: SecretStr | None = None
     modal_token_id: SecretStr | None = None
     modal_token_secret: SecretStr | None = None
+    # Who publishes the episodes (ADR 0025): the services keep the access to the accounts.
+    buffer_api_key: SecretStr | None = None
+    zernio_api_key: SecretStr | None = None
+    zernio_webhook_secret: SecretStr | None = None
     agent_models: AgentModels = Field(default_factory=AgentModels)
     agent_max_turns: int = 12
 
@@ -131,6 +135,9 @@ class Settings(BaseSettings):
         "elevenlabs_api_key",
         "modal_token_id",
         "modal_token_secret",
+        "buffer_api_key",
+        "zernio_api_key",
+        "zernio_webhook_secret",
         "langfuse_secret_key",
         "sentry_dsn",
         mode="before",

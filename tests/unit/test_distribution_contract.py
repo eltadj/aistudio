@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from pydantic import SecretStr
 
 from studio_core.config import load_distribution_config
 from studio_core.distribution.base import (
@@ -23,7 +24,9 @@ from studio_core.distribution.base import (
 )
 from studio_core.distribution.fake import FakeNetworks, FakePublisher, Trouble
 from studio_core.distribution.rules import format_of, served_by
+from studio_core.distribution.zernio import ZernioPublisher
 from studio_core.errors import AccessLost, DeliveryRefused, DeliveryUncertain, QuotaReached
+from tests.networks import ZernioWorld
 
 CONFIG = load_distribution_config(Path(__file__).resolve().parents[2] / "config")
 LONG_AGO = timedelta(minutes=5)
@@ -95,8 +98,29 @@ class FakeLine(Line):
         return len(self.world.of(network))
 
 
-LINES: list[Callable[[], Line]] = [lambda: FakeLine("buffer"), lambda: FakeLine("zernio")]
-IDS = ["fake-buffer", "fake-zernio"]
+class ZernioLine(Line):
+    provider = "zernio"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.world = ZernioWorld()
+
+    def open(self) -> Publisher:
+        return ZernioPublisher(CONFIG, SecretStr(self.world.key), self.world.transport())
+
+    def goes_wrong(self, network: Network, trouble: Trouble) -> None:
+        self.world.troubles.setdefault(network, []).append(trouble)
+
+    def sent(self, network: Network) -> int:
+        return len(self.world.of(network))
+
+
+LINES: list[Callable[[], Line]] = [
+    lambda: FakeLine("buffer"),
+    lambda: FakeLine("zernio"),
+    ZernioLine,
+]
+IDS = ["fake-buffer", "fake-zernio", "zernio"]
 
 
 @pytest.fixture(params=LINES, ids=IDS)

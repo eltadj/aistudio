@@ -61,6 +61,7 @@ networks:
     visibilities: [public, unlisted, private]
     thumbnail: image
     asks_kids: true
+    category: "24"         # Divertissement (1, Films et animation, is not in Zernio's list)
     per_day: 50
     notes:
       - YouTube n’affiche votre miniature que si la chaîne est vérifiée par téléphone.
