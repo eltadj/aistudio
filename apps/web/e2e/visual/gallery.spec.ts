@@ -61,6 +61,7 @@ const SECTIONS = [
   "release-notice",
   "costs",
   "quality",
+  "accounts",
   "model-trials",
 ] as const;
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import { LogOut, Share2 } from "lucide-react";
+import Link from "next/link";
 import { useTransition } from "react";
 import {
   DropdownMenu,
@@ -10,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ACCOUNTS_HREF } from "@/lib/distribution";
 import { initials } from "@/lib/entity";
 
 /** Signed-in user and sign-out (Auth.js server action). */
@@ -28,6 +30,12 @@ export function UserMenu({ email, logout }: { email: string; logout: () => Promi
           {email}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href={ACCOUNTS_HREF}>
+            <Share2 aria-hidden="true" />
+            Comptes de diffusion
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem disabled={pending} onSelect={() => startTransition(() => logout())}>
           <LogOut aria-hidden="true" />
           Se déconnecter

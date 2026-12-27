@@ -287,3 +287,5 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-27 · D-01 · Hors production et sans clé, les réseaux sont joués, comme les générateurs. Un mot dans le texte (`[refus]`, `[coupure]`…) décide de la panne, pour les tests du navigateur.
 - 2026-12-27 · D-02 · La version 16:9 se fait à partir de l’ouverture directe, avec ses sous-titres, sur demande et une seule fois : c’est un fichier de plus, l’épisode publié ne change pas. L’image entière est montrée, sur elle-même agrandie, floue et plus sombre.
 - 2026-12-27 · D-02 · La miniature est un moment du fichier exact qui part, extrait par le studio : le même moment sert d’image pour YouTube et Facebook, et de repère de temps pour TikTok et Instagram.
+- 2026-12-27 · D-03 · Un compte se connecte et se déconnecte chez Buffer ou Zernio, qui gardent l’accès : le studio n’a ni page de connexion aux réseaux, ni jeton. Il lit la liste sur demande et avant chaque envoi ; un compte retiré reste en base pour ce qui lui a déjà été envoyé.
+- 2026-12-27 · D-03 · La page s’ouvre depuis le menu du compte (`/accounts`), pas depuis la barre des espaces : on y va une fois, puis quand un réseau ferme l’accès.

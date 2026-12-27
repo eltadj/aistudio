@@ -21,6 +21,7 @@ from studio_core.config import (
     UiConfig,
     VoicesConfig,
 )
+from studio_core.distribution.accounts import Accounts
 from studio_core.distribution.files import EpisodeFiles
 from studio_core.distribution.publishers import Publishers
 from studio_core.errors import ConfigError
@@ -179,3 +180,6 @@ class StudioDeps(LabDeps):
 
     def episode_files(self) -> EpisodeFiles:
         return EpisodeFiles(self)
+
+    def accounts(self) -> Accounts:
+        return Accounts(self)

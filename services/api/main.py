@@ -27,6 +27,7 @@ from services.api.routers import (
     chat,
     costs,
     dev,
+    distribution,
     drafts,
     entities,
     episodes,
@@ -237,6 +238,7 @@ def create_app(
     api.include_router(episodes.router)
     api.include_router(stages.router)
     api.include_router(review.router)
+    api.include_router(distribution.router)
     api.include_router(learning.router)
     api.include_router(trials.router)
     api.include_router(assist.router)

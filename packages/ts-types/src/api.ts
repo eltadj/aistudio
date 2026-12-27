@@ -904,6 +904,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/distribution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Distribution
+         * @description The services, the networks and the accounts, as they were last checked.
+         */
+        get: operations["read_distribution_api_v1_distribution_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/distribution/accounts/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Accounts
+         * @description Ask the services which accounts are connected, now. Free.
+         */
+        post: operations["check_accounts_api_v1_distribution_accounts_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entities/{entity_id}": {
         parameters: {
             query?: never;
@@ -3135,6 +3175,43 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AccountOut
+         * @description An account of a network, as its service lists it.
+         */
+        AccountOut: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Network
+             * @enum {string}
+             */
+            network: "tiktok" | "instagram" | "youtube" | "facebook" | "x";
+            /**
+             * Said
+             * @description Why it is not connected, in the service's words
+             */
+            said: string | null;
+            /** Service */
+            service: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "connected" | "reconnect" | "blocked" | "gone";
+            /** Url */
+            url: string | null;
+        };
         /** ActiveCondition */
         ActiveCondition: {
             /**
@@ -4532,6 +4609,14 @@ export interface components {
              */
             kind: "entity" | "output" | "reference" | "shot";
         };
+        /** CheckIn */
+        CheckIn: {
+            /**
+             * Service
+             * @description None: all of them
+             */
+            service?: string | null;
+        };
         /** CheckResult */
         CheckResult: {
             /** Detail */
@@ -5338,6 +5423,15 @@ export interface components {
             speaker: number;
             /** Text */
             text: string;
+        };
+        /** DistributionOut */
+        DistributionOut: {
+            /** Accounts */
+            accounts: components["schemas"]["AccountOut"][];
+            /** Networks */
+            networks: components["schemas"]["NetworkOut"][];
+            /** Services */
+            services: components["schemas"]["ServiceOut"][];
         };
         /** DraftIn */
         DraftIn: {
@@ -8500,6 +8594,44 @@ export interface components {
             type: "Moved";
         };
         /**
+         * NetworkOut
+         * @description What a network takes: the limits the screens show before anything is asked.
+         */
+        NetworkOut: {
+            /** Asks Kids */
+            asks_kids: boolean;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "tiktok" | "instagram" | "youtube" | "facebook" | "x";
+            /** Label */
+            label: string;
+            /** Notes */
+            notes: string[];
+            /** Service */
+            service: string;
+            /**
+             * Tags
+             * @description Characters of all the tags together; 0: it takes none
+             */
+            tags: number;
+            /** Text */
+            text: number;
+            /**
+             * Thumbnail
+             * @enum {string}
+             */
+            thumbnail: "image" | "moment" | "none";
+            /**
+             * Title
+             * @description Characters of the title; 0: it has none
+             */
+            title: number;
+            /** Visibilities */
+            visibilities: ("public" | "unlisted" | "private" | "draft")[];
+        };
+        /**
          * NextTakeOut
          * @description What filming a clip now would send. A clip already filmed keeps the request it was made
          *     from (`UnitOut.references`); its next take is asked the way clips are asked for now, of the
@@ -9209,6 +9341,18 @@ export interface components {
              * @default main
              */
             branch: string;
+        };
+        /** QuotaOut */
+        QuotaOut: {
+            /**
+             * Days
+             * @description The length of the period it counts on
+             */
+            days: number | null;
+            /** Left */
+            left: number;
+            /** Limit */
+            limit: number;
         };
         /**
          * ReadyVoiceOut
@@ -10029,6 +10173,47 @@ export interface components {
         /** ScriptIn */
         ScriptIn: {
             story: components["schemas"]["StoryIR"];
+        };
+        /**
+         * ServiceOut
+         * @description A service that publishes: Buffer, Zernio.
+         */
+        ServiceOut: {
+            /** Checked At */
+            checked_at: string | null;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Networks */
+            networks: ("tiktok" | "instagram" | "youtube" | "facebook" | "x")[];
+            /**
+             * Played
+             * @description Nothing really leaves: a test, a laptop
+             */
+            played: boolean;
+            /**
+             * Problem
+             * @description `key`: it refuses the studio's key; `down`: it did not answer
+             */
+            problem: ("key" | "down") | null;
+            /** @description Requests it still takes, as it last said */
+            quota: components["schemas"]["QuotaOut"] | null;
+            /**
+             * Ready
+             * @description The studio has its key
+             */
+            ready: boolean;
+            /**
+             * Said
+             * @description Its own words, for the technical details
+             */
+            said: string | null;
+            /**
+             * Site
+             * @description Where its accounts are connected and disconnected
+             */
+            site: string;
         };
         /** ShareOut */
         ShareOut: {
@@ -14669,6 +14854,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FakeJobOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_distribution_api_v1_distribution_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DistributionOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    check_accounts_api_v1_distribution_accounts_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DistributionOut"];
                 };
             };
             /** @description Client error */

@@ -509,6 +509,8 @@ async def serve(host: str, port: int) -> None:
     from services.api.main import create_app
     from services.worker.main import build_worker, studio_deps
     from studio_core.assets import FingerprintEmbedder, S3ObjectStore
+    from studio_core.clients import open_publishers
+    from studio_core.config import load_distribution_config
     from studio_core.db.session import Database
     from studio_core.lab.launcher import connect_temporal
     from studio_core.providers.fake import FakeStills
@@ -516,7 +518,9 @@ async def serve(host: str, port: int) -> None:
 
     settings = load_settings()
     llm, embedder = e2e_llm(), FingerprintEmbedder()
-    app = create_app(assist_llm=llm, embedder=embedder)
+    # The same networks for the API, which shows the accounts, and the worker, which publishes.
+    publishers = open_publishers(settings, load_distribution_config(settings.config_dir))
+    app = create_app(assist_llm=llm, embedder=embedder, publishers=publishers)
     server = uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level="info"))
     try:
         client = await asyncio.wait_for(connect_temporal(settings), TEMPORAL_CONNECT_S)
@@ -527,7 +531,7 @@ async def serve(host: str, port: int) -> None:
     db = Database(settings.database_url, pool_size=4)
     try:
         store = S3ObjectStore.from_settings(settings)
-        deps = studio_deps(settings, db, store, llm=llm, embedder=embedder)
+        deps = studio_deps(settings, db, store, llm=llm, embedder=embedder, publishers=publishers)
         assert deps.media is not None
         deps = replace(deps, media=FakeStills(deps.media.config))
         async with build_worker(client, settings.temporal_task_queue, deps):

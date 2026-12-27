@@ -1,6 +1,85 @@
 {
   "components": {
     "schemas": {
+      "AccountOut": {
+        "description": "An account of a network, as its service lists it.",
+        "properties": {
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "network": {
+            "enum": [
+              "tiktok",
+              "instagram",
+              "youtube",
+              "facebook",
+              "x"
+            ],
+            "title": "Network",
+            "type": "string"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it is not connected, in the service's words",
+            "title": "Said"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "connected",
+              "reconnect",
+              "blocked",
+              "gone"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "id",
+          "network",
+          "service",
+          "name",
+          "url",
+          "state",
+          "said",
+          "checked_at"
+        ],
+        "title": "AccountOut",
+        "type": "object"
+      },
       "ActiveCondition": {
         "additionalProperties": false,
         "properties": {
@@ -3326,6 +3405,25 @@
         "title": "ChatSelectedIn",
         "type": "object"
       },
+      "CheckIn": {
+        "additionalProperties": false,
+        "properties": {
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: all of them",
+            "title": "Service"
+          }
+        },
+        "title": "CheckIn",
+        "type": "object"
+      },
       "CheckResult": {
         "properties": {
           "detail": {
@@ -4958,6 +5056,38 @@
           "text"
         ],
         "title": "DialogueLineOut",
+        "type": "object"
+      },
+      "DistributionOut": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/AccountOut"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "networks": {
+            "items": {
+              "$ref": "#/components/schemas/NetworkOut"
+            },
+            "title": "Networks",
+            "type": "array"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceOut"
+            },
+            "title": "Services",
+            "type": "array"
+          }
+        },
+        "required": [
+          "services",
+          "networks",
+          "accounts"
+        ],
+        "title": "DistributionOut",
         "type": "object"
       },
       "DraftIn": {
@@ -12457,6 +12587,91 @@
         "title": "Moved",
         "type": "object"
       },
+      "NetworkOut": {
+        "description": "What a network takes: the limits the screens show before anything is asked.",
+        "properties": {
+          "asks_kids": {
+            "title": "Asks Kids",
+            "type": "boolean"
+          },
+          "id": {
+            "enum": [
+              "tiktok",
+              "instagram",
+              "youtube",
+              "facebook",
+              "x"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "tags": {
+            "description": "Characters of all the tags together; 0: it takes none",
+            "title": "Tags",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "integer"
+          },
+          "thumbnail": {
+            "enum": [
+              "image",
+              "moment",
+              "none"
+            ],
+            "title": "Thumbnail",
+            "type": "string"
+          },
+          "title": {
+            "description": "Characters of the title; 0: it has none",
+            "title": "Title",
+            "type": "integer"
+          },
+          "visibilities": {
+            "items": {
+              "enum": [
+                "public",
+                "unlisted",
+                "private",
+                "draft"
+              ],
+              "type": "string"
+            },
+            "title": "Visibilities",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "service",
+          "title",
+          "text",
+          "tags",
+          "visibilities",
+          "thumbnail",
+          "asks_kids",
+          "notes"
+        ],
+        "title": "NetworkOut",
+        "type": "object"
+      },
       "NextTakeOut": {
         "description": "What filming a clip now would send. A clip already filmed keeps the request it was made\nfrom (`UnitOut.references`); its next take is asked the way clips are asked for now, of the\nmodel in force.",
         "properties": {
@@ -14174,6 +14389,37 @@
           "at"
         ],
         "title": "PublishVersionIn",
+        "type": "object"
+      },
+      "QuotaOut": {
+        "properties": {
+          "days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The length of the period it counts on",
+            "title": "Days"
+          },
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "left",
+          "limit",
+          "days"
+        ],
+        "title": "QuotaOut",
         "type": "object"
       },
       "ReadyVoiceOut": {
@@ -16055,6 +16301,113 @@
           "story"
         ],
         "title": "ScriptIn",
+        "type": "object"
+      },
+      "ServiceOut": {
+        "description": "A service that publishes: Buffer, Zernio.",
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "networks": {
+            "items": {
+              "enum": [
+                "tiktok",
+                "instagram",
+                "youtube",
+                "facebook",
+                "x"
+              ],
+              "type": "string"
+            },
+            "title": "Networks",
+            "type": "array"
+          },
+          "played": {
+            "description": "Nothing really leaves: a test, a laptop",
+            "title": "Played",
+            "type": "boolean"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "enum": [
+                  "key",
+                  "down"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`key`: it refuses the studio's key; `down`: it did not answer",
+            "title": "Problem"
+          },
+          "quota": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuotaOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Requests it still takes, as it last said"
+          },
+          "ready": {
+            "description": "The studio has its key",
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own words, for the technical details",
+            "title": "Said"
+          },
+          "site": {
+            "description": "Where its accounts are connected and disconnected",
+            "title": "Site",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "site",
+          "networks",
+          "ready",
+          "played",
+          "checked_at",
+          "problem",
+          "said",
+          "quota"
+        ],
+        "title": "ServiceOut",
         "type": "object"
       },
       "ShareOut": {
@@ -24865,6 +25218,114 @@
         "summary": "Fake Job",
         "tags": [
           "dev"
+        ]
+      }
+    },
+    "/api/v1/distribution": {
+      "get": {
+        "description": "The services, the networks and the accounts, as they were last checked.",
+        "operationId": "read_distribution_api_v1_distribution_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DistributionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Distribution",
+        "tags": [
+          "distribution"
+        ]
+      }
+    },
+    "/api/v1/distribution/accounts/check": {
+      "post": {
+        "description": "Ask the services which accounts are connected, now. Free.",
+        "operationId": "check_accounts_api_v1_distribution_accounts_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DistributionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check Accounts",
+        "tags": [
+          "distribution"
         ]
       }
     },

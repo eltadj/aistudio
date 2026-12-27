@@ -68,6 +68,7 @@ import {
 } from "./journey-demo";
 import { ReleaseNoticeView } from "@/components/frame/release-notice";
 import { CostDemo } from "./cost-demo";
+import { AccountsDemo } from "./distribution-demo";
 import { LearningDemo } from "./learning-demo";
 import { ModelTrialsDemo } from "./model-trials-demo";
 import { HomePartsDemo, StartFormDemo } from "./start-demo";
@@ -1069,6 +1070,14 @@ export function Gallery() {
         note="Avant trente décisions, le studio dit où il en est. Ensuite il montre à quel point il se croyait sûr, ce que la personne a gardé, et la correction qu’il en tire. Un point se lit à la souris ou aux flèches ; les chiffres sont dans le tableau."
       >
         <LearningDemo />
+      </Section>
+
+      <Section
+        id="accounts"
+        title="Comptes de diffusion"
+        note="Avant les clés : les étapes, une fois. Ensuite chaque réseau avec le nom exact du compte, son état, et ce qui empêche d’y publier. Les comptes se connectent et se déconnectent chez le service, jamais ici."
+      >
+        <AccountsDemo />
       </Section>
 
       <Section

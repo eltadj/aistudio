@@ -32,6 +32,10 @@ class Publishers:
     def ready(self, provider: str) -> bool:
         return self.fakes is not None or provider in self.openers
 
+    def played(self, provider: str) -> bool:
+        """Nothing really leaves: said on every screen."""
+        return provider not in self.openers and self.fakes is not None
+
     def open(self, provider: str) -> Publisher:
         if provider in self.openers:
             return self.openers[provider]()
