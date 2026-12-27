@@ -42,6 +42,8 @@ def verify(
     given = headers.get("webhook-signature", "").split()
     if not (message_id and timestamp.isascii() and timestamp.isdigit() and given):
         raise BadSignature("The message is not signed")
+    if not _key(secret.get_secret_value()):  # `whsec_` pasted alone: anybody could sign with it
+        raise BadSignature("The message is not signed")
     wanted = signature(secret, message_id, timestamp, body).encode()
     # Every signature is compared, in constant time: a key being replaced signs twice.
     if not any([hmac.compare_digest(wanted, one.encode()) for one in given]):

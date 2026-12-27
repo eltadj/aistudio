@@ -18,10 +18,12 @@ import {
 } from "../media";
 
 // The creator's first evening on the deployed studio, rehearsed (ST-05): tests T0 and T1 of the
-// deployment handoff, then T2, a first episode down to its files (M8), by clicks, on the compiled console and the API and worker in
-// `STUDIO_ENV=prod`. Claude and fal answer from recordings through their real adapters
-// (scripts/recorded_providers.py): the requests are the ones production sends. As on the live
-// studio there is no ElevenLabs and no Modal key: the voices are fal's.
+// deployment handoff, then T2, a first episode down to its files (M8) and to five accounts (D-08),
+// by clicks, on the compiled console and the API and worker in `STUDIO_ENV=prod`. Claude, fal,
+// Buffer and Zernio answer from recordings through their real adapters
+// (scripts/recorded_providers.py, scripts/recorded_networks.py): the requests are the ones
+// production sends, and nothing is published. As on the live studio there is no ElevenLabs and no
+// Modal key: the voices are fal's.
 //
 // It starts from an empty database: outside CI, restart `scripts/e2e_prod.py` between two runs.
 
@@ -74,6 +76,8 @@ interface Budget {
 
 let context: BrowserContext;
 let page: Page;
+/** The first episode, once it is made. */
+let episode: string;
 /** What went wrong without a person seeing it: script errors and refused requests. */
 const problems: string[] = [];
 /** Requests of the page to the object store, another origin. */
@@ -542,6 +546,7 @@ test("T2: a first episode, from an idea to files ready to publish", async () => 
   await page.getByTestId("create-episode").click();
   await expect(page).toHaveURL(/\/e\/[0-9a-f-]{36}/);
   const id = page.url().match(/e\/([0-9a-f-]{36})/)![1]!;
+  episode = id;
 
   await press("Écrire le script");
   await status("script_review");
@@ -591,6 +596,85 @@ test("T2: a first episode, from an idea to files ready to publish", async () => 
   }
 });
 
+/** The card of a network, and what it says of its post. */
+const card = (network: string) =>
+  page.locator(`[data-testid="publication"][data-network="${network}"]`);
+const state = (network: string) => card(network).getByTestId("publication-state");
+const NETWORKS = ["youtube", "facebook", "tiktok", "instagram", "x"];
+
+test("T2: the accounts are those that Buffer and Zernio say, never a played one", async () => {
+  await page.getByTestId("episode-distribute").click();
+  // Nobody was asked yet which accounts there are: the tab leads to where they are read.
+  await page.getByTestId("connect-accounts").click();
+  await expect(page.getByRole("heading", { name: "Comptes de diffusion", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("distribution-played")).toHaveCount(0);
+  await expect(page.getByTestId("service-setup")).toHaveCount(0); // both keys are there
+  await page.getByTestId("check-accounts").click();
+  await expect(page.getByTestId("account")).toHaveCount(NETWORKS.length);
+  await expect(page.getByTestId("network-youtube")).toContainText("Studio Démo");
+  await expect(page.getByTestId("network-tiktok")).toContainText(/studio\.demo/i);
+  await expect(page.getByTestId("service-buffer")).toContainText(/demandes restantes sur/);
+  // A message that Zernio did not sign is refused, on the address it calls in production.
+  const forged = await context.request.post("/api/v1/distribution/webhooks/zernio", {
+    data: { id: "evt-1", type: "post.published" },
+  });
+  expect(forged.status()).toBe(401);
+});
+
+test("T2: the episode goes to its five accounts; Facebook refuses, and is sent again alone", async () => {
+  test.setTimeout(180_000);
+  await rail("Production").click();
+  await page.getByTestId("episode-card").first().click();
+  await page.getByTestId("episode-distribute").click();
+  await expect(page.getByTestId("played")).toHaveCount(0);
+  await page.getByTestId("prepare-cards").click();
+  await expect(page.getByTestId("publication")).toHaveCount(NETWORKS.length);
+  const no = card("youtube").getByRole("radio", { name: "Non" });
+  await no.click();
+  await expect(no).toBeChecked();
+  await card("youtube").getByTestId("publication-visibility").selectOption("private");
+
+  // Claude writes the words of the five networks in one call, at a price said before.
+  await page.getByTestId("write-words").click();
+  await expect(card("youtube").getByTestId("publication-title")).toHaveValue(
+    "Qui a éteint le phare ?",
+    { timeout: 60_000 },
+  );
+
+  // Nothing leaves before this one confirmation, which names every account.
+  await page.getByTestId("review-send").click();
+  const dialog = page.getByTestId("send-dialog");
+  await expect(dialog.getByTestId("send-line")).toHaveCount(NETWORKS.length);
+  await expect(dialog.locator('[data-testid="send-line"][data-network="youtube"]')).toContainText(
+    "Privée",
+  );
+  await dialog.getByRole("button", { name: "Diffuser sur 5 comptes" }).click();
+  await expect(dialog).toBeHidden();
+
+  // Four are online; the refusal of the fifth stops nobody else, and says what to do.
+  for (const network of NETWORKS.filter((n) => n !== "facebook")) {
+    await expect(state(network)).toHaveText("En ligne", { timeout: 90_000 });
+    await expect(card(network).getByTestId("publication-link")).toHaveAttribute("href", /^https:/);
+  }
+  await expect(state("facebook")).toHaveText("Pas parti", { timeout: 90_000 });
+  await expect(card("facebook").getByTestId("publication-problem")).toContainText(
+    "Facebook a refusé la publication",
+  );
+  await expect(page.getByTestId("next-bar")).toContainText("1 envoi vous attend");
+  const online = async () => {
+    const { cards } = await api<{ cards: { network: string; state: string; url: string }[] }>(
+      `/api/v1/episodes/${episode}/distribution`,
+    );
+    return Object.fromEntries(cards.map((c) => [c.network, c.url]));
+  };
+  const before = await online();
+  await card("facebook").getByTestId("retry-publication").click();
+  await expect(state("facebook")).toHaveText("En ligne", { timeout: 90_000 });
+  // Only that one left again: the four others are the same posts.
+  expect({ ...(await online()), facebook: null }).toEqual({ ...before, facebook: null });
+  await expect(page.getByTestId("next-bar")).toContainText("Diffusé sur");
+});
+
 test("T2: the episode is in the accounts too, to the cent", async () => {
   await rail("Coûts").click();
   const report = await api<Report>("/api/v1/costs");
@@ -604,6 +688,10 @@ test("T2: the episode is in the accounts too, to the cent", async () => {
   await expect(page.getByTestId("cost-kpi-production")).toContainText(
     dollars(production.totals.spent_usd),
   );
+  // The words for the networks have their own line, and the networks themselves cost nothing.
+  const words = report.by_space.find((s) => s.key === "distribution")!;
+  expect(words.totals.calls).toBe(1);
+  expect(words.totals.spent_usd).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Rapprocher", exact: true }).click();
   await expect(page.getByTestId("cost-reconcile-result")).toContainText(
     `${billed(report)} appels retrouvés chez fal, 0 corrigé`,

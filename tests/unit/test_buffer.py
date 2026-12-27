@@ -10,6 +10,7 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
+from scripts.recorded_networks import BufferWorld
 from studio_core.distribution.base import MediaSource, Network, Post
 from studio_core.distribution.buffer import (
     BufferMemory,
@@ -24,7 +25,6 @@ from studio_core.errors import (
     DeliveryUncertain,
     QuotaReached,
 )
-from tests.networks import BufferWorld
 from tests.unit.test_distribution_contract import CONFIG, post_for
 
 DATA = bytes(range(256)) * 4000

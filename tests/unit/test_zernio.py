@@ -10,6 +10,7 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
+from scripts.recorded_networks import ZernioWorld, error
 from studio_core.distribution import signed
 from studio_core.distribution.base import MediaSource
 from studio_core.distribution.zernio import ZernioPublisher, message_of, outcome_of
@@ -20,7 +21,6 @@ from studio_core.errors import (
     DeliveryUnavailable,
     DeliveryUncertain,
 )
-from tests.networks import ZernioWorld, error
 from tests.unit.test_distribution_contract import CONFIG, facts, post_for
 
 NOW = datetime(2026, 12, 27, 18, 0, tzinfo=UTC)
@@ -294,3 +294,10 @@ def test_what_a_message_says() -> None:
     assert cut.ref == "post-1" and cut.outcome is None  # cut short: read the post again
     lost = message_of({"id": "3", "type": "account.disconnected", "data": {"object": {"id": "a"}}})
     assert lost.accounts and lost.ref is None
+
+
+def test_a_secret_without_its_key_opens_to_nobody() -> None:
+    """`whsec_` pasted alone decodes to an empty key: a message anybody can sign is refused."""
+    empty = SecretStr("whsec_")
+    with pytest.raises(BadSignature):
+        signed.verify(headers(b"{}", secret=empty), b"{}", empty, now=NOW, max_age_s=300)

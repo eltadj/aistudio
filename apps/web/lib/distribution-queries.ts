@@ -31,7 +31,11 @@ export function useCheckAccounts() {
   return useMutation({
     mutationFn: async (service: string | null) =>
       unwrap(await browserApi.POST("/api/v1/distribution/accounts/check", { body: { service } })),
-    onSuccess: (read) => queryClient.setQueryData(DISTRIBUTION, read),
+    onSuccess: (read) => {
+      queryClient.setQueryData(DISTRIBUTION, read);
+      // Where an episode can go depends on them: its tab, read before, must not say « aucun compte ».
+      void queryClient.invalidateQueries({ predicate: ({ queryKey }) => isCards(queryKey) });
+    },
   });
 }
 
@@ -39,6 +43,7 @@ export function useCheckAccounts() {
 /** Under "episodes": what refreshes an episode refreshes its cards too. */
 export const cardsKey = (episodeId: string) =>
   ["episodes", "one", episodeId, "distribution"] as const;
+const isCards = (key: readonly unknown[]) => key[0] === "episodes" && key[3] === "distribution";
 
 export function useEpisodeDistribution(episodeId: string, enabled = true) {
   return useQuery({

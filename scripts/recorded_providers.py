@@ -508,6 +508,7 @@ def answers_by_schema() -> dict[str, tuple[str, type[BaseModel]]]:
     from studio_core.compiler.comparing import BoardDraft, FilmDraft
     from studio_core.compiler.continuity import SheetDraft
     from studio_core.compiler.lowering import ShotListDraft
+    from studio_core.distribution.words import WordsAnswer
     from studio_core.lab import assist, chat
     from studio_core.ledger.lint.linter import LintVerdict
     from studio_core.perception.judge import JudgeAnswer
@@ -533,6 +534,7 @@ def answers_by_schema() -> dict[str, tuple[str, type[BaseModel]]]:
         "assist.style_guide": assist.StyleGuideAnswer,
         "assist.rank_concepts": assist.RankingAnswer,
         "chat.lab": chat.ChatAnswer,
+        "distribution.texts": WordsAnswer,
     }
     return {
         key: (purpose, model)

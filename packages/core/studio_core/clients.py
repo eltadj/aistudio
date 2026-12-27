@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
+import httpx
+
 from studio_core.assets import ImageEmbedder, ModalEmbedder
 from studio_core.config import (
     DistributionConfig,
@@ -72,14 +76,20 @@ def transcriber(s: Settings, config: SpeechConfig, media: MediaTools) -> Transcr
     return None if s.studio_env == "prod" else FakeTranscriber(media)
 
 
-def open_publishers(s: Settings, config: DistributionConfig) -> Publishers:
-    """Who sends to the networks. Out of production they are played: nothing leaves (ADR 0025)."""
+def open_publishers(
+    s: Settings,
+    config: DistributionConfig,
+    wires: Mapping[str, httpx.AsyncBaseTransport] | None = None,
+) -> Publishers:
+    """Who sends to the networks. Out of production they are played: nothing leaves (ADR 0025).
+    `wires`: recorded answers in place of the network, by service (the production rehearsal)."""
     if s.studio_env != "prod":
         return Publishers(config, fakes=FakeNetworks.demo())
     openers: dict[str, Opener] = {}
+    wires = wires or {}
     if (buffer := s.buffer_api_key) is not None:
         memory = BufferMemory()
-        openers["buffer"] = lambda: BufferPublisher(config, buffer, memory)
+        openers["buffer"] = lambda: BufferPublisher(config, buffer, memory, wires.get("buffer"))
     if (zernio := s.zernio_api_key) is not None:
-        openers["zernio"] = lambda: ZernioPublisher(config, zernio)
+        openers["zernio"] = lambda: ZernioPublisher(config, zernio, wires.get("zernio"))
     return Publishers(config, openers=openers)

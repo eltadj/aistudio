@@ -48,6 +48,9 @@ openssl rand -base64 32   # AUTH_SECRET (Vercel seulement)
 | (portée de `FAL_KEY`) | fal | non | Pour « Rapprocher avec la facturation » sur la page Coûts, la clé doit pouvoir lire la facturation (`billing:usage:read`, préréglage BILLING ou FULL dans le tableau de bord fal). Sans cette portée, les générations marchent et la page l’explique |
 | `ELEVENLABS_API_KEY` | Fly | non | voix d’ElevenLabs en direct ; sans elle, les voix passent par `FAL_KEY` (ADR 0010) |
 | `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` | Fly | non | cohérence d’identité des capsules (DINOv2) ; sans eux, la capsule montre la couverture mais pas l’identité |
+| `BUFFER_API_KEY` | Fly | non | diffusion sur TikTok, Instagram et X (section 8) ; sans elle, la page « Comptes de diffusion » dit quoi faire et rien ne part |
+| `ZERNIO_API_KEY` | Fly | non | diffusion sur YouTube et Facebook (section 8) |
+| `ZERNIO_WEBHOOK_SECRET` | Fly | non | la signature des messages de Zernio ; sans lui, le studio demande lui-même où en est chaque envoi, un peu plus tard |
 | `AGENT_MODELS` | Fly | non | JSON pour changer les modèles Claude par agent ; défauts dans `studio_core/settings.py` |
 | `SENTRY_DSN` | Fly | non | les erreurs imprévues de l’API et du worker, envoyées à Sentry : le type, le message et l’endroit du code, sans requête, ni adresse, ni prompt |
 | `LANGFUSE_HOST`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | Fly | non | le détail des appels à Claude, pour relire ce qui a été demandé et répondu |
@@ -275,7 +278,58 @@ uv run python scripts/smoke_vertical_slice.py --dry-run
 uv run python scripts/smoke_vertical_slice.py
 ```
 
-## 8. En cas de problème
+## 8. Diffuser sur les réseaux
+
+Le studio envoie un épisode publié par deux services gratuits (ADR 0025) : Buffer pour TikTok, Instagram et X,
+Zernio pour YouTube et Facebook. Vous connectez vos comptes chez eux, avec votre propre session : le studio ne voit
+ni mot de passe, ni jeton de réseau. Il lui faut une clé par service.
+
+1. **Vos comptes.** Instagram en compte professionnel « créateur » ; Facebook avec une Page, un profil ne suffit
+   pas ; TikTok reste un compte personnel, ne le convertissez pas.
+2. **Buffer** (offre gratuite, trois comptes) : connectez-y TikTok, Instagram et X. Puis
+   *Settings → API* (`https://publish.buffer.com/settings/api`) : une clé avec les droits `account:read`,
+   `posts:read`, `posts:write`, `assets:read` et `assets:write`, rien de plus.
+3. **Zernio** (offre gratuite, deux comptes, sans carte) : connectez-y votre chaîne YouTube et votre Page
+   Facebook, puis créez une clé d’accès.
+4. **Les clés sur Fly.io**, comme les autres, jamais dans une conversation ni dans le dépôt :
+
+```bash
+fly secrets set BUFFER_API_KEY="…" ZERNIO_API_KEY="…"
+```
+
+5. **Vérifiez** dans le studio : menu du compte, « Comptes de diffusion », « Vérifier les comptes ». Les cinq comptes
+   apparaissent avec leur nom exact. Lire les comptes ne publie rien.
+
+Facultatif, pour apprendre plus vite ce que devient un envoi : dans Zernio, *Webhooks*
+(`https://zernio.com/dashboard/webhooks`), un webhook v2 vers
+`https://<app-fly>.fly.dev/api/v1/distribution/webhooks/zernio`, abonné aux événements des publications
+(`post.…`) et des comptes (`account.…`). Reportez le secret qu’il affiche (`whsec_…`) :
+
+```bash
+fly secrets set ZERNIO_WEBHOOK_SECRET="whsec_…"
+```
+
+**Déconnecter.** Chez Buffer ou Zernio, supprimez la clé ou le compte : au contrôle suivant, le studio le dit et
+retient les envois de ce réseau ; les autres partent.
+
+### Les premiers envois réels, un par un
+
+Rien n’a encore été envoyé pour de vrai : la répétition (`pnpm --filter web e2e:prod`) joue les cinq réseaux sur des
+réponses enregistrées. Chaque essai ci-dessous est gratuit et attend votre accord, un par un. Le studio n’envoie que
+les fichiers d’un épisode publié : choisissez lequel avant chaque essai.
+
+| Ordre | Essai | Visible par | Réussi si |
+|---|---|---|---|
+| 1 | YouTube, visibilité « Privée » | vous seul | le lien revient, la déclaration IA est posée |
+| 2 | Facebook, visibilité « Brouillon » | vous seul | le brouillon est dans la Page, avec sa miniature |
+| 3 | TikTok, compte passé en privé le temps de l’essai | vos abonnés | la vidéo part sans geste de votre part, la déclaration IA est visible |
+| 4 | Instagram, Reel supprimé ensuite sur Instagram | tout le monde, quelques minutes | le lien revient, le cadrage est bon |
+| 5 | X, message supprimé ensuite sur X | tout le monde, quelques minutes | la vidéo passe, avec sa déclaration IA |
+
+L’essai 3 décide de la suite : si TikTok n’accepte pas l’envoi automatique de Buffer, le repli est Post for Me
+(10 $ par mois), avec votre accord. Une publication en ligne ne se retire que depuis son réseau.
+
+## 9. En cas de problème
 
 | Symptôme | Cause probable |
 |---|---|

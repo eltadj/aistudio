@@ -1,5 +1,6 @@
 """Zernio and Buffer as their documentation describes them, in memory (D-04, D-05): the pages the
-adapters read are answered here, never by the network. `trouble` makes one request go wrong."""
+adapters read are answered here, never by the network. `troubles` makes a request go wrong. Read by
+the tests of the adapters and by the production rehearsal (`scripts/e2e_prod.py`, D-08)."""
 
 from __future__ import annotations
 

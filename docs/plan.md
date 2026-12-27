@@ -2962,7 +2962,7 @@ demande au créateur, un par un.
 | D-05 | Buffer : TikTok, Instagram et X | Résultats lus en groupe ; ce qui reste du quota est affiché |
 | D-06 | `PublishWorkflow` : attendre l’heure, contrôler, envoyer, suivre, réconcilier | Le worker s’arrête en plein envoi, reprend, et rien n’est publié deux fois |
 | D-07 | Onglet « Diffusion » de l’épisode | Une carte par destination, une confirmation qui dit tout, relance d’un seul réseau, « À valider » |
-| D-08 | Répétition dans un navigateur sur des réponses enregistrées, puis essais réels | Cinq destinations dont une en échec, relancée seule ; la liste des essais attend l’accord du créateur |
+| D-08 | Répétition dans un navigateur sur des réponses enregistrées, puis essais réels (liste dans `docs/deploy.md`, section 8) | Cinq destinations dont une en échec, relancée seule ; la liste des essais attend l’accord du créateur |
 
 ## 21. Fichier CLAUDE.md pour l’agent de code
 

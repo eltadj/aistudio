@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from pydantic import SecretStr
 
+from scripts.recorded_networks import SERVICE_OF, BufferWorld, ZernioWorld
 from studio_core.config import load_distribution_config
 from studio_core.distribution.base import (
     NETWORKS,
@@ -27,7 +28,6 @@ from studio_core.distribution.fake import FakeNetworks, FakePublisher, Trouble
 from studio_core.distribution.rules import format_of, served_by
 from studio_core.distribution.zernio import ZernioPublisher
 from studio_core.errors import AccessLost, DeliveryRefused, DeliveryUncertain, QuotaReached
-from tests.networks import SERVICE_OF, BufferWorld, ZernioWorld
 
 CONFIG = load_distribution_config(Path(__file__).resolve().parents[2] / "config")
 LONG_AGO = timedelta(minutes=5)

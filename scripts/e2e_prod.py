@@ -4,9 +4,10 @@
 
 Same entry points and settings as the deployed image (`infra/deploy/Dockerfile`, `fly.toml`):
 `STUDIO_ENV=prod` (no fake back end, no dev route), migrations first, then the API and the
-worker in two processes. The keys are those of the live studio: Claude and fal, neither
-ElevenLabs nor Modal. The real adapters build and read the real requests; only the HTTP
-transport is replaced by recorded answers (`scripts/recorded_providers.py`).
+worker in two processes. The keys are those of the live studio, Claude and fal (neither
+ElevenLabs nor Modal), and those of the distribution, Buffer and Zernio. The real adapters build
+and read the real requests; only the HTTP transport is replaced by recorded answers
+(`scripts/recorded_providers.py`, `scripts/recorded_networks.py`): nothing is ever published.
 
 The database (`studio_e2e_prod` on the compose Postgres) is dropped and created at each start:
 a creator's first evening begins with an empty studio. Playwright starts this script and a
@@ -33,6 +34,7 @@ from sqlalchemy.engine import make_url
 if TYPE_CHECKING:
     import httpx
 
+    from studio_core.distribution.publishers import Publishers
     from studio_core.lab.backends import BackendPool
     from studio_core.perception.speech import FalTranscriber
     from studio_core.settings import Settings
@@ -54,6 +56,10 @@ ENV = {
     # Present so that the models are offered, as with the live keys; never sent anywhere.
     "ANTHROPIC_API_KEY": "recorded",
     "FAL_KEY": "recorded",
+    # Those the recorded networks take (`BufferWorld.key`, `ZernioWorld.key`).
+    "BUFFER_API_KEY": "bk-test",
+    "ZERNIO_API_KEY": "zk-test",
+    "ZERNIO_WEBHOOK_SECRET": "whsec_cmVjb3JkZWQ=",
 }
 # Never read from the machine this runs on: a real key must not reach this process.
 UNSET = (
@@ -115,6 +121,30 @@ def recorded_ear(settings: Settings, transport: httpx.AsyncBaseTransport) -> Fal
     )
 
 
+def recorded_networks(settings: Settings) -> Publishers:
+    """Buffer and Zernio on recorded answers. Each process has its own: the API reads the
+    accounts, the worker publishes. Facebook refuses the first post it gets, and takes the next."""
+    from recorded_networks import BufferWorld, ZernioWorld
+
+    from studio_core.clients import open_publishers
+    from studio_core.config import load_distribution_config
+
+    config = load_distribution_config(settings.config_dir)
+    # A post is followed within seconds: nothing else of the delivery changes.
+    delivery = config.delivery.model_copy(
+        update={"retry_s": 1, "first_look_s": 1, "slowest_look_s": 2}
+    )
+    together = config.providers["buffer"].model_copy(update={"together_s": 1})
+    providers = {**config.providers, "buffer": together}
+    buffer, zernio = BufferWorld(), ZernioWorld()
+    zernio.troubles["facebook"] = ["refused"]
+    return open_publishers(
+        settings,
+        config.model_copy(update={"delivery": delivery, "providers": providers}),
+        {"buffer": buffer.transport(), "zernio": zernio.transport()},
+    )
+
+
 async def worker() -> None:
     """`services.worker.main` with the recorded transport."""
     from e2e_api import e2e_llm
@@ -136,7 +166,8 @@ async def worker() -> None:
         asyncio.get_running_loop().add_signal_handler(sig, stop.set)
     try:
         claude = recorded_claude(e2e_llm(), load_llm_config(settings.config_dir))
-        deps = studio_deps(settings, db, S3ObjectStore.from_settings(settings), llm=claude)
+        store = S3ObjectStore.from_settings(settings)
+        deps = studio_deps(settings, db, store, llm=claude, publishers=recorded_networks(settings))
         assert deps.media is not None
         fal = RecordedFal(deps.backends.registry, deps.media, journal=journal())
         deps = dataclasses.replace(
@@ -150,7 +181,7 @@ async def worker() -> None:
 
 
 def api(host: str, port: int) -> None:
-    """`services.api.main` with Claude's and fal's recorded answers."""
+    """`services.api.main` with the recorded answers of Claude, fal, Buffer and Zernio."""
     import httpx
     import uvicorn
     from e2e_api import e2e_llm
@@ -168,7 +199,8 @@ def api(host: str, port: int) -> None:
     media = MediaTools(load_assets_config(settings.config_dir).media)
     fal = RecordedFal(load_capabilities(settings.config_dir), media, journal=journal())
     platform = FalPlatform(settings.fal_key, client=httpx.AsyncClient(transport=fal))
-    app = create_app(assist_llm=claude, fal_platform=platform)
+    networks = recorded_networks(settings)
+    app = create_app(assist_llm=claude, fal_platform=platform, publishers=networks)
     uvicorn.run(app, host=host, port=port, log_level="info")
 
 
