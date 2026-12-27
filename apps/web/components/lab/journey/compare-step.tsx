@@ -17,8 +17,8 @@ import { type PointerEvent, useRef, useState } from "react";
 import { Zoomable } from "@/components/media/zoomable";
 import { Button } from "@/components/ui/button";
 import { assetContentUrl } from "@/lib/browser-api";
-import { versionValues } from "@/lib/image-model";
-import { useImageModel } from "@/lib/image-model-queries";
+import { versionValues } from "@/lib/studio-model";
+import { useImageModel } from "@/lib/studio-model-queries";
 import { COMPARE_MIN, editSpec } from "@/lib/journey";
 import {
   type Generation,
@@ -38,7 +38,7 @@ import {
 import { clampZoom, nextZoom } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { useViewer } from "@/lib/viewer";
-import { ImageModelButton } from "../image-model";
+import { ImageModelButton } from "../studio-model";
 import { LaunchButton } from "../launch-button";
 
 export interface CompareItem {

@@ -15,6 +15,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo } from "react";
 import { useFrame } from "@/components/frame/frame-provider";
 import { LineageFold, Origin } from "@/components/lab/origin";
+import { VideoModelButton } from "@/components/lab/studio-model";
 import { MediaCard } from "@/components/media/media-card";
 import { Zoomable } from "@/components/media/zoomable";
 import { useScreenContext } from "@/components/selection-provider";
@@ -33,6 +34,7 @@ import {
   shotHref,
   shotNumber,
   shownTake,
+  remadeBy,
   startsFrom,
   takeWorking,
   theClip,
@@ -360,12 +362,18 @@ function ShotWorkspace({
                 </p>
               )}
             </div>
+            {!readOnly && (
+              <span className="ml-auto">
+                <VideoModelButton />
+              </span>
+            )}
             {filming && !readOnly && idle && takes.length > 0 && (
               <ChangeRequest
                 episodeId={episode.id}
                 step="clips"
                 shots={ids}
                 title={`Que changer dans ${theClip(clip.unit.key)} ?`}
+                hint={remadeBy(clip)}
                 placeholder="Laissez vide pour une autre prise du même clip."
                 label="Refaire le clip"
                 testId="redo-clip"

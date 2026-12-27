@@ -121,6 +121,11 @@ async def takes_out(
     ):
         origins[generation_id] = exploration
     config = deps.qc.verdict if deps.qc else None
+    registry = deps.backends.registry
+
+    def named(backend_id: str) -> str:
+        caps = registry.get(backend_id) if backend_id in registry else None
+        return (caps.label if caps else None) or backend_id
 
     def sure(x: models.Defect) -> bool:
         return config is None or x.origin == "human" or counts(x.code, x.confidence, config)
@@ -137,6 +142,7 @@ async def takes_out(
             repairs=repairs.get(t.id),
             origin=origins.get(t.generation_id),
             kept_by=kept.get(t.id) if t.status == "accepted" else None,
+            model=named(made[t.generation_id].backend_id),
         )
         for t in takes
     ]

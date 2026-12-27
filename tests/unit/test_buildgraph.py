@@ -14,7 +14,8 @@ from studio_core.ir.shot import ShotIR
 from studio_core.providers.registry import load_capabilities
 from tests.factories import ref_item, shot
 
-MODEL = load_capabilities(Path(__file__).resolve().parents[2] / "config").get("fal.muse-video-2")
+MODELS = load_capabilities(Path(__file__).resolve().parents[2] / "config")
+MODEL, HEYGEN = MODELS.get("fal.muse-video-2"), MODELS.get("fal.heygen-video-1")
 REFS = [SpecReference(item=ref_item("image", 0), source="auto", scope="canonical")]
 
 
@@ -70,6 +71,16 @@ def test_the_key_of_a_clip_is_what_its_model_receives() -> None:
         update={"item": REFS[0].item.model_copy(update={"asset_id": uuid.uuid4()})}
     )
     assert node(saying(1, "One."), refs=same_file).key == clip.key
+    # What the model was set to is sent too (ST-51).
+    unit = GenerationUnitIR(
+        unit_id="ep14.uA", shot_ids=["ep14.sh01"], duration_s=10, aspect="9:16", shots=[shot(1)]
+    )
+    plain, fine = (
+        emit(unit, REFS, HEYGEN, planner_version="rules-1", manner=manner)
+        for manner in (None, {"resolution": "1080p"})
+    )
+    assert fine.params == {**plain.params, "resolution": "1080p"}
+    assert unit_node(plain, "m", []).key != unit_node(fine, "m", []).key
     # Another file, another order, another word: another clip.
     other = SpecReference(item=ref_item("image", 2), source="auto", scope="canonical")
     assert node(saying(1, "One."), refs=[other]).key != clip.key

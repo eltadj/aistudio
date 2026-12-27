@@ -5,8 +5,8 @@ import { type ReactNode, useState } from "react";
 import { AudioPlayer } from "@/components/media/audio-player";
 import { CostChip } from "@/components/studio/cost-chip";
 import { Button } from "@/components/ui/button";
-import { versionValues } from "@/lib/image-model";
-import { useImageModel } from "@/lib/image-model-queries";
+import { versionValues } from "@/lib/studio-model";
+import { useImageModel } from "@/lib/studio-model-queries";
 import {
   type Generation,
   type GenerationOutput,
@@ -23,7 +23,7 @@ import {
   useLaunch,
 } from "@/lib/lab-queries";
 import { cn } from "@/lib/utils";
-import { ImageModelButton } from "./image-model";
+import { ImageModelButton } from "./studio-model";
 import { LaunchButton } from "./launch-button";
 import { CopyHash, LineageFold, Origin } from "./origin";
 

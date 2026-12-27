@@ -2,12 +2,14 @@
 
 import { Check, RefreshCw, X } from "lucide-react";
 import { useMemo } from "react";
+import { VideoModelButton } from "@/components/lab/studio-model";
 import { Button } from "@/components/ui/button";
 import {
   type Episode,
   type Take,
   isClosed,
   listNames,
+  remadeBy,
   shownTake,
   takeWorking,
   theClip,
@@ -21,6 +23,7 @@ import {
 } from "@/lib/episode-queries";
 import { isClean } from "@/lib/quality";
 import { takeFilms } from "@/lib/reading";
+import { shortName } from "@/lib/studio-model";
 import { useViewer } from "@/lib/viewer";
 import { ChangeRequest } from "./change-request";
 import { ClipCard } from "./clip-card";
@@ -97,10 +100,14 @@ export function ClipsTab({ episode }: { episode: Episode }) {
   return (
     <div className="flex flex-col gap-4">
       {query.data.models.length > 0 && (
-        <p className="text-sm text-ink-muted" data-testid="clips-model">
-          {clips.length} clip{clips.length > 1 ? "s" : ""} avec {listNames(query.data.models)}, son
-          compris. Chacun part de l’image validée de son plan.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-ink-muted" data-testid="clips-model">
+            {clips.length} clip{clips.length > 1 ? "s" : ""} avec{" "}
+            {listNames(query.data.models.map(shortName))}, son compris. Chacun part de l’image
+            validée de son plan.
+          </p>
+          {!readOnly && <VideoModelButton />}
+        </div>
       )}
       {(review.error ?? judge.error) && (
         <p role="alert" className="text-sm text-danger">
@@ -150,6 +157,7 @@ export function ClipsTab({ episode }: { episode: Episode }) {
                       step="clips"
                       shots={ids}
                       title={`Que changer dans ${theClip(clip.unit.key)} ?`}
+                      hint={remadeBy(clip)}
                       placeholder="Laissez vide pour une autre prise du même clip."
                       label="Refaire le clip"
                       testId="redo-clip"

@@ -616,15 +616,18 @@ test("T3: the video models are tried on the real requests, and the cheap one fil
   const panel = page.getByTestId("model-trials");
   // Seedance is there, six times dearer: it is said, and it is not ticked.
   await expect(panel.getByRole("checkbox", { name: "Essayer Muse Video 2" })).toBeChecked();
+  await expect(panel.getByRole("checkbox", { name: "Essayer HeyGen Video 1" })).toBeChecked();
   await expect(panel.getByRole("checkbox", { name: "Essayer Seedance 2.5" })).not.toBeChecked();
   await expect(panel).toContainText("6 fois plus cher : jamais choisi tout seul");
   await panel.getByTestId("launch-trials").click();
   const confirm = panel.getByRole("button", { name: /^Confirmer/ });
-  await expect(confirm).toBeVisible(); // six clips cost more than a dollar
+  await expect(confirm).toBeVisible(); // six clips of each cost more than a dollar
   await confirm.click();
   await expect(panel).not.toHaveAttribute("data-running", "0");
   await expect(panel).toHaveAttribute("data-running", "0", { timeout: 150_000 });
-  await expect(panel.locator('[data-testid="trial-verdict"][data-status="judged"]')).toHaveCount(6);
+  await expect(panel.locator('[data-testid="trial-verdict"][data-status="judged"]')).toHaveCount(
+    12,
+  );
   await expect(panel.getByTestId("who-films")).toContainText(
     "Muse Video 2 (fal) filme tous vos plans.",
   );
@@ -633,4 +636,13 @@ test("T3: the video models are tried on the real requests, and the cheap one fil
   expect(report.totals.reserved_usd).toBe(0);
   const budget = await api<Budget>("/api/v1/budget");
   expect(budget.daily.spent_usd).toBeCloseTo(report.totals.spent_usd, 4);
+
+  // What a person chooses comes before what the trials say (ST-51).
+  await page.getByRole("banner").getByTestId("video-model").click();
+  await page
+    .getByTestId("video-model-menu")
+    .getByRole("radio", { name: /HeyGen Video 1/ })
+    .click();
+  await page.keyboard.press("Escape");
+  await expect(panel.getByTestId("who-films")).toContainText("Vous avez choisi HeyGen Video 1");
 });

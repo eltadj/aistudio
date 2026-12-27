@@ -52,6 +52,11 @@ describe("whoFilms", () => {
     );
   });
 
+  it("says that a person's choice comes first", () => {
+    const told = whoFilms(trials([MUSE, NEW], [shot("Un visage", "Muse Video 2")]), "Nouveau venu");
+    expect(told).toContain("Vous avez choisi Nouveau venu : il filme tous vos prochains plans.");
+  });
+
   it("names who films what", () => {
     const told = whoFilms(
       trials(

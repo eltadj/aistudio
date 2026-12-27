@@ -5,7 +5,7 @@ import { Sparkles } from "lucide-react";
 import { PromptView } from "@/components/prompt/prompt-view";
 import { CostChip } from "@/components/studio/cost-chip";
 import type { CardDecision, ChatMessage } from "@/lib/chat";
-import type { Manner } from "@/lib/image-model";
+import type { Manner } from "@/lib/studio-model";
 import type { Model } from "@/lib/lab";
 import { AutopilotCardView } from "./autopilot-card";
 import { ComparisonCardView, GenerationCardView, type ResultFor, type SrcFor } from "./chat-cards";

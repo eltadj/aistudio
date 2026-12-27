@@ -6,7 +6,7 @@ export const E2E_ALLOWED_EMAIL = "creator@example.com";
 // Shared by Next (mints the token) and the API (verifies it). Test value only.
 const API_JWT_SECRET = "e2e-api-jwt-secret-not-for-production-0123456789";
 
-const STUDIO_WIDE = ["**/image-model.spec.ts"];
+const STUDIO_WIDE = ["**/image-model.spec.ts", "**/video-model.spec.ts"];
 // Captures run in the Playwright Docker image (playwright.visual.config.ts), the production
 // rehearsal on the compiled console (playwright.prod.config.ts).
 const ELSEWHERE = ["visual/**", "production/**"];
@@ -38,7 +38,7 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
     // What these change holds for the whole studio: alone, once the other specs are done.
-    // Alone from the start: `playwright test --no-deps image-model`.
+    // Alone from the start: `playwright test --no-deps image-model video-model`.
     {
       name: "studio-wide",
       testMatch: STUDIO_WIDE,

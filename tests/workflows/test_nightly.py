@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import uuid
 from decimal import Decimal
+from itertools import product
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -57,7 +58,8 @@ async def test_a_night_reads_the_decisions(desk: Desk, temporal_client: Client) 
 async def test_a_night_tries_the_models_a_person_allows(
     desk: Desk, temporal_client: Client
 ) -> None:
-    """M9-07: each trial shot is filmed, a few at once, judged, and the marks are written."""
+    """M9-07: each trial shot is filmed by each model, a few at once, judged, and the marks are
+    written."""
     judge_all_right(desk)
     async with desk.deps.db.session() as s:
         await desk.deps.trials().set_night(s, Decimal(5), by="creator@example.com")
@@ -77,8 +79,10 @@ async def test_a_night_tries_the_models_a_person_allows(
     async with desk.deps.db.session() as s:
         trials = list(await s.scalars(select(models.ModelTrial)))
         marks = list(await s.scalars(select(models.ModelEval)))
+    filming = [m.backend_id for m in desk.deps.backends.usable("video")]
     shots = desk.deps.trials().canaries.set.clips
-    assert sorted(t.canary for t in trials) == sorted(shots)
+    assert len(filming) == 2
+    assert sorted((t.backend_id, t.canary) for t in trials) == sorted(product(filming, shots))
     assert {(t.status, t.is_right) for t in trials} == {("judged", True)}
     assert {(m.metric, m.value, m.n) for m in marks} == {(CANARY, 1.0, 1)}
 

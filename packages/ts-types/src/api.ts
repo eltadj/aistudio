@@ -728,7 +728,7 @@ export interface paths {
         get?: never;
         /**
          * Change Card Model
-         * @description The images of a card by another model, or at another quality: planned and priced again,
+         * @description What a card proposes by another model, or at another quality: planned and priced again,
          *     nothing is launched. 409 once the card was launched.
          */
         put: operations["change_card_model_api_v1_chat_messages__message_id__cards__card_index__model_put"];
@@ -3045,6 +3045,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/video-model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Video Model
+         * @description The model that films from now on, and the settings each model keeps.
+         */
+        get: operations["get_video_model_api_v1_video_model_get"];
+        /**
+         * Choose Video Model
+         * @description Another model, or other settings of it, or the studio's own choice again: what is launched
+         *     next uses it, everywhere. A clip already filmed keeps its model until it is made again.
+         */
+        put: operations["choose_video_model_api_v1_video_model_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/voices": {
         parameters: {
             query?: never;
@@ -4479,7 +4504,7 @@ export interface components {
         };
         /**
          * ChatModelIn
-         * @description The model of a card's images, chosen by a person before launching it (ST-35).
+         * @description The model of a card, chosen by a person before launching it (ST-35, ST-51).
          */
         ChatModelIn: {
             /** Backend Id */
@@ -8477,9 +8502,17 @@ export interface components {
         /**
          * NextTakeOut
          * @description What filming a clip now would send. A clip already filmed keeps the request it was made
-         *     from (`UnitOut.references`); its next take is asked the way clips are asked for now.
+         *     from (`UnitOut.references`); its next take is asked the way clips are asked for now, of the
+         *     model in force.
          */
         NextTakeOut: {
+            /** Duration S */
+            duration_s: number;
+            /**
+             * Model
+             * @description The video model that would film it, by its name
+             */
+            model: string;
             /** Problems */
             problems: components["schemas"]["ReferenceProblemOut"][];
             /** References */
@@ -10108,7 +10141,7 @@ export interface components {
             sets: components["schemas"]["SheetSetRequest"][];
             /**
              * Video Backend Id
-             * @description For the sets of clips; default: the first
+             * @description For the sets of clips; default: the video model of the studio
              */
             video_backend_id?: string | null;
         };
@@ -10170,7 +10203,7 @@ export interface components {
             sets: components["schemas"]["SheetSetRequest"][];
             /**
              * Video Backend Id
-             * @description For the sets of clips; default: the first
+             * @description For the sets of clips; default: the video model of the studio
              */
             video_backend_id?: string | null;
         };
@@ -11388,6 +11421,11 @@ export interface components {
             instruction: string;
             /** Kept By */
             kept_by: ("person" | "studio") | null;
+            /**
+             * Model
+             * @description What made it, by its name: a clip may change model
+             */
+            model: string;
             /** Operator */
             operator: string;
             /** Parent Take Id */
@@ -11871,6 +11909,47 @@ export interface components {
             release?: string | null;
             /** Version */
             version: string;
+        };
+        /** VideoModelIn */
+        VideoModelIn: {
+            /**
+             * Backend Id
+             * @description null: the studio chooses again (« Au choix du studio »)
+             */
+            backend_id: string | null;
+            /**
+             * Params
+             * @description How it works: its definition… What is left out stays
+             * @default {}
+             */
+            params: {
+                [key: string]: string | number | boolean;
+            };
+        };
+        /**
+         * VideoModelOut
+         * @description The model that films from now on, in the whole studio (ADR 0024).
+         */
+        VideoModelOut: {
+            /**
+             * Backend Id
+             * @description In force in the Lab, whoever chose it; null: no video model can run here
+             */
+            backend_id: string | null;
+            /**
+             * Chosen
+             * @description By a person: it films the clips of episodes too. Else each clip goes to the model the trials recommend
+             */
+            chosen: boolean;
+            /**
+             * Params
+             * @description The settings each model keeps, by back end
+             */
+            params: {
+                [key: string]: {
+                    [key: string]: string | number | boolean;
+                };
+            };
         };
         /** VoiceBriefIn */
         VoiceBriefIn: {
@@ -20316,6 +20395,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_video_model_api_v1_video_model_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoModelOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    choose_video_model_api_v1_video_model_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VideoModelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoModelOut"];
                 };
             };
             /** @description Client error */

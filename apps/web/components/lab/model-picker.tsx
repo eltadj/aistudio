@@ -10,7 +10,7 @@ import {
   paramError,
   paramsFor,
 } from "@/lib/lab";
-import { valueLabel } from "@/lib/image-model";
+import { valueLabel } from "@/lib/studio-model";
 import { cn } from "@/lib/utils";
 
 const FIELD =

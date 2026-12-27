@@ -34,6 +34,7 @@ import {
   waitLabel,
   withSummary,
   workTab,
+  remadeBy,
   startsFrom,
 } from "./episode";
 import type { ReferenceOverride } from "./lab";
@@ -351,6 +352,17 @@ describe("what the next take of a clip starts from", () => {
     expect(startsFrom(sent("identity", "location_plate", "voice"))).toBe(0);
     expect(startsFrom(sent("keyframe", "voice"))).toBe(1);
     expect(startsFrom(sent("continuity", "keyframe", "keyframe"))).toBe(2);
+  });
+
+  it("is said when another model films it", () => {
+    const clip = (model: string) => ({
+      model: "HeyGen Video 1 (fal)",
+      next: { ...sent("keyframe"), model, duration_s: 4 },
+    });
+    expect(remadeBy(clip("HeyGen Video 1 (fal)"))).toBeUndefined();
+    expect(remadeBy(clip("Muse Video 2 (fal)"))).toMatch(
+      /^Cette fois, c’est Muse Video 2 qui filme, en 4\ss\. Les prises déjà faites restent\.$/,
+    );
   });
 });
 

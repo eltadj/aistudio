@@ -30,6 +30,7 @@ import {
   trialText,
   whoFilms,
 } from "@/lib/model-trials";
+import { useModelChoice } from "@/lib/studio-model-queries";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useViewer } from "@/lib/viewer";
@@ -48,6 +49,8 @@ export function ModelTrialsPanel() {
   const night = useNightBudget();
   const [picked, setPicked] = useState<string[] | null>(null);
   const data = trials.data;
+  const choice = useModelChoice("video").data;
+  const byHand = choice?.chosen ? data?.models.find((m) => m.id === choice.backend_id) : null;
   const chosen = picked ?? (data ? toTry(data.models) : []);
   const estimate = useTrialsEstimate(chosen, Boolean(data?.ready));
   if (!data) {
@@ -64,6 +67,7 @@ export function ModelTrialsPanel() {
   return (
     <ModelTrialsSection
       trials={data}
+      byHand={byHand?.name ?? null}
       picked={chosen}
       onPick={setPicked}
       estimate={estimate}
@@ -92,6 +96,7 @@ export function ModelTrialsPanel() {
 
 export function ModelTrialsSection({
   trials,
+  byHand = null,
   picked,
   onPick,
   estimate,
@@ -104,6 +109,8 @@ export function ModelTrialsSection({
   id = "quality",
 }: {
   trials: ModelTrials;
+  /** The model a person chose for every video: it comes before what the trials say. */
+  byHand?: string | null;
   picked: readonly string[];
   onPick: (models: string[]) => void;
   estimate: Pick<UseQueryResult<Estimate>, "data" | "isFetching" | "isError" | "error">;
@@ -139,7 +146,7 @@ export function ModelTrialsSection({
           Quel modèle de vidéo filme le mieux ?
         </h2>
         <p className="mt-1 max-w-2xl text-sm text-ink-muted" data-testid="who-films">
-          {whoFilms(trials)}
+          {whoFilms(trials, byHand)}
         </p>
         <p className="mt-1 max-w-2xl text-sm text-ink-muted">
           Le studio compare vos décisions et des clips d’essai : les {shots.length} mêmes plans de{" "}

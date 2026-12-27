@@ -112,7 +112,7 @@ models:
     poll_interval_s: 15
     timeout_s: 1800 # no published render time; generous on purpose
     secret: FAL_KEY
-    params:
+    params: &heygen_params
       duration:
         { type: int, min: 5, max: 15, default: 6, label: "Durée (s)", operators: [generate] }
       ratio:
@@ -121,7 +121,7 @@ models:
         default: "9:16"
         label: "Format"
         operators: [generate]
-      resolution: &heygen_resolution
+      resolution:
         type: enum
         values: ["480p", "768p", "1080p", "2k"]
         value_labels: { 480p: "480p, brouillon", 768p: "768p", 1080p: "1080p", 2k: "2K" }
@@ -130,7 +130,7 @@ models:
         operators: [generate]
       # The studio writes the whole shot, down to what must not change: what a model adds of its
       # own could contradict it. Its provider rewrites by default (« turbo »).
-      enhancement: &heygen_enhancement
+      enhancement:
         type: enum
         values: ["disabled", "turbo", "quality", "ultraquality"]
         value_labels:
@@ -331,6 +331,28 @@ models:
     concurrency: 8
     poll_interval_s: 0.01
     params: *video_params
+
+  # A second video model, to change models without paying (ST-51): new videos only, five seconds
+  # at least and settings of its own, like HeyGen Video 1.
+  fake.video-fine:
+    kind: video
+    adapter: studio_core.providers.fake:FakeVideoBackend
+    max_ref_images: 9
+    max_ref_videos: 3
+    max_ref_audios: 3
+    duration_s: { min: 5, max: 15 }
+    ratios: ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"]
+    fps: 24
+    supports:
+      first_frame_param: true
+      seed: true
+      audio_out: true
+      reference_videos: true
+    prompt_dialect: muse_video
+    cost_usd_per_s: 0.0
+    concurrency: 8
+    poll_interval_s: 0.01
+    params: *heygen_params
 
   fake.image:
     kind: image

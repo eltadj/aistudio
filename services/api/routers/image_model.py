@@ -15,8 +15,7 @@ router = APIRouter(tags=["capabilities"], dependencies=[Depends(require_user)])
 @router.get("/image-model", response_model=ImageModelOut)
 async def get_image_model(request: Request, session: SessionDep) -> ImageModelOut:
     """The model that makes images from now on, and the settings each model keeps."""
-    chosen, every = await ImageModels(session, request.app.state.backends).choices()
-    return ImageModelOut.of(chosen, every)
+    return ImageModelOut.of(await ImageModels(session, request.app.state.backends).choices())
 
 
 @router.put("/image-model", response_model=ImageModelOut)
@@ -26,6 +25,4 @@ async def choose_image_model(
     """Another model, or other settings of it: what is launched next uses them, everywhere.
     What is already made or launched does not change."""
     service = ImageModels(session, request.app.state.backends)
-    await service.choose(body.backend_id, body.params, by=user)
-    chosen, every = await service.choices()
-    return ImageModelOut.of(chosen, every)
+    return ImageModelOut.of(await service.choose(body.backend_id, body.params, by=user))

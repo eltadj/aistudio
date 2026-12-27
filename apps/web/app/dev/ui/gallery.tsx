@@ -48,7 +48,7 @@ import {
 import { ContinuityDemo } from "./continuity-demo";
 import { ReviewDemo } from "./review-demo";
 import { ChatCardStatesDemo, ChatConversationDemo } from "./chat-demo";
-import { ImageModelDemo } from "./image-model-demo";
+import { StudioModelDemo, VideoModelDemo } from "./studio-model-demo";
 import {
   ExplorationCardsDemo,
   GenerationGroupsDemo,
@@ -555,10 +555,18 @@ export function Gallery() {
 
       <Section
         id="image-model"
-        title="ImageModelMenu"
+        title="StudioModelMenu"
         note="Le modèle des images, le même pour tout le studio, et sa qualité ; le prix d’une image à chaque choix."
       >
-        <ImageModelDemo />
+        <StudioModelDemo />
+      </Section>
+
+      <Section
+        id="video-model"
+        title="StudioModelMenu, vidéos"
+        note="Le modèle des vidéos : celui que vous choisissez, partout, ou « Au choix du studio » ; le prix d’un clip de 5 s à chaque choix."
+      >
+        <VideoModelDemo />
       </Section>
 
       <Section

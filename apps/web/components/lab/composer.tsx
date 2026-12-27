@@ -7,8 +7,6 @@ import { useCallback, useMemo, useState } from "react";
 import { PromptEditor } from "@/components/prompt/prompt-editor";
 import { Button } from "@/components/ui/button";
 import { framedLike } from "@/lib/animate";
-import { type Manner, fitting, imageModelSummary } from "@/lib/image-model";
-import { useImageModel } from "@/lib/image-model-queries";
 import {
   COMPOSER_MEDIA,
   type ComposerMedia,
@@ -18,7 +16,6 @@ import {
   type ReferenceOverride,
   defaultValues,
   lostTags,
-  modelLabel,
   modelsOf,
   referenceMedia,
   specDraft,
@@ -37,6 +34,8 @@ import {
 } from "@/lib/lab-queries";
 import type { FirstFrame } from "@/lib/opening";
 import { emptyPromptDoc, isEmptyPrompt, toApiPromptDoc } from "@/lib/prompt-doc";
+import { fitting, modelSummary } from "@/lib/studio-model";
+import { useStudioModel } from "@/lib/studio-model-queries";
 import { uploadFile } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 import { type WardrobeChoice, withOutfit } from "@/lib/wardrobe";
@@ -123,7 +122,6 @@ export function OutfitSelect({
 }
 
 const NONE: readonly Model[] = [];
-const NOTHING: Manner = {};
 
 /**
  * The composer of an exploration (docs/plan.md 17.5, S4): the prompt with its mentions, the
@@ -168,7 +166,6 @@ export function Composer({
 }) {
   const [prompt, setPrompt] = useState<PromptDoc>(() => initialPrompt ?? emptyPromptDoc());
   const [media, setMedia] = useState<ComposerMedia>(initialMedia);
-  const [backendId, setBackendId] = useState<string | null>(null);
   const [changed, setChanged] = useState<Record<string, ParamValue>>({});
   const [camera, setCamera] = useState<string | null>(null);
   const [outfits, setOutfits] = useState<Record<string, string>>(() => ({ ...initialOutfits }));
@@ -194,13 +191,11 @@ export function Composer({
     [capabilities.data],
   );
   const wording = COMPOSER_MEDIA.find((m) => m.value === media)!;
-  // An image is made by the studio's image model, chosen here or anywhere else (ST-35).
-  const images = useImageModel(capabilities.data ?? NONE, OPERATOR);
+  // Made by the studio's model for images, or for videos, chosen here or anywhere else (ST-35,
+  // ST-51).
   const still = media === "image";
-  const model = still
-    ? images.model
-    : (models.find((m) => m.backend_id === backendId) ?? models[0] ?? null);
-  const manner = still ? images.manner : NOTHING;
+  const studio = useStudioModel(media, capabilities.data ?? NONE, OPERATOR);
+  const { model, manner } = studio;
   const values = useMemo(
     () =>
       model
@@ -297,7 +292,7 @@ export function Composer({
 
   const summary = model
     ? [
-        still ? imageModelSummary(model, manner) : modelLabel(model),
+        modelSummary(model, manner),
         media === "video" ? videoSummary(values) : (values.ratio ?? values.size),
         media === "image" && Number(values.n_outputs) > 1 ? `${values.n_outputs} images` : null,
       ]
@@ -320,14 +315,10 @@ export function Composer({
             cameraPresets={presets.data ?? []}
             cameraPreset={camera}
             disabled={disabled}
-            onModel={(id) => {
-              if (still) return images.choose(id);
-              setBackendId(id);
-              setChanged({});
-            }}
+            onModel={studio.choose}
             onValue={(name, value) =>
               name in manner
-                ? images.set(name, value)
+                ? studio.set(name, value)
                 : setChanged((c) => ({ ...c, [name]: value }))
             }
             onCameraPreset={setCamera}
@@ -377,7 +368,6 @@ export function Composer({
             disabled={disabled}
             onChange={(m) => {
               setMedia(m);
-              setBackendId(null);
               setChanged({});
             }}
           />

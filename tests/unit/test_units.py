@@ -7,7 +7,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from studio_core.compiler.units import cast_of, group_units, unit_key
+from studio_core.compiler.units import cast_of, fitted, group_units, unit_key
 from studio_core.config import UnitsConfig
 from studio_core.errors import InvalidInput
 from studio_core.ir import DialogueLine, EntityRef, Placement, ShotIR, StoryTime
@@ -148,6 +148,16 @@ def test_each_shot_has_its_own_clip_but_those_filmed_together() -> None:
     assert ids(made) == [[1], [2], [3], [4], [5]] and {u.duration_s for u in made} == {4}
     filmed = [["ep14.sh02", "ep14.sh03", "ep14.sh04"]]
     assert ids(group_units(shots, MUSE, alone, aspect="9:16", keep=filmed)) == [[1], [2, 3, 4], [5]]
+
+
+def test_a_clip_lasts_what_its_model_can_make() -> None:
+    """ST-51: the same shots, by another model: its own shortest clip, cut at the edit; the shots
+    stay together."""
+    [unit] = group_units([one(1, MIRA, seconds=2.4)], MUSE, UnitsConfig(max_shots=1), aspect="9:16")
+    heygen = DurationRange(min=5, max=15)
+    assert (unit.duration_s, fitted(unit, heygen).duration_s) == (4, 5)
+    assert fitted(unit, heygen).shots == unit.shots
+    assert fitted(fitted(unit, heygen), MUSE) == unit
 
 
 def test_unit_keys_go_on_after_z() -> None:

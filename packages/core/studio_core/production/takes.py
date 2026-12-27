@@ -29,7 +29,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from studio_core.assets import AssetService
 from studio_core.buildgraph import BuildGraph, last_frame_node
-from studio_core.compiler.references import opens_on_key_images
 from studio_core.config import TakesConfig, VerdictConfig
 from studio_core.db import models
 from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound
@@ -42,7 +41,7 @@ from studio_core.logging import get_logger
 from studio_core.media import MediaTools
 from studio_core.perception.speech import Transcriber
 from studio_core.perception.verdict import Report, audited, blocks
-from studio_core.production.compile import CompiledUnit, EpisodeCompiler, planner_of
+from studio_core.production.compile import CompiledUnit, EpisodeCompiler
 from studio_core.production.perceive import price_of_hearing
 from studio_core.production.pictures import output_files
 from studio_core.production.recipe import Recipe
@@ -215,7 +214,8 @@ class TakeService:
     ) -> ClipLaunch:
         """What a launch would make. Without `unit_ids`: every clip that has none for its request
         of the moment. With them: these, again. A clip under way is left alone. `only_ready` skips
-        those that lack a reference instead of refusing."""
+        those that lack a reference instead of refusing. A clip made again is asked for as clips
+        are now, of the model in force (`renewed`)."""
         compiled = await self.compiler.compile(episode_id)
         known = await self.of_units([c.row.id for c in compiled])
         if unit_ids is not None and (unknown := set(unit_ids) - {c.row.id for c in compiled}):
@@ -235,11 +235,12 @@ class TakeService:
                     continue
             elif clip.row.id not in unit_ids:
                 continue
-            if clip.plan.blocking and only_ready:
+            asked = await self.compiler.renewed(clip)
+            if asked.plan.blocking and only_ready:
                 continue
-            if clip.plan.blocking:
+            if asked.plan.blocking:
                 raise InvalidInput(BLOCKED, field="references", unit_id=str(clip.row.id))
-            clips.append(clip)
+            clips.append(asked)
         priced = [
             await self.generations.price(self.compiler.asked(c.spec, instruction)) for c in clips
         ]
@@ -254,10 +255,11 @@ class TakeService:
         status = {row.key: row.status for row in rows}
         known = await self.of_units([c.row.id for c in asked.clips])
         for planned in asked.clips:
-            # Filmed again, a clip is asked for the way clips are now: for the same price, since
-            # images sent are free, and the versions there are keep their own request (ST-37).
-            old = not opens_on_key_images(planner_of(planned.row))
-            clip = await self.compiler.compile_unit(planned.row.id, renew=True) if old else planned
+            # Filmed again, a clip is asked for the way clips are now, of the model in force: its
+            # request changes, and the versions there are keep their own (ST-37, ST-51).
+            clip = planned
+            if not planned.written:
+                clip = await self.compiler.compile_unit(planned.row.id, renew=True)
             before = clip.unit.previous_unit_id
             seen = any(t.cache_key == clip.row.cache_key for t in known[clip.row.id])
             if before is None or status.get(before) == "approved" or seen:
@@ -407,6 +409,10 @@ class TakeService:
         if clip is None:  # pragma: no cover - a stored take has a clip
             raise InvalidStateTransition(f"take {take_id} has no clip")
         unit = GenerationUnitIR.model_validate(owner.unit.unit_ir)
+        spec = (await self.generations.get(take.generation_id)).spec
+        if take.recipe is None and (seconds := (spec.get("params") or {}).get("duration")):
+            # As long as it was asked for: another model may film the clip since (ST-51).
+            unit = unit.model_copy(update={"duration_s": seconds})
         return ToPerceive(take.id, owner.episode.id, clip, unit, recipe, take.repair_depth)
 
     async def assembled(self, take_id: UUID, asset_id: UUID) -> models.Asset:

@@ -16,9 +16,9 @@ import {
 } from "@/lib/capsule-queries";
 import { assetContentUrl } from "@/lib/browser-api";
 import { useLaunchSheet, useSheetEstimate } from "@/lib/journey-queries";
-import { useImageModel } from "@/lib/image-model-queries";
+import { useImageModel } from "@/lib/studio-model-queries";
 import type { Exploration, Model } from "@/lib/lab";
-import { ImageModelButton } from "../image-model";
+import { ImageModelButton } from "../studio-model";
 import { LaunchButton } from "../launch-button";
 import { NextButton, NextSlot } from "./next-slot";
 

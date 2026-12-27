@@ -236,6 +236,7 @@ export const take = (status: Take["status"], over: Partial<Take> = {}): Take => 
   unit_id: "unit",
   generation_id: "g",
   parent_take_id: null,
+  model: "Muse Video 2 (fal)",
   operator: "generate",
   status,
   current: true,
@@ -265,6 +266,8 @@ const inNext = (
 };
 /** What the next take of a speaking shot sends: its image, a voice, and one picture added. */
 const NEXT: Clip["next"] = {
+  model: "Muse Video 2 (fal)",
+  duration_s: 5,
   references: [
     inNext("1", "Plan 1", { role: "keyframe" }),
     inNext("2", "Lumière du soir", { role: "style" }, "manual"),
@@ -282,7 +285,7 @@ const NEXT: Clip["next"] = {
 
 function clip(over: Partial<Clip> = {}, status = "planned"): Clip {
   return {
-    model: "Muse Video 2",
+    model: "Muse Video 2 (fal)",
     unit: {
       id: `unit-${status}`,
       episode_id: "ep-demo",
@@ -301,7 +304,7 @@ function clip(over: Partial<Clip> = {}, status = "planned"): Clip {
       planner_version: "rules-1",
       estimate: { estimated_usd: 2.4 } as Clip["unit"]["estimate"],
     },
-    next: { references: [], problems: [] },
+    next: { model: "Muse Video 2 (fal)", duration_s: 15, references: [], problems: [] },
     launched: false,
     after: null,
     waits_for_previous: false,

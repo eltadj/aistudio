@@ -143,12 +143,19 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   GPT Image 2.6 (`providers/fal_gpt_image.py`, two entries, Flare and Sunburst; ADR 0021) adds `quality`, which makes
   the price (`output_size_tokens` in `config/pricing.yaml`); fal does not say what a call cost, the estimate is settled.
 - Which model draws (ST-35, ADR 0021): one choice for the whole studio, changed by a person at any time
-  (`lab/image_model.py`, `studio_settings` key `image_model`, `GET`/`PUT /image-model`), and each model keeps its own
-  settings (`MANNER`: quality, resolution, thinking). Whatever makes images reads it, never the first of the catalogue:
-  `ImageModels.of()`/`current()` on the server, `useImageModel(models, operator)` (`lib/image-model-queries.ts`) and
-  `ImageModelButton` beside the launch (`components/lab/image-model.tsx`) on screen. An image keeps its model: a
+  (`lab/image_model.py` over `lab/model_choice.py`, `studio_settings` key `image_model`, `GET`/`PUT /image-model`), and each
+  model keeps its own settings (`MANNER`: quality, resolution, thinking). Whatever makes images reads it, never the first of the catalogue:
+  `ImageModels.of()`/`current()` on the server, `useImageModel(models, operator)` (`lib/studio-model-queries.ts`) and
+  `ImageModelButton` beside the launch (`components/lab/studio-model.tsx`) on screen. An image keeps its model: a
   storyboard image is current for any model (`Still.keys`). A card of Claude has its own control, for that card alone.
-  A test that changes the choice goes in the `studio-wide` project of `playwright.config.ts` and puts it back.
+  A test that changes the choice goes in the `studio-wide` project of `playwright.config.ts` and puts it back
+  (`picker(media)` in `e2e/studio-model.ts`).
+- Which model films, by a person (ST-51, ADR 0024): the same choice for videos (`lab/video_model.py`, key `video_model`,
+  `GET`/`PUT /video-model`; `useVideoModel`, `VideoModelButton`), which may also be left to the studio (`backend_id: null`,
+  « Au choix du studio »: the first of the catalogue in the Lab, the router's in an episode). A clip filmed keeps its model
+  and its settings (`generation_units.manner`, `CompiledUnit.by`); made again, it takes the model in force
+  (`EpisodeCompiler.renewed`, `next` of `ClipOut`, `remadeBy` in `lib/episode.ts`). A model that cannot change a video leaves
+  that to the first that can (`unable` in `useStudioModel`, `EpisodeCompiler.editor`), and the screen says so.
 - Capsules: `studio_core/lab/capsule_build.py` (`CapsuleBuilder`: checklist from `config/capsules.yaml`,
   identity against the anchors, manifest; `PromotionService`). The embedder is injected
   (`create_app(embedder=...)`, Modal only outside tests) and paid through BudgetGuard. Only a human
@@ -264,8 +271,8 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   filled, `EpisodeCompiler` keeps the way in `reference_package.planner_version`; the storyboard's images keep `rules-1`, and a clip on
   its key images leaves nothing to choose.
 - Which model films (M9-07, ADR 0020): `learning/router.py` (`Router`, pure, reads `model_evals`) is asked by
-  `EpisodeCompiler.route_unit`: the first model of the configuration until another does clearly better on that kind of shot
-  at a close price; a clip already launched keeps its model, so read a clip's model on its row, never `route()`. Each model
+  `EpisodeCompiler.route_unit` when nobody chose a model that can film the shot (`can_film`): the first model of the
+  configuration until another does clearly better on that kind of shot at a close price; a clip already launched keeps its model, so read a clip's model on its row, never `route()`. Each model
   films the trial shots of `config/evals/canaries.yaml` (`learning/canaries.py`, `ModelTrials`; rows `model_trials`,
   `ModelTrialsWorkflow`), in a universe `GET /universes` hides; launched by a person (`routers/trials.py`,
   `components/learning/model-trials.tsx`, `lib/model-trials.ts`) or by the night within `studio_settings`.

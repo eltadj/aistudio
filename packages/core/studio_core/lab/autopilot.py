@@ -56,8 +56,9 @@ from studio_core.lab.explorations import (
     ExplorationService,
 )
 from studio_core.lab.generations import GenerationService, Priced
-from studio_core.lab.image_model import ImageChoice, ImageModels
+from studio_core.lab.image_model import ImageModels
 from studio_core.lab.journey import JourneyService
+from studio_core.lab.model_choice import ModelChoice
 from studio_core.lab.orchestration import (
     AutopilotDecision,
     AutopilotReport,
@@ -387,7 +388,7 @@ class AutopilotService:
         return bool(heard or chosen)
 
     # ------------------------------------------------------------------ specs
-    async def _image_model(self) -> ImageChoice:
+    async def _image_model(self) -> ModelChoice:
         """The one a person works with, read at every step: they may change it as it goes."""
         return await ImageModels(self.session, self.generations.backends).current()
 

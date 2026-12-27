@@ -4,7 +4,7 @@ import type { PromptDoc } from "@studio/ts-types/ir";
 import { Check, Minus, Star } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { ImageModelMenu } from "@/components/lab/image-model";
+import { StudioModelMenu } from "@/components/lab/studio-model";
 import { LaunchButton } from "@/components/lab/launch-button";
 import { PromptView } from "@/components/prompt/prompt-view";
 import { CostChip } from "@/components/studio/cost-chip";
@@ -18,7 +18,7 @@ import {
   cardBlockedReason,
   launchable,
 } from "@/lib/chat";
-import { type Manner, fitting, imageModels } from "@/lib/image-model";
+import { type Manner, ableModels, fitting } from "@/lib/studio-model";
 import { type Model, assetMedia, outputMedia } from "@/lib/lab";
 import { type GenerationDetailData, useGeneration } from "@/lib/lab-queries";
 import { startsFromItsImage } from "@/lib/opening";
@@ -282,7 +282,7 @@ export function GenerationCardView({
   launching: boolean;
   error: string | null;
   onLaunch: (confirmUsd: number | null) => void;
-  /** The models that can make its images, for « Changer de modèle » before the launch (ST-35). */
+  /** The models that can make them, for « Changer de modèle » before the launch (ST-35). */
   models?: readonly Model[];
   onModel?: (backendId: string, manner: Manner) => void;
   /** Its variants are planned and priced again. */
@@ -295,7 +295,7 @@ export function GenerationCardView({
   const [confirming, setConfirming] = useState(false);
   const launched = card.launched_at !== null && card.launched_at !== undefined;
   const count = card.variants.filter((v) => v.generation_id).length;
-  const able = card.media === "image" ? imageModels(models, card.operator) : [];
+  const able = ableModels(models, card.media, card.operator);
   const model = able.find((m) => m.backend_id === card.backend_id);
   const pick = launched || !onModel ? undefined : onModel;
   const manner = model
@@ -326,9 +326,14 @@ export function GenerationCardView({
         </div>
       </div>
       {model && pick && (
-        <ImageModelMenu
+        <StudioModelMenu
+          media={card.media}
           testId="card-model"
-          scope="Pour les images de cette proposition. Prix pour une image."
+          scope={
+            card.media === "video"
+              ? "Pour les vidéos de cette proposition. Prix pour un nouveau clip de 5 s."
+              : "Pour les images de cette proposition. Prix pour une image."
+          }
           models={able}
           model={model}
           manner={manner}

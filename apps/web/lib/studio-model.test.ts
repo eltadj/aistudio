@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
-  type ImageChoice,
+  type ModelChoice,
   fitting,
-  imageModelSummary,
-  imageModels,
+  modelSummary,
+  ableModels,
   mannerOf,
   mannerParams,
   modelInForce,
   samplePrice,
+  shortName,
   valueLabel,
   versionValues,
-} from "./image-model";
+} from "./studio-model";
 import type { Model, Param } from "./lab";
 
 const param = (p: Partial<Param> & Pick<Param, "name">): Param => ({
@@ -64,21 +65,32 @@ const model = (backend_id: string, params: Param[], over: Partial<Model> = {}): 
 const NANO = model("nano", [RATIO, RESOLUTION, COUNT]);
 const GPT = model("gpt", [QUALITY, RATIO, RESOLUTION, COUNT]);
 const MUSE = model("muse", [SIZE, COUNT], { operators: ["generate"] });
-const FILM = model("film", [], { kind: "video" });
+const DURATION = param({ name: "duration", type: "int", min: 4, max: 15, default: 6 });
+const ENHANCEMENT = param({
+  name: "enhancement",
+  values: ["disabled", "turbo"],
+  default: "disabled",
+});
+const FILM = model("film", [DURATION], { kind: "video" });
+const HEYGEN = model("heygen", [DURATION, RESOLUTION, ENHANCEMENT], {
+  kind: "video",
+  operators: ["generate"],
+});
 const ALL = [NANO, FILM, GPT, MUSE];
 
-const chosen = (backend_id: string | null, params: ImageChoice["params"] = {}): ImageChoice => ({
+const chosen = (backend_id: string | null, params: ModelChoice["params"] = {}): ModelChoice => ({
   backend_id,
   params,
 });
 
 describe("the model in force", () => {
   it("is the one chosen, else the first that can do it", () => {
-    expect(imageModels(ALL)).toEqual([NANO, GPT, MUSE]);
-    expect(modelInForce(imageModels(ALL), chosen("gpt"))).toBe(GPT);
-    expect(modelInForce(imageModels(ALL), undefined)).toBe(NANO);
+    const images = ableModels(ALL, "image");
+    expect(images).toEqual([NANO, GPT, MUSE]);
+    expect(modelInForce(images, chosen("gpt"))).toBe(GPT);
+    expect(modelInForce(images, undefined)).toBe(NANO);
     // Chosen, but it edits nothing: another one does the edit.
-    expect(modelInForce(imageModels(ALL, "edit"), chosen("muse"))).toBe(NANO);
+    expect(modelInForce(ableModels(ALL, "image", "edit"), chosen("muse"))).toBe(NANO);
     expect(modelInForce([], chosen("gpt"))).toBeNull();
   });
 
@@ -97,9 +109,9 @@ describe("the model in force", () => {
   });
 
   it("is said with its quality, in words", () => {
-    expect(imageModelSummary(GPT, { quality: "high" })).toBe("gpt · Haute");
-    expect(imageModelSummary(NANO, { resolution: "2K" })).toBe("nano · 2K");
-    expect(imageModelSummary(MUSE, {})).toBe("muse");
+    expect(modelSummary(GPT, { quality: "high" })).toBe("gpt · Haute");
+    expect(modelSummary(NANO, { resolution: "2K" })).toBe("nano · 2K");
+    expect(modelSummary(MUSE, {})).toBe("muse");
     expect(valueLabel(QUALITY, "max")).toBe("max");
   });
 
@@ -109,6 +121,38 @@ describe("the model in force", () => {
       operator: "generate",
       n_outputs: 1,
       params: { quality: "low", ratio: "3:4", resolution: "1K" },
+    });
+  });
+});
+
+describe("the model that films", () => {
+  const films = ableModels([...ALL, HEYGEN], "video");
+
+  it("is one of its own; a clip is changed by one that can", () => {
+    expect(films).toEqual([FILM, HEYGEN]);
+    expect(modelInForce(films, chosen("heygen"))).toBe(HEYGEN);
+    expect(modelInForce(ableModels([...ALL, HEYGEN], "video", "edit"), chosen("heygen"))).toBe(
+      FILM,
+    );
+  });
+
+  it("left to the studio, is the first of the catalogue", () => {
+    const left: ModelChoice = { backend_id: null, chosen: false, params: {} };
+    expect(modelInForce(films, left)).toBe(FILM);
+  });
+
+  it("works with its own settings, said with its definition", () => {
+    const manner = mannerOf(HEYGEN, chosen("heygen", { heygen: { enhancement: "turbo" } }));
+    expect(manner).toEqual({ resolution: "1K", enhancement: "turbo" });
+    expect(modelSummary(HEYGEN, manner)).toBe("heygen · 1K");
+    expect(shortName("HeyGen Video 1 (fal)")).toBe("HeyGen Video 1");
+  });
+
+  it("is priced for a new clip of five seconds", () => {
+    expect(samplePrice(HEYGEN, { resolution: "2K" })).toMatchObject({
+      media: "video",
+      backend_id: "heygen",
+      params: { duration: 5, resolution: "2K", enhancement: "disabled" },
     });
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { Activity, Command, LoaderCircle, Search } from "lucide-react";
-import { ImageModelButton } from "@/components/lab/image-model";
+import { ImageModelButton, VideoModelButton } from "@/components/lab/studio-model";
 import { StreamStatus } from "@/components/studio/stream-status";
 import { jobIsActive } from "@/lib/jobs";
 import { cn } from "@/lib/utils";
@@ -61,8 +61,10 @@ export function TopBar({ email, logout }: { email: string; logout: () => Promise
             "Activité"
           )}
         </button>
-        {/* Every screen can change it: what makes the next image of the studio (ST-35). */}
+        {/* Every screen can change them: what makes the next image and the next video of the
+            studio (ST-35, ST-51). */}
         <ImageModelButton look="bar" />
+        <VideoModelButton look="bar" />
         <BudgetPill />
         <UserMenu email={email} logout={logout} />
       </div>

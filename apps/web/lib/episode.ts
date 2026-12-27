@@ -7,6 +7,7 @@ import type { PromptDoc } from "@studio/ts-types/ir";
 import type { ReferenceOverride } from "./lab";
 import type { Choice } from "./meta";
 import { type Segment, normalizeSegments } from "./prompt-doc";
+import { shortName } from "./studio-model";
 
 type Schemas = components["schemas"];
 export type Episode = Schemas["EpisodeOut"];
@@ -793,6 +794,13 @@ export function dropReference(
 /** How many key images the next take of a clip opens on; 0: it is made from references. */
 export function startsFrom(next: Clip["next"]): number {
   return next.references.filter((r) => r.reference.item.role === "keyframe").length;
+}
+
+/** What to know before making a clip again: another model takes it, since the choice changed
+ * (ST-51). Undefined: the same one does. */
+export function remadeBy({ next, model }: Pick<Clip, "next" | "model">): string | undefined {
+  if (next.model === model) return undefined;
+  return `Cette fois, c’est ${shortName(next.model)} qui filme, en ${seconds(next.duration_s)}. Les prises déjà faites restent.`;
 }
 
 /** An approved reference of an entity, in the role of the one it replaces. */

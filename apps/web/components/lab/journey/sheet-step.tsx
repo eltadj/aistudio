@@ -57,7 +57,7 @@ import {
   useSheetSignal,
 } from "@/lib/journey-queries";
 import { useWorkflow } from "@/lib/autopilot-queries";
-import { useImageModel } from "@/lib/image-model-queries";
+import { useImageModel } from "@/lib/studio-model-queries";
 import { journeyWords } from "@/lib/journey-words";
 import {
   type Exploration,
@@ -70,7 +70,7 @@ import { formatDuration, mediaRatio } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { isTypingTarget } from "@/lib/shortcuts";
 import { useViewer, useViewerStore } from "@/lib/viewer";
-import { ImageModelButton } from "../image-model";
+import { ImageModelButton, VideoModelButton } from "../studio-model";
 import { LaunchButton } from "../launch-button";
 import { NextSlot } from "./next-slot";
 
@@ -850,6 +850,9 @@ export function SheetStep({
           />
           <h2 className="mr-auto text-base font-semibold">{words.sheetTitle}</h2>
           <ImageModelButton models={models} />
+          {available.some((s) => s.media === "video" && chosen.includes(s.set)) && (
+            <VideoModelButton models={models} named />
+          )}
         </header>
         {all.isError && (
           <p role="alert" className="text-xs text-danger">

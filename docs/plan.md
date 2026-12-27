@@ -804,6 +804,7 @@ alter table chat_messages
 alter table episodes add column mode text not null default 'copilot'
   check (mode in ('director','copilot','autopilot'));
 alter table generation_units add column reference_overrides jsonb not null default '[]';  -- ReferenceOverride[]
+alter table generation_units add column manner jsonb not null default '{}';  -- réglages du modèle qui filme (ST-51, migration 0018)
 
 -- ===== Coûts (M3-10, migration 0004 ; la clé étrangère arrive avec generations, L1-01) =====
 alter table cost_ledger
@@ -2700,7 +2701,7 @@ Parallélisme possible avec deux agents : U1-01 à U1-04 en parallèle de M3-04 
 | ST-48 ✅ | Tout le film est regardé, son compris, avant la publication | Mêmes remarques, mêmes réponses ; la publication attend ; un ancien épisode peut le demander |
 | ST-49 ✅ | L’examen : un jeu d’essai étiqueté et l’épisode du créateur | Un rapport dit ce qui est trouvé, manqué, inventé, et ce que cela coûte ; rien de l’épisode n’entre dans le dépôt |
 | ST-50 ✅ | HeyGen Video 1 comme modèle vidéo (ADR 0024). Demande du créateur : « implement also HeyGen Video 1 » | Il filme à partir de mots, d’une première image ou de références, par fal et avec la même clé ; ses requêtes sont conformes aux schémas publiés, son prix suit la définition et la route ; un clip de lui se modifie avec un autre modèle et se monte sans bandes |
-| ST-51 🟡 | Choisir et changer de modèle vidéo à tout moment, comme pour les images (ADR 0024) | Un seul choix, visible et modifiable depuis chaque écran et à côté de chaque lancement ; Lab, épisodes, réparations et cartes de Claude l’utilisent ; ce qui est déjà filmé garde son modèle |
+| ST-51 ✅ | Choisir et changer de modèle vidéo à tout moment, comme pour les images (ADR 0024) | Un seul choix, visible et modifiable depuis chaque écran et à côté de chaque lancement ; Lab, épisodes, réparations et cartes de Claude l’utilisent ; ce qui est déjà filmé garde son modèle |
 | ST-90 | Mise en ligne de la version stabilisée, puis session de test du créateur avec les vraies API (budget convenu) | Console et API au même commit, pré-vol vert ; le créateur valide chaque ticket ST, ou un nouveau ticket est créé pour ce qui ne va pas État au 22 décembre 2026 : version prête et vérifiée, guide de session et budget dans [`deploy.md`](deploy.md) (section 7) ; en ligne le 22 décembre 2026, console et API au même commit ([`deployment-status.md`](deployment-status.md)). Pré-vol sur Fly sans échec. Le créateur a levé la suspension le 22 décembre 2026 (L2-00) |
 
 ### M0 — Fondations (semaine 1) ✅

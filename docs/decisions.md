@@ -278,3 +278,7 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-27 · ST-50 · Le texte envoyé n’est pas réécrit par le fournisseur (`enhancement: disabled`), qui le fait par défaut : la fiche de continuité est dans ce texte. Une personne peut choisir l’une des réécritures.
 - 2026-12-27 · ST-50 · Un clip dont la forme est à 3 % près celle d’un autre modèle est recoupé avant de lui être envoyé, et remplit le cadre du montage (`input_gap`, `frame_gap`, à calibrer) ; au-delà, refus ou bandes, comme avant.
 - 2026-12-27 · ST-50 · La durée des sons de référence n’est pas limitée pour HeyGen : fal n’en dit rien. À vérifier au premier clip parlé.
+- 2026-12-27 · ST-51 · Le choix d’une personne passe avant les essais des modèles ; « Au choix du studio » reste la réponse de départ. Les clips se groupent toujours selon le premier modèle du catalogue : changer de modèle ne redécoupe pas un épisode.
+- 2026-12-27 · ST-51 · Refaire un clip redemande le modèle du moment, essais compris, même si personne n’a rien choisi ; une réparation ne change jamais le modèle inscrit sur le clip.
+- 2026-12-27 · ST-51 · Le composeur du Lab n’a plus de choix à lui : le changer là le change partout. Seule une carte de Claude garde le sien, pour elle seule.
+- 2026-12-27 · ST-51 · Les écrans et le code du choix des images deviennent ceux des deux choix (`studio-model`) : un modèle, ses réglages, son prix, une seule façon de le changer.

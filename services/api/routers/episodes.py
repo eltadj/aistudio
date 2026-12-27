@@ -73,6 +73,7 @@ from studio_core.ir.lab import ReferenceOverride
 from studio_core.lab.explorations import ExplorationService
 from studio_core.lab.generations import FROM_TAKE
 from studio_core.lab.orchestration import CANCEL_SIGNAL, episode_build_workflow_id
+from studio_core.lab.video_model import VideoModels
 from studio_core.ledger.branches import BranchService
 from studio_core.production.build import EpisodeBuild
 from studio_core.production.continuity import SheetChanges
@@ -660,7 +661,8 @@ async def get_clips(
     await episode_row(session, episode_id)
     compiler = deps.compiler(session)
     if not await deps.shot_lists().shots(session, episode_id):
-        first = compiler.route()
+        choices = await VideoModels(session, deps.backends).choices()
+        first = choices.chosen.model if choices.chosen else compiler.route()
         return ClipsOut(clips=[], models=[first.label or first.backend_id])
     compiled = await compiler.compile(episode_id)
     known = await deps.takes(session).of_units([c.row.id for c in compiled])
@@ -670,14 +672,17 @@ async def get_clips(
     for c in compiled:
         after = continues(c.row)
         launched = c.row.launched_key != "" and c.row.launched_key == c.row.cache_key
-        coming, _ = await compiler.renewed(c)
+        coming = await compiler.renewed(c)
         clips.append(
             ClipOut(
                 unit=await unit_out(
                     c, session, deps.backends, deps.generations(session), deps.guard, ui
                 ),
                 next=NextTakeOut(
-                    references=await planned_out(session, coming), problems=problems_of(coming)
+                    model=coming.by.label,
+                    duration_s=coming.unit.duration_s,
+                    references=await planned_out(session, coming.plan),
+                    problems=problems_of(coming.plan),
                 ),
                 model=names[c.row.backend_id],
                 launched=launched,

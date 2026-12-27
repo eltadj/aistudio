@@ -445,7 +445,7 @@ async def change_card_model(
     deps: StudioDep,
     user: HumanDep,
 ) -> ChatMessageOut:
-    """The images of a card by another model, or at another quality: planned and priced again,
+    """What a card proposes by another model, or at another quality: planned and priced again,
     nothing is launched. 409 once the card was launched."""
     message = await service.change_model(message_id, card_index, body.backend_id, body.params)
     return await message_out(session, service, deps, message)

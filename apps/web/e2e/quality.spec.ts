@@ -135,7 +135,7 @@ test("the video models are tried, judged and watched, their price first", async 
     (r) => r.url().endsWith("/api/v1/model-trials") && r.request().method() === "POST",
   );
   await launch.click();
-  // Six clips to look at, two images a second: more than 1 $ at most, so it asks.
+  // Six clips of each model to look at, two images a second: more than 1 $ at most, so it asks.
   await panel
     .getByRole("alertdialog", { name: "Confirmer la dépense" })
     .getByRole("button", { name: "Confirmer" })
@@ -147,8 +147,11 @@ test("the video models are tried, judged and watched, their price first", async 
 
   const shots = panel.getByTestId("trial-shot");
   await expect(shots).toHaveCount(6);
-  await expect(panel.locator('[data-testid="trial-verdict"][data-status="judged"]')).toHaveCount(6);
-  await shots.first().getByTestId("media-open").click();
+  // Each by both models of these tests, side by side.
+  await expect(panel.locator('[data-testid="trial-verdict"][data-status="judged"]')).toHaveCount(
+    12,
+  );
+  await shots.first().getByTestId("media-open").first().click();
   const viewer = page.getByTestId("viewer");
   await expect(viewer).toBeVisible();
   const film = viewer.locator("video").first();

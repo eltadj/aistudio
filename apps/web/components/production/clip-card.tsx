@@ -25,6 +25,7 @@ import {
 import { assetMedia } from "@/lib/lab";
 import { formatDuration } from "@/lib/media";
 import { type Defect, isNotable } from "@/lib/quality";
+import { shortName } from "@/lib/studio-model";
 import { cn } from "@/lib/utils";
 import { TakeVerdict } from "./take-verdict";
 
@@ -101,6 +102,8 @@ export function ClipCard({
   const media = shown?.clip ? { ...assetMedia(shown.clip, name), src: srcOf(shown.clip.id) } : null;
   const blocking = unit.problems.find((p) => p.blocking);
   const failed = clip.takes[0]?.error;
+  const versions = clip.takes.filter((t) => t.clip);
+  const several = new Set(versions.map((t) => t.model)).size > 1;
   return (
     <article
       aria-label={name}
@@ -133,7 +136,7 @@ export function ClipCard({
           <h3 className="text-base font-semibold">{name}</h3>
           <p className="text-sm text-ink-muted">
             {shotsLabel(unit.shots)} · {seconds(unit.duration_s)}
-            {sayModel && ` · ${clip.model}`}
+            {sayModel && ` · ${shortName(clip.model)}`}
           </p>
           <span
             data-testid="clip-state"
@@ -183,42 +186,45 @@ export function ClipCard({
         {shown?.instruction && (
           <p className="text-sm text-ink-muted">Demandé : « {shown.instruction} »</p>
         )}
-        {clip.takes.filter((t) => t.clip).length > 1 && (
+        {versions.length > 1 && (
           <ul className="flex flex-wrap gap-2" aria-label={`Prises, ${name}`}>
-            {clip.takes
-              .filter((t) => t.clip)
-              .map((t, i, all) => (
-                <li key={t.id}>
-                  <button
-                    type="button"
-                    data-testid="take"
-                    data-take-id={t.id}
-                    data-status={t.status}
-                    onClick={() => onOpen(t.id)}
-                    className={cn(
-                      "flex flex-col gap-1 rounded-chip p-1 text-xs hover:bg-raised",
-                      t.id === shown?.id && "bg-raised",
-                    )}
-                  >
-                    <Thumb
-                      src={t.clip!.thumbnail_asset_id ? srcOf(t.clip!.thumbnail_asset_id) : null}
-                      alt=""
-                      seed={t.id}
-                      ratio={aspect}
-                      label=""
-                      className="h-20"
-                    />
-                    <span>Prise {all.length - i}</span>
-                    <span
-                      className={
-                        t.status === "accepted" ? "font-medium text-approved" : "text-ink-muted"
-                      }
-                    >
-                      {TAKE_LABELS[t.status]}
+            {versions.map((t, i, all) => (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  data-testid="take"
+                  data-take-id={t.id}
+                  data-status={t.status}
+                  onClick={() => onOpen(t.id)}
+                  className={cn(
+                    "flex flex-col gap-1 rounded-chip p-1 text-xs hover:bg-raised",
+                    t.id === shown?.id && "bg-raised",
+                  )}
+                >
+                  <Thumb
+                    src={t.clip!.thumbnail_asset_id ? srcOf(t.clip!.thumbnail_asset_id) : null}
+                    alt=""
+                    seed={t.id}
+                    ratio={aspect}
+                    label=""
+                    className="h-20"
+                  />
+                  <span>Prise {all.length - i}</span>
+                  {several && (
+                    <span className="max-w-20 text-ink-muted" data-testid="take-model">
+                      {shortName(t.model)}
                     </span>
-                  </button>
-                </li>
-              ))}
+                  )}
+                  <span
+                    className={
+                      t.status === "accepted" ? "font-medium text-approved" : "text-ink-muted"
+                    }
+                  >
+                    {TAKE_LABELS[t.status]}
+                  </span>
+                </button>
+              </li>
+            ))}
           </ul>
         )}
         {!readOnly && (

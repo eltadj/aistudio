@@ -22,7 +22,7 @@ import {
   type SheetSetRequest,
   slugify,
 } from "./journey";
-import type { Manner } from "./image-model";
+import type { Manner } from "./studio-model";
 import { key, showLaunched } from "./lab-queries";
 import type { ApiPromptDoc } from "./prompt-doc";
 import type { VoiceDialogueBody } from "./voice-queries";

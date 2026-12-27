@@ -31,6 +31,7 @@ from studio_core.db import models
 from studio_core.errors import InvalidInput, StudioError
 from studio_core.ir.generation import GenerationUnitIR, ReferencePackage
 from studio_core.ir.lab import GenerationSpec, Region, SpecReference
+from studio_core.lab.model_choice import ModelChoice
 from studio_core.lab.references import scopes_of
 from studio_core.logging import get_logger
 from studio_core.perception.cuts import ShotWindow
@@ -92,7 +93,8 @@ class _Subject:
     ir: GenerationUnitIR
     windows: list[ShotWindow]
     defects: list[Found]
-    model: ModelCapabilities
+    by: ModelChoice  # what filmed it, and how
+    editor: ModelCapabilities | None  # what can change it: that model, or another one (ST-51)
     lines: Mapping[str, GenerationSpec]  # how each line is said, by the voice of its speaker
 
     @property
@@ -100,14 +102,14 @@ class _Subject:
         return (self.clip.duration_ms or 0) / 1000 or float(self.ir.duration_s)
 
     def as_clip(self) -> Clip:
-        supports, durations = self.model.supports, self.model.duration_s
+        supports, durations = self.by.model.supports, self.by.model.duration_s
         assert durations is not None
         return Clip(
             seconds=self.seconds,
             shots=tuple(s.shot_id for s in self.ir.shots),
             min_s=durations.min,
             max_s=durations.max,
-            edits=supports.edit,
+            edits=self.editor is not None,
             continues=supports.continue_,
             speaks=frozenset(self.lines),
         )
@@ -193,6 +195,8 @@ class Repairs:
         ir = GenerationUnitIR.model_validate(unit.unit_ir)
         lines = [line for shot in ir.shots for line in shot.dialogue]
         said = await self.deps.storyboards(s).sounds(await episode_row(s, episode.id), lines)
+        by = await self._filmed_with(s, take, unit, ir)
+        seconds = (clip.duration_ms or 0) / 1000 or float(ir.duration_s)
         return _Subject(
             take=take,
             unit=unit,
@@ -201,9 +205,24 @@ class Repairs:
             ir=ir,
             windows=await windows_of(s, take, ir),
             defects=await self._defects(s, take_id),
-            model=await compiler.route_unit(ir, unit),
+            by=by,
+            editor=compiler.editor(by.model, seconds),
             lines={i: sound.spec for i, sound in said.items() if sound.spec is not None},
         )
+
+    async def _filmed_with(
+        self, s: AsyncSession, take: models.Take, unit: models.GenerationUnit, ir: GenerationUnitIR
+    ) -> ModelChoice:
+        """The model of the images of a take: the clip may have been filmed again by another one
+        since. A line said again keeps the images of the take before it."""
+        compiler, at = self.deps.compiler(s), take
+        while True:
+            made = await s.get_one(models.Generation, at.generation_id)
+            if (found := compiler.filmed_with(made)) is not None:
+                return found
+            if at.parent_take_id is None:
+                return await compiler.route_unit(ir, unit)
+            at = await s.get_one(models.Take, at.parent_take_id)
 
     @staticmethod
     async def _defects(s: AsyncSession, take_id: UUID) -> list[Found]:
@@ -298,15 +317,15 @@ class Repairs:
         match step.operator:
             case "regenerate_unit":
                 compiled = await compiler.compile_unit(subject.unit.id)
-                plan, spec = await compiler.renewed(compiled)
-                if plan.blocking:
+                again = await compiler.renewed(compiled)
+                if again.plan.blocking:
                     raise InvalidInput("Une référence manque à ce clip", field="references")
-                spec = compiler.asked(spec, asked)
+                spec = compiler.asked(again.spec, asked)
                 return _Request(spec, words=asked, cache_key=compiled.row.cache_key)
             case "regenerate_shot":
                 window = subject.window(step.shot_id)
                 _, plan, spec = await compiler.alone(
-                    subject.unit.id, [step.shot_id or ""], window.seconds
+                    subject.unit.id, [step.shot_id or ""], window.seconds, by=subject.by
                 )
                 if plan.blocking:
                     raise InvalidInput("Une référence manque à ce plan", field="references")
@@ -341,13 +360,14 @@ class Repairs:
     @staticmethod
     async def _edit(s: AsyncSession, subject: _Subject, step: Step, words: str) -> GenerationSpec:
         """The clip and what must change, with the official images of who it is about."""
+        assert subject.editor is not None  # else no edit is offered (`Clip.edits`)
         about = {d.entity_id for d in step.defects if d.entity_id}
         package = ReferencePackage.model_validate(subject.unit.reference_package)
         items = [
             item
             for item in package.items
             if item.media == "image" and item.entity and item.entity.entity_id in about
-        ][: subject.model.max_ref_images]
+        ][: subject.editor.max_ref_images]
         scopes = await scopes_of(s, [item.asset_id for item in items])
         shown = [
             SpecReference(item=item, source="auto", scope=scopes.get(item.asset_id, "temporary"))
@@ -360,7 +380,7 @@ class Repairs:
         return GenerationSpec(
             media="video",
             operator="edit",
-            backend_id=subject.model.backend_id,
+            backend_id=subject.editor.backend_id,
             prompt=prompt,
             references=shown,
             source_asset_id=subject.clip.id,
@@ -375,7 +395,7 @@ class Repairs:
         left = [w for w in subject.windows if w.end_s > cut + 0.05]
         compiler = self.deps.compiler(s)
         _, _, spec = await compiler.alone(
-            subject.unit.id, [w.shot_id for w in left], step.missing_s, tail=True
+            subject.unit.id, [w.shot_id for w in left], step.missing_s, by=subject.by, tail=True
         )
         words = " ".join([CARRY_ON, *([said] if said else [])])
         return spec.model_copy(

@@ -12,6 +12,7 @@ const SECTIONS = [
   "prompt-editor",
   "meta-row",
   "image-model",
+  "video-model",
   "ref-chip",
   "selection",
   "media",

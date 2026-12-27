@@ -8,10 +8,12 @@ from pathlib import Path
 import pytest
 
 from studio_core.config import load_learning_config
+from studio_core.ir.generation import GenerationUnitIR
 from studio_core.learning.canaries import load_canaries
-from studio_core.learning.router import CANARY, FIRST_PASS, Mark, Router
-from studio_core.providers.base import ModelCapabilities
+from studio_core.learning.router import CANARY, FIRST_PASS, Mark, Router, can_film
+from studio_core.providers.base import DurationRange, ModelCapabilities
 from studio_core.providers.registry import load_capabilities
+from tests.factories import shot
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
 CONFIG = load_learning_config(CONFIG_DIR).router
@@ -91,3 +93,20 @@ def test_the_trial_shots_are_of_every_common_kind() -> None:
         assert all((canaries.pictures / picture).is_file() for _, picture in found.shown)
     # One round is enough for a model to be compared, once its clips are weighed.
     assert len(canaries.set.clips) * CONFIG.rounds * CONFIG.canary_weight >= CONFIG.needed
+
+
+def test_a_model_films_only_what_it_can() -> None:
+    """ST-51: chosen by a person or by the trials, a model never gets a shot longer than its longest
+    clip, nor a frame it does not make; a shot shorter than its shortest is cut at the edit."""
+    short = model("short").model_copy(update={"duration_s": DurationRange(min=5, max=15)})
+
+    def unit(seconds: float, aspect: str = "9:16") -> GenerationUnitIR:
+        only = shot(1, duration_s=seconds)
+        return GenerationUnitIR(
+            unit_id="ep14.uA", shot_ids=[only.shot_id], duration_s=8, aspect=aspect, shots=[only]
+        )
+
+    assert can_film(short, unit(2)) and can_film(short, unit(15))
+    assert not can_film(short, unit(16))
+    assert not can_film(short.model_copy(update={"ratios": ["16:9"]}), unit(8))
+    assert not can_film(short.model_copy(update={"prompt_dialect": None}), unit(8))

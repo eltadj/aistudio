@@ -38,8 +38,18 @@ de 720 × 1280.
 7. **« Au choix du studio » reste une réponse**, et la réponse de départ : le premier modèle du catalogue dans
    le Lab, le modèle conseillé par les essais dans un épisode. Un modèle choisi par une personne passe avant ce
    conseil.
-8. **Ce qui est filmé garde son modèle.** Un clip lancé reste comparé à ce que son propre modèle recevrait ;
-   le refaire prend le modèle du moment. Un clip jamais lancé suit le choix.
+8. **Ce qui est filmé garde son modèle.** Un clip lancé reste comparé à ce que son propre modèle recevrait,
+   avec ses réglages (colonne `generation_units.manner`, migration 0018) ; changer de modèle ne périme donc
+   rien. Un clip jamais lancé suit le choix.
+9. **Refaire un clip redemande tout.** La nouvelle prise prend le modèle du moment : celui d’une personne, sinon
+   celui que les essais conseillent. L’écran le dit avant le prix, et chaque prise porte ensuite le nom de son
+   modèle.
+10. **Un modèle qui ne sait pas faire est remplacé, et c’est dit.** HeyGen ne modifie pas une vidéo : « Modifier
+    la vidéo », les réparations et les prolongements passent par le premier modèle qui sait, sans toucher au
+    choix. Un plan trop long pour le modèle choisi, ou d’un format qu’il ne fait pas, va de même au conseil des
+    essais.
+11. **Les prix comparés sont ceux d’un nouveau clip de cinq secondes**, par les mêmes estimations que les
+    lancements, jamais calculés dans la page.
 
 ## Conséquences
 

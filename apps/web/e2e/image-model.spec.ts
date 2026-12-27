@@ -1,8 +1,9 @@
-import { type Locator, type Page, type TestInfo, expect, test } from "@playwright/test";
+import { type Page, expect, test } from "@playwright/test";
 import { E2E_ALLOWED_EMAIL } from "../playwright.config";
 import { episodeAt, get, post } from "./episodes";
 import { login } from "./helpers";
 import { draw, fetchBytes, pixels } from "./media";
+import { detail, made, newest, picker, shot, universe } from "./studio-model";
 
 // ST-35, asked by the creator: which model makes the images, and its quality, chosen and changed
 // at any moment, at every step. One choice for the whole studio, so these run alone
@@ -12,74 +13,7 @@ import { draw, fetchBytes, pixels } from "./media";
 const PLAIN = "fake.image";
 const FINE = "fake.image-fine";
 
-interface Generation {
-  id: string;
-  status: string;
-  backend_id: string;
-  operator: string;
-  spec: { params: Record<string, unknown> };
-  outputs: { id: string; asset: { id: string; width: number; height: number } }[];
-  sheet: { set: string; cells: { key: string }[] } | null;
-}
-
-const bar = (page: Page) => page.getByRole("banner").getByTestId("image-model");
-const menu = (page: Page) => page.getByTestId("image-model-menu");
-
-/** Opens the choice from `control` and changes it; the button says it at once. */
-async function choose(page: Page, control: Locator, model: string | null, quality?: string) {
-  await control.click();
-  await expect(menu(page)).toBeVisible();
-  if (model) {
-    await menu(page).locator(`[data-backend="${model}"]`).getByRole("radio").click();
-    await expect(control).toHaveAttribute("data-backend", model);
-  }
-  if (quality) {
-    await menu(page)
-      .locator('[data-manner="quality"]')
-      .getByRole("radio", { name: new RegExp(`^${quality}`) })
-      .click();
-    await expect(control).toContainText(quality);
-  }
-  await page.keyboard.press("Escape");
-  await expect(menu(page)).toHaveCount(0);
-}
-
-const detail = (page: Page, id: string) => get<Generation>(page, `/generations/${id}`);
-
-/** Every generation of an exploration, the newest first. */
-async function made(page: Page, exploration: string): Promise<Generation[]> {
-  const { items } = await get<{ items: { id: string }[] }>(
-    page,
-    `/generations?exploration_id=${exploration}&limit=50`,
-  );
-  return Promise.all(items.map((g) => detail(page, g.id)));
-}
-
-/** The newest generation once `count` exist and it is done. */
-async function newest(page: Page, exploration: string, count: number): Promise<Generation> {
-  await expect
-    .poll(
-      async () => {
-        const all = await made(page, exploration);
-        return all.length === count && all[0]!.status === "completed" ? "done" : all.length;
-      },
-      { timeout: 60_000 },
-    )
-    .toBe("done");
-  return (await made(page, exploration))[0]!;
-}
-
-async function shot(page: Page, info: TestInfo, name: string) {
-  const path = info.outputPath(`${name}.png`);
-  await page.screenshot({ path });
-  await info.attach(name, { path, contentType: "image/png" });
-}
-
-async function universe(page: Page) {
-  const slug = `modele-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
-  const { id } = await post<{ id: string }>(page, "/universes", { slug, name: slug });
-  return { id, slug };
-}
+const { bar, menu, choose } = picker("image");
 
 /** As before anyone chose; each model remembers its own settings, so they are put back too. */
 const reset = async (page: Page) => {
@@ -136,7 +70,7 @@ test("the choice made anywhere is the one everywhere: prompt, variation, part of
   ).toBeChecked();
   await shot(page, info, "1-menu");
   await page.keyboard.press("Escape");
-  await choose(page, bar(page), null, "Maximale");
+  await choose(page, bar(page), null, ["quality", "Maximale"]);
 
   // It is kept: another page, the same choice, and the prompt says it before launching.
   await page.goto(`/u/${slug}/lab/${x.id}?step=4`);
@@ -261,7 +195,7 @@ test("a sheet: made by one model, an image of it made again by another; the Auto
   // ----- comparing concepts: an edit by the model in force
   await page.goto(`/u/${slug}/lab/${x.id}?step=7`);
   const setup = page.getByTestId("sheet-setup");
-  await choose(page, setup.getByTestId("image-model"), FINE, "Moyenne");
+  await choose(page, setup.getByTestId("image-model"), FINE, ["quality", "Moyenne"]);
   await setup.getByRole("checkbox", { name: /Expressions/ }).uncheck();
   await expect(page.getByTestId("launch-sheet")).toBeEnabled({ timeout: 15_000 });
   await shot(page, info, "5-planche");
@@ -300,7 +234,7 @@ test("a sheet: made by one model, an image of it made again by another; the Auto
   await page.keyboard.type("Une horlogère aux lunettes rondes");
   await page.getByTestId("mode-switcher").getByRole("radio", { name: "Auto" }).click();
   const box = page.getByTestId("autopilot-envelope");
-  await choose(page, box.getByTestId("image-model"), FINE, "Basse");
+  await choose(page, box.getByTestId("image-model"), FINE, ["quality", "Basse"]);
   await shot(page, info, "6-autopilot");
   await expect(page.getByTestId("autopilot-start")).toBeEnabled({ timeout: 15_000 });
   await page.getByTestId("autopilot-start").click();
@@ -318,7 +252,7 @@ test("an episode: its storyboard by one model, one shot drawn again by another",
   test.setTimeout(240_000);
   const { items } = await get<{ items: { id: string; slug: string }[] }>(page, "/universes");
   const moon = items.find((u) => u.slug === "moon-laundromat")!;
-  await choose(page, bar(page), FINE, "Haute");
+  await choose(page, bar(page), FINE, ["quality", "Haute"]);
   const id = await episodeAt(page, moon.id, "Mira apprend à siffler", "animatic_gate");
   interface Board {
     shots: { key: string; image: { id: string; width: number; height: number } | null }[];

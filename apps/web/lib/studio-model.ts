@@ -1,8 +1,10 @@
 /**
- * The image model of the studio (ST-35, ADR 0021): one choice, changed from any screen at any
- * time, and what each model remembers of how it works (its quality, its resolution, how much it
- * thinks). What is launched next uses it; what is already made keeps its own. The server keeps
- * it (`GET /image-model`) and reads it by itself where it draws alone (Autopilot, storyboard).
+ * The models of the studio, the one that draws (ST-35, ADR 0021) and the one that films (ST-51,
+ * ADR 0024): one choice each, changed from any screen at any time, and what each model remembers
+ * of how it works (its quality, its resolution, how much it thinks). What is launched next uses
+ * it; what is already made keeps its own. The server keeps them (`GET /image-model`,
+ * `GET /video-model`) and reads them by itself where it works alone (Autopilot, storyboard, the
+ * clips of an episode).
  */
 import type { components } from "@studio/ts-types/api";
 import { framedLike } from "./animate";
@@ -19,22 +21,31 @@ import {
   splitValues,
 } from "./lab";
 
+/** What the studio makes with a model of a person's choice. */
+export type StudioMedia = "image" | "video";
 export type ImageChoice = components["schemas"]["ImageModelOut"];
+export type VideoChoice = components["schemas"]["VideoModelOut"];
+/** Which model, and the settings each one keeps; `chosen` false: the studio picks by itself. */
+export type ModelChoice = ImageChoice & Partial<Pick<VideoChoice, "chosen">>;
 export type Manner = Record<string, ParamValue>;
 
-/** The settings that say how a model works, not what the picture is (`providers/params.py`). */
-export const MANNER = ["quality", "resolution", "thinking"] as const;
+/** The settings that say how a model works, not what it makes (`providers/params.py`). */
+export const MANNER = ["quality", "resolution", "thinking", "enhancement"] as const;
 const isManner = (name: string) => (MANNER as readonly string[]).includes(name);
 
-/** The image models that can do `operator`, in the catalogue's order. */
-export function imageModels(models: readonly Model[], operator: Operator = "generate"): Model[] {
-  return models.filter((m) => m.kind === "image" && m.operators.includes(operator));
+/** The models that make images, or videos, and can do `operator`, in the catalogue's order. */
+export function ableModels(
+  models: readonly Model[],
+  media: StudioMedia,
+  operator: Operator = "generate",
+): Model[] {
+  return models.filter((m) => m.kind === media && m.operators.includes(operator));
 }
 
 /** The model in force: the one chosen, else the first that can. */
 export function modelInForce(
   models: readonly Model[],
-  choice: ImageChoice | undefined,
+  choice: ModelChoice | undefined,
 ): Model | null {
   return models.find((m) => m.backend_id === choice?.backend_id) ?? models[0] ?? null;
 }
@@ -47,7 +58,7 @@ export function mannerParams(model: Model, operator: Operator = "generate"): Par
 /** How `model` works now: what it was last set to, else its own defaults. */
 export function mannerOf(
   model: Model,
-  choice: ImageChoice | undefined,
+  choice: ModelChoice | undefined,
   operator: Operator = "generate",
 ): Manner {
   const said = choice?.params[model.backend_id] ?? {};
@@ -81,31 +92,43 @@ export function valueLabel(param: Param, value: unknown): string {
   return param.value_labels?.[String(value)] ?? String(value);
 }
 
-/** « ChatGPT Image 2.6 Flare · Haute »: the model without who serves it, and its quality (its
- * resolution when it has no quality to choose). */
-export function imageModelSummary(model: Model, manner: Readonly<Manner>): string {
+/** « Muse Video 2 » for « Muse Video 2 (fal) »: a model without who serves it. */
+export const shortName = (name: string) => name.replace(/ \((fal|Meta)\)$/, "");
+export const shortLabel = (model: Model) => shortName(modelLabel(model));
+
+/** « Haute », « 768p »: the quality a model works at, or its resolution when it has no quality to
+ * choose; null when it has neither. */
+export function mannerSummary(model: Model, manner: Readonly<Manner>): string | null {
   const params = mannerParams(model);
   const shown =
     params.find((p) => p.name === "quality") ?? params.find((p) => p.name === "resolution");
-  const name = modelLabel(model).replace(/ \((fal|Meta)\)$/, "");
-  return shown && manner[shown.name] !== undefined
-    ? `${name} · ${valueLabel(shown, manner[shown.name])}`
-    : name;
+  return shown && manner[shown.name] !== undefined ? valueLabel(shown, manner[shown.name]) : null;
 }
 
-/** One image at the model's usual frame: what the menu prices. */
+/** « ChatGPT Image 2.6 Flare · Haute », « HeyGen Video 1 · 768p ». */
+export function modelSummary(model: Model, manner: Readonly<Manner>): string {
+  const how = mannerSummary(model, manner);
+  return how ? `${shortLabel(model)} · ${how}` : shortLabel(model);
+}
+
+/** How long is the video whose price the menu gives. */
+export const SAMPLE_S = 5;
+
+/** One image, or a video of five seconds, at the model's usual frame: what the menu prices. */
 export function samplePrice(model: Model, manner: Readonly<Manner>): GenerationSpec {
+  const video = model.kind === "video";
   const { params } = splitValues(model, "generate", {
     ...defaultValues(model, "generate"),
     ...manner,
+    ...(video ? { duration: SAMPLE_S } : {}),
     n_outputs: 1,
   });
   return {
     ir_version: "1",
-    media: "image",
+    media: video ? "video" : "image",
     operator: "generate",
     backend_id: model.backend_id,
-    prompt: "An image",
+    prompt: video ? "A video" : "An image",
     references: [],
     params,
     n_outputs: 1,

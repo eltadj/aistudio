@@ -230,7 +230,7 @@ async def test_the_shots_open_on_their_key_images_once_the_animatic_is_approved(
     # A repair that films the end of the clip again: drawn like its key image, never opened on it.
     async with studio.db.session() as s:
         _, _, tail = await board.deps.compiler(s).alone(
-            spoken.row.id, ["ep14.sh01"], 4.0, tail=True
+            spoken.row.id, ["ep14.sh01"], 4.0, by=spoken.by, tail=True
         )
     assert tail.references == spoken.spec.references
     assert "@Image1 is how this shot is drawn" in tail.prompt
@@ -331,7 +331,7 @@ async def test_a_clip_already_filmed_keeps_its_request_until_it_is_filmed_again(
         compiler = board.deps.compiler(s)
         [unit] = await compiler.compile(board.episode_id)
         # What the screen says of its next take, and a repair by filming it all again.
-        _, repaired = await compiler.renewed(unit)
+        repaired = (await compiler.renewed(unit)).spec
         assert [r.item.role for r in repaired.references] == [RefRole.KEYFRAME, RefRole.VOICE]
         assert unit.row.cache_key == old.row.cache_key
     async with studio.db.session() as s:

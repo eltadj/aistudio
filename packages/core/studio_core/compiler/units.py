@@ -46,6 +46,13 @@ def clip_seconds(shots: Sequence[ShotIR], durations: DurationRange) -> int:
     return max(durations.min, math.ceil(sum(s.duration_s for s in shots) - 1e-6))
 
 
+def fitted(unit: GenerationUnitIR, durations: DurationRange | None) -> GenerationUnitIR:
+    """This clip, as long as the model that films it can make it."""
+    if durations is None:  # pragma: no cover - checked when the registry loads
+        return unit
+    return unit.model_copy(update={"duration_s": clip_seconds(unit.shots, durations)})
+
+
 def _together(current: Sequence[ShotIR], shot: ShotIR, durations: DurationRange, most: int) -> bool:
     """Whether `shot` can join the group `current`."""
     last = current[-1]
@@ -131,4 +138,4 @@ def group_units(
     ]
 
 
-__all__ = ["cast_of", "clip_seconds", "group_units", "unit_key"]
+__all__ = ["cast_of", "clip_seconds", "fitted", "group_units", "unit_key"]

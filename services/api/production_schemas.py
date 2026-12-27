@@ -562,6 +562,7 @@ class TakeOut(BaseModel):
     operator: str
     status: TakeStatus
     current: bool = Field(description="It answers the clip's request as it is now")
+    model: str = Field(description="What made it, by its name: a clip may change model")
     clip: AssetOut | None
     instruction: str = Field(description="What the person asked of this one")
     cost_usd: float
@@ -590,6 +591,7 @@ class TakeOut(BaseModel):
         repairs: TakeRepairOut | None,
         origin: models.Exploration | None,
         kept_by: str | None,
+        model: str,
     ) -> TakeOut:
         return cls(
             id=take.id,
@@ -599,6 +601,7 @@ class TakeOut(BaseModel):
             operator=take.operator,
             status=take.status,
             current=take.cache_key == unit.cache_key,
+            model=model,
             clip=None if clip is None else AssetOut.of(clip),
             instruction=generation.instruction,
             cost_usd=float(generation.cost_usd),
@@ -790,8 +793,11 @@ class UnitOut(BaseModel):
 
 class NextTakeOut(BaseModel):
     """What filming a clip now would send. A clip already filmed keeps the request it was made
-    from (`UnitOut.references`); its next take is asked the way clips are asked for now."""
+    from (`UnitOut.references`); its next take is asked the way clips are asked for now, of the
+    model in force."""
 
+    model: str = Field(description="The video model that would film it, by its name")
+    duration_s: int
     references: list[PlannedReferenceOut]
     problems: list[ReferenceProblemOut]
 

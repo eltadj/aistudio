@@ -3263,7 +3263,7 @@
       },
       "ChatModelIn": {
         "additionalProperties": false,
-        "description": "The model of a card's images, chosen by a person before launching it (ST-35).",
+        "description": "The model of a card, chosen by a person before launching it (ST-35, ST-51).",
         "properties": {
           "backend_id": {
             "minLength": 1,
@@ -12458,8 +12458,17 @@
         "type": "object"
       },
       "NextTakeOut": {
-        "description": "What filming a clip now would send. A clip already filmed keeps the request it was made\nfrom (`UnitOut.references`); its next take is asked the way clips are asked for now.",
+        "description": "What filming a clip now would send. A clip already filmed keeps the request it was made\nfrom (`UnitOut.references`); its next take is asked the way clips are asked for now, of the\nmodel in force.",
         "properties": {
+          "duration_s": {
+            "title": "Duration S",
+            "type": "integer"
+          },
+          "model": {
+            "description": "The video model that would film it, by its name",
+            "title": "Model",
+            "type": "string"
+          },
           "problems": {
             "items": {
               "$ref": "#/components/schemas/ReferenceProblemOut"
@@ -12476,6 +12485,8 @@
           }
         },
         "required": [
+          "model",
+          "duration_s",
           "references",
           "problems"
         ],
@@ -16275,7 +16286,7 @@
                 "type": "null"
               }
             ],
-            "description": "For the sets of clips; default: the first",
+            "description": "For the sets of clips; default: the video model of the studio",
             "title": "Video Backend Id"
           }
         },
@@ -16429,7 +16440,7 @@
                 "type": "null"
               }
             ],
-            "description": "For the sets of clips; default: the first",
+            "description": "For the sets of clips; default: the video model of the studio",
             "title": "Video Backend Id"
           }
         },
@@ -18999,6 +19010,11 @@
             ],
             "title": "Kept By"
           },
+          "model": {
+            "description": "What made it, by its name: a clip may change model",
+            "title": "Model",
+            "type": "string"
+          },
           "operator": {
             "title": "Operator",
             "type": "string"
@@ -19068,6 +19084,7 @@
           "operator",
           "status",
           "current",
+          "model",
           "clip",
           "instruction",
           "cost_usd",
@@ -20198,6 +20215,104 @@
           "version"
         ],
         "title": "VersionOut",
+        "type": "object"
+      },
+      "VideoModelIn": {
+        "additionalProperties": false,
+        "properties": {
+          "backend_id": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the studio chooses again (« Au choix du studio »)",
+            "title": "Backend Id"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "default": {},
+            "description": "How it works: its definition… What is left out stays",
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "backend_id"
+        ],
+        "title": "VideoModelIn",
+        "type": "object"
+      },
+      "VideoModelOut": {
+        "description": "The model that films from now on, in the whole studio (ADR 0024).",
+        "properties": {
+          "backend_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In force in the Lab, whoever chose it; null: no video model can run here",
+            "title": "Backend Id"
+          },
+          "chosen": {
+            "description": "By a person: it films the clips of episodes too. Else each clip goes to the model the trials recommend",
+            "title": "Chosen",
+            "type": "boolean"
+          },
+          "params": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "description": "The settings each model keeps, by back end",
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "backend_id",
+          "chosen",
+          "params"
+        ],
+        "title": "VideoModelOut",
         "type": "object"
       },
       "VoiceBriefIn": {
@@ -24122,7 +24237,7 @@
     },
     "/api/v1/chat/messages/{message_id}/cards/{card_index}/model": {
       "put": {
-        "description": "The images of a card by another model, or at another quality: planned and priced again,\nnothing is launched. 409 once the card was launched.",
+        "description": "What a card proposes by another model, or at another quality: planned and priced again,\nnothing is launched. 409 once the card was launched.",
         "operationId": "change_card_model_api_v1_chat_messages__message_id__cards__card_index__model_put",
         "parameters": [
           {
@@ -34721,6 +34836,112 @@
         "summary": "Release the API runs",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/video-model": {
+      "get": {
+        "description": "The model that films from now on, and the settings each model keeps.",
+        "operationId": "get_video_model_api_v1_video_model_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoModelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Video Model",
+        "tags": [
+          "capabilities"
+        ]
+      },
+      "put": {
+        "description": "Another model, or other settings of it, or the studio's own choice again: what is launched\nnext uses it, everywhere. A clip already filmed keeps its model until it is made again.",
+        "operationId": "choose_video_model_api_v1_video_model_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoModelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoModelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Choose Video Model",
+        "tags": [
+          "capabilities"
         ]
       }
     },

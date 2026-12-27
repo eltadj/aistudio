@@ -726,6 +726,8 @@ class GenerationUnit(Base):
     )  # ReferenceOverride[]
     # The cache key a person launched it with; another key has to be launched again.
     launched_key: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    # How its model works for it (its definition…), as a person had set it (ST-51).
+    manner: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
 
 
 class Take(Base):

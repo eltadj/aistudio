@@ -11,10 +11,13 @@ export type FilmModel = components["schemas"]["FilmModelOut"];
 export type TrialShot = components["schemas"]["TrialShotOut"];
 export type Trial = components["schemas"]["TrialOut"];
 
-/** Who films the episodes, in a sentence. */
-export function whoFilms({ models, shots }: ModelTrials): string {
+/** Who films the episodes, in a sentence; `picked` is the one a person chose (ST-51). */
+export function whoFilms({ models, shots }: ModelTrials, picked: string | null = null): string {
   const first = models.find((m) => m.first);
   if (!first) return "Aucun modèle de vidéo n’est configuré.";
+  if (picked) {
+    return `Vous avez choisi ${picked} : il filme tous vos prochains plans. Ce que disent les essais sert quand le modèle des vidéos est « au choix du studio ».`;
+  }
   if (models.length === 1) {
     return `${first.name} filme tous vos plans : c’est le seul modèle de vidéo configuré.`;
   }

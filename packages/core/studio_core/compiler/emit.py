@@ -6,7 +6,7 @@ references the spec carries: what @Image3 names is what the provider receives th
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from studio_core.compiler.dialects import UnitWords, render_prompt
@@ -35,10 +35,12 @@ def emit(
     *,
     planner_version: str,
     words: UnitWords | None = None,
+    manner: Mapping[str, Any] | None = None,
 ) -> GenerationSpec:
+    """`manner`: how the model works, when it lets anybody choose (its definition…)."""
     if model.prompt_dialect is None:
         raise ConfigError(f"{model.backend_id} has no prompt dialect: it cannot film an episode")
-    params: dict[str, Any] = {"duration": unit.duration_s, "ratio": unit.aspect}
+    params: dict[str, Any] = {"duration": unit.duration_s, "ratio": unit.aspect, **(manner or {})}
     return GenerationSpec(
         media="video",
         operator="generate",

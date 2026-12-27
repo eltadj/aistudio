@@ -182,7 +182,7 @@ async def catalog(settings: Settings, **params: str) -> httpx.Response:
 async def test_only_configured_back_ends_are_listed() -> None:
     r = await catalog(make_settings())
     assert r.status_code == 200, r.text
-    fakes = ["fake.video", "fake.image", "fake.image-fine", "fake.audio"]
+    fakes = ["fake.video", "fake.video-fine", "fake.image", "fake.image-fine", "fake.audio"]
     assert [m["backend_id"] for m in r.json()] == fakes
 
     with_meta = make_settings(meta_model_api_key=SecretStr("m" * 8))

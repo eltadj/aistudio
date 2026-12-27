@@ -9,7 +9,7 @@ import {
   useStartAutopilot,
   useWorkflowSignal,
 } from "@/lib/autopilot-queries";
-import { ImageModelButton } from "@/components/lab/image-model";
+import { ImageModelButton } from "@/components/lab/studio-model";
 import { EnvelopeBox } from "./envelope-box";
 import { RunBar } from "./run-bar";
 

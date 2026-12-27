@@ -44,7 +44,7 @@ from studio_core.compiler.references import (
     opens_on_key_images,
     plan_references,
 )
-from studio_core.compiler.units import group_units
+from studio_core.compiler.units import fitted, group_units
 from studio_core.config import LabReferencesConfig, LearningConfig, ProductionConfig
 from studio_core.db import models
 from studio_core.errors import ConfigError, InvalidInput, NotFound
@@ -54,7 +54,8 @@ from studio_core.ir.lab import GenerationSpec, ReferenceOverride, SpecReference
 from studio_core.ir.shot import ShotIR
 from studio_core.ir.story import SceneIR, StoryIR
 from studio_core.lab.backends import BackendPool
-from studio_core.lab.image_model import ImageChoice, ImageModels, kept_manner
+from studio_core.lab.image_model import ImageModels
+from studio_core.lab.model_choice import Choices, ModelChoice, kept_manner
 from studio_core.lab.references import (
     PERSON_KINDS,
     Limits,
@@ -67,6 +68,7 @@ from studio_core.lab.references import (
     style_references,
 )
 from studio_core.lab.style import style_guide
+from studio_core.lab.video_model import VideoModels
 from studio_core.learning.outcomes import people_among, unit_class
 from studio_core.learning.references import ReferenceLearning, ReferencePolicy, settings_of
 from studio_core.learning.router import Router, can_film, marks_of
@@ -95,6 +97,12 @@ class CompiledUnit:
     plan: UnitReferencePlan
     spec: GenerationSpec
     node: Node
+    by: ModelChoice  # what films it, and how
+
+    @property
+    def written(self) -> bool:
+        """Its request is the one of its row, not what filming it again would send."""
+        return self.row.cache_key == self.node.key
 
 
 @dataclass(frozen=True)
@@ -112,7 +120,7 @@ class Still:
 
 
 def still_spec(
-    choice: ImageChoice, unit: GenerationUnitIR, plan: UnitReferencePlan, words: UnitWords
+    choice: ModelChoice, unit: GenerationUnitIR, plan: UnitReferencePlan, words: UnitWords
 ) -> GenerationSpec:
     """The key image of a shot, asked of this model at the frame closest to the episode's."""
     specs = choice.model.params
@@ -250,9 +258,10 @@ class EpisodeCompiler:
         self.amendment = amendment
         self.graph = BuildGraph(session)
         self.learning = learning
-        # Both read once, for the clips that are new.
+        # Read once, for the clips that are new.
         self._policy: ReferencePolicy | None = None
         self._router: Router | None = None
+        self._videos: Choices | None = None
 
     # ------------------------------------------------------------------ the model
     def route(self) -> ModelCapabilities:
@@ -269,21 +278,46 @@ class EpisodeCompiler:
         return found
 
     async def route_unit(
-        self, unit: GenerationUnitIR, row: models.GenerationUnit
-    ) -> ModelCapabilities:
-        """`route`: the model that films this clip, the most reliable for its kind of shot at a
-        close price (M9-07). A clip already launched keeps the one it was launched with."""
+        self, unit: GenerationUnitIR, row: models.GenerationUnit, *, renew: bool = False
+    ) -> ModelChoice:
+        """`route`: the model that films this clip. A clip already filmed keeps its own, set as it
+        was then, until it is filmed again (`renew`). Else the one a person chose for the whole
+        studio (ST-51), when it can film this clip; else the most reliable for its kind of shot at
+        a close price (M9-07)."""
         films = self._filming()
-        if row.launched_key:
+        if not renew and await self._filmed(row):
             for model in films:
                 if model.backend_id == row.backend_id:
-                    return model
+                    return ModelChoice(model, dict(row.manner))
+        if self._videos is None:
+            self._videos = await VideoModels(self.session, self.backends).choices()
+        choices = {c.backend_id: c for c in self._videos.every}
         able = [m for m in films if m is films[0] or can_film(m, unit)]
+        chosen = self._videos.chosen
+        if chosen is not None and any(m.backend_id == chosen.backend_id for m in able):
+            return chosen
         if self.learning is None or len(able) == 1:
-            return able[0]
+            return choices[able[0].backend_id]
         if self._router is None:
             self._router = Router(self.learning.router, await marks_of(self.session))
-        return self._router.choose(able, await self._class_of(unit))
+        return choices[self._router.choose(able, await self._class_of(unit)).backend_id]
+
+    def filmed_with(self, generation: models.Generation) -> ModelChoice | None:
+        """The model of a video already made, set as it was then; none when it is no video, or by
+        a model that cannot run here any more."""
+        for model in self._filming():
+            if model.backend_id == generation.backend_id:
+                return ModelChoice(model, kept_manner(model, generation.spec.get("params") or {}))
+        return None
+
+    def editor(self, model: ModelCapabilities, seconds: float) -> ModelCapabilities | None:
+        """What changes a clip this long made by this model: itself, else the first that can
+        (its frame is cut to the one of the other, ADR 0024)."""
+        for m in (model, *self.backends.usable("video")):
+            lengths = m.duration_s
+            if m.supports.edit and lengths and lengths.min <= seconds <= lengths.max + 0.5:
+                return m
+        return None
 
     async def _class_of(self, unit: GenerationUnitIR) -> str:
         placed = {p.entity.entity_id for s in unit.shots for p in s.placements}
@@ -393,7 +427,7 @@ class EpisodeCompiler:
         if len(members) != len(before.shot_ids):
             raise InvalidInput("Les plans de ce clip ont changé : recompilez l’épisode")
         unit = before.model_copy(update={"shots": members})
-        filmed_by = await self.route_unit(unit, row)
+        filmed_by = await self.route_unit(unit, row, renew=renew)
         done = await self._compile(episode, unit, row, filmed_by, rows, renew=renew)
         await self.graph.record(episode_graph([(done.node, done.unit.shots)]))
         await self.session.flush()
@@ -408,12 +442,12 @@ class EpisodeCompiler:
         row.reference_overrides = [o.model_dump(mode="json") for o in overrides]
         return await self.compile_unit(unit_id)
 
-    async def drawing_model(self) -> ImageChoice:
+    async def drawing_model(self) -> ModelChoice:
         """What draws the storyboard: the image model a person works with, as they set it."""
         return await ImageModels(self.session, self.backends).current()
 
     async def stills(
-        self, episode_id: UUID, drawn_with: Mapping[UUID, Sequence[ImageChoice]] | None = None
+        self, episode_id: UUID, drawn_with: Mapping[UUID, Sequence[ModelChoice]] | None = None
     ) -> list[Still]:
         """The key image of each shot: same references as its clip, a person's changes to them
         included, one frame instead of a movement (ticket M5-07). `drawn_with`: the models each
@@ -581,18 +615,24 @@ class EpisodeCompiler:
         return words, episode.style[0].item.asset_id if episode.style else None
 
     async def alone(
-        self, unit_id: UUID, shot_ids: Sequence[str], seconds: float, *, tail: bool = False
+        self,
+        unit_id: UUID,
+        shot_ids: Sequence[str],
+        seconds: float,
+        *,
+        by: ModelChoice,
+        tail: bool = False,
     ) -> tuple[GenerationUnitIR, UnitReferencePlan, GenerationSpec]:
-        """Some shots of a clip made by themselves, on the same references: a shot to redo, or
-        what is left of a clip to carry on (`tail`), which is drawn like its key image without
-        going back to it. Nothing is written."""
+        """Some shots of a clip made by themselves, on the same references and by its model: a
+        shot to redo, or what is left of a clip to carry on (`tail`), which is drawn like its key
+        image without going back to it. Nothing is written."""
         row = await self.unit(unit_id)
         episode = await self._episode(row.episode_id)
         whole = GenerationUnitIR.model_validate(row.unit_ir)
         shots = [s for s in whole.shots if s.shot_id in shot_ids]
         if not shots:
             raise NotFound(f"no shot {', '.join(shot_ids)} in this clip")
-        model = await self.route_unit(whole, row)
+        model = by.model
         assert model.duration_s is not None
         length = max(model.duration_s.min, min(model.duration_s.max, math.ceil(seconds - 1e-6)))
         unit = whole.model_copy(
@@ -620,8 +660,7 @@ class EpisodeCompiler:
             views=[] if tail else await self._views(episode, unit, drawn=sketches),
         )
         words = replace(words, carries_on=tail)
-        spec = emit(unit, plan.references, model, planner_version=plan.planner_version, words=words)
-        return unit, plan, spec
+        return unit, plan, self._emit(unit, plan, by, words)
 
     # ------------------------------------------------------------------ helpers
     def _contracts(self, episode: _Episode) -> list[ShotIR]:
@@ -674,6 +713,7 @@ class EpisodeCompiler:
                     id=uuid.uuid4(),
                     episode_id=episode.row.id,
                     backend_id=model.backend_id,
+                    manner={},
                     status="pending",
                     reference_overrides=[],
                     reference_package={},
@@ -690,7 +730,7 @@ class EpisodeCompiler:
         episode: _Episode,
         unit: GenerationUnitIR,
         row: models.GenerationUnit,
-        model: ModelCapabilities,
+        by: ModelChoice,
         rows: Sequence[models.GenerationUnit],
         *,
         renew: bool = False,
@@ -700,12 +740,11 @@ class EpisodeCompiler:
             not opens_on_key_images(planner) and (renew or not await self._filmed(row))
         ):
             planner = await self._planner(unit, row.id)
-        plan, spec = await self._ask(episode, unit, row, model, rows, planner)
-        lines = [line for s in unit.shots for line in s.dialogue]
-        node = unit_node(spec, model.model or model.backend_id, lines)
-        row.unit_ir = unit.model_dump(mode="json")
-        row.reference_package = plan.package.model_dump(mode="json")
-        row.backend_id = model.backend_id
+        done = await self._ask(episode, unit, row, by, rows, planner)
+        node = done.node
+        row.unit_ir = done.unit.model_dump(mode="json")
+        row.reference_package = done.plan.package.model_dump(mode="json")
+        row.backend_id, row.manner = by.backend_id, dict(by.manner)
         if row.cache_key != node.key:
             row.cache_key = node.key
             # Its own clip, made for this very request and kept by a person. The same request
@@ -713,18 +752,21 @@ class EpisodeCompiler:
             made = (await self.graph.lookup([node.key])).get(node.key)
             kept = await self._kept(row.id) if made else None
             row.status = "approved" if kept is not None and kept.id == made else "pending"
-        return CompiledUnit(row=row, unit=unit, plan=plan, spec=spec, node=node)
+        return done
 
     async def _ask(
         self,
         episode: _Episode,
         unit: GenerationUnitIR,
         row: models.GenerationUnit,
-        model: ModelCapabilities,
+        by: ModelChoice,
         rows: Sequence[models.GenerationUnit],
         planner: str,
-    ) -> tuple[UnitReferencePlan, GenerationSpec]:
-        """The request of a clip, its references chosen this way. Nothing is written."""
+    ) -> CompiledUnit:
+        """The request of a clip to this model, as long as it can be, its references chosen this
+        way. Nothing is written."""
+        model = by.model
+        unit = fitted(unit, model.duration_s)
         sketches, fits = await self._sketches(episode, unit)
         plan, words = await self._plan(
             episode,
@@ -743,19 +785,38 @@ class EpisodeCompiler:
             said=await self._said(episode, unit, planner) if sketches else None,
             views=await self._views(episode, unit, drawn=sketches),
         )
-        planned_by = plan.planner_version
-        return plan, emit(unit, plan.references, model, planner_version=planned_by, words=words)
+        spec = self._emit(unit, plan, by, words)
+        lines = [line for s in unit.shots for line in s.dialogue]
+        node = unit_node(spec, model.model or model.backend_id, lines)
+        return CompiledUnit(row=row, unit=unit, plan=plan, spec=spec, node=node, by=by)
 
-    async def renewed(self, compiled: CompiledUnit) -> tuple[UnitReferencePlan, GenerationSpec]:
-        """The same clip, asked the way clips are asked for now: what making it again sends.
-        Nothing is written: the clip there is keeps its request."""
+    @staticmethod
+    def _emit(
+        unit: GenerationUnitIR, plan: UnitReferencePlan, by: ModelChoice, words: UnitWords
+    ) -> GenerationSpec:
+        return emit(
+            unit,
+            plan.references,
+            by.model,
+            planner_version=plan.planner_version,
+            words=words,
+            manner=kept_manner(by.model, by.manner, "generate"),
+        )
+
+    async def renewed(self, compiled: CompiledUnit) -> CompiledUnit:
+        """The same clip, asked for the way clips are now, of the model in force: what making it
+        again sends. Nothing is written: the clip there is keeps its request."""
         row = compiled.row
-        if opens_on_key_images(planner_of(row)):
-            return compiled.plan, compiled.spec
+        planner = planner_of(row)
+        by = await self.route_unit(compiled.unit, row, renew=True)
+        if opens_on_key_images(planner):
+            if by == compiled.by:
+                return compiled
+        else:
+            planner = PLANNER_VERSION
         episode = await self._episode(row.episode_id)
-        model = await self.route_unit(compiled.unit, row)
         rows = await self.units(row.episode_id)
-        return await self._ask(episode, compiled.unit, row, model, rows, PLANNER_VERSION)
+        return await self._ask(episode, compiled.unit, row, by, rows, planner)
 
     async def _filmed(self, row: models.GenerationUnit) -> bool:
         """A clip a person launched, or has a version of to look at or to keep: what they have

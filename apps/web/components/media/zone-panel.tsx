@@ -4,12 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { useFrame } from "@/components/frame/frame-provider";
-import { ImageModelButton } from "@/components/lab/image-model";
+import { ImageModelButton, VideoModelButton } from "@/components/lab/studio-model";
 import { LaunchButton } from "@/components/lab/launch-button";
 import { PromptEditor } from "@/components/prompt/prompt-editor";
 import { Button } from "@/components/ui/button";
 import { framedLike } from "@/lib/animate";
-import { useImageModel } from "@/lib/image-model-queries";
+import { shortLabel } from "@/lib/studio-model";
+import { useStudioModel } from "@/lib/studio-model-queries";
 import {
   type Model,
   defaultValues,
@@ -68,11 +69,8 @@ export function ZonePanel({
   const video = item.kind === "video";
   const catalog = useCapabilities();
   const models = editModels(catalog.data ?? [], video ? "video" : "image");
-  const [picked, setPicked] = useState<string | null>(null);
-  const images = useImageModel(catalog.data ?? NONE, "edit");
-  const model = video
-    ? (models.find((m) => m.backend_id === picked) ?? models[0] ?? null)
-    : images.model;
+  const studio = useStudioModel(video ? "video" : "image", catalog.data ?? NONE, "edit");
+  const { model } = studio;
   const [prompt, setPrompt] = useState<PromptDoc>(() => emptyPromptDoc("en"));
   const [confirming, setConfirming] = useState(false);
 
@@ -116,7 +114,7 @@ export function ZonePanel({
             values: {
               ...defaultValues(model, "edit"),
               ...framedLike(model.params, item),
-              ...(video ? {} : images.manner),
+              ...studio.manner,
               n_outputs: 1,
             },
             operator: "edit",
@@ -212,24 +210,18 @@ export function ZonePanel({
         />
       </section>
 
-      {!video && <ImageModelButton models={catalog.data} operator="edit" />}
-      {video && models.length > 1 && (
-        <label className="flex flex-col gap-1 text-xs text-ink-muted">
-          Modèle
-          <select
-            value={model?.backend_id ?? ""}
-            onChange={(e) => setPicked(e.target.value)}
-            data-testid="zone-model"
-            className="h-8 rounded-chip border border-line bg-raised px-2 text-sm text-ink"
-          >
-            {models.map((m) => (
-              <option key={m.backend_id} value={m.backend_id}>
-                {m.label ?? m.model}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      <div className="flex flex-col items-start gap-1.5">
+        {video ? (
+          <VideoModelButton models={catalog.data} operator="edit" named />
+        ) : (
+          <ImageModelButton models={catalog.data} operator="edit" />
+        )}
+        {video && studio.unable && model && (
+          <p className="text-xs text-ink-muted" data-testid="zone-unable">
+            {shortLabel(studio.unable)} ne modifie pas une vidéo : {shortLabel(model)} s’en charge.
+          </p>
+        )}
+      </div>
       {model && drawn && (
         <p className="text-xs text-ink-muted" data-testid="zone-precision">
           {masked
@@ -239,7 +231,7 @@ export function ZonePanel({
             <button
               type="button"
               data-testid="zone-exact"
-              onClick={() => images.choose(exact.backend_id)}
+              onClick={() => studio.choose(exact.backend_id)}
               className="mt-1 block text-left text-ink underline underline-offset-2"
             >
               Passer à {modelLabel(exact)}, qui suit le contour

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from studio_core.compiler.units import clip_seconds
 from studio_core.config import RouterConfig
 from studio_core.db import models
 from studio_core.ir.generation import GenerationUnitIR
@@ -43,11 +44,12 @@ async def marks_of(session: AsyncSession) -> list[Mark]:
 
 
 def can_film(model: ModelCapabilities, unit: GenerationUnitIR) -> bool:
+    """At its own shortest at least: what is too long is cut at the edit."""
     lengths = model.duration_s
     return (
         model.prompt_dialect is not None
         and lengths is not None
-        and lengths.min <= unit.duration_s <= lengths.max
+        and clip_seconds(unit.shots, lengths) <= lengths.max
         and (not model.ratios or unit.aspect in model.ratios)
     )
 

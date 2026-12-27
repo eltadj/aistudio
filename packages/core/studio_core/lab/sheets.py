@@ -36,8 +36,10 @@ from studio_core.ir.generation import ReferenceItem, RefRole
 from studio_core.ir.lab import GenerationSpec, ReferenceAttrs, SpecReference
 from studio_core.ir.prompt import MentionSegment, PromptDoc
 from studio_core.lab.generations import GenerationService, Priced
-from studio_core.lab.image_model import ImageModels, kept_manner
+from studio_core.lab.image_model import ImageModels
+from studio_core.lab.model_choice import ModelChoice, kept_manner
 from studio_core.lab.references import render_prompt
+from studio_core.lab.video_model import VideoModels
 from studio_core.providers.params import ParamSpec, check_params, framed_like
 
 FREE_CELL_MAX = 40  # characters of a cell a person adds
@@ -391,16 +393,16 @@ class CharacterSheetService:
             dialect=f"sheet.{sheet_set.key}",
         )
 
-    def _model(self, preset: SheetSetPreset, backend_id: str, video_backend_id: str | None) -> str:
-        """The model of a set: a set of clips takes the video model asked, else the first."""
-        if preset.media == "image":
-            return backend_id
+    async def _films(self, video_backend_id: str | None) -> ModelChoice:
+        """What makes the sets of clips: the video model asked, else the one of the studio, as a
+        person last set it (ST-51)."""
+        videos = VideoModels(self.session, self.generations.backends)
         if video_backend_id is not None:
-            return video_backend_id
-        usable = self.generations.backends.usable("video")
-        if not usable:
+            return await videos.of(video_backend_id)
+        found = (await videos.choices()).current
+        if found is None:
             raise InvalidInput("no video model can run here", field="sets")
-        return usable[0].backend_id
+        return found
 
     async def plan(
         self,
@@ -419,17 +421,20 @@ class CharacterSheetService:
         if len(keys) != len(set(keys)):
             raise InvalidInput("a set is asked twice", field="sets")
         context = await self.context(exploration)
-        choice = await ImageModels(self.session, self.generations.backends).of(backend_id, manner)
+        draws = await ImageModels(self.session, self.generations.backends).of(backend_id, manner)
+        films: ModelChoice | None = None
         planned = []
         for request in requests:
             sheet_set = expand_set(self.presets, exploration.kind, request)
             preset = sheet_sets(self.presets, exploration.kind)[request.set]
-            model = self._model(preset, backend_id, video_backend_id)
+            by = draws
+            if preset.media == "video":
+                by = films = films or await self._films(video_backend_id)
             cells = [
                 PlannedCell(
                     cell=cell,
                     priced=await self.generations.price(
-                        self.spec(context, sheet_set, cell, model, choice.manner)
+                        self.spec(context, sheet_set, cell, by.backend_id, by.manner)
                     ),
                 )
                 for cell in sheet_set.cells

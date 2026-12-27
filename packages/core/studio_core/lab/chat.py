@@ -52,8 +52,10 @@ from studio_core.ir.story import StoryIR
 from studio_core.lab.assist import AssistService, marked_text, parse_marked
 from studio_core.lab.explorations import Brief, ExplorationService, Mode
 from studio_core.lab.generations import GenerationService
-from studio_core.lab.image_model import ImageModels, kept_manner
+from studio_core.lab.image_model import ImageModels
+from studio_core.lab.model_choice import ModelChoice, ModelChoices, kept_manner
 from studio_core.lab.planning import plan_prompt
+from studio_core.lab.video_model import VideoModels
 from studio_core.ledger.lint.base import LintFinding
 from studio_core.logging import get_logger
 from studio_core.mentions import resolve_prompt
@@ -851,19 +853,15 @@ class ChatService:
             preferred_asset_id=preferred,
         )
 
-    async def _maker(self, media: CardMedia) -> tuple[ModelCapabilities, Mapping[str, Any]]:
-        """What makes a card: the image model a person works with, as they set it, else the
-        first video model."""
-        if media == "image":
-            choice = await ImageModels(self.session, self.generations.backends).current()
-            return choice.model, choice.manner
-        return self.models_by_media[media], {}
+    def _models(self, media: CardMedia) -> ModelChoices:
+        """What makes a card: the model a person works with, as they set it."""
+        of = ImageModels if media == "image" else VideoModels
+        return of(self.session, self.generations.backends)
 
     async def _variant(
         self,
         variant: tuple[str, PromptDoc],
-        caps: ModelCapabilities,
-        manner: Mapping[str, Any],
+        by: ModelChoice,
         frame: tuple[int, int] | None,
         *,
         universe_id: UUID,
@@ -872,9 +870,10 @@ class ChatService:
     ) -> CardVariant:
         """One way of a card, planned and priced for this model; or why it cannot be."""
         label, prompt_doc = variant
+        caps = by.model
         operator: Literal["generate", "edit"] = "generate" if source_asset_id is None else "edit"
         shape = {} if frame is None else framed_like(caps.params, *frame, operator)
-        asked = {**kept_manner(caps, manner, operator), **shape}
+        asked = {**kept_manner(caps, by.manner, operator), **shape}
         try:
             planned = await plan_prompt(
                 self.session,
@@ -920,7 +919,7 @@ class ChatService:
 
     async def _generation(self, turn: PreparedTurn, checked: CheckedAnswer) -> GenerationCard:
         assert checked.media is not None
-        caps, manner = await self._maker(checked.media)
+        by = await self._models(checked.media).current()
         source = checked.edits
         variants = []
         for variant in checked.variants:
@@ -930,8 +929,7 @@ class ChatService:
             variants.append(
                 await self._variant(
                     (variant.label, variant.prompt_doc),
-                    caps,
-                    manner,
+                    by,
                     (like.width, like.height) if like and like.width and like.height else None,
                     universe_id=turn.scope.universe_id,
                     exploration_id=turn.scope.exploration_id,
@@ -945,8 +943,8 @@ class ChatService:
             source=None
             if source is None
             else CardSource(item_kind=source.kind, item_id=source.id, asset_id=source.asset_id),
-            backend_id=caps.backend_id,
-            model=caps.label or caps.model or caps.backend_id,
+            backend_id=by.backend_id,
+            model=by.label,
             exploration_id=turn.scope.exploration_id,
             variants=variants,
         )
@@ -982,20 +980,17 @@ class ChatService:
     async def change_model(
         self, message_id: UUID, card_index: int, backend_id: str, manner: Mapping[str, Any]
     ) -> models.ChatMessage:
-        """The images of a card made by another model, or working otherwise: its variants are
-        planned and priced again, their words and their frame stay (ST-35)."""
+        """What a card proposes made by another model, or working otherwise: its variants are
+        planned and priced again, their words and their frame stay (ST-35, ST-51)."""
         message, content, card = await self._card(message_id, card_index)
-        if card.media != "image":
-            raise InvalidInput("only the model of images is chosen here", field="backend_id")
-        choice = await ImageModels(self.session, self.generations.backends).of(backend_id, manner)
+        choice = await self._models(card.media).of(backend_id, manner)
         caps = choice.model
-        if caps.kind != "image" or card.operator not in caps.operators:
+        if caps.kind != card.media or card.operator not in caps.operators:
             raise InvalidInput(f"{choice.label} does not do this", field="backend_id")
         variants = [
             await self._variant(
                 (v.label, v.prompt_doc),
-                caps,
-                choice.manner,
+                choice,
                 frame_of(v.spec.params) if v.spec else None,
                 universe_id=message.universe_id,
                 exploration_id=card.exploration_id,

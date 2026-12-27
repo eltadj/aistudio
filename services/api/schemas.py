@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal, Self, cast
@@ -60,7 +60,7 @@ from studio_core.lab.explorations import (
 )
 from studio_core.lab.gallery import GalleryItem
 from studio_core.lab.generations import FROM_TAKE, Priced, split_attrs
-from studio_core.lab.image_model import ImageChoice
+from studio_core.lab.model_choice import Choices
 from studio_core.lab.orchestration import lab_autopilot_workflow_id
 from studio_core.lab.sheet_checks import doubts
 from studio_core.lab.sheets import SheetSetRequest
@@ -905,10 +905,42 @@ class ImageModelOut(BaseModel):
     )
 
     @classmethod
-    def of(cls, chosen: ImageChoice | None, every: Sequence[ImageChoice]) -> ImageModelOut:
+    def of(cls, choices: Choices) -> ImageModelOut:
         return cls(
-            backend_id=None if chosen is None else chosen.backend_id,
-            params={c.backend_id: dict(c.manner) for c in every},
+            backend_id=choices.current.backend_id if choices.current else None,
+            params={c.backend_id: dict(c.manner) for c in choices.every},
+        )
+
+
+class VideoModelIn(_In):
+    backend_id: str | None = Field(
+        min_length=1, description="null: the studio chooses again (« Au choix du studio »)"
+    )
+    params: dict[str, str | int | float | bool] = Field(
+        default={}, description="How it works: its definition… What is left out stays"
+    )
+
+
+class VideoModelOut(BaseModel):
+    """The model that films from now on, in the whole studio (ADR 0024)."""
+
+    backend_id: str | None = Field(
+        description="In force in the Lab, whoever chose it; null: no video model can run here"
+    )
+    chosen: bool = Field(
+        description="By a person: it films the clips of episodes too. Else each clip goes to the "
+        "model the trials recommend"
+    )
+    params: dict[str, dict[str, str | int | float | bool]] = Field(
+        description="The settings each model keeps, by back end"
+    )
+
+    @classmethod
+    def of(cls, choices: Choices) -> VideoModelOut:
+        return cls(
+            backend_id=choices.current.backend_id if choices.current else None,
+            chosen=choices.chosen is not None,
+            params={c.backend_id: dict(c.manner) for c in choices.every},
         )
 
 
@@ -1682,7 +1714,9 @@ class SheetEstimateIn(_In):
         default=None, description="How the image model works; default: as a person last set it"
     )
     video_backend_id: str | None = Field(
-        default=None, min_length=1, description="For the sets of clips; default: the first"
+        default=None,
+        min_length=1,
+        description="For the sets of clips; default: the video model of the studio",
     )
     sets: list[SheetSetRequest] = Field(
         default=[], max_length=10, description="Default: every set of the entity's kind"
@@ -1695,7 +1729,9 @@ class SheetIn(_In):
         default=None, description="How the image model works; default: as a person last set it"
     )
     video_backend_id: str | None = Field(
-        default=None, min_length=1, description="For the sets of clips; default: the first"
+        default=None,
+        min_length=1,
+        description="For the sets of clips; default: the video model of the studio",
     )
     sets: list[SheetSetRequest] = Field(min_length=1, max_length=10)
     confirm_usd: float | None = Field(
@@ -2365,7 +2401,7 @@ class ChatLaunchIn(_In):
 
 
 class ChatModelIn(_In):
-    """The model of a card's images, chosen by a person before launching it (ST-35)."""
+    """The model of a card, chosen by a person before launching it (ST-35, ST-51)."""
 
     backend_id: str = Field(min_length=1)
     params: dict[str, str | int | float | bool] = Field(

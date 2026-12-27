@@ -11,12 +11,12 @@ import {
   directionSpec,
   totalEstimate,
 } from "@/lib/directions";
-import { useImageModel } from "@/lib/image-model-queries";
+import { useImageModel } from "@/lib/studio-model-queries";
 import { useAssistEstimate, useDirections } from "@/lib/journey-queries";
 import type { Exploration, Model } from "@/lib/lab";
 import { useDebounced, useEstimates, useLaunch } from "@/lib/lab-queries";
 import { cn } from "@/lib/utils";
-import { ImageModelButton } from "../image-model";
+import { ImageModelButton } from "../studio-model";
 import { LaunchButton } from "../launch-button";
 import { NextSlot } from "./next-slot";
 

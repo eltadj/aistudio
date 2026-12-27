@@ -39,8 +39,8 @@ from studio_core.ir.lab import GenerationSpec, SpecReference
 from studio_core.ir.shot import ShotIR
 from studio_core.ir.story import DialogueLine
 from studio_core.lab.generations import Priced
-from studio_core.lab.image_model import ImageChoice, kept_manner
 from studio_core.lab.jobs import ACTIVE_STATUSES, announce
+from studio_core.lab.model_choice import ModelChoice, kept_manner
 from studio_core.lab.voices import VoiceRef
 from studio_core.logging import get_logger
 from studio_core.production.compile import Still
@@ -217,14 +217,14 @@ class StoryboardService:
             )
         return Storyboard(cards)
 
-    def _drawn_with(self, drawn: Sequence[models.Generation]) -> dict[UUID, list[ImageChoice]]:
+    def _drawn_with(self, drawn: Sequence[models.Generation]) -> dict[UUID, list[ModelChoice]]:
         """The models each shot was asked of, working as they did then."""
-        found: dict[UUID, list[ImageChoice]] = {}
+        found: dict[UUID, list[ModelChoice]] = {}
         for g in drawn:
             if g.shot_id is None or g.backend_id not in self.deps.backends.registry:
                 continue  # a model that left the catalogue
             caps = self.deps.backends.registry.get(g.backend_id)
-            choice = ImageChoice(caps, kept_manner(caps, g.spec.get("params") or {}))
+            choice = ModelChoice(caps, kept_manner(caps, g.spec.get("params") or {}))
             known = found.setdefault(g.shot_id, [])
             if all((c.backend_id, c.manner) != (choice.backend_id, choice.manner) for c in known):
                 known.append(choice)

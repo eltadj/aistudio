@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from scripts.fake_showrunner import judge_clip
 from studio_core.config import load_yaml
@@ -28,14 +29,15 @@ from tests.integration.test_learning import History
 
 pytestmark = pytest.mark.integration
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
-FIRST, NEW = "fake.video", "fake.newcomer"
+FIRST, NEW, SECOND = "fake.video", "fake.newcomer", "fake.video-fine"
 SHOTS = 6
 
 
 def with_a_new_model(desk: Desk, usd_per_s: float = 0.0) -> None:
-    """A few lines of capabilities.yaml, nothing else."""
+    """A few lines of capabilities.yaml, nothing else: until then, one model films."""
     written = copy.deepcopy(load_yaml(CAPABILITIES_FILE, CONFIG_DIR))
     entry = {**written["models"][FIRST], "label": "Nouveau venu", "cost_usd_per_s": usd_per_s}
+    del written["models"][SECOND]
     written["models"][NEW] = entry
     pool = BackendPool(
         CapabilityRegistry.from_mapping(written, prices=load_prices(CONFIG_DIR)),
@@ -140,6 +142,15 @@ async def test_a_new_model_in_the_yaml_is_tried_then_films(desk: Desk) -> None:
     clips = await desk.ok("GET", "/episodes/{id}/clips")
     assert clips["models"] == [FIRST, "Nouveau venu"]
     assert [c["model"] for c in clips["clips"]] == clips["models"]
+    # Made again, the first one goes to the model that does better now.
+    assert [c["next"]["model"] for c in clips["clips"]] == ["Nouveau venu"] * 2
+
+    # What a person chooses comes before what the trials say (ST-51).
+    await desk.ok("PUT", "/video-model", backend_id=FIRST)
+    clips = await desk.ok("GET", "/episodes/{id}/clips")
+    assert clips["models"] == [FIRST]
+    await desk.ok("PUT", "/video-model", backend_id=None)
+    assert (await desk.ok("GET", "/episodes/{id}/clips"))["models"] == [FIRST, "Nouveau venu"]
 
 
 async def test_a_dearer_model_is_tried_but_never_chosen_by_itself(desk: Desk) -> None:
@@ -254,13 +265,17 @@ async def test_the_clips_of_episodes_speak_too(desk: Desk) -> None:
 
 async def test_another_model_behind_the_same_name_starts_again(desk: Desk) -> None:
     trials = desk.deps.trials()
+
+    async def due(s: AsyncSession) -> list[str]:
+        return [d.model.backend_id for d in await trials.due(s, datetime.now(UTC))]
+
     async with desk.studio.db.session() as s:
         opened = await trials.open(s, trials.round([FIRST]), by="creator@example.com")
     blind_on(desk)
     await film(desk, opened)
     async with desk.studio.db.session() as s:
-        assert len(await trials.trials(s)) == SHOTS and not await trials.due(s, datetime.now(UTC))
+        assert len(await trials.trials(s)) == SHOTS and FIRST not in await due(s)
         await s.execute(update(models.ModelTrial).values(model="the-one-before"))
     async with desk.studio.db.session() as s:
         assert await trials.trials(s) == []
-        assert len(await trials.due(s, datetime.now(UTC))) == SHOTS
+        assert (await due(s)).count(FIRST) == SHOTS

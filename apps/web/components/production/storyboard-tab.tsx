@@ -4,7 +4,7 @@ import { Clapperboard, ListRestart, RefreshCw } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { useScreenContext } from "@/components/selection-provider";
-import { ImageModelButton } from "@/components/lab/image-model";
+import { ImageModelButton } from "@/components/lab/studio-model";
 import { Button } from "@/components/ui/button";
 import { assetContentUrl } from "@/lib/browser-api";
 import {
