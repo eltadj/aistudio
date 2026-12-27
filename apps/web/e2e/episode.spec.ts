@@ -405,8 +405,14 @@ test("a shot opens in the Lab with its words and its image, the episode unchange
 
   // Its image is in the gallery, and leads back to the episode.
   await page.goto("/u/moon-laundromat/library/gallery");
-  const items = page.getByTestId("gallery-item");
-  await items.first().click({ timeout: 15_000 });
+  // Found by its image: another test may have drawn a newer one in this universe.
+  const { universe_id } = await api<{ universe_id: string }>(page, `/api/v1/episodes/${id}`);
+  const { items } = await api<{ items: { output: { id: string; asset: { id: string } } }[] }>(
+    page,
+    `/api/v1/universes/${universe_id}/gallery`,
+  );
+  const mine = items.find(({ output }) => output.asset.id === drawn)!.output.id;
+  await page.locator(`[data-testid="media-card"][data-id="${mine}"]`).click({ timeout: 15_000 });
   await expect(page.getByTestId("gallery-origin")).toHaveText("Ouvrir l’épisode");
   await page.getByTestId("gallery-origin").click();
   await expect(page).toHaveURL(new RegExp(`/e/${id}\\?tab=storyboard`));
