@@ -1328,6 +1328,13 @@ class ProductionAgentsConfig(BaseModel):
         return self
 
 
+class DistributionWordsConfig(AssistActionConfig):
+    """The words of the posts, for every network in one call (D-07)."""
+
+    story_chars: int = Field(ge=0, description="What is told of the script")
+    text_chars: int = Field(ge=100, description="The longest text asked for, whatever fits")
+
+
 class LLMConfig(BaseModel):
     """Prices and call limits of the studio's LLM calls (llm.yaml)."""
 
@@ -1339,6 +1346,7 @@ class LLMConfig(BaseModel):
     assist: AssistConfig
     chat: ChatConfig
     production: ProductionAgentsConfig
+    distribution: DistributionWordsConfig
 
     def price(self, model: str) -> LLMPrice:
         try:

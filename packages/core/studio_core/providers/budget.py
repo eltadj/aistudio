@@ -76,7 +76,7 @@ _ZERO = Decimal(0)
 TOKENS = "tokens"
 
 Number = Decimal | int | float | str
-LedgerScope = Literal["episode", "lab", "system"]
+LedgerScope = Literal["episode", "lab", "system", "distribution"]
 Basis = Literal["estimate", "provider", "fake"]
 Correction = Literal["repricing", "reconciliation"]
 # What a refusal names: a ledger scope's own cap, the global daily cap or the token cap.
@@ -100,8 +100,17 @@ def _spent() -> Any:
     return models.CostLedgerEntry.kind.in_(models.SPENT_KINDS)
 
 
+def _paid_by(episode_id: uuid.UUID) -> tuple[Any, ...]:
+    """The rows that count on this episode's budget."""
+    e = models.CostLedgerEntry
+    return e.episode_id == episode_id, e.scope == "episode"
+
+
 def _ledger_scope(scope: LedgerScope | None, episode_id: uuid.UUID | None) -> LedgerScope:
-    """An episode id means scope `episode`; without one, `lab` or `system` (the default)."""
+    """An episode id means scope `episode`; without one, `lab` or `system` (the default).
+    `distribution` names a published episode and never draws on its budget (ADR 0025)."""
+    if scope == "distribution":
+        return scope
     if episode_id is not None:
         if scope not in (None, "episode"):
             raise InvalidInput(f"a {scope} reservation has no episode", field="scope")
@@ -262,12 +271,10 @@ class BudgetGuard:
 
     async def _episode_spent(self, s: AsyncSession, episode_id: uuid.UUID) -> Decimal:
         e = models.CostLedgerEntry
-        return await self._sum(
-            s, select(func.sum(e.usd)).where(e.episode_id == episode_id, _spent())
-        )
+        return await self._sum(s, select(func.sum(e.usd)).where(*_paid_by(episode_id), _spent()))
 
     async def _episode_reserved(self, s: AsyncSession, episode_id: uuid.UUID) -> Decimal:
-        out = _outstanding().where(models.CostLedgerEntry.episode_id == episode_id).subquery()
+        out = _outstanding().where(*_paid_by(episode_id)).subquery()
         return await self._sum(s, select(func.sum(out.c.usd)))
 
     async def _episode_tokens(self, s: AsyncSession, episode_id: uuid.UUID) -> Decimal:
@@ -275,10 +282,10 @@ class BudgetGuard:
         settled = await self._sum(
             s,
             select(func.sum(e.units)).where(
-                e.episode_id == episode_id, e.kind == "settlement", e.unit == TOKENS
+                *_paid_by(episode_id), e.kind == "settlement", e.unit == TOKENS
             ),
         )
-        out = _outstanding().where(e.episode_id == episode_id, e.unit == TOKENS).subquery()
+        out = _outstanding().where(*_paid_by(episode_id), e.unit == TOKENS).subquery()
         return settled + await self._sum(s, select(func.sum(out.c.units)))
 
     async def _today(
@@ -367,7 +374,7 @@ class BudgetGuard:
         self, s: AsyncSession, scope: LedgerScope, episode_id: uuid.UUID | None
     ) -> tuple[CapUsage, ...]:
         caps = []
-        if episode_id is not None:
+        if episode_id is not None and scope != "distribution":
             episode = await s.get(models.Episode, episode_id)
             if episode is None:
                 raise NotFound(f"episode {episode_id} not found")
@@ -460,7 +467,8 @@ class BudgetGuard:
             raise InvalidInput("a reservation cannot be negative")
         ledger_scope = _ledger_scope(scope, episode_id)
         async with self.db.session() as s:
-            episode = await self._lock_episode(s, episode_id) if episode_id else None
+            pays = episode_id is not None and ledger_scope == "episode"
+            episode = await self._lock_episode(s, episode_id) if episode_id and pays else None
             await s.execute(select(func.pg_advisory_xact_lock(_DAILY_LOCK_KEY)))
 
             if episode is not None:

@@ -324,6 +324,22 @@ def e2e_llm() -> FakeLLM:
             ]
         }
 
+    def words(call: LLMCall) -> dict[str, Any]:
+        """A post for each network the prompt asks for (D-07)."""
+        asked = re.findall(r"^- `(\w+)` \(", call.prompt, flags=re.MULTILINE)
+        return {
+            "posts": [
+                {
+                    "network": network,
+                    "title": "Qui a éteint le phare ?" if network == "youtube" else "",
+                    "text": "Une bougie, un escalier, et plus personne là-haut."
+                    + ("" if network == "youtube" else " #animation"),
+                    "tags": ["phare", "animation"] if network == "youtube" else [],
+                }
+                for network in asked
+            ]
+        }
+
     def ranking(call: LLMCall) -> dict[str, Any]:
         """The concepts, the last one first: a choice one can tell from « the first image »."""
         order = range(len(call.images), 0, -1)
@@ -353,6 +369,7 @@ def e2e_llm() -> FakeLLM:
             },
         )
         .on(purpose="assist.voice_dialogue", respond=dialogue)
+        .on(purpose="distribution.texts", respond=words)
         .on(purpose="assist.compare_identity", respond=IDENTITY)
         .on(purpose="assist.rank_concepts", respond=ranking)
     )
@@ -519,7 +536,12 @@ async def serve(host: str, port: int) -> None:
     settings = load_settings()
     llm, embedder = e2e_llm(), FingerprintEmbedder()
     # The same networks for the API, which shows the accounts, and the worker, which publishes.
-    publishers = open_publishers(settings, load_distribution_config(settings.config_dir))
+    # An answer that never came is looked for within seconds, not minutes.
+    config = load_distribution_config(settings.config_dir)
+    delivery = config.delivery.model_copy(
+        update={"retry_s": 1, "first_look_s": 1, "slowest_look_s": 2}
+    )
+    publishers = open_publishers(settings, config.model_copy(update={"delivery": delivery}))
     app = create_app(assist_llm=llm, embedder=embedder, publishers=publishers)
     server = uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level="info"))
     try:

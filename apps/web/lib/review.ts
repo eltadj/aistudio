@@ -7,6 +7,7 @@ import { type AutopilotRun, largerBudget, runHref, stopWay, waitingFor } from ".
 import { type CanonEvent } from "./canon";
 import type { ChangeSet } from "./canon-entry";
 import { REJECT_REASONS, referenceLabel } from "./capsule";
+import { NETWORK_NAMES } from "./distribution";
 import { type Gate, episodeHref, theClip } from "./episode";
 import { formatUsd } from "./format";
 
@@ -31,6 +32,12 @@ export const REVIEW_TABS = [
     kind: "autopilot",
     label: "Autopilot",
     empty: "L’Autopilot n’attend rien de vous.",
+  },
+  {
+    key: "publications",
+    kind: "publication",
+    label: "Diffusion",
+    empty: "Aucun envoi n’attend votre réponse.",
   },
   { key: "takes", kind: "take", label: "Clips", empty: "Aucun clip à regarder." },
   {
@@ -69,6 +76,8 @@ export function waitingLabel(kind: ReviewKind, n: number): string {
       return many ? "étapes d’épisode à approuver" : "étape d’épisode à approuver";
     case "autopilot":
       return many ? "parcours où l’Autopilot vous attend" : "parcours où l’Autopilot vous attend";
+    case "publication":
+      return many ? "envois à vérifier" : "envoi à vérifier";
     case "take":
       return many ? "clips à regarder" : "clip à regarder";
     case "canon":
@@ -103,6 +112,8 @@ export function reviewTitle(item: ReviewItem): string {
       return `Épisode ${item.episode.number}, ${GATE_NAMES[item.gate].toLowerCase()}`;
     case "autopilot":
       return item.run.exploration_title;
+    case "publication":
+      return `Épisode ${item.episode.number}, ${NETWORK_NAMES[item.publication.network]}`;
     case "take":
       return `Épisode ${item.episode.number}, ${theClip(item.unit_key).replace(/^le /, "")}`;
     case "canon": {
@@ -119,6 +130,8 @@ export function reviewHref(item: ReviewItem, universe: string | undefined): stri
   switch (item.kind) {
     case "gate":
       return episodeHref(item.episode.id);
+    case "publication":
+      return `${episodeHref(item.episode.id)}?tab=distribution`;
     case "take":
       return episodeHref(item.episode.id, "video");
     case "autopilot":

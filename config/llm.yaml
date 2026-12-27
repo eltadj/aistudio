@@ -95,3 +95,12 @@ production:
     check_board: { agent: continuity, max_tokens: 32000, effort: high }
     # ST-48: the finished film, a few images of every shot and what its sound measures.
     check_film: { agent: continuity, max_tokens: 32000, effort: high }
+
+# D-07: the words that go with an episode on the networks, one answer for all of them. Paid
+# apart from the episode's budget (space « Diffusion » of the costs); a person reads them first.
+distribution:
+  agent: distribution
+  max_tokens: 4000 # thinking and answer
+  effort: low
+  story_chars: 3000 # of the script's summaries, from its start
+  text_chars: 1500 # a longer text is allowed by most networks and read by nobody

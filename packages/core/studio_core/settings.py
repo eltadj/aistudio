@@ -29,6 +29,7 @@ class AgentModels(BaseModel):
     lint: str = "claude-sonnet-5-5"
     art_director: str = "claude-opus-5-5"  # Lab (revision 2)
     archivist: str = "claude-haiku-5-5"  # Lab, vision: tags and detected metadata
+    distribution: str = "claude-sonnet-5-5"  # the words of the posts (ADR 0025)
 
     def for_agent(self, agent: str) -> str:
         model = getattr(self, agent, None)

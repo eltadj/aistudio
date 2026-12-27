@@ -284,6 +284,18 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   frames of the clips proposed as references, with the shot they come from (`attrs.from_take`), never approved. A published
   episode keeps its files in `episodes.build.release`. Screens `production/montage-tab.tsx`, `export-tab.tsx`. In e2e a frame
   of a fake clip keeps the clip's fingerprint (`FakeStills` in `providers/fake.py`).
+- Distribution (D-01 to D-07, ADR 0025): a published episode goes to TikTok, Instagram and X through Buffer, to YouTube and Facebook through
+  Zernio (`config/distribution.yaml`: networks, formats, limits, who sends). `studio_core/distribution`: contract `Publisher` (`base.py`),
+  adapters `buffer.py`, `zernio.py`, played networks `fake.py` (a word in the text makes a post fail: `[refus]`, `[perdu]`…), `rules.py` (what a
+  network takes, checked before any call), `files.py` (what leaves is an exact file of `episodes.build.release`, or its 16:9 version),
+  `publications.py` (cards, confirmation), `sending.py` and `outcomes.py` (send, follow, reconcile), `words.py` (Claude's texts, ledger scope
+  `distribution`). Conducted by `PublishWorkflow`, which waits for the hour: change it through `workflow.patched`. Nothing leaves without a
+  person's confirmation of exactly what was read (`fingerprint`, `HumanDep`), and a post whose answer was lost is looked for, never sent again
+  without a person when the service knows no key. Exchanges are journaled without secrets (`journal.py`); keys are env vars, never in the browser.
+  Never call Buffer or Zernio for real, nor publish anything, without the creator's explicit yes for that one trial.
+  Routes `routers/distribution.py` (accounts, signed webhook) and `routers/publications.py`; screens `components/distribution` (`/accounts`, tab
+  « Diffusion » of an episode), words and the one next action in `lib/distribution.ts`; a stopped post is a `publication` of « À valider ».
+  Browser tests start from `POST /dev/published-episodes`.
 - Start and home: `/welcome` (`components/start`, S2) creates a universe (`lib/start.ts` builds the
   body: logline = first paragraph of `bible_md`, `style` = format, episode_s, guide, anchors) or
   imports the demo (`POST /universes/demo`, idempotent); `/` (`components/home`, S1) works on the

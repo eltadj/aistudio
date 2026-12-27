@@ -106,6 +106,7 @@ describe("live updates", () => {
       "autopilot.stopped",
       "workflow.progress",
       "take.updated",
+      "publication.updated",
     ]);
   });
 
@@ -113,6 +114,15 @@ describe("live updates", () => {
     const from = (universe_id: string | null) => ({ universe_id, data: {} });
     expect([U, null, "other"].map((id) => isHere(from(id), U))).toEqual([true, true, false]);
     expect(isHere(from("other"), null)).toBe(true);
+  });
+
+  it("reads the cards of an episode again when a post moves", () => {
+    const moved = { universe_id: U, data: { episode_id: "e1", state: "sent" } };
+    expect(invalidations("publication.updated", moved)).toEqual([
+      ["episodes", "one", "e1", "distribution"],
+      ["review"],
+      ["distribution"],
+    ]);
   });
 
   it("parses messages and ignores garbage", () => {

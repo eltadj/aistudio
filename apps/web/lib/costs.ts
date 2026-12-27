@@ -55,6 +55,7 @@ export const SPACES = [
   { id: "lab", label: "Creative Lab" },
   { id: "episode", label: "Production" },
   { id: "system", label: "Studio" },
+  { id: "distribution", label: "Diffusion" },
 ] as const;
 export type Space = (typeof SPACES)[number]["id"];
 

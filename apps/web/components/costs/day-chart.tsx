@@ -6,7 +6,7 @@ import { formatUsd, formatUsdShort } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** The colour of a space, whatever the others spent. */
-const FILL = ["bg-series-1", "bg-series-2", "bg-series-3"] as const;
+const FILL = ["bg-series-1", "bg-series-2", "bg-series-3", "bg-series-4"] as const;
 
 /**
  * What each day cost, the Lab and the production one over the other (S17, M7-05). A day is read

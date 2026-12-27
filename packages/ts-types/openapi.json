@@ -2850,6 +2850,124 @@
         "title": "ChangeSetOut",
         "type": "object"
       },
+      "Changes": {
+        "additionalProperties": false,
+        "description": "What a person changes on a card; what is not given stays.",
+        "properties": {
+          "ai_generated": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Generated"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "file_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Key"
+          },
+          "made_for_kids": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made For Kids"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "thumbnail_at_s": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail At S"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "visibility": {
+            "anyOf": [
+              {
+                "enum": [
+                  "public",
+                  "unlisted",
+                  "private",
+                  "draft"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visibility"
+          }
+        },
+        "title": "Changes",
+        "type": "object"
+      },
       "ChatCardEstimateOut": {
         "description": "What launching a card's variants would cost now.",
         "properties": {
@@ -3961,6 +4079,28 @@
           "clips"
         ],
         "title": "ConfidenceBinOut",
+        "type": "object"
+      },
+      "ConfirmedCardIn": {
+        "additionalProperties": false,
+        "properties": {
+          "fingerprint": {
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "fingerprint"
+        ],
+        "title": "ConfirmedCardIn",
         "type": "object"
       },
       "Conflict": {
@@ -6206,6 +6346,41 @@
           "budget_usd"
         ],
         "title": "EpisodeCostOut",
+        "type": "object"
+      },
+      "EpisodeDistributionOut": {
+        "description": "Everything about sending an episode. Empty until it is published.",
+        "properties": {
+          "cards": {
+            "description": "In the order of the networks",
+            "items": {
+              "$ref": "#/components/schemas/PublicationOut"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SentFileOut"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "without": {
+            "description": "Connected accounts that have no card",
+            "items": {
+              "$ref": "#/components/schemas/AccountOut"
+            },
+            "title": "Without",
+            "type": "array"
+          }
+        },
+        "required": [
+          "files",
+          "cards",
+          "without"
+        ],
+        "title": "EpisodeDistributionOut",
         "type": "object"
       },
       "EpisodeIn": {
@@ -12672,6 +12847,39 @@
         "title": "NetworkOut",
         "type": "object"
       },
+      "NewCardIn": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "again": {
+            "default": false,
+            "description": "This file already went to this account, and goes again",
+            "title": "Again",
+            "type": "boolean"
+          },
+          "file_key": {
+            "default": "direct",
+            "enum": [
+              "direct",
+              "close",
+              "moment",
+              "clean",
+              "wide"
+            ],
+            "title": "File Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id"
+        ],
+        "title": "NewCardIn",
+        "type": "object"
+      },
       "NextTakeOut": {
         "description": "What filming a clip now would send. A clip already filmed keeps the request it was made\nfrom (`UnitOut.references`); its next take is asked the way clips are asked for now, of the\nmodel in force.",
         "properties": {
@@ -14369,6 +14577,402 @@
         "title": "Provenance",
         "type": "object"
       },
+      "PublicationEventOut": {
+        "description": "A line of the journal of a post.",
+        "properties": {
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "kind": {
+            "enum": [
+              "decision",
+              "exchange",
+              "message",
+              "state"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "kind",
+          "actor",
+          "data"
+        ],
+        "title": "PublicationEventOut",
+        "type": "object"
+      },
+      "PublicationOut": {
+        "description": "A card: one exact file for one account, and what became of it.",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AccountOut"
+          },
+          "ai_generated": {
+            "title": "Ai Generated",
+            "type": "boolean"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "cancellable": {
+            "description": "It can still be taken back",
+            "title": "Cancellable",
+            "type": "boolean"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "episode_id": {
+            "format": "uuid",
+            "title": "Episode Id",
+            "type": "string"
+          },
+          "file": {
+            "$ref": "#/components/schemas/AssetOut"
+          },
+          "file_key": {
+            "title": "File Key",
+            "type": "string"
+          },
+          "fingerprint": {
+            "description": "Of all that is confirmed; sent back with « Diffuser »",
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "format": {
+            "description": "What the network makes of this file: Short, Reel…",
+            "title": "Format",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "made_for_kids": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made For Kids"
+          },
+          "network": {
+            "enum": [
+              "tiktok",
+              "instagram",
+              "youtube",
+              "facebook",
+              "x"
+            ],
+            "title": "Network",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationProblemOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "refusals": {
+            "description": "What must be mended before it can leave",
+            "items": {
+              "$ref": "#/components/schemas/RefusalOut"
+            },
+            "title": "Refusals",
+            "type": "array"
+          },
+          "round": {
+            "description": "Above 1: this file was already sent to this account",
+            "title": "Round",
+            "type": "integer"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "state": {
+            "enum": [
+              "draft",
+              "scheduled",
+              "sending",
+              "sent",
+              "published",
+              "failed",
+              "attention",
+              "cancelled"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "thumbnail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "thumbnail_at_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail At S"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "unlisted",
+              "private",
+              "draft"
+            ],
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "episode_id",
+          "account",
+          "network",
+          "file_key",
+          "file",
+          "format",
+          "title",
+          "body",
+          "tags",
+          "visibility",
+          "ai_generated",
+          "made_for_kids",
+          "thumbnail",
+          "thumbnail_at_s",
+          "due_at",
+          "state",
+          "round",
+          "refusals",
+          "fingerprint",
+          "confirmed_by",
+          "confirmed_at",
+          "sent_at",
+          "published_at",
+          "url",
+          "problem",
+          "cancellable"
+        ],
+        "title": "PublicationOut",
+        "type": "object"
+      },
+      "PublicationProblemOut": {
+        "description": "Why a post stopped, or waits longer than it should.",
+        "properties": {
+          "again_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "It is tried again by itself at this hour",
+            "title": "Again At"
+          },
+          "error": {
+            "description": "late, changed, key, access, quota, down, check, duplicate, refused, uncertain, silent, studio, withdrawn or unknown",
+            "title": "Error",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Already worded for the creator",
+            "title": "Message"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The service's words, for the technical details",
+            "title": "Said"
+          }
+        },
+        "required": [
+          "error",
+          "message",
+          "said",
+          "again_at"
+        ],
+        "title": "PublicationProblemOut",
+        "type": "object"
+      },
+      "PublicationReviewOut": {
+        "description": "A post that did not leave, or that may be online without the studio knowing it.",
+        "properties": {
+          "episode": {
+            "$ref": "#/components/schemas/ReviewEpisodeOut"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "publication",
+            "default": "publication",
+            "title": "Kind",
+            "type": "string"
+          },
+          "publication": {
+            "$ref": "#/components/schemas/PublicationOut"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "thumbnail_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Asset Id"
+          },
+          "universe_id": {
+            "format": "uuid",
+            "title": "Universe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "universe_id",
+          "since",
+          "thumbnail_asset_id",
+          "episode",
+          "publication"
+        ],
+        "title": "PublicationReviewOut",
+        "type": "object"
+      },
       "PublishVersionIn": {
         "additionalProperties": false,
         "description": "The next capsule version (L2-05): where, and from when it is in force.",
@@ -14389,6 +14993,45 @@
           "at"
         ],
         "title": "PublishVersionIn",
+        "type": "object"
+      },
+      "PublishedEpisodeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "default": "Le phare s’éteint",
+            "title": "Title",
+            "type": "string"
+          },
+          "universe_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: a universe of its own",
+            "title": "Universe Id"
+          }
+        },
+        "title": "PublishedEpisodeIn",
+        "type": "object"
+      },
+      "PublishedEpisodeOut": {
+        "properties": {
+          "episode_id": {
+            "format": "uuid",
+            "title": "Episode Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "episode_id"
+        ],
+        "title": "PublishedEpisodeOut",
         "type": "object"
       },
       "QuotaOut": {
@@ -15244,6 +15887,39 @@
         "title": "ReferenceReviewOut",
         "type": "object"
       },
+      "RefusalOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "field": {
+            "enum": [
+              "account",
+              "file",
+              "title",
+              "text",
+              "tags",
+              "visibility",
+              "kids",
+              "date"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "field"
+        ],
+        "title": "RefusalOut",
+        "type": "object"
+      },
       "Region": {
         "additionalProperties": false,
         "description": "Area targeted by an edit: a normalised box or a mask, and a time range for a video.",
@@ -15634,6 +16310,34 @@
         "title": "RepricingOut",
         "type": "object"
       },
+      "ResolveIn": {
+        "additionalProperties": false,
+        "description": "What a person saw on the network.",
+        "properties": {
+          "online": {
+            "title": "Online",
+            "type": "boolean"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "pattern": "^https?://",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "online"
+        ],
+        "title": "ResolveIn",
+        "type": "object"
+      },
       "RestoredOut": {
         "properties": {
           "approved": {
@@ -15702,6 +16406,10 @@
             "title": "Gate",
             "type": "integer"
           },
+          "publication": {
+            "title": "Publication",
+            "type": "integer"
+          },
           "reference": {
             "title": "Reference",
             "type": "integer"
@@ -15714,6 +16422,7 @@
         "required": [
           "gate",
           "autopilot",
+          "publication",
           "take",
           "canon",
           "reference"
@@ -15811,6 +16520,7 @@
                   "autopilot": "#/components/schemas/AutopilotReviewOut",
                   "canon": "#/components/schemas/CanonReviewOut",
                   "gate": "#/components/schemas/GateReviewOut",
+                  "publication": "#/components/schemas/PublicationReviewOut",
                   "reference": "#/components/schemas/ReferenceReviewOut",
                   "take": "#/components/schemas/TakeReviewOut"
                 },
@@ -15822,6 +16532,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/AutopilotReviewOut"
+                },
+                {
+                  "$ref": "#/components/schemas/PublicationReviewOut"
                 },
                 {
                   "$ref": "#/components/schemas/TakeReviewOut"
@@ -16301,6 +17014,68 @@
           "story"
         ],
         "title": "ScriptIn",
+        "type": "object"
+      },
+      "SendIn": {
+        "additionalProperties": false,
+        "description": "« Diffuser »: the cards exactly as they were read.",
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/ConfirmedCardIn"
+            },
+            "minItems": 1,
+            "title": "Cards",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cards"
+        ],
+        "title": "SendIn",
+        "type": "object"
+      },
+      "SentFileOut": {
+        "description": "A video of the episode a card can send.",
+        "properties": {
+          "asset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: it can be made and is not yet (16:9)"
+          },
+          "key": {
+            "enum": [
+              "direct",
+              "close",
+              "moment",
+              "clean",
+              "wide"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "making": {
+            "title": "Making",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "asset",
+          "making"
+        ],
+        "title": "SentFileOut",
         "type": "object"
       },
       "ServiceOut": {
@@ -18738,7 +19513,8 @@
               "job.progress",
               "autopilot.stopped",
               "workflow.progress",
-              "take.updated"
+              "take.updated",
+              "publication.updated"
             ],
             "title": "Type",
             "type": "string"
@@ -21193,6 +21969,41 @@
           "removed"
         ],
         "title": "WorkingCopyOut",
+        "type": "object"
+      },
+      "WriteTextsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "cards": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: all those that can be",
+            "title": "Cards"
+          },
+          "confirm_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm Usd"
+          }
+        },
+        "title": "WriteTextsIn",
         "type": "object"
       },
       "services__api__production_schemas__OpeningOut": {
@@ -25221,6 +26032,65 @@
         ]
       }
     },
+    "/api/v1/dev/published-episodes": {
+      "post": {
+        "description": "An episode whose files are made at once (small test films): what the distribution starts\nfrom (D-07).",
+        "operationId": "published_episode_api_v1_dev_published_episodes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishedEpisodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedEpisodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Published Episode",
+        "tags": [
+          "dev"
+        ]
+      }
+    },
     "/api/v1/distribution": {
       "get": {
         "description": "The services, the networks and the accounts, as they were last checked.",
@@ -27953,6 +28823,419 @@
         ]
       }
     },
+    "/api/v1/episodes/{episode_id}/distribution": {
+      "get": {
+        "operationId": "read_episode_distribution_api_v1_episodes__episode_id__distribution_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeDistributionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Episode Distribution",
+        "tags": [
+          "distribution"
+        ]
+      },
+      "post": {
+        "description": "A card for each connected account that has none. Nothing leaves.",
+        "operationId": "prepare_distribution_api_v1_episodes__episode_id__distribution_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeDistributionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Prepare Distribution",
+        "tags": [
+          "distribution"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/distribution/send": {
+      "post": {
+        "description": "« Diffuser »: these cards and no other, exactly as they were read. Said twice, it is said\nonce.",
+        "operationId": "send_publications_api_v1_episodes__episode_id__distribution_send_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeDistributionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Publications",
+        "tags": [
+          "distribution"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/distribution/texts": {
+      "post": {
+        "description": "Claude writes the words of the cards that wait. They are read before anything leaves.",
+        "operationId": "write_texts_api_v1_episodes__episode_id__distribution_texts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replays the stored response when the same request is sent again",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replays the stored response when the same request is sent again",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteTextsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeDistributionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Write Texts",
+        "tags": [
+          "distribution"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/distribution/texts/estimate": {
+      "post": {
+        "description": "What writing the words of these cards would reserve. Claude is not called.",
+        "operationId": "estimate_texts_api_v1_episodes__episode_id__distribution_texts_estimate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteTextsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistEstimateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Estimate Texts",
+        "tags": [
+          "distribution"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/distribution/wide": {
+      "post": {
+        "description": "The 16:9 version of the episode, made by the studio: free, a minute or two.",
+        "operationId": "make_wide_version_api_v1_episodes__episode_id__distribution_wide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeDistributionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Make Wide Version",
+        "tags": [
+          "distribution"
+        ]
+      }
+    },
     "/api/v1/episodes/{episode_id}/gates/{gate}": {
       "post": {
         "description": "The person's word at a gate. `approve`: the episode goes on (409 when it is not there).\n`changes`: the step before is launched again with their note, for `shots` when they name\nsome; its price is the one of that step.",
@@ -28185,6 +29468,77 @@
         "summary": "Change Montage",
         "tags": [
           "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/publications": {
+      "post": {
+        "description": "One more card: another file, or the same one again.",
+        "operationId": "add_publication_api_v1_episodes__episode_id__publications_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCardIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeDistributionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Publication",
+        "tags": [
+          "distribution"
         ]
       }
     },
@@ -31679,6 +33033,387 @@
         ]
       }
     },
+    "/api/v1/publications/{publication_id}": {
+      "delete": {
+        "description": "Put a card aside: nothing goes to this account.",
+        "operationId": "remove_publication_api_v1_publications__publication_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publication_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Publication Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Publication",
+        "tags": [
+          "distribution"
+        ]
+      },
+      "patch": {
+        "description": "Change a card. A confirmed one waits for a new confirmation.",
+        "operationId": "edit_publication_api_v1_publications__publication_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publication_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Publication Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Changes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Publication",
+        "tags": [
+          "distribution"
+        ]
+      }
+    },
+    "/api/v1/publications/{publication_id}/cancel": {
+      "post": {
+        "description": "Take a confirmed post back, if it is not on its network yet.",
+        "operationId": "cancel_publication_api_v1_publications__publication_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publication_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Publication Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Publication",
+        "tags": [
+          "distribution"
+        ]
+      }
+    },
+    "/api/v1/publications/{publication_id}/events": {
+      "get": {
+        "description": "The journal of a post, from its start: what was decided, asked, answered and told.",
+        "operationId": "publication_events_api_v1_publications__publication_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publication_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Publication Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublicationEventOut"
+                  },
+                  "title": "Response Publication Events Api V1 Publications  Publication Id  Events Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Publication Events",
+        "tags": [
+          "distribution"
+        ]
+      }
+    },
+    "/api/v1/publications/{publication_id}/resolve": {
+      "post": {
+        "description": "The studio does not know whether a post is online; a person looked. Not there, it is sent\nagain.",
+        "operationId": "resolve_publication_api_v1_publications__publication_id__resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publication_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Publication Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Resolve Publication",
+        "tags": [
+          "distribution"
+        ]
+      }
+    },
+    "/api/v1/publications/{publication_id}/retry": {
+      "post": {
+        "description": "Send again, now, a post that failed: this network alone.",
+        "operationId": "retry_publication_api_v1_publications__publication_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publication_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Publication Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Retry Publication",
+        "tags": [
+          "distribution"
+        ]
+      }
+    },
     "/api/v1/references/camera-presets": {
       "get": {
         "description": "The camera presets the planner aims at, the default first.",
@@ -31793,7 +33528,7 @@
     },
     "/api/v1/review-queue": {
       "get": {
-        "description": "What holds the studio back first (gates, Autopilot stops), then the clips, the canon and\nthe references; the oldest first within a kind.",
+        "description": "What holds the studio back first (gates, Autopilot stops, posts), then the clips, the\ncanon and the references; the oldest first within a kind.",
         "operationId": "review_queue_api_v1_review_queue_get",
         "parameters": [
           {
@@ -31826,6 +33561,7 @@
                   "enum": [
                     "gate",
                     "autopilot",
+                    "publication",
                     "take",
                     "canon",
                     "reference"

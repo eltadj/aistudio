@@ -1,8 +1,9 @@
 """What waits for a person, all kinds in one queue (docs/plan.md 16 and 17.5; ticket M7-01).
 
-What holds the studio back comes first: the gate of an episode, an Autopilot that stopped, then
-the clips to look at, the canon, and the references. Within a kind, the oldest first. Read from
-the database, never stored: a decision taken on any screen leaves the queue by itself.
+What holds the studio back comes first: the gate of an episode, an Autopilot that stopped, a post
+that did not reach its network, then the clips to look at, the canon, and the references. Within a
+kind, the oldest first. Read from the database, never stored: a decision taken on any screen
+leaves the queue by itself.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from studio_core.production.situation import Wait, situation
 from studio_core.production.state import Gate
 from studio_core.production.take_state import UNDER_WAY
 
-ReviewKind = Literal["gate", "autopilot", "take", "canon", "reference"]
+ReviewKind = Literal["gate", "autopilot", "publication", "take", "canon", "reference"]
 KINDS: tuple[ReviewKind, ...] = get_args(ReviewKind)  # in the order they are asked
 
 GATES: dict[str, Gate] = {
@@ -44,7 +45,8 @@ FILMING = ("generating", "final_review")
 @dataclass(frozen=True)
 class Waiting:
     kind: ReviewKind
-    id: UUID  # the episode of a gate, the run, the take, the change set, the capsule item
+    # the episode of a gate, the run, the post, the take, the change set, the capsule item
+    id: UUID
     since: datetime
 
 
@@ -66,6 +68,7 @@ class ReviewQueue:
         found = [
             *await self._gates(universe_id),
             *await self._stops(universe_id),
+            *await self._posts(universe_id),
             *await self._takes(universe_id),
             *await self._proposals(universe_id),
             *await self._references(universe_id),
@@ -98,6 +101,15 @@ class ReviewQueue:
             stmt = stmt.where(r.universe_id == universe_id)
         rows = (await self.session.execute(stmt)).all()
         return [Waiting("autopilot", run_id, since) for run_id, since in rows]
+
+    async def _posts(self, universe_id: UUID | None) -> list[Waiting]:
+        """The studio does not know whether it is online, or it did not leave (ADR 0025)."""
+        p = models.Publication
+        stmt = select(p.id, p.updated_at).where(p.state.in_(("attention", "failed")))
+        if universe_id is not None:
+            stmt = stmt.where(p.universe_id == universe_id)
+        rows = (await self.session.execute(stmt)).all()
+        return [Waiting("publication", post, since) for post, since in rows]
 
     async def _takes(self, universe_id: UUID | None) -> list[Waiting]:
         """One per clip: the take to look at."""

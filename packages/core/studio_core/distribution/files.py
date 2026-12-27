@@ -58,7 +58,7 @@ class SentFile:
 def facts(asset: models.Asset) -> FileFacts:
     """What the studio read in this file when it stored it."""
     if not (asset.duration_ms and asset.width and asset.height):
-        raise InvalidInput("the studio could not read this video", field="file_key")
+        raise InvalidInput("Le studio n’a pas pu lire cette vidéo", field="file_key")
     media = asset.meta.get("media") or {}
     heard = media.get("audio")
     return FileFacts(
@@ -138,12 +138,12 @@ class EpisodeFiles:
         """The file of this name, ready to leave."""
         files = await self.of(s, episode)
         if not files:
-            raise InvalidStateTransition("only a published episode can be sent to the networks")
+            raise InvalidStateTransition("Seul un épisode publié peut être diffusé")
         file = next((f for f in files if f.key == key), None)
         if file is None:
             raise NotFound(f"no video {key!r} in this episode", field="file_key")
         if file.asset is None:
-            raise InvalidStateTransition("the 16:9 version is not ready yet")
+            raise InvalidStateTransition("La version 16:9 n’est pas encore prête")
         return file.asset
 
     async def make_wide(self, episode_id: UUID) -> UUID:
@@ -179,7 +179,7 @@ class EpisodeFiles:
             raise ConfigError("this process has no FFmpeg")
         length = (video.duration_ms or 0) / 1000
         if not 0 <= at_s <= length:
-            raise InvalidInput("this moment is not in the video", field="thumbnail_at_s")
+            raise InvalidInput("Ce moment n’est pas dans la vidéo", field="thumbnail_at_s")
         with tempfile.TemporaryDirectory(prefix="moment-") as tmp:
             src, dst = Path(tmp) / "film.mp4", Path(tmp) / "moment.jpg"
             await self.deps.store.download(video.storage_key, src)

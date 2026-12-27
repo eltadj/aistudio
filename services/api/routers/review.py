@@ -15,10 +15,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.api.deps import SessionDep, require_user
+from services.api.distribution_schemas import PublicationOut
 from services.api.production_schemas import EpisodeOut, TakeOut
 from services.api.routers.autopilot import AutopilotDep, run_out
 from services.api.routers.capsules import references_out
 from services.api.routers.episodes import episode_out
+from services.api.routers.publications import publication_out
 from services.api.routers.takes import takes_out
 from services.api.schemas import AssetOut, AutopilotRunOut, ChangeSetOut, InboxReferenceOut
 from services.api.studio import StudioDep
@@ -42,6 +44,7 @@ class ReviewCountsOut(BaseModel):
 
     gate: int
     autopilot: int
+    publication: int
     take: int
     canon: int
     reference: int
@@ -112,8 +115,21 @@ class AutopilotReviewOut(_Item):
     run: AutopilotRunOut
 
 
+class PublicationReviewOut(_Item):
+    """A post that did not leave, or that may be online without the studio knowing it."""
+
+    kind: Literal["publication"] = "publication"
+    episode: ReviewEpisodeOut
+    publication: PublicationOut
+
+
 ReviewItemOut = Annotated[
-    GateReviewOut | AutopilotReviewOut | TakeReviewOut | CanonReviewOut | ReferenceReviewOut,
+    GateReviewOut
+    | AutopilotReviewOut
+    | PublicationReviewOut
+    | TakeReviewOut
+    | CanonReviewOut
+    | ReferenceReviewOut,
     Field(discriminator="kind"),
 ]
 
@@ -145,8 +161,8 @@ async def review_queue(
     item: Annotated[UUID | None, Query(description="This one first, if it still waits")] = None,
     limit: Annotated[int, Query(ge=1, le=50)] = 30,
 ) -> ReviewQueueOut:
-    """What holds the studio back first (gates, Autopilot stops), then the clips, the canon and
-    the references; the oldest first within a kind."""
+    """What holds the studio back first (gates, Autopilot stops, posts), then the clips, the
+    canon and the references; the oldest first within a kind."""
     found = await ReviewQueue(session, deps).find(universe_id)
     wanted = [w for w in found if kind is None or w.kind == kind]
     wanted.sort(key=lambda w: w.id != item)  # stable: the others keep their order
@@ -181,6 +197,7 @@ class _Queue:
         make: dict[ReviewKind, Callable[[Waiting], Awaitable[ReviewItemOut | None]]] = {
             "gate": self._gate,
             "autopilot": self._run,
+            "publication": self._post,
             "take": self._take,
             "canon": self._canon,
         }
@@ -261,6 +278,23 @@ class _Queue:
             gate=gate,
             episode=episode,
             film=None if film is None else AssetOut.of(film),
+        )
+
+    async def _post(self, w: Waiting) -> PublicationReviewOut | None:
+        out = await publication_out(self.session, self.deps, w.id)
+        if out.state not in ("attention", "failed"):
+            return None
+        row = await episode_row(self.session, out.episode_id)
+        shown = out.thumbnail or out.file
+        return PublicationReviewOut(
+            id=w.id,
+            universe_id=row.universe.id,
+            since=w.since,
+            thumbnail_asset_id=shown.thumbnail_asset_id or (out.thumbnail and out.thumbnail.id),
+            episode=ReviewEpisodeOut(
+                id=row.episode.id, number=row.episode.number, title=row.episode.title
+            ),
+            publication=out,
         )
 
     async def _take(self, w: Waiting) -> TakeReviewOut:

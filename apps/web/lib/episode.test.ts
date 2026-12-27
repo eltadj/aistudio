@@ -149,7 +149,7 @@ describe("where an episode is", () => {
     expect(episodeNext(clips).action).toMatchObject({ kind: "launch", step: "clips" });
     const film = at({ status: "final_review", waits: "final_gate" });
     expect(episodeNext(film).action).toMatchObject({ kind: "approve", gate: "final" });
-    expect(episodeNext(at({ status: "published", waits: null })).action?.kind).toBe("another");
+    expect(episodeNext(at({ status: "published", waits: null })).action?.kind).toBe("distribute");
   });
 
   it("has the film watched before it is published", () => {

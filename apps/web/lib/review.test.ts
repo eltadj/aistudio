@@ -15,7 +15,7 @@ import {
   waitingLabel,
 } from "./review";
 
-const COUNTS = { gate: 1, autopilot: 0, take: 3, canon: 1, reference: 4 };
+const COUNTS = { gate: 1, autopilot: 0, publication: 0, take: 3, canon: 1, reference: 4 };
 const item = (kind: ReviewItem["kind"], id: string, more: object = {}) =>
   ({ kind, id, universe_id: "u", since: "", thumbnail_asset_id: null, ...more }) as ReviewItem;
 const press = (key: string, refusing = false, shiftKey = false) =>

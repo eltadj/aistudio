@@ -69,3 +69,9 @@ CREATE TABLE publication_events (
 );
 CREATE INDEX publication_events_publication_idx ON publication_events (publication_id, id);
 CREATE INDEX publication_events_provider_idx ON publication_events (provider, id DESC);
+
+-- What the distribution costs (the words Claude writes) names its episode without drawing on its
+-- budget: a published episode is paid for.
+ALTER TABLE cost_ledger DROP CONSTRAINT cost_ledger_scope_check;
+ALTER TABLE cost_ledger ADD CONSTRAINT cost_ledger_scope_check
+  CHECK (scope IN ('episode', 'lab', 'system', 'distribution'));

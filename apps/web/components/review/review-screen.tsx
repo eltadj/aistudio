@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { CanonReviewConnected } from "./canon-review";
 import type { Walk } from "./decision";
 import { GateReviewConnected } from "./gate-review";
+import { PublicationReviewConnected } from "./publication-review";
 import { ReferenceReviewConnected } from "./reference-review";
 import type { Position } from "./review-parts";
 import { StopReviewConnected } from "./stop-review";
@@ -240,6 +241,8 @@ export function ReviewScreen() {
           <GateReviewConnected key={item.id} item={item} {...shared} />
         ) : item.kind === "autopilot" ? (
           <StopReviewConnected key={item.id} item={item} {...shared} />
+        ) : item.kind === "publication" ? (
+          <PublicationReviewConnected key={item.id} item={item} {...shared} />
         ) : item.kind === "take" ? (
           <TakeReviewConnected key={item.id} item={item} {...shared} />
         ) : item.kind === "canon" ? (

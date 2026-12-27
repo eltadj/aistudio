@@ -103,7 +103,7 @@ export function ReviewDemo() {
       <div className="flex flex-col gap-6">
         <ReviewTabs
           current={reviewTab("takes")}
-          counts={{ gate: 1, autopilot: 2, take: 1, canon: 1, reference: 0 }}
+          counts={{ gate: 1, autopilot: 2, publication: 0, take: 1, canon: 1, reference: 0 }}
           hrefOf={() => "/dev/ui"}
         />
         <TakeReview

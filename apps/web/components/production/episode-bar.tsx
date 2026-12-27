@@ -33,6 +33,7 @@ const VIEW: Record<EpisodeTab, string> = {
   clips: "Voir les clips",
   montage: "Voir le montage",
   export: "Voir les fichiers",
+  distribution: "Voir la diffusion",
 };
 
 /**
@@ -224,12 +225,17 @@ export function EpisodeBar({
                 pending={busy}
                 onLaunch={(usd) => void start(usd).catch(() => undefined)}
               />
-            ) : action.kind === "another" ? (
-              <NextButton asChild>
-                <Link href={anotherHref} data-testid="episode-another">
+            ) : action.kind === "distribute" ? (
+              <div className="flex items-center gap-2">
+                <Button asChild variant="ghost">
+                  <Link href={anotherHref} data-testid="episode-another">
+                    Créer l’épisode suivant
+                  </Link>
+                </Button>
+                <NextButton data-testid="episode-distribute" onClick={() => onTab("distribution")}>
                   {action.label}
-                </Link>
-              </NextButton>
+                </NextButton>
+              </div>
             ) : (
               <div className="flex items-center gap-3">
                 <span className="text-xs text-ink-muted">Gratuit</span>

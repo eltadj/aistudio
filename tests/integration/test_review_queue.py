@@ -98,7 +98,8 @@ async def test_every_kind_in_the_order_to_decide_it(desk: Desk) -> None:
 
     found = await queue(desk)
     assert [i["kind"] for i in found["items"]] == ["gate", "autopilot", "canon", "reference"]
-    assert found["counts"] == {"gate": 1, "autopilot": 1, "take": 0, "canon": 1, "reference": 1}
+    counts = {"gate": 1, "autopilot": 1, "publication": 0, "take": 0, "canon": 1, "reference": 1}
+    assert found["counts"] == counts
     assert found["more"] is False
     gate, run, canon, reference = found["items"]
     assert (gate["id"], gate["gate"], gate["film"]) == (desk.id, "script", None)

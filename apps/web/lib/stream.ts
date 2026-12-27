@@ -140,6 +140,15 @@ export function invalidations(type: StreamEventType, message: StreamMessage): Qu
         : [["autopilot"]];
     case "take.updated":
       return [["episodes"], ["review"]];
+    case "publication.updated": {
+      // A post moved, or what the studio knows of an account did (D-07).
+      const episodeId = text(message.data.episode_id);
+      return [
+        episodeId ? ["episodes", "one", episodeId, "distribution"] : ["episodes"],
+        ["review"],
+        ["distribution"],
+      ];
+    }
     case "autopilot.stopped":
       // It may have stopped after Claude's own work: the profile, the chosen concept.
       return [["autopilot"], ["explorations"], ["entities"], ["chat"], ["budget"], ["review"]];

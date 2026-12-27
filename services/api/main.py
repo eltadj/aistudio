@@ -38,6 +38,7 @@ from services.api.routers import (
     image_model,
     learning,
     mentions,
+    publications,
     references,
     review,
     sheets,
@@ -240,6 +241,7 @@ def create_app(
     api.include_router(review.router)
     api.include_router(distribution.router)
     api.include_router(distribution.webhooks)
+    api.include_router(publications.router)
     api.include_router(learning.router)
     api.include_router(trials.router)
     api.include_router(assist.router)

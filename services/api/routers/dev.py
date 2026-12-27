@@ -3,6 +3,7 @@
 `POST /dev/fake-jobs` plays the notices of a fake generation (queued, running, completed)
 so the console's live updates can be exercised before the Creative Lab writes real
 `generations` rows (L1-01). `POST /dev/events` publishes one notice as given.
+`POST /dev/published-episodes` makes a published episode of small test films (D-07).
 `GET /dev/cost-ledger` sums the ledger's settlements straight from `cost_ledger`, so the
 vertical slice (L1-13) can check that the budget shown and the ledger agree.
 """
@@ -10,8 +11,10 @@ vertical slice (L1-13) can check that the budget shown and the ledger agree.
 from __future__ import annotations
 
 import asyncio
+import tempfile
 from datetime import datetime
 from decimal import Decimal
+from pathlib import Path
 from typing import Annotated
 from uuid import UUID, uuid4
 
@@ -20,8 +23,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
 from services.api.deps import get_database, get_settings, require_user
+from services.api.studio import StudioDep
 from studio_core.db import models
 from studio_core.db.session import Database
+from studio_core.distribution.demo import released
 from studio_core.errors import NotFound
 from studio_core.realtime import JobUpdate, StreamEvent, job_event, publish
 from studio_core.settings import Settings
@@ -90,6 +95,28 @@ async def publish_event(
     async with db.session() as session:
         await publish(session, event)
     return {"status": "published"}
+
+
+class PublishedEpisodeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    universe_id: UUID | None = Field(default=None, description="None: a universe of its own")
+    title: str = "Le phare s’éteint"
+
+
+class PublishedEpisodeOut(BaseModel):
+    episode_id: UUID
+
+
+@router.post("/published-episodes", status_code=201, response_model=PublishedEpisodeOut)
+async def published_episode(body: PublishedEpisodeIn, deps: StudioDep) -> PublishedEpisodeOut:
+    """An episode whose files are made at once (small test films): what the distribution starts
+    from (D-07)."""
+    with tempfile.TemporaryDirectory(prefix="released-") as tmp:
+        episode = await released(
+            deps, Path(tmp), universe_id=body.universe_id, title=body.title, size="540x960"
+        )
+    return PublishedEpisodeOut(episode_id=episode)
 
 
 class LedgerTotalOut(BaseModel):

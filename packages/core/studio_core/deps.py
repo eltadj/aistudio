@@ -26,6 +26,7 @@ from studio_core.distribution.files import EpisodeFiles
 from studio_core.distribution.publications import Publications
 from studio_core.distribution.publishers import Publishers
 from studio_core.distribution.sending import Sending
+from studio_core.distribution.words import Words
 from studio_core.errors import ConfigError
 from studio_core.lab.assist import AssistService
 from studio_core.lab.generations import GenerationService
@@ -191,3 +192,6 @@ class StudioDeps(LabDeps):
 
     def sending(self) -> Sending:
         return Sending(self)
+
+    def words(self) -> Words:
+        return Words(self)

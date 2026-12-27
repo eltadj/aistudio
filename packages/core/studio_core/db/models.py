@@ -133,7 +133,7 @@ COST_KINDS = ("reservation", "settlement", "release", "adjustment")
 COST_BASES = ("estimate", "provider", "fake", "repricing", "reconciliation")
 # Kinds that count as money spent: settlements, and the adjustments that correct them.
 SPENT_KINDS = ("settlement", "adjustment")
-COST_SCOPES = ("episode", "lab", "system")
+COST_SCOPES = ("episode", "lab", "system", "distribution")
 CHAT_ROLES = ("user", "assistant", "tool")
 CHAT_WORKSPACES = ("lab", "world", "production")
 MODES = ("director", "copilot", "autopilot")
@@ -931,7 +931,7 @@ class CostLedgerEntry(Base):
     # The reservation a settlement or release closes (ADR 0003); null on a reservation.
     reservation_id: Mapped[uuid.UUID | None] = mapped_column(UUID, _fk("cost_ledger.id"))
     # Revision 2: the generation that spent it, and who pays: an episode budget, the Creative
-    # Lab's daily cap, or the system.
+    # Lab's daily cap, or the system; `distribution` names an episode without its budget (D-07).
     generation_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID, _fk("generations.id", name="cost_ledger_generation_id_fkey")
     )

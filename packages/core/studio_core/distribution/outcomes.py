@@ -22,12 +22,18 @@ async def moved(s: AsyncSession, row: models.Publication, state: str, **more: st
     row.state = state
     row.updated_at = datetime.now(UTC)
     journal.became(s, state, publication_id=row.id, provider=None, **more)
+    account = await s.get_one(models.DistributionAccount, row.account_id)
     await publish(
         s,
         StreamEvent(
             type="publication.updated",
             universe_id=row.universe_id,
-            data={"id": str(row.id), "episode_id": str(row.episode_id), "state": state},
+            data={
+                "id": str(row.id),
+                "episode_id": str(row.episode_id),
+                "network": account.network,
+                "state": state,
+            },
         ),
     )
 

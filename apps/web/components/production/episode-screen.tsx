@@ -3,6 +3,7 @@
 import { CirclePause, TriangleAlert } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { DistributionBar, DistributionTab } from "@/components/distribution/distribution-tab";
 import { useFrame } from "@/components/frame/frame-provider";
 import { NextSlotProvider } from "@/components/lab/journey/next-slot";
 import { useScreenContext } from "@/components/selection-provider";
@@ -154,6 +155,7 @@ function EpisodeWorkspace({ episode }: { episode: Episode }) {
   const ready = readyTakes(clips.data).map((t) => t.id);
   const next = episodeNext(episode, ready.length);
   const editable = tab === "script" ? draft : null;
+  const anotherHref = slug ? `/u/${slug}/production?new=1` : "/";
   return (
     <NextSlotProvider>
       <div
@@ -236,22 +238,29 @@ function EpisodeWorkspace({ episode }: { episode: Episode }) {
           {tab === "clips" && <ClipsTab episode={episode} />}
           {tab === "montage" && <MontageTab episode={episode} />}
           {tab === "export" && <ExportTab episode={episode} />}
+          {tab === "distribution" && (
+            <DistributionTab episode={episode} anotherHref={anotherHref} />
+          )}
         </div>
-        <EpisodeBar
-          episode={episode}
-          next={next}
-          tab={tab}
-          draft={editable}
-          intent={intent}
-          ready={ready}
-          anotherHref={slug ? `/u/${slug}/production?new=1` : "/"}
-          onTab={goTo}
-          onSaved={forget}
-          onDiscard={() => {
-            forget();
-            setGiven((n) => n + 1);
-          }}
-        />
+        {tab === "distribution" ? (
+          <DistributionBar episodeId={episode.id} />
+        ) : (
+          <EpisodeBar
+            episode={episode}
+            next={next}
+            tab={tab}
+            draft={editable}
+            intent={intent}
+            ready={ready}
+            anotherHref={anotherHref}
+            onTab={goTo}
+            onSaved={forget}
+            onDiscard={() => {
+              forget();
+              setGiven((n) => n + 1);
+            }}
+          />
+        )}
       </div>
     </NextSlotProvider>
   );

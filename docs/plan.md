@@ -1993,6 +1993,17 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | GET | `/takes/{id}/reading` | Ce que le studio a lu dans une prise, sur le temps du clip : plans, ressemblance de chacun, contrôles | M7-03 |
 | GET | `/generation-units/{id}/lab-videos` | Les vidéos du Lab que ce clip peut prendre, et pourquoi les autres non ; prix du contrôle | M7-03 |
 | POST | `/takes/adopt` | Adopter une génération du Lab comme prise `{unit_id, generation_id, confirm_usd}` | M7-03 |
+| GET | `/distribution` | Les réseaux et leurs règles, les services qui envoient, ce qui reste de leur quota, les comptes | D-03 |
+| POST | `/distribution/accounts/check` | Relire maintenant les comptes connectés chez un service `{service?}` | D-03 |
+| POST | `/distribution/webhooks/zernio` | Messages signés de Zernio ; sans session, rien n’est lu avant la signature | D-04 |
+| GET, POST | `/episodes/{id}/distribution` | Les fichiers qui peuvent partir, les cartes, les comptes sans carte ; `POST` prépare une carte par compte connecté | D-07 |
+| POST | `/episodes/{id}/publications` | Une carte de plus `{account_id, file_key, again}` | D-07 |
+| POST | `/episodes/{id}/distribution/wide` | Préparer la version 16:9 (gratuit) | D-02, D-07 |
+| POST | `/episodes/{id}/distribution/texts/estimate`, `/episodes/{id}/distribution/texts` | Les textes par Claude : le prix, puis l’écriture dans les cartes non confirmées ; `Idempotency-Key` | D-07 |
+| POST | `/episodes/{id}/distribution/send` | La confirmation d’une personne `{cards: [{id, fingerprint}]}` : 409 si une carte n’est plus celle qui a été lue | D-06, D-07 |
+| PATCH, DELETE | `/publications/{id}` | Changer une carte (elle redevient un brouillon) ; ne pas diffuser ici | D-07 |
+| POST | `/publications/{id}/cancel`, `/retry`, `/resolve` | Annuler avant le départ ; renvoyer un seul réseau ; dire si c’est en ligne `{online, url?}` (personne seulement) | D-06, D-07 |
+| GET | `/publications/{id}/events` | Le journal d’un envoi | D-07 |
 | GET | `/stream?universe_id=` | SSE étendu au Lab : `generation.updated`, `output.added`, `entity.updated`, `job.progress`, `autopilot.stopped` | U1-05 |
 
 La route `/chat` (existante) reçoit `{workspace, exploration_id?, episode_id?, selection, mode}`. La route `POST /universes/{id}/entities` (création canonique directe) reste disponible pour l’import et les scripts. L’interface passe par le brouillon puis par l’entrée au canon.
@@ -2002,7 +2013,7 @@ La route `/chat` (existante) reçoit `{workspace, exploration_id?, episode_id?, 
 - Erreurs au format RFC 9457 (`application/problem+json`) avec un `code` stable (`budget_exceeded`, `change_set_conflict`, `invalid_ir`).
 - Pagination par curseur (`cursor`, `limit` ≤ 200).
 - Toute mutation accepte un en-tête `Idempotency-Key`.
-- Les événements SSE ont un type (`take.updated`, `review.added`, `workflow.progress`, `chat.delta`) et un payload typé exporté dans `ts-types`.
+- Les événements SSE ont un type (`take.updated`, `publication.updated`, `review.added`, `workflow.progress`, `chat.delta`) et un payload typé exporté dans `ts-types`.
 
 ## 17. Expérience utilisateur et interface
 
@@ -2125,11 +2136,12 @@ Redirections permanentes depuis les routes de M2-05 et du plan initial :
 | S11 | Galerie globale | `/u/[u]/library/gallery` | Toutes les sorties ; filtres par entité mentionnée, modèle, état, cycle de vie, coût, date ; « plus comme celle-ci » ; actions groupées | L2-11 |
 | S12 | Univers | `/u/[u]/world` | Carte de l’histoire, chronologie du canon (événements, versions de capsule), règles, bible et direction artistique (images de style, palette) | M7-04, L2-06 |
 | S13 | Production | `/u/[u]/production` | Séries, épisodes (vignette, statut, budget, mode), « Nouvel épisode » | M5-08 |
-| S14 | Épisode | `/e/[ep]` | Script (StoryIR éditable avec mentions, conflits de canon, porte 1). Storyboard (cartes de plan : image clé, caméra, contrat, plateau de références modifiable, coût estimé par unité, « Ouvrir dans le Lab », porte 2). Génération (unités et prises en direct, interruption, régénération). Montage (aperçu, porte 3). Export. | M5-08, M7, M8 |
+| S14 | Épisode | `/e/[ep]` | Script (StoryIR éditable avec mentions, conflits de canon, porte 1). Storyboard (cartes de plan : image clé, caméra, contrat, plateau de références modifiable, coût estimé par unité, « Ouvrir dans le Lab », porte 2). Génération (unités et prises en direct, interruption, régénération). Montage (aperçu, porte 3). Export. Diffusion (une carte par compte, une confirmation, suivi). | M5-08, M7, M8, D-07 |
 | S15 | Plan | `/e/[ep]/shot/[s]` | Prises côte à côte, courbe de dérive, piste de défauts, notes par zone et temps, références utilisées et surcharges, requête exacte, adopter une génération du Lab | M7-02, M7-03 |
-| S16 | Validation | `/inbox` | File unique, clavier d’abord : références candidates, change sets, prises, portes, arrêts d’Autopilot | M7-01 (références dès L1-08) |
+| S16 | Validation | `/inbox` | File unique, clavier d’abord : références candidates, change sets, prises, portes, arrêts d’Autopilot, envois arrêtés | M7-01 (références dès L1-08), D-07 |
 | S17 | Coûts | `/costs` | Par jour, espace (Lab, production), modèle, épisode, exploration ; totaux identiques à `cost_ledger` | M7-05 |
 | S18 | Qualité | `/quality` | Confiance du studio contre vos choix, avant et après correction ; bons du premier coup ; contrôles au hasard ; visages ; choix des références ; essais des modèles de vidéo | M9-04 à M9-07 |
+| – | Comptes de diffusion | `/accounts` (menu du compte) | Chaque réseau, le compte exact, son état ; les étapes de branchement, une fois | D-03 |
 | S18 | Panneau Claude | permanent | Chat SSE, contexte de sélection, cartes, mentions, historique | L1-12 |
 | S19 | Tiroir de jobs | permanent | Progression, coût, pause, annulation, liens | U1-05 |
 | S20 | Palette ⌘K et sélecteur `@` | global | Aller à, créer, mentionner, action ; vignettes | U1-06 |

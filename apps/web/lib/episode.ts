@@ -59,6 +59,7 @@ export const EPISODE_TABS = [
   { key: "clips", label: "Génération" },
   { key: "montage", label: "Montage" },
   { key: "export", label: "Export" },
+  { key: "distribution", label: "Diffusion" },
 ] as const;
 export type EpisodeTab = (typeof EPISODE_TABS)[number]["key"];
 
@@ -95,6 +96,7 @@ export function tabOpen(tab: EpisodeTab, episode: Pick<Episode, "status" | "draw
   if (tab === "montage")
     return ["final_review", "publishing", "published"].includes(episode.status);
   if (tab === "export") return ["publishing", "published"].includes(episode.status);
+  if (tab === "distribution") return episode.status === "published";
   const later = !["draft", "planning", "script_review"].includes(episode.status);
   if (tab === "storyboard") return later;
   return later && episode.drawn && episode.status !== "blocking";
@@ -143,7 +145,7 @@ export type EpisodeAction =
   | { kind: "approve"; gate: Gate; label: string }
   | { kind: "keep"; label: string }
   | { kind: "resume"; label: string }
-  | { kind: "another"; label: string }
+  | { kind: "distribute"; label: string }
   | { kind: "retry"; label: string };
 
 export interface EpisodeNext {
@@ -393,8 +395,8 @@ export function episodeNext(e: Episode, ready = 0): EpisodeNext {
     return {
       ...idle,
       done: "Épisode publié",
-      left: "Ses fichiers sont prêts, ses faits sont au canon.",
-      action: { kind: "another", label: "Créer l’épisode suivant" },
+      left: "Ses fichiers sont prêts, ses faits sont au canon. Il peut partir sur vos comptes.",
+      action: { kind: "distribute", label: "Diffuser l’épisode" },
     };
   }
   if (e.status === "abandoned") {

@@ -904,6 +904,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dev/published-episodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Published Episode
+         * @description An episode whose files are made at once (small test films): what the distribution starts
+         *     from (D-07).
+         */
+        post: operations["published_episode_api_v1_dev_published_episodes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/distribution": {
         parameters: {
             query?: never;
@@ -1488,6 +1509,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/episodes/{episode_id}/distribution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Episode Distribution */
+        get: operations["read_episode_distribution_api_v1_episodes__episode_id__distribution_get"];
+        put?: never;
+        /**
+         * Prepare Distribution
+         * @description A card for each connected account that has none. Nothing leaves.
+         */
+        post: operations["prepare_distribution_api_v1_episodes__episode_id__distribution_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/distribution/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Publications
+         * @description « Diffuser »: these cards and no other, exactly as they were read. Said twice, it is said
+         *     once.
+         */
+        post: operations["send_publications_api_v1_episodes__episode_id__distribution_send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/distribution/texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write Texts
+         * @description Claude writes the words of the cards that wait. They are read before anything leaves.
+         */
+        post: operations["write_texts_api_v1_episodes__episode_id__distribution_texts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/distribution/texts/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Texts
+         * @description What writing the words of these cards would reserve. Claude is not called.
+         */
+        post: operations["estimate_texts_api_v1_episodes__episode_id__distribution_texts_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/distribution/wide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Wide Version
+         * @description The 16:9 version of the episode, made by the studio: free, a minute or two.
+         */
+        post: operations["make_wide_version_api_v1_episodes__episode_id__distribution_wide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/episodes/{episode_id}/gates/{gate}": {
         parameters: {
             query?: never;
@@ -1533,6 +1656,26 @@ export interface paths {
          * @description The shot the third opening starts on. Free: only that opening is made again.
          */
         patch: operations["change_montage_api_v1_episodes__episode_id__montage_patch"];
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Publication
+         * @description One more card: another file, or the same one again.
+         */
+        post: operations["add_publication_api_v1_episodes__episode_id__publications_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/episodes/{episode_id}/retry": {
@@ -2388,6 +2531,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/publications/{publication_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Publication
+         * @description Put a card aside: nothing goes to this account.
+         */
+        delete: operations["remove_publication_api_v1_publications__publication_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit Publication
+         * @description Change a card. A confirmed one waits for a new confirmation.
+         */
+        patch: operations["edit_publication_api_v1_publications__publication_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/publications/{publication_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Publication
+         * @description Take a confirmed post back, if it is not on its network yet.
+         */
+        post: operations["cancel_publication_api_v1_publications__publication_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publications/{publication_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Publication Events
+         * @description The journal of a post, from its start: what was decided, asked, answered and told.
+         */
+        get: operations["publication_events_api_v1_publications__publication_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publications/{publication_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve Publication
+         * @description The studio does not know whether a post is online; a person looked. Not there, it is sent
+         *     again.
+         */
+        post: operations["resolve_publication_api_v1_publications__publication_id__resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publications/{publication_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Publication
+         * @description Send again, now, a post that failed: this network alone.
+         */
+        post: operations["retry_publication_api_v1_publications__publication_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/references/camera-presets": {
         parameters: {
             query?: never;
@@ -2441,8 +2689,8 @@ export interface paths {
         };
         /**
          * Review Queue
-         * @description What holds the studio back first (gates, Autopilot stops), then the clips, the canon and
-         *     the references; the oldest first within a kind.
+         * @description What holds the studio back first (gates, Autopilot stops, posts), then the clips, the
+         *     canon and the references; the oldest first within a kind.
          */
         get: operations["review_queue_api_v1_review_queue_get"];
         put?: never;
@@ -4392,6 +4640,30 @@ export interface components {
             validation: components["schemas"]["ValidationReport"];
         };
         /**
+         * Changes
+         * @description What a person changes on a card; what is not given stays.
+         */
+        Changes: {
+            /** Ai Generated */
+            ai_generated?: boolean | null;
+            /** Body */
+            body?: string | null;
+            /** Due At */
+            due_at?: string | null;
+            /** File Key */
+            file_key?: string | null;
+            /** Made For Kids */
+            made_for_kids?: boolean | null;
+            /** Tags */
+            tags?: string[] | null;
+            /** Thumbnail At S */
+            thumbnail_at_s?: number | null;
+            /** Title */
+            title?: string | null;
+            /** Visibility */
+            visibility?: ("public" | "unlisted" | "private" | "draft") | null;
+        };
+        /**
          * ChatCardEstimateOut
          * @description What launching a card's variants would cost now.
          */
@@ -4894,6 +5166,16 @@ export interface components {
              * @description What it said, on average, from 0 to 1
              */
             said: number;
+        };
+        /** ConfirmedCardIn */
+        ConfirmedCardIn: {
+            /** Fingerprint */
+            fingerprint: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /**
          * Conflict
@@ -5950,6 +6232,24 @@ export interface components {
              * @description Spent, reserved and left to pay
              */
             total_usd: number;
+        };
+        /**
+         * EpisodeDistributionOut
+         * @description Everything about sending an episode. Empty until it is published.
+         */
+        EpisodeDistributionOut: {
+            /**
+             * Cards
+             * @description In the order of the networks
+             */
+            cards: components["schemas"]["PublicationOut"][];
+            /** Files */
+            files: components["schemas"]["SentFileOut"][];
+            /**
+             * Without
+             * @description Connected accounts that have no card
+             */
+            without: components["schemas"]["AccountOut"][];
         };
         /** EpisodeIn */
         EpisodeIn: {
@@ -8631,6 +8931,26 @@ export interface components {
             /** Visibilities */
             visibilities: ("public" | "unlisted" | "private" | "draft")[];
         };
+        /** NewCardIn */
+        NewCardIn: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * Again
+             * @description This file already went to this account, and goes again
+             * @default false
+             */
+            again: boolean;
+            /**
+             * File Key
+             * @default direct
+             * @enum {string}
+             */
+            file_key: "direct" | "close" | "moment" | "clean" | "wide";
+        };
         /**
          * NextTakeOut
          * @description What filming a clip now would send. A clip already filmed keeps the request it was made
@@ -9329,6 +9649,170 @@ export interface components {
             story_pos: number;
         };
         /**
+         * PublicationEventOut
+         * @description A line of the journal of a post.
+         */
+        PublicationEventOut: {
+            /** Actor */
+            actor: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "decision" | "exchange" | "message" | "state";
+        };
+        /**
+         * PublicationOut
+         * @description A card: one exact file for one account, and what became of it.
+         */
+        PublicationOut: {
+            account: components["schemas"]["AccountOut"];
+            /** Ai Generated */
+            ai_generated: boolean;
+            /** Body */
+            body: string;
+            /**
+             * Cancellable
+             * @description It can still be taken back
+             */
+            cancellable: boolean;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /** Confirmed By */
+            confirmed_by: string | null;
+            /** Due At */
+            due_at: string | null;
+            /**
+             * Episode Id
+             * Format: uuid
+             */
+            episode_id: string;
+            file: components["schemas"]["AssetOut"];
+            /** File Key */
+            file_key: string;
+            /**
+             * Fingerprint
+             * @description Of all that is confirmed; sent back with « Diffuser »
+             */
+            fingerprint: string;
+            /**
+             * Format
+             * @description What the network makes of this file: Short, Reel…
+             */
+            format: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Made For Kids */
+            made_for_kids: boolean | null;
+            /**
+             * Network
+             * @enum {string}
+             */
+            network: "tiktok" | "instagram" | "youtube" | "facebook" | "x";
+            problem: components["schemas"]["PublicationProblemOut"] | null;
+            /** Published At */
+            published_at: string | null;
+            /**
+             * Refusals
+             * @description What must be mended before it can leave
+             */
+            refusals: components["schemas"]["RefusalOut"][];
+            /**
+             * Round
+             * @description Above 1: this file was already sent to this account
+             */
+            round: number;
+            /** Sent At */
+            sent_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "scheduled" | "sending" | "sent" | "published" | "failed" | "attention" | "cancelled";
+            /** Tags */
+            tags: string[];
+            thumbnail: components["schemas"]["AssetOut"] | null;
+            /** Thumbnail At S */
+            thumbnail_at_s: number | null;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string | null;
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "public" | "unlisted" | "private" | "draft";
+        };
+        /**
+         * PublicationProblemOut
+         * @description Why a post stopped, or waits longer than it should.
+         */
+        PublicationProblemOut: {
+            /**
+             * Again At
+             * @description It is tried again by itself at this hour
+             */
+            again_at: string | null;
+            /**
+             * Error
+             * @description late, changed, key, access, quota, down, check, duplicate, refused, uncertain, silent, studio, withdrawn or unknown
+             */
+            error: string;
+            /**
+             * Message
+             * @description Already worded for the creator
+             */
+            message: string | null;
+            /**
+             * Said
+             * @description The service's words, for the technical details
+             */
+            said: string | null;
+        };
+        /**
+         * PublicationReviewOut
+         * @description A post that did not leave, or that may be online without the studio knowing it.
+         */
+        PublicationReviewOut: {
+            episode: components["schemas"]["ReviewEpisodeOut"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "publication";
+            publication: components["schemas"]["PublicationOut"];
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Thumbnail Asset Id */
+            thumbnail_asset_id: string | null;
+            /**
+             * Universe Id
+             * Format: uuid
+             */
+            universe_id: string;
+        };
+        /**
          * PublishVersionIn
          * @description The next capsule version (L2-05): where, and from when it is in force.
          */
@@ -9341,6 +9825,27 @@ export interface components {
              * @default main
              */
             branch: string;
+        };
+        /** PublishedEpisodeIn */
+        PublishedEpisodeIn: {
+            /**
+             * Title
+             * @default Le phare s’éteint
+             */
+            title: string;
+            /**
+             * Universe Id
+             * @description None: a universe of its own
+             */
+            universe_id?: string | null;
+        };
+        /** PublishedEpisodeOut */
+        PublishedEpisodeOut: {
+            /**
+             * Episode Id
+             * Format: uuid
+             */
+            episode_id: string;
         };
         /** QuotaOut */
         QuotaOut: {
@@ -9727,6 +10232,18 @@ export interface components {
              */
             universe_id: string;
         };
+        /** RefusalOut */
+        RefusalOut: {
+            /** Code */
+            code: string;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "account" | "file" | "title" | "text" | "tags" | "visibility" | "kids" | "date";
+            /** Message */
+            message: string;
+        };
         /**
          * Region
          * @description Area targeted by an edit: a normalised box or a mask, and a time range for a video.
@@ -9883,6 +10400,16 @@ export interface components {
             /** Units */
             units: number;
         };
+        /**
+         * ResolveIn
+         * @description What a person saw on the network.
+         */
+        ResolveIn: {
+            /** Online */
+            online: boolean;
+            /** Url */
+            url?: string | null;
+        };
         /** RestoredOut */
         RestoredOut: {
             /**
@@ -9927,6 +10454,8 @@ export interface components {
             canon: number;
             /** Gate */
             gate: number;
+            /** Publication */
+            publication: number;
             /** Reference */
             reference: number;
             /** Take */
@@ -9980,7 +10509,7 @@ export interface components {
              * Items
              * @description In the order to decide them
              */
-            items: (components["schemas"]["GateReviewOut"] | components["schemas"]["AutopilotReviewOut"] | components["schemas"]["TakeReviewOut"] | components["schemas"]["CanonReviewOut"] | components["schemas"]["ReferenceReviewOut"])[];
+            items: (components["schemas"]["GateReviewOut"] | components["schemas"]["AutopilotReviewOut"] | components["schemas"]["PublicationReviewOut"] | components["schemas"]["TakeReviewOut"] | components["schemas"]["CanonReviewOut"] | components["schemas"]["ReferenceReviewOut"])[];
             /**
              * More
              * @description Others follow, shown once these are decided
@@ -10173,6 +10702,31 @@ export interface components {
         /** ScriptIn */
         ScriptIn: {
             story: components["schemas"]["StoryIR"];
+        };
+        /**
+         * SendIn
+         * @description « Diffuser »: the cards exactly as they were read.
+         */
+        SendIn: {
+            /** Cards */
+            cards: components["schemas"]["ConfirmedCardIn"][];
+        };
+        /**
+         * SentFileOut
+         * @description A video of the episode a card can send.
+         */
+        SentFileOut: {
+            /** @description None: it can be made and is not yet (16:9) */
+            asset: components["schemas"]["AssetOut"] | null;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "direct" | "close" | "moment" | "clean" | "wide";
+            /** Label */
+            label: string;
+            /** Making */
+            making: boolean;
         };
         /**
          * ServiceOut
@@ -11282,7 +11836,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "generation.updated" | "output.added" | "entity.updated" | "job.progress" | "autopilot.stopped" | "workflow.progress" | "take.updated";
+            type: "generation.updated" | "output.added" | "entity.updated" | "job.progress" | "autopilot.stopped" | "workflow.progress" | "take.updated" | "publication.updated";
             /** Universe Id */
             universe_id: string | null;
         };
@@ -12398,6 +12952,16 @@ export interface components {
              * @description No longer approved
              */
             removed: components["schemas"]["AssetOut"][];
+        };
+        /** WriteTextsIn */
+        WriteTextsIn: {
+            /**
+             * Cards
+             * @description None: all those that can be
+             */
+            cards?: string[] | null;
+            /** Confirm Usd */
+            confirm_usd?: number | null;
         };
         /** OpeningOut */
         services__api__production_schemas__OpeningOut: {
@@ -14878,6 +15442,50 @@ export interface operations {
             };
         };
     };
+    published_episode_api_v1_dev_published_episodes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishedEpisodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishedEpisodeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     read_distribution_api_v1_distribution_get: {
         parameters: {
             query?: never;
@@ -16492,6 +17100,273 @@ export interface operations {
             };
         };
     };
+    read_episode_distribution_api_v1_episodes__episode_id__distribution_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeDistributionOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    prepare_distribution_api_v1_episodes__episode_id__distribution_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeDistributionOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    send_publications_api_v1_episodes__episode_id__distribution_send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeDistributionOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    write_texts_api_v1_episodes__episode_id__distribution_texts_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the stored response when the same request is sent again */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteTextsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeDistributionOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    estimate_texts_api_v1_episodes__episode_id__distribution_texts_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteTextsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistEstimateOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    make_wide_version_api_v1_episodes__episode_id__distribution_wide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeDistributionOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     decide_gate_api_v1_episodes__episode_id__gates__gate__post: {
         parameters: {
             query?: never;
@@ -16606,6 +17481,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EpisodeOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    add_publication_api_v1_episodes__episode_id__publications_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCardIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeDistributionOut"];
                 };
             };
             /** @description Client error */
@@ -18751,6 +19672,264 @@ export interface operations {
             };
         };
     };
+    remove_publication_api_v1_publications__publication_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    edit_publication_api_v1_publications__publication_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Changes"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    cancel_publication_api_v1_publications__publication_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    publication_events_api_v1_publications__publication_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationEventOut"][];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    resolve_publication_api_v1_publications__publication_id__resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    retry_publication_api_v1_publications__publication_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     list_camera_presets_api_v1_references_camera_presets_get: {
         parameters: {
             query?: never;
@@ -18841,7 +20020,7 @@ export interface operations {
                 /** @description Of this universe only */
                 universe_id?: string | null;
                 /** @description Of this kind only */
-                kind?: ("gate" | "autopilot" | "take" | "canon" | "reference") | null;
+                kind?: ("gate" | "autopilot" | "publication" | "take" | "canon" | "reference") | null;
                 /** @description This one first, if it still waits */
                 item?: string | null;
                 limit?: number;

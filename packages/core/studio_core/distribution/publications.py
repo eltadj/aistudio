@@ -149,7 +149,7 @@ class Publications:
             else None
         )
         post = self._post(row, account, file)
-        found = refusals(post, of_row(account), self.config)
+        found = [] if row.state in THERE else refusals(post, of_row(account), self.config)
         if row.state == "draft" and row.due_at and row.due_at < datetime.now(UTC):
             found.append(Refusal(code="past", field="date", message="Cette heure est passée."))
         return Card(
@@ -206,10 +206,10 @@ class Publications:
         """One more card. The same file for the same account only `again`, a gesture of its own."""
         account = await s.get(models.DistributionAccount, account_id)
         if account is None or account.state == "gone":
-            raise NotFound("this account is no longer connected", field="account_id")
+            raise NotFound("Ce compte n’est plus connecté", field="account_id")
         row = await self._new(s, episode_id, account, file_key, actor=actor, again=again)
         if row is None:
-            raise AlreadyExists("this card was just made")
+            raise AlreadyExists("Cette carte vient d’être préparée")
         return row
 
     async def _new(
@@ -285,9 +285,9 @@ class Publications:
         ).all()
         there = [r for r in rows if r.state in THERE]
         if there and not again:
-            raise AlreadyExists("this video already went to this account", field="file_key")
+            raise AlreadyExists("Cette vidéo est déjà partie vers ce compte", field="file_key")
         if any(r.state in ("draft", "scheduled", "failed") for r in rows):
-            raise AlreadyExists("a card already sends this video to this account", field="file_key")
+            raise AlreadyExists("Une carte envoie déjà cette vidéo à ce compte", field="file_key")
         return max((r.round for r in rows), default=0) + 1, there[-1] if there else None
 
     async def edit(
@@ -296,7 +296,7 @@ class Publications:
         """Change a card. One that was confirmed, or failed, waits for a new confirmation."""
         row = await self.locked(s, publication_id)
         if row.state not in ("draft", "scheduled", "failed"):
-            raise InvalidStateTransition("what has left can no longer be changed here")
+            raise InvalidStateTransition("Ce qui est parti ne se change plus ici")
         given = changes.model_dump(exclude_unset=True)
         file = await s.get_one(models.Asset, row.asset_id)
         settings = PostSettings.model_validate(row.settings)
@@ -349,7 +349,7 @@ class Publications:
         """Put a card aside: nothing goes to this account."""
         row = await self.locked(s, publication_id)
         if row.state not in ("draft", "failed"):
-            raise InvalidStateTransition("only a card that sends nothing can be put aside")
+            raise InvalidStateTransition("Annulez d’abord cet envoi")
         journal.decided(s, row.id, actor, "removed")
         await moved(s, row, "cancelled")
 
@@ -361,7 +361,7 @@ class Publications:
         """« Diffuser »: these cards, exactly as they were `shown` (their fingerprints), all or
         none. Said twice, it is said once."""
         if not shown:
-            raise InvalidInput("nothing to send", field="cards")
+            raise InvalidInput("Rien à diffuser", field="cards")
         agreed = []
         for publication_id in sorted(shown):  # always in the same order: no two wait for each other
             row = await self.locked(s, publication_id)
@@ -370,10 +370,12 @@ class Publications:
             if row.confirmed_hash == shown[publication_id] and row.state in (*THERE, "scheduled"):
                 continue
             if row.state != "draft":
-                raise InvalidStateTransition("this card no longer waits for a confirmation")
+                raise InvalidStateTransition("Cette carte n’attend plus votre accord")
             card = await self.card(s, row)
             if card.fingerprint != shown[publication_id]:
-                raise InvalidStateTransition("this card changed since it was shown: read it again")
+                raise InvalidStateTransition(
+                    "Une carte a changé depuis que vous l’avez lue : relisez-la"
+                )
             if card.refusals:
                 raise InvalidInput(card.refusals[0].message, publication_id=str(row.id))
             self._agree(row, card, actor)
@@ -400,7 +402,7 @@ class Publications:
         """Send again, now, what did not leave: the same thing, under a new key."""
         row = await self.locked(s, publication_id)
         if row.state != "failed":
-            raise InvalidStateTransition("only a post that failed is sent again")
+            raise InvalidStateTransition("Cet envoi n’a pas échoué : rien à renvoyer")
         await self._again_now(s, row, actor, "retried")
         return row
 
@@ -430,7 +432,7 @@ class Publications:
         """Nobody knew whether the post was online. A person looked."""
         row = await self.locked(s, publication_id)
         if row.state != "attention":
-            raise InvalidStateTransition("nothing is asked about this post any more")
+            raise InvalidStateTransition("Cet envoi n’attend plus votre réponse")
         if not online:
             await self._again_now(s, row, actor, "not_online")
             return row
@@ -450,7 +452,7 @@ class Publications:
                 await self._draft_again(s, row)
                 return
             if row.state != "sent" or row.external_ref is None:
-                raise InvalidStateTransition("it is too late to take this post back")
+                raise InvalidStateTransition("Il est trop tard pour reprendre cet envoi")
             ref = row.external_ref
             account = await s.get_one(models.DistributionAccount, row.account_id)
         publisher = self.accounts.publishers.open(account.provider)
@@ -465,7 +467,7 @@ class Publications:
                 journal.decided(s, row.id, actor, "cancelled")
                 await self._draft_again(s, row)
                 return
-        raise InvalidStateTransition("it is too late to take this post back")
+        raise InvalidStateTransition("Il est trop tard pour reprendre cet envoi")
 
     # ------------------------------------------------------------ for the worker
 

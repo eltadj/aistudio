@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import type { components } from "@studio/ts-types/api";
 import { readFile } from "node:fs/promises";
 import { E2E_ALLOWED_EMAIL } from "../playwright.config";
 import { chooseUniverse, login } from "./helpers";
@@ -299,6 +300,39 @@ test("from an idea to its files: script, a reference replaced, animatic, clips, 
     .click();
   await expect(proposed.first()).toHaveAttribute("data-status", "approved");
   await shot(page, info, "8-export");
+
+  // ----- the files of the export are what goes to the networks, once a person agrees (D-07)
+  await page.getByTestId("episode-distribute").click();
+  await expect(page).toHaveURL(/tab=distribution/);
+  await page.getByTestId("prepare-cards").click();
+  await expect(page.getByTestId("publication")).toHaveCount(5);
+  const tiktok = page.locator('[data-testid="publication"][data-network="tiktok"]');
+  await tiktok.getByTestId("publication-file").selectOption("moment");
+  await expect(tiktok.getByTestId("publication-file")).toHaveValue("moment");
+  await page.getByTestId("review-send").click();
+  await page
+    .getByTestId("send-dialog")
+    .getByRole("checkbox", { name: /TikTok/ })
+    .click();
+  await expect(page.getByTestId("confirm-send")).toHaveText("Diffuser sur 3 comptes");
+  await page
+    .getByTestId("send-dialog")
+    .getByRole("checkbox", { name: /TikTok/ })
+    .click();
+  for (const network of ["Instagram", "Facebook", "X"])
+    await page
+      .getByTestId("send-dialog")
+      .getByRole("checkbox", { name: `Diffuser sur ${network},` })
+      .click();
+  await page.getByRole("button", { name: "Diffuser sur 1 compte", exact: true }).click();
+  await expect(tiktok.getByTestId("publication-state")).toHaveText("En ligne", { timeout: 60_000 });
+  const { cards } = await api<components["schemas"]["EpisodeDistributionOut"]>(
+    page,
+    `/api/v1/episodes/${id}/distribution`,
+  );
+  expect(cards.find((c) => c.network === "tiktok")!.file.sha256).toBe(strong.sha256);
+  const steps = page.getByRole("navigation", { name: "Étapes de l’épisode" });
+  await steps.getByRole("button", { name: "Export" }).click();
   await page.getByTestId("episode-another").click();
   await expect(page.getByRole("textbox", { name: "Que se passe-t-il ?" })).toBeVisible();
 });

@@ -298,3 +298,8 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-27 · D-06 · Un message programmé attend dans son workflow Temporal, à travers les mises en ligne : une modification de `workflows/publish.py` passe par `workflow.patched`. Le worker reprend au démarrage tout ce qui attend.
 - 2026-12-27 · D-06 · Les limites quotidiennes des réseaux (`per_day`) ne sont plus recopiées dans la configuration : le service les annonce, et un quota atteint attend l’heure qu’il donne.
 - 2026-12-27 · D-06 · FFmpeg lit un JPEG comme un film de 40 ms ; le studio le lit maintenant comme une image, et lui fait sa vignette.
+- 2026-12-27 · D-07 · Une carte se change jusqu’à sa confirmation, sans bouton « Enregistrer ». La fenêtre « Diffuser l’épisode » est la seule façon de partir : elle montre le compte, la vidéo, les textes, la visibilité et l’heure, et l’envoi est refusé si une carte a changé depuis sa lecture.
+- 2026-12-27 · D-07 · « Conçue pour les enfants ? » n’a pas de réponse par défaut : YouTube demande celle du créateur. La déclaration « faite avec l’IA » est cochée d’avance.
+- 2026-12-27 · D-07 · Claude écrit tous les textes en un seul appel (Sonnet, quelques centimes), après son prix. Ce coût va dans l’espace « Diffusion » de la page des coûts, hors du budget de l’épisode, déjà publié. Les textes d’avant reviennent d’un clic.
+- 2026-12-27 · D-07 · Un envoi arrêté entre dans « À valider » dans deux cas : le réseau l’a refusé, ou personne ne sait s’il est en ligne. Dans le second, le studio ne renvoie rien sans réponse.
+- 2026-12-27 · D-07 · `POST /dev/published-episodes` (404 en production) fait un épisode publié avec de petits films d’essai : les tests du navigateur partent de là, et celui de l’épisode complet va jusqu’à l’envoi.

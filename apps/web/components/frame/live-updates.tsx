@@ -1,5 +1,6 @@
 "use client";
 
+import { publicationNotice } from "@/lib/distribution";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useUniverses } from "@/lib/queries";
@@ -94,6 +95,10 @@ export function LiveUpdates() {
           if (here && type === "autopilot.stopped") {
             const notice = stopNotice(message);
             if (notice) toast(notice, "info");
+          }
+          if (type === "publication.updated") {
+            const notice = publicationNotice(message.data);
+            if (notice) toast(notice.text, notice.tone);
           }
           refresh.add(invalidations(type, message));
         });

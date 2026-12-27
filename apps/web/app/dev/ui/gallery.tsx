@@ -68,7 +68,7 @@ import {
 } from "./journey-demo";
 import { ReleaseNoticeView } from "@/components/frame/release-notice";
 import { CostDemo } from "./cost-demo";
-import { AccountsDemo } from "./distribution-demo";
+import { AccountsDemo, PublicationsDemo, SendDemo } from "./distribution-demo";
 import { LearningDemo } from "./learning-demo";
 import { ModelTrialsDemo } from "./model-trials-demo";
 import { HomePartsDemo, StartFormDemo } from "./start-demo";
@@ -1078,6 +1078,22 @@ export function Gallery() {
         note="Avant les clés : les étapes, une fois. Ensuite chaque réseau avec le nom exact du compte, son état, et ce qui empêche d’y publier. Les comptes se connectent et se déconnectent chez le service, jamais ici."
       >
         <AccountsDemo />
+      </Section>
+
+      <Section
+        id="publications"
+        title="Diffusion : une carte par compte"
+        note="Tout se change tant que rien n’est confirmé, et ce qui manque se dit à sa place. Une fois confirmée, la carte suit son envoi seule. Quand personne ne sait si c’est en ligne, le studio demande au lieu de renvoyer."
+      >
+        <PublicationsDemo />
+      </Section>
+
+      <Section
+        id="send"
+        title="Diffusion : la confirmation, et ce qui n’est pas parti"
+        note="Une seule confirmation, qui montre le compte exact, la vidéo, le texte, la visibilité et l’heure de chaque envoi. Un envoi refusé se reprend seul, depuis « À valider » ou sa carte."
+      >
+        <SendDemo />
       </Section>
 
       <Section

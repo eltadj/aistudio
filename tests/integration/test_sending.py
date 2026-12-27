@@ -191,7 +191,7 @@ async def test_taken_back_before_its_hour_and_at_the_service(post: Post) -> None
         await (
             post.deps.accounts().publishers.open("zernio").status(post.world.of("facebook")[0].ref)
         )
-    with pytest.raises(InvalidStateTransition, match="too late"):
+    with pytest.raises(InvalidStateTransition, match="trop tard"):
         await post.publications.cancel(post.cards["facebook"], actor=ME)
     assert (await post.row("facebook")).state == "sent"
 

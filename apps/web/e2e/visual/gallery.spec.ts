@@ -62,6 +62,8 @@ const SECTIONS = [
   "costs",
   "quality",
   "accounts",
+  "publications",
+  "send",
   "model-trials",
 ] as const;
 
@@ -99,6 +101,8 @@ for (const id of SECTIONS) {
       id === "library" ||
       id === "lab-explorations" ||
       id === "shot-takes" ||
+      id === "publications" ||
+      id === "send" ||
       id.startsWith("episode") ||
       id.startsWith("journey-") ||
       id.startsWith("capsule-")

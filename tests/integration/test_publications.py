@@ -48,7 +48,7 @@ async def test_only_what_was_shown_is_confirmed(post: Post) -> None:
     shown = (await post.all())["tiktok"].fingerprint
     await post.edit("tiktok", body="Une autre phrase")
     async with post.deps.db.session() as s:
-        with pytest.raises(InvalidStateTransition, match="changed"):
+        with pytest.raises(InvalidStateTransition, match="a changé"):
             await post.publications.confirm(
                 s, post.episode, {post.cards["tiktok"]: shown}, actor=ME
             )
@@ -114,11 +114,11 @@ async def test_the_same_file_twice_is_a_gesture_of_its_own(post: Post) -> None:
     await post.confirm("x")
     row = await post.row("x")
     async with post.deps.db.session() as s:
-        with pytest.raises(AlreadyExists, match="card"):
+        with pytest.raises(AlreadyExists, match="carte"):
             await post.publications.add(s, post.episode, row.account_id, actor=ME, again=True)
     assert (await post.go("x")).state == "published"
     async with post.deps.db.session() as s:
-        with pytest.raises(AlreadyExists, match="already went"):
+        with pytest.raises(AlreadyExists, match="déjà partie"):
             await post.publications.add(s, post.episode, row.account_id, actor=ME)
     async with post.deps.db.session() as s:
         other = await post.publications.add(

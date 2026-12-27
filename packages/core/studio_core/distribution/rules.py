@@ -4,6 +4,7 @@ of config/distribution.yaml, and a post nobody would take never costs a request.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
 from studio_core.config import DistributionConfig, NetworkConfig
 from studio_core.distribution.base import Account, FileFacts, Format, Network, Post, Refusal
@@ -91,9 +92,12 @@ def _file(post: Post, account: Account, config: DistributionConfig) -> list[Refu
     return found
 
 
-def _words(post: Post, network: NetworkConfig) -> list[Refusal]:
+def words_refused(
+    network: NetworkConfig, title: str, text: str, tags: Sequence[str]
+) -> list[Refusal]:
+    """What the network would refuse of these words."""
     found: list[Refusal] = []
-    title, text = post.title.strip(), post.text.strip()
+    title, text = title.strip(), text.strip()
     if network.title:
         if not title:
             found.append(
@@ -130,7 +134,7 @@ def _words(post: Post, network: NetworkConfig) -> list[Refusal]:
                         message=f"{said} contient {signs}, que {network.label} refuse.",
                     )
                 )
-    if network.tags and units("".join(post.tags)) > network.tags:
+    if network.tags and units("".join(tags)) > network.tags:
         found.append(
             Refusal(
                 code="long_tags",
@@ -156,7 +160,7 @@ def refusals(post: Post, account: Account, config: DistributionConfig) -> list[R
             )
         )
     found += _file(post, account, config)
-    found += _words(post, network)
+    found += words_refused(network, post.title, post.text, post.tags)
     if post.visibility not in network.visibilities:
         found.append(
             Refusal(
