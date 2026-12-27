@@ -1,6 +1,6 @@
 # État du déploiement réel
 
-Mis à jour le 27 décembre 2026 (choix du modèle des vidéos et HeyGen Video 1, ST-50 et ST-51). Ce document décrit ce qui tourne en ligne, ce qui a été vérifié et ce qui reste à tester. Les procédures sont dans [`deploy.md`](deploy.md).
+Mis à jour le 27 décembre 2026 (diffusion sur les réseaux, D-01 à D-08). Ce document décrit ce qui tourne en ligne, ce qui a été vérifié et ce qui reste à tester. Les procédures sont dans [`deploy.md`](deploy.md).
 
 Le dépôt est public. Ce document ne contient donc aucun secret, ni les identifiants internes des comptes (projets Google, Neon, Temporal, nom de l’application Fly). Le créateur les garde dans ses tableaux de bord et dans son fichier privé.
 
@@ -8,8 +8,8 @@ Le dépôt est public. Ce document ne contient donc aucun secret, ni les identif
 
 | | Version | État |
 | --- | --- | --- |
-| **En ligne** (console et API) | `18dfd65`, 27 décembre 2026, 15 h 30 UTC | HeyGen Video 1, troisième modèle de vidéo (ST-50), et le modèle des vidéos choisi depuis n’importe quel écran, comme celui des images, ou laissé « Au choix du studio » (ST-51, ADR 0024) |
-| Version précédente | `d13f010` (contrôle de la continuité, ST-44 à ST-49, 27 décembre) | Pour un retour arrière, voir [`deploy.md`](deploy.md), « Mettre à jour » ; la migration `0018` entre les deux ajoute une colonne avec une valeur par défaut, que l’ancienne version ignore |
+| **En ligne** (console et API) | `6432afa`, 27 décembre 2026, 20 h 24 UTC | Diffusion d’un épisode publié sur TikTok, Instagram, YouTube, Facebook et X (D-01 à D-08, ADR 0025) : page « Comptes de diffusion » et onglet « Diffusion » d’un épisode. **Sans clé Buffer ni Zernio, rien ne peut partir** |
+| Version précédente | `18dfd65` (HeyGen Video 1 et choix du modèle des vidéos, ST-50 et ST-51, 27 décembre) | Pour un retour arrière, voir [`deploy.md`](deploy.md), « Mettre à jour » ; la migration `0019` entre les deux ajoute trois tables et une catégorie de dépense, que l’ancienne version ignore |
 
 Le workflow GitHub *Deploy* est configuré : chaque push dont la CI est verte met l’API puis la console en ligne. Ne rien pousser pendant une session de test du créateur, sauf avec `[skip ci]` pour une simple mise à jour de document : une mise en ligne redémarre le worker.
 
@@ -24,24 +24,26 @@ Le workflow GitHub *Deploy* est configuré : chaque push dont la CI est verte me
 | Orchestration | Temporal Cloud, file `studio` | |
 | Connexion | Google OAuth (Auth.js), liste blanche `ALLOWED_EMAILS` des deux côtés | |
 | Fournisseurs | Claude (Anthropic) ; fal : Nano Banana 3 (images, par défaut), ChatGPT Image 2.6 Flare et Sunburst, Muse Image 2 (images, au choix dans tout le studio), Muse Video 2 (vidéo, par défaut), Seedance 2.5 et HeyGen Video 1 (vidéo, au choix dans tout le studio), voix ElevenLabs v3 et Qwen 3, transcription Scribe v2 | Même clé fal qu’aujourd’hui. Pas de clé Meta directe, ni d’ElevenLabs en direct (inutile), ni de Modal (mesure d’identité) |
+| Diffusion | Buffer (TikTok, Instagram, X) et Zernio (YouTube, Facebook) | Clés à poser par le créateur : [`deploy.md`](deploy.md), section 8 |
 
 ## Vérifié avant la mise en ligne
 
-- CI verte : tests du serveur et des workflows (plus de 1 350), 391 tests de la console, 136 parcours dans un navigateur, les captures de tous les composants et l’épisode de référence (d’une idée à ses fichiers, sans réseau).
-- La répétition en conditions de production (ST-05) part d’un studio vide et finit par trois vidéos téléchargées : un univers, un personnage et un lieu au canon, un script, un storyboard, des clips avec leurs voix, le contrôle qualité, les décisions d’une personne, le montage, la publication, puis les comptes au centime. Console compilée, `STUDIO_ENV=prod`, vrais adaptateurs, réponses de Claude et de fal enregistrées.
+- CI verte : tests du serveur et des workflows (1 607), 416 tests de la console, 144 parcours dans un navigateur (dont deux réussis au second essai), les captures de tous les composants et l’épisode de référence (d’une idée à ses fichiers, sans réseau).
+- La répétition en conditions de production (ST-05) part d’un studio vide et finit par trois vidéos téléchargées : un univers, un personnage et un lieu au canon, un script, un storyboard, des clips avec leurs voix, le contrôle qualité, les décisions d’une personne, le montage, la publication, la diffusion sur cinq comptes (Facebook refuse une fois, puis est relancé seul), puis les comptes au centime. Console compilée, `STUDIO_ENV=prod`, vrais adaptateurs, réponses de Claude, de fal, de Buffer et de Zernio enregistrées.
 - Trois essais réels de dialogue ont été faits avec l’accord du créateur (6,11 $) : ils ont fait choisir la méthode des clips (ADR 0022). Rien d’autre n’a été payé : la qualité d’un épisode entier reste à juger par le créateur.
 
 ## Vérifié en ligne
 
-- `18dfd65` : l’API annonce ce commit, la console de production est au même et sa page de connexion répond, sans erreur enregistrée depuis la mise en ligne.
+- `6432afa` : l’API annonce ce commit, la console de production est au même et sa page de connexion répond, sans erreur enregistrée depuis la mise en ligne.
+- Rien n’a été envoyé à un vrai réseau, et aucun compte n’est connecté : les cinq premiers essais, un par un avec l’accord du créateur, sont dans [`deploy.md`](deploy.md), section 8.
 - Aucune vidéo n’a été faite par nous avec HeyGen Video 1 (appel payant) : la première du créateur est le premier essai réel.
 - Les contrôles de continuité n’ont tourné qu’avec des réponses simulées : « Vérifier le film » sur le premier épisode du créateur est leur premier essai réel.
 - Prix annoncé d’un épisode de onze plans pour ces contrôles : 2,70 $ au plus (fiche 0,41, storyboard 0,37, clips 1,43, film 0,50). Le prix réel est à lire dans « Coûts » après un premier épisode.
 - Aucune image n’a été faite par nous avec ChatGPT Image 2.6 (appel payant) : la première du créateur est le premier essai réel. Les prix des qualités basse et moyenne sont à confirmer par la facturation de fal (« Coûts », « Rapprocher »).
 - L’écriture d’un script avec la vraie API n’a pas été essayée par nous (appel payant) : le prochain essai du créateur est le premier.
-- Les migrations `0009` à `0018` sont passées par la commande de release. Elles ajoutent des tables et des colonnes et élargissent des contraintes ; aucune donnée n’est supprimée.
+- Les migrations `0009` à `0019` sont passées par la commande de release. Elles ajoutent des tables et des colonnes et élargissent des contraintes ; aucune donnée n’est supprimée.
 - La page de connexion s’affiche (« Continuer avec Google ») et un visiteur non connecté est refusé.
-- Une seule erreur côté console sur les 24 heures précédentes, avec les versions d’avant : le flux des mises à jour en direct coupé sept fois du côté de l’API, la dernière fois hors de toute mise en ligne. La cause n’est pas connue ; le navigateur rouvre le flux seul et relit l’état.
+- Une seule erreur côté console sur les 24 heures précédentes, avec une version d’avant : le flux des mises à jour en direct coupé une fois du côté de l’API, à 0 h 12 UTC. La cause n’est pas connue ; le navigateur rouvre le flux seul et relit l’état.
 
 ## À valider par le créateur, avec les vraies API
 
@@ -52,6 +54,7 @@ La session et son budget sont décrits dans [`deploy.md`](deploy.md), section 7 
 - les délais réels de fal et de Claude, et la concordance de la facture ;
 - le temps d’export sur la petite machine du worker (1 Go, processeur partagé) : les quatre films d’un épisode de 45 secondes demandent 7 à 13 minutes de processeur, donc une dizaine de minutes en temps normal et une à trois heures si la machine a déjà beaucoup travaillé ; chaque fichier paraît dès qu’il est prêt ;
 - Seedance 2.5 et HeyGen Video 1, dont les réponses enregistrées suivent la documentation de fal, sans essai réel (ADR 0017 et 0024) ;
+- la diffusion : Buffer et Zernio n’ont été joués que sur des réponses écrites d’après leur documentation (ADR 0025) ;
 - la fenêtre de connexion de Google, jamais jouée par les tests ;
 - l’image de fin d’un plan, facultative : pas encore construite, son essai comparatif (3,22 $) attend l’accord du créateur.
 
