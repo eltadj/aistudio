@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request, status
 
-from services.api.deps import SessionDep, SettingsDep, UserDep, require_user
+from services.api.deps import LauncherDep, SessionDep, SettingsDep, UserDep, require_user
 from services.api.distribution_schemas import (
     AccountOut,
     CheckIn,
@@ -18,7 +18,9 @@ from services.api.distribution_schemas import (
 from services.api.studio import StudioDep
 from studio_core.deps import StudioDeps
 from studio_core.distribution.messages import Messages
-from studio_core.errors import InvalidInput, NotFound
+from studio_core.errors import InvalidInput, NotFound, OrchestratorUnavailable
+from studio_core.lab.orchestration import WAKE_SIGNAL, publish_workflow_id
+from studio_core.logging import get_logger
 
 router = APIRouter(
     prefix="/distribution", tags=["distribution"], dependencies=[Depends(require_user)]
@@ -27,6 +29,7 @@ router = APIRouter(
 # The one door without a sign-in: the signature of the message is its proof (`Messages`).
 webhooks = APIRouter(prefix="/distribution/webhooks", tags=["distribution"])
 MAX_MESSAGE_BYTES = 256 * 1024
+log = get_logger("api.distribution")
 
 
 async def _read(session: SessionDep, deps: StudioDeps) -> DistributionOut:
@@ -57,11 +60,19 @@ async def check_accounts(
 
 
 @webhooks.post("/zernio", status_code=status.HTTP_204_NO_CONTENT, include_in_schema=False)
-async def hear_zernio(request: Request, deps: StudioDep, settings: SettingsDep) -> None:
+async def hear_zernio(
+    request: Request, deps: StudioDep, settings: SettingsDep, launcher: LauncherDep
+) -> None:
     """What became of a post, told by Zernio. Signed, and heard once."""
     body = bytearray()
     async for chunk in request.stream():
         body += chunk
         if len(body) > MAX_MESSAGE_BYTES:
             raise InvalidInput("the message is too large")
-    await Messages(deps, settings).zernio(request.headers, bytes(body))
+    heard = await Messages(deps, settings).zernio(request.headers, bytes(body))
+    if heard.publication_id is None:
+        return
+    try:  # whoever follows this post reads it again; without them, it is written all the same
+        await launcher.signal(publish_workflow_id(heard.publication_id), WAKE_SIGNAL)
+    except OrchestratorUnavailable as exc:
+        log.warning("distribution.not_woken", detail=exc.detail)

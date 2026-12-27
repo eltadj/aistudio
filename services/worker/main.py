@@ -21,6 +21,7 @@ from services.worker.activities.distribution import DistributionActivities
 from services.worker.activities.lab import LabActivities
 from services.worker.activities.learning import LearningActivities
 from services.worker.activities.production import ProductionActivities
+from services.worker.calendar import resume_publications
 from services.worker.schedules import keep_nightly
 from services.worker.workflows.character_sheet import CharacterSheetWorkflow
 from services.worker.workflows.episode_build import EpisodeBuildWorkflow
@@ -29,6 +30,7 @@ from services.worker.workflows.lab_autopilot import LabAutopilotWorkflow
 from services.worker.workflows.lab_generation import LabGenerationWorkflow
 from services.worker.workflows.model_trials import ModelTrialsWorkflow
 from services.worker.workflows.nightly import NightlyWorkflow
+from services.worker.workflows.publish import PublishWorkflow
 from services.worker.workflows.wide_version import WideVersionWorkflow
 from studio_core import __version__
 from studio_core.agents.prompts import PromptLibrary
@@ -149,6 +151,7 @@ def build_worker(client: Client, task_queue: str, deps: LabDeps) -> Worker:
             NightlyWorkflow,
             ModelTrialsWorkflow,
             WideVersionWorkflow,
+            PublishWorkflow,
         ],
         activities=activities,
     )
@@ -176,6 +179,7 @@ async def main() -> None:
                 config=load_workflows_config(settings.config_dir),
                 trials_at_once=learning.router.at_once,
             )
+            await resume_publications(client, settings, db)
             log.info("worker.started", task_queue=settings.temporal_task_queue, version=__version__)
             await stop.wait()
     finally:

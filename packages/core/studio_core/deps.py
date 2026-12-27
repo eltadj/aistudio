@@ -23,7 +23,9 @@ from studio_core.config import (
 )
 from studio_core.distribution.accounts import Accounts
 from studio_core.distribution.files import EpisodeFiles
+from studio_core.distribution.publications import Publications
 from studio_core.distribution.publishers import Publishers
+from studio_core.distribution.sending import Sending
 from studio_core.errors import ConfigError
 from studio_core.lab.assist import AssistService
 from studio_core.lab.generations import GenerationService
@@ -183,3 +185,9 @@ class StudioDeps(LabDeps):
 
     def accounts(self) -> Accounts:
         return Accounts(self)
+
+    def publications(self) -> Publications:
+        return Publications(self)
+
+    def sending(self) -> Sending:
+        return Sending(self)

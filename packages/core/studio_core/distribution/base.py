@@ -97,7 +97,9 @@ class Refusal(_Frozen):
 
     code: str
     message: str
-    field: Literal["account", "file", "title", "text", "tags", "visibility", "kids"] = "file"
+    field: Literal["account", "file", "title", "text", "tags", "visibility", "kids", "date"] = (
+        "file"
+    )
 
 
 class Submission(_Frozen):

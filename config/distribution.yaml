@@ -33,7 +33,6 @@ networks:
     text: 2200
     visibilities: [public]
     thumbnail: moment
-    per_day: 15
     notes:
       - La visibilité, les commentaires et les duos se règlent dans l’application TikTok.
   instagram:
@@ -44,7 +43,6 @@ networks:
     text: 2200
     visibilities: [public]
     thumbnail: moment
-    per_day: 100
     notes:
       - Un Reel est toujours public.
   youtube:
@@ -62,7 +60,6 @@ networks:
     thumbnail: image
     asks_kids: true
     category: "24"         # Divertissement (1, Films et animation, is not in Zernio's list)
-    per_day: 50
     notes:
       - YouTube n’affiche votre miniature que si la chaîne est vérifiée par téléphone.
   facebook:
@@ -74,7 +71,6 @@ networks:
     text: 63206
     visibilities: [public, draft]
     thumbnail: image
-    per_day: 30
     notes: []
   x:
     label: X
@@ -84,7 +80,6 @@ networks:
     text: 280
     visibilities: [public]
     thumbnail: none
-    per_day: 50
     notes: []
 
 # What every network plays.

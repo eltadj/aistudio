@@ -125,6 +125,17 @@ async def test_the_thumbnail_is_a_moment_of_the_file_that_leaves(
     assert colours == ["red", "blue"]
 
 
+async def test_a_jpeg_is_a_picture(tmp_path: Path) -> None:
+    """Read as a film of 40 ms, it had no thumbnail."""
+    moment = await MEDIA.still(
+        await film(tmp_path / "film.mp4"), tmp_path / "moment.jpg", at_s=2, side_px=1920
+    )
+    info = await MEDIA.probe(moment)
+    assert info.is_still and (info.width, info.height) == (270, 480)
+    await MEDIA.thumbnail(moment, tmp_path / "small.jpg", info)
+    assert (tmp_path / "small.jpg").stat().st_size > 0
+
+
 def test_the_wide_version_is_named_by_what_it_is_made_of(deps: StudioDeps) -> None:
     assert deps.publishers is not None
     config = deps.publishers.config.files.wide

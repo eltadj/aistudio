@@ -390,7 +390,6 @@ class NetworkConfig(BaseModel):
     thumbnail: Literal["image", "moment", "none"]
     asks_kids: bool = False
     category: str | None = None  # YouTube: the number of the category a film goes in
-    per_day: int = Field(gt=0)
     notes: tuple[str, ...] = ()
 
 
@@ -870,6 +869,7 @@ class WorkflowsConfig(BaseModel):
     perceive_timeout_s: float = Field(default=3600, gt=0)  # reading and checking a finished clip
     episode_think_timeout_s: float = Field(default=1800, gt=0)  # a script, a shot list
     make_timeout_s: float = Field(default=10800, gt=0)  # an animatic, an episode, its exports
+    send_timeout_s: float = Field(default=3600, gt=0)  # a video sent to a publishing service
     heartbeat_s: float = Field(default=120, ge=10)  # a long step not heard of for this long is lost
     learn_timeout_s: float = Field(default=1800, gt=0)  # what the night learns
 

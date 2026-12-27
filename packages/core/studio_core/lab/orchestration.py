@@ -22,6 +22,7 @@ EPISODE_BUILD_WORKFLOW = "EpisodeBuildWorkflow"
 NIGHTLY_WORKFLOW = "NightlyWorkflow"
 MODEL_TRIALS_WORKFLOW = "ModelTrialsWorkflow"
 WIDE_VERSION_WORKFLOW = "WideVersionWorkflow"
+PUBLISH_WORKFLOW = "PublishWorkflow"
 CANCEL_SIGNAL = "cancel"
 PAUSE_SIGNAL = "pause"  # CharacterSheetWorkflow: no new set starts until `resume`
 RESUME_SIGNAL = "resume"
@@ -56,6 +57,10 @@ EPISODE_FAILED = "episode_failed"  # a step broke in a way it could not write it
 LEARN = "learn"  # what the night learns from the decisions of the day, free
 TRIALS_OPEN = "trials_open"  # the trial clips of this night, within what a person allowed
 DISTRIBUTION_WIDEN = "distribution_widen"  # the horizontal version of an episode, by FFmpeg
+PUBLISH_NEXT = "publish_next"  # a post for a network: what it waits for
+PUBLISH_SEND = "publish_send"
+PUBLISH_LOOK = "publish_look"  # what became of it
+PUBLISH_STOP = "publish_stop"
 TRIAL_JUDGE = "trial_judge"  # a trial clip is there, or never will be: what it is worth
 
 # Exception class names that end a generation at once (errors.py keeps these names). An
@@ -93,6 +98,10 @@ def model_trials_workflow_id(launch_id: UUID | str) -> str:
 
 def wide_version_workflow_id(episode_id: UUID | str) -> str:
     return f"wide-version-{episode_id}"
+
+
+def publish_workflow_id(publication_id: UUID | str) -> str:
+    return f"publish-{publication_id}"
 
 
 def episode_build_workflow_id(episode_id: UUID | str) -> str:
@@ -478,6 +487,35 @@ class WideVersionInput:
         return cls(
             episode_id=str(episode_id),
             make_timeout_s=config.make_timeout_s,
+            heartbeat_s=config.heartbeat_s,
+            retry=RetryInput(**config.retry.model_dump()),
+        )
+
+
+@dataclass(frozen=True)
+class PublishStep:
+    """What a post for a network needs, and in how long."""
+
+    do: Literal["send", "look", "end"]
+    wait_s: float = 0
+
+
+@dataclass
+class PublishInput:
+    """One post for one account (D-06); everything else is read from the database."""
+
+    publication_id: str
+    step_timeout_s: float
+    send_timeout_s: float
+    heartbeat_s: float
+    retry: RetryInput
+
+    @classmethod
+    def of(cls, publication_id: UUID, config: WorkflowsConfig) -> PublishInput:
+        return cls(
+            publication_id=str(publication_id),
+            step_timeout_s=config.lab_generation.submit_timeout_s,
+            send_timeout_s=config.send_timeout_s,
             heartbeat_s=config.heartbeat_s,
             retry=RetryInput(**config.retry.model_dump()),
         )

@@ -123,6 +123,8 @@ def parse_probe(data: dict[str, Any]) -> MediaInfo:
     if seconds is None:
         durations = [d for s in streams if (d := _float(s.get("duration"))) is not None]
         seconds = max(durations) if durations else None
+    if fmt.get("format_name") == "image2":  # FFmpeg reads a JPEG as one image of a film at 25/s
+        seconds = None
     duration_ms = round(seconds * 1000) if seconds is not None else None
 
     width = height = None

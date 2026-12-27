@@ -26,6 +26,7 @@ from studio_core.lab.orchestration import (
     LAB_AUTOPILOT_WORKFLOW,
     LAB_GENERATION_WORKFLOW,
     MODEL_TRIALS_WORKFLOW,
+    PUBLISH_WORKFLOW,
     STATUS_QUERY,
     WAKE_SIGNAL,
     WIDE_VERSION_WORKFLOW,
@@ -34,6 +35,7 @@ from studio_core.lab.orchestration import (
     LabAutopilotInput,
     LabGenerationInput,
     ModelTrialsInput,
+    PublishInput,
     TrialClip,
     WideVersionInput,
     character_sheet_workflow_id,
@@ -41,6 +43,7 @@ from studio_core.lab.orchestration import (
     lab_autopilot_workflow_id,
     lab_generation_workflow_id,
     model_trials_workflow_id,
+    publish_workflow_id,
     wide_version_workflow_id,
 )
 from studio_core.logging import get_logger
@@ -77,6 +80,11 @@ class GenerationLauncher(Protocol):
 
     async def start_wide(self, episode_id: UUID) -> None:
         """The horizontal version of a published episode (D-02)."""
+        ...
+
+    async def wake_publication(self, publication_id: UUID) -> None:
+        """A post for a network was confirmed or taken back: its workflow reads it again, and is
+        started if there is none (D-06)."""
         ...
 
     async def wake_episode(self, episode_id: UUID) -> None:
@@ -209,6 +217,21 @@ class TemporalLauncher:
         except RPCError as exc:
             raise OrchestratorUnavailable(f"cannot start the 16:9 version: {exc.message}") from exc
         log.info("distribution.wide_started", episode_id=str(episode_id))
+
+    async def wake_publication(self, publication_id: UUID) -> None:
+        client = await self._get_client()
+        try:
+            await client.start_workflow(
+                PUBLISH_WORKFLOW,
+                PublishInput.of(publication_id, self.config),
+                id=publish_workflow_id(publication_id),
+                task_queue=self.task_queue,
+                id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
+                start_signal=WAKE_SIGNAL,
+            )
+        except RPCError as exc:
+            raise OrchestratorUnavailable(f"cannot send the post: {exc.message}") from exc
+        log.info("distribution.woken", publication_id=str(publication_id))
 
     async def wake_episode(self, episode_id: UUID) -> None:
         client = await self._get_client()
