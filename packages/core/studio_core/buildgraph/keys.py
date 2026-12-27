@@ -38,6 +38,7 @@ ArtifactKind = Literal[
     "montage",
     "episode",
     "export",
+    "wide",
 ]
 
 

@@ -28,17 +28,20 @@ from studio_core.lab.orchestration import (
     MODEL_TRIALS_WORKFLOW,
     STATUS_QUERY,
     WAKE_SIGNAL,
+    WIDE_VERSION_WORKFLOW,
     CharacterSheetInput,
     EpisodeBuildInput,
     LabAutopilotInput,
     LabGenerationInput,
     ModelTrialsInput,
     TrialClip,
+    WideVersionInput,
     character_sheet_workflow_id,
     episode_build_workflow_id,
     lab_autopilot_workflow_id,
     lab_generation_workflow_id,
     model_trials_workflow_id,
+    wide_version_workflow_id,
 )
 from studio_core.logging import get_logger
 from studio_core.settings import Settings
@@ -70,6 +73,10 @@ class GenerationLauncher(Protocol):
 
     async def start_trials(self, launch_id: UUID, clips: list[TrialClip], at_once: int) -> None:
         """The trial clips of the video models (M9-07)."""
+        ...
+
+    async def start_wide(self, episode_id: UUID) -> None:
+        """The horizontal version of a published episode (D-02)."""
         ...
 
     async def wake_episode(self, episode_id: UUID) -> None:
@@ -186,6 +193,22 @@ class TemporalLauncher:
         except RPCError as exc:
             raise OrchestratorUnavailable(f"cannot start the trials: {exc.message}") from exc
         log.info("models.trials_started", launch_id=str(launch_id), clips=len(clips))
+
+    async def start_wide(self, episode_id: UUID) -> None:
+        client = await self._get_client()
+        try:
+            await client.start_workflow(
+                WIDE_VERSION_WORKFLOW,
+                WideVersionInput.of(episode_id, self.config),
+                id=wide_version_workflow_id(episode_id),
+                task_queue=self.task_queue,
+            )
+        except WorkflowAlreadyStartedError:
+            log.info("distribution.wide_already_started", episode_id=str(episode_id))
+            return
+        except RPCError as exc:
+            raise OrchestratorUnavailable(f"cannot start the 16:9 version: {exc.message}") from exc
+        log.info("distribution.wide_started", episode_id=str(episode_id))
 
     async def wake_episode(self, episode_id: UUID) -> None:
         client = await self._get_client()

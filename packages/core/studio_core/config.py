@@ -402,7 +402,8 @@ class WideConfig(BaseModel):
     short_side: int = Field(ge=360, le=2160)
     blur: int = Field(ge=1, le=100)
     dim: float = Field(gt=0, le=1)
-    video_kbps: int = Field(gt=0)
+    crf: int = Field(ge=0, le=51)
+    max_kbps: int = Field(gt=0)
     preset: str
 
 

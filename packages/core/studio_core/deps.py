@@ -21,6 +21,8 @@ from studio_core.config import (
     UiConfig,
     VoicesConfig,
 )
+from studio_core.distribution.files import EpisodeFiles
+from studio_core.distribution.publishers import Publishers
 from studio_core.errors import ConfigError
 from studio_core.lab.assist import AssistService
 from studio_core.lab.generations import GenerationService
@@ -66,6 +68,7 @@ class StudioDeps(LabDeps):
     transcriber: Transcriber | None = None
     canaries: Canaries | None = None  # the shots every video model is tried on (M9-07)
     tracker: Tracker | None = None  # figures followed on a GPU (infra/modal/track.py)
+    publishers: Publishers | None = None  # who sends to the networks (ADR 0025)
     agent_max_turns: int = 12
 
     def assets(self, session: AsyncSession) -> AssetService:
@@ -173,3 +176,6 @@ class StudioDeps(LabDeps):
 
     def perception(self) -> Perception:
         return Perception(self)
+
+    def episode_files(self) -> EpisodeFiles:
+        return EpisodeFiles(self)

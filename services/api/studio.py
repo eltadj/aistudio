@@ -57,6 +57,7 @@ def get_studio(
         canaries=state.canaries,
         transcriber=state.transcriber,
         tracker=state.tracker,
+        publishers=state.publishers,
         agent_max_turns=settings.agent_max_turns,
     )
 

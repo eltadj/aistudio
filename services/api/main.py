@@ -53,11 +53,18 @@ from services.api.routers import (
 from studio_core import __version__
 from studio_core.agents.prompts import PromptLibrary
 from studio_core.assets import ImageEmbedder, ObjectStore, S3ObjectStore
-from studio_core.clients import claude_client, modal_embedder, modal_tracker, transcriber
+from studio_core.clients import (
+    claude_client,
+    modal_embedder,
+    modal_tracker,
+    open_publishers,
+    transcriber,
+)
 from studio_core.config import (
     load_assets_config,
     load_budget_config,
     load_capsules_config,
+    load_distribution_config,
     load_embedding_config,
     load_lab_presets,
     load_learning_config,
@@ -72,6 +79,7 @@ from studio_core.config import (
 from studio_core.costs import FalPlatform
 from studio_core.crashes import watch_crashes
 from studio_core.db.session import Database
+from studio_core.distribution.publishers import Publishers
 from studio_core.lab.backends import BackendPool
 from studio_core.lab.launcher import GenerationLauncher, TemporalLauncher, connect_temporal
 from studio_core.learning.canaries import load_canaries
@@ -93,11 +101,13 @@ def create_app(
     assist_llm: LLMClient | None = None,
     embedder: ImageEmbedder | None = None,
     fal_platform: FalPlatform | None = None,
+    publishers: Publishers | None = None,
 ) -> FastAPI:
     """`launcher` replaces the Temporal launcher (tests record the launches or point at a
     test server); `assist_llm` the Claude client of the assist actions (FakeLLM in tests);
     `embedder` the identity embedder of capsule builds (a fake one in tests); `fal_platform`
-    the client of fal's prices and billing (a mock transport in tests)."""
+    the client of fal's prices and billing (a mock transport in tests); `publishers` who sends to
+    the networks (the played ones, shared with the worker, in tests)."""
 
     def configure(app: FastAPI, s: Settings) -> None:
         app.state.settings = s
@@ -128,6 +138,9 @@ def create_app(
             include_fakes=s.studio_env != "prod",
             secret=lambda name: getattr(s, name.lower(), None),
             media=MediaTools(app.state.assets_config.media),
+        )
+        app.state.publishers = publishers or open_publishers(
+            s, load_distribution_config(s.config_dir)
         )
         app.state.qc_config = load_qc_config(s.config_dir)
         app.state.learning_config = load_learning_config(s.config_dir)

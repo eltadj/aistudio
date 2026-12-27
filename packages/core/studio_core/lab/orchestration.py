@@ -21,6 +21,7 @@ GENERATE_UNIT_WORKFLOW = "GenerateUnitWorkflow"
 EPISODE_BUILD_WORKFLOW = "EpisodeBuildWorkflow"
 NIGHTLY_WORKFLOW = "NightlyWorkflow"
 MODEL_TRIALS_WORKFLOW = "ModelTrialsWorkflow"
+WIDE_VERSION_WORKFLOW = "WideVersionWorkflow"
 CANCEL_SIGNAL = "cancel"
 PAUSE_SIGNAL = "pause"  # CharacterSheetWorkflow: no new set starts until `resume`
 RESUME_SIGNAL = "resume"
@@ -54,6 +55,7 @@ EPISODE_STOP = "episode_stop"  # cancelled: what waits is given up
 EPISODE_FAILED = "episode_failed"  # a step broke in a way it could not write itself
 LEARN = "learn"  # what the night learns from the decisions of the day, free
 TRIALS_OPEN = "trials_open"  # the trial clips of this night, within what a person allowed
+DISTRIBUTION_WIDEN = "distribution_widen"  # the horizontal version of an episode, by FFmpeg
 TRIAL_JUDGE = "trial_judge"  # a trial clip is there, or never will be: what it is worth
 
 # Exception class names that end a generation at once (errors.py keeps these names). An
@@ -87,6 +89,10 @@ def generate_unit_workflow_id(unit_id: UUID | str) -> str:
 
 def model_trials_workflow_id(launch_id: UUID | str) -> str:
     return f"model-trials-{launch_id}"
+
+
+def wide_version_workflow_id(episode_id: UUID | str) -> str:
+    return f"wide-version-{episode_id}"
 
 
 def episode_build_workflow_id(episode_id: UUID | str) -> str:
@@ -456,3 +462,22 @@ class AutopilotDecision:
     do: Literal["think", "generate", "end"]
     step: str = ""
     generation_id: str | None = None
+
+
+@dataclass
+class WideVersionInput:
+    """The horizontal version of a published episode (D-02)."""
+
+    episode_id: str
+    make_timeout_s: float
+    heartbeat_s: float
+    retry: RetryInput
+
+    @classmethod
+    def of(cls, episode_id: UUID, config: WorkflowsConfig) -> WideVersionInput:
+        return cls(
+            episode_id=str(episode_id),
+            make_timeout_s=config.make_timeout_s,
+            heartbeat_s=config.heartbeat_s,
+            retry=RetryInput(**config.retry.model_dump()),
+        )

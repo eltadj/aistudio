@@ -3,7 +3,15 @@
 from __future__ import annotations
 
 from studio_core.assets import ImageEmbedder, ModalEmbedder
-from studio_core.config import EmbeddingConfig, LLMConfig, SpeechConfig, TrackerConfig
+from studio_core.config import (
+    DistributionConfig,
+    EmbeddingConfig,
+    LLMConfig,
+    SpeechConfig,
+    TrackerConfig,
+)
+from studio_core.distribution.fake import FakeNetworks
+from studio_core.distribution.publishers import Publishers
 from studio_core.media import MediaTools
 from studio_core.perception.identity import Tracker
 from studio_core.perception.speech import FakeTranscriber, FalTranscriber, Transcriber
@@ -60,3 +68,10 @@ def transcriber(s: Settings, config: SpeechConfig, media: MediaTools) -> Transcr
     if s.studio_env != "test" and s.fal_key is not None:
         return FalTranscriber(config, load_prices(s.config_dir), api_key=s.fal_key)
     return None if s.studio_env == "prod" else FakeTranscriber(media)
+
+
+def open_publishers(s: Settings, config: DistributionConfig) -> Publishers:
+    """Who sends to the networks. Out of production they are played: nothing leaves (ADR 0025)."""
+    if s.studio_env != "prod":
+        return Publishers(config, fakes=FakeNetworks.demo())
+    return Publishers(config)

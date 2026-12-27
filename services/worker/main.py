@@ -17,6 +17,7 @@ from temporalio.client import Client
 from temporalio.worker import Worker
 
 from services.worker.activities.autopilot import AutopilotActivities
+from services.worker.activities.distribution import DistributionActivities
 from services.worker.activities.lab import LabActivities
 from services.worker.activities.learning import LearningActivities
 from services.worker.activities.production import ProductionActivities
@@ -28,14 +29,22 @@ from services.worker.workflows.lab_autopilot import LabAutopilotWorkflow
 from services.worker.workflows.lab_generation import LabGenerationWorkflow
 from services.worker.workflows.model_trials import ModelTrialsWorkflow
 from services.worker.workflows.nightly import NightlyWorkflow
+from services.worker.workflows.wide_version import WideVersionWorkflow
 from studio_core import __version__
 from studio_core.agents.prompts import PromptLibrary
 from studio_core.assets import ImageEmbedder, ObjectStore, S3ObjectStore
-from studio_core.clients import claude_client, modal_embedder, modal_tracker, transcriber
+from studio_core.clients import (
+    claude_client,
+    modal_embedder,
+    modal_tracker,
+    open_publishers,
+    transcriber,
+)
 from studio_core.config import (
     load_assets_config,
     load_budget_config,
     load_capsules_config,
+    load_distribution_config,
     load_embedding_config,
     load_lab_presets,
     load_learning_config,
@@ -50,6 +59,7 @@ from studio_core.config import (
 from studio_core.crashes import watch_crashes
 from studio_core.db.session import Database
 from studio_core.deps import StudioDeps
+from studio_core.distribution.publishers import Publishers
 from studio_core.lab.backends import BackendPool
 from studio_core.lab.launcher import connect_temporal
 from studio_core.lab.runner import GenerationRunner, LabDeps
@@ -71,8 +81,10 @@ def studio_deps(
     *,
     llm: LLMClient | None = None,
     embedder: ImageEmbedder | None = None,
+    publishers: Publishers | None = None,
 ) -> StudioDeps:
-    """`llm` and `embedder` replace the paid clients (fakes in tests and in the e2e server)."""
+    """`llm` and `embedder` replace the paid clients (fakes in tests and in the e2e server);
+    `publishers` who sends to the networks (the same played ones as the API, in tests)."""
     config_dir = settings.config_dir
     assets_config = load_assets_config(config_dir)
     media = MediaTools(assets_config.media)
@@ -111,6 +123,7 @@ def studio_deps(
         canaries=load_canaries(config_dir),
         transcriber=transcriber(settings, qc.speech, media),
         tracker=modal_tracker(settings, qc.tracker),
+        publishers=publishers or open_publishers(settings, load_distribution_config(config_dir)),
         agent_max_turns=settings.agent_max_turns,
         embedder=embedder or modal_embedder(settings, load_embedding_config(config_dir)),
     )
@@ -123,6 +136,7 @@ def build_worker(client: Client, task_queue: str, deps: LabDeps) -> Worker:
         activities += AutopilotActivities(deps).all()
         activities += ProductionActivities(deps).all()
         activities += LearningActivities(deps).all()
+        activities += DistributionActivities(deps).all()
     return Worker(
         client,
         task_queue=task_queue,
@@ -134,6 +148,7 @@ def build_worker(client: Client, task_queue: str, deps: LabDeps) -> Worker:
             EpisodeBuildWorkflow,
             NightlyWorkflow,
             ModelTrialsWorkflow,
+            WideVersionWorkflow,
         ],
         activities=activities,
     )

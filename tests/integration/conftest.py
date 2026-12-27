@@ -42,6 +42,7 @@ class RecordingLauncher:
     episodes: list[uuid.UUID] = field(default_factory=list)  # woken
     sent: list[tuple[str, ...]] = field(default_factory=list)  # (workflow id, signal, args…)
     paused: bool = False
+    wides: list[uuid.UUID] = field(default_factory=list)  # 16:9 versions asked for
 
     async def start(self, generation_id: uuid.UUID) -> None:
         if self.down:
@@ -72,6 +73,11 @@ class RecordingLauncher:
         if self.down:
             raise OrchestratorUnavailable("cannot reach Temporal: connection refused")
         self.trials.append(clips)
+
+    async def start_wide(self, episode_id: uuid.UUID) -> None:
+        if self.down:
+            raise OrchestratorUnavailable("cannot reach Temporal: connection refused")
+        self.wides.append(episode_id)
 
     async def wake_episode(self, episode_id: uuid.UUID) -> None:
         if self.down:

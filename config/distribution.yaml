@@ -97,7 +97,8 @@ files:
     short_side: 1080
     blur: 42
     dim: 0.62              # how bright the background stays
-    video_kbps: 10000
+    crf: 18
+    max_kbps: 12000        # a noisy film stays light enough for every network
     preset: veryfast
   thumbnail_px: 1920       # the long side of the image sent as a thumbnail
 

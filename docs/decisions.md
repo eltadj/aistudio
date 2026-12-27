@@ -285,3 +285,5 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-27 · D-01 · Le format (Short, Reel, vidéo) n’est pas un choix : chaque réseau le déduit de la forme et de la durée du fichier, le studio fait pareil et l’annonce. Pour une vidéo YouTube longue, on choisit la version horizontale.
 - 2026-12-27 · D-01 · Une clé contre les doublons par essai, et non par publication : après un échec certain, la relance est une autre demande. Après un doute, la même clé sert à chercher.
 - 2026-12-27 · D-01 · Hors production et sans clé, les réseaux sont joués, comme les générateurs. Un mot dans le texte (`[refus]`, `[coupure]`…) décide de la panne, pour les tests du navigateur.
+- 2026-12-27 · D-02 · La version 16:9 se fait à partir de l’ouverture directe, avec ses sous-titres, sur demande et une seule fois : c’est un fichier de plus, l’épisode publié ne change pas. L’image entière est montrée, sur elle-même agrandie, floue et plus sombre.
+- 2026-12-27 · D-02 · La miniature est un moment du fichier exact qui part, extrait par le studio : le même moment sert d’image pour YouTube et Facebook, et de repère de temps pour TikTok et Instagram.
