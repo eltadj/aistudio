@@ -2562,6 +2562,63 @@
         "title": "CaptionOut",
         "type": "object"
       },
+      "CaptionsConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "edge": {
+            "maximum": 0.05,
+            "minimum": 0.0,
+            "title": "Edge",
+            "type": "number"
+          },
+          "font": {
+            "title": "Font",
+            "type": "string"
+          },
+          "max_chars": {
+            "maximum": 60.0,
+            "minimum": 12.0,
+            "title": "Max Chars",
+            "type": "integer"
+          },
+          "max_lines": {
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Max Lines",
+            "type": "integer"
+          },
+          "min_s": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Min S",
+            "type": "number"
+          },
+          "other": {
+            "$ref": "#/components/schemas/SafeArea"
+          },
+          "size": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 0.2,
+            "title": "Size",
+            "type": "number"
+          },
+          "vertical": {
+            "$ref": "#/components/schemas/SafeArea"
+          }
+        },
+        "required": [
+          "max_lines",
+          "max_chars",
+          "min_s",
+          "font",
+          "size",
+          "edge",
+          "vertical",
+          "other"
+        ],
+        "title": "CaptionsConfig",
+        "type": "object"
+      },
       "CardProblem": {
         "additionalProperties": false,
         "properties": {
@@ -3563,6 +3620,31 @@
           "latency_ms"
         ],
         "title": "CheckResult",
+        "type": "object"
+      },
+      "ChunkOut": {
+        "description": "What a subtitle shows at once: rows of words, with the time of each in the clip.",
+        "properties": {
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/SpokenWordOut"
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "line_id",
+          "rows"
+        ],
+        "title": "ChunkOut",
         "type": "object"
       },
       "ClipOut": {
@@ -4793,7 +4875,7 @@
         "type": "object"
       },
       "CutOut": {
-        "description": "A shot in the film.",
+        "description": "A shot in the film, or what a person put between two of them.",
         "properties": {
           "key": {
             "title": "Key",
@@ -4811,9 +4893,16 @@
             "type": "number"
           },
           "shot_id": {
-            "format": "uuid",
-            "title": "Shot Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shot Id"
           },
           "start_s": {
             "title": "Start S",
@@ -5377,6 +5466,184 @@
           "outfits"
         ],
         "title": "DressedOut",
+        "type": "object"
+      },
+      "EditSettingsOut": {
+        "description": "What the browser needs to play the film exactly as it will be made.",
+        "properties": {
+          "captions": {
+            "$ref": "#/components/schemas/CaptionsConfig"
+          },
+          "duck_db": {
+            "title": "Duck Db",
+            "type": "number"
+          },
+          "duck_gap_s": {
+            "title": "Duck Gap S",
+            "type": "number"
+          },
+          "duck_ramp_s": {
+            "title": "Duck Ramp S",
+            "type": "number"
+          },
+          "fade_s": {
+            "title": "Fade S",
+            "type": "number"
+          },
+          "frame_gap": {
+            "title": "Frame Gap",
+            "type": "number"
+          },
+          "max_s": {
+            "title": "Max S",
+            "type": "number"
+          },
+          "overlap_s": {
+            "title": "Overlap S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "max_s",
+          "fade_s",
+          "overlap_s",
+          "duck_db",
+          "duck_ramp_s",
+          "duck_gap_s",
+          "frame_gap",
+          "captions"
+        ],
+        "title": "EditSettingsOut",
+        "type": "object"
+      },
+      "EditShotOut": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "seconds": {
+            "description": "The length the storyboard gave it",
+            "title": "Seconds",
+            "type": "number"
+          },
+          "unit_key": {
+            "title": "Unit Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "unit_key",
+          "description",
+          "seconds"
+        ],
+        "title": "EditShotOut",
+        "type": "object"
+      },
+      "EditTakeOut": {
+        "description": "A clip of the episode that can go in the film.",
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/AssetOut"
+          },
+          "kept": {
+            "title": "Kept",
+            "type": "boolean"
+          },
+          "number": {
+            "description": "Among the takes of its clip, the first one made is 1",
+            "title": "Number",
+            "type": "integer"
+          },
+          "said": {
+            "items": {
+              "$ref": "#/components/schemas/ChunkOut"
+            },
+            "title": "Said",
+            "type": "array"
+          },
+          "shot_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Shot Ids",
+            "type": "array"
+          },
+          "take_id": {
+            "format": "uuid",
+            "title": "Take Id",
+            "type": "string"
+          },
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          },
+          "unit_key": {
+            "title": "Unit Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "take_id",
+          "unit_id",
+          "unit_key",
+          "number",
+          "kept",
+          "asset",
+          "shot_ids",
+          "said"
+        ],
+        "title": "EditTakeOut",
+        "type": "object"
+      },
+      "EditVersionOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the studio's own montage",
+            "title": "Seconds"
+          }
+        },
+        "required": [
+          "number",
+          "by",
+          "at",
+          "seconds"
+        ],
+        "title": "EditVersionOut",
         "type": "object"
       },
       "Emotion": {
@@ -7702,6 +7969,189 @@
         "title": "FakeJobOut",
         "type": "object"
       },
+      "FilmEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "ending": {
+            "default": 0,
+            "maximum": 240.0,
+            "minimum": 0.0,
+            "title": "Ending",
+            "type": "integer"
+          },
+          "fps": {
+            "maximum": 60.0,
+            "minimum": 12.0,
+            "title": "Fps",
+            "type": "integer"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/Piece"
+            },
+            "maxItems": 300,
+            "minItems": 1,
+            "title": "Pieces",
+            "type": "array"
+          },
+          "shots": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Shots",
+            "type": "array"
+          },
+          "sounds": {
+            "items": {
+              "$ref": "#/components/schemas/Sound"
+            },
+            "maxItems": 100,
+            "title": "Sounds",
+            "type": "array"
+          },
+          "titles": {
+            "items": {
+              "$ref": "#/components/schemas/Title"
+            },
+            "maxItems": 100,
+            "title": "Titles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fps",
+          "pieces"
+        ],
+        "title": "FilmEdit",
+        "type": "object"
+      },
+      "FilmEditIn": {
+        "additionalProperties": false,
+        "properties": {
+          "edit": {
+            "$ref": "#/components/schemas/FilmEdit"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "edit"
+        ],
+        "title": "FilmEditIn",
+        "type": "object"
+      },
+      "FilmEditOut": {
+        "description": "The editing table of an episode.",
+        "properties": {
+          "aspect": {
+            "title": "Aspect",
+            "type": "string"
+          },
+          "automatic": {
+            "$ref": "#/components/schemas/FilmEdit",
+            "description": "The montage the studio makes by itself"
+          },
+          "changed": {
+            "description": "It is not the film of the episode",
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "edit": {
+            "$ref": "#/components/schemas/FilmEdit"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "in_use": {
+            "description": "The last version put in use; 0: none",
+            "title": "In Use",
+            "type": "integer"
+          },
+          "media": {
+            "description": "The other files it uses",
+            "items": {
+              "$ref": "#/components/schemas/AssetOut"
+            },
+            "title": "Media",
+            "type": "array"
+          },
+          "revision": {
+            "description": "Of the draft, to send back when saving; 0: no draft",
+            "title": "Revision",
+            "type": "integer"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/EditSettingsOut"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/EditShotOut"
+            },
+            "title": "Shots",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "planning",
+              "script_review",
+              "blocking",
+              "animatic_review",
+              "generating",
+              "paused_budget",
+              "final_review",
+              "publishing",
+              "published",
+              "abandoned"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "takes": {
+            "items": {
+              "$ref": "#/components/schemas/EditTakeOut"
+            },
+            "title": "Takes",
+            "type": "array"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/EditVersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "editable",
+          "aspect",
+          "edit",
+          "automatic",
+          "revision",
+          "changed",
+          "in_use",
+          "versions",
+          "takes",
+          "media",
+          "shots",
+          "settings"
+        ],
+        "title": "FilmEditOut",
+        "type": "object"
+      },
       "FilmModelOut": {
         "description": "A video model that can film an episode.",
         "properties": {
@@ -9583,6 +10033,54 @@
         "title": "GoldenRecordOut",
         "type": "object"
       },
+      "Grade": {
+        "additionalProperties": false,
+        "properties": {
+          "contrast": {
+            "default": 0,
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Contrast",
+            "type": "number"
+          },
+          "exposure": {
+            "default": 0,
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Exposure",
+            "type": "number"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "saturation": {
+            "default": 0,
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Saturation",
+            "type": "number"
+          },
+          "tint": {
+            "default": 0,
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Tint",
+            "type": "number"
+          },
+          "warmth": {
+            "default": 0,
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Warmth",
+            "type": "number"
+          }
+        },
+        "title": "Grade",
+        "type": "object"
+      },
       "Hands": {
         "additionalProperties": false,
         "properties": {
@@ -10391,6 +10889,37 @@
           "status"
         ],
         "title": "JobUpdate",
+        "type": "object"
+      },
+      "Join": {
+        "additionalProperties": false,
+        "properties": {
+          "frames": {
+            "default": 0,
+            "maximum": 120.0,
+            "minimum": 0.0,
+            "title": "Frames",
+            "type": "integer"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "kind": {
+            "default": "cut",
+            "enum": [
+              "cut",
+              "dissolve",
+              "black",
+              "white"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "title": "Join",
         "type": "object"
       },
       "KnowledgeGained": {
@@ -12633,6 +13162,16 @@
             "title": "Cuts",
             "type": "array"
           },
+          "draft": {
+            "description": "Changes wait on the editing table",
+            "title": "Draft",
+            "type": "boolean"
+          },
+          "editable": {
+            "description": "The editing table can change it",
+            "title": "Editable",
+            "type": "boolean"
+          },
           "files": {
             "items": {
               "$ref": "#/components/schemas/ExportFileOut"
@@ -12687,6 +13226,11 @@
           "seconds": {
             "title": "Seconds",
             "type": "number"
+          },
+          "version": {
+            "description": "The montage a person made; 0: the studio's own",
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -12702,7 +13246,10 @@
           "moment_chosen",
           "released",
           "files",
-          "proposed"
+          "proposed",
+          "version",
+          "draft",
+          "editable"
         ],
         "title": "MontageOut",
         "type": "object"
@@ -13542,6 +14089,155 @@
           "operators"
         ],
         "title": "ParamOut",
+        "type": "object"
+      },
+      "Piece": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "colour": {
+            "default": "#000000",
+            "pattern": "^#[0-9a-f]{6}$",
+            "title": "Colour",
+            "type": "string"
+          },
+          "follow": {
+            "default": false,
+            "title": "Follow",
+            "type": "boolean"
+          },
+          "frames": {
+            "maximum": 86400.0,
+            "minimum": 1.0,
+            "title": "Frames",
+            "type": "integer"
+          },
+          "grade": {
+            "$ref": "#/components/schemas/Grade",
+            "default": {
+              "contrast": 0.0,
+              "exposure": 0.0,
+              "ir_version": "1",
+              "saturation": 0.0,
+              "tint": 0.0,
+              "warmth": 0.0
+            }
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,40}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "join": {
+            "$ref": "#/components/schemas/Join",
+            "default": {
+              "frames": 0,
+              "ir_version": "1",
+              "kind": "cut"
+            }
+          },
+          "kind": {
+            "default": "clip",
+            "enum": [
+              "clip",
+              "image",
+              "colour"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lead": {
+            "default": 0,
+            "maximum": 86400.0,
+            "minimum": -86400.0,
+            "title": "Lead",
+            "type": "integer"
+          },
+          "shot_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shot Id"
+          },
+          "speed": {
+            "default": 1,
+            "maximum": 4.0,
+            "minimum": 0.25,
+            "title": "Speed",
+            "type": "number"
+          },
+          "start": {
+            "default": 0,
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "tail": {
+            "default": 0,
+            "maximum": 86400.0,
+            "minimum": -86400.0,
+            "title": "Tail",
+            "type": "integer"
+          },
+          "take_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take Id"
+          },
+          "view": {
+            "$ref": "#/components/schemas/View",
+            "default": {
+              "fit": "whole",
+              "ir_version": "1",
+              "x": 0.0,
+              "y": 0.0,
+              "zoom": 1.0
+            }
+          },
+          "volume": {
+            "default": 1,
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Volume",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "frames"
+        ],
+        "title": "Piece",
         "type": "object"
       },
       "Placed": {
@@ -16594,6 +17290,21 @@
         "title": "ReviewShotOut",
         "type": "object"
       },
+      "RevisionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "RevisionIn",
+        "type": "object"
+      },
       "Room": {
         "additionalProperties": false,
         "description": "The floor and the walls; the side towards z > 0 is open, for the camera.",
@@ -16730,6 +17441,50 @@
           "rules"
         ],
         "title": "RulesOut",
+        "type": "object"
+      },
+      "SafeArea": {
+        "additionalProperties": false,
+        "description": "Margins of the subtitles, as parts of the frame: what applications draw over it.",
+        "properties": {
+          "bottom": {
+            "maximum": 0.6,
+            "minimum": 0.0,
+            "title": "Bottom",
+            "type": "number"
+          },
+          "left": {
+            "maximum": 0.4,
+            "minimum": 0.0,
+            "title": "Left",
+            "type": "number"
+          },
+          "right": {
+            "maximum": 0.4,
+            "minimum": 0.0,
+            "title": "Right",
+            "type": "number"
+          }
+        },
+        "required": [
+          "left",
+          "right",
+          "bottom"
+        ],
+        "title": "SafeArea",
+        "type": "object"
+      },
+      "SavedEditOut": {
+        "properties": {
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "SavedEditOut",
         "type": "object"
       },
       "SavedFilterIn": {
@@ -18379,6 +19134,102 @@
         "title": "SimilarOut",
         "type": "object"
       },
+      "Sound": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "at": {
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "At",
+            "type": "integer"
+          },
+          "duck": {
+            "default": false,
+            "title": "Duck",
+            "type": "boolean"
+          },
+          "fade_in": {
+            "default": 0,
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "Fade In",
+            "type": "integer"
+          },
+          "fade_out": {
+            "default": 0,
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "Fade Out",
+            "type": "integer"
+          },
+          "frames": {
+            "maximum": 86400.0,
+            "minimum": 1.0,
+            "title": "Frames",
+            "type": "integer"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,40}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "kind": {
+            "default": "music",
+            "enum": [
+              "music",
+              "ambience",
+              "effect",
+              "voice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Label",
+            "type": "string"
+          },
+          "loop": {
+            "default": false,
+            "title": "Loop",
+            "type": "boolean"
+          },
+          "start": {
+            "default": 0,
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "volume": {
+            "default": 1,
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Volume",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "asset_id",
+          "at",
+          "frames"
+        ],
+        "title": "Sound",
+        "type": "object"
+      },
       "SpeakerIn": {
         "additionalProperties": false,
         "properties": {
@@ -18446,6 +19297,29 @@
           "scope"
         ],
         "title": "SpecReference",
+        "type": "object"
+      },
+      "SpokenWordOut": {
+        "properties": {
+          "end_s": {
+            "title": "End S",
+            "type": "number"
+          },
+          "start_s": {
+            "title": "Start S",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "start_s",
+          "end_s"
+        ],
+        "title": "SpokenWordOut",
         "type": "object"
       },
       "StageBodyOut": {
@@ -20543,6 +21417,91 @@
         "title": "ThreadPaidOff",
         "type": "object"
       },
+      "Title": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "At",
+            "type": "integer"
+          },
+          "colour": {
+            "default": "#ffffff",
+            "pattern": "^#[0-9a-f]{6}$",
+            "title": "Colour",
+            "type": "string"
+          },
+          "fade": {
+            "default": 6,
+            "maximum": 120.0,
+            "minimum": 0.0,
+            "title": "Fade",
+            "type": "integer"
+          },
+          "frames": {
+            "maximum": 86400.0,
+            "minimum": 1.0,
+            "title": "Frames",
+            "type": "integer"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,40}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "look": {
+            "default": "plain",
+            "enum": [
+              "plain",
+              "band"
+            ],
+            "title": "Look",
+            "type": "string"
+          },
+          "size": {
+            "default": 0.09,
+            "maximum": 0.3,
+            "minimum": 0.02,
+            "title": "Size",
+            "type": "number"
+          },
+          "text": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "x": {
+            "default": 0.5,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "default": 0.5,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "at",
+          "frames"
+        ],
+        "title": "Title",
+        "type": "object"
+      },
       "TrialOut": {
         "properties": {
           "at": {
@@ -21442,6 +22401,50 @@
           "params"
         ],
         "title": "VideoModelOut",
+        "type": "object"
+      },
+      "View": {
+        "additionalProperties": false,
+        "description": "The part of the image that is shown. `x`, `y`: which side a closer view leans to.",
+        "properties": {
+          "fit": {
+            "default": "whole",
+            "enum": [
+              "fill",
+              "whole"
+            ],
+            "title": "Fit",
+            "type": "string"
+          },
+          "ir_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "x": {
+            "default": 0,
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "default": 0,
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Y",
+            "type": "number"
+          },
+          "zoom": {
+            "default": 1,
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Zoom",
+            "type": "number"
+          }
+        },
+        "title": "View",
         "type": "object"
       },
       "VoiceBriefIn": {
@@ -29233,6 +30236,348 @@
         "summary": "Make Wide Version",
         "tags": [
           "distribution"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/film-edit": {
+      "get": {
+        "description": "What is on the table: the draft, else the film of the episode as it is.",
+        "operationId": "get_table_api_v1_episodes__episode_id__film_edit_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilmEditOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Table",
+        "tags": [
+          "episodes"
+        ]
+      },
+      "put": {
+        "description": "Kept as the person works. The film of the episode does not change.",
+        "operationId": "save_draft_api_v1_episodes__episode_id__film_edit_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilmEditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedEditOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Draft",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/film-edit/clear": {
+      "post": {
+        "description": "The draft is thrown away: the film of the episode is on the table again.",
+        "operationId": "clear_draft_api_v1_episodes__episode_id__film_edit_clear_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilmEditOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Clear Draft",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/film-edit/use": {
+      "post": {
+        "description": "The draft becomes the film of the episode: its previews are made again and, for an episode\nalready published, its files.",
+        "operationId": "use_draft_api_v1_episodes__episode_id__film_edit_use_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilmEditOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Use Draft",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/v1/episodes/{episode_id}/film-edit/versions/{number}": {
+      "get": {
+        "description": "An earlier version laid on the table, to look at it or to start from it again.",
+        "operationId": "get_version_api_v1_episodes__episode_id__film_edit_versions__number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Episode Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilmEditOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Version",
+        "tags": [
+          "episodes"
         ]
       }
     },

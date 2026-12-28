@@ -32,6 +32,7 @@ from services.api.routers import (
     entities,
     episodes,
     explorations,
+    film_edit,
     gallery,
     generations,
     health,
@@ -237,6 +238,7 @@ def create_app(
     api.include_router(units.router)
     api.include_router(takes.router)
     api.include_router(episodes.router)
+    api.include_router(film_edit.router)
     api.include_router(stages.router)
     api.include_router(review.router)
     api.include_router(distribution.router)

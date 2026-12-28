@@ -273,6 +273,9 @@ class EpisodeService:
         step = state.problem.step
         if step == "script":
             return await self.write_script(episode_id, state.message)
+        if row.episode.status == "published" and step == "export":
+            state.ask(step)  # the files of its new montage (ADR 0026)
+            return await self._save(row, state)
         if step in ("export", "publication"):
             raise InvalidStateTransition("Validez de nouveau l’épisode pour le publier")
         state.ask(step)

@@ -77,11 +77,20 @@ def worth_keeping(
     """For each entity, the shots that show it best (`character` and `place`, in order)."""
     shots = {i: (kept, shot) for kept in plan.kept for i, shot in kept.shots}
     found: dict[UUID, list[Moment]] = defaultdict(list)
+    seen: set[UUID] = set()
     for cut in timeline.cuts:
+        # What a person added, another take of a shot or its second half says nothing more.
+        if cut.shot_id is None or cut.shot_id in seen or cut.shot_id not in shots:
+            continue
         kept, shot = shots[cut.shot_id]
+        if cut.take_id != kept.take.id or not cut.moves:
+            continue
+        seen.add(cut.shot_id)
         entity_id = alone(shot, cast)
         if entity_id is not None:
-            at_s = (cut.start + cut.frames / 2) / timeline.fps
+            at_s = (cut.start + cut.frames * cut.speed / 2) / timeline.fps
+            if cut.seconds:
+                at_s = min(at_s, cut.seconds - 1 / timeline.fps)
             found[entity_id].append(Moment(entity_id, kept, shot, cut, at_s))
     chosen = []
     for entity_id, moments in found.items():

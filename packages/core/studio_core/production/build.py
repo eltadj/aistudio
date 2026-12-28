@@ -80,6 +80,8 @@ class EpisodeBuild:
                 return [BuildJob("think", "shots", "shots")] if "shots" in state.asked else []
             case "blocking" | "animatic_review" | "generating" | "final_review":
                 pass
+            case "published" if "export" in state.asked:  # its montage changed (ADR 0026)
+                return [BuildJob("make", "export", "export")]
             case "published" if "film_check" in state.asked:
                 return [BuildJob("think", "film_check", "film_check")]
             case _:
@@ -371,6 +373,7 @@ class EpisodeBuild:
                 await self.deps.montage().assemble(episode_id)
             elif step == "export":
                 await self.deps.montage().export(episode_id)
+                await self._out_again(episode_id)
             elif step == "animatic":
                 async with self.deps.db.session() as s:
                     await self.deps.storyboards(s).make_animatic(episode_id)
@@ -406,6 +409,23 @@ class EpisodeBuild:
         await s.flush()
         await progress(s, row.episode, row.universe.id)
         log.info("episode.published", episode_id=str(episode_id))
+
+    async def _out_again(self, episode_id: UUID) -> None:
+        """The files of a published episode, made of another montage, take the place of the ones
+        it had. What was already sent to the networks keeps its own (ADR 0026)."""
+        async with self.deps.db.session() as s:
+            row = await episode_row(s, episode_id, lock=True)
+            state = BuildState.read(row.episode)
+            if row.episode.status != "published" or "export" not in state.asked:
+                return
+            montage = self.deps.montage()
+            if not await montage.exported(s, await montage.plan(s, episode_id)):
+                return  # another version was put in use meanwhile: its files come next
+            state.release = await montage.release(s, episode_id)
+            state.done("export")
+            state.write(row.episode)
+            await progress(s, row.episode, row.universe.id)
+        log.info("episode.released_again", episode_id=str(episode_id))
 
     async def _enrich(self, episode_id: UUID) -> None:
         """The episode is out: what follows is a gift to the next ones, never a failure."""

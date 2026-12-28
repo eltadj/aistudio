@@ -63,7 +63,7 @@ def test_the_film_lasts_the_sum_of_its_shots() -> None:
     assert made.seconds == 7.5
     assert made.starts() == [0, 60, 132]
     # The two shots of the first clip follow each other in it: one piece.
-    assert [(r.start, r.frames) for r in made.runs()] == [(0, 132), (0, 48)]
+    assert [(r.cut.start, r.frames) for r in made.runs()] == [(0, 132), (0, 48)]
 
 
 def test_a_clip_is_not_cut_while_somebody_speaks() -> None:
@@ -97,7 +97,7 @@ def test_the_timeline_is_written_and_read_back() -> None:
     )
     b = source("uB", 4, 2)
     made = film(a, b)
-    text = write_otio(to_otio(made, title="Épisode 1", clip_seconds={a.asset_id: 6, b.asset_id: 4}))
+    text = write_otio(to_otio(made, title="Épisode 1"))
     assert read_otio(text) == made
     data = json.loads(text)
     assert data["OTIO_SCHEMA"].startswith("Timeline")

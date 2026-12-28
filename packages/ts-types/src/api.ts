@@ -1611,6 +1611,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/episodes/{episode_id}/film-edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Table
+         * @description What is on the table: the draft, else the film of the episode as it is.
+         */
+        get: operations["get_table_api_v1_episodes__episode_id__film_edit_get"];
+        /**
+         * Save Draft
+         * @description Kept as the person works. The film of the episode does not change.
+         */
+        put: operations["save_draft_api_v1_episodes__episode_id__film_edit_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/film-edit/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear Draft
+         * @description The draft is thrown away: the film of the episode is on the table again.
+         */
+        post: operations["clear_draft_api_v1_episodes__episode_id__film_edit_clear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/film-edit/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Draft
+         * @description The draft becomes the film of the episode: its previews are made again and, for an episode
+         *     already published, its files.
+         */
+        post: operations["use_draft_api_v1_episodes__episode_id__film_edit_use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/episodes/{episode_id}/film-edit/versions/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Version
+         * @description An earlier version laid on the table, to look at it or to start from it again.
+         */
+        get: operations["get_version_api_v1_episodes__episode_id__film_edit_versions__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/episodes/{episode_id}/gates/{gate}": {
         parameters: {
             query?: never;
@@ -4509,6 +4594,23 @@ export interface components {
             /** Start S */
             start_s: number;
         };
+        /** CaptionsConfig */
+        CaptionsConfig: {
+            /** Edge */
+            edge: number;
+            /** Font */
+            font: string;
+            /** Max Chars */
+            max_chars: number;
+            /** Max Lines */
+            max_lines: number;
+            /** Min S */
+            min_s: number;
+            other: components["schemas"]["SafeArea"];
+            /** Size */
+            size: number;
+            vertical: components["schemas"]["SafeArea"];
+        };
         /** CardProblem */
         CardProblem: {
             /**
@@ -4897,6 +4999,16 @@ export interface components {
             latency_ms: number;
             /** Ok */
             ok: boolean;
+        };
+        /**
+         * ChunkOut
+         * @description What a subtitle shows at once: rows of words, with the time of each in the clip.
+         */
+        ChunkOut: {
+            /** Line Id */
+            line_id: string;
+            /** Rows */
+            rows: components["schemas"]["SpokenWordOut"][][];
         };
         /**
          * ClipOut
@@ -5511,7 +5623,7 @@ export interface components {
         };
         /**
          * CutOut
-         * @description A shot in the film.
+         * @description A shot in the film, or what a person put between two of them.
          */
         CutOut: {
             /** Key */
@@ -5520,11 +5632,8 @@ export interface components {
             lines: components["schemas"]["DialogueLine"][];
             /** Seconds */
             seconds: number;
-            /**
-             * Shot Id
-             * Format: uuid
-             */
-            shot_id: string;
+            /** Shot Id */
+            shot_id: string | null;
             /** Start S */
             start_s: number;
             /** Unit Key */
@@ -5767,6 +5876,93 @@ export interface components {
             outfits: components["schemas"]["services__api__production_schemas__OutfitChoiceOut"][];
             /** Slug */
             slug: string;
+        };
+        /**
+         * EditSettingsOut
+         * @description What the browser needs to play the film exactly as it will be made.
+         */
+        EditSettingsOut: {
+            captions: components["schemas"]["CaptionsConfig"];
+            /** Duck Db */
+            duck_db: number;
+            /** Duck Gap S */
+            duck_gap_s: number;
+            /** Duck Ramp S */
+            duck_ramp_s: number;
+            /** Fade S */
+            fade_s: number;
+            /** Frame Gap */
+            frame_gap: number;
+            /** Max S */
+            max_s: number;
+            /** Overlap S */
+            overlap_s: number;
+        };
+        /** EditShotOut */
+        EditShotOut: {
+            /** Description */
+            description: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            /**
+             * Seconds
+             * @description The length the storyboard gave it
+             */
+            seconds: number;
+            /** Unit Key */
+            unit_key: string;
+        };
+        /**
+         * EditTakeOut
+         * @description A clip of the episode that can go in the film.
+         */
+        EditTakeOut: {
+            asset: components["schemas"]["AssetOut"];
+            /** Kept */
+            kept: boolean;
+            /**
+             * Number
+             * @description Among the takes of its clip, the first one made is 1
+             */
+            number: number;
+            /** Said */
+            said: components["schemas"]["ChunkOut"][];
+            /** Shot Ids */
+            shot_ids: string[];
+            /**
+             * Take Id
+             * Format: uuid
+             */
+            take_id: string;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+            /** Unit Key */
+            unit_key: string;
+        };
+        /** EditVersionOut */
+        EditVersionOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string;
+            /** Number */
+            number: number;
+            /**
+             * Seconds
+             * @description null: the studio's own montage
+             */
+            seconds: number | null;
         };
         /** Emotion */
         Emotion: {
@@ -6740,6 +6936,81 @@ export interface components {
              */
             id: string;
         };
+        /** FilmEdit */
+        FilmEdit: {
+            /**
+             * Ending
+             * @default 0
+             */
+            ending: number;
+            /** Fps */
+            fps: number;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /** Pieces */
+            pieces: components["schemas"]["Piece"][];
+            /** Shots */
+            shots?: string[];
+            /** Sounds */
+            sounds?: components["schemas"]["Sound"][];
+            /** Titles */
+            titles?: components["schemas"]["Title"][];
+        };
+        /** FilmEditIn */
+        FilmEditIn: {
+            edit: components["schemas"]["FilmEdit"];
+            /** Revision */
+            revision: number;
+        };
+        /**
+         * FilmEditOut
+         * @description The editing table of an episode.
+         */
+        FilmEditOut: {
+            /** Aspect */
+            aspect: string;
+            /** @description The montage the studio makes by itself */
+            automatic: components["schemas"]["FilmEdit"];
+            /**
+             * Changed
+             * @description It is not the film of the episode
+             */
+            changed: boolean;
+            edit: components["schemas"]["FilmEdit"];
+            /** Editable */
+            editable: boolean;
+            /**
+             * In Use
+             * @description The last version put in use; 0: none
+             */
+            in_use: number;
+            /**
+             * Media
+             * @description The other files it uses
+             */
+            media: components["schemas"]["AssetOut"][];
+            /**
+             * Revision
+             * @description Of the draft, to send back when saving; 0: no draft
+             */
+            revision: number;
+            settings: components["schemas"]["EditSettingsOut"];
+            /** Shots */
+            shots: components["schemas"]["EditShotOut"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "planning" | "script_review" | "blocking" | "animatic_review" | "generating" | "paused_budget" | "final_review" | "publishing" | "published" | "abandoned";
+            /** Takes */
+            takes: components["schemas"]["EditTakeOut"][];
+            /** Versions */
+            versions: components["schemas"]["EditVersionOut"][];
+        };
         /**
          * FilmModelOut
          * @description A video model that can film an episode.
@@ -7491,6 +7762,40 @@ export interface components {
             entity: components["schemas"]["EntityOut"];
             state: components["schemas"]["EntityState"];
         };
+        /** Grade */
+        Grade: {
+            /**
+             * Contrast
+             * @default 0
+             */
+            contrast: number;
+            /**
+             * Exposure
+             * @default 0
+             */
+            exposure: number;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * Saturation
+             * @default 0
+             */
+            saturation: number;
+            /**
+             * Tint
+             * @default 0
+             */
+            tint: number;
+            /**
+             * Warmth
+             * @default 0
+             */
+            warmth: number;
+        };
         /** Hands */
         Hands: {
             /**
@@ -7836,6 +8141,26 @@ export interface components {
              * @description What pauses, amends or cancels it (POST /workflows/{id}/signal)
              */
             workflow_id?: string | null;
+        };
+        /** Join */
+        Join: {
+            /**
+             * Frames
+             * @default 0
+             */
+            frames: number;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * Kind
+             * @default cut
+             * @enum {string}
+             */
+            kind: "cut" | "dissolve" | "black" | "white";
         };
         /** KnowledgeGained */
         KnowledgeGained: {
@@ -8845,6 +9170,16 @@ export interface components {
              * @description Empty until the film is assembled
              */
             cuts: components["schemas"]["CutOut"][];
+            /**
+             * Draft
+             * @description Changes wait on the editing table
+             */
+            draft: boolean;
+            /**
+             * Editable
+             * @description The editing table can change it
+             */
+            editable: boolean;
             /** Files */
             files: components["schemas"]["ExportFileOut"][];
             /** Fps */
@@ -8869,6 +9204,11 @@ export interface components {
             released: boolean;
             /** Seconds */
             seconds: number;
+            /**
+             * Version
+             * @description The montage a person made; 0: the studio's own
+             */
+            version: number;
         };
         /** MontagePatch */
         MontagePatch: {
@@ -9158,6 +9498,95 @@ export interface components {
             } | null;
             /** Values */
             values: string[] | null;
+        };
+        /** Piece */
+        Piece: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /**
+             * Colour
+             * @default #000000
+             */
+            colour: string;
+            /**
+             * Follow
+             * @default false
+             */
+            follow: boolean;
+            /** Frames */
+            frames: number;
+            /**
+             * @default {
+             *       "contrast": 0,
+             *       "exposure": 0,
+             *       "ir_version": "1",
+             *       "saturation": 0,
+             *       "tint": 0,
+             *       "warmth": 0
+             *     }
+             */
+            grade: components["schemas"]["Grade"];
+            /** Id */
+            id: string;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * @default {
+             *       "frames": 0,
+             *       "ir_version": "1",
+             *       "kind": "cut"
+             *     }
+             */
+            join: components["schemas"]["Join"];
+            /**
+             * Kind
+             * @default clip
+             * @enum {string}
+             */
+            kind: "clip" | "image" | "colour";
+            /**
+             * Lead
+             * @default 0
+             */
+            lead: number;
+            /** Shot Id */
+            shot_id?: string | null;
+            /**
+             * Speed
+             * @default 1
+             */
+            speed: number;
+            /**
+             * Start
+             * @default 0
+             */
+            start: number;
+            /**
+             * Tail
+             * @default 0
+             */
+            tail: number;
+            /** Take Id */
+            take_id?: string | null;
+            /**
+             * @default {
+             *       "fit": "whole",
+             *       "ir_version": "1",
+             *       "x": 0,
+             *       "y": 0,
+             *       "zoom": 1
+             *     }
+             */
+            view: components["schemas"]["View"];
+            /**
+             * Volume
+             * @default 1
+             */
+            volume: number;
         };
         /**
          * Placed
@@ -10527,6 +10956,11 @@ export interface components {
             /** Key */
             key: string;
         };
+        /** RevisionIn */
+        RevisionIn: {
+            /** Revision */
+            revision: number;
+        };
         /**
          * Room
          * @description The floor and the walls; the side towards z > 0 is open, for the camera.
@@ -10589,6 +11023,23 @@ export interface components {
             rules: (components["schemas"]["ForbiddenActionRule"] | components["schemas"]["StageInvariantRule"] | components["schemas"]["ProportionRule"] | components["schemas"]["DerivedRule"])[];
             /** Yaml */
             yaml: string;
+        };
+        /**
+         * SafeArea
+         * @description Margins of the subtitles, as parts of the frame: what applications draw over it.
+         */
+        SafeArea: {
+            /** Bottom */
+            bottom: number;
+            /** Left */
+            left: number;
+            /** Right */
+            right: number;
+        };
+        /** SavedEditOut */
+        SavedEditOut: {
+            /** Revision */
+            revision: number;
         };
         /** SavedFilterIn */
         SavedFilterIn: {
@@ -11307,6 +11758,67 @@ export interface components {
              */
             method: "image" | "words";
         };
+        /** Sound */
+        Sound: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** At */
+            at: number;
+            /**
+             * Duck
+             * @default false
+             */
+            duck: boolean;
+            /**
+             * Fade In
+             * @default 0
+             */
+            fade_in: number;
+            /**
+             * Fade Out
+             * @default 0
+             */
+            fade_out: number;
+            /** Frames */
+            frames: number;
+            /** Id */
+            id: string;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * Kind
+             * @default music
+             * @enum {string}
+             */
+            kind: "music" | "ambience" | "effect" | "voice";
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /**
+             * Loop
+             * @default false
+             */
+            loop: boolean;
+            /**
+             * Start
+             * @default 0
+             */
+            start: number;
+            /**
+             * Volume
+             * @default 1
+             */
+            volume: number;
+        };
         /** SpeakerIn */
         SpeakerIn: {
             /**
@@ -11336,6 +11848,15 @@ export interface components {
              * @enum {string}
              */
             source: "auto" | "manual" | "pinned";
+        };
+        /** SpokenWordOut */
+        SpokenWordOut: {
+            /** End S */
+            end_s: number;
+            /** Start S */
+            start_s: number;
+            /** Text */
+            text: string;
         };
         /**
          * StageBodyOut
@@ -12337,6 +12858,54 @@ export interface components {
              */
             type: "ThreadPaidOff";
         };
+        /** Title */
+        Title: {
+            /** At */
+            at: number;
+            /**
+             * Colour
+             * @default #ffffff
+             */
+            colour: string;
+            /**
+             * Fade
+             * @default 6
+             */
+            fade: number;
+            /** Frames */
+            frames: number;
+            /** Id */
+            id: string;
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * Look
+             * @default plain
+             * @enum {string}
+             */
+            look: "plain" | "band";
+            /**
+             * Size
+             * @default 0.09
+             */
+            size: number;
+            /** Text */
+            text: string;
+            /**
+             * X
+             * @default 0.5
+             */
+            x: number;
+            /**
+             * Y
+             * @default 0.5
+             */
+            y: number;
+        };
         /** TrialOut */
         TrialOut: {
             /**
@@ -12689,6 +13258,39 @@ export interface components {
                     [key: string]: string | number | boolean;
                 };
             };
+        };
+        /**
+         * View
+         * @description The part of the image that is shown. `x`, `y`: which side a closer view leans to.
+         */
+        View: {
+            /**
+             * Fit
+             * @default whole
+             * @enum {string}
+             */
+            fit: "fill" | "whole";
+            /**
+             * Ir Version
+             * @default 1
+             * @constant
+             */
+            ir_version: "1";
+            /**
+             * X
+             * @default 0
+             */
+            x: number;
+            /**
+             * Y
+             * @default 0
+             */
+            y: number;
+            /**
+             * Zoom
+             * @default 1
+             */
+            zoom: number;
         };
         /** VoiceBriefIn */
         VoiceBriefIn: {
@@ -17343,6 +17945,229 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EpisodeDistributionOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_table_api_v1_episodes__episode_id__film_edit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilmEditOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    save_draft_api_v1_episodes__episode_id__film_edit_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilmEditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedEditOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    clear_draft_api_v1_episodes__episode_id__film_edit_clear_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilmEditOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    use_draft_api_v1_episodes__episode_id__film_edit_use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilmEditOut"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_version_api_v1_episodes__episode_id__film_edit_versions__number__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilmEditOut"];
                 };
             };
             /** @description Client error */

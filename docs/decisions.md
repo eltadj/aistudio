@@ -305,3 +305,6 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-27 · D-07 · `POST /dev/published-episodes` (404 en production) fait un épisode publié avec de petits films d’essai : les tests du navigateur partent de là, et celui de l’épisode complet va jusqu’à l’envoi.
 - 2026-12-27 · D-08 · Buffer et Zernio enregistrés (`scripts/recorded_networks.py`) servent aux tests des adaptateurs et à la répétition : un seul endroit dit ce que ces services répondent. La répétition passe par `open_publishers`, comme la production ; seul le transport change, et les délais de suivi.
 - 2026-12-27 · D-08 · Les essais réels passent par l’interface, avec un épisode publié : le studio n’envoie rien d’autre, et un chemin à part pour une vidéo d’essai ne prouverait pas celui qui servira.
+- 2026-12-28 · TM-01 · Le document de montage et sa fabrication (TM-01 et TM-02) entrent dans le même commit : l’un ne se vérifie pas sans l’autre.
+- 2026-12-28 · TM-01 · Un film dure au plus cinq minutes sur la table de montage : le mixage tient dans la mémoire du petit serveur, et un épisode dure moins d’une minute.
+- 2026-12-28 · TM-02 · Un fondu enchaîné ne raccourcit pas le film : le morceau d’avant continue sous le début du nouveau (ou tient sa dernière image). Les titres sont écrits sur tous les fichiers, même la version sans sous-titres : ils font partie de l’image.

@@ -152,9 +152,10 @@ class FilmCheck:
                 raise InvalidStateTransition("Le montage se prépare encore : attendez-le")
             film_id = (await montage.found(s, plan.previews))["direct"]
             film = await self.deps.assets(s).get(film_id)
-            brief, shown = await self._brief(
-                s, episode_id, [shot for k in plan.kept for _, shot in k.shots]
-            )
+            # A person may have left a shot out of the film, or cut one in two.
+            there = {c.shot_id for c in cut.timeline.cuts}
+            shots = [shot for k in plan.kept for i, shot in k.shots if i in there]
+            brief, shown = await self._brief(s, episode_id, shots)
             state = BuildState.read((await episode_row(s, episode_id)).episode).continuity
         instants = self._instants(cut.timeline)
         with tempfile.TemporaryDirectory(prefix="film-") as tmp:
@@ -168,7 +169,7 @@ class FilmCheck:
             moments=[i.moment for i in instants],
             pictures=labelled(images, shown),
             frames=frames,
-            fresh=state.to_watch(plan.shown),
+            fresh=[k for k in state.to_watch(plan.shown) if k in {x.shot_id for x in shots}],
             sound=self._sound(quiet, cut.timeline.seconds),
         )
         agent = self.agent
@@ -183,12 +184,23 @@ class FilmCheck:
 
     def _instants(self, film: Timeline) -> list[_Instant]:
         starts = [at / film.fps for at in film.starts()]
-        cuts = {c.key: (c, at) for c, at in zip(film.cuts, starts, strict=True)}
-        windows = [ShotWindow(c.key, at, at + c.frames / film.fps, True) for c, at in cuts.values()]
+        # Its place names a cut: the same shot may be there twice.
+        cuts = {
+            str(n): (c, at)
+            for n, (c, at) in enumerate(zip(film.cuts, starts, strict=True))
+            if c.shot_id is not None and c.moves
+        }
+        windows = [
+            ShotWindow(name, at, at + c.frames / film.fps, True) for name, (c, at) in cuts.items()
+        ]
         found = []
-        for shot, t in self._times(windows):
-            c, at = cuts[shot]
-            found.append(_Instant(Moment(shot, t), c.asset_id, c.start / film.fps + t - at))
+        for name, t in self._times(windows):
+            c, at = cuts[name]
+            assert c.asset_id is not None
+            clip_s = c.start / film.fps + (t - at) * c.speed
+            if c.seconds:  # past its end, the film holds its last image
+                clip_s = min(clip_s, c.seconds - 1 / film.fps)
+            found.append(_Instant(Moment(c.key, t), c.asset_id, clip_s))
         return found
 
     async def _frames(
@@ -198,7 +210,7 @@ class FilmCheck:
         media = self.deps.media
         if media is None:
             raise ConfigError("FFmpeg is not available in this process")
-        clips = {k.clip.id: k.clip for k in plan.kept}
+        clips = plan.media
         there: dict[UUID, Path] = {}
         frames = []
         for n, i in enumerate(instants, start=1):
@@ -257,11 +269,14 @@ class FilmCheck:
         if not spans or part < self.config.quiet.part:
             return None
         starts = [at / film.fps for at in film.starts()]
-        shots = [
-            c.key
-            for c, at in zip(film.cuts, starts, strict=True)
-            if any(a < at + c.frames / film.fps and b > at for a, b in spans)
-        ]
+        shots = list(
+            dict.fromkeys(
+                c.key
+                for c, at in zip(film.cuts, starts, strict=True)
+                if c.shot_id is not None
+                and any(a < at + c.frames / film.fps and b > at for a, b in spans)
+            )
+        )
         return note(
             "sound",
             shots,

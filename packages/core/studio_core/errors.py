@@ -113,6 +113,14 @@ class BranchConflict(StudioError):
     title = "Branch cannot be merged without resolution"
 
 
+class StaleRevision(StudioError):
+    """What a person saves was made from an older copy: somebody, or another tab, changed it."""
+
+    code = "stale_revision"
+    status = 409
+    title = "Changed elsewhere since it was read"
+
+
 class EntityIsDraft(StudioError):
     """A draft or candidate entity is not in the canon yet: it has no projected state."""
 

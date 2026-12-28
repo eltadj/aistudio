@@ -1189,6 +1189,29 @@ class PublicationEvent(Base):
     created_at: Mapped[datetime] = _created_at()
 
 
+# ===== the editing table (ADR 0026) =====
+class FilmEditVersion(Base):
+    """A montage made by a person. Number 0: the draft on the table; the others were put in use
+    and never change, the last one is the film of the episode."""
+
+    __tablename__ = "film_edits"
+    __table_args__ = (
+        CheckConstraint("number >= 0", name="film_edits_number_check"),
+        CheckConstraint("revision >= 1", name="film_edits_revision_check"),
+        UniqueConstraint("episode_id", "number"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    episode_id: Mapped[uuid.UUID] = mapped_column(UUID, _fk("episodes.id"), nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    # `FilmEdit`; None: the montage the studio makes by itself.
+    content: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
+    created_by: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _created_at()
+
+
 # ===== API (ADR 0001) =====
 class IdempotencyKey(Base):
     __tablename__ = "idempotency_keys"

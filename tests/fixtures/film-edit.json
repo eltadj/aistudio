@@ -1,0 +1,2037 @@
+{
+ "settings": {
+  "fade_s": 0.02,
+  "overlap_s": 0.12,
+  "duck_db": -12.0,
+  "duck_ramp_s": 0.25,
+  "duck_gap_s": 0.6,
+  "min_s": 0.7
+ },
+ "stock": {
+  "00000000-0000-4000-8000-000000000001": {
+   "kind": "video",
+   "seconds": 4.0
+  },
+  "00000000-0000-4000-8000-000000000002": {
+   "kind": "video",
+   "seconds": 6.0
+  },
+  "00000000-0000-4000-8000-000000000003": {
+   "kind": "video",
+   "seconds": 4.0
+  },
+  "00000000-0000-4000-8000-000000000004": {
+   "kind": "image",
+   "seconds": 0
+  },
+  "00000000-0000-4000-8000-000000000005": {
+   "kind": "audio",
+   "seconds": 20.0
+  },
+  "00000000-0000-4000-8000-000000000006": {
+   "kind": "audio",
+   "seconds": 1.5
+  }
+ },
+ "said": {
+  "00000000-0000-4000-8000-000000000001": [
+   {
+    "line_id": "l1",
+    "rows": [
+     [
+      [
+       "Je",
+       0.5,
+       0.7
+      ],
+      [
+       "te",
+       0.7,
+       0.8
+      ],
+      [
+       "l’avais",
+       0.8,
+       1.2
+      ]
+     ],
+     [
+      [
+       "dit.",
+       1.2,
+       1.6
+      ]
+     ]
+    ]
+   }
+  ],
+  "00000000-0000-4000-8000-000000000002": [
+   {
+    "line_id": "l2",
+    "rows": [
+     [
+      [
+       "Personne",
+       1.0,
+       1.5
+      ],
+      [
+       "ne",
+       1.5,
+       1.6
+      ],
+      [
+       "me",
+       1.6,
+       1.7
+      ],
+      [
+       "croit",
+       1.7,
+       2.2
+      ]
+     ]
+    ]
+   },
+   {
+    "line_id": "l3",
+    "rows": [
+     [
+      [
+       "Jamais.",
+       4.0,
+       4.8
+      ]
+     ]
+    ]
+   }
+  ]
+ },
+ "cases": [
+  {
+   "name": "as filmed: each sound with its image",
+   "edit": {
+    "ir_version": "1",
+    "fps": 24,
+    "pieces": [
+     {
+      "ir_version": "1",
+      "id": "a",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000001",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 48,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     },
+     {
+      "ir_version": "1",
+      "id": "b",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000002",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 12,
+      "frames": 96,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     }
+    ],
+    "sounds": [],
+    "titles": [],
+    "ending": 0,
+    "shots": []
+   },
+   "seconds": 6.0,
+   "strips": [
+    {
+     "source": "00000000-0000-4000-8000-000000000001",
+     "at": 0.0,
+     "start": 0.0,
+     "seconds": 2.0,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.02,
+     "fade_out": 0.02,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    },
+    {
+     "source": "00000000-0000-4000-8000-000000000002",
+     "at": 2.0,
+     "start": 0.5,
+     "seconds": 4.0,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.02,
+     "fade_out": 0.02,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    }
+   ],
+   "captions": [
+    [
+     0.5,
+     1.6,
+     [
+      "Je te l’avais",
+      "dit."
+     ],
+     "l1"
+    ],
+    [
+     2.5,
+     3.7,
+     [
+      "Personne ne me croit"
+     ],
+     "l2"
+    ],
+    [
+     5.5,
+     6.0,
+     [
+      "Jamais."
+     ],
+     "l3"
+    ]
+   ],
+   "quiet": [
+    [
+     0.25,
+     1.0
+    ],
+    [
+     0.5,
+     0.2512
+    ],
+    [
+     3.7,
+     0.2512
+    ],
+    [
+     3.95,
+     1.0
+    ],
+    [
+     5.25,
+     1.0
+    ],
+    [
+     5.5,
+     0.2512
+    ],
+    [
+     6.0,
+     0.2512
+    ],
+    [
+     6.25,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "a clip cut in two is still one stretch",
+   "edit": {
+    "ir_version": "1",
+    "fps": 24,
+    "pieces": [
+     {
+      "ir_version": "1",
+      "id": "a",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000001",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 30,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     },
+     {
+      "ir_version": "1",
+      "id": "a2",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000001",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 30,
+      "frames": 18,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     },
+     {
+      "ir_version": "1",
+      "id": "b",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000002",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 48,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     }
+    ],
+    "sounds": [],
+    "titles": [],
+    "ending": 0,
+    "shots": []
+   },
+   "seconds": 4.0,
+   "strips": [
+    {
+     "source": "00000000-0000-4000-8000-000000000001",
+     "at": 0.0,
+     "start": 0.0,
+     "seconds": 2.0,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.02,
+     "fade_out": 0.02,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    },
+    {
+     "source": "00000000-0000-4000-8000-000000000002",
+     "at": 2.0,
+     "start": 0.0,
+     "seconds": 2.0,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.02,
+     "fade_out": 0.02,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    }
+   ],
+   "captions": [
+    [
+     0.5,
+     1.6,
+     [
+      "Je te l’avais",
+      "dit."
+     ],
+     "l1"
+    ],
+    [
+     3.0,
+     4.0,
+     [
+      "Personne ne me croit"
+     ],
+     "l2"
+    ]
+   ],
+   "quiet": [
+    [
+     0.25,
+     1.0
+    ],
+    [
+     0.5,
+     0.2512
+    ],
+    [
+     1.6,
+     0.2512
+    ],
+    [
+     1.85,
+     1.0
+    ],
+    [
+     2.75,
+     1.0
+    ],
+    [
+     3.0,
+     0.2512
+    ],
+    [
+     4.0,
+     0.2512
+    ],
+    [
+     4.25,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "the same clip twice says its line twice",
+   "edit": {
+    "ir_version": "1",
+    "fps": 24,
+    "pieces": [
+     {
+      "ir_version": "1",
+      "id": "a",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000001",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 48,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     },
+     {
+      "ir_version": "1",
+      "id": "a2",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000001",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 48,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     }
+    ],
+    "sounds": [],
+    "titles": [],
+    "ending": 0,
+    "shots": []
+   },
+   "seconds": 4.0,
+   "strips": [
+    {
+     "source": "00000000-0000-4000-8000-000000000001",
+     "at": 0.0,
+     "start": 0.0,
+     "seconds": 2.0,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.02,
+     "fade_out": 0.02,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    },
+    {
+     "source": "00000000-0000-4000-8000-000000000001",
+     "at": 2.0,
+     "start": 0.0,
+     "seconds": 2.0,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.02,
+     "fade_out": 0.02,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    }
+   ],
+   "captions": [
+    [
+     0.5,
+     1.6,
+     [
+      "Je te l’avais",
+      "dit."
+     ],
+     "l1"
+    ],
+    [
+     2.5,
+     3.6,
+     [
+      "Je te l’avais",
+      "dit."
+     ],
+     "l1"
+    ]
+   ],
+   "quiet": [
+    [
+     0.25,
+     1.0
+    ],
+    [
+     0.5,
+     0.2512
+    ],
+    [
+     3.6,
+     0.2512
+    ],
+    [
+     3.85,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "sounds that go over the cut",
+   "edit": {
+    "ir_version": "1",
+    "fps": 24,
+    "pieces": [
+     {
+      "ir_version": "1",
+      "id": "a",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000001",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 48,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 12,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     },
+     {
+      "ir_version": "1",
+      "id": "b",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000002",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 24,
+      "frames": 72,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 20,
+      "tail": -6,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     }
+    ],
+    "sounds": [],
+    "titles": [],
+    "ending": 0,
+    "shots": []
+   },
+   "seconds": 5.0,
+   "strips": [
+    {
+     "source": "00000000-0000-4000-8000-000000000001",
+     "at": 0.0,
+     "start": 0.0,
+     "seconds": 2.5,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.02,
+     "fade_out": 0.12,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    },
+    {
+     "source": "00000000-0000-4000-8000-000000000002",
+     "at": 1.1667,
+     "start": 0.1667,
+     "seconds": 3.5833,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.12,
+     "fade_out": 0.02,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    }
+   ],
+   "captions": [
+    [
+     0.5,
+     1.6,
+     [
+      "Je te l’avais",
+      "dit."
+     ],
+     "l1"
+    ],
+    [
+     2.0,
+     3.2,
+     [
+      "Personne ne me croit"
+     ],
+     "l2"
+    ]
+   ],
+   "quiet": [
+    [
+     0.25,
+     1.0
+    ],
+    [
+     0.5,
+     0.2512
+    ],
+    [
+     3.2,
+     0.2512
+    ],
+    [
+     3.45,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "slower, then faster",
+   "edit": {
+    "ir_version": "1",
+    "fps": 24,
+    "pieces": [
+     {
+      "ir_version": "1",
+      "id": "a",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000001",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 96,
+      "speed": 0.5,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     },
+     {
+      "ir_version": "1",
+      "id": "b",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000002",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 24,
+      "frames": 48,
+      "speed": 2.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     }
+    ],
+    "sounds": [],
+    "titles": [],
+    "ending": 0,
+    "shots": []
+   },
+   "seconds": 6.0,
+   "strips": [
+    {
+     "source": "00000000-0000-4000-8000-000000000001",
+     "at": 0.0,
+     "start": 0.0,
+     "seconds": 4.0,
+     "speed": 0.5,
+     "volume": 1,
+     "fade_in": 0.02,
+     "fade_out": 0.02,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    },
+    {
+     "source": "00000000-0000-4000-8000-000000000002",
+     "at": 4.0,
+     "start": 1.0,
+     "seconds": 2.0,
+     "speed": 2.0,
+     "volume": 1,
+     "fade_in": 0.02,
+     "fade_out": 0.02,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    }
+   ],
+   "captions": [
+    [
+     1.0,
+     3.2,
+     [
+      "Je te l’avais",
+      "dit."
+     ],
+     "l1"
+    ],
+    [
+     4.0,
+     4.7,
+     [
+      "Personne ne me croit"
+     ],
+     "l2"
+    ],
+    [
+     5.5,
+     6.0,
+     [
+      "Jamais."
+     ],
+     "l3"
+    ]
+   ],
+   "quiet": [
+    [
+     0.75,
+     1.0
+    ],
+    [
+     1.0,
+     0.2512
+    ],
+    [
+     6.0,
+     0.2512
+    ],
+    [
+     6.25,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "longer than its clip: the sound stops with it",
+   "edit": {
+    "ir_version": "1",
+    "fps": 24,
+    "pieces": [
+     {
+      "ir_version": "1",
+      "id": "a",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000001",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 24,
+      "frames": 120,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     },
+     {
+      "ir_version": "1",
+      "id": "b",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000002",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 24,
+      "speed": 1.0,
+      "volume": 0.4,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     }
+    ],
+    "sounds": [],
+    "titles": [],
+    "ending": 0,
+    "shots": []
+   },
+   "seconds": 6.0,
+   "strips": [
+    {
+     "source": "00000000-0000-4000-8000-000000000001",
+     "at": 0.0,
+     "start": 1.0,
+     "seconds": 3.0,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.02,
+     "fade_out": 0.02,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    },
+    {
+     "source": "00000000-0000-4000-8000-000000000002",
+     "at": 5.0,
+     "start": 0.0,
+     "seconds": 1.0,
+     "speed": 1,
+     "volume": 0.4,
+     "fade_in": 0.02,
+     "fade_out": 0.02,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    }
+   ],
+   "captions": [
+    [
+     0.0,
+     0.7,
+     [
+      "l’avais",
+      "dit."
+     ],
+     "l1"
+    ]
+   ],
+   "quiet": [
+    [
+     -0.25,
+     1.0
+    ],
+    [
+     0.0,
+     0.2512
+    ],
+    [
+     0.7,
+     0.2512
+    ],
+    [
+     0.95,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "dissolve, black, then the end",
+   "edit": {
+    "ir_version": "1",
+    "fps": 24,
+    "pieces": [
+     {
+      "ir_version": "1",
+      "id": "a",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000001",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 48,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "black",
+       "frames": 10
+      }
+     },
+     {
+      "ir_version": "1",
+      "id": "b",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000002",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 60,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "dissolve",
+       "frames": 12
+      }
+     },
+     {
+      "ir_version": "1",
+      "id": "c",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000003",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 48,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "black",
+       "frames": 16
+      }
+     },
+     {
+      "ir_version": "1",
+      "id": "d",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000001",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 24,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "white",
+       "frames": 8
+      }
+     }
+    ],
+    "sounds": [],
+    "titles": [],
+    "ending": 12,
+    "shots": []
+   },
+   "seconds": 7.5,
+   "strips": [
+    {
+     "source": "00000000-0000-4000-8000-000000000001",
+     "at": 0.0,
+     "start": 0.0,
+     "seconds": 2.5,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.4167,
+     "fade_out": 0.5,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    },
+    {
+     "source": "00000000-0000-4000-8000-000000000002",
+     "at": 2.0,
+     "start": 0.0,
+     "seconds": 2.5,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.5,
+     "fade_out": 0.3333,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    },
+    {
+     "source": "00000000-0000-4000-8000-000000000003",
+     "at": 4.5,
+     "start": 0.0,
+     "seconds": 2.0,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.3333,
+     "fade_out": 0.1667,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    },
+    {
+     "source": "00000000-0000-4000-8000-000000000001",
+     "at": 6.5,
+     "start": 0.0,
+     "seconds": 1.0,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.1667,
+     "fade_out": 0.02,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    }
+   ],
+   "captions": [
+    [
+     0.5,
+     1.6,
+     [
+      "Je te l’avais",
+      "dit."
+     ],
+     "l1"
+    ],
+    [
+     3.0,
+     4.2,
+     [
+      "Personne ne me croit"
+     ],
+     "l2"
+    ],
+    [
+     7.0,
+     7.5,
+     [
+      "Je te l’avais"
+     ],
+     "l1"
+    ]
+   ],
+   "quiet": [
+    [
+     0.25,
+     1.0
+    ],
+    [
+     0.5,
+     0.2512
+    ],
+    [
+     1.6,
+     0.2512
+    ],
+    [
+     1.85,
+     1.0
+    ],
+    [
+     2.75,
+     1.0
+    ],
+    [
+     3.0,
+     0.2512
+    ],
+    [
+     4.2,
+     0.2512
+    ],
+    [
+     4.45,
+     1.0
+    ],
+    [
+     6.75,
+     1.0
+    ],
+    [
+     7.0,
+     0.2512
+    ],
+    [
+     7.5,
+     0.2512
+    ],
+    [
+     7.75,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "an image and a colour between two clips, one of them silent",
+   "edit": {
+    "ir_version": "1",
+    "fps": 24,
+    "pieces": [
+     {
+      "ir_version": "1",
+      "id": "a",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000001",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 40,
+      "speed": 1.0,
+      "volume": 0.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     },
+     {
+      "ir_version": "1",
+      "id": "i",
+      "kind": "image",
+      "asset_id": "00000000-0000-4000-8000-000000000004",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 24,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     },
+     {
+      "ir_version": "1",
+      "id": "k",
+      "kind": "colour",
+      "asset_id": null,
+      "colour": "#102030",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 12,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     },
+     {
+      "ir_version": "1",
+      "id": "b",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000002",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 60,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     }
+    ],
+    "sounds": [],
+    "titles": [],
+    "ending": 0,
+    "shots": []
+   },
+   "seconds": 5.6667,
+   "strips": [
+    {
+     "source": "00000000-0000-4000-8000-000000000002",
+     "at": 3.1667,
+     "start": 0.0,
+     "seconds": 2.5,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.02,
+     "fade_out": 0.02,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    }
+   ],
+   "captions": [
+    [
+     4.167,
+     5.367,
+     [
+      "Personne ne me croit"
+     ],
+     "l2"
+    ]
+   ],
+   "quiet": [
+    [
+     3.917,
+     1.0
+    ],
+    [
+     4.167,
+     0.2512
+    ],
+    [
+     5.367,
+     0.2512
+    ],
+    [
+     5.617,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "a music that gives way, a noise cut by its file",
+   "edit": {
+    "ir_version": "1",
+    "fps": 24,
+    "pieces": [
+     {
+      "ir_version": "1",
+      "id": "a",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000001",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 48,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     },
+     {
+      "ir_version": "1",
+      "id": "b",
+      "kind": "clip",
+      "asset_id": "00000000-0000-4000-8000-000000000002",
+      "colour": "#000000",
+      "shot_id": null,
+      "take_id": null,
+      "follow": false,
+      "start": 0,
+      "frames": 132,
+      "speed": 1.0,
+      "volume": 1.0,
+      "lead": 0,
+      "tail": 0,
+      "view": {
+       "ir_version": "1",
+       "zoom": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "fit": "whole"
+      },
+      "grade": {
+       "ir_version": "1",
+       "exposure": 0.0,
+       "contrast": 0.0,
+       "saturation": 0.0,
+       "warmth": 0.0,
+       "tint": 0.0
+      },
+      "join": {
+       "ir_version": "1",
+       "kind": "cut",
+       "frames": 0
+      }
+     }
+    ],
+    "sounds": [
+     {
+      "ir_version": "1",
+      "id": "m",
+      "kind": "music",
+      "asset_id": "00000000-0000-4000-8000-000000000005",
+      "label": "",
+      "at": 0,
+      "start": 24,
+      "frames": 400,
+      "volume": 0.6,
+      "fade_in": 24,
+      "fade_out": 36,
+      "loop": false,
+      "duck": true
+     },
+     {
+      "ir_version": "1",
+      "id": "l",
+      "kind": "ambience",
+      "asset_id": "00000000-0000-4000-8000-000000000006",
+      "label": "",
+      "at": 12,
+      "start": 0,
+      "frames": 120,
+      "volume": 1.0,
+      "fade_in": 0,
+      "fade_out": 0,
+      "loop": true,
+      "duck": false
+     },
+     {
+      "ir_version": "1",
+      "id": "x",
+      "kind": "effect",
+      "asset_id": "00000000-0000-4000-8000-000000000006",
+      "label": "",
+      "at": 40,
+      "start": 12,
+      "frames": 96,
+      "volume": 1.0,
+      "fade_in": 0,
+      "fade_out": 0,
+      "loop": false,
+      "duck": false
+     }
+    ],
+    "titles": [],
+    "ending": 0,
+    "shots": []
+   },
+   "seconds": 7.5,
+   "strips": [
+    {
+     "source": "00000000-0000-4000-8000-000000000001",
+     "at": 0.0,
+     "start": 0.0,
+     "seconds": 2.0,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.02,
+     "fade_out": 0.02,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    },
+    {
+     "source": "00000000-0000-4000-8000-000000000002",
+     "at": 2.0,
+     "start": 0.0,
+     "seconds": 5.5,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.02,
+     "fade_out": 0.02,
+     "loop": false,
+     "duck": false,
+     "voice": true
+    },
+    {
+     "source": "00000000-0000-4000-8000-000000000005",
+     "at": 0.0,
+     "start": 1.0,
+     "seconds": 7.5,
+     "speed": 1,
+     "volume": 0.6,
+     "fade_in": 1.0,
+     "fade_out": 1.5,
+     "loop": false,
+     "duck": true,
+     "voice": false
+    },
+    {
+     "source": "00000000-0000-4000-8000-000000000006",
+     "at": 0.5,
+     "start": 0.0,
+     "seconds": 5.0,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.02,
+     "fade_out": 0.02,
+     "loop": true,
+     "duck": false,
+     "voice": false
+    },
+    {
+     "source": "00000000-0000-4000-8000-000000000006",
+     "at": 1.6667,
+     "start": 0.5,
+     "seconds": 1.0,
+     "speed": 1,
+     "volume": 1,
+     "fade_in": 0.02,
+     "fade_out": 0.02,
+     "loop": false,
+     "duck": false,
+     "voice": false
+    }
+   ],
+   "captions": [
+    [
+     0.5,
+     1.6,
+     [
+      "Je te l’avais",
+      "dit."
+     ],
+     "l1"
+    ],
+    [
+     3.0,
+     4.2,
+     [
+      "Personne ne me croit"
+     ],
+     "l2"
+    ],
+    [
+     6.0,
+     6.8,
+     [
+      "Jamais."
+     ],
+     "l3"
+    ]
+   ],
+   "quiet": [
+    [
+     0.25,
+     1.0
+    ],
+    [
+     0.5,
+     0.2512
+    ],
+    [
+     1.6,
+     0.2512
+    ],
+    [
+     1.85,
+     1.0
+    ],
+    [
+     2.75,
+     1.0
+    ],
+    [
+     3.0,
+     0.2512
+    ],
+    [
+     4.2,
+     0.2512
+    ],
+    [
+     4.45,
+     1.0
+    ],
+    [
+     5.75,
+     1.0
+    ],
+    [
+     6.0,
+     0.2512
+    ],
+    [
+     6.8,
+     0.2512
+    ],
+    [
+     7.05,
+     1.0
+    ]
+   ]
+  }
+ ],
+ "grades": [
+  {
+   "grade": {
+    "exposure": 0.0,
+    "contrast": 0.0,
+    "saturation": 0.0,
+    "warmth": 0.0,
+    "tint": 0.0
+   },
+   "matrix": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "grade": {
+    "exposure": 0.5,
+    "contrast": 0.0,
+    "saturation": 0.0,
+    "warmth": 0.0,
+    "tint": 0.0
+   },
+   "matrix": [
+    [
+     1.41421,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.41421,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.41421,
+     0.0
+    ]
+   ]
+  },
+  {
+   "grade": {
+    "exposure": 0.0,
+    "contrast": 0.4,
+    "saturation": 0.0,
+    "warmth": 0.0,
+    "tint": 0.0
+   },
+   "matrix": [
+    [
+     1.31951,
+     0.0,
+     0.0,
+     -0.15975
+    ],
+    [
+     0.0,
+     1.31951,
+     0.0,
+     -0.15975
+    ],
+    [
+     0.0,
+     0.0,
+     1.31951,
+     -0.15975
+    ]
+   ]
+  },
+  {
+   "grade": {
+    "exposure": 0.0,
+    "contrast": 0.0,
+    "saturation": -1.0,
+    "warmth": 0.0,
+    "tint": 0.0
+   },
+   "matrix": [
+    [
+     0.2126,
+     0.7152,
+     0.0722,
+     0.0
+    ],
+    [
+     0.2126,
+     0.7152,
+     0.0722,
+     0.0
+    ],
+    [
+     0.2126,
+     0.7152,
+     0.0722,
+     0.0
+    ]
+   ]
+  },
+  {
+   "grade": {
+    "exposure": 0.0,
+    "contrast": 0.0,
+    "saturation": 0.0,
+    "warmth": 0.6,
+    "tint": -0.3
+   },
+   "matrix": [
+    [
+     1.12,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.06,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.88,
+     0.0
+    ]
+   ]
+  },
+  {
+   "grade": {
+    "exposure": -0.2,
+    "contrast": -0.25,
+    "saturation": 0.35,
+    "warmth": -0.4,
+    "tint": 0.5
+   },
+   "matrix": [
+    [
+     0.85908,
+     -0.16492,
+     -0.01998,
+     0.07955
+    ],
+    [
+     -0.05011,
+     0.72451,
+     -0.01998,
+     0.07955
+    ],
+    [
+     -0.05011,
+     -0.16492,
+     1.04734,
+     0.07955
+    ]
+   ]
+  }
+ ]
+}

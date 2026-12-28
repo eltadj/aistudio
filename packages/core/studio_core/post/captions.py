@@ -16,6 +16,7 @@ from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 from typing import TYPE_CHECKING
 
+from studio_core.ir.edit import Title
 from studio_core.perception.speech import Word
 from studio_core.perception.text import plain, tokens
 
@@ -177,10 +178,17 @@ def wrap(text: str, max_chars: int, max_lines: int) -> tuple[str, ...] | None:
     return best
 
 
-def captions(spoken: Sequence[Spoken], config: CaptionsConfig) -> list[Caption]:
-    """What is shown, one caption after the other: a line too long for one is cut where it
-    breathes."""
-    out: list[Caption] = []
+@dataclass(frozen=True)
+class Chunk:
+    """The words shown together, row by row, with the time of each."""
+
+    line_id: str
+    rows: tuple[tuple[Word, ...], ...]
+
+
+def chunks(spoken: Sequence[Spoken], config: CaptionsConfig) -> list[Chunk]:
+    """What is shown at a time: a line too long is cut where it breathes."""
+    out: list[Chunk] = []
     for line in spoken:
         rest = list(line.words)
         while rest:
@@ -196,10 +204,37 @@ def captions(spoken: Sequence[Spoken], config: CaptionsConfig) -> list[Caption]:
             else:
                 cut = fits
             words, rest = rest[:cut], rest[cut:]
-            rows = wrap(_text(words), config.max_chars, config.max_lines) or (_text(words),)
-            out.append(Caption(words[0].start_s, words[-1].end_s, rows, line.line_id))
-    out.sort(key=lambda c: c.start_s)
-    # A short one stays long enough to be read, never over the next one.
+            texts = wrap(_text(words), config.max_chars, config.max_lines) or (_text(words),)
+            rows, at = [], 0
+            for text in texts:  # back to the words: each row takes as many as it has
+                row: list[Word] = []
+                while at < len(words) and len(_text([*row, words[at]])) <= len(text):
+                    row.append(words[at])
+                    at += 1
+                rows.append(tuple(row))
+            out.append(Chunk(line.line_id, tuple(rows)))
+    return out
+
+
+def captions(spoken: Sequence[Spoken], config: CaptionsConfig) -> list[Caption]:
+    """What is shown, one caption after the other."""
+    return settle(
+        [
+            Caption(
+                c.rows[0][0].start_s,
+                c.rows[-1][-1].end_s,
+                tuple(_text(row) for row in c.rows),
+                c.line_id,
+            )
+            for c in chunks(spoken, config)
+        ],
+        config,
+    )
+
+
+def settle(items: Sequence[Caption], config: CaptionsConfig) -> list[Caption]:
+    """A short one stays long enough to be read, never over the next one."""
+    out = sorted(items, key=lambda c: c.start_s)
     for n, caption in enumerate(out):
         after = out[n + 1].start_s if n + 1 < len(out) else None
         end = max(caption.end_s, caption.start_s + config.min_s)
@@ -235,8 +270,17 @@ def srt(items: Sequence[Caption]) -> str:
     return "\n\n".join(blocks) + ("\n" if blocks else "")
 
 
-def ass(items: Sequence[Caption], config: CaptionsConfig, *, width: int, height: int) -> str:
-    """The same, drawn: white letters with a dark edge, centred between the margins."""
+def ass(
+    items: Sequence[Caption],
+    config: CaptionsConfig,
+    *,
+    width: int,
+    height: int,
+    titles: Sequence[Title] = (),
+    fps: int = 24,
+) -> str:
+    """The same, drawn: white letters with a dark edge, centred between the margins. `titles`:
+    what a person wrote over the images, where they put it."""
     side = min(width, height)
     safe = config.margins(width, height)
     size, edge = round(side * config.size), round(side * config.edge)
@@ -259,6 +303,7 @@ def ass(items: Sequence[Caption], config: CaptionsConfig, *, width: int, height:
         "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, "
         "BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
         style,
+        *(_TITLE.format(font=config.font, **look) for look in _LOOKS.values()),
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
@@ -268,7 +313,39 @@ def ass(items: Sequence[Caption], config: CaptionsConfig, *, width: int, height:
         + r"\N".join(_escape(row) for row in c.lines)
         for c in items
     ]
+    rows += [_title(t, fps, width, height) for t in titles]
     return "\n".join([*head, *rows]) + "\n"
+
+
+# The subtitle format counts a letter with the space above and under it, a page does not.
+LETTER = 1.21  # Inter: ascender and descender, over the size of the letter
+_TITLE = (
+    "Style: {name},{font},100,&H00FFFFFF,&H00FFFFFF,{edge},{back},"
+    "-1,0,0,0,100,100,0,0,{border},0,0,5,0,0,0,1"
+)
+_LOOKS = {
+    "plain": {"name": "Plain", "border": 1, "edge": "&H00101010", "back": "&H64000000"},
+    "band": {"name": "Band", "border": 3, "edge": "&H40101010", "back": "&H40101010"},
+}
+
+
+def _title(title: Title, fps: int, width: int, height: int) -> str:
+    size = title.size * min(width, height)
+    red, green, blue = (title.colour[n : n + 2] for n in (1, 3, 5))
+    edge = size * (0.18 if title.look == "band" else 0.05)
+    fade = round(min(title.fade, title.frames // 2) / fps * 1000)
+    look = (
+        f"{{\\an5\\pos({title.x * width:.0f},{title.y * height:.0f})\\fs{size * LETTER:.1f}"
+        f"\\bord{edge:.1f}\\1c&H{blue}{green}{red}&"
+        + (f"\\fad({fade},{fade})" if fade else "")
+        + "}"
+    )
+    start, end = title.at / fps, (title.at + title.frames) / fps
+    text = r"\N".join(_escape(row) for row in title.text.splitlines())
+    return (
+        f"Dialogue: 1,{_clock(start, '.', 2)},{_clock(end, '.', 2)},"
+        f"{_LOOKS[title.look]['name']},,0,0,0,,{look}{text}"
+    )
 
 
 def _escape(text: str) -> str:
@@ -278,12 +355,15 @@ def _escape(text: str) -> str:
 
 __all__ = [
     "Caption",
+    "Chunk",
     "Spoken",
     "Word",
     "ass",
     "captions",
+    "chunks",
     "place",
     "plain",
+    "settle",
     "shifted",
     "srt",
     "tokens",

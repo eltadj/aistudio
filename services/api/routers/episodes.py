@@ -77,6 +77,7 @@ from studio_core.lab.video_model import VideoModels
 from studio_core.ledger.branches import BranchService
 from studio_core.production.build import EpisodeBuild
 from studio_core.production.continuity import SheetChanges
+from studio_core.production.editing import EDITABLE, summary
 from studio_core.production.episodes import EpisodeService
 from studio_core.production.montage import OPENINGS
 from studio_core.production.pictures import STORYBOARD, key_images, marked, output_files
@@ -702,7 +703,9 @@ async def get_montage(episode_id: UUID, session: SessionDep, deps: StudioDep) ->
     back to the library."""
     service = deps.montage()
     view = await service.view(session, episode_id)
-    state = BuildState.read((await episode_row(session, episode_id)).episode)
+    episode = (await episode_row(session, episode_id)).episode
+    state = BuildState.read(episode)
+    version, draft = await summary(session, episode_id)
     a = models.Asset
     ids = [*view.previews.values(), *view.files.values()]
     assets = {x.id: x for x in await session.scalars(select(a).where(a.id.in_(ids)))}
@@ -748,6 +751,9 @@ async def get_montage(episode_id: UUID, session: SessionDep, deps: StudioDep) ->
             if key in view.files
         ],
         proposed=await _proposed(session, state.candidates),
+        version=version,
+        draft=draft,
+        editable=view.plan.complete and episode.status in EDITABLE,
     )
 
 

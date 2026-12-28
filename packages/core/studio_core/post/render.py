@@ -1,8 +1,9 @@
 """An episode made by FFmpeg, from its timeline (docs/plan.md 18, ADR 0015; tickets M8-02 and
 M8-04).
 
-    pieces    each stretch of a clip, cut to the image, and its sound to the sample
-    film      the pieces one after the other: images, and a sound at the level asked for
+    pieces    each stretch of a clip, cut to the image, with the frame, the colours, the speed
+              and the fades a person asked for (ADR 0026)
+    film      the pieces one after the other, and everything that is heard, mixed to the sample
     render    a file of a profile: its size, its subtitles, one of its openings
 
 The images of the film are encoded once per profile. An opening changes only what comes before
@@ -13,22 +14,27 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from studio_core.errors import MediaError
+from studio_core.ir.edit import Title
 from studio_core.media import MediaTools
 from studio_core.media.framing import framed
+from studio_core.media.synth import wav_bytes
+from studio_core.post import grade
 from studio_core.post.captions import Caption, ass
-from studio_core.post.timeline import Timeline
+from studio_core.post.mix import SAMPLE_RATE, Mixer, strips
+from studio_core.post.timeline import Cut, Run, Timeline
 
 if TYPE_CHECKING:
     from studio_core.config import PostConfig, ProfileConfig
 
-SAMPLE_RATE = 48_000
 FONTS = Path(__file__).parent / "fonts"
+# Colours made in red, green and blue, written as those of a film.
+_FILM_COLOURS = ("scale=out_color_matrix=bt709:out_range=tv",)
 _BT709 = ("-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709")
 
 
@@ -63,6 +69,7 @@ class Film:
     frames: int
     fps: int
     aspect: str
+    titles: tuple[Title, ...] = ()  # written by a person: on every file, subtitles or not
 
     @property
     def seconds(self) -> float:
@@ -88,48 +95,127 @@ class Renderer:
         return await self.media.ffmpeg(*args)
 
     # ------------------------------------------------------------------ pieces
-    async def film(self, timeline: Timeline, clips: dict[str, Path], work: Path) -> Film:
-        """The film of the timeline. `clips`: their files, by sha256."""
-        fps = timeline.fps
-        width, height = frame_of(timeline.aspect, self.config.working.short_side_px)
-        images, sounds = [], []
-        for n, run in enumerate(timeline.runs()):
-            source = clips[run.sha256]
-            # Asked for a little early: the image that starts there is the first one kept.
-            at = [] if run.start == 0 else ["-ss", f"{run.start / fps - 0.25 / fps:.6f}"]
-            piece = work / f"piece-{n:03d}.mp4"
-            await self._ffmpeg(
-                *at,
-                *("-i", str(source), "-an", "-vf"),
-                f"{framed(width, height, self.media.config.frame_gap)},fps={fps},"
-                "tpad=stop=-1:stop_mode=clone,format=yuv420p",
-                *("-frames:v", str(run.frames), "-c:v", "libx264"),
-                *("-preset", self.config.working.preset, "-crf", str(self.config.working.crf)),
-                *(*_BT709, "-video_track_timescale", str(fps * 512), str(piece)),
-            )
-            images.append(piece)
-            sounds.append(await self._sound(source, run.start / fps, run.frames, fps, work, n))
+    async def film(
+        self,
+        timeline: Timeline,
+        files: Mapping[str, Path],
+        work: Path,
+        captions: Sequence[Caption] = (),
+    ) -> Film:
+        """The film of the timeline. `files`: its clips, images and sounds, by sha256.
+        `captions`: when somebody speaks, for the music that gives way."""
+        images = [await self._piece(timeline, run, files, work) for run in timeline.runs()]
         film = work / "film.mp4"
         await self._join(images, film)
+        mixer = Mixer(timeline, captions, self.config.table)
+        for strip in strips(timeline, self.config):
+            heard = await self.media.sound(
+                files[strip.source],
+                start_s=strip.start,
+                # A loop needs the whole of its file, to start it again.
+                seconds=None if strip.loop else strip.seconds,
+                speed=strip.speed,
+                sample_rate=SAMPLE_RATE,
+            )
+            await asyncio.to_thread(mixer.add, strip, heard)
+        mixed = await asyncio.to_thread(mixer.pcm)
         sound = work / "sound.wav"
-        await self._join(sounds, sound)
-        return Film(film, sound, timeline.frames, fps, timeline.aspect)
+        await asyncio.to_thread(
+            sound.write_bytes, wav_bytes(mixed, sample_rate=SAMPLE_RATE, channels=2)
+        )
+        return Film(film, sound, timeline.frames, timeline.fps, timeline.aspect, timeline.titles)
+
+    async def _piece(
+        self, timeline: Timeline, run: Run, files: Mapping[str, Path], work: Path
+    ) -> Path:
+        """The images of a piece, and how it takes the place of the one before."""
+        fps, cuts = timeline.fps, timeline.cuts
+        first, last = run.first == 0, run.last == len(cuts) - 1
+        source, looks = self._seen(run.cut, run.cut.start, timeline, files)
+        inputs, graph = source, [f"[0:v]{','.join(looks)}[a]"]
+        name, join = "a", run.cut.join
+        mixed = min(join.frames, run.frames)
+        if join.kind == "dissolve" and mixed and not first:
+            before = cuts[run.first - 1]
+            # The one before goes on under this one: what is left of it, else its last image.
+            source, looks = self._seen(before, before.end, timeline, files)
+            inputs = [*inputs, *source]
+            graph += [
+                f"[1:v]{','.join(looks)},trim=end_frame={mixed + 1},setpts=PTS-STARTPTS[b]",
+                f"[b][a]xfade=transition=fade:duration={mixed / fps:.6f}:offset=0[x]",
+            ]
+            name = "x"
+        ends = []
+        if join.kind in ("black", "white") and mixed:
+            rise = mixed if first else (mixed + 1) // 2
+            ends.append(f"fade=t=in:s=0:n={rise}:color={join.kind}")
+        after = None if last else cuts[run.last + 1].join
+        if after is not None and after.kind in ("black", "white") and after.frames:
+            fall = min(after.frames // 2, run.frames)
+            ends.append(f"fade=t=out:s={run.frames - fall}:n={max(fall, 1)}:color={after.kind}")
+        if last and timeline.ending:
+            dark = min(timeline.ending, run.frames)
+            ends.append(f"fade=t=out:s={run.frames - dark}:n={dark}:color=black")
+        ends += ["format=yuv420p", "setsar=1"]
+        graph.append(f"[{name}]{','.join(ends)}[out]")
+        dst = work / f"piece-{run.first:03d}.mp4"
+        await self._ffmpeg(
+            *(*inputs, "-an", "-filter_complex", ";".join(graph), "-map", "[out]"),
+            *("-frames:v", str(run.frames), "-c:v", "libx264"),
+            *("-preset", self.config.working.preset, "-crf", str(self.config.working.crf)),
+            *(*_BT709, "-video_track_timescale", str(fps * 512), str(dst)),
+        )
+        return dst
+
+    def _seen(
+        self, cut: Cut, start: float, timeline: Timeline, files: Mapping[str, Path]
+    ) -> tuple[list[str], list[str]]:
+        """What FFmpeg reads for a cut, from this image of its clip, then how it is shown."""
+        fps, piece = timeline.fps, cut.piece
+        width, height = frame_of(timeline.aspect, self.config.working.short_side_px)
+        kind = piece.kind if piece else "clip"
+        endless = "tpad=stop=-1:stop_mode=clone"
+        if kind == "colour":
+            assert piece is not None
+            plain = f"color=c=0x{piece.colour[1:]}:s={width}x{height}:r={fps},format=rgb24"
+            return ["-f", "lavfi", "-i", plain], [*_FILM_COLOURS, "format=yuv420p"]
+        # A gap of any size fills the frame.
+        gap = self.media.config.frame_gap if piece is None or piece.view.fit == "whole" else 1e9
+        looks = []
+        if kind == "image":
+            source = ["-i", str(files[cut.sha256])]
+            looks += ["format=rgb24", framed(width, height, gap), *_FILM_COLOURS, "format=yuv420p"]
+        else:
+            last = max(int(cut.seconds * fps + 1e-6) - 1, 0) if cut.seconds else start
+            at = min(start, last)
+            # Asked for a little early: the image that starts there is the first one kept.
+            early = [] if at <= 0 else ["-ss", f"{(at - 0.25) / fps:.6f}"]
+            source = [*early, "-i", str(files[cut.sha256])]
+            looks.append(framed(width, height, gap))
+            if cut.speed != 1:
+                looks.append(f"setpts=(PTS-STARTPTS)/{cut.speed:g}")
+            looks += [f"fps={fps}", "format=yuv420p"]
+        if piece is not None and piece.view.zoom > 1:
+            v = piece.view
+            looks.append(
+                f"crop=iw/{v.zoom:g}:ih/{v.zoom:g}:(iw-ow)*{(1 + v.x) / 2:.6f}"
+                f":(ih-oh)*{(1 + v.y) / 2:.6f}"
+            )
+            looks.append(f"scale={width}:{height}:flags=lanczos")
+        if piece is not None:
+            looks += grade.filters(piece.grade)
+        if kind == "image":  # read and framed once, then shown again and again
+            looks += ["loop=loop=-1:size=1:start=0", f"setpts=N/({fps}*TB)", f"fps={fps}"]
+        return source, [*looks, endless, "setsar=1"]
 
     async def _sound(
         self, source: Path, start_s: float, frames: int, fps: int, work: Path, n: int
     ) -> Path:
-        """The sound of a piece, exactly as long as its images; silence when it has none. It
-        comes in and goes out in a few milliseconds, so that a cut never clicks."""
+        """A stretch of the sound of the film, to the sample. It comes in and goes out in a few
+        milliseconds, so that it never clicks."""
         samples = frames * SAMPLE_RATE // fps
         fade = min(self.config.fade_ms / 1000, frames / fps / 4)
         out = work / f"piece-{n:03d}.wav"
-        info = await self.media.probe(source)
-        if not info.has_audio:
-            await self._ffmpeg(
-                *("-f", "lavfi", "-i", f"anullsrc=r={SAMPLE_RATE}:cl=stereo"),
-                *("-af", f"atrim=end_sample={samples}", "-c:a", "pcm_s16le", str(out)),
-            )
-            return out
         await self._ffmpeg(
             *("-ss", f"{start_s:.6f}", "-i", str(source), "-vn", "-af"),
             f"aresample={SAMPLE_RATE}:async=1:first_pts=0,"
@@ -282,11 +368,19 @@ class Renderer:
         files asked for one by one share the same body."""
         width, height = frame_of(film.aspect, profile.short_side_px)
         drawn = None
-        if profile.captions and captions:
-            drawn = work / f"{profile.short_side_px}.ass"
-            text = ass(captions, self.config.captions, width=width, height=height)
+        name = f"{profile.short_side_px}-{'sub' if profile.captions else 'clean'}"
+        said = captions if profile.captions else ()
+        if said or film.titles:
+            drawn = work / f"{name}.ass"
+            text = ass(
+                said,
+                self.config.captions,
+                width=width,
+                height=height,
+                titles=film.titles,
+                fps=film.fps,
+            )
             await asyncio.to_thread(drawn.write_text, text, "utf-8")
-        name = f"{profile.short_side_px}-{'sub' if drawn else 'clean'}"
         frames_apart = [o.frames for o in [*openings.values(), *([head] if head else [])]]
         apart = min(max(frames_apart, default=0), film.frames)
 

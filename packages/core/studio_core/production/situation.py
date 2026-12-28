@@ -70,6 +70,8 @@ async def situation(deps: StudioDeps, session: AsyncSession, episode: models.Epi
             return await _files(deps, session, episode, final=False)
         case "generating":
             return await _clips(deps, session, episode)
+        case "published" if "export" in state.asked:
+            return await _again(deps, session, episode)
         case "published" if "film_check" in state.asked:
             return Situation(doing="film_check")
         case "blocking" | "animatic_review":
@@ -130,6 +132,15 @@ async def _files(
     elif state.continuity.blocking(state.continuity.of_film(plan.shown)):
         waits = "film_notes"
     return Situation(waits=waits, done=done, total=total)
+
+
+async def _again(deps: StudioDeps, session: AsyncSession, episode: models.Episode) -> Situation:
+    """A published episode whose montage a person changed: its files are made again (ADR 0026)."""
+    service = deps.montage()
+    plan = await service.plan(session, episode.id)
+    done = await service.found(session, plan.previews) | await service.found(session, plan.files)
+    names = {f.key for f in (*plan.previews, *plan.files)}
+    return Situation(doing="export", done=len(done), total=len(names))
 
 
 async def _clips(deps: StudioDeps, session: AsyncSession, episode: models.Episode) -> Situation:

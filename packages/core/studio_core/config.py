@@ -1070,6 +1070,18 @@ class ProfilesConfig(BaseModel):
     review_proxy: ProfileConfig
 
 
+class TableConfig(BaseModel):
+    """What a person's montage is made with (ADR 0026)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    max_s: float = Field(gt=0, le=1800)  # the longest film
+    overlap_s: float = Field(ge=0, le=2)  # the fade of a sound that goes over another image
+    duck_db: float = Field(ge=-60, le=0)  # a music while somebody speaks
+    duck_ramp_s: float = Field(gt=0, le=2)
+    duck_gap_s: float = Field(ge=0, le=5)  # two lines closer than that: it does not come back
+
+
 class PostConfig(BaseModel):
     """The edit, the sound, the subtitles and the files of an episode (M8)."""
 
@@ -1078,6 +1090,7 @@ class PostConfig(BaseModel):
     fps: int = Field(ge=12, le=60)
     fade_ms: int = Field(ge=0, le=500)
     tail_s: float = Field(ge=0, le=2)
+    table: TableConfig
     working: WorkingConfig
     loudness: LoudnessConfig
     captions: CaptionsConfig

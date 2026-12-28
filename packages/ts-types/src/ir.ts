@@ -63,6 +63,7 @@ export interface StudioIR {
   ContinuitySheet?: ContinuitySheet;
   Defect?: Defect;
   EntityProfile?: EntityProfile;
+  FilmEdit?: FilmEdit;
   GenerationSpec?: GenerationSpec;
   GenerationUnitIR?: GenerationUnitIR;
   PromptDoc?: PromptDoc;
@@ -285,6 +286,111 @@ export interface RefSegment {
   asset_id: string;
   ir_version?: "1";
   kind?: "ref";
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "FilmEdit".
+ */
+export interface FilmEdit {
+  ending?: number;
+  fps: number;
+  ir_version?: "1";
+  /**
+   * @minItems 1
+   * @maxItems 300
+   */
+  pieces: [Piece, ...Piece[]];
+  shots?: string[];
+  /**
+   * @maxItems 100
+   */
+  sounds?: Sound[];
+  /**
+   * @maxItems 100
+   */
+  titles?: Title[];
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "Piece".
+ */
+export interface Piece {
+  asset_id?: string | null;
+  colour?: string;
+  follow?: boolean;
+  frames: number;
+  grade?: Grade;
+  id: string;
+  ir_version?: "1";
+  join?: Join;
+  kind?: "clip" | "image" | "colour";
+  lead?: number;
+  shot_id?: string | null;
+  speed?: number;
+  start?: number;
+  tail?: number;
+  take_id?: string | null;
+  view?: View;
+  volume?: number;
+}
+export interface Grade {
+  contrast?: number;
+  exposure?: number;
+  ir_version?: "1";
+  saturation?: number;
+  tint?: number;
+  warmth?: number;
+}
+export interface Join {
+  frames?: number;
+  ir_version?: "1";
+  kind?: "cut" | "dissolve" | "black" | "white";
+}
+/**
+ * The part of the image that is shown. `x`, `y`: which side a closer view leans to.
+ */
+export interface View {
+  fit?: "fill" | "whole";
+  ir_version?: "1";
+  x?: number;
+  y?: number;
+  zoom?: number;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "Sound".
+ */
+export interface Sound {
+  asset_id: string;
+  at: number;
+  duck?: boolean;
+  fade_in?: number;
+  fade_out?: number;
+  frames: number;
+  id: string;
+  ir_version?: "1";
+  kind?: "music" | "ambience" | "effect" | "voice";
+  label?: string;
+  loop?: boolean;
+  start?: number;
+  volume?: number;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "Title".
+ */
+export interface Title {
+  at: number;
+  colour?: string;
+  fade?: number;
+  frames: number;
+  id: string;
+  ir_version?: "1";
+  look?: "plain" | "band";
+  size?: number;
+  text: string;
+  x?: number;
+  y?: number;
 }
 /**
  * Single adapter input. No URL: they are resolved just before build().
@@ -537,4 +643,38 @@ export interface BeatIR {
   }[];
   purpose: "hook" | "setup" | "turn" | "payoff" | "cliffhanger" | "other";
   summary: string;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "Grade".
+ */
+export interface Grade1 {
+  contrast?: number;
+  exposure?: number;
+  ir_version?: "1";
+  saturation?: number;
+  tint?: number;
+  warmth?: number;
+}
+/**
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "Join".
+ */
+export interface Join1 {
+  frames?: number;
+  ir_version?: "1";
+  kind?: "cut" | "dissolve" | "black" | "white";
+}
+/**
+ * The part of the image that is shown. `x`, `y`: which side a closer view leans to.
+ *
+ * This interface was referenced by `StudioIR`'s JSON-Schema
+ * via the `definition` "View".
+ */
+export interface View1 {
+  fit?: "fill" | "whole";
+  ir_version?: "1";
+  x?: number;
+  y?: number;
+  zoom?: number;
 }

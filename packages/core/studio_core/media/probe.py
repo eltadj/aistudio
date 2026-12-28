@@ -366,6 +366,37 @@ class MediaTools:
             self.config.audio_timeout_s,
         )
 
+    async def sound(
+        self,
+        src: Path,
+        *,
+        start_s: float,
+        seconds: float | None,
+        speed: float = 1,
+        sample_rate: int,
+    ) -> bytes:
+        """A stretch of a sound as raw stereo 16-bit samples, `seconds` long once it is played at
+        `speed` (its pitch stays the same). None: to its end. Nothing when the file has none."""
+        if not (await self.probe(src)).has_audio:
+            return b""
+        tempo, left = [], speed
+        while left < 0.5:  # the filter goes no slower than half
+            tempo.append("atempo=0.5")
+            left *= 2
+        if left != 1:
+            tempo.append(f"atempo={left:g}")
+        length = [] if seconds is None else ["-t", f"{seconds * speed:.6f}"]
+        looks = [f"aresample={sample_rate}:async=1:first_pts=0", *tempo]
+        return await self._quick(
+            [
+                self.config.ffmpeg,
+                *("-v", "error", "-nostdin", "-ss", f"{start_s:.6f}", *length, "-i", str(src)),
+                *("-vn", "-af", ",".join(looks), "-ac", "2", "-ar", str(sample_rate)),
+                *("-f", "s16le", "-"),
+            ],
+            self.config.audio_timeout_s,
+        )
+
     async def transcode_audio(self, src: Path, dest: Path) -> None:
         """`src` in the format `dest`'s name asks (`.mp3`, `.m4a`, `.wav`)."""
         await self._quick(

@@ -21,8 +21,10 @@ from services.api.schemas import (
 )
 from studio_core.assets.capsules import CapsuleStatus
 from studio_core.compiler.references import UnitReferencePlan
+from studio_core.config import CaptionsConfig
 from studio_core.db import models
 from studio_core.ir.continuity import ContinuityNote, ContinuitySheet
+from studio_core.ir.edit import FilmEdit
 from studio_core.ir.generation import Aspect
 from studio_core.ir.lab import ReferenceOverride, Region
 from studio_core.ir.prompt import PromptDoc
@@ -845,9 +847,9 @@ def problems_of(plan: UnitReferencePlan) -> list[ReferenceProblemOut]:
 
 # ------------------------------------------------------------------ the montage and the files
 class CutOut(BaseModel):
-    """A shot in the film."""
+    """A shot in the film, or what a person put between two of them."""
 
-    shot_id: UUID
+    shot_id: UUID | None
     key: str
     unit_key: str
     start_s: float
@@ -898,7 +900,96 @@ class MontageOut(BaseModel):
     released: bool
     files: list[ExportFileOut]
     proposed: list[ProposedReferenceOut]
+    version: int = Field(description="The montage a person made; 0: the studio's own")
+    draft: bool = Field(description="Changes wait on the editing table")
+    editable: bool = Field(description="The editing table can change it")
 
 
 class MontagePatch(_In):
     moment_shot_id: UUID | None = Field(description="null: the studio chooses the strong moment")
+
+
+# ------------------------------------------------------------------ the editing table (ADR 0026)
+class SpokenWordOut(BaseModel):
+    text: str
+    start_s: float
+    end_s: float
+
+
+class ChunkOut(BaseModel):
+    """What a subtitle shows at once: rows of words, with the time of each in the clip."""
+
+    line_id: str
+    rows: list[list[SpokenWordOut]]
+
+
+class EditTakeOut(BaseModel):
+    """A clip of the episode that can go in the film."""
+
+    take_id: UUID
+    unit_id: UUID
+    unit_key: str
+    number: int = Field(description="Among the takes of its clip, the first one made is 1")
+    kept: bool
+    asset: AssetOut
+    shot_ids: list[UUID]
+    said: list[ChunkOut]
+
+
+class EditShotOut(BaseModel):
+    id: UUID
+    key: str
+    unit_key: str
+    description: str
+    seconds: float = Field(description="The length the storyboard gave it")
+
+
+class EditVersionOut(BaseModel):
+    number: int
+    by: str
+    at: datetime
+    seconds: float | None = Field(description="null: the studio's own montage")
+
+
+class EditSettingsOut(BaseModel):
+    """What the browser needs to play the film exactly as it will be made."""
+
+    max_s: float
+    fade_s: float
+    overlap_s: float
+    duck_db: float
+    duck_ramp_s: float
+    duck_gap_s: float
+    frame_gap: float
+    captions: CaptionsConfig
+
+
+class FilmEditOut(BaseModel):
+    """The editing table of an episode."""
+
+    status: EpisodeStatus
+    editable: bool
+    aspect: str
+    edit: FilmEdit
+    automatic: FilmEdit = Field(description="The montage the studio makes by itself")
+    revision: int = Field(description="Of the draft, to send back when saving; 0: no draft")
+    changed: bool = Field(description="It is not the film of the episode")
+    in_use: int = Field(description="The last version put in use; 0: none")
+    versions: list[EditVersionOut]
+    takes: list[EditTakeOut]
+    media: list[AssetOut] = Field(description="The other files it uses")
+    shots: list[EditShotOut]
+    settings: EditSettingsOut
+
+
+class FilmEditIn(_In):
+    revision: int = Field(ge=0)
+    edit: FilmEdit
+
+
+class RevisionIn(_In):
+    revision: int = Field(ge=0)
+
+
+class SavedEditOut(BaseModel):
+    revision: int

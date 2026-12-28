@@ -21,6 +21,7 @@ from studio_core.ir.continuity import (
     RoomPlan,
     ShotSheet,
 )
+from studio_core.ir.edit import FilmEdit, Grade, Join, Piece, Sound, Title, View
 from studio_core.ir.generation import (
     GenerationUnitIR,
     ReferenceItem,
@@ -58,6 +59,8 @@ EXPORTED_MODELS: tuple[type[IRModel], ...] = (
     # What keeps an episode the same from one shot to the next (ADR 0023).
     ContinuitySheet,
     ContinuityNote,
+    # The film as a person puts it together (ADR 0026).
+    FilmEdit,
 )
 
 __all__ = [
@@ -73,13 +76,17 @@ __all__ = [
     "DialogueLine",
     "EntityProfile",
     "EntityRef",
+    "FilmEdit",
     "Framing",
     "GenerationSpec",
     "GenerationUnitIR",
+    "Grade",
     "Hands",
     "IRModel",
+    "Join",
     "Look",
     "MentionSegment",
+    "Piece",
     "Placement",
     "Predicate",
     "PromptDoc",
@@ -97,10 +104,13 @@ __all__ = [
     "ShotContract",
     "ShotIR",
     "ShotSheet",
+    "Sound",
     "SpecReference",
     "StoryIR",
     "StoryTime",
     "TextSegment",
+    "Title",
+    "View",
     "end_of_episode",
     "split_story_pos",
     "story_pos",
