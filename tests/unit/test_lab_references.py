@@ -27,6 +27,7 @@ from studio_core.lab.references import (
     plan_lab_references,
     render_prompt,
     tags_by_asset,
+    usual_outfit,
 )
 
 PRESETS = load_lab_presets(Path(__file__).resolve().parents[2] / "config")
@@ -295,6 +296,26 @@ def test_the_outfit_selector_is_followed_and_never_mixed() -> None:
         o.outfit for o in zoe.items if o.asset_id in {r.item.asset_id for r in free.references}
     }
     assert outfits - {None} == {"raincoat"}
+
+
+def test_a_frame_whose_outfit_nobody_said_never_sets_the_official_images_aside() -> None:
+    """A frame of a clip is approved as it comes, without the name of what is worn on it."""
+    dressed = [
+        item(84, role="anchor", yaw=0, anchor=True, outfit="raincoat"),
+        item(86, yaw=-45, outfit="raincoat", age=1),
+        item(87, yaw=45, outfit="raincoat", age=2),
+    ]
+    frame = item(88, age=3)
+    zoe = entity(7, "Zoé", *dressed)
+    before = plan([zoe])
+    after = plan([replace(zoe, items=(*zoe.items, frame))])
+    assert [r.item.asset_id for r in after.references] == [
+        r.item.asset_id for r in before.references
+    ]
+    assert len(before.references) == 3 and not after.problems
+    # Her official image shows her usual look: the coat made later never slips in.
+    usual = [item(84, role="anchor", yaw=0, anchor=True), *dressed[1:]]
+    assert usual_outfit(usual) is None
 
 
 def test_an_override_adding_a_second_outfit_is_reported() -> None:

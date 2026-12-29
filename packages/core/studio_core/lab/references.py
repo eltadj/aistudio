@@ -167,12 +167,15 @@ _LOOK_ROLES = frozenset({"anchor", "view", "outfit"})
 
 
 def usual_outfit(items: Iterable[Candidate]) -> str | None:
-    """What an entity wears when nobody says: none (its usual look) as soon as some whole
-    image shows it so, else the outfit of its official image, else of its oldest reference."""
-    items = [i for i in items if i.capsule_role in _LOOK_ROLES]
-    if not items or any(i.outfit is None for i in items):
+    """What an entity wears when nobody says: none (its usual look) as soon as an official image
+    shows it so, else the outfit of the oldest one. Without an official image, its other
+    references say it the same way: a frame of a clip, approved without the name of what is worn
+    on it, never sets the official images aside (ST-52)."""
+    looks = [i for i in items if i.capsule_role in _LOOK_ROLES]
+    looks = [i for i in looks if i.is_anchor] or looks
+    if not looks or any(i.outfit is None for i in looks):
         return None
-    return min(items, key=lambda i: (not i.is_anchor, i.created_at, str(i.asset_id))).outfit
+    return min(looks, key=lambda i: (i.created_at, str(i.asset_id))).outfit
 
 
 def outfits_of(entity: MentionedEntity) -> list[str | None]:
