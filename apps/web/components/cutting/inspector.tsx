@@ -43,7 +43,9 @@ import {
 } from "@/lib/film-edit";
 import { PLAIN, isPlain } from "@/lib/grade";
 import { cn } from "@/lib/utils";
+import type { Matched } from "@/lib/colour-match";
 import { useDesk } from "./desk-context";
+import { MatchColours } from "./match-colours";
 import { Slide } from "./slide";
 
 export const JOINS: { value: JoinKind; label: string; hint: string }[] = [
@@ -204,8 +206,9 @@ function Length({ frames, onChange }: { frames: number; onChange: (frames: numbe
 /** What can be done with what is picked. */
 export function Inspector() {
   const { edit, picked } = useDesk();
+  const [match, setMatch] = useState<Matched | null>(null);
   const piece = picked?.list === "pieces" && edit.pieces.find((p) => p.id === picked.id);
-  if (piece) return <PiecePanel key={piece.id} piece={piece} />;
+  if (piece) return <PiecePanel key={piece.id} piece={piece} match={match} onMatch={setMatch} />;
   const sound = picked?.list === "sounds" && edit.sounds.find((s) => s.id === picked.id);
   if (sound) return <SoundPanel key={sound.id} sound={sound} />;
   const title = picked?.list === "titles" && edit.titles.find((t) => t.id === picked.id);
@@ -221,7 +224,15 @@ function Panel({ name, children, testId }: { name: string; children: ReactNode; 
   );
 }
 
-function PiecePanel({ piece }: { piece: Piece }) {
+function PiecePanel({
+  piece,
+  match,
+  onMatch,
+}: {
+  piece: Piece;
+  match: Matched | null;
+  onMatch: (next: Matched) => void;
+}) {
   const desk = useDesk();
   const { edit, editable, table, lengths, change, settle, pick, episodeId, player } = desk;
   const index = edit.pieces.indexOf(piece);
@@ -547,6 +558,7 @@ function PiecePanel({ piece }: { piece: Piece }) {
               )
             }
           >
+            <MatchColours piece={piece} last={match} onMatch={onMatch} />
             {GRADES.map((g) => (
               <Slide
                 key={g.key}

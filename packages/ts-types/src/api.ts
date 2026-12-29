@@ -5898,6 +5898,7 @@ export interface components {
              * @description What is kept of a clip once its gesture is over
              */
             hold_s: number;
+            match: components["schemas"]["MatchConfig"];
             /** Max S */
             max_s: number;
             /** Overlap S */
@@ -5914,6 +5915,12 @@ export interface components {
             id: string;
             /** Key */
             key: string;
+            /**
+             * Place Id
+             * Format: uuid
+             * @description Where it happens: one light for the shots there
+             */
+            place_id: string;
             /**
              * Seconds
              * @description The length the storyboard gave it
@@ -9020,6 +9027,25 @@ export interface components {
              * @default 0
              */
             z: number;
+        };
+        /**
+         * MatchConfig
+         * @description Bringing the colours of a shot to those of another (TM-06): how much of it at first, and
+         *     how far each setting may go. A night is not made into a day.
+         */
+        MatchConfig: {
+            /** Contrast */
+            contrast: number;
+            /** Exposure */
+            exposure: number;
+            /** Saturation */
+            saturation: number;
+            /** Strength */
+            strength: number;
+            /** Tint */
+            tint: number;
+            /** Warmth */
+            warmth: number;
         };
         /** MentionOut */
         MentionOut: {

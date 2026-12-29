@@ -95,6 +95,9 @@ post:
     duck_db: -12 # a music while somebody speaks
     duck_ramp_s: 0.25
     duck_gap_s: 0.6 # between two lines closer than that, the music does not come back
+    # The colours of a shot brought to those of another (TM-06): how much of it at first, then how
+    # far each setting may go, à calibrer.
+    match: { strength: 0.6, exposure: 0.6, contrast: 0.4, saturation: 0.5, warmth: 0.8, tint: 0.6 }
   working: { short_side_px: 720, preset: ultrafast, crf: 12 } # the pieces, before the files
   loudness: { target_lufs: -14, peak_dbtp: -1, range_lu: 11 } # usual on the platforms
   captions:

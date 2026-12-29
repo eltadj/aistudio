@@ -79,12 +79,14 @@ const TABLE: FilmTable = {
     unit_key: `ep14.u${i + 1}`,
     id: `shot-${i + 1}`,
     key: `ep14.sh0${i + 1}`,
+    place_id: "place-1",
     description: s.shot.description,
     seconds: [6, 4, 5][i]!,
   })),
   settings: {
     ...{ max_s: 300, hold_s: 0.2, fade_s: 0.01, overlap_s: 0.25, duck_db: -12, duck_ramp_s: 0.3 },
     ...{ duck_gap_s: 0.6, frame_gap: 0.06 },
+    match: { strength: 0.6, exposure: 0.6, contrast: 0.4, saturation: 0.5, warmth: 0.8, tint: 0.6 },
     captions: CAPTIONS,
   },
 };

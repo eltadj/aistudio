@@ -3,6 +3,7 @@
  * is. Made in the browser from the files the player reads, one after the other, once each.
  */
 import { useEffect, useState } from "react";
+import type { Piece } from "./film";
 import type { FilmFiles } from "./film-player";
 import { SAMPLE_RATE } from "./film-player";
 import { peaks } from "./stretch";
@@ -10,8 +11,20 @@ import { peaks } from "./stretch";
 /** Images a second, and their height in pixels. */
 export const STILLS_PER_S = 2;
 const HEIGHT = 96;
+/** Images looked at to know the colours of a piece, and their size in pixels. */
+const LOOKED_AT = 12;
+const SMALL = 48;
 /** Points a second of a drawn sound. */
 export const WAVE_PER_S = 50;
+
+/** Which of the `count` drawings of its clip a piece shows, a few of them all along. */
+export function stillsOf(piece: Piece, fps: number, count: number): number[] {
+  const at = (frame: number) => Math.min(Math.round((frame / fps) * STILLS_PER_S), count - 1);
+  const from = at(piece.start);
+  const seen = Math.max(at(piece.start + piece.frames * piece.speed) - from, 0) + 1;
+  const wanted = Math.min(seen, LOOKED_AT);
+  return Array.from({ length: wanted }, (_, n) => from + Math.floor((n * seen) / wanted));
+}
 
 export class FilmDrawings {
   private readonly stills = new Map<string, Promise<string[]>>();
@@ -60,6 +73,30 @@ export class FilmDrawings {
     } finally {
       video.removeAttribute("src");
     }
+  }
+
+  /** A few images of a piece as its file has them, small: red, green, blue and alpha. */
+  async pixels(piece: Piece, fps: number): Promise<Uint8ClampedArray[]> {
+    if (!piece.asset_id || piece.kind === "colour") return [];
+    let seen = [""];
+    if (piece.kind === "image") seen = [await this.files.url(piece.asset_id)];
+    else {
+      const stills = await this.clip(piece.asset_id);
+      if (stills.length === 0) return [];
+      seen = stillsOf(piece, fps, stills.length).map((n) => stills[n]!);
+    }
+    return Promise.all(
+      seen.map(async (src) => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = SMALL;
+        const pen = canvas.getContext("2d", { willReadFrequently: true })!;
+        pen.drawImage(image, 0, 0, SMALL, SMALL);
+        return pen.getImageData(0, 0, SMALL, SMALL).data;
+      }),
+    );
   }
 
   /** From 0 to 1, `WAVE_PER_S` a second; empty: no sound. */

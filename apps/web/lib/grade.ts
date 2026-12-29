@@ -1,11 +1,11 @@
 /**
  * The colours of a piece as one matrix (ADR 0026, TM-06), the mirror of
- * `studio_core/post/grade.py`: the browser gives it to an SVG filter, the server to FFmpeg.
+ * `studio_core/post/grade.py`: the browser gives it to its drawing (`film-screen.ts`), the server to FFmpeg.
  */
 import type { Grade } from "./film";
 
-const BALANCE = 0.2;
-const LUMA = [0.2126, 0.7152, 0.0722] as const;
+export const BALANCE = 0.2;
+export const LUMA = [0.2126, 0.7152, 0.0722] as const;
 
 export const PLAIN: Grade = {
   ir_version: "1",

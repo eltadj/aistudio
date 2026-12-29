@@ -81,6 +81,7 @@ def _out(table: Table, deps: StudioDeps) -> FilmEditOut:
                 id=i,
                 key=shot.shot_id,
                 unit_key=k.unit.key,
+                place_id=shot.location.entity_id,
                 description=shot.description,
                 seconds=shot.duration_s,
             )
@@ -94,6 +95,7 @@ def _out(table: Table, deps: StudioDeps) -> FilmEditOut:
             duck_db=post.table.duck_db,
             duck_ramp_s=post.table.duck_ramp_s,
             duck_gap_s=post.table.duck_gap_s,
+            match=post.table.match,
             frame_gap=deps.assets_config.media.frame_gap,
             captions=post.captions,
         ),

@@ -5499,6 +5499,9 @@
             "title": "Hold S",
             "type": "number"
           },
+          "match": {
+            "$ref": "#/components/schemas/MatchConfig"
+          },
           "max_s": {
             "title": "Max S",
             "type": "number"
@@ -5517,6 +5520,7 @@
           "duck_ramp_s",
           "duck_gap_s",
           "frame_gap",
+          "match",
           "captions"
         ],
         "title": "EditSettingsOut",
@@ -5537,6 +5541,12 @@
             "title": "Key",
             "type": "string"
           },
+          "place_id": {
+            "description": "Where it happens: one light for the shots there",
+            "format": "uuid",
+            "title": "Place Id",
+            "type": "string"
+          },
           "seconds": {
             "description": "The length the storyboard gave it",
             "title": "Seconds",
@@ -5551,6 +5561,7 @@
           "id",
           "key",
           "unit_key",
+          "place_id",
           "description",
           "seconds"
         ],
@@ -12827,6 +12838,58 @@
           "name"
         ],
         "title": "Mark",
+        "type": "object"
+      },
+      "MatchConfig": {
+        "additionalProperties": false,
+        "description": "Bringing the colours of a shot to those of another (TM-06): how much of it at first, and\nhow far each setting may go. A night is not made into a day.",
+        "properties": {
+          "contrast": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Contrast",
+            "type": "number"
+          },
+          "exposure": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Exposure",
+            "type": "number"
+          },
+          "saturation": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Saturation",
+            "type": "number"
+          },
+          "strength": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Strength",
+            "type": "number"
+          },
+          "tint": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Tint",
+            "type": "number"
+          },
+          "warmth": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Warmth",
+            "type": "number"
+          }
+        },
+        "required": [
+          "strength",
+          "exposure",
+          "contrast",
+          "saturation",
+          "warmth",
+          "tint"
+        ],
+        "title": "MatchConfig",
         "type": "object"
       },
       "MentionOut": {

@@ -117,6 +117,10 @@ export function CuttingDesk({
     },
     [editable, settings, setHistory],
   );
+  const adjust = useCallback<Desk["adjust"]>(
+    (next, gesture) => editable && setHistory((h) => step(h, next(h.now), gesture ?? null)),
+    [editable, setHistory],
+  );
   const settle = useCallback(() => setHistory((h) => ({ ...h, gesture: null })), [setHistory]);
   const add = useCallback<Desk["add"]>(
     (what, frame) => {
@@ -248,7 +252,7 @@ export function CuttingDesk({
 
   const desk: Desk = {
     ...{ episodeId, table, edit, editable, lengths, said, assets, picked, pick, change, settle },
-    ...{ add, carry, carried, magnet, player, drawings, srcOf },
+    ...{ adjust, add, carry, carried, magnet, player, drawings, srcOf },
   };
   return (
     <DeskProvider value={desk}>

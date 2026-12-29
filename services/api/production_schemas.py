@@ -21,7 +21,7 @@ from services.api.schemas import (
 )
 from studio_core.assets.capsules import CapsuleStatus
 from studio_core.compiler.references import UnitReferencePlan
-from studio_core.config import CaptionsConfig
+from studio_core.config import CaptionsConfig, MatchConfig
 from studio_core.db import models
 from studio_core.ir.continuity import ContinuityNote, ContinuitySheet
 from studio_core.ir.edit import FilmEdit
@@ -943,6 +943,7 @@ class EditShotOut(BaseModel):
     id: UUID
     key: str
     unit_key: str
+    place_id: UUID = Field(description="Where it happens: one light for the shots there")
     description: str
     seconds: float = Field(description="The length the storyboard gave it")
 
@@ -965,6 +966,7 @@ class EditSettingsOut(BaseModel):
     duck_ramp_s: float
     duck_gap_s: float
     frame_gap: float
+    match: MatchConfig
     captions: CaptionsConfig
 
 

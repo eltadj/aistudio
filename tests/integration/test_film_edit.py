@@ -61,6 +61,10 @@ async def test_a_person_makes_the_montage(desk: Desk) -> None:
     assert [(t["number"], t["kept"]) for t in first["takes"]] == [(1, True), (1, True)]
     [said] = first["takes"][1]["said"]
     assert " ".join(w["text"] for row in said["rows"] for w in row) == "Ma chaussette !"
+    # Colours are brought together place by place, no further than the configuration says.
+    assert len({s["place_id"] for s in first["shots"]}) == 1
+    config = desk.deps.production
+    assert config and first["settings"]["match"] == config.post.table.match.model_dump()
 
     # The first shot loses its beginning, the second one comes first, slower, with a title and a
     # music under them.

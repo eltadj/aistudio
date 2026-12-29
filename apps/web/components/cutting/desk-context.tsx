@@ -33,6 +33,8 @@ export interface Desk {
   pick: (picked: Picked | null) => void;
   /** Another montage; `gesture`: what one movement of the hand changes is one step back. */
   change: (next: FilmEdit, gesture?: string) => void;
+  /** The same, on the montage as it is when this ends: what takes a moment to work out. */
+  adjust: (next: (edit: FilmEdit) => FilmEdit, gesture?: string) => void;
   /** The movement is over. */
   settle: () => void;
   /** Adds something at `frame`, else where the film is. */

@@ -145,6 +145,28 @@ test("a person makes the montage, and the film is the one they made", async ({ p
   await page.getByTestId("redo").click();
   expect(await pieces(page)).toEqual(carried);
 
+  // ----- the colours of a shot brought to those of the one before it, as much as wanted
+  await all.nth(1).click();
+  await like(page, clips[0]!);
+  await page.getByTestId("match-near").click();
+  await expect(page.getByTestId("match-note")).toContainText("Accordé à", { timeout: 20_000 });
+  await expect(page.getByTestId("match-strength")).toHaveValue("0.6");
+  const apart = (a: RGB, b: RGB) => Math.hypot(...a.map((v, n) => v - b[n]!));
+  await expect
+    .poll(async () => apart(await onScreen(page), clips[1]!) / apart(clips[0]!, clips[1]!))
+    .toBeLessThan(0.95); // two colours far apart: it stops before the end
+  await page.getByTestId("match-strength").fill("0");
+  await like(page, clips[0]!);
+  await page.getByTestId("match-strength").fill("0.6");
+  await expect.poll(async () => apart(await onScreen(page), clips[0]!)).toBeGreaterThan(15);
+  const matched = await onScreen(page);
+  // The other way round: the shots of the place follow this one, and that is taken back.
+  await page.getByTestId("match-place").click();
+  await expect(page.getByTestId("match-note")).toContainText("à celui-ci", { timeout: 20_000 });
+  await page.getByTestId("undo").click();
+  await expect(page.getByTestId("match-note")).toHaveCount(0);
+  await page.getByTestId("ruler").click({ position: { x: 3, y: 8 } });
+
   // ----- an image, a sound and a title of their own
   await page.getByRole("tab", { name: "Médias" }).click();
   const RED: RGB = [200, 30, 40];
@@ -211,7 +233,7 @@ test("a person makes the montage, and the film is the one they made", async ({ p
     (await videoFrame(page, bytes, film.cuts[n]!.start_s + film.cuts[n]!.seconds / 2)).centre;
   expect(closeTo(await at(0), RED, 12), String(await at(0))).toBe(true);
   expect(closeTo(await at(1), clips[1]!, 14), String(await at(1))).toBe(true);
-  expect(closeTo(await at(2), clips[0]!, 14), String(await at(2))).toBe(true);
+  expect(closeTo(await at(2), matched, 14), `${await at(2)} for ${matched}`).toBe(true);
   await expect(watched).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("cut")).toHaveCount(made.length);
   await page.screenshot({ path: info.outputPath("film.png") });

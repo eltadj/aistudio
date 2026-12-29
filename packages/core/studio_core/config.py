@@ -1071,6 +1071,20 @@ class ProfilesConfig(BaseModel):
     review_proxy: ProfileConfig
 
 
+class MatchConfig(BaseModel):
+    """Bringing the colours of a shot to those of another (TM-06): how much of it at first, and
+    how far each setting may go. A night is not made into a day."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    strength: float = Field(gt=0, le=1)
+    exposure: float = Field(ge=0, le=1)
+    contrast: float = Field(ge=0, le=1)
+    saturation: float = Field(ge=0, le=1)
+    warmth: float = Field(ge=0, le=1)
+    tint: float = Field(ge=0, le=1)
+
+
 class TableConfig(BaseModel):
     """What a person's montage is made with (ADR 0026)."""
 
@@ -1081,6 +1095,7 @@ class TableConfig(BaseModel):
     duck_db: float = Field(ge=-60, le=0)  # a music while somebody speaks
     duck_ramp_s: float = Field(gt=0, le=2)
     duck_gap_s: float = Field(ge=0, le=5)  # two lines closer than that: it does not come back
+    match: MatchConfig
 
 
 class PostConfig(BaseModel):
