@@ -8074,6 +8074,10 @@
             "title": "Editable",
             "type": "boolean"
           },
+          "film": {
+            "$ref": "#/components/schemas/FilmEdit",
+            "description": "The one the episode has now"
+          },
           "in_use": {
             "description": "The last version put in use; 0: none",
             "title": "In Use",
@@ -8140,6 +8144,7 @@
           "aspect",
           "edit",
           "automatic",
+          "film",
           "revision",
           "changed",
           "in_use",

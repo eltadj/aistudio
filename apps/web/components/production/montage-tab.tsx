@@ -1,6 +1,7 @@
 "use client";
 
-import { Clapperboard, Flame, LoaderCircle, RefreshCw } from "lucide-react";
+import { Clapperboard, Flame, LoaderCircle, RefreshCw, Scissors } from "lucide-react";
+import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useScreenContext } from "@/components/selection-provider";
 import { Thumb } from "@/components/studio/thumb";
@@ -19,6 +20,9 @@ import {
   seconds,
   shotNumber,
   shotsLabel,
+  cutName,
+  cuttingHref,
+  isShot,
   theClip,
 } from "@/lib/episode";
 import {
@@ -51,6 +55,7 @@ export function MontageView({
   onCut,
   goTo = null,
   actions,
+  table,
   srcOf = assetContentUrl,
 }: {
   montage: Montage;
@@ -65,6 +70,8 @@ export function MontageView({
   /** An instant of the film to show, in seconds; another object asks for it again. */
   goTo?: { atS: number } | null;
   actions?: ReactNode;
+  /** The way to the editing table. */
+  table?: ReactNode;
   srcOf?: (assetId: string) => string;
 }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -72,9 +79,9 @@ export function MontageView({
   useEffect(() => () => release.current?.(), []);
   const film = montage.openings.find((o) => o.key === opening)?.preview ?? null;
   const planned = new Map(shots.map((s) => [s.id, s]));
-  const shot = cut ? planned.get(cut.shot_id) : undefined;
-  const picture = (id: string) => {
-    const image = planned.get(id)?.image;
+  const shot = cut?.shot_id ? planned.get(cut.shot_id) : undefined;
+  const picture = (id: string | null) => {
+    const image = id ? planned.get(id)?.image : null;
     return image ? srcOf(image.thumbnail_asset_id ?? image.id) : null;
   };
   const follow = () => {
@@ -132,6 +139,7 @@ export function MontageView({
               {montage.seconds > 0 && `${seconds(montage.seconds)}, sous-titres compris. `}
               Le même film commence de trois façons, pour voir laquelle retient le mieux.
             </p>
+            {table && <div className="flex flex-wrap items-center gap-3 pt-3">{table}</div>}
           </div>
           <div role="radiogroup" aria-label="Ouverture" className="flex max-w-xl flex-col gap-1">
             {KEYS.map((key) => {
@@ -171,13 +179,13 @@ export function MontageView({
           </div>
           {cut && (
             <section
-              aria-label={`Plan ${shotNumber(cut.key)}`}
+              aria-label={cutName(cut)}
               data-testid="montage-shot"
               data-key={cut.key}
               className="mt-auto flex flex-col gap-2 border-t border-line pt-4"
             >
               <h3 className="text-sm font-semibold">
-                Plan {shotNumber(cut.key)}{" "}
+                {cutName(cut)}{" "}
                 <span className="font-normal text-ink-muted">· {seconds(cut.seconds)}</span>
               </h3>
               {shot?.shot.description && (
@@ -197,11 +205,11 @@ export function MontageView({
         <section aria-label="Les plans du film" className="overflow-x-auto pb-1">
           <ol className="flex min-w-full gap-1">
             {montage.cuts.map((c) => {
-              const here = c.shot_id === cut?.shot_id;
-              const strong = c.shot_id === montage.moment_shot_id;
+              const here = c.start_s === cut?.start_s;
+              const strong = isShot(c) && c.shot_id === montage.moment_shot_id;
               return (
                 <li
-                  key={c.shot_id}
+                  key={c.start_s}
                   style={{ flexGrow: c.seconds, flexBasis: 0 }}
                   className="min-w-24"
                 >
@@ -225,14 +233,14 @@ export function MontageView({
                     <Thumb
                       src={picture(c.shot_id)}
                       alt=""
-                      seed={c.shot_id}
+                      seed={c.shot_id ?? String(c.start_s)}
                       ratio={aspect}
-                      label={String(shotNumber(c.key))}
+                      label={isShot(c) ? String(shotNumber(c.key)) : "+"}
                       className="w-9 shrink-0"
                     />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="flex items-center gap-1 font-medium">
-                        Plan {shotNumber(c.key)}
+                        {cutName(c)}
                         {strong && (
                           <>
                             <Flame
@@ -266,11 +274,11 @@ export function MontageTab({ episode }: { episode: Episode }) {
   const setMoment = useSetMoment(episode.id);
   const decide = useDecideGate(episode.id);
   const [opening, setOpening] = useState<OpeningKey>("direct");
-  const [at, setAt] = useState<string | null>(null);
+  const [at, setAt] = useState<number | null>(null);
   const [goTo, setGoTo] = useState<{ atS: number } | null>(null);
   const continuity = useContinuity(episode.id);
   const montage = query.data;
-  const cut = montage?.cuts.find((c) => c.shot_id === at) ?? montage?.cuts[0] ?? null;
+  const cut = montage?.cuts.find((c) => c.start_s === at) ?? montage?.cuts[0] ?? null;
   const shots = board.data?.shots ?? [];
   const shot = shots.find((s) => s.id === cut?.shot_id);
   useScreenContext(shot ? [shotSelection(shot)] : []);
@@ -303,7 +311,7 @@ export function MontageTab({ episode }: { episode: Episode }) {
       key="check"
       episode={episode}
       continuity={continuity.data}
-      cuts={montage.cuts}
+      cuts={montage.cuts.filter(isShot)}
       onShow={({ shotId, atS }) => {
         const shown = montage.cuts.find((c) => c.shot_id === shotId);
         setGoTo({ atS: atS ?? (shown ? shown.start_s + 0.5 / montage.fps : 0) });
@@ -327,10 +335,30 @@ export function MontageTab({ episode }: { episode: Episode }) {
         opening={opening}
         onOpening={setOpening}
         cut={cut}
-        onCut={(next) => setAt(next?.shot_id ?? null)}
+        onCut={(next) => setAt(next?.start_s ?? null)}
         goTo={goTo}
+        table={
+          montage.editable && (
+            <>
+              <Button asChild variant="outline">
+                <Link href={cuttingHref(episode.id)} data-testid="open-table">
+                  <Scissors aria-hidden="true" />
+                  Ouvrir la table de montage
+                </Link>
+              </Button>
+              <p className="text-xs text-ink-muted" data-testid="montage-version">
+                {montage.version ? `Votre montage, version ${montage.version}.` : ""}
+                {montage.draft ? " Des changements vous attendent sur la table." : ""}
+                {!montage.version &&
+                  !montage.draft &&
+                  "Coupez, rallongez, ajoutez : tout se change, et c’est gratuit."}
+              </p>
+            </>
+          )
+        }
         actions={
           cut &&
+          isShot(cut) &&
           !isClosed(episode) && (
             <>
               {strong ? (

@@ -972,6 +972,7 @@ class FilmEditOut(BaseModel):
     aspect: str
     edit: FilmEdit
     automatic: FilmEdit = Field(description="The montage the studio makes by itself")
+    film: FilmEdit = Field(description="The one the episode has now")
     revision: int = Field(description="Of the draft, to send back when saving; 0: no draft")
     changed: bool = Field(description="It is not the film of the episode")
     in_use: int = Field(description="The last version put in use; 0: none")

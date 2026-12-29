@@ -41,6 +41,7 @@ def _out(table: Table, deps: StudioDeps) -> FilmEditOut:
         aspect=table.plan.aspect,
         edit=table.edit,
         automatic=table.automatic,
+        film=table.film,
         revision=table.revision,
         changed=table.changed,
         in_use=table.in_use,

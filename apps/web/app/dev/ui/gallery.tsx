@@ -46,6 +46,7 @@ import {
   ShotTakesDemo,
 } from "./production-demo";
 import { ContinuityDemo } from "./continuity-demo";
+import { CuttingTableDemo } from "./cutting-demo";
 import { ReviewDemo } from "./review-demo";
 import { ChatCardStatesDemo, ChatConversationDemo } from "./chat-demo";
 import { StudioModelDemo, VideoModelDemo } from "./studio-model-demo";
@@ -936,6 +937,14 @@ export function Gallery() {
         note="Le film avec ses trois ouvertures, dont une en préparation, ses plans à leur durée, le plan à l’écran et ce qu’on peut en faire ; le premier assemblage."
       >
         <EpisodeMontageDemo />
+      </Section>
+
+      <Section
+        id="cutting-table"
+        title="Épisode : table de montage"
+        note="Le film dans les mains de la personne : ce qu’on peut ajouter, le film tel qu’il est monté, les réglages de ce qui est choisi, et la frise. Quatre morceaux dont un fond uni, un fondu, un titre ; au-dessus, ce que dit l’enregistrement."
+      >
+        <CuttingTableDemo />
       </Section>
 
       <Section

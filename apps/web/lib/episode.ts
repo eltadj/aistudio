@@ -533,6 +533,17 @@ export function filmOffset(montage: Pick<Montage, "opening_s">, opening: Opening
   return opening === "moment" ? montage.opening_s : 0;
 }
 
+/** A piece of the film that shows a shot of the storyboard. */
+export type ShotCut = MontageCut & { shot_id: string };
+export const isShot = (cut: MontageCut): cut is ShotCut => cut.shot_id !== null;
+
+/** « Plan 4 », or what a person put between two of them. */
+export const cutName = (cut: MontageCut) =>
+  isShot(cut) ? `Plan ${shotNumber(cut.key)}` : "Ajout au film";
+
+/** The page where the film is cut (ADR 0026). */
+export const cuttingHref = (episodeId: string) => `/e/${episodeId}/montage`;
+
 /** The shot on screen at `time` in the file of an opening. */
 export function cutAt(
   montage: Pick<Montage, "cuts" | "opening_s" | "moment_shot_id">,

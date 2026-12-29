@@ -70,6 +70,7 @@ class Table:
     plan: MontagePlan
     edit: FilmEdit  # what is on the table
     automatic: FilmEdit  # the montage the studio makes by itself
+    film: FilmEdit  # the montage in use
     revision: int  # of the draft; 0: there is none
     changed: bool  # it is not the film of the episode
     in_use: int  # the version that is; 0: the studio's own
@@ -115,6 +116,7 @@ class FilmEdits:
             plan=plan,
             edit=edit,
             automatic=automatic,
+            film=used,
             revision=draft.revision if draft else 0,
             changed=without_ids(edit) != without_ids(used),
             in_use=max(rows, default=0),

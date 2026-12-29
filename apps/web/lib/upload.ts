@@ -12,17 +12,27 @@ export async function sha256Hex(data: Blob | ArrayBuffer): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** When the browser does not say. */
+const MIMES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  flac: "audio/flac",
+};
+
 /** Mime of a file; the API derives the asset's kind from it. */
 export function fileMime(file: Pick<File, "type" | "name">): string {
   if (file.type) return file.type;
-  const ext = file.name.split(".").pop()?.toLowerCase();
-  return ext === "png"
-    ? "image/png"
-    : ext === "jpg" || ext === "jpeg"
-      ? "image/jpeg"
-      : ext === "webp"
-        ? "image/webp"
-        : "application/octet-stream";
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  return MIMES[ext] ?? "application/octet-stream";
 }
 
 function key(): { "Idempotency-Key": string } {

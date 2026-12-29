@@ -45,6 +45,7 @@ const SECTIONS = [
   "episode-repairs",
   "shot-takes",
   "episode-montage",
+  "cutting-table",
   "episode-export",
   "start-form",
   "home",
@@ -103,6 +104,7 @@ for (const id of SECTIONS) {
       id === "shot-takes" ||
       id === "publications" ||
       id === "send" ||
+      id === "cutting-table" ||
       id.startsWith("episode") ||
       id.startsWith("journey-") ||
       id.startsWith("capsule-")
@@ -121,8 +123,9 @@ for (const id of SECTIONS) {
     // What the graphics card draws is not the same on every machine: its place is.
     const drawn = page.getByTestId(`section-${id}`).locator("canvas[data-engine]");
     if (id === "stage") await expect(drawn).toHaveCount(2);
+    const film = page.getByTestId(`section-${id}`).getByTestId("film-screen").locator("canvas");
     await expect(page.getByTestId(`section-${id}`)).toHaveScreenshot(`${id}.png`, {
-      mask: id === "stage" ? [drawn] : [],
+      mask: id === "stage" ? [drawn] : id === "cutting-table" ? [film] : [],
     });
   });
 }

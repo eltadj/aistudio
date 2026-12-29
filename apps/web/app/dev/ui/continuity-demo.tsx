@@ -11,6 +11,7 @@ import {
 import { FilmCheck } from "@/components/production/film-check";
 import { Button } from "@/components/ui/button";
 import type { Continuity, ContinuityNote, ContinuitySheet } from "@/lib/continuity";
+import { isShot } from "@/lib/episode";
 import { DRAWN, EPISODE, MONTAGE } from "./production-demo";
 
 const noop = () => {};
@@ -240,7 +241,7 @@ export function ContinuityDemo() {
     <FilmCheck
       episode={{ ...EPISODE, status, waits }}
       continuity={{ ...base, notes: [], film, ...more }}
-      cuts={MONTAGE.cuts}
+      cuts={MONTAGE.cuts.filter(isShot)}
       onShow={noop}
     />
   );

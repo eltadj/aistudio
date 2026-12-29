@@ -86,11 +86,13 @@ async def test_a_person_makes_the_montage(desk: Desk) -> None:
     assert (now["draft"], now["version"], now["openings"]) == (True, 0, before["openings"])
     again = await table(desk)
     assert (again["revision"], again["changed"]) == (1, True)
+    assert again["film"] == first["film"]
     assert again["edit"]["pieces"][0]["speed"] == 0.5
     assert [a["id"] for a in again["media"]] == [music]
 
     used = await desk.ok("POST", "/episodes/{id}/film-edit/use", revision=1)
     assert (used["in_use"], used["revision"], used["changed"]) == (1, 0, False)
+    assert used["film"] == used["edit"]
     assert (await desk.ok("GET", "/episodes/{id}"))["doing"] == "assembly"
     now = await desk.play()
     # A person made it: nobody is paid to watch it again.

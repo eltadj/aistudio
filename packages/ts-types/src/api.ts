@@ -6983,6 +6983,8 @@ export interface components {
             edit: components["schemas"]["FilmEdit"];
             /** Editable */
             editable: boolean;
+            /** @description The one the episode has now */
+            film: components["schemas"]["FilmEdit"];
             /**
              * In Use
              * @description The last version put in use; 0: none

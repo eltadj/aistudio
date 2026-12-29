@@ -1,6 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 import { E2E_ALLOWED_EMAIL } from "../playwright.config";
-import { castUniverse, episodeAt, get, post } from "./episodes";
+import { castUniverse, episodeAt, filmed, get, post } from "./episodes";
 import { login } from "./helpers";
 
 // ST-44: who wears what is settled before anything is drawn. Clothes no approved image shows stop
@@ -178,37 +178,3 @@ test("a film that contradicts itself is not published until a shot is filmed aga
   await expect(page.getByTestId("film-agrees")).toBeVisible({ timeout: 120_000 });
   await expect(page.getByTestId("episode-action")).toContainText("publier", { timeout: 60_000 });
 });
-
-/** Every take to look at is kept as it arrives, until the film can be put together. */
-async function keep(page: Page, id: string) {
-  type Clips = { clips: { takes: { id: string; status: string }[] }[] };
-  await expect
-    .poll(
-      async () => {
-        const { clips } = await get<Clips>(page, `/episodes/${id}/clips`);
-        const ready = clips.flatMap((c) => c.takes).filter((t) => t.status === "needs_review");
-        for (const take of ready) {
-          await post(page, "/reviews", { item_type: "take", item_id: take.id, verdict: "accept" });
-        }
-        return (await get<{ status: string }>(page, `/episodes/${id}`)).status;
-      },
-      { timeout: 120_000 },
-    )
-    .toBe("final_review");
-}
-
-/** From the storyboard to a film whose every clip is kept. */
-async function filmed(page: Page, id: string) {
-  const until = (waits: string) =>
-    expect
-      .poll(async () => (await get<{ waits: string }>(page, `/episodes/${id}`)).waits, {
-        timeout: 120_000,
-      })
-      .toBe(waits);
-  await post(page, `/episodes/${id}/steps/storyboard`, { confirm_usd: 50 });
-  await until("animatic_gate");
-  await post(page, `/episodes/${id}/gates/animatic`, { decision: "approve", confirm_usd: 50 });
-  await until("clips");
-  await post(page, `/episodes/${id}/steps/clips`, { confirm_usd: 50 });
-  await keep(page, id);
-}

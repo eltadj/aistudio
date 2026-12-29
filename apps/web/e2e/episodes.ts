@@ -120,3 +120,37 @@ export async function castUniverse(page: Page, name: string) {
   for (const made of [lighthouse, zoe]) await post(page, `/change-sets/${made.change}/approve`);
   return { id, slug, images, zoe: zoe.entity };
 }
+
+/** Every take to look at is kept as it arrives, until the film can be put together. */
+export async function keep(page: Page, id: string) {
+  type Clips = { clips: { takes: { id: string; status: string }[] }[] };
+  await expect
+    .poll(
+      async () => {
+        const { clips } = await get<Clips>(page, `/episodes/${id}/clips`);
+        const ready = clips.flatMap((c) => c.takes).filter((t) => t.status === "needs_review");
+        for (const take of ready) {
+          await post(page, "/reviews", { item_type: "take", item_id: take.id, verdict: "accept" });
+        }
+        return (await get<{ status: string }>(page, `/episodes/${id}`)).status;
+      },
+      { timeout: 120_000 },
+    )
+    .toBe("final_review");
+}
+
+/** From the storyboard to a film whose every clip is kept. */
+export async function filmed(page: Page, id: string) {
+  const until = (waits: string) =>
+    expect
+      .poll(async () => (await get<{ waits: string }>(page, `/episodes/${id}`)).waits, {
+        timeout: 120_000,
+      })
+      .toBe(waits);
+  await post(page, `/episodes/${id}/steps/storyboard`, { confirm_usd: 50 });
+  await until("animatic_gate");
+  await post(page, `/episodes/${id}/gates/animatic`, { decision: "approve", confirm_usd: 50 });
+  await until("clips");
+  await post(page, `/episodes/${id}/steps/clips`, { confirm_usd: 50 });
+  await keep(page, id);
+}

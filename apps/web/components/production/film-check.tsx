@@ -4,7 +4,7 @@ import { CircleCheck, ScanEye } from "lucide-react";
 import { PaidButton } from "@/components/lab/paid-button";
 import { Button } from "@/components/ui/button";
 import { type Continuity, type ContinuityNote, filmedAgain } from "@/lib/continuity";
-import { type Episode, type MontageCut, isClosed, shotNumber } from "@/lib/episode";
+import { type Episode, type ShotCut, isClosed, shotNumber } from "@/lib/episode";
 import {
   useContinuityEdit,
   useDecideGate,
@@ -28,7 +28,7 @@ export function FilmCheck({
 }: {
   episode: Episode;
   continuity: Continuity | undefined;
-  cuts: readonly MontageCut[];
+  cuts: readonly ShotCut[];
   /** The film goes to the instant a remark speaks of, or to a shot. */
   onShow: (at: { shotId?: string; atS?: number }) => void;
 }) {
