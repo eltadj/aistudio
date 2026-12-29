@@ -96,6 +96,7 @@ class Kept:
     clip: models.Asset
     shots: tuple[tuple[UUID, ShotIR], ...]
     cuts: tuple[float, ...] = ()  # when each shot starts, as the checks of the clip read it
+    action_end_s: float | None = None  # when the gesture of its last shot is over, if any
 
     def lines(self) -> list[DialogueLine]:
         return [line for _, shot in self.shots for line in shot.dialogue]
@@ -217,7 +218,13 @@ class MontageService:
             shots = tuple(zip(unit.shot_ids, ir.shots, strict=True))
             cuts = await takes.cuts(take, unit.shot_ids)
             found.append(Kept(unit, take, clip, shots, cuts))
-        return found, bool(units) and len(found) == len(units)
+        whole = bool(units) and len(found) == len(units)
+        return await self._until(s, found), whole
+
+    async def _until(self, s: AsyncSession, clips: Sequence[Kept]) -> list[Kept]:
+        """The same clips, with the moment the gesture of their last shot is over."""
+        ends = await self.deps.takes(s).action_ends([k.take.id for k in clips])
+        return [replace(k, action_end_s=ends.get((k.take.id, k.shots[-1][0]))) for k in clips]
 
     async def plan(
         self, s: AsyncSession, episode_id: UUID, *, edited: Edited | Literal["last"] | None = "last"
@@ -249,6 +256,8 @@ class MontageService:
                         for i, shot in k.shots
                     ],
                     **({"cuts": list(k.cuts)} if k.cuts else {}),
+                    # A clip checked before this was asked keeps its montage.
+                    **({} if k.action_end_s is None else {"action": [k.action_end_s, c.hold_s]}),
                 }
                 for k in filmed
             ],
@@ -368,7 +377,7 @@ class MontageService:
             shots = tuple(zip(unit.shot_ids, ir.shots, strict=True))
             cuts = await takes.cuts(take, unit.shot_ids)
             out.append(Kept(unit, take, clips[take.id], shots, cuts))
-        return out
+        return await self._until(s, out)
 
     def _as_filmed(
         self, kept: Sequence[Kept], said: Mapping[UUID, Sequence[Spoken]] | None = None
@@ -390,10 +399,12 @@ class MontageService:
                         for i, shot in k.shots
                     ),
                     speech_end_s=max(heard, default=None),
+                    action_end_s=k.action_end_s,
                     cuts=k.cuts,
                 )
             )
-        return edit(sources, fps=self.config.fps, aspect="", tail_s=self.config.tail_s)
+        c = self.config
+        return edit(sources, fps=c.fps, aspect="", tail_s=c.tail_s, hold_s=c.hold_s)
 
     async def automatic(self, s: AsyncSession, episode_id: UUID) -> FilmEdit:
         """The studio's own montage, as something a person can change."""

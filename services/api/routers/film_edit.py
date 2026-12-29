@@ -58,6 +58,7 @@ def _out(table: Table, deps: StudioDeps) -> FilmEditOut:
                 kept=t.kept,
                 asset=AssetOut.of(t.of.clip),
                 shot_ids=[i for i, _ in t.of.shots],
+                action_end_s=t.of.action_end_s,
                 said=[
                     ChunkOut(
                         line_id=c.line_id,
@@ -87,6 +88,7 @@ def _out(table: Table, deps: StudioDeps) -> FilmEditOut:
         ],
         settings=EditSettingsOut(
             max_s=post.table.max_s,
+            hold_s=post.hold_s,
             fade_s=post.fade_ms / 1000,
             overlap_s=post.table.overlap_s,
             duck_db=post.table.duck_db,

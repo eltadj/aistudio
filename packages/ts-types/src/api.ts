@@ -5893,6 +5893,11 @@ export interface components {
             fade_s: number;
             /** Frame Gap */
             frame_gap: number;
+            /**
+             * Hold S
+             * @description What is kept of a clip once its gesture is over
+             */
+            hold_s: number;
             /** Max S */
             max_s: number;
             /** Overlap S */
@@ -5922,6 +5927,11 @@ export interface components {
          * @description A clip of the episode that can go in the film.
          */
         EditTakeOut: {
+            /**
+             * Action End S
+             * @description When the gesture of its last shot is over, as Claude saw it
+             */
+            action_end_s: number | null;
             asset: components["schemas"]["AssetOut"];
             /** Kept */
             kept: boolean;

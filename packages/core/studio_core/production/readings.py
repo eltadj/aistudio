@@ -20,7 +20,7 @@ from studio_core.perception.cuts import ShotWindow
 from studio_core.production.repairs import windows_of
 
 # Rows that say where or why, and not that something was right.
-_NOT_LOOKED_AT = ("shot", "missing", "place")
+_NOT_LOOKED_AT = ("shot", "missing", "place", "action")
 
 
 @dataclass(frozen=True)

@@ -24,6 +24,8 @@ Nothing appears, disappears, doubles or goes through something else. {% if t.she
 
 {% for line in t.shot.dialogue %}{% set voice = refs.voice_tag(line.speaker) %}{{ words.name(line.speaker) }}{% if words.opens and line.speaker not in t.on_screen %}, off screen{% endif %}{% if line.delivery %}, {{ line.delivery }}{% endif %}{% if voice %}, voice {{ voice }}{% endif %}: "{{ line.text }}"
 {% endfor %}
+{% if t.done_s is not none %}All of this is over by {{ t.done_s | seconds }}s{% if t.shot.dialogue %}, the last word said{% endif %}. From there to {{ t.end_s | seconds }}s nothing new starts: what was already moving goes on, and whoever is still stays alive, breathing and blinking.{% endif %}
+
 {% if words.opens and t.shot.dialogue %}{% if t.speaks %}The lips of whoever speaks follow every word. {% endif %}{% if t.listens %}Whoever listens keeps their mouth closed.{% endif %}{% endif %}
 
 {% endfor %}

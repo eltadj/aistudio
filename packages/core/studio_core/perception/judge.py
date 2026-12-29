@@ -25,6 +25,7 @@ from studio_core.compiler.contracts import condition_words
 from studio_core.ir.continuity import ContinuitySheet, Look
 from studio_core.ir.qc import DefectCode
 from studio_core.ir.shot import Predicate, Severity, ShotIR
+from studio_core.perception.cuts import ShotWindow
 from studio_core.perception.places import side_of
 from studio_core.stages.model import Placed
 
@@ -92,6 +93,36 @@ class JudgeAnswer(_Strict):
         "and on which side"
     )
     answers: list[Answer]
+    action_over: list[int] = Field(
+        description="One number per shot, in order: the first image where the gesture the shot "
+        "asks for is finished; the first image of the shot when no gesture has to finish; 0 when "
+        "the last image of the shot still shows it under way"
+    )
+
+
+@dataclass(frozen=True)
+class Judgement:
+    """What Claude made of a clip: an answer to each question, and when each shot has said what
+    it had to (TM-05), as image numbers."""
+
+    answers: list[Answer]
+    action_over: tuple[int, ...] = ()  # none: a clip judged before this was asked
+
+
+def ends_of_action(
+    judged: Judgement, windows: Sequence[ShotWindow], frames: Sequence[tuple[str, float]]
+) -> dict[str, float]:
+    """When the gesture of each shot is over, in seconds of the clip: the end of the shot when it
+    is still going on there. A shot without a gesture to finish is left out. `frames`: the shot
+    and the time of each image that was looked at."""
+    found: dict[str, float] = {}
+    for window, image in zip(windows, judged.action_over, strict=False):
+        times = {n: at for n, (shot, at) in enumerate(frames, start=1) if shot == window.shot_id}
+        if image == 0:
+            found[window.shot_id] = window.end_s
+        elif image in times and image != min(times):
+            found[window.shot_id] = times[image]
+    return found
 
 
 # ---------------------------------------------------------------- the questions
@@ -404,9 +435,15 @@ def questions(
     ]
 
 
-def problems(answer: JudgeAnswer, asked: Sequence[Question], images: int) -> list[str]:
+def problems(
+    answer: JudgeAnswer, asked: Sequence[Question], images: int, shots: int = 1
+) -> list[str]:
     """What is wrong with an answer: sent back to the model."""
     errors = []
+    if len(answer.action_over) != shots:
+        errors.append(f"`action_over`: one number per shot, {shots} in all")
+    if any(not 0 <= n <= images for n in answer.action_over):
+        errors.append(f"`action_over`: images go from 1 to {images}, 0 when it is not over")
     if len(answer.watched) < images:
         errors.append(f"`watched`: one line per image of the clip, {images} in all")
     numbers = [a.question for a in answer.answers]
@@ -428,9 +465,11 @@ __all__ = [
     "OF_PREDICATE",
     "Answer",
     "JudgeAnswer",
+    "Judgement",
     "Known",
     "Neighbour",
     "Question",
+    "ends_of_action",
     "problems",
     "questions",
 ]

@@ -61,6 +61,9 @@ class UnitWords:
     sharp_set: str = ""
     sheet: ContinuitySheet | None = None  # what stays the same from shot to shot (ST-45)
     carries_on: bool = False  # a film goes on: its key image says how it is drawn, not where it is
+    # How long before the end of its clip a gesture is over (TM-05); none: asked before the clip was
+    # told its own length, and not only that of its shot.
+    settle_s: float | None = None
 
     def name(self, entity: EntityRef) -> str:
         return self.names.get(entity.entity_id) or _name(entity.slug)
@@ -82,6 +85,7 @@ class TimedShot:
     speaks: bool = False  # the lips of somebody on screen are seen saying something
     listens: bool = False  # somebody else is on screen meanwhile
     sheet: SheetWords | None = None  # its line of the continuity sheet
+    done_s: float | None = None  # when its gesture is over, if the clip goes on after
 
     @property
     def on_screen(self) -> frozenset[EntityRef]:
@@ -198,11 +202,19 @@ def timeline(
             if known.get(ref.entity_id, "") != look:
                 looks.append(f"{words.name(ref)}: {look or 'back to their usual look'}")
             known[ref.entity_id] = look
+        end, done = start + shot.duration_s, None
+        if words.settle_s is not None and shot is unit.shots[-1]:
+            # A model makes whole seconds, and its shortest clip at least: what is left after the
+            # shot is the margin of the edit, not more of the action.
+            whole = max(float(unit.duration_s), end)
+            done = None if words.carries_on else min(end, max(start, whole - words.settle_s))
+            end = whole
         out.append(
             TimedShot(
                 shot=shot,
                 start_s=start,
-                end_s=start + shot.duration_s,
+                end_s=end,
+                done_s=done,
                 angle=_angle(shot),
                 looks=tuple(looks),
                 sketch=sketches.get(sketch_label(shot.shot_id), ""),

@@ -16,7 +16,7 @@ from studio_core.providers.base import DurationRange
 from tests.factories import GUS, LAUNDROMAT, MIRA, RED_SOCK, shot
 
 MUSE = DurationRange(min=4, max=30)
-CONFIG = UnitsConfig(max_shots=5)
+CONFIG = UnitsConfig(max_shots=5, settle_s=0.5)
 STREET = EntityRef(entity_id=RED_SOCK.entity_id, slug="street")
 
 
@@ -142,7 +142,7 @@ def test_the_groups_of_an_episode_hold_when_one_shot_changes() -> None:
 def test_each_shot_has_its_own_clip_but_those_filmed_together() -> None:
     """ST-37: what the studio asks for now. A clip already filmed holds the shots it was filmed
     with, however many."""
-    alone = UnitsConfig(max_shots=1)
+    alone = UnitsConfig(max_shots=1, settle_s=0.5)
     shots = [one(n, MIRA, seconds=2) for n in range(1, 6)]
     made = group_units(shots, MUSE, alone, aspect="9:16")
     assert ids(made) == [[1], [2], [3], [4], [5]] and {u.duration_s for u in made} == {4}
@@ -153,7 +153,9 @@ def test_each_shot_has_its_own_clip_but_those_filmed_together() -> None:
 def test_a_clip_lasts_what_its_model_can_make() -> None:
     """ST-51: the same shots, by another model: its own shortest clip, cut at the edit; the shots
     stay together."""
-    [unit] = group_units([one(1, MIRA, seconds=2.4)], MUSE, UnitsConfig(max_shots=1), aspect="9:16")
+    [unit] = group_units(
+        [one(1, MIRA, seconds=2.4)], MUSE, UnitsConfig(max_shots=1, settle_s=0.5), aspect="9:16"
+    )
     heygen = DurationRange(min=5, max=15)
     assert (unit.duration_s, fitted(unit, heygen).duration_s) == (4, 5)
     assert fitted(unit, heygen).shots == unit.shots

@@ -173,6 +173,7 @@ def test_committed_schema_and_types_are_up_to_date() -> None:
         "CapsuleManifest",
         "ContinuitySheet",
         "ContinuityNote",
+        "FilmEdit",
     }
     ts = (ROOT / "packages/ts-types/src/ir.ts").read_text()
     for name in (

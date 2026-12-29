@@ -30,7 +30,7 @@ framing only.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 from uuid import UUID
 
@@ -60,7 +60,9 @@ from studio_core.lab.references import (
 )
 from studio_core.ledger.projections import ActiveCondition
 
-PLANNER_VERSION = "rules-2"
+PLANNER_VERSION = "rules-3"
+# The same images, asked for with the length of the shot instead of that of the clip (TM-05).
+RULES_2 = "rules-2"
 # The storyboard's images, and the clips filmed before their key image opened them (ST-37).
 RULES_1 = "rules-1"
 TimeOfDay = Literal["dawn", "day", "dusk", "night"]
@@ -74,6 +76,16 @@ def opens_on_key_images(planner_version: str) -> bool:
     """Whether the shots of a clip planned this way open on their key image. A clip already filmed
     another way keeps its request: nothing the studio learns makes it ask for it again."""
     return planner_version != RULES_1 and not planner_version.startswith("learned-1:")
+
+
+def tells_the_length(planner_version: str) -> bool:
+    """Whether a clip planned this way is told how long it really is: the way clips are asked for
+    now. One already filmed keeps its request, which only knew the length of its shot (TM-05)."""
+    return (
+        opens_on_key_images(planner_version)
+        and planner_version != RULES_2
+        and not planner_version.startswith("learned-2:")
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,7 +173,10 @@ def plan_references(
         if framed and sketches and len(sketches) == len(unit.shots):
             alone = [*([previous] if previous is not None else []), *sketches]
             since = _since(overrides, alone, drawn_from)
-            return _on_key_images(unit, members, limits, alone, said, since, scopes or {})
+            plan = _on_key_images(unit, members, limits, alone, said, since, scopes or {})
+            # Nothing learned chose them; only how the clip is told its length is kept.
+            now = PLANNER_VERSION if tells_the_length(planner_version) else RULES_2
+            return replace(plan, planner_version=now)
     problems: list[Problem] = []
     dropped: list[str] = []
     time_on_screen: dict[UUID, float] = {}
@@ -625,6 +640,7 @@ def sources_of(
 __all__ = [
     "PLANNER_VERSION",
     "RULES_1",
+    "RULES_2",
     "TimeOfDay",
     "UnitMember",
     "UnitReferencePlan",
@@ -632,5 +648,6 @@ __all__ = [
     "plan_references",
     "seen_from",
     "sources_of",
+    "tells_the_length",
     "view_words",
 ]

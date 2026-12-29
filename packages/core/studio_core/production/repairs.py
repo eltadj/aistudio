@@ -317,7 +317,7 @@ class Repairs:
         match step.operator:
             case "regenerate_unit":
                 compiled = await compiler.compile_unit(subject.unit.id)
-                again = await compiler.renewed(compiled)
+                [again] = await compiler.renewed([compiled])
                 if again.plan.blocking:
                     raise InvalidInput("Une référence manque à ce clip", field="references")
                 spec = compiler.asked(again.spec, asked)

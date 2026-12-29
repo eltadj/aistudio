@@ -20,3 +20,5 @@ Then read your own lines one against the other, and answer every question below,
 {% for q in questions %}
 {{ q.number }}. {{ q.text }}
 {% endfor %}
+
+Last, `action_over`, one number per shot, in order: an editor cuts there, and never in the middle of a gesture. Give the first image where the gesture the shot asks for is finished: the hand has let go, the head has turned, the door is shut, the look has landed. Give the first image of the shot when no gesture has to finish: somebody walks on, breathes, the camera drifts. Give 0 when the last image of the shot still shows the gesture under way.

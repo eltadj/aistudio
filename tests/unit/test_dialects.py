@@ -297,6 +297,39 @@ def test_a_shot_alone_starts_from_its_key_image() -> None:
     assert "One single shot, no cut." in said and "The set stays sharp, never blurred." in said
 
 
+def test_a_clip_is_told_how_long_it_really_is() -> None:
+    """TM-05: a shot of 2.5 s is filmed in a clip of 4 s. What is left is the margin of the edit,
+    not half of the gesture."""
+    made = scene()
+    alone = made.model_copy(
+        update={
+            "shots": [made.shots[0].model_copy(update={"duration_s": 2.5})],
+            "shot_ids": made.shot_ids[:1],
+            "duration_s": 4,
+        }
+    )
+    now = replace(WORDS, several="", opens=True, settle_s=0.5)
+    sent = tagged([key_image(1)])
+    text = render_prompt("muse_video", alone, sent, now)
+    assert text.startswith("Shot 1, 0-4s: ")
+    assert "All of this is over by 2.5s. From there to 4s nothing new starts" in text
+    assert "Shot 1: 4 seconds, " in render_prompt("seedance", alone, sent, now)
+    # A shot as long as its clip still leaves something to cut in.
+    tight = alone.model_copy(
+        update={"shots": [alone.shots[0].model_copy(update={"duration_s": 4.0})]}
+    )
+    assert "All of this is over by 3.5s." in render_prompt("muse_video", tight, sent, now)
+    # What is left of a clip is only told its length; a clip filmed before says what it said.
+    rest = render_prompt("muse_video", alone, sent, replace(now, carries_on=True))
+    assert rest.startswith("Shot 1, 0-4s: ") and "All of this is over" not in rest
+    before = render_prompt("muse_video", alone, sent, replace(now, settle_s=None))
+    assert before.startswith("Shot 1, 0-2.5s: ") and "All of this is over" not in before
+    # Somebody speaks: the last word is said by then too. Only the last shot has the margin.
+    both = render_prompt("muse_video", scene(), sent, now)
+    assert both.count("All of this is over by") == 1
+    assert "s, the last word said. From there to" in both
+
+
 def test_a_shot_where_somebody_speaks_is_told_so_and_nothing_else_is_shown() -> None:
     """ST-43: the words that gave the clip the creator picked, on the key image and the voices."""
     made = scene()

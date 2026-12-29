@@ -73,6 +73,18 @@ def test_a_clip_is_not_cut_while_somebody_speaks() -> None:
     assert film(source("uA", 6, 2, 2, speech_end_s=5.95)).seconds == 6
 
 
+def test_a_clip_is_not_cut_in_the_middle_of_a_gesture() -> None:
+    """TM-05: a shot of two seconds in a clip of four, whose gesture is over at 2.9 s."""
+    made = edit(
+        [source("uA", 4, 2, action_end_s=2.9)], fps=24, aspect="9:16", tail_s=0.3, hold_s=0.2
+    )
+    assert made.seconds == pytest.approx(3.1, abs=1 / 24)
+    assert film(source("uA", 4, 2, action_end_s=1.2)).seconds == 2  # never shorter than asked
+    assert film(source("uA", 4, 2, action_end_s=4)).seconds == 4  # nor past the end of the clip
+    both = film(source("uA", 4, 2, action_end_s=2.5, speech_end_s=3.2))
+    assert both.seconds == pytest.approx(3.5, abs=1 / 24)
+
+
 def test_a_clip_shorter_than_asked_keeps_its_rhythm() -> None:
     made = film(source("uA", 3, 2, 4))
     assert [c.frames for c in made.cuts] == [24, 48]

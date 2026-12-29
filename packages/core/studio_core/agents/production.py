@@ -31,7 +31,7 @@ from studio_core.config import LLMConfig, ProductionAction, ProductionConfig
 from studio_core.errors import ProviderUnavailable
 from studio_core.ir.shot import ShotIR
 from studio_core.ir.story import StoryIR
-from studio_core.perception.judge import Answer, JudgeAnswer, Question, problems
+from studio_core.perception.judge import JudgeAnswer, Judgement, Question, problems
 from studio_core.providers.budget import BudgetGuard
 from studio_core.providers.llm import LLMCall, LLMClient, LLMImage, LLMUsage, cost_of
 from studio_core.settings import AgentModels
@@ -173,7 +173,7 @@ class ProductionAgents:
     # -------------------------------------------------------------- the quality control
     def judge(
         self, brief: ClipBrief, *, about: Mapping[str, Any]
-    ) -> PreparedCall[JudgeAnswer, list[Answer]]:
+    ) -> PreparedCall[JudgeAnswer, Judgement]:
         """An answer to each question about a clip. `about` goes with the call in the traces."""
         number = {shot.shot_id: n for n, shot in enumerate(brief.shots, start=1)}
         prompt = self.prompts.render(
@@ -195,10 +195,12 @@ class ProductionAgents:
             questions=brief.questions,
         )
 
-        def check(answer: JudgeAnswer) -> list[Answer]:
-            if errors := problems(answer, brief.questions, len(brief.frames)):
+        def check(answer: JudgeAnswer) -> Judgement:
+            images, shots = len(brief.frames), len(brief.shots)
+            if errors := problems(answer, brief.questions, images, shots):
                 raise CheckFailed(errors)
-            return sorted(answer.answers, key=lambda a: a.question)
+            answers = sorted(answer.answers, key=lambda a: a.question)
+            return Judgement(answers, tuple(answer.action_over))
 
         call = self._call(
             "judge_clip",

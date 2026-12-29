@@ -23,8 +23,10 @@ from studio_core.perception.identity import Look, Person, Track, assign, centroi
 from studio_core.perception.judge import (
     Answer,
     JudgeAnswer,
+    Judgement,
     Known,
     Neighbour,
+    ends_of_action,
     problems,
     questions,
 )
@@ -368,10 +370,12 @@ def test_an_answer_is_complete_or_sent_back() -> None:
         return Answer.model_validate({"question": number, **base, **more})
 
     lines = ["Mira, debout."] * 4
-    right = JudgeAnswer(watched=lines, answers=[says(q.number) for q in asked])
+    right = JudgeAnswer(watched=lines, answers=[says(q.number) for q in asked], action_over=[3])
     assert problems(right, asked, 4) == []
     wrong = JudgeAnswer(
-        watched=lines[:3], answers=[says(1, verdict="no", images=[9]), says(1), says(99)]
+        watched=lines[:3],
+        answers=[says(1, verdict="no", images=[9]), says(1), says(99)],
+        action_over=[1, 9],
     )
     said = " | ".join(problems(wrong, asked, 4))
     for part in (
@@ -381,8 +385,25 @@ def test_an_answer_is_complete_or_sent_back() -> None:
         "from 1 to 4",
         "what the images",
         "4 in",
+        "one number per shot, 1 in all",
+        "0 when it is not over",
     ):
         assert part in said
+
+
+def test_when_a_gesture_is_over() -> None:
+    """TM-05: the images Claude names become times of the clip."""
+    windows = [ShotWindow("sh01", 0, 2, True), ShotWindow("sh02", 2, 4, True)]
+    frames = [("sh01", 0.1), ("sh01", 1.0), ("sh01", 1.9), ("sh02", 2.1), ("sh02", 3.0)]
+
+    def ends(*over: int) -> dict[str, float]:
+        return ends_of_action(Judgement([], over), windows, frames)
+
+    assert ends(2, 5) == {"sh01": 1.0, "sh02": 3.0}
+    assert ends(0, 0) == {"sh01": 2, "sh02": 4}  # still under way when the shot ends
+    assert ends(1, 4) == {}  # nothing had to finish
+    assert ends(5, 2) == {}  # an image of another shot says nothing
+    assert ends() == {}  # judged before this was asked
 
 
 # ---------------------------------------------------------------- the lines (M6-04)

@@ -52,6 +52,7 @@ class Source:
     # Where each shot starts in the clip, when it was measured; none: as asked.
     cuts: tuple[float, ...] = ()
     speech_end_s: float | None = None  # the end of the last word said in it
+    action_end_s: float | None = None  # when the gesture of its last shot is over (TM-05)
 
 
 @dataclass(frozen=True)
@@ -167,8 +168,9 @@ class Timeline:
         return None
 
 
-def _bounds(source: Source, tail_s: float) -> list[float]:
-    """Where its shots start in the clip, then where the last one ends, in seconds."""
+def _bounds(source: Source, tail_s: float, hold_s: float) -> list[float]:
+    """Where its shots start in the clip, then where the last one ends, in seconds: never before
+    the length it was asked for, nor while somebody speaks, nor in the middle of a gesture."""
     lengths = [s.seconds for s in source.shots]
     planned = sum(lengths)
     if source.cuts and len(source.cuts) == len(lengths):
@@ -185,17 +187,21 @@ def _bounds(source: Source, tail_s: float) -> list[float]:
         end = at
     if source.speech_end_s is not None:
         end = max(end, source.speech_end_s + tail_s)
+    if source.action_end_s is not None:
+        end = max(end, source.action_end_s + hold_s)
     return [*starts, min(end, source.seconds)]
 
 
-def edit(sources: Sequence[Source], *, fps: int, aspect: str, tail_s: float) -> Timeline:
+def edit(
+    sources: Sequence[Source], *, fps: int, aspect: str, tail_s: float, hold_s: float = 0.0
+) -> Timeline:
     """The film: the shots of each clip, in order, each at least one image long."""
     cuts: list[Cut] = []
     for source in sources:
         most = int(source.seconds * fps + 1e-6)
         if most < len(source.shots):
             raise InvalidInput(f"le clip {source.unit_key} est trop court pour ses plans")
-        marks = [min(round(b * fps), most) for b in _bounds(source, tail_s)]
+        marks = [min(round(b * fps), most) for b in _bounds(source, tail_s, hold_s)]
         for n in range(1, len(marks)):  # a clip cut early still shows each of its shots
             marks[n] = max(marks[n], marks[n - 1] + 1)
         for shot, start, end in zip(source.shots, marks, marks[1:], strict=False):

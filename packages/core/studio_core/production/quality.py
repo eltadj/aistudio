@@ -51,7 +51,15 @@ from studio_core.perception.identity import (
     centroid,
     read_identity,
 )
-from studio_core.perception.judge import Answer, Known, Neighbour, Question, questions
+from studio_core.perception.judge import (
+    Answer,
+    Judgement,
+    Known,
+    Neighbour,
+    Question,
+    ends_of_action,
+    questions,
+)
 from studio_core.perception.places import Seat, at_fault, read_places, said_by, side_of
 from studio_core.perception.speech import Word
 from studio_core.perception.verdict import Check, Fault, Report, Seen, confidence_of
@@ -165,9 +173,10 @@ class QualityControl:
             if judged is None:
                 missing.append(NO_CLAUDE)
                 return Report(checks, faults, clip.windows, None, missing, figures)
-            asked, answers = judged
+            asked, judgement = judged
+            answers = judgement.answers
             seen, wrong = self._answers(clip, frames, asked, answers)
-            checks += seen
+            checks += [*seen, *_actions(clip, frames, judgement)]
             faults += wrong
             unsure = sum(a.verdict == "cannot_tell" for a in answers)
             sure = confidence_of(
@@ -519,7 +528,7 @@ class QualityControl:
 
     async def _judge(
         self, clip: _Clip, frames: Sequence[_Frame], measured: set[DefectCode]
-    ) -> tuple[list[Question], list[Answer]] | None:
+    ) -> tuple[list[Question], Judgement] | None:
         if self.deps.llm is None or not frames:
             return None
         samples = self.config.samples
@@ -557,8 +566,8 @@ class QualityControl:
                 ),
             },
         )
-        if known_answers := await self._judged(node):
-            return asked, known_answers
+        if (known_answer := await self._judged(node)) is not None:
+            return asked, known_answer
         references = [
             images[m.reference].model_copy(update={"label": _reference_label(m)})
             for m in shown
@@ -591,22 +600,22 @@ class QualityControl:
             graph = BuildGraph(s)
             await graph.record(Graph.of([node]))
             stored = await self.deps.assets(s).put(
-                json.dumps([a.model_dump() for a in answer.output], ensure_ascii=False).encode(),
+                _dumped(answer.output),
                 mime="application/json",
                 meta={"judgement_of": str(clip.take.clip.id)},
             )
             await graph.made(node, stored.asset.id)
         return asked, answer.output
 
-    async def _judged(self, node: Node) -> list[Answer]:
+    async def _judged(self, node: Node) -> Judgement | None:
         """The same questions on the same clip, already answered."""
         async with self.deps.db.session() as s:
             known = (await BuildGraph(s).lookup([node.key])).get(node.key)
             if known is None:
-                return []
+                return None
             asset = await self.deps.assets(s).get(known)
             data = await self.deps.store.get_bytes(asset.storage_key)
-        return [Answer.model_validate(a) for a in json.loads(data)]
+        return _loaded(data)
 
     def _answers(
         self,
@@ -721,6 +730,33 @@ def _neighbour_label(b: Beside, ends: bool) -> str:
 def _shot_at(windows: Sequence[ShotWindow], at_s: float) -> str | None:
     found = [w for w in windows if w.start_s <= at_s + 1e-6]
     return found[-1].shot_id if found else None
+
+
+def _actions(clip: _Clip, frames: Sequence[_Frame], judged: Judgement) -> list[Check]:
+    """When each gesture is over: nothing is right or wrong about it, the montage waits for it."""
+    ends = ends_of_action(judged, clip.windows, [(f.shot_id, f.at_s) for f in frames])
+    return [
+        Check("action", None, None, w.shot_id, start_s=w.start_s, end_s=round(ends[w.shot_id], 3))
+        for w in clip.windows
+        if w.shot_id in ends
+    ]
+
+
+def _dumped(judged: Judgement) -> bytes:
+    said = {
+        "answers": [a.model_dump() for a in judged.answers],
+        "action_over": list(judged.action_over),
+    }
+    return json.dumps(said, ensure_ascii=False).encode()
+
+
+def _loaded(data: bytes) -> Judgement:
+    said = json.loads(data)
+    if isinstance(said, list):  # judged before the end of a gesture was asked (TM-05)
+        said = {"answers": said, "action_over": []}
+    return Judgement(
+        [Answer.model_validate(a) for a in said["answers"]], tuple(said["action_over"])
+    )
 
 
 def _seconds(value: float) -> str:

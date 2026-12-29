@@ -72,6 +72,7 @@ const TABLE: FilmTable = {
     },
     shot_ids: [`shot-${n}`],
     said: [],
+    action_end_s: n === 1 ? 3.1 : null,
   })),
   media: [],
   shots: DRAWN.slice(0, 3).map((s, i) => ({
@@ -82,7 +83,7 @@ const TABLE: FilmTable = {
     seconds: [6, 4, 5][i]!,
   })),
   settings: {
-    ...{ max_s: 300, fade_s: 0.01, overlap_s: 0.25, duck_db: -12, duck_ramp_s: 0.3 },
+    ...{ max_s: 300, hold_s: 0.2, fade_s: 0.01, overlap_s: 0.25, duck_db: -12, duck_ramp_s: 0.3 },
     ...{ duck_gap_s: 0.6, frame_gap: 0.06 },
     captions: CAPTIONS,
   },

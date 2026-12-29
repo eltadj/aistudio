@@ -14,10 +14,12 @@ import pytest
 from studio_core.compiler.references import (
     PLANNER_VERSION,
     RULES_1,
+    RULES_2,
     UnitMember,
     plan_references,
     seen_from,
     sources_of,
+    tells_the_length,
     view_words,
 )
 from studio_core.config import load_lab_presets, load_production_config
@@ -442,14 +444,22 @@ def test_what_a_person_added_goes_along_unless_it_was_drawn() -> None:
 def test_a_clip_filmed_before_keeps_its_request() -> None:
     """In rules-1 the key images came last and gave the framing only."""
     u = unit(seen(1, MIRA))
+    told = (RULES_1, RULES_2, "learned-1:few", "learned-2:few", "learned-3:few", PLANNER_VERSION)
+    assert [v for v in told if tells_the_length(v)] == ["learned-3:few", PLANNER_VERSION]  # TM-05
     for version in (RULES_1, "learned-1:few"):
         old = plan(u, sketches=[key_image(1)], planner_version=version)
         assert 201 in numbers(old) and numbers(old)[0] == 1
         hard = numbers(plan(u, planner_version=version))
         assert [n for n in numbers(old) if n != 201] == hard[: len(numbers(old)) - 1]
     # Nothing is left to choose: what the studio learned of it does not count for that clip.
-    new = plan(u, sketches=[key_image(1)], planner_version="learned-2:few")
-    assert numbers(new) == [201] and new.planner_version == PLANNER_VERSION
+    # How it is told its length is kept: a clip filmed before that says what it said.
+    for version, kept in (
+        ("learned-3:few", PLANNER_VERSION),
+        ("learned-2:few", RULES_2),
+        (RULES_2, RULES_2),
+    ):
+        new = plan(u, sketches=[key_image(1)], planner_version=version)
+        assert numbers(new) == [201] and new.planner_version == kept
 
 
 def test_what_is_missing_is_said() -> None:

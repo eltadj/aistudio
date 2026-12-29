@@ -11,7 +11,7 @@ import { type RGB, closeTo, fetchBytes, pixels, solidPng, videoFrame } from "./m
 type Asset = { id: string; duration_ms: number };
 type Table = {
   edit: { fps: number; pieces: { id: string; asset_id: string | null; frames: number }[] };
-  takes: { kept: boolean; asset: Asset; shot_ids: string[] }[];
+  takes: { kept: boolean; asset: Asset; shot_ids: string[]; action_end_s: number | null }[];
   versions: { number: number }[];
 };
 type Montage = {
@@ -97,6 +97,21 @@ test("a person makes the montage, and the film is the one they made", async ({ p
   await page.getByTestId("remove-picked").click(); // the second half
   await expect(all).toHaveCount(lengths.length);
   expect((await pieces(page)).slice(0, 2)).toEqual(["60@0", `${lengths[1]}@60`]);
+
+  // ----- cut where the gesture is over, as Claude saw it
+  await all.nth(0).click();
+  const { action_end_s, asset } = first.takes.find(
+    (t) => t.asset.id === first.edit.pieces[0]!.asset_id,
+  )!;
+  expect(action_end_s).toBeGreaterThan(0);
+  await expect(page.getByTestId("gesture-note")).toContainText("avant cette coupe");
+  await page.getByTestId("cut-on-gesture").click();
+  await expect(page.getByTestId("gesture-note")).toContainText("quand le geste est fini");
+  const kept = Number((await pieces(page))[0]!.split("@")[0]);
+  expect(kept / 24).toBeGreaterThan(action_end_s!);
+  expect(kept / 24).toBeLessThan(asset.duration_ms! / 1000);
+  await page.keyboard.press("Control+z");
+  expect((await pieces(page))[0]).toBe("60@0");
 
   // ----- lengthened beyond its clip: it is said, and can be slowed down instead
   await all.nth(0).click();

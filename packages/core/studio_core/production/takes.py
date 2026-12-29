@@ -18,7 +18,7 @@ without a person (or the Autopilot inside its budget) launching it.
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -175,6 +175,17 @@ class TakeService:
             return ()
         return tuple(found[i][0] / 1000 for i in shot_ids)
 
+    async def action_ends(self, takes: Collection[UUID]) -> dict[tuple[UUID, UUID], float]:
+        """When the gesture of each shot is over in its clip, by take and shot, where Claude saw
+        one to finish (TM-05). Nothing of a clip checked before this was asked."""
+        c = models.QcCheck
+        rows = await self.session.execute(
+            select(c.take_id, c.shot_id, c.t_end_ms).where(
+                c.take_id.in_(takes), c.check_type == "action", c.t_end_ms.is_not(None)
+            )
+        )
+        return {(take, shot): end / 1000 for take, shot, end in rows if shot and end is not None}
+
     def checking_usd(self, unit: GenerationUnitIR) -> Decimal:
         """What reading a clip costs once it is made: its words, and its checks."""
         return price_of_hearing(self.transcriber, unit) + self.judging(unit.duration_s)
@@ -220,7 +231,7 @@ class TakeService:
         known = await self.of_units([c.row.id for c in compiled])
         if unit_ids is not None and (unknown := set(unit_ids) - {c.row.id for c in compiled}):
             raise NotFound(f"generation unit {sorted(unknown, key=str)[0]} is not in this episode")
-        clips = []
+        wanted = []
         for clip in compiled:
             takes = known[clip.row.id]
             launched = clip.row.launched_key != "" and clip.row.launched_key == clip.row.cache_key
@@ -235,11 +246,13 @@ class TakeService:
                     continue
             elif clip.row.id not in unit_ids:
                 continue
-            asked = await self.compiler.renewed(clip)
+            wanted.append(clip)
+        clips = []
+        for asked in await self.compiler.renewed(wanted):
             if asked.plan.blocking and only_ready:
                 continue
             if asked.plan.blocking:
-                raise InvalidInput(BLOCKED, field="references", unit_id=str(clip.row.id))
+                raise InvalidInput(BLOCKED, field="references", unit_id=str(asked.row.id))
             clips.append(asked)
         priced = [
             await self.generations.price(self.compiler.asked(c.spec, instruction)) for c in clips

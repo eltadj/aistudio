@@ -670,10 +670,9 @@ async def get_clips(
     status = {c.row.key: c.row.status for c in compiled}
     names = {m.backend_id: m.label or m.backend_id for m in deps.backends.usable("video")}
     clips = []
-    for c in compiled:
+    for c, coming in zip(compiled, await compiler.renewed(compiled), strict=True):
         after = continues(c.row)
         launched = c.row.launched_key != "" and c.row.launched_key == c.row.cache_key
-        coming = await compiler.renewed(c)
         clips.append(
             ClipOut(
                 unit=await unit_out(

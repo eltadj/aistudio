@@ -18,9 +18,11 @@ import opentimelineio as otio
 import pytest
 from sqlalchemy import func, select
 
+from scripts.fake_showrunner import judge_clip
 from studio_core.config import MediaConfig, load_production_config
 from studio_core.db import models
 from studio_core.media import MediaTools
+from studio_core.providers.llm import LLMCall
 from tests.integration.conftest import lab as lab
 from tests.integration.test_episode_compiler import studio as studio
 from tests.integration.test_episodes_api import AGENT, Desk
@@ -175,6 +177,25 @@ async def test_the_strong_moment_is_a_choice_and_only_its_opening_is_made_again(
     # Back to what the studio chose: it is made already.
     now = await desk.ok("PATCH", "/episodes/{id}/montage", moment_shot_id=None)
     assert now["waits"] == "final_gate"
+
+
+async def test_a_gesture_is_over_before_the_film_moves_on(desk: Desk) -> None:
+    """TM-05: Claude says when the gesture of each clip is finished, in the answer it already
+    gives; the studio does not cut before, as long as the clip lasts."""
+
+    def judged(call: LLMCall) -> dict[str, Any]:
+        first = str(call.metadata["unit"]).endswith(".uA")
+        return judge_clip(call) | {"action_over": [0 if first else 1]}
+
+    desk.llm.on(purpose="production.judge_clip", respond=judged)
+    await to_final(desk)
+    [one, two] = (await montage(desk))["cuts"]
+    takes = (await desk.ok("GET", "/episodes/{id}/film-edit"))["takes"]
+    whole = [t["asset"]["duration_ms"] / 1000 for t in takes]
+    assert one["seconds"] == pytest.approx(whole[0], abs=1 / 24) and one["seconds"] > 2
+    assert two["seconds"] < whole[1]  # nothing to finish there: the length it was asked for
+    # The table says it, so that a person can cut there too.
+    assert [t["action_end_s"] for t in takes] == [pytest.approx(whole[0], abs=0.1), None]
 
 
 async def test_another_take_makes_another_film(desk: Desk) -> None:

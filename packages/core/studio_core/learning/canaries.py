@@ -441,7 +441,7 @@ class ModelTrials:
             frames=frames,
         )
         about = {"trial": trial.canary, "backend_id": trial.backend_id}
-        return (await agents.run(agents.judge(brief, about=about))).output
+        return (await agents.run(agents.judge(brief, about=about))).output.answers
 
     async def _write(
         self, trial_id: UUID, asked: Sequence[Question] | None, answers: Sequence[Answer]

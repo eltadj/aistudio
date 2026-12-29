@@ -380,6 +380,9 @@ def third_hand(depth: int, question: str) -> tuple[str, str, list[int]] | None:
     return None
 
 
+_IMAGE = re.compile(r"^- image (\d+): shot (\d+), ", re.M)
+
+
 def judge_clip(call: LLMCall, wrong: Wrong | None = None) -> dict[str, Any]:
     """An answer to each question about a clip: yes, unless `wrong(depth, question)` says what
     is seen, how to fix it and on which images. `depth`: 0 for a first version, 1 for its repair."""
@@ -402,7 +405,16 @@ def judge_clip(call: LLMCall, wrong: Wrong | None = None) -> dict[str, Any]:
                 "fix": fix,
             }
         )
-    return {"watched": ["Tout est à sa place."] * looked, "answers": answers}
+    # The gesture of a shot is over on its second image, long before anybody would cut.
+    images: dict[str, list[int]] = {}
+    for n, shot in _IMAGE.findall(shown):
+        images.setdefault(shot, []).append(int(n))
+    over = [seen[min(1, len(seen) - 1)] for seen in images.values()]
+    return {
+        "watched": ["Tout est à sa place."] * looked,
+        "answers": answers,
+        "action_over": over,
+    }
 
 
 def with_showrunner(llm: FakeLLM) -> FakeLLM:

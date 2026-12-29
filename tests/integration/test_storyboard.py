@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from services.worker.main import studio_deps
+from studio_core.compiler.references import PLANNER_VERSION
 from studio_core.db import models
 from studio_core.deps import StudioDeps
 from studio_core.errors import InvalidInput, InvalidStateTransition, NotFound
@@ -331,7 +332,7 @@ async def test_a_clip_already_filmed_keeps_its_request_until_it_is_filmed_again(
         compiler = board.deps.compiler(s)
         [unit] = await compiler.compile(board.episode_id)
         # What the screen says of its next take, and a repair by filming it all again.
-        repaired = (await compiler.renewed(unit)).spec
+        repaired = (await compiler.renewed([unit]))[0].spec
         assert [r.item.role for r in repaired.references] == [RefRole.KEYFRAME, RefRole.VOICE]
         assert unit.row.cache_key == old.row.cache_key
     async with studio.db.session() as s:
@@ -341,6 +342,36 @@ async def test_a_clip_already_filmed_keeps_its_request_until_it_is_filmed_again(
     [new] = await board.compiled()
     assert [r.item.role for r in new.spec.references] == [RefRole.KEYFRAME, RefRole.VOICE]
     assert new.row.launched_key == new.row.cache_key != old.row.cache_key
+
+
+async def test_a_clip_filmed_before_it_was_told_its_length_keeps_its_request(board: Board) -> None:
+    """TM-05: a shot of 2 s is filmed in a clip of 4. The clips launched when only the length of
+    the shot was said are not to be made again for that; made again, they are told."""
+    studio = board.studio
+    await board.open(studio.shot(1, "mira", duration_s=2))
+    await board.make()
+    await board.status("generating")
+    async with studio.db.session() as s:
+        [row] = await board.deps.compiler(s).units(board.episode_id)
+        row.reference_package = row.reference_package | {"planner_version": "rules-2"}
+        row.launched_key = "launched before"
+    [old] = await board.compiled()
+    assert old.spec.prompt.startswith("Shot 1, 0-2s: ") and "is over by" not in old.spec.prompt
+    async with studio.db.session() as s:
+        compiler = board.deps.compiler(s)
+        [unit] = await compiler.compile(board.episode_id)
+        [again] = await compiler.renewed([unit])
+        assert unit.row.cache_key == old.row.cache_key
+    assert again.spec.prompt.startswith("Shot 1, 0-4s: ")
+    assert "All of this is over by 2s" in again.spec.prompt
+    assert again.spec.references == old.spec.references and again.unit.duration_s == 4
+    # Nobody has launched it yet: it is asked the way clips are asked for now.
+    async with studio.db.session() as s:
+        [row] = await board.deps.compiler(s).units(board.episode_id)
+        row.launched_key = ""
+    [new] = await board.compiled()
+    assert new.spec.prompt == again.spec.prompt
+    assert new.row.reference_package["planner_version"] == PLANNER_VERSION
 
 
 async def test_a_line_said_again_is_not_paid_again(board: Board) -> None:

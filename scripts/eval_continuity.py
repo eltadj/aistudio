@@ -74,7 +74,7 @@ from studio_core.perception.continuity_set import (
     shots_of,
     story_of,
 )
-from studio_core.perception.judge import Answer, Neighbour, Question, questions
+from studio_core.perception.judge import Judgement, Neighbour, Question, questions
 from studio_core.perception.verdict import blocks, counts
 from studio_core.providers.budget import BudgetGuard
 from studio_core.providers.llm import LLMClient, LLMImage
@@ -255,7 +255,7 @@ class ContinuityEval:
 
     async def clip_call(
         self, film: Film, number: int, sheet: ContinuitySheet | None, work: Path | None
-    ) -> tuple[PreparedCall[Any, list[Answer]], list[Question]]:
+    ) -> tuple[PreparedCall[Any, Judgement], list[Question]]:
         """A clip as `QualityControl` shows it: official images, neighbours, its own images."""
         samples, shots = self.qc.samples, shots_of(film)
         shot, side = shots[number - 1], samples.judge_side_px
@@ -367,9 +367,9 @@ class ContinuityEval:
 
         async def clip(number: int) -> None:
             call, asked = await self.clip_call(film, number, w.sheet, work)
-            answers = await self._ask(w, "clips", call, gate)
+            judged: Judgement = await self._ask(w, "clips", call, gate)
             of, verdict = {q.number: q for q in asked}, self.qc.verdict
-            for a in answers:
+            for a in judged.answers:
                 q = of[a.question]
                 if a.verdict == "no" and counts(q.code, a.confidence, verdict):
                     stops = blocks(q.code, q.severity, a.confidence, verdict)

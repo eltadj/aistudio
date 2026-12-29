@@ -16,6 +16,7 @@ import {
   type Title,
   clipFrames,
   filmFrames,
+  material,
   startsOf,
 } from "./film";
 import { shotNumber } from "./episode";
@@ -144,6 +145,26 @@ export function setFrames(edit: FilmEdit, id: string, frames: number, most: numb
     ...p,
     frames: clamp(Math.round(frames), SHORTEST, most - others),
   }));
+}
+
+/**
+ * How long a piece lasts when it is cut as its gesture is over, as Claude saw it in its clip, and
+ * a little after (TM-05). Nothing when the piece starts after it.
+ */
+export function untilGesture(
+  piece: Piece,
+  table: Pick<FilmTable, "takes" | "settings">,
+  lengths: Lengths,
+  fps: number,
+): number | undefined {
+  const over = table.takes.find((t) => t.take_id === piece.take_id)?.action_end_s;
+  if (over == null || over * fps <= piece.start) return undefined;
+  const last = Math.round((over + table.settings.hold_s) * fps);
+  const frames = Math.min(
+    Math.round((last - piece.start) / piece.speed),
+    material(piece, lengths, fps),
+  );
+  return frames >= SHORTEST ? frames : undefined;
 }
 
 /** Another part of the same clip, for as long. */

@@ -30,6 +30,7 @@ import {
   trimLaidStart,
   trimStart,
   undo,
+  untilGesture,
 } from "./film-edit";
 import type { Asset } from "./lab";
 
@@ -195,6 +196,32 @@ describe("the hand", () => {
   it("says a length and an instant", () => {
     expect(tight(60, 24)).toBe("2,50\u202fs");
     expect(timecode(24 * 67 + 5, 24)).toBe("1:07.05");
+  });
+});
+
+describe("untilGesture", () => {
+  const table = (action_end_s: number | null) =>
+    ({
+      takes: [{ take_id: "t", action_end_s }],
+      settings: { hold_s: 0.25 },
+    }) as unknown as Parameters<typeof untilGesture>[1];
+  const until = (piece: Piece, end: number | null) =>
+    untilGesture({ ...piece, take_id: "t" }, table(end), LENGTHS, 24);
+
+  it("cuts a little after the gesture is over", () => {
+    expect(until(clip("a", 48), 2.5)).toBe(66); // 2.75 s
+    expect(until(clip("a", 48, { start: 12 }), 2.5)).toBe(54);
+    expect(until(clip("a", 48, { speed: 0.5 }), 1)).toBe(60); // twice as long
+  });
+
+  it("never goes past the end of the clip", () => {
+    expect(until(clip("a", 48), 4)).toBe(96);
+  });
+
+  it("has nothing to say without a gesture, or once it is behind", () => {
+    expect(until(clip("a", 48), null)).toBeUndefined();
+    expect(until(clip("a", 24, { start: 72 }), 2.5)).toBeUndefined();
+    expect(untilGesture(clip("a", 48), table(2), LENGTHS, 24)).toBeUndefined();
   });
 });
 

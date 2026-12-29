@@ -36,7 +36,7 @@ from studio_core.config import (
 )
 from studio_core.db import models
 from studio_core.db.session import Database
-from studio_core.perception.judge import Answer, JudgeAnswer
+from studio_core.perception.judge import Answer, JudgeAnswer, Judgement
 from studio_core.perception.judge_set import Case, Marks, case, entity_id, load_judge_set, score
 from studio_core.perception.verdict import counts
 from studio_core.providers.budget import BudgetGuard
@@ -75,7 +75,7 @@ class JudgeEval:
         data = (self.pictures / name).read_bytes()
         return LLMImage(media_type="image/png", data=data, label=label)
 
-    def call(self, one: Case) -> PreparedCall[JudgeAnswer, list[Answer]]:
+    def call(self, one: Case) -> PreparedCall[JudgeAnswer, Judgement]:
         shot = one.shot
         return self.agents.judge(
             ClipBrief(
@@ -106,7 +106,7 @@ class JudgeEval:
                     max_attempts=self.config.production.max_attempts, scope="system",
                 )  # fmt: skip
             spent += run.cost_usd
-            return one, run.output
+            return one, run.output.answers
 
         judged = await asyncio.gather(*(judge(c) for c in self.cases))
         verdict = self.qc.verdict

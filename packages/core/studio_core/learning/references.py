@@ -30,7 +30,7 @@ from studio_core.compiler.references import PLANNER_VERSION
 from studio_core.config import LabReferencesConfig, ReferenceLearningConfig
 from studio_core.learning.outcomes import FirstPass, Outcomes
 
-RULES = "rules"  # the way of `rules-2`, which the learned choice may pick too
+RULES = "rules"  # the way of the rules, which the learned choice may pick too
 Stage = Literal["off", "waiting", "trial", "kept", "dropped"]
 
 

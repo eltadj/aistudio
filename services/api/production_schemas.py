@@ -934,6 +934,9 @@ class EditTakeOut(BaseModel):
     asset: AssetOut
     shot_ids: list[UUID]
     said: list[ChunkOut]
+    action_end_s: float | None = Field(
+        description="When the gesture of its last shot is over, as Claude saw it"
+    )
 
 
 class EditShotOut(BaseModel):
@@ -955,6 +958,7 @@ class EditSettingsOut(BaseModel):
     """What the browser needs to play the film exactly as it will be made."""
 
     max_s: float
+    hold_s: float = Field(description="What is kept of a clip once its gesture is over")
     fade_s: float
     overlap_s: float
     duck_db: float

@@ -167,7 +167,7 @@ test("a film that contradicts itself is not published until a shot is filmed aga
   await note.getByTestId("note-refilm-open").click();
   await expect(page.getByRole("dialog").getByRole("textbox")).toHaveValue(/porte à droite/);
   const again = page.getByTestId("note-refilm");
-  await expect(again).toBeEnabled();
+  await expect(again).toBeEnabled({ timeout: 30_000 }); // its price is worked out first
   await again.click();
   const confirm = page.getByRole("button", { name: /Confirmer|Dépenser/ });
   await confirm.click({ timeout: 3_000 }).catch(() => undefined);

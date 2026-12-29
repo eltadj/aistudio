@@ -5494,6 +5494,11 @@
             "title": "Frame Gap",
             "type": "number"
           },
+          "hold_s": {
+            "description": "What is kept of a clip once its gesture is over",
+            "title": "Hold S",
+            "type": "number"
+          },
           "max_s": {
             "title": "Max S",
             "type": "number"
@@ -5505,6 +5510,7 @@
         },
         "required": [
           "max_s",
+          "hold_s",
           "fade_s",
           "overlap_s",
           "duck_db",
@@ -5554,6 +5560,18 @@
       "EditTakeOut": {
         "description": "A clip of the episode that can go in the film.",
         "properties": {
+          "action_end_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the gesture of its last shot is over, as Claude saw it",
+            "title": "Action End S"
+          },
           "asset": {
             "$ref": "#/components/schemas/AssetOut"
           },
@@ -5604,7 +5622,8 @@
           "kept",
           "asset",
           "shot_ids",
-          "said"
+          "said",
+          "action_end_s"
         ],
         "title": "EditTakeOut",
         "type": "object"

@@ -43,6 +43,7 @@ from studio_core.compiler.references import (
     UnitReferencePlan,
     opens_on_key_images,
     plan_references,
+    tells_the_length,
 )
 from studio_core.compiler.units import fitted, group_units
 from studio_core.config import LabReferencesConfig, LearningConfig, ProductionConfig
@@ -644,7 +645,7 @@ class EpisodeCompiler:
             }
         )
         planner = planner_of(row)
-        if not opens_on_key_images(planner):
+        if not tells_the_length(planner):
             planner = PLANNER_VERSION  # made now, so asked the way clips are asked for now
         sketches, fits = await self._sketches(episode, unit)
         plan, words = await self._plan(
@@ -737,7 +738,7 @@ class EpisodeCompiler:
     ) -> CompiledUnit:
         planner = row.reference_package.get("planner_version")
         if planner is None or (
-            not opens_on_key_images(planner) and (renew or not await self._filmed(row))
+            not tells_the_length(planner) and (renew or not await self._filmed(row))
         ):
             planner = await self._planner(unit, row.id)
         done = await self._ask(episode, unit, row, by, rows, planner)
@@ -803,20 +804,24 @@ class EpisodeCompiler:
             manner=kept_manner(by.model, by.manner, "generate"),
         )
 
-    async def renewed(self, compiled: CompiledUnit) -> CompiledUnit:
-        """The same clip, asked for the way clips are now, of the model in force: what making it
-        again sends. Nothing is written: the clip there is keeps its request."""
-        row = compiled.row
-        planner = planner_of(row)
-        by = await self.route_unit(compiled.unit, row, renew=True)
-        if opens_on_key_images(planner):
-            if by == compiled.by:
-                return compiled
-        else:
-            planner = PLANNER_VERSION
-        episode = await self._episode(row.episode_id)
-        rows = await self.units(row.episode_id)
-        return await self._ask(episode, compiled.unit, row, by, rows, planner)
+    async def renewed(self, compiled: Sequence[CompiledUnit]) -> list[CompiledUnit]:
+        """The same clips of an episode, asked for the way clips are now, of the model in force:
+        what making them again sends. Nothing is written: the clip there is keeps its request."""
+        found: list[CompiledUnit] = []
+        read: tuple[_Episode, list[models.GenerationUnit]] | None = None
+        for clip in compiled:
+            row, planner = clip.row, planner_of(clip.row)
+            by = await self.route_unit(clip.unit, row, renew=True)
+            if tells_the_length(planner):
+                if by == clip.by:
+                    found.append(clip)
+                    continue
+            else:
+                planner = PLANNER_VERSION
+            if read is None:
+                read = await self._episode(row.episode_id), await self.units(row.episode_id)
+            found.append(await self._ask(read[0], clip.unit, row, by, read[1], planner))
+        return found
 
     async def _filmed(self, row: models.GenerationUnit) -> bool:
         """A clip a person launched, or has a version of to look at or to keep: what they have
@@ -941,6 +946,7 @@ class EpisodeCompiler:
             one_drawing=self.lab.one_drawing,
             sharp_set=self.lab.sharp_set,
             sheet=sheet,
+            settle_s=self.production.units.settle_s if tells_the_length(planner) else None,
         )
         return plan, words
 

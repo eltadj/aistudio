@@ -951,6 +951,7 @@ class UnitsConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     max_shots: int = Field(ge=1, le=10)
+    settle_s: float = Field(ge=0, le=3)
 
 
 class UnitReferencesConfig(BaseModel):
@@ -1090,6 +1091,7 @@ class PostConfig(BaseModel):
     fps: int = Field(ge=12, le=60)
     fade_ms: int = Field(ge=0, le=500)
     tail_s: float = Field(ge=0, le=2)
+    hold_s: float = Field(ge=0, le=2)
     table: TableConfig
     working: WorkingConfig
     loudness: LoudnessConfig

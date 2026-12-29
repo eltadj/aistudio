@@ -39,6 +39,7 @@ import {
   setSpeed,
   slip,
   tight,
+  untilGesture,
 } from "@/lib/film-edit";
 import { PLAIN, isPlain } from "@/lib/grade";
 import { cn } from "@/lib/utils";
@@ -232,6 +233,7 @@ function PiecePanel({ piece }: { piece: Piece }) {
   const clip = clipFrames(piece, lengths, fps);
   const held = piece.kind === "clip" ? Math.max(piece.frames - there, 0) : 0;
   const slow = piece.kind === "clip" && there > 0 ? (piece.speed * there) / piece.frames : 0;
+  const over = untilGesture(piece, table, lengths, fps);
   const off = !editable;
   const set = (patch: Partial<Piece>, gesture?: string) =>
     change(setPiece(edit, piece.id, patch), gesture && `${gesture}:${piece.id}`);
@@ -341,6 +343,33 @@ function PiecePanel({ piece }: { piece: Piece }) {
                 ? `Le clip continue encore ${tight(there - piece.frames, fps)} après cette coupe.`
                 : "Le clip est montré jusqu’au bout."}
             </p>
+          )}
+          {over !== undefined && (
+            <div
+              data-testid="gesture-note"
+              className="flex flex-wrap items-center gap-2 text-xs text-ink-muted"
+            >
+              <p className="min-w-40 flex-1">
+                {over === piece.frames
+                  ? "Vous coupez quand le geste est fini."
+                  : over > piece.frames
+                    ? `Le geste finit ${tight(over - piece.frames, fps)} après cette coupe.`
+                    : `Le geste est fini ${tight(piece.frames - over, fps)} avant cette coupe.`}
+              </p>
+              {over !== piece.frames && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={off}
+                  data-testid="cut-on-gesture"
+                  onClick={() =>
+                    change(setFrames(edit, piece.id, over, table.settings.max_s * fps))
+                  }
+                >
+                  Couper à la fin du geste
+                </Button>
+              )}
+            </div>
           )}
           {room > 0 && (
             <Slide
