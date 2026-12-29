@@ -1,6 +1,6 @@
 # État du déploiement réel
 
-Mis à jour le 27 décembre 2026 (diffusion sur les réseaux, D-01 à D-08). Ce document décrit ce qui tourne en ligne, ce qui a été vérifié et ce qui reste à tester. Les procédures sont dans [`deploy.md`](deploy.md).
+Mis à jour le 29 décembre 2026 (table de montage, TM-01 à TM-07). Ce document décrit ce qui tourne en ligne, ce qui a été vérifié et ce qui reste à tester. Les procédures sont dans [`deploy.md`](deploy.md).
 
 Le dépôt est public. Ce document ne contient donc aucun secret, ni les identifiants internes des comptes (projets Google, Neon, Temporal, nom de l’application Fly). Le créateur les garde dans ses tableaux de bord et dans son fichier privé.
 
@@ -8,8 +8,8 @@ Le dépôt est public. Ce document ne contient donc aucun secret, ni les identif
 
 | | Version | État |
 | --- | --- | --- |
-| **En ligne** (console et API) | `6432afa`, 27 décembre 2026, 20 h 24 UTC | Diffusion d’un épisode publié sur TikTok, Instagram, YouTube, Facebook et X (D-01 à D-08, ADR 0025) : page « Comptes de diffusion » et onglet « Diffusion » d’un épisode. **Sans clé Buffer ni Zernio, rien ne peut partir** |
-| Version précédente | `18dfd65` (HeyGen Video 1 et choix du modèle des vidéos, ST-50 et ST-51, 27 décembre) | Pour un retour arrière, voir [`deploy.md`](deploy.md), « Mettre à jour » ; la migration `0019` entre les deux ajoute trois tables et une catégorie de dépense, que l’ancienne version ignore |
+| **En ligne** (console et API) | `4e9c3bb`, 29 décembre 2026, 17 h 06 UTC | Table de montage (TM-01 à TM-07, ADR 0026) : couper, rallonger, déplacer, retirer, ajouter des vidéos, des images, des sons et des titres, accorder les couleurs ; coupe à la fin du geste pour les prochains clips ; une image tirée d’un clip n’écarte plus l’image officielle d’un personnage (ST-52) |
+| Version précédente | `6432afa` (diffusion sur les réseaux, D-01 à D-08, 27 décembre) | Pour un retour arrière, voir [`deploy.md`](deploy.md), « Mettre à jour » ; la migration `0020` entre les deux ajoute ce que demande la table de montage, et ne supprime rien |
 
 Le workflow GitHub *Deploy* est configuré : chaque push dont la CI est verte met l’API puis la console en ligne. Ne rien pousser pendant une session de test du créateur, sauf avec `[skip ci]` pour une simple mise à jour de document : une mise en ligne redémarre le worker.
 
@@ -28,20 +28,22 @@ Le workflow GitHub *Deploy* est configuré : chaque push dont la CI est verte me
 
 ## Vérifié avant la mise en ligne
 
-- CI verte : tests du serveur et des workflows (1 607), 416 tests de la console, 144 parcours dans un navigateur (dont deux réussis au second essai), les captures de tous les composants et l’épisode de référence (d’une idée à ses fichiers, sans réseau).
-- La répétition en conditions de production (ST-05) part d’un studio vide et finit par trois vidéos téléchargées : un univers, un personnage et un lieu au canon, un script, un storyboard, des clips avec leurs voix, le contrôle qualité, les décisions d’une personne, le montage, la publication, la diffusion sur cinq comptes (Facebook refuse une fois, puis est relancé seul), puis les comptes au centime. Console compilée, `STUDIO_ENV=prod`, vrais adaptateurs, réponses de Claude, de fal, de Buffer et de Zernio enregistrées.
+- CI verte : tests du serveur et des workflows (1 642), 490 tests de la console, 145 parcours dans un navigateur, les captures de tous les composants et l’épisode de référence (d’une idée à ses fichiers, sans réseau).
+- La répétition en conditions de production (ST-05) part d’un studio vide et finit par trois vidéos téléchargées : un univers, un personnage et un lieu au canon, un script, un storyboard, des clips avec leurs voix, le contrôle qualité, les décisions d’une personne, un film repris à la main sur la table de montage, la publication, la diffusion sur cinq comptes (Facebook refuse une fois, puis est relancé seul), puis les comptes au centime. Console compilée, `STUDIO_ENV=prod`, vrais adaptateurs, réponses de Claude, de fal, de Buffer et de Zernio enregistrées.
 - Trois essais réels de dialogue ont été faits avec l’accord du créateur (6,11 $) : ils ont fait choisir la méthode des clips (ADR 0022). Rien d’autre n’a été payé : la qualité d’un épisode entier reste à juger par le créateur.
 
 ## Vérifié en ligne
 
-- `6432afa` : l’API annonce ce commit, la console de production est au même et sa page de connexion répond, sans erreur enregistrée depuis la mise en ligne.
+- `4e9c3bb` : l’API annonce ce commit, la console de production est au même et sa page de connexion répond, sans erreur enregistrée depuis la mise en ligne.
+- La table de montage a été essayée en local avec les onze vrais plans du premier épisode, lus à la vitesse normale. En ligne, elle n’a pas été ouverte par nous (il faut la connexion du créateur).
+- La fin des gestes n’a été lue que sur des réponses simulées, et aucun clip n’a encore été fait avec la consigne de durée : le prochain épisode du créateur est le premier essai réel.
 - Rien n’a été envoyé à un vrai réseau, et aucun compte n’est connecté : les cinq premiers essais, un par un avec l’accord du créateur, sont dans [`deploy.md`](deploy.md), section 8.
 - Aucune vidéo n’a été faite par nous avec HeyGen Video 1 (appel payant) : la première du créateur est le premier essai réel.
 - Les contrôles de continuité n’ont tourné qu’avec des réponses simulées : « Vérifier le film » sur le premier épisode du créateur est leur premier essai réel.
 - Prix annoncé d’un épisode de onze plans pour ces contrôles : 2,70 $ au plus (fiche 0,41, storyboard 0,37, clips 1,43, film 0,50). Le prix réel est à lire dans « Coûts » après un premier épisode.
 - Aucune image n’a été faite par nous avec ChatGPT Image 2.6 (appel payant) : la première du créateur est le premier essai réel. Les prix des qualités basse et moyenne sont à confirmer par la facturation de fal (« Coûts », « Rapprocher »).
 - L’écriture d’un script avec la vraie API n’a pas été essayée par nous (appel payant) : le prochain essai du créateur est le premier.
-- Les migrations `0009` à `0019` sont passées par la commande de release. Elles ajoutent des tables et des colonnes et élargissent des contraintes ; aucune donnée n’est supprimée.
+- Les migrations `0009` à `0020` sont passées par la commande de release. Elles ajoutent des tables et des colonnes et élargissent des contraintes ; aucune donnée n’est supprimée.
 - La page de connexion s’affiche (« Continuer avec Google ») et un visiteur non connecté est refusé.
 - Une seule erreur côté console sur les 24 heures précédentes, avec une version d’avant : le flux des mises à jour en direct coupé une fois du côté de l’API, à 0 h 12 UTC. La cause n’est pas connue ; le navigateur rouvre le flux seul et relit l’état.
 
