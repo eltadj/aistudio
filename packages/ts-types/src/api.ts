@@ -9587,6 +9587,11 @@ export interface components {
              */
             kind: "clip" | "image" | "colour";
             /**
+             * Label
+             * @default
+             */
+            label: string;
+            /**
              * Lead
              * @default 0
              */

@@ -176,7 +176,7 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   Build graph: `buildgraph` (`cache_key` of what the provider receives; nothing is ever marked dirty, another
   input is another key; `BuildGraph.lookup`, `invalidate`). Agents of an episode: `agents/production.py`. Production
   DTOs: `services/api/production_schemas.py`, clip routes `routers/units.py`.
-- What a clip opens on (ST-37, ST-43, ADR 0022): one shot, one clip (`units.max_shots`). `rules-2` of `compiler/references.py` sends its
+- What a clip opens on (ST-37, ST-43, ADR 0022): one shot, one clip (`units.max_shots`). `rules-3` of `compiler/references.py` sends its
   validated key image alone, with the voice of whoever speaks (`_on_key_images`; without a voice of their own, their line of the storyboard)
   and what a person added since the drawing (`drawn_from`); a silent one takes the first-frame route (`only_frames` in `providers/base.py`).
   Never add a character sheet or a plate there. The Lab does the same (`lab/opening.py`, `ReferencePlanOut.opening`): the one
@@ -184,7 +184,7 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   switch in `lib/opening.ts` and `lab/reference-tray.tsx`); in a video `keyframe` means first frame, `style` an inspiration.
   A video made from references takes somebody drawn in a set first (ST-41: sheet `in_set`, `in_set_sheets`, `in_set()` and `in_their_set()` in
   `lab/references.py`, for both planners; never for an image).
-  What every new video asks for (one hand, one light, a sharp set; ST-39) is worded once, in `references` of `config/lab_presets.yaml`. A clip already launched keeps `rules-1` and its shots until it is filmed again
+  What every new video asks for (one hand, one light, a sharp set; ST-39) is worded once, in `references` of `config/lab_presets.yaml`. A clip already launched keeps `rules-1` or `rules-2` and its shots until it is filmed again
   (`compile_unit(renew=True)`, `EpisodeCompiler.renewed`, `ClipOut.next`, screen `production/next-take.tsx`); storyboard images stay in
   `rules-1`. The optional last image is not built: its trial (four, `config/evals/dialogue.yaml`) needs the creator's budget first.
 - Continuity (ST-44 to ST-49, ADR 0023): what stays the same from shot to shot is written once, before any drawing: `ContinuitySheet`
@@ -284,6 +284,18 @@ test server is downloaded. Workflow and activity timeouts and retries: `config/w
   frames of the clips proposed as references, with the shot they come from (`attrs.from_take`), never approved. A published
   episode keeps its files in `episodes.build.release`. Screens `production/montage-tab.tsx`, `export-tab.tsx`. In e2e a frame
   of a fake clip keeps the clip's fingerprint (`FakeStills` in `providers/fake.py`).
+- Cutting on the action (TM-05, ADR 0026): a clip is told how long it really is (`tells_the_length`, `rules-3`, `UnitWords.settle_s`): its
+  gesture is over before its end. Claude says where each gesture ends in the answer it already gives (`JudgeAnswer.action_over`, check
+  `action`, `takes.action_ends`), and `post/timeline.py` never cuts before it (`post.hold_s`). A clip checked before that keeps its cut.
+- Editing table (TM-01 to TM-06, ADR 0026): what a person makes of the film is a document, `FilmEdit` (`ir/edit.py`: pieces of image one after
+  the other without a hole, sounds, titles; everything counted in images of the film), in `film_edits` (0 is the draft, then the versions; the
+  last one is the film). `production/editing.py` (`FilmEdits`: table, save, use; `HumanDep`), `post/cutting.py` (the studio's montage in that
+  form: nobody touched it, same keys, same files), `post/mix.py` (sound, by blocks of 10 s: the worker has 1 GB), `post/grade.py`. Routes
+  `routers/film_edit.py`. Page `/e/{episode}/montage`, components `components/cutting`, one context `useDesk` (`change` for a gesture,
+  `adjust` for what ends later). The browser plays it before it is made (`lib/film-player.ts`, `film-screen.ts` in WebGL, `film.ts`), with
+  the server's arithmetic: both read `tests/fixtures/film-edit.json`, so a rule changes on both sides. What a person does is a pure
+  function of `lib/film-edit.ts`; the draft, its history and its saving are `lib/film-draft.ts` and `autosave.ts`. Colours brought together:
+  `lib/colour-match.ts`, `cutting/match-colours.tsx`, limits in `post.table.match`; what comes out is a `Grade`, never applied by itself.
 - Distribution (D-01 to D-08, ADR 0025): a published episode goes to TikTok, Instagram and X through Buffer, to YouTube and Facebook through
   Zernio (`config/distribution.yaml`: networks, formats, limits, who sends). `studio_core/distribution`: contract `Publisher` (`base.py`),
   adapters `buffer.py`, `zernio.py`, played networks `fake.py` (a word in the text makes a post fail: `[refus]`, `[perdu]`…), `rules.py` (what a

@@ -225,6 +225,7 @@ const PIECE: Piece = {
   id: "",
   kind: "clip",
   asset_id: null,
+  label: "",
   colour: "#000000",
   shot_id: null,
   take_id: null,
@@ -444,10 +445,15 @@ export function timecode(frame: number, fps: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}.${String(whole % fps).padStart(2, "0")}`;
 }
 
-/** What a piece is called: « Plan 3 », « Image ». */
+const LONGEST = 32;
+
+/** What a piece is called: « Plan 3 », the name of its file, « Image ». */
 export function pieceName(piece: Piece, table: Pick<FilmTable, "shots">): string {
   const shot = table.shots.find((s) => s.id === piece.shot_id);
   if (shot) return `Plan ${shotNumber(shot.key)}`;
+  // An image of the gallery is called by what was asked of it: its first words are enough.
+  if (piece.label.length > LONGEST) return `${piece.label.slice(0, LONGEST).trimEnd()}…`;
+  if (piece.label) return piece.label;
   return { clip: "Vidéo ajoutée", image: "Image", colour: "Fond uni" }[piece.kind];
 }
 

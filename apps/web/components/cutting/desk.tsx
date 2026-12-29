@@ -150,7 +150,7 @@ export function CuttingDesk({
             )
           : what.kind === "colour"
             ? colourPiece(what.colour, edit.fps)
-            : pieceOf(what.asset, edit.fps);
+            : pieceOf(what.asset, edit.fps, { label: what.label.slice(0, 200) });
       const index = nearestCut(edit, at);
       const next = insertPiece(edit, piece, index);
       change(next);

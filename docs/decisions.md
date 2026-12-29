@@ -308,3 +308,8 @@ interface fournisseur) vont dans `docs/adr/`.
 - 2026-12-28 · TM-01 · Le document de montage et sa fabrication (TM-01 et TM-02) entrent dans le même commit : l’un ne se vérifie pas sans l’autre.
 - 2026-12-28 · TM-01 · Un film dure au plus cinq minutes sur la table de montage : le mixage tient dans la mémoire du petit serveur, et un épisode dure moins d’une minute.
 - 2026-12-28 · TM-02 · Un fondu enchaîné ne raccourcit pas le film : le morceau d’avant continue sous le début du nouveau (ou tient sa dernière image). Les titres sont écrits sur tous les fichiers, même la version sans sous-titres : ils font partie de l’image.
+- 2026-12-29 · TM-03 · L’écran de la table et ce qu’on y ajoute (TM-03 et TM-04) entrent dans le même commit : les mêmes composants servent aux deux.
+- 2026-12-29 · TM-05 · La fin du geste est demandée dans la réponse que Claude donne déjà sur chaque clip : pas d’appel de plus, donc rien de plus à payer. Aucune seconde de plus n’est achetée non plus : le clip est déjà plus long que son plan, on le dit enfin au modèle.
+- 2026-12-29 · TM-05 · Le test des façons de choisir les références repart de zéro (version 3) : les clips ne sont plus demandés de la même façon, leurs résultats ne se comparent pas.
+- 2026-12-29 · TM-06 · L’accord des couleurs se propose par décor et non par scène du scénario : une même pièce, sous la même lumière, couvre souvent plusieurs scènes.
+- 2026-12-29 · TM-06 · L’accord ne se fait jamais tout seul : deux plans ne montrent pas la même chose, et l’accord complet de l’épisode 1 brunissait les chemises blanches.

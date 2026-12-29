@@ -525,7 +525,10 @@ interface Clips {
 }
 interface Montage {
   seconds: number;
-  files: { key: string; asset: { sha256: string; width: number; height: number } }[];
+  files: {
+    key: string;
+    asset: { sha256: string; width: number; height: number; duration_ms: number };
+  }[];
 }
 
 test("T2: a first episode, from an idea to files ready to publish", async () => {
@@ -583,8 +586,35 @@ test("T2: a first episode, from an idea to files ready to publish", async () => 
 
   const film = page.getByTestId("montage-film");
   await expect(film).toBeVisible({ timeout: 120_000 });
+
+  // The film in the creator's hands (TM-03): a shot shortened, its colours brought to those of the
+  // one before, a title; then the studio makes that film, and nothing is paid.
+  const spent = (await api<{ spent_usd: number }>(`/api/v1/episodes/${id}`)).spent_usd;
+  await page.getByTestId("open-table").click();
+  const pieces = page.getByTestId("piece");
+  await expect(pieces).toHaveCount(asked.length, { timeout: 60_000 });
+  await pieces.nth(1).click();
+  await page.getByTestId("length").fill("3");
+  await page.keyboard.press("Enter");
+  await expect(pieces.nth(1)).toHaveAttribute("data-frames", "72");
+  await page.getByTestId("match-near").click();
+  await expect(page.getByTestId("match-note")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("tab", { name: "Titres" }).click();
+  await page.getByTestId("shelf-written").first().click();
+  await page.getByTestId("title-text").fill("La lettre");
+  const frames = await pieces.evaluateAll((all) =>
+    all.reduce((sum, p) => sum + Number((p as HTMLElement).dataset.frames), 0),
+  );
+  await page.getByTestId("use-montage").click();
+  await page.getByTestId("is-film").getByRole("link").click({ timeout: 30_000 });
+  await expect(page.getByTestId("montage-version")).toContainText("version 1");
+  await expect(action).toBeEnabled({ timeout: 120_000 });
   await press("Approuver et publier", { paid: false });
   await status("published");
+  await page
+    .getByRole("navigation", { name: "Étapes de l’épisode" })
+    .getByRole("button", { name: /^Export/ })
+    .click();
   await expect(page.getByTestId("export-film")).toHaveCount(3, { timeout: 30_000 });
   const { files } = await api<Montage>(`/api/v1/episodes/${id}/montage`);
   for (const key of ["direct", "close", "moment"]) {
@@ -592,8 +622,11 @@ test("T2: a first episode, from an idea to files ready to publish", async () => 
     await page.getByTestId(`download-${key}`).click();
     const { asset } = files.find((f) => f.key === key)!;
     expect([asset.width, asset.height]).toEqual([1080, 1920]);
+    if (key === "direct") expect(asset.duration_ms / 1000).toBeCloseTo(frames / 24, 0);
     expect(sha256Hex(readFileSync((await (await saved).path())!))).toBe(asset.sha256);
   }
+  const { spent_usd } = await api<{ spent_usd: number }>(`/api/v1/episodes/${id}`);
+  expect(spent_usd).toBe(spent);
 });
 
 /** The card of a network, and what it says of its post. */

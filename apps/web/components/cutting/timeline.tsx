@@ -503,14 +503,13 @@ function PieceBox({
       <button
         type="button"
         aria-pressed={on}
-        aria-label={`${name}, ${tight(piece.frames, edit.fps)}`}
         onPointerDown={take}
         onKeyDown={(e) => e.key === "Enter" && pick(chosen)}
         className="absolute inset-0 cursor-grab touch-none text-left active:cursor-grabbing"
       >
         <span className="absolute inset-x-0 top-0 flex gap-1 bg-linear-to-b from-black/80 to-transparent px-2 pt-0.5 pb-2 text-[0.65rem] whitespace-nowrap text-white">
-          <span className="font-medium">{name}</span>
-          <span className="tabular-nums opacity-80">{tight(piece.frames, edit.fps)}</span>
+          <span className="font-medium">{name}</span>{" "}
+          <span className="tabular-nums opacity-80">{tight(piece.frames, edit.fps)}</span>{" "}
           {piece.speed !== 1 && (
             <span className="opacity-80">
               ×{piece.speed.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}

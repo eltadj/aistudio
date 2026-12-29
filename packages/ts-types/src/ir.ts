@@ -324,6 +324,7 @@ export interface Piece {
   ir_version?: "1";
   join?: Join;
   kind?: "clip" | "image" | "colour";
+  label?: string;
   lead?: number;
   shot_id?: string | null;
   speed?: number;

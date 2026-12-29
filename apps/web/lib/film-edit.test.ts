@@ -9,6 +9,7 @@ import {
   movePiece,
   nearestCut,
   opened,
+  pieceName,
   pieceOf,
   redo,
   removePiece,
@@ -222,6 +223,21 @@ describe("untilGesture", () => {
     expect(until(clip("a", 48), null)).toBeUndefined();
     expect(until(clip("a", 24, { start: 72 }), 2.5)).toBeUndefined();
     expect(untilGesture(clip("a", 48), table(2), LENGTHS, 24)).toBeUndefined();
+  });
+});
+
+describe("pieceName", () => {
+  const shots = [{ id: "s3", key: "ep01.sh03" }] as unknown as Parameters<
+    typeof pieceName
+  >[1]["shots"];
+  const named = (more: Partial<Piece>) => pieceName(clip("a", 48, more), { shots });
+
+  it("says the shot, else what was added, by its first words", () => {
+    expect(named({ shot_id: "s3", label: "essai" })).toBe("Plan 3");
+    expect(named({ shot_id: null, label: "generique" })).toBe("generique");
+    expect(named({ shot_id: null, label: "" })).toBe("Vidéo ajoutée");
+    const asked = named({ shot_id: null, label: "Une laverie la nuit, des néons roses, il pleut" });
+    expect(asked).toBe("Une laverie la nuit, des néons r…");
   });
 });
 

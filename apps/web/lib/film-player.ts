@@ -49,10 +49,15 @@ export class FilmFiles {
   blob(assetId: string): Promise<Blob> {
     let found = this.blobs.get(assetId);
     if (!found) {
-      found = fetch(this.srcOf(assetId)).then((answer) => {
-        if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
-        return answer.blob();
-      });
+      const src = this.srcOf(assetId);
+      // A copy the browser kept from an `<img>` or a `<video>` does not say that this page may
+      // read it, and is refused: asked again, from the storage this time.
+      found = fetch(src)
+        .catch(() => fetch(src, { cache: "reload" }))
+        .then((answer) => {
+          if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
+          return answer.blob();
+        });
       // Asked again after a cut of the network.
       found.catch(() => this.forget(assetId));
       this.blobs.set(assetId, found);

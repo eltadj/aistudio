@@ -180,7 +180,9 @@ def test_a_montage_follows_the_episode() -> None:
     assert b.shot_id not in {p.shot_id for p in found.pieces}
     # Read again, nothing moves; what a part is called does not make another film.
     assert refreshed(found, now, seconds) == found
-    others = [p.model_copy(update={"id": f"x{n}"}) for n, p in enumerate(found.pieces)]
+    others = [
+        p.model_copy(update={"id": f"x{n}", "label": "essai"}) for n, p in enumerate(found.pieces)
+    ]
     renamed = found.model_copy(update={"pieces": others})
     assert without_ids(renamed) == without_ids(found) != without_ids(mine)
 

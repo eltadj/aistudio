@@ -14250,6 +14250,12 @@
             "title": "Kind",
             "type": "string"
           },
+          "label": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Label",
+            "type": "string"
+          },
           "lead": {
             "default": 0,
             "maximum": 86400.0,

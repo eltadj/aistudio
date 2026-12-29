@@ -712,6 +712,18 @@ create table publication_events (              -- le journal, en ajout seul
   unique (provider, external_id)
 );
 
+create table film_edits (                      -- le montage fait par une personne (ADR 0026)
+  id uuid primary key default gen_random_uuid(),
+  episode_id uuid not null references episodes(id),
+  number int not null check (number >= 0),      -- 0 : le brouillon ; puis les versions, jamais modifiées
+  content jsonb,                                -- FilmEdit ; null : le montage du studio
+  revision int not null default 1 check (revision >= 1),  -- un enregistrement plus ancien est refusé
+  created_by text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (episode_id, number)
+);
+
 create table chat_messages (
   id uuid primary key default gen_random_uuid(),
   universe_id uuid not null references universes(id),
@@ -2004,6 +2016,9 @@ L’API FastAPI est fine : chaque route appelle une fonction de `studio_core` ou
 | PATCH, DELETE | `/publications/{id}` | Changer une carte (elle redevient un brouillon) ; ne pas diffuser ici | D-07 |
 | POST | `/publications/{id}/cancel`, `/retry`, `/resolve` | Annuler avant le départ ; renvoyer un seul réseau ; dire si c’est en ligne `{online, url?}` (personne seulement) | D-06, D-07 |
 | GET | `/publications/{id}/events` | Le journal d’un envoi | D-07 |
+| GET, PUT | `/episodes/{id}/film-edit` | La table de montage ; `PUT` garde le brouillon `{edit, revision}` : 409 `stale_revision` si une copie plus récente existe (personne seulement) | TM-01 |
+| GET | `/episodes/{id}/film-edit/versions/{n}` | Une version antérieure, posée sur la table | TM-01 |
+| POST | `/episodes/{id}/film-edit/clear`, `/episodes/{id}/film-edit/use` | Jeter le brouillon ; en faire le film de l’épisode (personne seulement) | TM-01 |
 | GET | `/stream?universe_id=` | SSE étendu au Lab : `generation.updated`, `output.added`, `entity.updated`, `job.progress`, `autopilot.stopped` | U1-05 |
 
 La route `/chat` (existante) reçoit `{workspace, exploration_id?, episode_id?, selection, mode}`. La route `POST /universes/{id}/entities` (création canonique directe) reste disponible pour l’import et les scripts. L’interface passe par le brouillon puis par l’entrée au canon.
@@ -2137,6 +2152,7 @@ Redirections permanentes depuis les routes de M2-05 et du plan initial :
 | S12 | Univers | `/u/[u]/world` | Carte de l’histoire, chronologie du canon (événements, versions de capsule), règles, bible et direction artistique (images de style, palette) | M7-04, L2-06 |
 | S13 | Production | `/u/[u]/production` | Séries, épisodes (vignette, statut, budget, mode), « Nouvel épisode » | M5-08 |
 | S14 | Épisode | `/e/[ep]` | Script (StoryIR éditable avec mentions, conflits de canon, porte 1). Storyboard (cartes de plan : image clé, caméra, contrat, plateau de références modifiable, coût estimé par unité, « Ouvrir dans le Lab », porte 2). Génération (unités et prises en direct, interruption, régénération). Montage (aperçu, porte 3). Export. Diffusion (une carte par compte, une confirmation, suivi). | M5-08, M7, M8, D-07 |
+| S14 bis | Table de montage | `/e/[ep]/montage` | Le film joué en direct, ses pistes (image, voix, sons, titres), couper, rallonger, déplacer, retirer, dupliquer ; à gauche ce qui peut être ajouté (prises, médias, sons, titres), à droite les réglages de ce qui est choisi ; brouillon enregistré au fil du travail, versions, « Utiliser ce montage » | TM-01 à TM-06 |
 | S15 | Plan | `/e/[ep]/shot/[s]` | Prises côte à côte, courbe de dérive, piste de défauts, notes par zone et temps, références utilisées et surcharges, requête exacte, adopter une génération du Lab | M7-02, M7-03 |
 | S16 | Validation | `/inbox` | File unique, clavier d’abord : références candidates, change sets, prises, portes, arrêts d’Autopilot, envois arrêtés | M7-01 (références dès L1-08), D-07 |
 | S17 | Coûts | `/costs` | Par jour, espace (Lab, production), modèle, épisode, exploration ; totaux identiques à `cost_ledger` | M7-05 |
@@ -2511,6 +2527,10 @@ Cibles : une décision en moins de 10 secondes pour un cas simple ; aucune souri
 ## 18. Post-production et export
 
 L’assemblage est entièrement automatique et reproductible : une timeline OpenTimelineIO décrit l’épisode, FFmpeg la rend. Aucune opération manuelle n’est nécessaire pour exporter.
+
+**Depuis TM-01 (ADR 0026), une personne peut aussi monter le film elle-même** sur la table de montage : couper, raccourcir, rallonger, déplacer, retirer ; ajouter une vidéo, une image, une couleur, un titre, une musique, une ambiance ou un bruitage ; régler la vitesse, le cadrage, les couleurs, le son et le passage d’un plan à l’autre. Le montage du studio est son point de départ, et reste retrouvable. Ce montage est un document (`FilmEdit`), que le navigateur joue aussitôt et que le serveur rend avec les mêmes calculs.
+
+**Le studio coupe sur l’action (TM-05)** : un plan ne s’arrête ni avant la durée du storyboard, ni pendant une réplique, ni au milieu d’un geste.
 
 ### Étapes de l’activité `assemble_episode`
 
@@ -2964,6 +2984,21 @@ demande au créateur, un par un.
 | D-06 | `PublishWorkflow` : attendre l’heure, contrôler, envoyer, suivre, réconcilier | Le worker s’arrête en plein envoi, reprend, et rien n’est publié deux fois |
 | D-07 | Onglet « Diffusion » de l’épisode | Une carte par destination, une confirmation qui dit tout, relance d’un seul réseau, « À valider » |
 | D-08 | Répétition dans un navigateur sur des réponses enregistrées, puis essais réels (liste dans `docs/deploy.md`, section 8) | Cinq destinations dont une en échec, relancée seule ; la liste des essais attend l’accord du créateur |
+
+### TM — Table de montage (demande du créateur du 28 décembre 2026, ADR 0026)
+
+Le montage n’est plus seulement un assemblage : une personne a le film en main, et le studio coupe mieux tout seul.
+Rien de payant : tout se passe dans le navigateur et dans FFmpeg.
+
+| ID | Tâche | Critères d’acceptation |
+| --- | --- | --- |
+| TM-01 | Le montage est un document modifiable, avec un brouillon et des versions | Un épisode sans montage à la main garde ses fichiers et ses clés ; une copie périmée est refusée |
+| TM-02 | FFmpeg rend tout ce que la table permet | Durées, couleurs et sons mesurés sur le fichier rendu |
+| TM-03 | L’écran : lecteur en direct, pistes, couper, rallonger, déplacer, retirer, annuler | Playwright : le film rendu est celui que la personne a fait, plan par plan |
+| TM-04 | Ajouter vidéos, images, couleurs, titres et sons ; régler chaque élément | Un fichier apporté est vu et entendu aussitôt, puis dans le film |
+| TM-05 | Couper sur l’action | La demande dit la vraie durée du clip ; la coupe attend la fin du geste ; un clip déjà lancé ne change pas |
+| TM-06 | Accorder les couleurs entre les plans, avec une force réglable | L’image à l’écran et celle du fichier rendu ont la même couleur ; tout se reprend en arrière |
+| TM-07 | Répétition complète, captures, documentation | Toutes les suites passent ; mise en ligne après l’accord du créateur |
 
 ## 21. Fichier CLAUDE.md pour l’agent de code
 

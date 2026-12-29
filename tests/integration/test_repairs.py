@@ -192,7 +192,7 @@ async def test_what_the_studio_finds_is_written(bench: Bench) -> None:
     assert gone.evidence["fix"] == "Gus stands next to Mira."
     checks = await bench.checks(take)
     kinds = {c.check_type for c in checks}
-    assert kinds == {"shot", "duration", "dialogue", "judge"}
+    assert kinds == {"shot", "duration", "dialogue", "action", "judge"}
     assert all(c.score is None or c.check_type == "duration" or 0 <= c.score <= 1 for c in checks)
     assert sum(c.check_type == "shot" for c in checks) == 2
     assert [c.passed for c in checks if c.check_type == "dialogue"] == [True, True]

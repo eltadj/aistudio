@@ -56,6 +56,7 @@ class Piece(IRModel):
     id: ItemId
     kind: PieceKind = "clip"
     asset_id: UUID | None = None  # none: a plain colour
+    label: str = Field(default="", max_length=200)  # what a file somebody added is called
     colour: Colour = "#000000"
     shot_id: UUID | None = None  # the shot of the episode it shows
     take_id: UUID | None = None

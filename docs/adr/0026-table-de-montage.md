@@ -33,7 +33,8 @@ son endroit, un plan retiré par la personne reste retiré.
 
 **Le navigateur joue le montage avant qu'il soit fabriqué**, avec les mêmes calculs que le serveur : bandes de
 son, baisse de la musique sous les voix, sous-titres, couleurs. Les deux côtés lisent `tests/fixtures/film-edit.json`.
-Les couleurs sont une matrice 3 × 4 : `colorchannelmixer` d'un côté, `feColorMatrix` de l'autre.
+Les couleurs sont une matrice 3 × 4 : `colorchannelmixer` d'un côté, le dessin WebGL du lecteur (`film-screen.ts`)
+de l'autre, qui fait du même coup les fondus et le cadrage.
 
 **Le son est mixé à l'échantillon** (`post/mix.py`, numpy) au lieu d'être collé morceau par morceau : les sons se
 chevauchent, bouclent, s'effacent sous une réplique.
@@ -44,6 +45,23 @@ fichier exact qui avait été confirmé (ADR 0025).
 
 **Un montage fait par une personne n'est pas regardé de nouveau par Claude** : le contrôle du film (ADR 0023)
 compare des clips, et ce sont les mêmes. Elle peut le demander.
+
+**Le studio coupe sur l'action** (TM-05). Trois changements, sans rien acheter de plus :
+
+- La demande d'un clip dit sa vraie durée (`rules-3`, `units.settle_s`) : le geste se finit un peu avant la fin, puis
+  la vie continue sans rien de nouveau. Avant, elle ne disait que la durée du plan, plus courte que le clip acheté.
+- Claude dit, dans la réponse qu'il donne déjà sur chaque clip, à quelle image le geste de chaque plan est fini
+  (`JudgeAnswer.action_over`). Aucun appel de plus.
+- La coupe attend ce moment, plus `post.hold_s` : jamais avant la durée du storyboard, ni pendant une réplique, ni au-delà
+  du clip. Un clip contrôlé avant garde sa coupe. Sur la table, « Couper à la fin du geste » le fait d'un clic.
+
+Un clip déjà lancé garde sa demande et sa clé : il n'est pas à refaire pour cela.
+
+**Accorder les couleurs est un point de départ, pas une correction cachée** (TM-06). Le navigateur mesure les images
+montrées (moyenne, contraste, force des couleurs) et en tire les cinq réglages qu'une personne a déjà en main. Elle
+accorde un plan à son voisin, ou les plans du même décor à celui qu'elle choisit, et dose l'accord (60 % au départ).
+Les limites sont dans `post.table.match`. Rien ne s'applique tout seul : sur l'épisode 1, l'accord complet
+rapprochait les plans mais brunissait les chemises blanches.
 
 ## Conséquences
 

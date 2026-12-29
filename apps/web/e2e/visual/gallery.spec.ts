@@ -91,6 +91,11 @@ for (const id of SECTIONS) {
         )
         .toBe(true);
     }
+    if (id === "cutting-table") {
+      // The film is laid out over the room there is, which only a mounted page knows.
+      const first = page.getByTestId(`section-${id}`).getByTestId("piece").first();
+      await expect.poll(async () => (await first.boundingBox())?.width ?? 0).toBeGreaterThan(100);
+    }
     // The editors draw their content once mounted.
     const pills = { "prompt-editor": 4, "episode-script": 1 }[id as string];
     if (pills) {

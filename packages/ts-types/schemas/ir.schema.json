@@ -1061,6 +1061,11 @@
           ],
           "type": "string"
         },
+        "label": {
+          "default": "",
+          "maxLength": 200,
+          "type": "string"
+        },
         "lead": {
           "default": 0,
           "maximum": 86400,

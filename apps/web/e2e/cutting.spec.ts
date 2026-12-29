@@ -178,6 +178,7 @@ test("a person makes the montage, and the film is the one they made", async ({ p
   await page.getByTestId("shelf-file").filter({ hasText: "carton" }).click({ timeout: 20_000 });
   await expect(all).toHaveCount(lengths.length + 1);
   await expect.poll(async () => (await pieces(page))[0]).toMatch(/@0$/);
+  await expect(all.first()).toContainText("carton");
   await like(page, RED, 6);
   await page.getByRole("tab", { name: "Sons" }).click();
   await page.getByTestId("import-file").setInputFiles({
